@@ -222,7 +222,8 @@ struct RecordJob {
     uint64_t presentId = 0;
     bool present = false, countPresent = false;
     rec::Stream stream;
-    VkSemaphore wait = VK_NULL_HANDLE, signal = VK_NULL_HANDLE;
+    VkSemaphore wait = VK_NULL_HANDLE;
+    std::vector<VkSemaphore> waits, signals;
     VkSwapchainKHR swapchain = VK_NULL_HANDLE;
     uint32_t imageIndex = 0, timingId = 0;
     uint64_t shownId = 0;
@@ -346,18 +347,14 @@ void record_thread_main() {
                 VK_CHECK(vkCreateFence(R.device, &fi, nullptr, &fence));
             }
             VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO};
-            VkPipelineStageFlags stage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+            const std::vector<VkPipelineStageFlags> stages(job.waits.size(), VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);
             si.commandBufferCount = 1;
             si.pCommandBuffers = &cmd;
-            if (job.wait) {
-                si.waitSemaphoreCount = 1;
-                si.pWaitSemaphores = &job.wait;
-                si.pWaitDstStageMask = &stage;
-            }
-            if (job.signal) {
-                si.signalSemaphoreCount = 1;
-                si.pSignalSemaphores = &job.signal;
-            }
+            si.waitSemaphoreCount = (uint32_t)job.waits.size();
+            si.pWaitSemaphores = job.waits.data();
+            si.pWaitDstStageMask = stages.data();
+            si.signalSemaphoreCount = (uint32_t)job.signals.size();
+            si.pSignalSemaphores = job.signals.data();
             {
                 std::lock_guard<std::mutex> lk(R.queueMutex);
                 VK_CHECK(vkQueueSubmit(R.queue, 1, &si, fence));
@@ -502,18 +499,18 @@ void poll(bool wait = false) {
     }
 }
 
-uint64_t submit(VkSemaphore wait = VK_NULL_HANDLE, VkSemaphore signal = VK_NULL_HANDLE) {
+uint64_t submit(std::vector<VkSemaphore> waits = {}, std::vector<VkSemaphore> signals = {}) {
     end_pass();
     if (!R.cmd) {
-        if (!wait && !signal) return 0;
+        if (waits.empty() && signals.empty()) return 0;
         command_buffer();
     }
     prof_cmd_end();
     if (rec::enabled()) {
         RecordJob job;
         job.stream = rec::finish();
-        job.wait = wait;
-        job.signal = signal;
+        job.waits = std::move(waits);
+        job.signals = std::move(signals);
         R.cmd = VK_NULL_HANDLE;
         if (g_chunk_cur) {
             g_chunk_used.push_back(g_chunk_cur);
@@ -553,18 +550,14 @@ uint64_t submit(VkSemaphore wait = VK_NULL_HANDLE, VkSemaphore signal = VK_NULL_
     f.pools.swap(g_pool_used);
     f.done.swap(g_pending_done);
     VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO};
-    VkPipelineStageFlags stage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+    const std::vector<VkPipelineStageFlags> stages(waits.size(), VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);
     si.commandBufferCount = 1;
     si.pCommandBuffers = &f.cmd;
-    if (wait) {
-        si.waitSemaphoreCount = 1;
-        si.pWaitSemaphores = &wait;
-        si.pWaitDstStageMask = &stage;
-    }
-    if (signal) {
-        si.signalSemaphoreCount = 1;
-        si.pSignalSemaphores = &signal;
-    }
+    si.waitSemaphoreCount = (uint32_t)waits.size();
+    si.pWaitSemaphores = waits.data();
+    si.pWaitDstStageMask = stages.data();
+    si.signalSemaphoreCount = (uint32_t)signals.size();
+    si.pSignalSemaphores = signals.data();
     {
         std::lock_guard<std::mutex> lk(R.queueMutex);
         VK_CHECK(vkQueueSubmit(R.queue, 1, &si, f.fence));
@@ -1454,7 +1447,7 @@ struct Swapchain {
     std::vector<VkImage> images;
     std::vector<VkImageView> views;
     std::vector<VkFramebuffer> fbs;
-    bool copied = false;
+    uint64_t life = 0;
     std::vector<VkSemaphore> renderDone;  // per image
     VkRenderPass pass = VK_NULL_HANDLE;
     VkPipeline pipeline = VK_NULL_HANDLE;
@@ -1569,6 +1562,8 @@ VkPipeline create_present_pipeline(VkRenderPass pass) {
     pi.pViewportState = &vp;
     pi.pRasterizationState = &rs;
     pi.pMultisampleState = &ms;
+    const VkPipelineDepthStencilStateCreateInfo zs{VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
+    pi.pDepthStencilState = &zs;
     pi.pColorBlendState = &cb;
     pi.pDynamicState = &ds;
     pi.layout = g_present_layout;
@@ -1597,6 +1592,7 @@ void destroy_swapchain_objects(Swapchain& sc) {
         }
         sc.acquirePending = false;
     }
+    sc.life++;
     for (auto fb : sc.fbs) vkDestroyFramebuffer(R.device, fb, nullptr);
     for (auto fb : sc.fbsNoClear) vkDestroyFramebuffer(R.device, fb, nullptr);
     for (auto v : sc.views) vkDestroyImageView(R.device, v, nullptr);
@@ -1744,15 +1740,14 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
     VkSwapchainCreateInfoKHR ci{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR};
     ci.surface = sc.surface;
     ci.minImageCount = std::max(caps.minImageCount, main && gen_paced() && mode == VK_PRESENT_MODE_FIFO_KHR ? 10u : 3u);
+    if (main && rp::enabled()) ci.minImageCount = std::max(ci.minImageCount, caps.minImageCount + (uint32_t)rp::multiplier());
     if (caps.maxImageCount) ci.minImageCount = std::min(ci.minImageCount, caps.maxImageCount);
     ci.imageFormat = fmt.format;
     ci.imageColorSpace = fmt.colorSpace;
     const int turn = !main && turned_here() ? quarter_turns(caps) : 0;
     ci.imageExtent = turned(ext, turn);
     ci.imageArrayLayers = 1;
-    const bool tegra = R.props.vendorID == 0x10DE && R.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
-    sc.copied = main && tegra && fmt.format == VK_FORMAT_R8G8B8A8_UNORM && (caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT);
-    ci.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | (sc.copied ? VK_IMAGE_USAGE_TRANSFER_DST_BIT : 0);
+    ci.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
     ci.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
     ci.preTransform = (caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR) ? VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR
                                                                                         : caps.currentTransform;
@@ -2022,13 +2017,12 @@ DrcPage* page_over_game() {
     return page->covers() ? page : nullptr;
 }
 
-// record the window image and submit the frame; false if there is no window to present to
-bool present_frame(DrcPage* page = nullptr) {
-    std::lock_guard<std::mutex> wl(g_window_mutex);
-    if (const VkResult r = g_present_failed.exchange(VK_SUCCESS, std::memory_order_acquire); r < 0) swapchain_failed(g_sc, r);
-    if (!ensure_swapchain(g_sc)) return false;
-    request_display_rate(g_sc.window, false);
-    if (!takes_picture(g_sc, kCoveredAfter)) return false;
+struct WindowPicture {
+    uint32_t image = 0;
+    uint64_t life = 0, submitId = 0;
+    VkSemaphore free = VK_NULL_HANDLE;
+};
+bool take_window_picture(WindowPicture& to, uint64_t waitNs) {
     VkSemaphore acquire;
     if (!g_acquire_free.empty()) {
         acquire = g_acquire_free.back();
@@ -2042,7 +2036,7 @@ bool present_frame(DrcPage* page = nullptr) {
     VkResult r;
     {
         std::lock_guard<std::mutex> sl(R.swapchainMutex);
-        r = vkAcquireNextImageKHR(R.device, g_sc.sc, 100 * 1000000ull, acquire,
+        r = vkAcquireNextImageKHR(R.device, g_sc.sc, waitNs, acquire,
                                   VK_NULL_HANDLE, &idx);
     }
     if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_TIMEOUT || r == VK_NOT_READY || r < 0) {
@@ -2055,6 +2049,24 @@ bool present_frame(DrcPage* page = nullptr) {
     if (r == VK_SUBOPTIMAL_KHR && ((uint32_t)ANativeWindow_getWidth(g_sc.window) != g_sc.extent.width ||
                                    (uint32_t)ANativeWindow_getHeight(g_sc.window) != g_sc.extent.height))
         g_sc.stale = true;
+    to = {idx, g_sc.life, 0, acquire};
+    return true;
+}
+
+struct Composed {
+    ScreenRect first, second;
+    int tvMode = 0;
+    bool tv = false, hidden = false, second_drawn = false, cut = false, backdrop = false;
+};
+
+// record the window image and submit the frame; false if there is no window to present to
+bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* page = nullptr, Composed* composed = nullptr) {
+    if (const VkResult r = g_present_failed.exchange(VK_SUCCESS, std::memory_order_acquire); r < 0) swapchain_failed(g_sc, r);
+    if (!ensure_swapchain(g_sc)) return false;
+    request_display_rate(g_sc.window, false);
+    if (native_window::covered(g_sc.window) || ((waitNs || g_sc.covered) && !takes_picture(g_sc, waitNs ? kCoveredAfter : 0))) return false;
+    if (!take_window_picture(to, waitNs)) return false;
+    const uint32_t idx = to.image;
     if (R.tv.img.image) prepare(R.tv.img, Use::SAMPLED);
     if (R.drc.img.image) prepare(R.drc.img, Use::SAMPLED);
     if (page) page->prepare();
@@ -2081,7 +2093,7 @@ bool present_frame(DrcPage* page = nullptr) {
     bi.renderArea = {{0, 0}, g_sc.extent};
     bi.clearValueCount = 1;
     bi.pClearValues = &clear;
-    const ProfName name("to the display");
+    const ProfName name(what);
     vkCmdBeginRenderPass(cmd, &bi, VK_SUBPASS_CONTENTS_INLINE);
     VkViewport vp{0, 0, (float)g_sc.extent.width, (float)g_sc.extent.height, 0, 1};
     VkRect2D sc{{0, 0}, g_sc.extent};
@@ -2096,12 +2108,21 @@ bool present_frame(DrcPage* page = nullptr) {
         if (hideTv) draw_screen(cmd, R.tv, g_tv_rect, g_sc.extent, tvMode);
     }
     vkCmdEndRenderPass(cmd);
-    on_complete([acquire] { g_acquire_free.push_back(acquire); });
-    uint64_t submitId = submit(acquire, g_sc.renderDone[idx]);
+    on_complete([free = to.free] { g_acquire_free.push_back(free); });
+    to.submitId = submit({to.free}, {g_sc.renderDone[idx]});
+    if (composed) *composed = {g_tv_rect, drcRect, tvMode, tvDrawn, hideTv, secondDrawn, cut, backdrop};
+    return true;
+}
+
+bool present_frame(DrcPage* page = nullptr) {
+    std::lock_guard<std::mutex> wl(g_window_mutex);
+    WindowPicture picture;
+    if (!draw_window(picture, 100 * 1000000ull, "to the display", page)) return false;
+    const uint32_t idx = picture.image;
     const uint64_t shownId = next_shown_id(g_sc);
     if (rec::enabled()) enqueue_record_present(g_sc.renderDone[idx], g_sc.sc, idx, &g_present_failed, true, shownId);
     else {
-        wait_record_submitted(submitId);
+        wait_record_submitted(picture.submitId);
         VkPresentInfoKHR pi{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
         pi.waitSemaphoreCount = 1;
         pi.pWaitSemaphores = &g_sc.renderDone[idx];
@@ -2110,6 +2131,7 @@ bool present_frame(DrcPage* page = nullptr) {
         pi.pImageIndices = &idx;
         VkPresentIdKHR shown{VK_STRUCTURE_TYPE_PRESENT_ID_KHR, nullptr, 1, &shownId};
         if (shownId) pi.pNext = &shown;
+        VkResult r;
         {
             std::lock_guard<std::mutex> sl(R.swapchainMutex);
             std::lock_guard<std::mutex> lk(R.queueMutex);
@@ -2258,7 +2280,7 @@ void present_drc_window() {
     }
     if (page) page->draw(cmd, sc.pass, sc.format, sc.extent);
     vkCmdEndRenderPass(cmd);
-    uint64_t submitId = submit(VK_NULL_HANDLE, sc.renderDone[idx]);
+    uint64_t submitId = submit({}, {sc.renderDone[idx]});
     const uint64_t shownId = next_shown_id(sc);
     if (rec::enabled()) enqueue_record_present(sc.renderDone[idx], sc.sc, idx, &g_drc_present_failed, false, shownId, timingId);
     else {
@@ -2301,7 +2323,14 @@ struct Composite {
 Composite g_comp;
 
 using Clock = std::chrono::steady_clock;
+struct FgShot {
+    WindowPicture picture;
+    Clock::time_point at;
+    int64_t desired = 0;
+    bool real = true, near = false;
+};
 struct FgJob {
+    std::vector<FgShot> shots;
     std::vector<const Image*> images;
     Clock::time_point arrival;
     bool paced = false;
@@ -2391,34 +2420,36 @@ void fg_read_shown() {
     if (n) refresh_clock::shown_at(g_fg_shown.at);
 }
 
-void copy_to_window(VkCommandBuffer cmd, VkImage from, VkImage window) {
-    VkMemoryBarrier written{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
-    written.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
-    written.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
-    VkImageMemoryBarrier to{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
-    to.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-    to.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    to.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
-    to.srcQueueFamilyIndex = to.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    to.image = window;
-    to.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-    const VkPipelineStageFlags writers = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT;
-    vkCmdPipelineBarrier(cmd, writers, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1, &written, 0, nullptr, 1, &to);
-    VkImageCopy c{};
-    c.srcSubresource = c.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-    c.extent = {g_sc.extent.width, g_sc.extent.height, 1};
-    vkCmdCopyImage(cmd, from, VK_IMAGE_LAYOUT_GENERAL, window, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &c);
-    std::swap(to.srcAccessMask, to.dstAccessMask);
-    to.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
-    to.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
-    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, writers, 0, 0, nullptr, 0, nullptr, 1, &to);
+void fg_show(uint32_t idx, bool paced, int64_t desired, const VkSubmitInfo* drawn = nullptr, VkFence fence = VK_NULL_HANDLE) {
+    VkPresentInfoKHR pi{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
+    pi.waitSemaphoreCount = 1;
+    pi.pWaitSemaphores = &g_sc.renderDone[idx];
+    pi.swapchainCount = 1;
+    pi.pSwapchains = &g_sc.sc;
+    pi.pImageIndices = &idx;
+    VkPresentTimeGOOGLE when{++g_fg_present_id, (uint64_t)(desired ? desired - native_window::slept() : 0)};
+    VkPresentTimesInfoGOOGLE times{VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE, nullptr, 1, &when};
+    if (paced && g_display_timing) pi.pNext = &times;
+    const uint64_t shownId = next_shown_id(g_sc);
+    VkPresentIdKHR shown{VK_STRUCTURE_TYPE_PRESENT_ID_KHR, pi.pNext, 1, &shownId};
+    if (shownId) pi.pNext = &shown;
+    VkResult r;
+    {
+        std::lock_guard<std::mutex> sl(R.swapchainMutex);
+        std::lock_guard<std::mutex> lk(R.queueMutex);
+        if (drawn) VK_CHECK(vkQueueSubmit(R.queue, 1, drawn, fence));
+        r = vkQueuePresentKHR(R.queue, &pi);
+    }
+    if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_ERROR_SURFACE_LOST_KHR) swapchain_failed(g_sc, r);
+    count_present();
+    g_unshown &= ~kMainWindow;
 }
 
 FgShow fg_present(const Image* img, bool timed, bool paced = false, int64_t desired = 0) {
     std::lock_guard<std::mutex> wl(g_window_mutex);
     if (!ensure_swapchain(g_sc)) return FgShow::FAILED;
     request_display_rate(g_sc.window, false);
-    const VkImageView view = rp::enabled() ? rp::view_of(img) : fg::view_of(img);
+    const VkImageView view = fg::view_of(img);
     if (!view) return FgShow::FAILED;
     const uint32_t ring = paced ? 12 : 3;
     g_fg_next %= ring;
@@ -2463,11 +2494,7 @@ FgShow fg_present(const Image* img, bool timed, bool paced = false, int64_t desi
     VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
     bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     VK_CHECK(vkBeginCommandBuffer(cmd, &bi));
-    const bool copied = g_sc.copied && rp::enabled() && img->format == g_sc.format && img->width == g_sc.extent.width && img->height == g_sc.extent.height;
-    prof_shown_begin(cmd, slot, timed, copied ? "copy" : "picture", g_sc.extent.width, g_sc.extent.height);
-    if (copied) {
-        copy_to_window(cmd, img->image, g_sc.images[idx]);
-    } else {
+    prof_shown_begin(cmd, slot, timed, "picture", g_sc.extent.width, g_sc.extent.height);
     // the image was written by work submitted earlier on this queue
     VkMemoryBarrier mb{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
     mb.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
@@ -2498,11 +2525,10 @@ FgShow fg_present(const Image* img, bool timed, bool paced = false, int64_t desi
     vkCmdDraw(cmd, 4, 1, 0, 0);
     }
     vkCmdEndRenderPass(cmd);
-    }
     prof_shown_end(cmd, slot);
     VK_CHECK(vkEndCommandBuffer(cmd));
     VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO};
-    VkPipelineStageFlags stage = copied ? VK_PIPELINE_STAGE_TRANSFER_BIT : VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+    VkPipelineStageFlags stage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
     si.waitSemaphoreCount = 1;
     si.pWaitSemaphores = &ps.acquire;
     si.pWaitDstStageMask = &stage;
@@ -2510,31 +2536,11 @@ FgShow fg_present(const Image* img, bool timed, bool paced = false, int64_t desi
     si.pCommandBuffers = &cmd;
     si.signalSemaphoreCount = 1;
     si.pSignalSemaphores = &g_sc.renderDone[idx];
-    VkPresentInfoKHR pi{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
-    pi.waitSemaphoreCount = 1;
-    pi.pWaitSemaphores = &g_sc.renderDone[idx];
-    pi.swapchainCount = 1;
-    pi.pSwapchains = &g_sc.sc;
-    pi.pImageIndices = &idx;
-    VkPresentTimeGOOGLE when{++g_fg_present_id, (uint64_t)(desired ? desired - native_window::slept() : 0)};
-    VkPresentTimesInfoGOOGLE times{VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE, nullptr, 1, &when};
-    if (paced && g_display_timing) pi.pNext = &times;
-    const uint64_t shownId = next_shown_id(g_sc);
-    VkPresentIdKHR shown{VK_STRUCTURE_TYPE_PRESENT_ID_KHR, pi.pNext, 1, &shownId};
-    if (shownId) pi.pNext = &shown;
-    {
-        std::lock_guard<std::mutex> sl(R.swapchainMutex);
-        std::lock_guard<std::mutex> lk(R.queueMutex);
-        VK_CHECK(vkQueueSubmit(R.queue, 1, &si, ps.fence));
-        r = vkQueuePresentKHR(R.queue, &pi);
-    }
-    if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_ERROR_SURFACE_LOST_KHR) swapchain_failed(g_sc, r);
-    count_present();
-    g_unshown &= ~kMainWindow;
+    fg_show(idx, paced, desired, &si, ps.fence);
     return FgShow::SHOWN;
 }
 
-uint64_t g_fg_dropped = 0;
+std::atomic<uint64_t> g_fg_dropped{0};
 void fg_count_present(bool generatedFrame) {
     static Clock::time_point statStart = Clock::now(), prev{};
     static int count = 0, generated = 0;
@@ -2552,8 +2558,7 @@ void fg_count_present(bool generatedFrame) {
     if (el >= 10) {
         double mean = sum / std::max(count - 1, 1);
         LOG("[fg] presented %.1f fps (%.1f generated), %llu left out late, interval %.1f ms +- %.1f", count / el, generated / el,
-            (unsigned long long)g_fg_dropped, mean, std::sqrt(std::max(0.0, sumSq / std::max(count - 1, 1) - mean * mean)));
-        g_fg_dropped = 0;
+            (unsigned long long)g_fg_dropped.exchange(0), mean, std::sqrt(std::max(0.0, sumSq / std::max(count - 1, 1) - mean * mean)));
         if (g_fg_shown.count)
             LOG("[fg] on the display: %llu measured, %llu one refresh after the one before, %llu two, %llu three or more",
                 (unsigned long long)g_fg_shown.count, (unsigned long long)g_fg_shown.one, (unsigned long long)g_fg_shown.two,
@@ -2580,21 +2585,26 @@ void fg_measure_latency(FgPaced& s) {
     }
 }
 
-bool fg_present_paced(FgPaced& s, const FgJob& job) {
-    fg_read_shown();
-    s.interval.add(ns_of(job.arrival));
-    refresh_clock::Clock v;
+bool fg_plan(FgPaced& s, Clock::time_point arrived, uint64_t frame, int n, int real, const bool* have, int64_t* at, refresh_clock::Clock& v) {
+    const int64_t arrival = ns_of(arrived);
+    s.interval.add(arrival);
     if (!refresh_clock::read(v)) return false;
     fg_measure_latency(s);
-    const int64_t arrival = ns_of(job.arrival);
-    s.waiting.push_back({job.frame, arrival});
+    s.waiting.push_back({frame, arrival});
+    const int64_t blit = 1'000'000;
+    s.pacer.plan(arrival + s.latency.worst() + blit + v.lead, s.interval.typical(), v.at, v.period, n, real, have, at);
+    return true;
+}
+
+bool fg_present_paced(FgPaced& s, const FgJob& job) {
+    fg_read_shown();
     const int n = (int)std::min(job.images.size(), (size_t)FgPacer::kMaxSlots);
     bool have[FgPacer::kMaxSlots];
     int64_t at[FgPacer::kMaxSlots];
     for (int k = 0; k < n; k++) have[k] = job.images[k] != nullptr;
     const bool made = std::count(have, have + n, true) > 1;
-    const int64_t blit = 1'000'000;
-    s.pacer.plan(arrival + s.latency.worst() + blit + v.lead, s.interval.typical(), v.at, v.period, n, job.real, have, at);
+    refresh_clock::Clock v;
+    if (!fg_plan(s, job.arrival, job.frame, n, job.real, have, at, v)) return false;
     for (int k = 0; k < n; k++) {
         if (!have[k]) continue;
         if (at[k] == FgPacer::kDrop) {
@@ -2628,6 +2638,31 @@ void fg_learn_refresh(int& rest) {
     if (g_sc.sc && g_sc.shownId && vkWaitForPresentKHR(R.device, g_sc.sc, g_sc.shownId, 40'000'000) == VK_SUCCESS) refresh_clock::shown_at(ns_of(Clock::now()));
 }
 
+void fg_wait_seen() {
+    for (int k = 0; g_present_wait; k++) {
+        {
+            std::lock_guard<std::mutex> wl(g_window_mutex);
+            if (!g_sc.sc || g_sc.covered || takes_picture(g_sc, k < 50 ? 0 : 1) || k == 50) return;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+}
+
+void fg_show_drawn(const FgJob& job) {
+    if (job.paced) fg_read_shown();
+    for (const FgShot& shot : job.shots) {
+        std::this_thread::sleep_until(shot.at);
+        {
+            std::lock_guard<std::mutex> wl(g_window_mutex);
+            if (!g_sc.sc || g_sc.life != shot.picture.life) continue;
+            fg_show(shot.picture.image, job.paced, shot.desired);
+        }
+        g_fg_generated_near[g_fg_present_id % 64] = shot.near;
+        fg_count_present(!shot.real);
+        fg_wait_seen();
+    }
+}
+
 void fg_present_thread() {
     platform::set_thread_name("paintsplash-present");
     platform::set_thread_high_priority();
@@ -2650,7 +2685,9 @@ void fg_present_thread() {
         }
         last = job.arrival;
         if (!job.paced) paced.pacer.reset();
-        if (!job.paced || !fg_present_paced(paced, job)) {
+        if (!job.shots.empty()) {
+            fg_show_drawn(job);
+        } else if (!job.paced || !fg_present_paced(paced, job)) {
             const Image* real = job.real >= 0 && (size_t)job.real < job.images.size() ? job.images[job.real] : nullptr;
             std::erase(job.images, nullptr);
             size_t n = job.images.size();
@@ -2724,14 +2761,8 @@ bool create_composite(uint32_t w, uint32_t h) {
         VK_CHECK(vkCreateRenderPass(R.device, &rp, nullptr, &g_comp.passNoClear));
         g_comp.pipeline = create_present_pipeline(g_comp.pass);
     }
-    std::vector<VkImageView> views;
-    if (rp::enabled()) {
-        if (!rp::resize(w, h)) return false;
-        views = rp::real_views();
-    } else {
-        fg::resize(w, h);
-        views = fg::inputs();
-    }
+    fg::resize(w, h);
+    std::vector<VkImageView> views = fg::inputs();
     g_comp.w = w;
     g_comp.h = h;
     VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
@@ -2801,13 +2832,159 @@ void apply_frame_generation() {
     g_sc.stale = true;
 }
 
-// swap with frame generation; false if there is no window
-bool present_frame_fg() {
+void start_present_thread() {
     static std::once_flag once;
     std::call_once(once, [] {
         fg_present_init();
         pthread_detach(platform::deep_thread(fg_present_thread));
     });
+}
+
+void draw_over(VkCommandBuffer cmd, VkRenderPass pass, const Composed& on) {
+    static std::unordered_map<VkRenderPass, VkPipeline> pipes;
+    const auto [it, fresh] = pipes.emplace(pass, VK_NULL_HANDLE);
+    if (fresh) it->second = create_present_pipeline(pass);
+    if (!it->second) return;
+    const VkViewport vp{0, 0, (float)g_sc.extent.width, (float)g_sc.extent.height, 0, 1};
+    const VkRect2D all{{0, 0}, g_sc.extent};
+    vkCmdSetViewport(cmd, 0, 1, &vp);
+    vkCmdSetScissor(cmd, 0, 1, &all);
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, it->second);
+    draw_screen(cmd, R.drc, on.second, g_sc.extent);
+}
+
+bool present_frame_between() {
+    start_present_thread();
+    static Clock::time_point last{};
+    static double interval = 1.0 / 30;
+    const Clock::time_point now = Clock::now();
+    if (last != Clock::time_point{}) {
+        const double d = std::chrono::duration<double>(now - last).count();
+        if (d > 0.004 && d < 0.2) interval += (d - interval) * 0.1;
+    }
+    last = now;
+    fg_wait_present(false);
+    WindowPicture real;
+    Composed on;
+    VkExtent2D size;
+    VkFormat format;
+    for (;;) {
+        {
+            std::lock_guard<std::mutex> wl(g_window_mutex);
+            if (!g_sc.window) return false;
+            if (draw_window(real, 0, "real picture", nullptr, &on)) {
+                size = g_sc.extent, format = g_sc.format;
+                break;
+            }
+            if (!g_sc.sc || g_sc.stale || g_sc.covered || native_window::covered(g_sc.window)) return false;
+        }
+        if (Clock::now() - now > std::chrono::milliseconds(100)) return false;
+        std::this_thread::sleep_for(std::chrono::microseconds(500));
+    }
+    wait_record_submitted(real.submitId);
+    const Clock::time_point arrival = Clock::now();
+    const bool paced = gen_paced();
+    refresh_clock::want(paced);
+    auto show = [&](std::vector<FgShot> shots) {
+        FgJob job;
+        job.shots = std::move(shots);
+        job.arrival = arrival;
+        job.paced = paced;
+        {
+            std::lock_guard<std::mutex> lk(g_fgq_mutex);
+            g_fgq.push_back(std::move(job));
+        }
+        g_fgq_cv.notify_all();
+    };
+
+    int steps = gen_multiplier();
+    bool generate = steps / interval <= native_window::display_rate() * 1.1;
+    if (refresh_clock::Clock v; paced && refresh_clock::read(v)) {
+        steps = std::clamp(FgPacer::refreshes(33'366'667 / real60::pictures(1), v.period), 1, steps);
+        generate = steps > 1;
+    }
+    const bool padOnly = on.first.w < 0 && on.second_drawn && !on.backdrop;
+    generate = generate && (padOnly ? !g_page_drawn && R.drc.dark <= 0 : on.tv && !on.hidden && !on.cut);
+    const int realAt = rp::real_slot(steps);
+    static FgPaced pacing;
+    if (!paced) pacing.pacer.reset();
+    bool have[FgPacer::kMaxSlots] = {};
+    int64_t at[FgPacer::kMaxSlots] = {};
+    refresh_clock::Clock clock;
+    bool planned = false;
+    auto plan = [&] {
+        have[realAt] = true;
+        planned = paced && fg_plan(pacing, arrival, g_frames_submitted.load(), steps, realAt, have, at, clock);
+    };
+    auto time_of = [&](int slot) {
+        if (!planned) return arrival + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(generate ? interval * slot / steps : 0));
+        return Clock::time_point(std::chrono::nanoseconds(g_display_timing ? 0 : at[slot] - clock.lead - clock.period / 2));
+    };
+    auto shot = [&](const WindowPicture& p, int slot) {
+        return FgShot{p, time_of(slot), planned ? at[slot] - clock.period / 2 : 0, slot == realAt, planned && std::count(have, have + steps, true) > 1};
+    };
+    const bool first = !paced && realAt == 0;
+    if (first) show({shot(real, 0)});
+
+    std::vector<std::pair<int, WindowPicture>> drawn;
+    std::unique_lock<std::mutex> wl(g_window_mutex, std::defer_lock);
+    rp::Shown to{};
+    to.picture = padOnly ? &R.drc : &R.tv;
+    to.size = size;
+    to.format = format;
+    to.upscale = kUpscaleSharpness;
+    to.steps = steps;
+    if (generate) fit(padOnly ? on.second : on.first, (float)to.picture->img.width / std::max(1u, to.picture->img.height), to.rect, size, padOnly ? 0 : on.tvMode);
+    to.take = [&](const bool (&wanted)[3], VkImageView (&views)[3]) {
+        for (int k = 0; k + 1 < steps; k++) have[k < realAt ? k : k + 1] = wanted[k];
+        plan();
+        wl.lock();
+        for (int k = 0; k + 1 < steps; k++) {
+            const int slot = k < realAt ? k : k + 1;
+            if (!have[slot] || (planned && at[slot] == FgPacer::kDrop)) {
+                g_fg_dropped += have[slot];
+                continue;
+            }
+            WindowPicture p;
+            bool got = false;
+            while (g_sc.sc && !g_sc.stale && g_sc.life == real.life && !(got = take_window_picture(p, 0)) && drawn.empty() &&
+                   Clock::now() < (planned ? Clock::time_point(std::chrono::nanoseconds(at[slot])) : time_of(slot))) {
+                wl.unlock();
+                std::this_thread::sleep_for(std::chrono::microseconds(500));
+                wl.lock();
+            }
+            if (!got) {
+                g_fg_dropped++;
+                continue;
+            }
+            views[k] = g_sc.views[p.image];
+            drawn.push_back({slot, p});
+        }
+    };
+    to.over = [&](VkCommandBuffer cmd, VkRenderPass pass) {
+        if (on.second_drawn && !padOnly) draw_over(cmd, pass, on);
+    };
+    if (generate) rp::record(command_buffer(), to);
+    if (!wl.owns_lock()) plan();
+    std::vector<VkSemaphore> frees, dones;
+    for (const auto& [slot, p] : drawn) {
+        frees.push_back(p.free), dones.push_back(g_sc.renderDone[p.image]);
+        on_complete([free = p.free] { g_acquire_free.push_back(free); });
+    }
+    const uint64_t submitId = generate ? submit(frees, dones) : 0;
+    if (wl.owns_lock()) wl.unlock();
+    wait_record_submitted(submitId);
+    if (!first) drawn.push_back({realAt, real});
+    std::sort(drawn.begin(), drawn.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    std::vector<FgShot> shots;
+    for (const auto& [slot, p] : drawn) shots.push_back(shot(p, slot));
+    if (!shots.empty()) show(std::move(shots));
+    return true;
+}
+
+// swap with frame generation; false if there is no window
+bool present_frame_fg() {
+    start_present_thread();
     uint32_t w, h;
     {
         std::unique_lock<std::mutex> wl(g_window_mutex, std::defer_lock);
@@ -2877,7 +3054,7 @@ bool present_frame_fg() {
     clear.color = {{0, 0, 0, 1}};
     VkRenderPassBeginInfo bi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
     bi.renderPass = covered ? g_comp.passNoClear : g_comp.pass;
-    bi.framebuffer = g_comp.fbs[rp::enabled() ? rp::next_real() : fg::input()];
+    bi.framebuffer = g_comp.fbs[fg::input()];
     bi.renderArea = {{0, 0}, {w, h}};
     bi.clearValueCount = 1;
     bi.pClearValues = &clear;
@@ -2901,36 +3078,11 @@ bool present_frame_fg() {
     job.paced = gen_paced();
     job.timed = prof_timed();
     refresh_clock::want(job.paced);
-    if (job.paced || !rp::enabled()) {
+    {
         const frame_log::Timed timed(frame_log::g_display);
         fg_wait_images();
     }
-    if (rp::enabled()) {
-        const bool padOnly = tvRect.w < 0 && secondDrawn && !backdrop;
-        Screen& shown = padOnly ? R.drc : R.tv;
-        float rect[4];
-        fit(padOnly ? drcRect : tvRect, (float)shown.img.width / std::max(1u, shown.img.height), rect, {w, h}, padOnly ? 0 : tvMode);
-        VkRect2D window{};
-        if (secondDrawn && !padOnly) {
-            const TrimRect r = quad_pixels(backdrop ? R.tv : R.drc, drcRect, {w, h}, 0, true);
-            window = {{r.x0, r.y0}, {(uint32_t)(r.x1 - r.x0), (uint32_t)(r.y1 - r.y0)}};
-        }
-        int steps = gen_multiplier();
-        if (refresh_clock::Clock v; job.paced && refresh_clock::read(v)) {
-            steps = std::clamp(FgPacer::refreshes(33'366'667 / real60::pictures(1), v.period), 1, steps);
-            generate = steps > 1;
-        }
-        job.images = rp::record(cmd, shown, rect, window, kUpscaleSharpness, generate && (padOnly ? !g_page_drawn && R.drc.dark <= 0 : (R.tv.img.image && tvRect.w >= 0 && !hideTv && !cut)), steps);
-        job.real = rp::real_slot((int)job.images.size());
-        if (job.paced && !job.images.empty()) {
-            const Image* real = job.images[job.images.size() > 1 ? job.real : 0];
-            job.real = rp::real_slot(steps);
-            job.images.resize(steps, nullptr);
-            for (int k = 0; k < steps; k++)
-                if (k != job.real && job.images[k] == real) job.images[k] = nullptr;
-            job.images[job.real] = real;
-        }
-    } else {
+    {
         const ProfName name("Lossless");
         job.images = fg::record(cmd, generate);
         job.real = (int)job.images.size() - 1;
@@ -2957,6 +3109,7 @@ bool present_frame_fg() {
     g_fgq_cv.notify_all();
     return true;
 }
+bool present() { return rp::enabled() ? present_frame_between() : gen_on() ? present_frame_fg() : present_frame(); }
 }  // namespace
 
 bool vsync() { return g_vsync.load(std::memory_order_relaxed); }
@@ -3844,7 +3997,7 @@ void show_again() {
     if (page_over_game()) g_unshown &= ~kMainWindow;
     if (g_unshown & kMainWindow) {
         const unsigned window = g_first_picture.window();
-        if (keep_last_picture() || !(gen_on() ? present_frame_fg() : present_frame())) submit();
+        if (keep_last_picture() || !present()) submit();
         else {
             std::lock_guard<std::mutex> wl(g_window_mutex);
             g_first_picture.presented(frames_submitted(), g_game_drawn, true, window);
@@ -3915,7 +4068,7 @@ void swap() {
     const bool whole = g_draws_left_out == leftOut;
     leftOut = g_draws_left_out;
     const unsigned window = g_first_picture.window();
-    if (page_over_game() || keep_last_picture() || !(gen_on() ? present_frame_fg() : present_frame())) submit();
+    if (page_over_game() || keep_last_picture() || !present()) submit();
     else {
         std::lock_guard<std::mutex> wl(g_window_mutex);
         g_first_picture.presented(frames_submitted() + 1, g_game_drawn, whole, window);

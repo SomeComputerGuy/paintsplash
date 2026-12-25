@@ -36,6 +36,10 @@ vec3 enc(vec3 c, bool on) {
 }
 )glsl"
 
+#define RP_SHOWN R"glsl(
+vec3 shown(vec2 tv, bool enlarged, bool srgb) { return enc(clamp(look(pictureImg, tv, vec4(textureSize(pictureImg, 0), 1.0 / vec2(textureSize(pictureImg, 0))), enlarged ? 0.5 : 2.0), 0.0, 1.0), srgb); }
+)glsl"
+
 #define RP_ONCE R"glsl(
 layout(location=0) in vec2 uv;
 layout(location=0) out vec4 result;
@@ -278,7 +282,7 @@ vec3 look(sampler2D img, vec2 q, vec4 size, float how) {
 )glsl"
 
 #define RP_GEN R"glsl(
-layout(set=0,binding=0) uniform sampler2D comp;
+layout(set=0,binding=0) uniform sampler2D pictureImg;
 layout(set=0,binding=1) uniform sampler2D covImg;
 layout(set=0,binding=2) uniform sampler2D sceneImg;
 layout(set=0,binding=3) uniform sampler2D nearImg;
@@ -286,7 +290,7 @@ layout(set=0,binding=4) uniform sampler2D tileImg;
 layout(location=0) in vec2 uv;
 layout(location=0) out vec4 result;
 layout(push_constant) uniform P { vec4 x; vec4 y; vec4 z; vec4 rect; vec4 inside; vec4 which; vec4 size; } p;
-bool tint = p.which.w > 7.5, srgb = mod(p.which.w, 8.0) > 3.5;
+bool enlarged = p.which.w > 15.5, tint = mod(p.which.w, 16.0) > 7.5, srgb = mod(p.which.w, 8.0) > 3.5;
 float how = mod(p.which.w, 4.0);
 ivec2 held = ivec2(-1), nearLast = textureSize(nearImg, 0) - 1;
 float kept = 0.0;
@@ -316,13 +320,15 @@ vec2 source(vec2 to) {
 }
 )glsl"
 
-#define RP_SHOW R"glsl(
+#define RP_SHOW RP_SHOWN R"glsl(
 void main() {
  vec2 tv = uv * p.rect.xy + p.rect.zw;
- float cov = tv != clamp(tv, 0.0, 1.0) ? 1.0 : textureLod(covImg, tv, 0.0).r;
- if (cov > 0.996) { result = textureLod(comp, uv, 0.0); return; }
+ result = vec4(0.0, 0.0, 0.0, 1.0);
+ if (tv != clamp(tv, 0.0, 1.0)) return;
+ float cov = textureLod(covImg, tv, 0.0).r;
+ if (cov > 0.996) { result.rgb = shown(tv, enlarged, srgb); return; }
  vec3 c = scene(tv);
- if (cov >= 0.004) c = clamp(textureLod(comp, uv, 0.0).rgb + (c - still(tv)) * (1.0 - cov), 0.0, 1.0);
+ if (cov >= 0.004) c = clamp(shown(tv, enlarged, srgb) + (c - still(tv)) * (1.0 - cov), 0.0, 1.0);
  result = vec4(tint ? c * vec3(1.0, 0.6, 0.6) : c, 1.0);
 }
 )glsl"
@@ -380,7 +386,7 @@ const char* kGenBehindShaded = RP_SHADED RP_BEHIND;
 
 const char* kGenMoving = R"glsl(#version 450
 )glsl" RP_LOOK RP_ENC R"glsl(
-layout(set=1,binding=0) uniform sampler2D comp;
+layout(set=1,binding=0) uniform sampler2D pictureImg;
 layout(set=1,binding=1) uniform sampler2D covImg;
 layout(set=1,binding=2) uniform sampler2D sceneImg;
 layout(set=1,binding=3) uniform sampler2D nearImg;
@@ -390,8 +396,8 @@ layout(set=1,binding=8) uniform sampler2D stillImg;
 layout(location=0) in vec4 was;
 layout(location=1) in vec4 stay;
 layout(location=0) out vec4 result;
-layout(push_constant) uniform P { vec4 r0; vec4 r1; vec4 t; vec4 rect; vec4 view; vec4 how; } p;
-)glsl" RP_BESIDE R"glsl(
+layout(push_constant) uniform P { vec4 r0; vec4 r1; vec4 t; vec4 rect; vec4 view; vec4 how; vec4 size; } p;
+)glsl" RP_SHOWN RP_BESIDE R"glsl(
 float rim = 0.5, front = 0.0;
 vec4 own(vec2 at, out float others) {
  others = 0.0;
@@ -422,7 +428,7 @@ vec4 own(vec2 at, out float others) {
 bvec4 mine(vec2 at) { return lessThan(abs(textureGather(idImg, at, 0) - p.how.y), vec4(p.how.w < 0.75 && textureLod(nearImg, at, 0.0).g > 0.75 ? 0.0 : 0.002)); }
 vec4 whole_at(vec2 at) { return all(mine(at)) ? vec4(textureLod(sceneImg, at, 0.0).rgb, 1.0) : vec4(0.0); }
 void main() {
- vec2 tv = (gl_FragCoord.xy / vec2(textureSize(comp, 0)) - p.rect.xy) / p.rect.zw;
+ vec2 tv = (gl_FragCoord.xy / p.size.xy - p.rect.xy) / p.rect.zw;
  float cov = any(lessThan(tv, vec2(0.0))) || any(greaterThan(tv, vec2(1.0))) ? 1.0 : textureLod(covImg, tv, 0.0).r;
  vec2 at = p.view.xy + (was.xy / was.w * 0.5 + 0.5) * p.view.zw, there = p.view.xy + (stay.xy / stay.w * 0.5 + 0.5) * p.view.zw;
  vec2 ax = dFdx(at), ay = dFdy(at), tx = dFdx(there), ty = dFdy(there);
@@ -483,8 +489,8 @@ void main() {
  float how = mod(p.t.w, 4.0);
  vec3 c = enc(clean || (sum.a > 0.99 && others == 0.0) ? look(sceneImg, at, vec4(textureSize(sceneImg, 0), 1.0 / vec2(textureSize(sceneImg, 0))), how) : sum.rgb / sum.a, srgb);
  if (clean || p.how.w < 0.75) sum.a = 1.0;
- if (p.t.w > 7.5) c *= vec3(0.6, 1.0, 0.6);
- if (cov >= 0.004) c = clamp(texelFetch(comp, ivec2(gl_FragCoord.xy), 0).rgb + (c - enc(textureLod(stillImg, tv, 0.0).rgb, srgb)) * (1.0 - cov), 0.0, 1.0);
+ if (mod(p.t.w, 16.0) > 7.5) c *= vec3(0.6, 1.0, 0.6);
+ if (cov >= 0.004) c = clamp(shown(tv, p.t.w > 15.5, srgb) + (c - enc(textureLod(stillImg, tv, 0.0).rgb, srgb)) * (1.0 - cov), 0.0, 1.0);
  result = vec4(c, 1.0) * sum.a;
 }
 )glsl";
@@ -620,19 +626,14 @@ struct State {
     std::atomic<bool> enabled{false};
     std::mutex mu;
     Cam after, now, before;
-    // the window-sized pictures handed to the present thread: real copies and generated ones (3 sets:
-    // record()'s images stay unchanged until it was called twice more)
-    Image real[3], gen[3][3];
-    VkImageView realView[3]{}, genView[3][3]{};
-    VkFramebuffer genFb[3][3]{}, movingFb[3][3]{};
-    int next = 0, sets = 3, multiplier = 2;
-    uint32_t w = 0, h = 0;
+    int multiplier = 2;
+    VkFormat windowFormat = VK_FORMAT_UNDEFINED;
     Image scene, depth;
     bool rests = false;
     uint64_t sceneFrame = ~0ull, endingFrame = ~0ull, clearedFrame = ~0ull;
     Surface *endingColor = nullptr, *endingDepth = nullptr;
     uint32_t sceneAddr = 0, tvAddr = 0, drcAddr = 0;
-    VkRenderPass pass = VK_NULL_HANDLE, nearPass = VK_NULL_HANDLE, scenePass = VK_NULL_HANDLE, idPass = VK_NULL_HANDLE, idAgainPass = VK_NULL_HANDLE, movingPass = VK_NULL_HANDLE, lightPass = VK_NULL_HANDLE;
+    VkRenderPass pass = VK_NULL_HANDLE, maskPass = VK_NULL_HANDLE, nearPass = VK_NULL_HANDLE, scenePass = VK_NULL_HANDLE, idPass = VK_NULL_HANDLE, idAgainPass = VK_NULL_HANDLE, movingPass = VK_NULL_HANDLE, lightPass = VK_NULL_HANDLE;
     VkFormat sceneFormat = VK_FORMAT_UNDEFINED;
     VkDescriptorSetLayout dsl = VK_NULL_HANDLE;
     VkPipelineLayout layout = VK_NULL_HANDLE;
@@ -692,7 +693,7 @@ VkRenderPass create_pass(VkFormat format, bool shown, bool cleared = false, bool
     a.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
     a.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
     a.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-    a.finalLayout = shown ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;  // read by the present thread
+    a.finalLayout = shown ? VK_IMAGE_LAYOUT_PRESENT_SRC_KHR : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     if (again) a.initialLayout = a.finalLayout;
     VkAttachmentDescription& z = both[1];
     z.format = kOrderFormat;
@@ -709,8 +710,7 @@ VkRenderPass create_pass(VkFormat format, bool shown, bool cleared = false, bool
     sp.pColorAttachments = &ref;
     if (ordered) sp.pDepthStencilAttachment = &zref;
     VkSubpassDependency deps[4] = {
-        // the present thread's earlier read of the image, before it is written again
-        {VK_SUBPASS_EXTERNAL, 0, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, 0,
+        {VK_SUBPASS_EXTERNAL, 0, VkPipelineStageFlags(shown ? VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT : VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT), VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, 0,
          VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, 0},
         // the sampled images were written by earlier passes and copies
         {VK_SUBPASS_EXTERNAL, 0, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
@@ -737,13 +737,15 @@ constexpr int kInputs = 13;
 constexpr VkFormat kLitFormats[2] = {VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_R8G8B8A8_UNORM}, kDeepFormats[2] = {VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_R8G8_UNORM};
 VkRenderPass shade_pass(uint32_t colors, const VkFormat* formats);
 
-void make_pass() {
+void make_pass(VkFormat window) {
     if (S.pass) return;
-    S.pass = create_pass(VK_FORMAT_R8G8B8A8_UNORM, true);
+    S.windowFormat = window;
+    S.pass = create_pass(window, true);
+    S.maskPass = create_pass(VK_FORMAT_R8G8B8A8_UNORM, false);
     S.nearPass = create_pass(VK_FORMAT_R16G16_SFLOAT, false);
     S.idPass = create_pass(VK_FORMAT_R8G8_UNORM, false, true);
     S.idAgainPass = create_pass(VK_FORMAT_R8G8_UNORM, false, true, false, true);
-    S.movingPass = create_pass(VK_FORMAT_R8G8B8A8_UNORM, true, false, true);
+    S.movingPass = create_pass(window, true, false, true);
     S.castPass = shade_pass(0, &kOrderFormat);
     S.litPass = shade_pass(2, kLitFormats);
     S.coverPass = shade_pass(1, kLitFormats);
@@ -850,28 +852,14 @@ VkPipeline pipeline_for(const char* src, VkRenderPass pass, uint32_t outputs = 1
     return pl;
 }
 
-void release_images() {
-    for (int i = 0; i < 3; i++) {
-        for (int k = 0; k < 3; k++) {
-            for (VkFramebuffer* fb : {&S.genFb[i][k], &S.movingFb[i][k]}) {
-                if (*fb) vkDestroyFramebuffer(R.device, *fb, nullptr);
-                *fb = VK_NULL_HANDLE;
-            }
-            if (S.genView[i][k]) vkDestroyImageView(R.device, S.genView[i][k], nullptr);
-            if (S.gen[i][k].image) vmaDestroyImage(R.vma, S.gen[i][k].image, S.gen[i][k].alloc);
-            S.genView[i][k] = VK_NULL_HANDLE;
-            S.gen[i][k] = Image{};
-        }
-        if (S.realView[i]) vkDestroyImageView(R.device, S.realView[i], nullptr);
-        if (S.real[i].image) vmaDestroyImage(R.vma, S.real[i].image, S.real[i].alloc);
-        S.realView[i] = VK_NULL_HANDLE;
-        S.real[i] = Image{};
-    }
-    if (S.orderView) vkDestroyImageView(R.device, S.orderView, nullptr);
-    if (S.order.image) vmaDestroyImage(R.vma, S.order.image, S.order.alloc);
+void release_order() {
+    if (!S.order.image) return;
+    on_complete([img = S.order, view = S.orderView] {
+        vkDestroyImageView(R.device, view, nullptr);
+        vmaDestroyImage(R.vma, img.image, img.alloc);
+    });
     S.orderView = VK_NULL_HANDLE;
     S.order = Image{};
-    S.w = S.h = 0;
 }
 
 void image_barrier(VkCommandBuffer cmd, VkImage img, VkImageLayout from, VkImageLayout to, VkPipelineStageFlags srcStage,
@@ -1171,39 +1159,6 @@ void scene_over() {
     if (S.litFrame == R.frame) S.litFrame--;
 }
 
-bool resize(uint32_t w, uint32_t h) {
-    release_images();
-    S.next = 0;
-    S.sets = S.multiplier > 2 ? 2 : 3;
-    for (int i = 0; i < S.sets; i++) {
-        if (!create_image(S.real[i], VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, VK_FORMAT_R8G8B8A8_UNORM, w, h, 1, 1, 1,
-                          VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, false, false, false))
-            return false;
-        S.realView[i] = make_view(S.real[i], VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
-        for (int k = 0; k < S.multiplier - 1; k++) {
-            if (!create_image(S.gen[i][k], VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, VK_FORMAT_R8G8B8A8_UNORM, w, h, 1, 1, 1,
-                              VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, false, false, false))
-                return false;
-            S.genView[i][k] = make_view(S.gen[i][k], VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
-        }
-    }
-    S.w = w;
-    S.h = h;
-    return true;
-}
-
-int next_real() { return S.next; }
-std::vector<VkImageView> real_views() { return {S.realView, S.realView + S.sets}; }
-
-VkImageView view_of(const Image* img) {
-    for (int i = 0; i < 3; i++) {
-        if (img == &S.real[i]) return S.realView[i];
-        for (int k = 0; k < 3; k++)
-            if (img == &S.gen[i][k]) return S.genView[i][k];
-    }
-    return VK_NULL_HANDLE;
-}
-
 bool same_lens(const scene_camera::View& a, const scene_camera::View& b) {
     return a.znear == b.znear && a.zfar == b.zfar && std::abs(a.tanX - b.tanX) < 1e-3f * b.tanX && std::abs(a.tanY - b.tanY) < 1e-3f * b.tanY;
 }
@@ -1279,18 +1234,6 @@ void time_end(VkCommandBuffer cmd, int slot) {
     if (slot >= 0) vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, S.queries, 2 * slot + 1);
 }
 
-void hold(VkCommandBuffer cmd, const Image& from, const Image& to, const VkRect2D& area) {
-    image_barrier(cmd, to.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
-                  VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT);
-    VkImageCopy c{};
-    c.srcSubresource = c.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-    c.srcOffset = c.dstOffset = {area.offset.x, area.offset.y, 0};
-    c.extent = {area.extent.width, area.extent.height, 1};
-    vkCmdCopyImage(cmd, from.image, VK_IMAGE_LAYOUT_GENERAL, to.image, VK_IMAGE_LAYOUT_GENERAL, 1, &c);
-    image_barrier(cmd, to.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT,
-                  VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT);
-}
-
 bool ensure_between(uint32_t w, uint32_t h) {
     const between::Pictures p = between::pictures();
     if (!p.before->image || p.before->width != w || p.before->height != h || p.before->format != VK_FORMAT_B10G11R11_UFLOAT_PACK32) return false;
@@ -1361,23 +1304,19 @@ void back_from(const float on[3][4], float to[][4]) {
     }
 }
 
-std::vector<const Image*> record(VkCommandBuffer cmd, Screen& pic, const float picRect[4], const VkRect2D& window, float upscale, bool generate, int steps) {
-    std::vector<const Image*> out;
-    if (!S.w) return out;
+void record(VkCommandBuffer cmd, const Shown& to) {
     static uint64_t recorded = 0;
     if (++recorded % 600 == 599)
         LOG("[framegen] %llu in-between frames generated (%llu with the HUD's coverage); shown as the real one: %llu nothing moves, %llu a cut, %llu no camera, %llu no 3D scene, %llu another picture shown",
             (unsigned long long)S.generated, (unsigned long long)S.withCoverage, (unsigned long long)S.skipped[STILL], (unsigned long long)S.skipped[CUT],
             (unsigned long long)S.skipped[NO_CAMERA], (unsigned long long)S.skipped[NO_SCENE], (unsigned long long)S.skipped[OTHER_PICTURE]);
-    const int i = S.next;
-    S.next = (S.next + 1) % S.sets;
-    const Image& comp = S.real[i];
-    const VkImageView compView = S.realView[i];
-    out.push_back(&S.real[i]);
-    if (!generate) return out;
-    make_pass();
-    const int made = std::clamp(steps, 2, S.multiplier) - 1, realAt = real_slot(made + 1);
-    out.assign(made + 1, &S.real[i]);
+    if (to.steps < 2) return;
+    make_pass(to.format);
+    if (S.windowFormat != to.format) return;
+    Screen& pic = *to.picture;
+    const float* const picRect = to.rect;
+    const uint32_t w = to.size.width, h = to.size.height;
+    const int made = std::clamp(to.steps, 2, S.multiplier) - 1, realAt = real_slot(made + 1);
 
     Cam now;
     Motion ahead, back;
@@ -1415,7 +1354,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, Screen& pic, const float p
         any |= wanted[k];
         if (!wanted[k]) S.skipped[!scene ? NO_SCENE : S.sceneAddr != picAddr ? OTHER_PICTURE : m.why]++;
     }
-    if (!any) return out;
+    if (!any) return;
     const float tanX = now.view.tanX, tanY = now.view.tanY, znear = now.view.znear, zfar = now.view.zfar;
     static const float hudThreshold = getenv("PAINTSPLASH_FRAMEGEN_HUD") ? (float)atof(getenv("PAINTSPLASH_FRAMEGEN_HUD")) : 3.0f / 255.0f;
     static const bool tint = getenv("PAINTSPLASH_FRAMEGEN_TINT") != nullptr;
@@ -1435,17 +1374,18 @@ std::vector<const Image*> record(VkCommandBuffer cmd, Screen& pic, const float p
     }
     const VkPipeline nearPipe = pipeline_for(kNear, S.nearPass), nearFree = pipeline_for(kNearFree, S.nearPass), tilePipe = pipeline_for(kTiles, S.nearPass), aroundPipe = pipeline_for(kTilesAround, S.nearPass),
                      freePipe = pipeline_for(kFree, S.scenePass), genPipe = pipeline_for(kGen, S.pass), genMoving = pipeline_for(kGenBehind, S.movingPass),
-                     maskPipe = cov ? VK_NULL_HANDLE : pipeline_for(kHudMask, S.pass);
+                     maskPipe = cov ? VK_NULL_HANDLE : pipeline_for(kHudMask, S.maskPass);
     for (auto [src, pass] : {std::pair{kCover, S.litPass}, {kCover, S.coverPass}, {kSpot, S.litPass}, {kDeep, S.deepPass}, {kFreeShaded, S.scenePass}, {kGenBehindShaded, S.movingPass}})
         shade.on = pipeline_for(src, pass) && shade.on;
-    if (!nearPipe || !nearFree || !tilePipe || !aroundPipe || !freePipe || !genPipe || !genMoving || (!cov && !maskPipe)) return out;
+    if (!nearPipe || !nearFree || !tilePipe || !aroundPipe || !freePipe || !genPipe || !genMoving || (!cov && !maskPipe)) return;
     if (!ensure_target(S.nearer, nw, nh, VK_FORMAT_R16G16_SFLOAT, S.nearPass) || !ensure_target(S.tiles, (nw + 3) / 4, (nh + 3) / 4, VK_FORMAT_R16G16_SFLOAT, S.nearPass) ||
-        !ensure_target(S.tilesAround, bw, bh, VK_FORMAT_R16G16_SFLOAT, S.nearPass) || (!cov && !ensure_target(S.hudMask, mw, mh, VK_FORMAT_R8G8B8A8_UNORM, S.pass)))
-        return out;
+        !ensure_target(S.tilesAround, bw, bh, VK_FORMAT_R16G16_SFLOAT, S.nearPass) || (!cov && !ensure_target(S.hudMask, mw, mh, VK_FORMAT_R8G8B8A8_UNORM, S.maskPass)))
+        return;
     if (found.count) {
-        if (!ensure_target(S.ids, tw, th, VK_FORMAT_R8G8_UNORM, S.idPass) || !ensure_target(S.free, nw, nh, S.scene.format, S.scenePass)) return out;
+        if (!ensure_target(S.ids, tw, th, VK_FORMAT_R8G8_UNORM, S.idPass) || !ensure_target(S.free, nw, nh, S.scene.format, S.scenePass)) return;
+        if (S.order.width != w || S.order.height != h) release_order();
         if (!S.order.image) {
-            if (!create_image(S.order, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, kOrderFormat, S.w, S.h, 1, 1, 1, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT, false, true, false)) return out;
+            if (!create_image(S.order, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, kOrderFormat, w, h, 1, 1, 1, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT, false, true, false)) return;
             S.orderView = make_view(S.order, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_DEPTH_BIT);
         }
     }
@@ -1467,6 +1407,9 @@ std::vector<const Image*> record(VkCommandBuffer cmd, Screen& pic, const float p
             for (VkRect2D& r : *list) r = part_of(r, by);
         return p;
     };
+    VkImageView window[3] = {};
+    to.take(wanted, window);
+    for (int k = 0; k < made; k++) wanted[k] = window[k] != VK_NULL_HANDLE;
     const int timer = time_begin(cmd, made);
 
     // sampled images: layouts the renderer tracks (recorded into this command buffer before the pass)
@@ -1494,39 +1437,17 @@ std::vector<const Image*> record(VkCommandBuffer cmd, Screen& pic, const float p
         vkDestroyImageView(R.device, scanView, nullptr);
         vkDestroyImageView(R.device, sceneView, nullptr);
     });
-    for (int k = 0; k < made; k++) {
-        VkFramebuffer& fb = found.count ? S.movingFb[i][k] : S.genFb[i][k];
-        if (fb || !wanted[k]) continue;
-        const VkImageView views[2] = {S.genView[i][k], S.orderView};
-        VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
-        fi.renderPass = found.count ? S.movingPass : S.pass;
-        fi.attachmentCount = found.count ? 2 : 1;
-        fi.pAttachments = views;
-        fi.width = S.w;
-        fi.height = S.h;
-        fi.layers = 1;
-        VK_CHECK(vkCreateFramebuffer(R.device, &fi, nullptr, &fb));
-    }
-    auto finish = [&](bool withCov) {
-        for (int k = 0; k < made; k++) {
-            if (!wanted[k]) continue;
-            out[k < realAt ? k : k + 1] = &S.gen[i][k];
-            if (window.extent.width && window.extent.height) hold(cmd, comp, S.gen[i][k], window);
-            S.generated++;
-            if (withCov) S.withCoverage++;
-        }
-    };
     VkImageView covView = VK_NULL_HANDLE;
     if (cov) {
         prepare(*cov, Use::SAMPLED);
         covView = make_view(*cov, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
         on_complete([covView] { vkDestroyImageView(R.device, covView, nullptr); });
     }
-    const VkImageLayout read = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, general = VK_IMAGE_LAYOUT_GENERAL;
+    const VkImageLayout read = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     const Input depthIn{depthView, S.nearest, read}, sceneIn{sceneView, R.linearClamp, read}, nearIn{S.nearer.view, S.nearest, read}, idIn{S.ids.view, S.nearest, read};
     if (!cov) {
         const Push limit{{{hudThreshold}}};
-        run_pass(cmd, "HUD", S.pass, S.hudMask, {{scanView, S.nearest, read}, {sceneView, S.nearest, read}}, {maskPipe, &limit});
+        run_pass(cmd, "HUD", S.maskPass, S.hudMask, {{scanView, S.nearest, read}, {sceneView, S.nearest, read}}, {maskPipe, &limit});
     }
     const Push lens{{{tanX, tanY, znear, zfar}}};
     Push open = lens;
@@ -1566,14 +1487,15 @@ std::vector<const Image*> record(VkCommandBuffer cmd, Screen& pic, const float p
             vkCmdEndRenderPass(cmd);
         }
     }
-    const float size = picRect[2] * (float)S.w / (float)tw;
-    const float how = size > 1.05f ? upscale : size > 0.95f ? 0.0f : 2.0f;
+    const float size = picRect[2] * (float)w / (float)tw;
+    const float how = size > 1.05f ? to.upscale : size > 0.95f ? 0.0f : 2.0f;
     auto whole = [](float at) { return std::abs(at - std::round(at)) < 1e-3f; };
-    const bool same = picRect[2] * (float)S.w == (float)tw && picRect[3] * (float)S.h == (float)th && whole(picRect[0] * (float)S.w) && whole(picRect[1] * (float)S.h);
-    const Input compIn{compView, R.linearClamp, general}, covIn{cov ? covView : S.hudMask.view, R.linearClamp, cov ? read : general};
+    const bool same = picRect[2] * (float)w == (float)tw && picRect[3] * (float)h == (float)th && whole(picRect[0] * (float)w) && whole(picRect[1] * (float)h);
+    const Input picIn{scanView, R.linearClamp, read}, covIn{cov ? covView : S.hudMask.view, R.linearClamp, read};
+    const bool enlarged = std::max((float)pic.img.width / (picRect[2] * (float)w), (float)pic.img.height / (picRect[3] * (float)h)) < 0.95f;
     auto sets = [&](const Input& from) {
-        return std::pair{inputs({compIn, covIn, from, nearIn, aroundIn, found.count ? idIn : sceneIn, depthIn, found.count ? Input{S.free.view, R.linearClamp, read} : sceneIn, shadeIn[0], shadeIn[1], shadeIn[2], shadeIn[3], sceneIn}),
-                         found.count ? inputs({compIn, covIn, from, nearIn, depthIn, idIn, from, from, sceneIn}) : VK_NULL_HANDLE};
+        return std::pair{inputs({picIn, covIn, from, nearIn, aroundIn, found.count ? idIn : sceneIn, depthIn, found.count ? Input{S.free.view, R.linearClamp, read} : sceneIn, shadeIn[0], shadeIn[1], shadeIn[2], shadeIn[3], sceneIn}),
+                         found.count ? inputs({picIn, covIn, from, nearIn, depthIn, idIn, from, from, sceneIn}) : VK_NULL_HANDLE};
     };
     const auto real = sets(sceneIn);
     for (int k = 0; k < made; k++) {
@@ -1587,7 +1509,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, Screen& pic, const float p
                                {t * x * y + si * z, t * y * y + co, t * y * z - si * x},
                                {t * x * z - si * y, t * y * z + si * x, t * z * z + co}};
         const float go[3] = {step.move[0] * time, step.move[1] * time, step.move[2] * time};
-        Push p{{{m[0][0], m[0][1], m[0][2], go[0]}, {m[1][0], m[1][1], m[1][2], go[1]}, {tanX, tanY, go[2], how + (pic.srgb ? 4.0f : 0.0f) + (tint ? 8.0f : 0.0f)},
+        Push p{{{m[0][0], m[0][1], m[0][2], go[0]}, {m[1][0], m[1][1], m[1][2], go[1]}, {tanX, tanY, go[2], how + (pic.srgb ? 4.0f : 0.0f) + (tint ? 8.0f : 0.0f) + (enlarged ? 16.0f : 0.0f)},
                 {picRect[0], picRect[1], picRect[2], picRect[3]}}};
         Push drawn;
         float over[3];
@@ -1604,13 +1526,26 @@ std::vector<const Image*> record(VkCommandBuffer cmd, Screen& pic, const float p
         const bool still = m[0][0] == 1 && m[0][1] == 0 && m[0][2] == 0 && m[1][0] == 0 && m[1][1] == 1 && m[1][2] == 0 && go[0] == 0 && go[1] == 0 && go[2] == 0;
         drawn.v[5][0] = (float)k, drawn.v[5][1] = still, drawn.v[5][2] = still && same, drawn.v[5][3] = p.v[2][3];
         const ProfName name("picture in between");
-        begin(cmd, found.count ? S.movingPass : S.pass, found.count ? S.movingFb[i][k] : S.genFb[i][k], S.w, S.h);
+        const VkRenderPass pass = found.count ? S.movingPass : S.pass;
+        const VkImageView views[2] = {window[k], S.orderView};
+        VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
+        fi.renderPass = pass;
+        fi.attachmentCount = found.count ? 2 : 1;
+        fi.pAttachments = views;
+        fi.width = w;
+        fi.height = h;
+        fi.layers = 1;
+        VkFramebuffer fb;
+        VK_CHECK(vkCreateFramebuffer(R.device, &fi, nullptr, &fb));
+        on_complete([fb] { vkDestroyFramebuffer(R.device, fb, nullptr); });
+        begin(cmd, pass, fb, w, h);
         if (found.count) {
-            const VkViewport shown{picRect[0] * (float)S.w, picRect[1] * (float)S.h, picRect[2] * (float)S.w, picRect[3] * (float)S.h, 0, 1}, last{0, 0, (float)S.w, (float)S.h, 1, 1};
-            const VkRect2D all{{0, 0}, {S.w, S.h}};
+            const VkViewport shown{picRect[0] * (float)w, picRect[1] * (float)h, picRect[2] * (float)w, picRect[3] * (float)h, 0, 1}, last{0, 0, (float)w, (float)h, 1, 1};
+            const VkRect2D all{{0, 0}, {w, h}};
             const moving::Way way = time < 0 ? moving::BACK : moving::AHEAD;
             Push q = p;
             q.v[5][2] = znear;
+            q.v[6][0] = (float)w, q.v[6][1] = (float)h;
             moving::draw_picture(cmd, before, q, way, time, (float)tw, (float)th, shown, false);
             vkCmdSetViewport(cmd, 0, 1, &last);
             vkCmdSetScissor(cmd, 0, 1, &all);
@@ -1619,16 +1554,17 @@ std::vector<const Image*> record(VkCommandBuffer cmd, Screen& pic, const float p
         } else {
             cover(cmd, behind, {genPipe, &drawn});
         }
+        to.over(cmd, pass);
         vkCmdEndRenderPass(cmd);
+        S.generated++;
+        if (cov) S.withCoverage++;
     }
-    finish(cov != nullptr);
     time_end(cmd, timer);
-    return out;
 }
 
 void destroy() {
     if (g_depth_copy.kept) make_depth_copy();
-    release_images();
+    release_order();
     for (Target* t : {&S.hudMask, &S.nearer, &S.tiles, &S.tilesAround, &S.ids, &S.free, &S.again, &S.then}) release_target(*t);
     for (Pair* p : {&S.maps, &S.lit, &S.deep}) release_pair(*p);
     for (Image* kept : {&S.scene, &S.depth, &S.light.copy, &S.normals.copy, &S.bare}) {
