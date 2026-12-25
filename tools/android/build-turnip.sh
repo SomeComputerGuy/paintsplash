@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-MESA_COMMIT="${MESA_COMMIT:-8b3940659b8a4c17dc5e585d3d072896f29053f0}"
-GLSLANG_COMMIT="${GLSLANG_COMMIT:-275822a6261ee689aadb1da5f09a0ec2f058685c}"
+MESA_COMMIT="${MESA_COMMIT:-31ffcd5c6056fe6c07d7fca86ecef1ba7fc49183}"
+GLSLANG_COMMIT="${GLSLANG_COMMIT:-d1af4663be4afac702c852479b233a93272165b9}"
 API="${API:-30}"
 WORK="${TURNIP_WORK:-${WORK:-$HOME/.cache/paintsplash-turnip/work}}"
 OUT_DIR="${TURNIP_OUT:-${OUT_DIR:-$HOME/.cache/paintsplash-turnip/out}}"
@@ -100,8 +100,8 @@ ninja -C build-android-aarch64 -j "$JOBS" install
 SO="$WORK/install/lib/libvulkan_freedreno.so"
 test -f "$SO"
 if [ ! -x "$WORK/bin/patchelf" ]; then
-  curl -fsSL -o "$WORK/patchelf.tar.gz" https://github.com/NixOS/patchelf/releases/download/0.18.0/patchelf-0.18.0-x86_64.tar.gz
-  echo "ce84f2447fb7a8679e58bc54a20dc2b01b37b5802e12c57eece772a6f14bf3f0  $WORK/patchelf.tar.gz" | sha256sum -c -
+  curl -fsSL -o "$WORK/patchelf.tar.gz" https://github.com/NixOS/patchelf/releases/download/0.19.3/patchelf-0.19.3-x86_64.tar.gz
+  echo "38861b171079e440b25ac86483284f690d0ee7921dba98b0c8fe04a9b0a11667  $WORK/patchelf.tar.gz" | sha256sum -c -
   mkdir -p "$WORK/bin"
   tar xzf "$WORK/patchelf.tar.gz" -C "$WORK/bin" --strip-components=2 ./bin/patchelf
 fi
@@ -130,9 +130,9 @@ meta = {
   "name": "Turnip for Paint Splash",
   "description": "Mesa Turnip built from source by Paint Splash (freedreno/kgsl, android-stub)",
   "author": "Mesa, Paint Splash",
-  "packageVersion": "ps5",
+  "packageVersion": "ps6",
   "vendor": "Mesa",
-  "driverVersion": f"{version}-{short}-psplash5",
+  "driverVersion": f"{version}-{short}-psplash6",
   "minApi": api,
   "libraryName": "libvulkan_freedreno.so",
 }

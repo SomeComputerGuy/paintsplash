@@ -391,7 +391,7 @@ Paint Splash builds on ZeldaWWHDRecomp, its Android port, WindWakerHD-Android-Pl
 - [GreenNaugahyde/ZeldaWWHDRecompAndroid](https://github.com/GreenNaugahyde/ZeldaWWHDRecompAndroid) (MPL-2.0): the Android port this app started from.
 - [Nycolazs/WindWakerHD-Android-Plus](https://github.com/Nycolazs/WindWakerHD-Android-Plus) (MPL-2.0): the interpolation started from this project, and several renderer and GPU driver fixes.
 - [Cemu](https://github.com/cemu-project/Cemu) (MPL-2.0, `runtime/third_party/cemu/LICENSE.txt`): the GPU address library and the shader decompiler are vendored; `runtime/src/espresso_fp.c` and parts of the OS layer follow Cemu.
-- [Mesa](https://www.mesa3d.org/) (MIT): the bundled Turnip driver (notices in `runtime/third_party/mesa-turnip/LICENSE`), built from commit `8b3940659b` by `tools/android/build-turnip.sh` with the three patches in `tools/android/turnip/patches` (all MIT):
+- [Mesa](https://www.mesa3d.org/) (MIT): the bundled Turnip driver (notices in `runtime/third_party/mesa-turnip/LICENSE`), built from commit `31ffcd5c60` by `tools/android/build-turnip.sh` with the three patches in `tools/android/turnip/patches` (all MIT):
   - Two tell it how newer Qualcomm chips store images
   - One stops an error the graphics chip reports for every frame on Adreno 7xx
 - The Color Splash "Improve Performance" Cemu graphic pack (CC0-1.0, `licenses/LICENSE-CC0.txt`): the built-in performance fix.
