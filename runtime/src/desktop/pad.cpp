@@ -25,7 +25,7 @@ namespace desktop::pad {
 namespace {
 
 constexpr float kDeadZone = 0.15f;
-constexpr int kTriggerDown = 16384;
+constexpr int kTriggerDown = 16384, kStickUsed = 16384;
 constexpr Uint64 kTap = 100;
 constexpr size_t kPatterns = 5;
 constexpr Uint16 kMotor = 0x8000;
@@ -55,6 +55,7 @@ uint32_t g_tap = 0, g_ignored = 0;
 int g_hold_code = controls::kNone;
 SDL_JoystickID g_hold_pad = 0, g_used = 0;
 bool g_held = false, g_settings = false, g_rumble = true, g_used_last = false;
+game_menu::Input g_input = game_menu::Input::Touch;
 
 Stick scaled(float x, float y) {
     const float length = std::hypot(x, y);
@@ -124,9 +125,10 @@ Open* find(SDL_JoystickID id) {
     return at == g_pads.end() ? nullptr : &*at;
 }
 
-void used_last(bool pad) {
-    g_used_last = pad;
-    game_menu::set_pad_last(pad);
+void note_input(game_menu::Input input) {
+    g_input = input;
+    if (input != game_menu::Input::Touch) g_used_last = input == game_menu::Input::Pad;
+    game_menu::used(input, input == game_menu::Input::Keys ? controls::key_name(g_keys.code[controls::kGameMenu]) : "");
 }
 
 void tell_marks() {
@@ -144,7 +146,7 @@ void pressed(Open& p, int code, bool down) {
     if (g_held) return g_presses.push_back({p.about.id, code, down});
     if (down) {
         g_used = p.about.id;
-        used_last(true);
+        note_input(game_menu::Input::Pad);
     }
     if (code == SDL_GAMEPAD_BUTTON_GUIDE) {
         g_settings |= down;
@@ -230,13 +232,17 @@ void event(const SDL_Event& e) {
         break;
     case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
         const int axis = e.gaxis.axis;
+        if (axis < SDL_GAMEPAD_AXIS_LEFT_TRIGGER && std::abs(e.gaxis.value) > kStickUsed && !g_held) note_input(game_menu::Input::Pad);
         Open* p = axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER ? find(e.gaxis.which) : nullptr;
         if (p) pressed(*p, axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER ? controls::kLeftTrigger : controls::kRightTrigger, e.gaxis.value > kTriggerDown);
         break;
     }
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        if (!g_held) note_input(game_menu::Input::Touch);
+        return;
     case SDL_EVENT_KEY_DOWN:
         if (g_held || e.key.repeat) break;
-        used_last(false);
+        note_input(game_menu::Input::Keys);
         if (e.key.scancode == SDL_SCANCODE_ESCAPE) g_settings = true;
         else if (const int slot = g_keys.slot_of(e.key.scancode); (slot == controls::kGameMenu || slot == controls::kPlus) && !(e.key.mod & SDL_KMOD_ALT)) hold_begins(e.key.scancode, 0);
         break;
@@ -319,6 +325,7 @@ void maps_changed() {
     g_keys = controls::keys();
     for (Open& p : g_pads) p.map = controls::buttons(p.about);
     tell_marks();
+    if (g_input == game_menu::Input::Keys) note_input(g_input);
 }
 
 bool take_new(controls::Pad& pad) {

@@ -1905,6 +1905,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     void touchBelow(boolean down, float x, float y) {
         if (controls == null) return;
+        if (down && !fingerBelow) lastInput(TOUCH);
         fingerBelow = down;
         boolean cut = cutOnTop();
         if (cut) {
@@ -1976,18 +1977,19 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         applyControlsAppearance();
     }
 
-    private boolean padLast;
+    private static final int TOUCH = 0, PAD = 1, KEYS = 2;
+    private int lastInput;
 
-    private void padLast(boolean on) {
-        if (on == padLast) return;
-        padLast = on;
-        Native.setOption("pad_last", on ? 1 : 0);
+    private void lastInput(int input) {
+        if (input == lastInput) return;
+        lastInput = input;
+        Native.setOption("last_input", input);
     }
 
-    String leaveMark() { return !padLast && controls.controlsVisible() ? "+" : easyButtons() ? mapper.mark(8) : "Start"; }
+    String leaveMark() { return lastInput != PAD && controls.controlsVisible() ? "+" : easyButtons() ? mapper.mark(8) : "Start"; }
 
     private void controllerUsed() {
-        padLast(true);
+        lastInput(PAD);
         if (!autoHidden && OnscreenControls.mode(prefs, tv) == OnscreenControls.UNTIL_TOUCHED && controls != null && controls.controlsVisible()) {
             autoHidden = true;
             applyControlsAppearance();
@@ -2113,7 +2115,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             autoHidden = false;
             applyControlsAppearance();
         }
-        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) padLast(false);
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) lastInput(TOUCH);
         if (e.getActionMasked() == MotionEvent.ACTION_DOWN && lastController != null) inputSource(null);  // playing by touch
         return super.dispatchTouchEvent(e);
     }
@@ -2157,7 +2159,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         if (mapper.onKey(e)) {
             if (controller) controllerUsed(e.getDevice());
-            else padLast(false);
+            else lastInput(KEYS);
             pushInput();
             return true;
         }

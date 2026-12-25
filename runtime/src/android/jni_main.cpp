@@ -607,6 +607,10 @@ JNI_FN(float, drcTitleIcon)(JNIEnv*, jclass) { return title_view::icon_up(); }
 JNI_FN(jint, drcTitle)(JNIEnv*, jclass) { return title_view::state(); }
 JNI_FN(jboolean, gameMenu)(JNIEnv*, jclass) { return game_menu::toggle(); }
 JNI_FN(jint, easySelect)(JNIEnv*, jclass) { return (jint)game_menu::select(); }
+JNI_FN(jstring, menuSign)(JNIEnv* env, jclass) {
+    const std::u16string sign = game_menu::sign();
+    return env->NewString((const jchar*)sign.data(), (jsize)sign.size());
+}
 JNI_FN(jfloatArray, cutStart)(JNIEnv* env, jclass) {
     float at[2];
     if (!game_state::cut_start(at[0], at[1])) return nullptr;
@@ -651,7 +655,7 @@ JNI_FN(void, setButtonMarks)(JNIEnv* env, jclass, jstring marks) { battle_marks:
 // settings shown in the app's menu
 JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     std::string n = jstr(env, name);
-    if (n != "capture" && n != "pad_last" && n != "memory_headroom" && n != "memory_threshold") crash_info::option(n, value);
+    if (n != "capture" && n != "last_input" && n != "memory_headroom" && n != "memory_threshold") crash_info::option(n, value);
     if (n == "bloom_strength") gfx::set_bloom_strength(value);
     else if (n == "edge_smoothing") gfx::set_edge_smoothing(value != 0);
     else if (n == "depth_of_field") gfx::set_depth_of_field(value != 0);
@@ -661,7 +665,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "card_upgrades") card_upgrades::enable(value != 0);
     else if (n == "cut_top") cut_top::want(value != 0);
     else if (n == "easy_buttons") game_menu::set_easy(value != 0);
-    else if (n == "pad_last") game_menu::set_pad_last(value != 0);
+    else if (n == "last_input") game_menu::used((game_menu::Input)value, value == (int)game_menu::Input::Keys ? "Tab" : "");
     else if (n == "one_picture") one_picture::want(value != 0);
     else if (n == "unused_cards") unused_cards::enable(value != 0);
     else if (n == "vsync") gfx::set_vsync(value != 0);

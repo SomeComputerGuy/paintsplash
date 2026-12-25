@@ -1,13 +1,18 @@
 #include "game_menu.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cstring>
+#include <mutex>
+#include <string_view>
+#include <utility>
 
 #include "game_state.h"
 #include "input.h"
 #include "real60.h"
 #include "release.h"
 #include "runtime.h"
+#include "savestate.h"
 
 namespace game_menu {
 const char* const kPatch = R"ASM([ColorSplashUSv0]
@@ -24,10 +29,19 @@ moduleMatches = 0xca6b9a52
 
 namespace {
 constexpr int kFrames = 30;
-constexpr uint16_t kPlusSign = 0xE045, kMinusSign = 0xE046;
-const release::Code kTouchTest{0x024178C4}, kMessageText{0x0267C540};
+constexpr uint16_t kPlusSign = 0xE045, kMinusSign = 0xE046, kDownSign = 0xE07A;
+constexpr uint32_t kLoaded = 16, kButton = 32, kInShop = 0x1F5, kLongest = 120;
+constexpr float kTextWidth = 419;
+constexpr char kButtonText[] = "hudStatus_Help";
+constexpr std::u16string_view kTouchWords = u"Toca para a";
+const release::Code kTouchTest{0x024178C4}, kMessageText{0x0267C540}, kSetText{0x02633A30}, kSetCoverText{0x02416558};
+const release::Data kPages{0x100B5F6C}, kAlign{0x10092A74};
 std::atomic<uint64_t> g_until{0};
-std::atomic<bool> g_easy{true}, g_pad_last{false};
+std::atomic<bool> g_easy{true};
+std::atomic<Input> g_input{Input::Touch};
+std::mutex g_mutex;
+std::u16string g_key, g_shown;
+bool g_written = false;
 
 bool wanted(bool shown) {
     using namespace game_state;
@@ -35,6 +49,36 @@ bool wanted(bool shown) {
     if (frames() < g_until && !(now() & (kMenu | kBattle | kCutout))) return shown && (frames() & real60::pictures(2));
     g_until = 0;
     return false;
+}
+
+template <typename Set>
+void write_fitting(Cpu* c, Set set) {
+    set();
+    if (g_shown.size() < 2 || c->f[1].ps0 <= kTextWidth) return;
+    const std::u16string sign = std::exchange(g_shown, u"");
+    set();
+    g_shown = sign;
+}
+
+void write(Cpu* c, uint32_t button) {
+    static const uint32_t names = mem::host_alloc(32);
+    mem::write_cstr(names, "pTxt", 16);
+    mem::write_cstr(names + 16, kButtonText, 16);
+    write_fitting(c, [&] {
+        c->f[1].ps0 = c->f[1].ps1 = 0;
+        guest_call(c, kSetText, {button, 0, names, names + 16, ld32(kAlign), 0, 0, ~0u});
+    });
+    write_fitting(c, [&] { guest_call(c, kSetCoverText, {button, ld8(button + kInShop), 1}); });
+}
+
+uint32_t with_sign(uint32_t text) {
+    static const uint32_t own = mem::host_alloc(2 * kLongest + 2);
+    std::u16string words;
+    for (uint32_t p = text; words.size() < kLongest && ld16(p); p += 2) words += (char16_t)ld16(p);
+    if (words.starts_with(kTouchWords)) words.replace(0, kTouchWords.size(), u"A");
+    words = (g_shown + u' ' + words).substr(0, kLongest);
+    for (size_t i = 0; i <= words.size(); i++) st16(own + 2 * i, words.c_str()[i]);
+    return own;
 }
 }
 
@@ -53,14 +97,38 @@ uint32_t select() {
 
 void set_easy(bool on) { g_easy = on; }
 
-void set_pad_last(bool on) { g_pad_last = on; }
+void used(Input input, const std::string& key) {
+    {
+        std::lock_guard<std::mutex> lk(g_mutex);
+        const bool plain = std::all_of(key.begin(), key.end(), [](char k) { return k >= ' ' && k <= '~'; });
+        g_key = plain ? std::u16string(key.begin(), key.end()) : u"";
+    }
+    g_input = input;
+}
+
+std::u16string sign() {
+    const Input input = g_input;
+    if (input == Input::Pad) return {(char16_t)(g_easy && !(game_state::now() & game_state::kWorldMap) ? kDownSign : kMinusSign)};
+    std::lock_guard<std::mutex> lk(g_mutex);
+    return input == Input::Keys && !g_key.empty() ? g_key + u':' : u"";
+}
+
+void update(Cpu* c) {
+    static unsigned loads = 0;
+    static std::u16string last;
+    const std::u16string now = sign();
+    if (const unsigned n = ss::load_count(); n != loads || now != last) loads = n, last = g_shown = now, g_written = false;
+    const uint32_t pages = ld32(kPages);
+    if (!pages || !ld8(pages + kLoaded)) g_written = false;
+    else if (!std::exchange(g_written, true)) write(c, ld32(pages + kButton));
+}
 
 HLE(paintsplash, GameMessage) {
     const uint32_t label = c->r[31], text = guest_call(c, kMessageText, {arg(c, 0), arg(c, 1)});
     if (text && !strcmp((const char*)ppc_ptr(label), "Guide_SelectButton"))
         for (uint32_t p = text; const uint16_t sign = ld16(p); p += sign == 0xE ? 8 + ld16(p + 6) : sign == 0xF ? 6 : 2)
-            if (sign == kPlusSign || sign == kMinusSign) st16(p, g_easy && g_pad_last ? kMinusSign : kPlusSign);
-    ret(c, text);
+            if (sign == kPlusSign || sign == kMinusSign) st16(p, g_easy && g_input == Input::Pad ? kMinusSign : kPlusSign);
+    ret(c, text && !strcmp((const char*)ppc_ptr(label), kButtonText) && !g_shown.empty() ? with_sign(text) : text);
 }
 
 HLE(paintsplash, GameMenuInLevel) {

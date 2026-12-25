@@ -1,6 +1,7 @@
 // Libraries the game uses for system integration and online features.
 // Online services (Miiverse, SpotPass, accounts) report "unavailable".
 #include "../battle_marks.h"
+#include "../game_menu.h"
 #include "../menu_pad.h"
 #include "../runtime.h"
 #include "../input.h"
@@ -62,6 +63,7 @@ HLE(vpad, VPADRead) {
     input::PadState p = input::read();
     menu_pad::read(c, p);
     battle_marks::update(c, menu_pad::buttons_used());
+    game_menu::update(c);
     uint32_t hold = p.buttons;
     auto stick_dirs = [&](float x, float y, uint32_t up, uint32_t down, uint32_t left, uint32_t right) {
         // stick-as-button bits with hysteresis, like the real VPAD library

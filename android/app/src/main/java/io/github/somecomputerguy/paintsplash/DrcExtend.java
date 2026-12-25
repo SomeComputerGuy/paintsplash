@@ -1165,7 +1165,7 @@ final class DrcExtend {
             if (motion.open <= 0 || spot.isEmpty() || !MenuArt.hasButton(look)) return;
             paint.setAlpha(Math.round(255 * motion.open));
             if (hud == null || !hud.drawButton(c, spot, down, paint))
-                MenuArt.drawButton(c, spot, look, down, getContext().getString(R.string.drc_open_menu), paint, label, MenuArt.idle(MenuArt.seconds(SystemClock.uptimeMillis())));
+                MenuArt.drawButton(c, spot, look, down, (Native.menuSign() + " " + getContext().getString(R.string.drc_open_menu)).trim(), paint, label, MenuArt.idle(MenuArt.seconds(SystemClock.uptimeMillis())));
             paint.setAlpha(255);
         }
 

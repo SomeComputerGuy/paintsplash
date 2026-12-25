@@ -97,6 +97,7 @@ final class Native {
     static native float[] cutLine(boolean back);
     static native boolean gameMenu();
     static native int easySelect();
+    static native String menuSign();
     static native boolean levelState(byte[] out);
     static native byte[] levelMap(String gameDir, String language, String course, float aspect);
     static native void setDrcTouch(boolean down, float u, float v);
