@@ -142,7 +142,7 @@ std::vector<Row> rows() {
                             toggle("opt_unused_cards", "opt_unused_cards_hint", "unused_cards", unused_cards::kOnByDefault),
                             toggle("opt_card_upgrades", "opt_card_upgrades_hint", "card_upgrades", true)};
     if (options::number("two_windows", windows::count() == 2)) all.push_back(toggle("pc_cut_top", "pc_cut_top_hint", "cut_top", true));
-    all.insert(all.end(), {heading("opt_group_cheats"), {.kind = Row::Note, .label = text("cheats_backup")}, cheat("cheats", false)});
+    all.insert(all.end(), {heading("opt_group_third_party"), open, heading("opt_group_cheats"), {.kind = Row::Note, .label = text("cheats_backup")}, cheat("cheats", false)});
     if (options::number("cheats", 0)) {
         for (const char* name : {"cheat_strike", "cheat_attack", "cheat_block", "cheat_kamek", "cheat_spin", "cheat_hp", "cheat_hearts", "cheat_mushrooms", "cheat_cards", "cheat_keep", "cheat_shop", "cheat_coins", "cheat_paint"}) {
             all.push_back(cheat(name));
@@ -150,8 +150,6 @@ std::vector<Row> rows() {
             if (!strcmp(name, "cheat_paint")) all.push_back(scraps());
         }
     }
-    all.push_back(heading("opt_group_third_party"));
-    all.push_back(open);
     return all;
 }
 

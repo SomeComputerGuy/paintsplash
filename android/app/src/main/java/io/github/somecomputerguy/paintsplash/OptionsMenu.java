@@ -1304,9 +1304,6 @@ final class OptionsMenu extends Dialog {
         group(R.string.opt_group_picture);
         String[] profiles = {a.getString(R.string.preset_custom), a.getString(R.string.profile_ayn_thor), a.getString(R.string.profile_shield_pro)};
         choice(R.string.opt_profile, R.string.opt_profile_hint, profiles, Profiles.current(a.prefs), i -> Profiles.apply(a, i));
-        pageRow(R.string.opt_page_res, outputHere() ? R.string.opt_page_res_hint_output : R.string.opt_page_res_hint,
-                a.resolutionLabel(MainActivity.RES_SCALES[indexOf(MainActivity.RES_SCALES, a.prefs.getString("res_scale", "auto"), 0)], 720), this::resolutionPage);
-        pageRow(R.string.opt_page_quality, R.string.opt_page_quality_hint, "", this::qualityPage);
         int[] rates = frameRates();
         int rate = frameRate(rates);
         String[] rateNames = new String[rates.length];
@@ -1326,6 +1323,11 @@ final class OptionsMenu extends Dialog {
         indentNext = true;
         pageRow(R.string.opt_framegen, !a.hasFrameGenDll() ? R.string.fg_not_installed
                 : a.frameGenDllTested() ? R.string.fg_dll_tested_hint : R.string.fg_dll_untested_hint, a.frameGenLabel(), this::frameGenPage);
+        pageRow(R.string.opt_page_res, outputHere() ? R.string.opt_page_res_hint_output : R.string.opt_page_res_hint,
+                a.resolutionLabel(MainActivity.RES_SCALES[indexOf(MainActivity.RES_SCALES, a.prefs.getString("res_scale", "auto"), 0)], 720), this::resolutionPage);
+        pageRow(R.string.opt_page_quality, R.string.opt_page_quality_hint, "", this::qualityPage);
+        choice(R.string.opt_aspect, R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes),
+                a.prefs.getInt("tv_aspect", 0), a::setTvAspect);
         pageRow(R.string.opt_page_advanced, R.string.opt_page_advanced_hint, "", this::advancedPage);
         screens();
     }
@@ -1435,13 +1437,16 @@ final class OptionsMenu extends Dialog {
         }
         if (bottom && a.drcShapeSetting() != DrcShape.EXTEND)
             choice(R.string.opt_menu_place, R.string.menu_button_bottom, a.getResources().getStringArray(R.array.menu_places), a.menuPlace(), a::setMenuPlace);
-        choice(R.string.opt_aspect, R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes), a.prefs.getInt("tv_aspect", 0), a::setTvAspect);
         if (!a.tv) choice(R.string.opt_orientation, R.string.opt_orientation_hint, a.getResources().getStringArray(R.array.orientation_modes),
                 a.screenOrientation(), a::setScreenOrientation);
+        int last = rows.getChildCount() - 1;
+        if (rows.getChildAt(last).getTag() == HEADING) rows.removeViewAt(last);
     }
 
     private void advancedPage() {
         pageTitle(R.string.opt_page_advanced);
+        pageRow(R.string.opt_perf, R.string.opt_perf_hint, a.getString(a.prefs.getBoolean("perf_hud", false) ? R.string.opt_on : R.string.opt_off),
+                this::perfPage);
         if (GpuDrivers.supported())
             pageRow(R.string.opt_gpu_driver, R.string.opt_gpu_driver_hint, a.gpuDriverLabel(), this::gpuDriverPage);
         boolean vsync = MenuRules.vsyncLive(frameRate(frameRates()));
@@ -1451,8 +1456,6 @@ final class OptionsMenu extends Dialog {
                 a::setRecordThread);
         toggle(R.string.opt_cs_task_perf, R.string.opt_cs_task_perf_hint, a.prefs.getBoolean("cs_task_perf", true),
                 on -> a.setTaskPerf(on, this::fill));
-        pageRow(R.string.opt_perf, R.string.opt_perf_hint, a.getString(a.prefs.getBoolean("perf_hud", false) ? R.string.opt_on : R.string.opt_off),
-                this::perfPage);
         toggle(R.string.opt_detailed_log, R.string.opt_detailed_log_hint, a.prefs.getBoolean("detailed_log", false), on -> a.setBool("detailed_log", on));
         if (a.debuggable())
             submenu(R.string.opt_capture, R.string.opt_capture_hint, "", () -> Native.setOption("capture", 1));
@@ -1469,6 +1472,20 @@ final class OptionsMenu extends Dialog {
     }
 
     private void game() {
+        group(R.string.opt_group_sound);
+        volume(R.string.opt_music_volume, R.string.opt_music_volume_hint, "music_volume", MenuMusic::volume);
+        volume(R.string.opt_effects_volume, R.string.opt_effects_volume_hint, "effects_volume", i -> {});
+        String[] boosts = new String[MenuRules.BOOST_MAX + 1];
+        for (int i = 0; i < boosts.length; i++) boosts[i] = i == 0 ? a.getString(R.string.opt_off) : a.getString(R.string.opt_audio_boost_db, i);
+        choice(row(R.string.opt_audio_boost, R.string.opt_audio_boost_hint), boosts, MenuRules.boost(a.prefs.getInt("audio_boost_db", 0)), false, i -> {
+            a.prefs.edit().putInt("audio_boost_db", i).apply();
+            Native.setOption("audio_boost_db", i);
+            MenuMusic.boost(i);
+            rows.removeCallbacks(reloadSounds);
+            rows.postDelayed(reloadSounds, 400);
+        });
+        toggle(R.string.opt_low_latency_audio, R.string.opt_low_latency_audio_hint, a.prefs.getBoolean("low_latency_audio", false),
+                on -> a.prefs.edit().putBoolean("low_latency_audio", on).apply());
         group(R.string.opt_group_text);
         int[] langs = a.gameLanguages();
         String[] names = new String[langs.length];
@@ -1487,20 +1504,6 @@ final class OptionsMenu extends Dialog {
         if (space)
             choice(R.string.opt_menu_border, R.string.opt_menu_border_hint, a.getResources().getStringArray(R.array.menu_borders),
                     MenuArt.border(a.prefs), i -> MenuArt.setBorder(a.prefs, i));
-        group(R.string.opt_group_sound);
-        volume(R.string.opt_music_volume, R.string.opt_music_volume_hint, "music_volume", MenuMusic::volume);
-        volume(R.string.opt_effects_volume, R.string.opt_effects_volume_hint, "effects_volume", i -> {});
-        String[] boosts = new String[MenuRules.BOOST_MAX + 1];
-        for (int i = 0; i < boosts.length; i++) boosts[i] = i == 0 ? a.getString(R.string.opt_off) : a.getString(R.string.opt_audio_boost_db, i);
-        choice(row(R.string.opt_audio_boost, R.string.opt_audio_boost_hint), boosts, MenuRules.boost(a.prefs.getInt("audio_boost_db", 0)), false, i -> {
-            a.prefs.edit().putInt("audio_boost_db", i).apply();
-            Native.setOption("audio_boost_db", i);
-            MenuMusic.boost(i);
-            rows.removeCallbacks(reloadSounds);
-            rows.postDelayed(reloadSounds, 400);
-        });
-        toggle(R.string.opt_low_latency_audio, R.string.opt_low_latency_audio_hint, a.prefs.getBoolean("low_latency_audio", false),
-                on -> a.prefs.edit().putBoolean("low_latency_audio", on).apply());
         group(R.string.opt_group_files);
         submenu(R.string.opt_check_files, R.string.opt_check_files_hint, "", () -> GameCheck.ask(a, null));
         pageRow(R.string.folders_title, R.string.folders_hint, "", foldersPage);
@@ -1539,6 +1542,10 @@ final class OptionsMenu extends Dialog {
         toggle(R.string.opt_card_upgrades, R.string.opt_card_upgrades_hint, a.prefs.getBoolean("card_upgrades", true), on -> a.setBool("card_upgrades", on));
         if (a.cutTopApplies())
             toggle(R.string.opt_cut_top, R.string.opt_cut_top_hint, a.cutTopSetting(), a::setCutTop);
+        group(R.string.opt_group_third_party);
+        int packsOn = ModPacks.countOn(a.baseDir(), a.prefs);
+        pageRow(R.string.opt_packs, R.string.opt_packs_hint, packsOn > 0 ? a.getString(R.string.packs_on_count, packsOn) : "",
+                this::packsPage);
         group(R.string.opt_group_cheats);
         note(a.getString(R.string.cheats_backup));
         boolean cheats = a.prefs.getBoolean("cheats", false);
@@ -1585,10 +1592,6 @@ final class OptionsMenu extends Dialog {
             choice(R.string.opt_cheat_scraps, R.string.opt_cheat_scraps_hint, new String[]{a.getString(R.string.opt_off), "×2", "×5", "×10"},
                     indexOf(times, a.prefs.getInt("cheat_scraps", 1)), i -> a.setCheatScraps(times[i]));
         }
-        group(R.string.opt_group_third_party);
-        int packsOn = ModPacks.countOn(a.baseDir(), a.prefs);
-        pageRow(R.string.opt_packs, R.string.opt_packs_hint, packsOn > 0 ? a.getString(R.string.packs_on_count, packsOn) : "",
-                this::packsPage);
     }
 
     private void packsPage() {

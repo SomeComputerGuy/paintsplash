@@ -217,14 +217,14 @@ Row task_perf() {
 }
 
 std::vector<Row> advanced() {
-    std::vector<Row> rows = {title("opt_page_advanced"), toggle("opt_vsync", gfx::vsync_usual() ? "pc_vsync_off_hint" : "opt_vsync_hint", "vsync", gfx::vsync_usual()), task_perf(), overlay::row(), toggle("opt_detailed_log", "opt_detailed_log_hint", "detailed_log", false), heading("opt_group_delete"),
+    std::vector<Row> rows = {title("opt_page_advanced"), overlay::row(), toggle("opt_vsync", gfx::vsync_usual() ? "pc_vsync_off_hint" : "opt_vsync_hint", "vsync", gfx::vsync_usual()), task_perf(), toggle("opt_detailed_log", "opt_detailed_log_hint", "detailed_log", false), heading("opt_group_delete"),
             {.kind = Row::Delete, .label = text("opt_shaders"), .hint = text("opt_shaders_hint"), .values = {text("delete_save_go")}, .act = [](int) {
                  sure("opt_shaders", text("clear_shaders_text"), "clear_shaders_restart", [] {
                      options::set("forget_shaders", 1);
                      g_wish = Wish::Restart;
                  });
              }}};
-    if (!gfx::vsync_matters()) rows.erase(rows.begin() + 1);
+    if (!gfx::vsync_matters()) rows.erase(rows.begin() + 2);
     return rows;
 }
 
@@ -260,7 +260,7 @@ std::vector<Row> graphics() {
     static const int kAspects[] = {0, 1, 2};
     Row two = refilling(toggle("pc_two_windows", "pc_two_windows_hint", "two_windows", windows::count() == 2));
     two.hint = text("pc_two_windows_hint", {second_window_key()});
-    std::vector<Row> rows = {heading("opt_group_picture"), page("opt_page_res", text("opt_page_res_hint"), resolutions), page("opt_page_quality", text("opt_page_quality_hint"), quality), rate, lossless::row(),
+    std::vector<Row> rows = {heading("opt_group_picture"), rate, lossless::row(), page("opt_page_res", text("opt_page_res_hint"), resolutions), page("opt_page_quality", text("opt_page_quality_hint"), quality),
             choice("opt_aspect", "opt_aspect_hint", "tv_aspect", kAspects, ui::text_list("aspect_modes"), 0),
             {.kind = Row::Toggle, .label = text("pc_fullscreen"), .hint = fullscreen_key(), .values = on_off(), .at = windows::fullscreen(), .act = [](int on) { windows::set_fullscreen(on); }},
             two};
@@ -348,8 +348,8 @@ std::vector<Row> game() {
     for (int i = 1; i <= kBoosts; i++) boosts.push_back(text("opt_audio_boost_db", {std::to_string(i)}));
     Row boost{.kind = Row::Choice, .label = text("opt_audio_boost"), .hint = text("opt_audio_boost_hint"), .values = boosts,
               .at = std::clamp(options::number("audio_boost_db", 0), 0, kBoosts), .act = [](int i) { options::set("audio_boost_db", i); }, .wrap = false};
-    return {heading("opt_group_text"), language, heading("opt_group_sound"), volume("music_volume", "opt_music_volume", "opt_music_volume_hint"),
-            volume("effects_volume", "opt_effects_volume", "opt_effects_volume_hint"), boost, heading("opt_group_files"),
+    return {heading("opt_group_sound"), volume("music_volume", "opt_music_volume", "opt_music_volume_hint"),
+            volume("effects_volume", "opt_effects_volume", "opt_effects_volume_hint"), boost, heading("opt_group_text"), language, heading("opt_group_files"),
             {.kind = Row::Open, .label = text("opt_check_files"), .hint = text("opt_check_files_hint"), .act = [](int) { start_check(); }}, folders_menu::row(), safe_mode(), heading("opt_group_delete"),
             files_menu::remove_game()};
 }
