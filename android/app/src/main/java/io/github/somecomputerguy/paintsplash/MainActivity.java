@@ -2320,13 +2320,22 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private final Runnable faceDownSleep = () -> {
         lyingLong = true;
         keepScreenOn();
+        brightness(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_OFF);
         faceDown.sleep();
     };
+
+    private void brightness(float value) {
+        WindowManager.LayoutParams lp = getWindow().getAttributes();
+        if (lp.screenBrightness == value) return;
+        lp.screenBrightness = value;
+        getWindow().setAttributes(lp);
+    }
 
     boolean faceDownOffered() {
         if (faceDown == null) faceDown = new FaceDown(this, down -> {
             keyHandler.removeCallbacks(faceDownSleep);
             lyingLong = false;
+            brightness(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE);
             if (down) keyHandler.postDelayed(faceDownSleep, FACE_DOWN_AWAKE_MS);
             if (!atFront) return;
             if (down) leaveGame();
