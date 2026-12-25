@@ -592,7 +592,7 @@ final class Backup {
 
     static void cancelRemoval(File noBackup) { new File(noBackup, PENDING_REMOVE).delete(); }
 
-    static List<String> runRemoval(Context c, File base, File files, File noBackup, SharedPreferences prefs, Counter progress) throws IOException {
+    static List<String> runRemoval(Context c, File base, File files, File noBackup, Counter progress) throws IOException {
         String what = pendingRemoval(noBackup);
         List<String> failed = new ArrayList<>();
         if (REMOVE_SAVE.equals(what)) {

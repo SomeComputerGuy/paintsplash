@@ -815,11 +815,6 @@ static bool save_busy_locked(std::chrono::steady_clock::time_point now) {
 
 int fs_save_failures() { return g_save_failures; }
 
-int fs_save_writes() {
-    std::lock_guard<std::mutex> lk(g_fs_mutex);
-    return save_writes_locked();
-}
-
 bool fs_save_busy(std::chrono::steady_clock::time_point now) {
     std::lock_guard<std::mutex> lk(g_fs_mutex);
     return save_busy_locked(now);

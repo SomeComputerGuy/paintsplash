@@ -4088,7 +4088,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             Backup.Counter c = (done, total) -> p.at(getString(R.string.remove_progress, done, total));
             List<String> failed;
             try {
-                failed = Backup.runRemoval(this, baseDir(), getFilesDir(), getNoBackupFilesDir(), prefs, c);
+                failed = Backup.runRemoval(this, baseDir(), getFilesDir(), getNoBackupFilesDir(), c);
             } catch (IOException e) {
                 return "!" + e.getMessage();
             }

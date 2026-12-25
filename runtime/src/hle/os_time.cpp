@@ -21,11 +21,6 @@ int64_t days_from_1970(int64_t y, int m, int d) {
 }
 
 int64_t floor_div(int64_t a, int64_t b) { return a / b - ((a % b != 0) && ((a < 0) != (b < 0))); }
-
-uint32_t load_be32(const uint8_t* p) { return uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | p[3]; }
-void store_be32(uint8_t* p, uint32_t v) {
-    p[0] = uint8_t(v >> 24), p[1] = uint8_t(v >> 16), p[2] = uint8_t(v >> 8), p[3] = uint8_t(v);
-}
 }  // namespace
 
 int64_t days_from_2000(int64_t y, int m, int d) { return days_from_1970(y, m, d) - kDays1970To2000; }

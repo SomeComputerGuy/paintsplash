@@ -186,26 +186,6 @@ final class ControlsView extends SeeThroughView {
         }
     }
 
-    private android.os.Vibrator vibrator;
-
-    private void buzz(Control c) {
-        if (vibrator == null) vibrator = (android.os.Vibrator) getContext().getSystemService(Context.VIBRATOR_SERVICE);
-        if (vibrator == null || !vibrator.hasVibrator()) return;
-        long[] w;
-        if (c.kind == KIND_DPAD) w = new long[] {0, 10};
-        else if (c.kind != KIND_BUTTON) return;
-        else if (c.bit == Native.A) w = new long[] {0, 18};
-        else if (c.bit == Native.B) w = new long[] {0, 14, 60, 14};
-        else if (c.bit == Native.X) w = new long[] {0, 45};
-        else if (c.bit == Native.Y) w = new long[] {0, 40, 60, 14};
-        else if (c.bit == Native.ZL || c.bit == Native.ZR || c.bit == Native.L || c.bit == Native.R) w = new long[] {0, 7};
-        else w = new long[] {0, 8, 40, 8, 40, 8};
-        try {
-            vibrator.vibrate(android.os.VibrationEffect.createWaveform(w, -1));
-        } catch (RuntimeException ignored) {
-        }
-    }
-
     private boolean controllerView() {
         return drcBackdrop && !backdropTouch && noController && controlsVisible && !touchless;
     }
@@ -675,13 +655,6 @@ final class ControlsView extends SeeThroughView {
                 drawPerfLine(canvas, hint, hb, size, perfText, perfBox);
             }
         }
-    }
-
-    private static int mix(int a, int b, float t) {
-        int r = (int) (((a >> 16) & 0xFF) * (1 - t) + ((b >> 16) & 0xFF) * t);
-        int g = (int) (((a >> 8) & 0xFF) * (1 - t) + ((b >> 8) & 0xFF) * t);
-        int bl = (int) ((a & 0xFF) * (1 - t) + (b & 0xFF) * t);
-        return 0xFF000000 | r << 16 | g << 8 | bl;
     }
 
     void setAppearance(boolean visible, float scale, float opacity) {

@@ -1879,16 +1879,6 @@ HLE(coreinit, OSSleepThread) {
     }
     park_wait(lk, q->cv, [&] { return t->woken.load(); }, W_SLEEPQ, arg(c, 0));
 }
-void os_wakeup_thread_queue(uint32_t queue) {
-    HSleep* q = g_sleepq.get(queue);
-    {
-        std::lock_guard<std::mutex> lk(q->m);
-        q->gen++;
-        for (HostThread* t : q->waiters) t->woken = true;
-        q->waiters.clear();
-    }
-    q->cv.notify_all();
-}
 
 struct HRendezvous {
     std::mutex m;
