@@ -610,6 +610,8 @@
     <string name="opt_cheat_things_hint">Anche le carte degli oggetti veri, come il limone o il ventilatore, sono colorate.</string>
     <string name="opt_cheat_kamek">Disattiva Kamek</string>
     <string name="opt_cheat_kamek_hint">Kamek non irrompe più nelle battaglie per stregare le tue carte. Nella storia resta.</string>
+    <string name="opt_cheat_spin">Gira la carta! gratis</string>
+    <string name="opt_cheat_spin_hint">Gira la carta! costa 0 monete, anche se volti le carte o le rallenti.</string>
     <string name="opt_cheat_strike">Il primo colpo vince sempre</string>
     <string name="opt_cheat_strike_hint">Se salti su un nemico o lo colpisci col martello per primo, è subito sconfitto, per quanto sia forte. Le battaglie contro i boss e della storia restano, e anche quelle contro i nemici che il tuo colpo non ferisce.</string>
     <string name="opt_cheat_hearts">Cuori: cura completa</string>

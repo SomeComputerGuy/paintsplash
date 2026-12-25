@@ -77,6 +77,7 @@ void apply(const std::string& name) {
     else if (name == "cheat_cards") cheats::paint_cards(on(false));
     else if (name == "cheat_things") cheats::paint_real_things(on(false));
     else if (name == "cheat_kamek") cheats::keep_kamek_away(on(false));
+    else if (name == "cheat_spin") cheats::free_spin(on(false));
     else if (name == "cheat_strike") cheats::win_first_strikes(on(false));
     else if (name == "cheat_hearts") cheats::fill_by_hearts(on(false));
     else if (name == "cheat_mushrooms") cheats::fill_by_mushrooms(on(false));
@@ -146,7 +147,7 @@ void forget(const std::string& name) {
 
 void apply_all() {
     for (const char* name : {"res_scale", "res_scale_drc", "dyn_res", "edge_smoothing", "depth_of_field", "bloom_strength", "shadows", "aniso", "vsync",
-                             "tv_aspect", "frame_rate", "auto_state", "audio_boost_db", "easy_buttons", "rumble", "detailed_log", "cheats", "cheat_coins", "cheat_shop", "cheat_paint", "cheat_scraps", "cheat_cards", "cheat_keep", "cheat_attack", "cheat_block", "cheat_hearts", "cheat_mushrooms", "cheat_hp", "cheat_kamek", "cheat_strike", "cheat_things", "unused_cards", "card_upgrades", "intro_skip"})
+                             "tv_aspect", "frame_rate", "auto_state", "audio_boost_db", "easy_buttons", "rumble", "detailed_log", "cheats", "cheat_coins", "cheat_shop", "cheat_paint", "cheat_scraps", "cheat_cards", "cheat_keep", "cheat_attack", "cheat_block", "cheat_hearts", "cheat_mushrooms", "cheat_hp", "cheat_kamek", "cheat_spin", "cheat_strike", "cheat_things", "unused_cards", "card_upgrades", "intro_skip"})
         if (g_values.contains(name) || g_plain.contains(name)) apply(name);
 }
 

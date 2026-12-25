@@ -601,6 +601,8 @@
     <string name="opt_cheat_things_hint">As cartas de objetos reais, como o limão ou a ventoinha, também ficam pintadas.</string>
     <string name="opt_cheat_kamek">Desativar o Kamek</string>
     <string name="opt_cheat_kamek_hint">O Kamek já não aparece nos combates para enfeitiçar as tuas cartas. Na história continua a aparecer.</string>
+    <string name="opt_cheat_spin">Roleta de combate grátis</string>
+    <string name="opt_cheat_spin_hint">A roleta de combate custa 0 moedas, mesmo que vires ou abrandes as cartas.</string>
     <string name="opt_cheat_strike">O primeiro golpe ganha sempre</string>
     <string name="opt_cheat_strike_hint">Se saltares sobre um inimigo ou lhe acertares com o martelo primeiro, ele é logo derrotado, por mais forte que seja. Os combates com chefes e da história mantêm-se, e também com inimigos a quem o teu golpe não causa dano.</string>
     <string name="opt_cheat_hearts">Corações curam tudo</string>

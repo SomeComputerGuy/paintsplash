@@ -107,6 +107,7 @@ void use_language(const std::string& language, const std::string& region) {
     std::vector<std::string> folders = {"values"};
     if (language != "en") folders.push_back("values-" + language);
     else if (region == "GB") folders.push_back("values-en-rGB");
+    if (language != "en" && region == "US") folders.push_back("values-" + language + "-rUS");
     for (const std::string& f : folders)
         for (const char* file : {"/strings.xml", "/strings_more.xml", "/desktop.xml"}) read(f + file);
 }

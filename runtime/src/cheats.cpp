@@ -39,13 +39,19 @@ const release::Code kGuards{0x02120DF8}, kStartGuard{0x02120558}, kStartFrog{0x0
 constexpr uint32_t kBattleStart = 160, kHammered = 1, kJumpedOn = 2, kSetMusic = 16, kResult = 40, kWon = 1, kForBattle = 64, kBackInPlace = 27;
 constexpr std::string_view kBossMusic = "BOSS_";
 const release::Code kBattleEnemy{0x022ED040}, kBattleSet{0x022EC234}, kHoldPlace{0x025DDE0C};
-std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_no_kamek{false}, g_strike{false}, g_things{false}, g_shop{false}, g_fill_by_hearts{false}, g_fill_by_mushrooms{false}, g_keep_hp{false}, g_keep{false}, g_attacks{false}, g_blocks{false};
+constexpr uint32_t kSpinPrice = 0x20, kFacesPrice = 0x34, kSlowPrice = 0x38, kNumbersSize = 80, kBattleButtons = 0x288, kSpinButtons = 0x270, kButtonsReady = 2, kBattleMap = 0x90, kBattleEvent = 0x354, kHueysCoins = 10;
+constexpr std::string_view kSpinLesson = "btl/event/as_btl_event_tn_ba_01";
+const release::Data kBattleUi{0x100B5F44}, kAlignCoins{0x10092A78}, kSpinButton{0x1001EBFC}, kFacesButton{0x10020988}, kSlowButton{0x1002095C}, kButtonCoins{0x1001ED90}, kButtonShadow{0x1001EB04}, kCoinsLabel{0x1001EC14};
+const release::Code kBattleNumbers{0x021EC81C};
+std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_no_kamek{false}, g_spin{false}, g_strike{false}, g_things{false}, g_shop{false}, g_fill_by_hearts{false}, g_fill_by_mushrooms{false}, g_keep_hp{false}, g_keep{false}, g_attacks{false}, g_blocks{false};
 std::atomic<int> g_scraps{1};
 struct Thing {
     uint32_t real, replica, painted;
 };
 bool g_free = false;
 unsigned g_loads = 0;
+bool g_free_spin = false, g_spin_shown_free = false;
+unsigned g_spin_loads = 0;
 int g_healed = 0;
 std::vector<uint16_t> g_painted;
 std::vector<Thing> g_real_things;
@@ -140,6 +146,21 @@ bool prices_change() {
     g_free = free;
     g_loads = ss::load_count();
     return change;
+}
+
+void show_spin_prices(Cpu* c, uint32_t buttons, uint32_t spin_buttons) {
+    const uint32_t numbers = guest_call(c, kBattleNumbers, {});
+    const uint32_t shown[][3] = {{buttons, kSpinButton, kSpinPrice}, {spin_buttons, kFacesButton, kFacesPrice}, {spin_buttons, kSlowButton, kSlowPrice}};
+    for (const auto& [layout, button, price] : shown)
+        for (uint32_t text : {(uint32_t)kButtonCoins, (uint32_t)kButtonShadow}) {
+            c->f[1].ps0 = c->f[1].ps1 = 0;
+            guest_call(c, kSetText, {layout, button, text, kCoinsLabel, ld32(kAlignCoins), 1, 0, ld32(numbers + price)});
+        }
+}
+
+bool spin_lesson() {
+    const uint32_t map = ld32(ld32(kBattles) + kBattleMap), event = map ? ld32(map + kBattleEvent) : 0;
+    return event && mem::read_cstr(event) == kSpinLesson;
 }
 
 bool hearts() { return g_on.load(std::memory_order_relaxed) && g_fill_by_hearts.load(std::memory_order_relaxed); }
@@ -260,6 +281,9 @@ b 0x%08X
 0x%08X = bl _ScrapsPicked
 0x%08X = bla import.paintsplash.BattleStarts
 0x%08X = bla import.paintsplash.BattleSkipped
+0x%08X = bla import.paintsplash.SpinPrices
+0x%08X = bla import.paintsplash.SpinRuns
+0x%08X = bla import.paintsplash.HueyPays
 )ASM", release::code(0x02212230), release::code(0x02212294), release::code(0x02181270), release::code(0x021814D0), release::code(0x022CB468), release::code(0x02211048), release::code(0x0221222C), release::code(0x02212290),
              release::code(0x02212320), release::code(0x0218126C), release::code(0x021814CC), release::code(0x022CB464),
              release::code(0x02621F7C), release::code(0x0261F3DC), release::code(0x0262332C), release::code(0x026233D0),
@@ -267,7 +291,8 @@ b 0x%08X
              release::code(0x022C4DF0), release::code(0x022C7354),
              release::code(0x0213D0E8),
              release::code(0x0231F770), release::code(0x0213DD40), release::code(0x02144274), release::code(0x0213C458), release::code(0x022C7374),
-             release::code(0x022B3A28), release::code(0x022B3B08));
+             release::code(0x022B3A28), release::code(0x022B3B08),
+             release::code(0x021EC878), release::code(0x021A5830), release::code(0x024C43A4));
     return text;
 }
 
@@ -289,11 +314,13 @@ void paint_real_things(bool on) { g_things = on; }
 bool paints_cards() { return cards(); }
 bool keeps_cards() { return g_on.load(std::memory_order_relaxed) && g_keep.load(std::memory_order_relaxed); }
 void keep_kamek_away(bool on) { g_no_kamek = on; }
+void free_spin(bool on) { g_spin = on; }
 void win_first_strikes(bool on) { g_strike = on; }
 
 void on_swap() {
     using namespace game_state;
     set_rating();
+    g_free_spin = g_on.load(std::memory_order_relaxed) && g_spin.load(std::memory_order_relaxed);
     const uint32_t state = now(), pouch = ld32(kPouch);
     if (state & kTitle || !ok(pouch, kPouchSize)) return;
     if (coins() && state & (kPlaying | kBattle | kWorldMap)) {
@@ -352,6 +379,27 @@ HLE(paintsplash, DealerRuns) {
 
 HLE(paintsplash, DealerShows) { c->r[5] = shop_price(c->r[25]); }
 HLE(paintsplash, DealerAsks) { c->r[0] = shop_price(c->r[24]); }
+
+HLE(paintsplash, SpinPrices) {
+    c->r[0] = ld32(c->r[1] + 0x14);
+    if (!g_free_spin) return;
+    static const uint32_t free = mem::host_alloc(kNumbersSize);
+    for (uint32_t at = 0; at < kNumbersSize; at += 4)
+        st32(free + at, at == kSpinPrice || at == kFacesPrice || at == kSlowPrice ? 0 : ld32(c->r[3] + at));
+    c->r[3] = free;
+}
+
+HLE(paintsplash, SpinRuns) {
+    const uint32_t spin = c->r[29];
+    if ((g_free_spin != g_spin_shown_free || g_spin_loads != ss::load_count()) && ld8(spin + kButtonsReady)) {
+        g_spin_shown_free = g_free_spin;
+        g_spin_loads = ss::load_count();
+        show_spin_prices(c, ld32(kBattleUi) + kBattleButtons, spin + kSpinButtons);
+    }
+    c->r[0] = 0;
+}
+
+HLE(paintsplash, HueyPays) { c->r[31] = g_free_spin && spin_lesson() ? kHueysCoins : c->r[3]; }
 
 HLE(paintsplash, HeartHeals) { c->r[4] = g_healed = filled((int8_t)c->r[4]); }
 HLE(paintsplash, HeartShows) { c->r[5] = std::max((int)(int8_t)c->r[5], std::exchange(g_healed, 0)); }

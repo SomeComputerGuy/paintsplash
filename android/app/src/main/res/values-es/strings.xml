@@ -610,6 +610,8 @@
     <string name="opt_cheat_things_hint">Las cartas de objetos reales, como el limón o el ventilador, también están pintadas.</string>
     <string name="opt_cheat_kamek">Desactivar a Kamek</string>
     <string name="opt_cheat_kamek_hint">Kamek ya no irrumpe en los combates para hechizar tus cartas. Sigue apareciendo en la historia.</string>
+    <string name="opt_cheat_spin">Carrusel de cartas gratis</string>
+    <string name="opt_cheat_spin_hint">El carrusel de cartas cuesta 0 monedas, también si ves el anverso de las cartas o haces que giren más despacio.</string>
     <string name="opt_cheat_strike">Golpear primero siempre gana</string>
     <string name="opt_cheat_strike_hint">Si saltas sobre un enemigo o le das con el martillo primero, cae al momento, por fuerte que sea. Los combates contra jefes y de la historia se mantienen, y también contra enemigos a los que tu golpe no hace daño.</string>
     <string name="opt_cheat_hearts">Corazones: cura total</string>

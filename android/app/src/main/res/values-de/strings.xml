@@ -610,6 +610,8 @@
     <string name="opt_cheat_things_hint">Auch die Karten echter Dinge wie Zitrone oder Ventilator sind eingefärbt.</string>
     <string name="opt_cheat_kamek">Kamek abschalten</string>
     <string name="opt_cheat_kamek_hint">Kamek platzt nicht mehr in Kämpfe, um deine Karten zu verhexen. In der Geschichte bleibt er.</string>
+    <string name="opt_cheat_spin">Kartenrad gratis</string>
+    <string name="opt_cheat_spin_hint">Das Kartenrad kostet 0 Münzen, auch wenn du die Karten umdrehst oder verlangsamst.</string>
     <string name="opt_cheat_strike">Erstschlag siegt immer</string>
     <string name="opt_cheat_strike_hint">Springst du zuerst auf einen Gegner oder triffst ihn mit dem Hammer, ist er sofort besiegt, egal wie stark er ist. Kämpfe gegen Bosse und in der Geschichte bleiben, auch gegen Gegner, denen dein Treffer nicht schadet.</string>
     <string name="opt_cheat_hearts">Herzen heilen ganz</string>

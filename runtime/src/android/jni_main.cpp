@@ -705,6 +705,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "cheat_cards") cheats::paint_cards(value != 0);
     else if (n == "cheat_things") cheats::paint_real_things(value != 0);
     else if (n == "cheat_kamek") cheats::keep_kamek_away(value != 0);
+    else if (n == "cheat_spin") cheats::free_spin(value != 0);
     else if (n == "cheat_strike") cheats::win_first_strikes(value != 0);
     else if (n == "cheat_hearts") cheats::fill_by_hearts(value != 0);
     else if (n == "cheat_mushrooms") cheats::fill_by_mushrooms(value != 0);

@@ -604,6 +604,8 @@
     <string name="opt_cheat_things_hint">レモンやせんぷうきなど、本物のモノのカードにも色がぬられます。</string>
     <string name="opt_cheat_kamek">カメックを出さない</string>
     <string name="opt_cheat_kamek_hint">カメックがバトルに乱入して、カードにいたずらすることがなくなります。ストーリーには登場します。</string>
+    <string name="opt_cheat_spin">ラッキースロットが無料</string>
+    <string name="opt_cheat_spin_hint">ラッキースロットが0コインになります。カードをオモテにしたり、スローにしたりするときも0コインです。</string>
     <string name="opt_cheat_strike">先制攻撃で必ず勝つ</string>
     <string name="opt_cheat_strike_hint">先にジャンプやハンマーを当てると、どんなに強い敵でもすぐに倒せます。ボスやストーリーのバトルと、最初の攻撃でダメージを受けない敵とのバトルは、そのままです。</string>
     <string name="opt_cheat_hearts">ハートで全回復</string>

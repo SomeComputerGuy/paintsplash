@@ -1549,6 +1549,8 @@ final class OptionsMenu extends Dialog {
             indentNext = true;
             toggle(R.string.opt_cheat_kamek, R.string.opt_cheat_kamek_hint, a.prefs.getBoolean("cheat_kamek", false), on -> a.setBool("cheat_kamek", on));
             indentNext = true;
+            toggle(R.string.opt_cheat_spin, R.string.opt_cheat_spin_hint, a.prefs.getBoolean("cheat_spin", false), on -> a.setBool("cheat_spin", on));
+            indentNext = true;
             toggle(R.string.opt_cheat_hp, R.string.opt_cheat_hp_hint, a.prefs.getBoolean("cheat_hp", false), on -> a.setBool("cheat_hp", on));
             indentNext = true;
             toggle(R.string.opt_cheat_hearts, R.string.opt_cheat_hearts_hint, a.prefs.getBoolean("cheat_hearts", false), on -> a.setBool("cheat_hearts", on));

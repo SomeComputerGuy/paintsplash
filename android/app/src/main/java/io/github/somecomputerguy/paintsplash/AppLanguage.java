@@ -22,7 +22,7 @@ final class AppLanguage {
         int[] langs = forRelease(setUp ? release : "");
         String l = setUp && pref != null && !pref.isEmpty() ? pref : device;
         if (!allowed(l, langs)) l = allowed("en", langs) ? "en" : LANGUAGES[langs[0]];
-        return new String[] {l, "en".equals(l) && "CS-EUR".equals(release) ? "GB" : ""};
+        return new String[] {l, "en".equals(l) && "CS-EUR".equals(release) ? "GB" : !"en".equals(l) && "CS-USA".equals(release) ? "US" : ""};
     }
 
     static java.util.Locale locale(android.content.SharedPreferences p) {
