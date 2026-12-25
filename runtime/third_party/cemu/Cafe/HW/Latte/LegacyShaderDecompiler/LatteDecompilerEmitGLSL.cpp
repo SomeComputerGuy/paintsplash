@@ -3798,7 +3798,7 @@ void LatteDecompiler_emitGLSLHelperFunctions(LatteDecompilerShaderContext* shade
 	if (shaderContext->options->finiteColorOutputs && shaderContext->shaderType == LatteConst::ShaderType::Pixel)
 		fCStr_shaderSource->add("vec4 paintsplash_finite(vec4 v){ v = mix(v, sign(v) * 65000.0, isinf(v)); return mix(v, vec4(0.0), isnan(v)); }" _CRLF);
 	if (shaderContext->shaderType == LatteConst::ShaderType::Vertex)
-		fCStr_shaderSource->add("vec4 paintsplash_bounded(vec4 v){ return clamp(mix(v, vec4(0.0), isnan(v)), -4294967296.0, 4294967296.0); }" _CRLF);
+		fCStr_shaderSource->add("vec4 paintsplash_bounded(vec4 v){ uvec4 m = floatBitsToUint(v) & 0x7FFFFFFFu; return uintBitsToFloat(((floatBitsToUint(v) & 0x80000000u) | min(m, uvec4(0x4F800000u))) * uvec4(lessThanEqual(m, uvec4(0x7F800000u)))); }" _CRLF);
 	// mul non-ieee way (0*NaN/INF => 0.0)
 	if (shaderContext->options->strictMul)
 	{
