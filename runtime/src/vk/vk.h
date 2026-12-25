@@ -231,6 +231,7 @@ uint32_t& draws_since_commit();  // draws recorded since the last submission
 // make an image ready for `use` (records a barrier; ends the render pass if needed)
 void prepare(Image& img, Use use);
 bool copy_whole(Image& from, Image& to);
+extern std::pair<Surface*, Surface*> g_game_copy;
 // for sampling by these shader stages only (VK_PIPELINE_STAGE_VERTEX/FRAGMENT_SHADER_BIT): the GPU
 // can still overlap the other stages' work with the write before
 void prepare_read(Image& img, VkPipelineStageFlags stages);

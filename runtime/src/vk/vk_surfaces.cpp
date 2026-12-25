@@ -1861,6 +1861,8 @@ static uint32_t element_offset(const LatteAddrLib::AddrSurfaceInfo_OUT& info, La
     return LatteAddrLib::ComputeSurfaceAddrFromCoordMacroTiledCached(x, y, ci);
 }
 
+std::pair<Surface*, Surface*> g_game_copy;
+
 void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uint32_t dstAddr, uint32_t dstMip, uint32_t dstSlice) {
     auto* s = (GX2Surface*)mem::ptr(srcAddr);
     auto* d = (GX2Surface*)mem::ptr(dstAddr);
@@ -1908,6 +1910,7 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
         src->sampledSinceWrite = true;
         const ProfName name("made by the game", sbase);
         const bool copied = copy_whole(src->img, dst->img);
+        if (copied) g_game_copy = {src, dst};
         if (!copied) {
             prepare(src->img, Use::COPY_SRC);
             prepare(dst->img, Use::COPY_DST);

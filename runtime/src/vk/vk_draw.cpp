@@ -2798,20 +2798,24 @@ static bool interchangeable(const Image& a, const Image& b) {
            a.mips == 1 && b.mips == 1;
 }
 
-static void take_copied_target(Image& target, Image& copy) {
+static bool g_copy_read_too = false;
+
+static bool take_copied_target(Image& target, Image& copy) {
     if (!copy.contents || copy.contents != target.contents || !copy.unreadCopy.commands || copy.unreadCopy.commands != R.cmdSerial ||
         !interchangeable(target, copy))
-        return;
+        return false;
     end_pass();
     g_copy_swaps.push_back({&target, &copy, copy.unreadCopy});
     std::swap(target, copy);
     target.unreadCopy = {};
     target.contents = 0;
+    return true;
 }
 
 // a copy of `s` taken now, for sampling while `s` is a bound attachment (Vulkan forbids reading an
 // attachment of the current render pass as a texture)
 static Surface* feedback_copy(Surface* s, bool replaced) {
+    if (replaced && g_game_copy.first == s && !g_copy_read_too && take_copied_target(s->img, g_game_copy.second->img)) return g_game_copy.second;
     if (!s->feedbackCopy) {
         auto* c = new Surface();
         c->width = s->width;
@@ -6129,6 +6133,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         if (g_tv_page_target && colors[i]->addr == g_tv_page_target->addr) g_tv_page_target = nullptr;
         if (!(replaced >> (8 + i) & 1)) adopt_newer_alias(colors[i]);
     }
+    if (const Surface* c = g_game_copy.second; replaced && c) g_copy_read_too = units_reading(regs, vs, true, c->addr) || units_reading(regs, ps, false, c->addr);
     FeedbackSwapScope unswap;
     resolve_textures(regs, vs, true, colors, depth, replaced, vtex);
     resolve_textures(regs, ps, false, colors, depth, replaced, ptex);
