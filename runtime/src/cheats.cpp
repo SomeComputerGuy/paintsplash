@@ -26,6 +26,9 @@ const release::Data kPouch{0x100B5F54}, kField{0x100B5EEC};
 constexpr uint32_t kShopState = 0x38, kShopPrices = 0x4C, kShopFirst = 0x94, kShopEnd = 0x98, kShopPlaces = 66, kShopOpens = 2, kOfferItem = 16, kItemPrice = 20;
 const release::Data kAlign{0x10092A74}, kPriceText{0x10090B44}, kPriceLabel{0x10090BDC};
 const release::Code kSetText{0x02633A30};
+constexpr uint32_t kDealerState = 0x38, kDealerCells = 0xD8, kDealerNextCells = 0xE8, kDealerPage = 0xFC, kDealerFirst = 0x104, kDealerEnd = 0x108, kDealerThing = 0x110, kDealerPrice = 0x118, kDealerPlaces = 10, kDealerOpens = 30, kDealerTurnsPage = 60, kGamePad = 0x647263;
+const release::Data kDealerLabel{0x10091540};
+const release::Code kSetDigits{0x026284E0};
 constexpr uint32_t kHp = 244, kMostHp = 248, kUnitMostHp = 484, kUnitHp = 492, kUnits = 132, kFirstUnit = 24, kAttackAmount = 4716, kAttackScript = 256;
 constexpr std::string_view kMushroom = "btl/player/as_btl_kinoko";
 const release::Data kBattles{0x100B5F40}, kPeople{0x100B5F00};
@@ -122,6 +125,21 @@ void show_prices(Cpu* c, uint32_t shop) {
         c->f[1].ps0 = c->f[1].ps1 = 0;
         guest_call(c, kSetText, {ld32(shop + kShopPrices), name, kPriceText, kPriceLabel, ld32(kAlign), 0, 0, (uint32_t)shop_price(ld32(ld32(first + 4 * n) + kOfferItem))});
     }
+}
+
+void show_dealer_prices(Cpu* c, uint32_t dealer) {
+    const uint32_t cells = ld32(dealer + (ld32(dealer + kDealerState) == kDealerTurnsPage ? kDealerNextCells : kDealerCells)), things = ld32(item_table() + 8);
+    const uint32_t first = ld32(dealer + kDealerFirst), count = first ? (ld32(dealer + kDealerEnd) - first) / 4 : 0, page = ld32(dealer + kDealerPage) * kDealerPlaces;
+    for (uint32_t n = 0; n < kDealerPlaces && page + n < count; n++)
+        guest_call(c, kSetDigits, {ld32(cells + 4 * n), kDealerLabel, (uint32_t)shop_price(ld32(things + 4 * ld32(first + 4 * (page + n)))), kGamePad});
+    if (const int32_t thing = ld32(dealer + kDealerThing); thing >= 0) st32(dealer + kDealerPrice, shop_price(ld32(things + 4 * thing)));
+}
+
+bool prices_change() {
+    const bool free = shop(), loaded = g_loads != ss::load_count(), change = free != g_free || loaded;
+    g_free = free;
+    g_loads = ss::load_count();
+    return change;
 }
 
 bool hearts() { return g_on.load(std::memory_order_relaxed) && g_fill_by_hearts.load(std::memory_order_relaxed); }
@@ -227,6 +245,11 @@ b 0x%08X
 0x%08X = bla import.paintsplash.ShopShows
 0x%08X = bla import.paintsplash.ShopChecks
 0x%08X = bla import.paintsplash.ShopTakes
+0x%08X = bla import.paintsplash.DealerRuns
+0x%08X = bla import.paintsplash.DealerShows
+0x%08X = bla import.paintsplash.DealerShows
+0x%08X = bla import.paintsplash.DealerAsks
+0x%08X = bla import.paintsplash.DealerAsks
 0x%08X = bla import.paintsplash.HeartShows
 0x%08X = bla import.paintsplash.HeartHeals
 0x%08X = bla import.paintsplash.MushroomHeals
@@ -240,6 +263,7 @@ b 0x%08X
 )ASM", release::code(0x02212230), release::code(0x02212294), release::code(0x02181270), release::code(0x021814D0), release::code(0x022CB468), release::code(0x02211048), release::code(0x0221222C), release::code(0x02212290),
              release::code(0x02212320), release::code(0x0218126C), release::code(0x021814CC), release::code(0x022CB464),
              release::code(0x02621F7C), release::code(0x0261F3DC), release::code(0x0262332C), release::code(0x026233D0),
+             release::code(0x026298DC), release::code(0x02628A64), release::code(0x02628B80), release::code(0x02629D4C), release::code(0x02629E10),
              release::code(0x022C4DF0), release::code(0x022C7354),
              release::code(0x0213D0E8),
              release::code(0x0231F770), release::code(0x0213DD40), release::code(0x02144274), release::code(0x0213C458), release::code(0x022C7374),
@@ -314,16 +338,20 @@ HLE(paintsplash, BattleSkipped) {
 
 HLE(paintsplash, ShopRuns) {
     const uint32_t shop_task = c->r[31] = c->r[3];
-    const bool free = shop(), loaded = g_loads != ss::load_count();
-    if (free == g_free && !loaded) return;
-    g_free = free;
-    g_loads = ss::load_count();
-    if (ld32(shop_task + kShopState) >= kShopOpens) show_prices(c, shop_task);
+    if (prices_change() && ld32(shop_task + kShopState) >= kShopOpens) show_prices(c, shop_task);
 }
 
 HLE(paintsplash, ShopShows) { c->r[10] = shop_price(c->r[12]); }
 HLE(paintsplash, ShopChecks) { c->r[9] = shop_price(c->r[7]); }
 HLE(paintsplash, ShopTakes) { c->r[7] = shop_price(c->r[6]); }
+
+HLE(paintsplash, DealerRuns) {
+    const uint32_t dealer = c->r[31] = c->r[3];
+    if (prices_change() && ld32(dealer + kDealerState) >= kDealerOpens) show_dealer_prices(c, dealer);
+}
+
+HLE(paintsplash, DealerShows) { c->r[5] = shop_price(c->r[25]); }
+HLE(paintsplash, DealerAsks) { c->r[0] = shop_price(c->r[24]); }
 
 HLE(paintsplash, HeartHeals) { c->r[4] = g_healed = filled((int8_t)c->r[4]); }
 HLE(paintsplash, HeartShows) { c->r[5] = std::max((int)(int8_t)c->r[5], std::exchange(g_healed, 0)); }
