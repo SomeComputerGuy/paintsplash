@@ -46,11 +46,12 @@ constexpr auto kOrdersWait = std::chrono::milliseconds(50);
 constexpr int64_t kSoundPicture = 33'367, kSoundFrame = 3'000, kSoundMost = 100'000;
 constexpr uint32_t kBlankPictures = 248, kNoSwap = 309, kCameras = 84, kNextCamera = 368, kPasses = 424, kDraws = 28, kCopiesTo = 60;
 constexpr auto kEach = std::chrono::milliseconds(50);
-constexpr int kUnseenLeast = 4;
+constexpr int kUnseenLeast = 4, kAskedSteps = 4;
 constexpr auto kGap = std::chrono::milliseconds(500), kHintAfter = std::chrono::milliseconds(2000), kHintUntil = std::chrono::milliseconds(5000);
 
-std::atomic<bool> g_offered{false}, g_asked{false}, g_press{false}, g_held{false};
+std::atomic<bool> g_offered{false}, g_press{false}, g_held{false};
 std::atomic<int64_t> g_sound{0};
+std::atomic<int> g_asked{0};
 uint64_t g_pictures = 0;
 Clock::time_point g_since, g_shown, g_ran, g_scene, g_scene_from;
 bool g_unseen = false;
@@ -112,7 +113,8 @@ void after_step(Cpu* c) {
     const bool plays = field_plays();
     const bool elsewhere = settings_button::scene() != 'D' || game_state::read() & (game_state::kTitle | game_state::kBattle | game_state::kMenu | game_state::kCutout);
     const bool scene = plays && !elsewhere && mario_held();
-    const bool asked = g_asked.exchange(false) || ((scene || on()) && talk_asks(c));
+    const bool asked = g_asked || ((scene || on()) && talk_asks(c));
+    if (g_asked) g_asked--;
     g_offered = scene && !asked;
     const bool fast = g_held && !g_stopped && !elsewhere && !asked && (scene || (on() && !plays));
     if (now - g_scene > kGap) g_scene_from = now;
@@ -171,12 +173,12 @@ HLE(paintsplash, SceneShows) {
 }
 
 HLE(paintsplash, SceneAsksPad) {
-    g_asked = true;
+    g_asked = kAskedSteps;
     c->r[0] = 1;
 }
 
 HLE(paintsplash, SceneWaitsPad) {
-    g_asked = true;
+    g_asked = kAskedSteps;
     c->r[31] = c->r[3];
 }
 }
