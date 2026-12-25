@@ -157,10 +157,8 @@ void set_paused(bool paused) {
     } else {
         flush();
         if (g_active) return;
-        if (AAudioStream_requestStart(g_stream) == AAUDIO_OK) {
-            g_active = true;
-            return;
-        }
+        // a callback that meets the pause ends AudioTrack's callback thread (Android 11), and a
+        // restarted stream then stays silent: a new one each time
         AAudioStream_close(g_stream);
         g_stream = nullptr;
         open_or_retry();
