@@ -330,6 +330,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 - **Cutouts on the top screen:** with two screens, draw your cutout on the top one
 - **Skip the opening fade:** the title screen appears right away
 - **Intro Skip** (off from the start): skips the opening video when you start a new game
+- **Instant text** (off from the start): speech bubbles show all their text at once
 
 **Your own mods** (**Settings > Mods > Mod packs**)
 
