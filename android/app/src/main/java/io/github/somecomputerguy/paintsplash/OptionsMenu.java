@@ -860,7 +860,7 @@ final class OptionsMenu extends Dialog {
     }
 
     private void frameGenPage() {
-        pageTitle(R.string.opt_framegen);
+        pageTitle(R.string.fg_title);
         if (!a.hasFrameGenDll()) {
             note(a.getString(R.string.fg_about));
             submenu(R.string.opt_fg_choose_dll, R.string.fg_not_installed, "", a::pickDll);
@@ -1349,7 +1349,7 @@ final class OptionsMenu extends Dialog {
             if (!a.frameGenSwitchedOn()) a.enableFrameGen(this::fill);
         });
         indentNext = true;
-        pageRow(R.string.opt_framegen, !a.hasFrameGenDll() ? R.string.fg_not_installed
+        pageRow(R.string.fg_title, !a.hasFrameGenDll() ? R.string.fg_not_installed
                 : a.frameGenDllTested() ? R.string.fg_dll_tested_hint : R.string.fg_dll_untested_hint, a.frameGenLabel(), this::frameGenPage);
         pageRow(R.string.opt_page_res, outputHere() ? R.string.opt_page_res_hint_output : R.string.opt_page_res_hint,
                 a.resolutionLabel(MainActivity.RES_SCALES[indexOf(MainActivity.RES_SCALES, a.prefs.getString("res_scale", "auto"), 0)], 720), this::resolutionPage);

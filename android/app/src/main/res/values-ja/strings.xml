@@ -139,7 +139,6 @@
     <string name="opt_fg_remove_dll">Lossless.dllを削除</string>
     <string name="opt_fg_ui">UI検出</string>
     <string name="opt_fg_ui_hint">メニューや文字をくっきり保ちます。</string>
-    <string name="opt_framegen">Lossless Scaling</string>
     <string name="opt_game">ゲーム</string>
     <string name="opt_gpu_driver">GPUドライバー</string>
     <string name="opt_gpu_driver_hint">システムドライバー、付属ドライバー、または追加したドライバー</string>

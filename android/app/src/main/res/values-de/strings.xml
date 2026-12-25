@@ -139,7 +139,6 @@
     <string name="opt_fg_remove_dll">Lossless.dll entfernen</string>
     <string name="opt_fg_ui">UI-Erkennung</string>
     <string name="opt_fg_ui_hint">Hält Menüs und Text scharf</string>
-    <string name="opt_framegen">Lossless Scaling</string>
     <string name="opt_game">Spiel</string>
     <string name="opt_gpu_driver">GPU-Treiber</string>
     <string name="opt_gpu_driver_hint">Der Systemtreiber, der mitgelieferte oder einer, den du installierst</string>

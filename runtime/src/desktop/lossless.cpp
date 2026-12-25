@@ -62,7 +62,7 @@ Row choose() {
 }
 
 std::vector<Row> rows() {
-    std::vector<Row> rows = {title("opt_framegen")};
+    std::vector<Row> rows = {title("fg_title")};
     if (!there()) {
         rows.push_back({.kind = Row::Note, .label = text("fg_about")});
         rows.push_back(choose());
@@ -109,7 +109,7 @@ void apply() {
 }
 
 ui::Row row() {
-    Row r = page("opt_framegen", text(!there() ? "fg_not_installed" : g_tested ? "fg_dll_tested_hint" : "fg_dll_untested_hint"), rows);
+    Row r = page("fg_title", text(!there() ? "fg_not_installed" : g_tested ? "fg_dll_tested_hint" : "fg_dll_untested_hint"), rows);
     r.indent = true;
     return r;
 }

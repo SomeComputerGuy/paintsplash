@@ -135,7 +135,6 @@
     <string name="opt_fg_remove_dll">Lossless.dll verwijderen</string>
     <string name="opt_fg_ui">UI-detectie</string>
     <string name="opt_fg_ui_hint">Houdt menu\'s en tekst scherp</string>
-    <string name="opt_framegen">Lossless Scaling</string>
     <string name="opt_game">Spel</string>
     <string name="opt_gpu_driver">GPU-driver</string>
     <string name="opt_gpu_driver_hint">De systeemdriver, de meegeleverde of een die je installeert</string>
