@@ -643,7 +643,7 @@
     <string name="opt_cheat_attack_hint">Jeder Angriff ist „Exzellent“, ohne dass du etwas drückst.</string>
     <string name="opt_cheat_block">Perfektes Blocken</string>
     <string name="opt_cheat_block_hint">Jeder Angriff, den man blocken kann, wird geblockt, ohne dass du etwas drückst.</string>
-    <string name="opt_group_third_party">Drittanbieter</string>
+    <string name="opt_group_third_party">Mods von anderen</string>
     <string name="opt_reset_settings">Alle Einstellungen zurücksetzen</string>
     <string name="opt_reset_settings_hint">Setzt alle Einstellungen auf den Standard zurück und startet die App neu. Spielstände, Speicherzustände, Spieldateien und Mods bleiben.</string>
     <string name="reset_settings_title">Alle Einstellungen zurücksetzen?</string>
