@@ -686,22 +686,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "effects_volume") sound_volume::set_effects(value);
     // auto save states (savestate.cpp): the interval in minutes, 0 off
     else if (n == "auto_state") ss::set_auto_interval(value);
-    else if (n == "cheats") cheats::enable(value != 0);
-    else if (n == "cheat_coins") cheats::keep_coins(value != 0);
-    else if (n == "cheat_paint") cheats::keep_paint(value != 0);
-    else if (n == "cheat_shop") cheats::free_shop(value != 0);
-    else if (n == "cheat_scraps") cheats::multiply_scraps(value);
-    else if (n == "cheat_cards") cheats::paint_cards(value != 0);
-    else if (n == "cheat_things") cheats::paint_real_things(value != 0);
-    else if (n == "cheat_kamek") cheats::keep_kamek_away(value != 0);
-    else if (n == "cheat_spin") cheats::free_spin(value != 0);
-    else if (n == "cheat_strike") cheats::win_first_strikes(value != 0);
-    else if (n == "cheat_hearts") cheats::fill_by_hearts(value != 0);
-    else if (n == "cheat_mushrooms") cheats::fill_by_mushrooms(value != 0);
-    else if (n == "cheat_hp") cheats::keep_hp(value != 0);
-    else if (n == "cheat_keep") cheats::keep_cards(value != 0);
-    else if (n == "cheat_attack") cheats::perfect_attacks(value != 0);
-    else if (n == "cheat_block") cheats::perfect_blocks(value != 0);
+    else cheats::set_option(n, value);
 }
 
 // a mod pack for the menu (packs.h)

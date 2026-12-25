@@ -59,22 +59,6 @@ void apply(const std::string& name) {
     else if (name == "tv_aspect") gfx::set_tv_aspect(number(name, 0));
     else if (name == "frame_rate" || name.starts_with("fg_")) lossless::apply();
     else if (name == "auto_state") ss::set_auto_interval(number(name, 0));
-    else if (name == "cheats") cheats::enable(on(false));
-    else if (name == "cheat_coins") cheats::keep_coins(on(false));
-    else if (name == "cheat_paint") cheats::keep_paint(on(false));
-    else if (name == "cheat_shop") cheats::free_shop(on(false));
-    else if (name == "cheat_scraps") cheats::multiply_scraps(number(name, 1));
-    else if (name == "cheat_cards") cheats::paint_cards(on(false));
-    else if (name == "cheat_things") cheats::paint_real_things(on(false));
-    else if (name == "cheat_kamek") cheats::keep_kamek_away(on(false));
-    else if (name == "cheat_spin") cheats::free_spin(on(false));
-    else if (name == "cheat_strike") cheats::win_first_strikes(on(false));
-    else if (name == "cheat_hearts") cheats::fill_by_hearts(on(false));
-    else if (name == "cheat_mushrooms") cheats::fill_by_mushrooms(on(false));
-    else if (name == "cheat_hp") cheats::keep_hp(on(false));
-    else if (name == "cheat_keep") cheats::keep_cards(on(false));
-    else if (name == "cheat_attack") cheats::perfect_attacks(on(false));
-    else if (name == "cheat_block") cheats::perfect_blocks(on(false));
     else if (name == "audio_boost_db") {
         audio::set_boost_db(number(name, 0));
         menu_audio::set_boost(number(name, 0));
@@ -94,6 +78,7 @@ void apply(const std::string& name) {
     else if (name == "intro_skip") intro_skip::enable(on(false));
     else if (name == "rumble") pad::set_rumble(on(true));
     else if (name == "detailed_log") platform::set_detailed_log(on(false));
+    else cheats::set_option(name, number(name, 0));
 }
 
 }  // namespace

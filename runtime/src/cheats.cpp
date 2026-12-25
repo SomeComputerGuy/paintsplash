@@ -332,26 +332,21 @@ b 0x%08X
     return text;
 }
 
-void enable(bool on) { g_on = on; }
-void keep_coins(bool on) { g_coins = on; }
-void keep_paint(bool on) { g_paint = on; }
-void free_shop(bool on) { g_shop = on; }
+void set_option(std::string_view name, int value) {
+    static constexpr struct { std::string_view name; std::atomic<bool>* flag; } kFlags[] = {
+        {"cheats", &g_on}, {"cheat_coins", &g_coins}, {"cheat_paint", &g_paint}, {"cheat_shop", &g_shop},
+        {"cheat_cards", &g_cards}, {"cheat_things", &g_things}, {"cheat_kamek", &g_no_kamek}, {"cheat_spin", &g_spin},
+        {"cheat_strike", &g_strike}, {"cheat_hearts", &g_fill_by_hearts}, {"cheat_mushrooms", &g_fill_by_mushrooms},
+        {"cheat_hp", &g_keep_hp}, {"cheat_keep", &g_keep}, {"cheat_attack", &g_attacks}, {"cheat_block", &g_blocks},
+    };
+    if (name == "cheat_scraps") g_scraps = value == 2 || value == 5 || value == 10 ? value : 1;
+    for (const auto& f : kFlags)
+        if (f.name == name) *f.flag = value != 0;
+}
 int shop_price(uint32_t item) { return g_free ? 0 : (int16_t)ld16(item + kItemPrice); }
-void fill_by_hearts(bool on) { g_fill_by_hearts = on; }
-void fill_by_mushrooms(bool on) { g_fill_by_mushrooms = on; }
-void keep_hp(bool on) { g_keep_hp = on; }
-void multiply_scraps(int times) { g_scraps = times == 2 || times == 5 || times == 10 ? times : 1; }
-void keep_cards(bool on) { g_keep = on; }
-void perfect_attacks(bool on) { g_attacks = on; }
 bool attacks_are_perfect() { return g_on.load(std::memory_order_relaxed) && g_attacks.load(std::memory_order_relaxed); }
-void perfect_blocks(bool on) { g_blocks = on; }
-void paint_cards(bool on) { g_cards = on; }
-void paint_real_things(bool on) { g_things = on; }
 bool paints_cards() { return cards(); }
 bool keeps_cards() { return g_on.load(std::memory_order_relaxed) && g_keep.load(std::memory_order_relaxed); }
-void keep_kamek_away(bool on) { g_no_kamek = on; }
-void free_spin(bool on) { g_spin = on; }
-void win_first_strikes(bool on) { g_strike = on; }
 
 void on_swap() {
     using namespace game_state;
