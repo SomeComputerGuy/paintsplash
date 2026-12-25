@@ -78,7 +78,7 @@ void use_texts(const std::string& offered, const std::string& wanted) {
         SDL_free(all);
     }
     if (language.empty()) language = offered.substr(0, 2);
-    if (offered.starts_with("en fr de")) region = "GB";
+    region = offered.starts_with("en fr de") ? "GB" : offered == "en fr es" ? "US" : region;
     ui::use_language(language, region);
     if (ready(language)) return;
     ui::use_language("en", region);
