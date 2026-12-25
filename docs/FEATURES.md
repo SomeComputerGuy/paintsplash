@@ -69,6 +69,7 @@
 - Keep unused cards
 - CPU wait fix
 - Intro Skip
+- Instant text
 - Skip the opening fade
 - Cutouts on the top screen
 - Cemu graphic packs
