@@ -410,8 +410,9 @@ Surface* rescaled(Surface* s) {
         retire_image(old);
     }
     for (Surface** c : {&s->feedbackCopy, &s->volume}) drop_derived(*c);  // recreated at the new size when next needed
+    static const bool log_rescale = getenv("PAINTSPLASH_LOG_RESCALE") != nullptr;
     static int logged = 0;
-    if (getenv("PAINTSPLASH_LOG_RESCALE") || logged++ < 3)
+    if (log_rescale || logged++ < 3)
         LOG("[gfx] rescaled %08X %ux%u to %ux%u (%s)", s->addr, s->width, s->height, s->img.width, s->img.height,
             s->img.pendingClear.on ? "cleared" : "copied");
     return s;

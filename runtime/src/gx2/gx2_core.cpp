@@ -1027,7 +1027,8 @@ HLE(gx2, GX2SwapScanBuffers) {
         g_watch_swaps++;
     }
     g_scan_copied = false;
-    static const bool report_stats = getenv("PAINTSPLASH_SCHED_STATS") || g_gen_stats;
+    static const bool sched_stats = getenv("PAINTSPLASH_SCHED_STATS") != nullptr;
+    static const bool report_stats = sched_stats || g_gen_stats;
     if (report_stats && g_swap_count % 300 == 1) {
         static auto last = std::chrono::steady_clock::now();
         auto now = std::chrono::steady_clock::now();
@@ -1036,7 +1037,7 @@ HLE(gx2, GX2SwapScanBuffers) {
         LOG("[gx2] frame %llu, %.1f swaps/s, swap interval %u; GX2DrawDone %.1f/frame, %.1f ms/frame",
             (unsigned long long)g_swap_count, 300 / s, g_swap_interval, g_drawdone_calls.exchange(0) / 300.0,
             g_drawdone_us.exchange(0) / 300.0 / 1000.0);
-        if (getenv("PAINTSPLASH_SCHED_STATS")) threads::report_sched();
+        if (sched_stats) threads::report_sched();
         if (g_gen_stats) {
             std::vector<std::pair<uint64_t, uint32>> top;
             for (auto& [r, c] : g_gen_by_reg) top.push_back({c, r});
@@ -1108,8 +1109,9 @@ HLE(gx2, GX2WaitForVsync) {
     threads::park_sleep_until(deadline, preciseSleep);
     std::lock_guard<std::mutex> lk(g_flip_mutex);
     update_flips();
+    static const bool log_vsync = getenv("PAINTSPLASH_LOG_VSYNC") != nullptr;
     static uint64_t calls = 0;
-    if (getenv("PAINTSPLASH_LOG_VSYNC") && ++calls % 60 == 0)
+    if (log_vsync && ++calls % 60 == 0)
         LOG("[gx2] vsync %llu: swaps %llu flips %llu pending %zu", (unsigned long long)vsync_index(),
             (unsigned long long)g_swap_count, (unsigned long long)g_flip_count, g_pending_flips.size());
 }

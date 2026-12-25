@@ -3399,6 +3399,8 @@ void init() {
     create_device();
     compile_journal_open_early();
     create_present_objects();
+    const char* fg_env = getenv("PAINTSPLASH_FPS_GENERATED");
+    const int fg_mode = fg_env ? atoi(fg_env) : 0;
     if (const char* dll = getenv("PAINTSPLASH_LSFG_DLL"); dll && *dll) {
         fg::Config c;
         c.dll = dll;
@@ -3408,11 +3410,10 @@ void init() {
         if (const char* e = getenv("PAINTSPLASH_LSFG_UI_DETECTION")) c.uiDetection = atoi(e) != 0;
         g_fg_lsfg.on = true;
         g_fg_lsfg.cfg = c;
-        if (!getenv("PAINTSPLASH_FPS_GENERATED") || !atoi(getenv("PAINTSPLASH_FPS_GENERATED"))) fg::load(c);
+        if (!fg_mode) fg::load(c);
     }
     // 60 fps (generated) chosen in the app: on from the first frame (apply_frame_generation)
-    if (getenv("PAINTSPLASH_FPS_GENERATED") && atoi(getenv("PAINTSPLASH_FPS_GENERATED")))
-        request_builtin_frame_generation(atoi(getenv("PAINTSPLASH_FPS_GENERATED")));
+    if (fg_mode) request_builtin_frame_generation(fg_mode);
 }
 
 static bool lazy_clears() {

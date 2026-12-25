@@ -113,7 +113,8 @@ HLE(vpad, VPADGetTPCalibratedPointEx) {
 // (chan, uint8* pattern, uint8 length in bits): up to 120 steps of 1/120 s; length 0 stops
 HLE(vpad, VPADControlMotor) {
     uint32_t chan = arg(c, 0), pattern = arg(c, 1), bits = std::min<uint32_t>(arg(c, 2) & 0xFF, 120);
-    if (getenv("PAINTSPLASH_MOTION_LOG") && pattern && bits)
+    static const bool log_motion = getenv("PAINTSPLASH_MOTION_LOG") != nullptr;
+    if (log_motion && pattern && bits)
         LOG("[rumble] %u bits: %02X %02X %02X %02X ...", bits, ld8(pattern), ld8(pattern + 1), ld8(pattern + 2), ld8(pattern + 3));
     uint8_t buf[15] = {};
     for (uint32_t i = 0; pattern && i < (bits + 7) / 8; i++) buf[i] = ld8(pattern + i);
