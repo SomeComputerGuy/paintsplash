@@ -137,13 +137,21 @@ The [full list](docs/FEATURES.md) shows every feature.
 <details>
 <summary><b>Controls</b></summary>
 
-**Controller.** Start (+ on a Nintendo controller) opens the settings. Select is the Wii U's +, which leaves a finished level. In a level, D-pad down opens the Game Menu and D-pad up closes it; on the world map, Select does both. In battle, every button on the display shows which controller button presses it, and the D-pad or the left stick reaches them all. Hold L or R for a Battle Spin. The first time you use a controller, the app helps you set it up.
+**Controller** (the app helps you set it up the first time)
 
-If you'd rather have Start as the +, turn off "Easy buttons" under Settings > Controls. A short press is then the +, holding Start opens the settings, and Select opens the Game Menu.
+- **Start** (+ on a Nintendo controller): settings
+- **Select:** the Wii U's +, which leaves a finished level; on the world map, the Game Menu
+- **D-pad down and up, in a level:** open and close the Game Menu
+- **L or R held, in battle:** Battle Spin
+- **In battle,** every button on the display shows which controller button presses it
+- **Start as the + instead?** Turn off "Easy buttons" under Settings > Controls. Hold Start for the settings then; Select is the Game Menu.
 
-**Touch.** The Menu button or Android's Back gesture opens the settings. You can move the touch buttons where you want them.
+**Touch**
 
-**Keyboard and mouse.** The mouse is the touch pen. You can change the keys; these are the ones you start with:
+- **Menu button** or Android's Back gesture: settings
+- You can move the touch buttons where you want them
+
+**Keyboard and mouse** (the mouse is the touch pen; you can change the keys)
 
 | Key | Does | Key | Does |
 | --- | --- | --- | --- |
@@ -186,7 +194,7 @@ Shift is the left one. On a Mac, use fn+F10 and Option+Return.
 **Known problems with Interpolated 60 and 120**
 
 - Shadows, dust and water get less smooth when your device can't keep up
-- With less than 4.5 GB of memory, dust, water, fog and see-through things move at 30 fps
+- With less than 4.5 GB of memory, dust, water, fog and see-through things get no pictures in between
 - When Mario turns around, you may see a thin strip beside him, or miss him for a single frame
 
 </details>
