@@ -42,8 +42,8 @@
     <string name="opt_shadows_near">Nur nahe</string>
     <string name="opt_shadows_hint">Nur nahe: keine weit weg von der Kamera. Aus: gar keine. Beides ist weniger Arbeit für schwächere Geräte.</string>
     <string name="opt_aspect">Seitenverhältnis</string>
-    <string name="opt_aspect_hint">Nur wichtig, wenn der Bildschirm nicht 16:9 ist. 16:9 behält die Form, mit Balken. Strecken füllt den Bildschirm. Füllen schneidet die Ränder ab.</string>
-    <string name="opt_aspect_hint_top">Nur wichtig, wenn der obere Bildschirm nicht 16:9 ist. 16:9 behält die Form, mit Balken. Strecken füllt den Bildschirm. Füllen schneidet die Ränder ab.</string>
+    <string name="opt_aspect_hint">16:9 behält die Form, mit Balken. Strecken füllt den Bildschirm. Füllen schneidet die Ränder ab. Das GamePad-Bild ändert sich nicht.</string>
+    <string name="opt_aspect_hint_tv">16:9 behält die Form, mit Balken. Strecken füllt den Fernseher. Füllen schneidet die Ränder ab. Das GamePad-Bild ändert sich nicht.</string>
     <string name="opt_auto_slot">Autospeicher %1$d</string>
     <string name="opt_auto_state">Automatischer Speicherstand</string>
     <string name="opt_auto_state_hint">Legt beim Spielen in Abständen einen Speicherstand an. Die zwei Auto-Plätze wechseln sich ab.</string>
@@ -205,7 +205,6 @@
     <string name="opt_onscreen_size_hint">Größe der Touch-Tasten auf diesem Bildschirm</string>
     <string name="opt_menu_place">Menütaste</string>
     <string name="menu_button_bottom">Platz der Taste auf dem unteren Bildschirm, die diese Einstellungen öffnet.</string>
-    <string name="menu_button_tv">Platz der Taste auf dem Fernseher, die diese Einstellungen öffnet.</string>
     <string-array name="menu_places">
         <item>Oben links</item>
         <item>Oben Mitte</item>

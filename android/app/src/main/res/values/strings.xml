@@ -43,8 +43,8 @@
     <string name="opt_shadows_near">Near only</string>
     <string name="opt_shadows_hint">Near only: none far from the camera. Off: none at all. Both are less work for weaker devices.</string>
     <string name="opt_aspect">Aspect ratio</string>
-    <string name="opt_aspect_hint">Only matters if the screen is not 16:9. 16:9 keeps the shape with bars. Stretch fills the screen. Fill cuts off the edges.</string>
-    <string name="opt_aspect_hint_top">Only matters if the top screen is not 16:9. 16:9 keeps the shape with bars. Stretch fills the screen. Fill cuts off the edges.</string>
+    <string name="opt_aspect_hint">16:9 keeps the shape with bars. Stretch fills the screen. Fill cuts off the edges. Does not change the GamePad picture.</string>
+    <string name="opt_aspect_hint_tv">16:9 keeps the shape with bars. Stretch fills the TV. Fill cuts off the edges. Does not change the GamePad picture.</string>
     <string name="opt_auto_slot">Auto save %1$d</string>
     <string name="opt_auto_state">Auto save state</string>
     <string name="opt_auto_state_hint">Makes a save state at intervals while you play. The two auto save slots take turns.</string>
@@ -208,7 +208,6 @@
     <string name="opt_onscreen_size_hint">Size of the touch buttons on this screen</string>
     <string name="opt_menu_place">Menu button</string>
     <string name="menu_button_bottom">The place of the button on the bottom screen that opens these settings.</string>
-    <string name="menu_button_tv">The place of the button on the TV that opens these settings.</string>
     <string-array name="menu_places">
         <item>Top left</item>
         <item>Top center</item>

@@ -39,8 +39,8 @@
     <string name="opt_shadows_near">Só próximas</string>
     <string name="opt_shadows_hint">Só próximas: nenhuma longe da câmara. Desligado: nenhuma sombra. Ambas dão menos trabalho a dispositivos mais fracos.</string>
     <string name="opt_aspect">Proporção</string>
-    <string name="opt_aspect_hint">Só muda algo se o ecrã não for 16:9. 16:9 mantém a forma com barras. Esticar enche o ecrã. Encher corta as bordas.</string>
-    <string name="opt_aspect_hint_top">Só muda algo se o ecrã superior não for 16:9. 16:9 mantém a forma com barras. Esticar enche o ecrã. Encher corta as bordas.</string>
+    <string name="opt_aspect_hint">16:9 mantém a forma com barras. Esticar preenche o ecrã. Encher corta as bordas. Não altera a imagem do GamePad.</string>
+    <string name="opt_aspect_hint_tv">16:9 mantém a forma com barras. Esticar preenche a TV. Encher corta as bordas. Não altera a imagem do GamePad.</string>
     <string name="opt_auto_slot">Guardar automaticamente %1$d</string>
     <string name="opt_auto_state">Estado guardado automaticamente</string>
     <string name="opt_auto_state_hint">Cria um estado guardado de tempos a tempos enquanto jogas. As duas ranhuras automáticas alternam-se.</string>
@@ -201,7 +201,6 @@
     <string name="opt_onscreen_size_hint">Tamanho dos botões táteis neste ecrã</string>
     <string name="opt_menu_place">Botão de menu</string>
     <string name="menu_button_bottom">Lugar do botão no ecrã inferior que abre estas definições.</string>
-    <string name="menu_button_tv">Lugar do botão na TV que abre estas definições.</string>
     <string-array name="menu_places">
         <item>Em cima à esquerda</item>
         <item>Em cima ao centro</item>

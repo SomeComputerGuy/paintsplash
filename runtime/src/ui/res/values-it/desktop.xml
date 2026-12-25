@@ -30,7 +30,7 @@
     <string name="compile_info">Il gioco viene preparato per il tuo computer. Può richiedere diversi minuti, e alcune nuove versioni di Paint Splash lo richiedono di nuovo.\n\nNel frattempo puoi usare altri programmi. In caso di interruzione, riprende da dove era arrivato.</string>
     <string name="setup_welcome">Benvenuto!\n\nPaint Splash non contiene file del gioco. Avvia la tua copia di Paper Mario: Color Splash per Wii U (versione americana, europea o giapponese).\n\nScegli un archivio Cemu del tuo gioco (.wua).\n\nPaint Splash estrae poi i file del gioco e prepara il codice del gioco per questo computer. Succede una sola volta e richiede un po\' di tempo, a seconda del processore.</string>
     <string name="language_restart">Il gioco e Paint Splash usano la nuova lingua dopo un riavvio. I progressi non salvati vanno persi.</string>
-    <string name="opt_aspect_hint">Cambia qualcosa solo se la finestra non è 16:9. 16:9 mantiene la forma con bande. Allunga riempie la finestra. Riempi taglia i bordi.</string>
+    <string name="opt_aspect_hint">Cambia qualcosa solo se la finestra non è 16:9. 16:9 mantiene la forma con bande. Allunga riempie la finestra. Riempi taglia i bordi. Non cambia l\'immagine del GamePad.</string>
     <string name="opt_language_hint">La lingua della tua copia del gioco, per il gioco e Paint Splash; vale dopo un riavvio</string>
     <string name="opt_leave_state_hint">Memorizza dove sei quando chiudi Paint Splash e la volta dopo riparte da lì. Se il gioco ha salvato dopo, parte come al solito.</string>
     <string name="opt_reset_settings_hint">Riporta tutte le impostazioni ai valori predefiniti e riavvia Paint Splash. Salvataggi, stati salvati, file del gioco e mod restano.</string>

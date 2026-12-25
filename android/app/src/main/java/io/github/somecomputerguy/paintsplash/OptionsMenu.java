@@ -401,6 +401,10 @@ final class OptionsMenu extends Dialog {
         rows = new LinearLayout(getContext());
         rows.setOrientation(LinearLayout.VERTICAL);
         rows.setPadding(0, px(10), 0, px(10));
+        rows.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (anchor != null) scroll.scrollBy(0, anchor.getTop() - anchorTop);
+            anchor = null;
+        });
         scroll.addView(rows, new FrameLayout.LayoutParams(-1, -2));
         scroll.setVerticalFadingEdgeEnabled(false);
         GameUi.themeScroll(scroll);
@@ -567,6 +571,8 @@ final class OptionsMenu extends Dialog {
     private final java.util.ArrayDeque<Integer> openers = new java.util.ArrayDeque<>();
     private Runnable filledPage;
     private int filledTab = -1;
+    private View anchor;
+    private int anchorTop;
 
     private final java.util.Map<View, Runnable> opens = new java.util.HashMap<>();
     private final java.util.Map<GameUi.OutlinedText, String[]> values = new java.util.LinkedHashMap<>();
@@ -706,6 +712,15 @@ final class OptionsMenu extends Dialog {
         Integer at = openers.poll();
         fill();
         if (at != null && at >= 0 && at < rows.getChildCount()) rows.getChildAt(at).requestFocus();
+    }
+
+    private int rowLike(String label, int at) {
+        for (int d = 0; d < rows.getChildCount() + at; d++)
+            for (int i = at - d; i <= at + d; i += Math.max(1, 2 * d)) {
+                View v = rows.getChildAt(i);
+                if (v != null && v.getTag() != HEADING && label.equals(firstText(v))) return i;
+            }
+        return at;
     }
 
     private int[] focusPath(View f) {
@@ -1105,10 +1120,19 @@ final class OptionsMenu extends Dialog {
 
     private final TextAhead text = new TextAhead();
 
+    private String displays;
+
+    void displaysChanged() { if (isShowing() && !a.displaysNow().equals(displays)) fill(); }
+
     private void fill() {
         if (rows == null || loading != null) return;
         text.changed();
-        int[] focusAt = page == filledPage && tab == filledTab ? focusPath(getCurrentFocus()) : null;
+        displays = a.displaysNow();
+        boolean same = page == filledPage && tab == filledTab;
+        int[] focusAt = same ? focusPath(getCurrentFocus()) : null;
+        View row = focusAt != null ? rows.getChildAt(focusAt[0]) : same ? anchor : null;
+        int rowAt = rows.indexOfChild(row);
+        if (row != null && row.getHeight() > 0) anchorTop = row.getTop();
         rows.removeAllViews();
         opens.clear();
         values.clear();
@@ -1124,6 +1148,9 @@ final class OptionsMenu extends Dialog {
         sizeValues();
         filledPage = page;
         filledTab = tab;
+        if (row != null) rowAt = rowLike(firstText(row), rowAt);
+        anchor = rows.getChildAt(rowAt);
+        if (focusAt != null) focusAt[0] = rowAt;
         if (focusAt != null && rows.getChildCount() > 0) {
             if (focusAt[0] >= rows.getChildCount()) focusAt = new int[] {rows.getChildCount() - 1, -1};
             View r = rows.getChildAt(focusAt[0]);
@@ -1325,8 +1352,9 @@ final class OptionsMenu extends Dialog {
         pageRow(R.string.opt_page_res, outputHere() ? R.string.opt_page_res_hint_output : R.string.opt_page_res_hint,
                 a.resolutionLabel(MainActivity.RES_SCALES[indexOf(MainActivity.RES_SCALES, a.prefs.getString("res_scale", "auto"), 0)], 720), this::resolutionPage);
         pageRow(R.string.opt_page_quality, R.string.opt_page_quality_hint, "", this::qualityPage);
-        choice(R.string.opt_aspect, a.padOnSecond() ? R.string.opt_aspect_hint_top : R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes),
-                a.prefs.getInt("tv_aspect", 0), a::setTvAspect);
+        if (a.aspectMatters())
+            choice(R.string.opt_aspect, a.aspectOnTv() ? R.string.opt_aspect_hint_tv : R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes),
+                    a.prefs.getInt("tv_aspect", 0), a::setTvAspect);
         pageRow(R.string.opt_perf, R.string.opt_perf_hint, a.getString(a.prefs.getBoolean("perf_hud", false) ? R.string.opt_on : R.string.opt_off),
                 this::perfPage);
         screens();
@@ -1805,8 +1833,8 @@ final class OptionsMenu extends Dialog {
         });
         if (!touchLive()) dimLast();
         pageRow(R.string.opt_page_touch, R.string.opt_page_touch_hint, "", this::touchPage);
-        if (a.padWindowWanted() && a.drcShapeSetting() != DrcShape.EXTEND)
-            choice(R.string.opt_menu_place, a.padOnTv() ? R.string.menu_button_tv : R.string.menu_button_bottom, a.getResources().getStringArray(R.array.menu_places),
+        if (a.menuButtonMoves())
+            choice(R.string.opt_menu_place, R.string.menu_button_bottom, a.getResources().getStringArray(R.array.menu_places),
                     a.menuPlace(), a::setMenuPlace);
     }
 
@@ -1991,7 +2019,7 @@ final class OptionsMenu extends Dialog {
         r.addView(pill, new LinearLayout.LayoutParams(px(112), valueH()));
         r.setOnClickListener(v -> {
             if (!text.shown()) return;
-            sound(MenuSounds.DECIDE); set.set(!on); fill();
+            sound(MenuSounds.DECIDE); anchor = r; set.set(!on); fill();
         });
     }
 
@@ -2007,7 +2035,7 @@ final class OptionsMenu extends Dialog {
         int idx = Math.max(0, Math.min(values.length - 1, cur));
         java.util.function.IntConsumer go = to -> {
             if (to == idx || !text.shown()) return;
-            sound(MenuSounds.DECIDE); set.set(to); fill();
+            sound(MenuSounds.DECIDE); anchor = r; set.set(to); fill();
         };
         int h = valueH();
         GameUi.OutlinedText value = valueButton(values[idx], true, true);

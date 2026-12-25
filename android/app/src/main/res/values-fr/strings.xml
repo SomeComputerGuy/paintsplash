@@ -42,8 +42,8 @@
     <string name="opt_shadows_near">Proches</string>
     <string name="opt_shadows_hint">Proches : aucune loin de la caméra. Désactivé : aucune ombre. Les deux demandent moins de travail aux appareils modestes.</string>
     <string name="opt_aspect">Format d\'image</string>
-    <string name="opt_aspect_hint">Ne change quelque chose que si l\'écran n\'est pas en 16:9. 16:9 garde la forme avec des bandes. Étirer remplit l\'écran. Remplir coupe les bords.</string>
-    <string name="opt_aspect_hint_top">Ne change quelque chose que si l\'écran du haut n\'est pas en 16:9. 16:9 garde la forme avec des bandes. Étirer remplit l\'écran. Remplir coupe les bords.</string>
+    <string name="opt_aspect_hint">16:9 garde la forme avec des bandes. Étirer remplit l\'écran. Remplir coupe les bords. Ne change pas l\'image du GamePad.</string>
+    <string name="opt_aspect_hint_tv">16:9 garde la forme avec des bandes. Étirer remplit le téléviseur. Remplir coupe les bords. Ne change pas l\'image du GamePad.</string>
     <string name="opt_auto_slot">Sauvegarde auto %1$d</string>
     <string name="opt_auto_state">État de sauvegarde automatique</string>
     <string name="opt_auto_state_hint">Crée un état de sauvegarde à intervalles pendant que vous jouez. Les deux emplacements auto servent à tour de rôle.</string>
@@ -205,7 +205,6 @@
     <string name="opt_onscreen_size_hint">Taille des boutons tactiles sur cet écran</string>
     <string name="opt_menu_place">Bouton de menu</string>
     <string name="menu_button_bottom">Place du bouton sur l\'écran du bas qui ouvre ces réglages.</string>
-    <string name="menu_button_tv">Place du bouton sur le téléviseur qui ouvre ces réglages.</string>
     <string-array name="menu_places">
         <item>En haut à gauche</item>
         <item>En haut au centre</item>

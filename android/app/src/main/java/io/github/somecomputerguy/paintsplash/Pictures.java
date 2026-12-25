@@ -30,6 +30,8 @@ final class Pictures {
 
     private static float gameWidth(int w, int h) { return gameLines(w, h) * 16f / (w * 9f); }
 
+    static boolean wide(int w, int h) { return Math.round(w * 9 / 16f) == h; }
+
     static int gameLines(int w, int h) { return Math.min(Math.round(w * 9 / 16f), h - (int) Math.ceil(w / LOWER_WIDEST)); }
 
     static Pictures wanted(boolean builtInSecond, boolean tvThere, boolean onTv, boolean single, int tvRole) {

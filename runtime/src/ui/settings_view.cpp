@@ -69,8 +69,19 @@ bool SettingsView::can(int i) const {
 }
 
 void SettingsView::refill() {
+    const bool chosen = row_ >= 0 && row_ < (int)rows_.size();
+    const std::string label = chosen ? rows_[row_].label : "";
+    if (!chosen) anchor_ = -1;
+    else if (heights_.size() == rows_.size()) anchor_top_ = top_of(row_);
     rows_ = pages_.empty() ? tabs[tab_].rows() : pages_.back().rows();
     heights_.clear();
+    if (chosen) {
+        int like = -1;
+        for (int i = 0; i < (int)rows_.size(); i++)
+            if (can(i) && rows_[i].label == label && (like < 0 || std::abs(i - row_) < std::abs(like - row_))) like = i;
+        if (like >= 0) row_ = like;
+        anchor_ = row_;
+    }
     if (row_ >= (int)rows_.size()) row_ = (int)rows_.size() - 1;
     while (row_ >= 0 && !can(row_)) row_--;
     if (row_ >= 0 && rows_[row_].kind == Row::Slot && !(sub_ ? rows_[row_].second : rows_[row_].first)) sub_ = !sub_;
@@ -121,6 +132,7 @@ void SettingsView::go_back() {
     row_ = last.focus;
     scroll_ = last.scroll;
     zone_ = kRows;
+    rows_.clear();
     refill();
 }
 
@@ -637,6 +649,8 @@ void SettingsView::draw(Canvas& c, const GameArt& art, float seconds) {
         if (!measured) heights_.push_back(row_height(r, width - (r.indent ? px(kIndent) : 0)));
         content_ += heights_[i] + px(kRowGap) + (i && r.kind == Row::Heading ? px(kSectionGap) : 0);
     }
+    if (anchor_ >= 0 && anchor_ < (int)rows_.size()) scroll_ += top_of(anchor_) - anchor_top_;
+    anchor_ = -1;
     if (reveal_ && zone_ == kRows && row_ >= 0) {
         const float y = top_of(row_);
         const float space = px(12);

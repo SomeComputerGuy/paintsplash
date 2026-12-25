@@ -1688,6 +1688,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     boolean padOnTv() { return drcDisplay != null && wantedPictures().padOn == Pictures.TV; }
 
+    boolean menuButtonMoves() { return padWindowWanted() && wantedPictures().padOn != Pictures.TV && drcShapeSetting() != DrcShape.EXTEND; }
+
     boolean padWindowWanted() { return drcDisplay != null && wantedPictures().padOn != Pictures.NO_DISPLAY; }
 
     private void sendDrcShape() {
@@ -1700,6 +1702,19 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         prefs.edit().putInt("drc_shape", MenuRules.pick(shape, DrcShape.EXTEND + 1, DrcShape.DEFAULT)).apply();
         sendDrcShape();
         if (drcDisplay != null) drcDisplay.menuChanged();
+    }
+
+    boolean aspectOnTv() { return tvDisplay() != null && wantedPictures().tv != Pictures.NOTHING; }
+
+    boolean aspectMatters() {
+        android.view.Display.Mode m = aspectOnTv() ? tvDisplay().getMode() : null;
+        android.graphics.Rect r = getWindowManager().getCurrentWindowMetrics().getBounds();
+        int w = m != null ? m.getPhysicalWidth() : r.width(), h = m != null ? m.getPhysicalHeight() : r.height();
+        return !Pictures.wide(w, wantedPictures().padOn == Pictures.BELOW ? Pictures.gameLines(w, h) : h);
+    }
+
+    String displaysNow() {
+        return wantedPictures() + ", now " + pictures + ", second " + (secondDisplay() != null) + ", TV " + (tvDisplay() != null) + ", both " + bothOffered() + ", aspect " + aspectMatters();
     }
 
     boolean cutTopSetting() { return prefs.getBoolean("cut_top", true); }
@@ -1769,6 +1784,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 split ? padPlace : null, pad == Pictures.BELOW);
         if (!pictures.equals(was)) tvShown();
         watchFaceDown();
+        if (openMenu != null) openMenu.displaysChanged();
     }
 
     private boolean oneDisplay, offTv, padShown;
@@ -2349,7 +2365,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (down) leaveGame();
             else backToGame();
         });
-        return faceDown.possible();
+        return faceDown.possible() && secondDisplay() == null;
     }
 
     void setFaceDown(boolean on) {

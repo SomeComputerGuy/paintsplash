@@ -45,6 +45,7 @@ public:
     void refill();
     void peek();
     void shift(int rows) {
+        std::swap(rows_[row_], rows_[row_ + rows]);
         row_ += rows;
         reveal_ = true;
     }
@@ -93,7 +94,7 @@ private:
         int focus;
         float scroll;
     };
-    int tab_ = 0, row_ = -1, sub_ = 0, foot_ = 1;
+    int tab_ = 0, row_ = -1, sub_ = 0, foot_ = 1, anchor_ = -1;
     Zone zone_ = kRows;
     std::vector<Page> pages_;
     std::vector<Row> rows_;
@@ -106,7 +107,7 @@ private:
         float at = 0;
     } peek_[2];
     float peek_from_ = 0, heights_for_ = 0;
-    float px_ = 1, value_width_ = 0, slot_width_ = 0, scroll_ = 0, content_ = 0, cell_ = 0;
+    float px_ = 1, anchor_top_ = 0, value_width_ = 0, slot_width_ = 0, scroll_ = 0, content_ = 0, cell_ = 0;
     float press_x_ = 0, press_y_ = 0, press_scroll_ = 0, seconds_ = 0, slide_from_ = -10;
     int slide_way_ = 0;
     bool on_info_ = false, held_ = false, dragged_ = false, sliding_ = false, asking_ = false, reveal_ = false, played_ = false;
