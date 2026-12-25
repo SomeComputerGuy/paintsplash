@@ -248,6 +248,7 @@ std::vector<uint8_t> read_bytes(const std::string& p) {
 }
 
 std::map<std::string, uint32_t> g_packImportAddrs;
+std::set<uint32_t> g_packImportTaken;
 bool task_perf_on() {
     const char* tp = getenv("PAINTSPLASH_CS_TASK_PERF");
     return !(tp && atoi(tp) == 0);
@@ -467,8 +468,10 @@ void add_pack_imports(gpack::Module& m, const std::vector<std::pair<std::string,
             if (dot == std::string::npos) continue;
             PpcFunc f = hle_find(lower(name.substr(0, dot)).c_str(), name.substr(dot + 1).c_str());
             if (!f) continue;
-            addr = kImports + 8 * (uint32_t)g_packImportAddrs.size();
-            if (addr >= kCodeCave) continue;
+            uint32_t slot = 2166136261u;
+            for (unsigned char ch : name) slot = (slot ^ ch) * 16777619u;
+            do addr = kImports + 8 * (slot++ & 0xFFFF);
+            while (!g_packImportTaken.insert(addr).second);
             g_packImportAddrs[name] = addr;
             dispatch::place_host(addr, f, name);
         }
