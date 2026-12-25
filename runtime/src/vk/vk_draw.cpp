@@ -549,6 +549,8 @@ struct Shader {
     std::vector<SplitAttr> splitAttrs;
     bool spareBones = false;
     bool discards = true;
+    bool fromPack = false;
+    Shader* anyInputs = nullptr;
     bool positionTraced = false;
     ShaderPosition position{};
 };
@@ -1198,17 +1200,29 @@ static bool fixed_point_textures_hold(const uint32_t* regs, const Shader* ps) {
     return true;
 }
 
-static bool checked_uniforms_hold(const LatteDecompilerShader* dec, const uint8_t* remapped) {
-    const uint32_t end = std::bit_cast<uint32_t>(LatteDecompilerShader::kCheckedUniformEnd);
-    const uint32_t* masks = dec->checkedUniforms.data();
-    const size_t n = dec->checkedUniforms.size();
+constexpr uint32_t kCheckedUniformEndBits = std::bit_cast<uint32_t>(LatteDecompilerShader::kCheckedUniformEnd);
+static bool checked_uniforms_hold(const LatteDecompilerShader* dec, const uint32_t* regs) {
+    if (dec->checkedUniforms.empty()) return true;
+    const std::vector<uint32_t>& masks = dec->checkedUniforms;
     uint32_t over = 0;
-    for (size_t i = 0; i < n; i++) {
-        uint32_t v;
-        memcpy(&v, remapped + i * 4, 4);
-        over |= (v & masks[i]) > end;
+    auto test = [&](uint32_t to, const void* from) {
+        for (size_t c = 0, at = to / 4; c < 4 && at < masks.size(); c++, at++) {
+            uint32_t v;
+            memcpy(&v, (const uint8_t*)from + c * 4, 4);
+            over |= (v & masks[at]) > kCheckedUniformEndBits;
+        }
+    };
+    for (auto& e : dec->list_remappedUniformEntries_register) test(e.mappedIndexOffset, &regs[mmSQ_ALU_CONSTANT0_0 + e.indexOffset / 4]);
+    for (auto& g : dec->list_remappedUniformEntries_bufferGroups) {
+        const uint32_t addr = regs[mmSQ_PS_UNIFORM_BLOCK_START + g.kcacheBankIdOffset / 4];
+        if (!addr) continue;
+        for (auto& e : g.entries) test(e.mappedIndexOffset, mem::ptr(addr) + e.indexOffset);
     }
     return !over;
+}
+
+static bool inputs_hold(const uint32_t* regs, const Shader* vs, const Shader* ps) {
+    return !(vs && vs->fromPack) && fixed_point_textures_hold(regs, ps) && checked_uniforms_hold(ps->dec, regs);
 }
 
 static const bool g_use_key_digest = !getenv("PAINTSPLASH_KEY_DIGEST") || atoi(getenv("PAINTSPLASH_KEY_DIGEST")) != 0;
@@ -1312,6 +1326,7 @@ static void use_pack_shader(Shader* s, uint64_t base, uint64_t aux, char type, u
                  (unsigned long long)aux, type);
     const std::string* src = packs::custom_shader(base, aux, type);
     if (!src) return;
+    s->fromPack = true;
     delete s->dec->strBuf_shaderSource;
     s->dec->strBuf_shaderSource = new StringBuf((uint32)src->size() + 16);
     s->dec->strBuf_shaderSource->add(*src);
@@ -1621,6 +1636,7 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
             a->clampMod = twin->clampMod;
             a->gatherUnits = twin->gatherUnits;
             a->discards = twin->discards;
+            a->fromPack = twin->fromPack;
             a->effect = twin->effect;
             a->splitAttrs = twin->splitAttrs;
             a->spareBones = twin->spareBones;
@@ -3258,10 +3274,10 @@ constexpr uint32_t kCameraBlock = 7;
 
 // binds one stage's descriptor set: textures, support buffer (uniform registers, remapped
 // uniforms, helper values) and uniform blocks
-static bool bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint32_t* regs, Shader* sh, bool vertex,
+static void bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint32_t* regs, Shader* sh, bool vertex,
                        const StageTextures& tex, float targetScale, float targetScaleY, game_effects::Effect effect) {
     const auto block = [&](uint32_t slot, uint32_t addr, uint32_t size) { return vertex && slot == kCameraBlock ? shadow_blocks::read_camera(addr, size) : mem::ptr(addr); };
-    if (!sh->dsl || sh->bindings.empty()) return true;
+    if (!sh->dsl || sh->bindings.empty()) return;
     LatteDecompilerShader* dec = sh->dec;
     auto& rm = dec->resourceMapping;
     const bool dyn = sh->dynamicUbos;
@@ -3333,10 +3349,6 @@ static bool bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint3
                 for (auto& e : g.entries) memcpy(dst + e.mappedIndexOffset, from + e.indexOffset, 16);
                 if (title_texts::watching())
                     for (auto& e : g.entries) title_texts::note_entry(addr, e.indexOffset, dst + e.mappedIndexOffset);
-            }
-            if (!checked_uniforms_hold(dec, dst)) {
-                dec->anyUniforms = true;
-                return false;
             }
             if (sh->effect == game_effects::BLOOM_EXTRACT && (uint32_t)dec->uniform.loc_remapped + 2 * 4 <= size)
                 game_effects::scale_bloom((float*)dst, bloom_strength());
@@ -3420,7 +3432,7 @@ static bool bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint3
     if (!dyn) {
         vkUpdateDescriptorSets(R.device, nw, writes, 0, nullptr);
         bind_draw_set(cmd, layout, vertex ? 0 : 1, set, 0, nullptr);
-        return true;
+        return;
     }
     // cached set: identified by its layout and contents (offsets are dynamic). Consecutive draws of a
     // stage mostly use the same textures and buffers: compare with the previous one before hashing
@@ -3458,7 +3470,6 @@ static bool bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint3
     uint32_t offs[LATTE_NUM_MAX_UNIFORM_BUFFERS + 1];
     for (uint32_t i = 0; i < nd; i++) offs[i] = dynOffsets[i].offset;
     bind_draw_set(cmd, layout, vertex ? 0 : 1, set, nd, offs);
-    return true;
 }
 
 // ---------------------------------------------------------------- render pass
@@ -5934,7 +5945,7 @@ void draw_picture(VkCommandBuffer cmd, VkDescriptorSet inputs, Push push, Way wa
 
 // Records a draw whose state is resolved (Prepared): dynamic state, vertex buffers, descriptors and
 // the draw itself, inside the current render pass.
-static bool record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_t count, uint32_t indexType,
+static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_t count, uint32_t indexType,
                         uint32_t indexAddr, uint32_t baseVertex, uint32_t instances, const DrawIndices& indices) {
     LatteFetchShader* fs = P.fs;
     Shader* vs = P.vs;
@@ -6028,7 +6039,7 @@ static bool record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
         }
     }
     bind_stage(cmd, pipe->layout, regs, vs, true, vtex, targetScale, targetScaleY, ps->effect);
-    if (!bind_stage(cmd, pipe->layout, regs, ps, false, ptex, targetScale, targetScaleY, ps->effect)) return false;
+    bind_stage(cmd, pipe->layout, regs, ps, false, ptex, targetScale, targetScaleY, ps->effect);
 
     static uint64_t drawInFrame = 0, lastFrame = 0;
     if (lastFrame != R.frame) { lastFrame = R.frame; drawInFrame = 0; }
@@ -6102,7 +6113,6 @@ static bool record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
             dump_texture(depth->img, name, true, false);
         }
     }
-    return true;
 }
 
 static constexpr uint32_t kRegisters = 0x10000;
@@ -6173,8 +6183,11 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         g_prep_key.pass == g_pass_serial && R.pass != VK_NULL_HANDLE) {
         DrawIndices indices;
         if (!draw_indices(prim, count, indexType, indexAddr, indices)) { g_skip[SK_PRIM]++; return; }
-        g_fast_draws++;
-        if (record_draw(regs, g_prep, prim, count, indexType, indexAddr, baseVertex, instances, indices)) return;
+        if (checked_uniforms_hold(g_prep.ps->dec, regs)) {
+            g_fast_draws++;
+            record_draw(regs, g_prep, prim, count, indexType, indexAddr, baseVertex, instances, indices);
+            return;
+        }
     }
     g_prep_key.valid = false;
 
@@ -6190,8 +6203,10 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     }
     Shader* vs = get_shader(regs, true, fs, fsKey);
     Shader* ps = get_shader(regs, false, fs, fsKey, vs && shader_state(vs) != CS_FAILED ? vs : nullptr);
-    if (ps && ps->dec && (ps->dec->anyUniforms || !fixed_point_textures_hold(regs, ps)))
-        ps = get_shader_uncached(regs, false, fs, fsKey, ps_link(regs, vs), true);
+    if (ps && ps->dec && vs && shader_state(vs) != CS_FAILED && !inputs_hold(regs, vs, ps)) {
+        if (!ps->anyInputs) ps->anyInputs = get_shader_uncached(regs, false, fs, fsKey, ps_link(regs, vs), true);
+        ps = ps->anyInputs;
+    }
     if (!vs || !ps || shader_state(vs) == CS_FAILED || shader_state(ps) == CS_FAILED) { g_skip[SK_NO_SHADER]++; return; }
     rp::scene_over();
     if (ps->effect == game_effects::EDGE_SMOOTHING && game_effects::rewrites_own_picture(regs[mmCB_COLOR0_BASE], &regs[REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS])) rp::scene_ends(color_target(regs, 0), depth_target(regs));
@@ -6468,10 +6483,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     for (int i = 0; i < 8; i++)
         if (writes_color(i)) colors[i]->lastDrawFrame = R.frame;
     if (writesDepth) depth->lastDrawFrame = R.frame;
-    if (!record_draw(regs, P, prim, count, indexType, indexAddr, baseVertex, instances, indices)) {
-        g_prep_key.valid = false;
-        draw(regs, prim, count, indexType, indexAddr, baseVertex, instances);
-    }
+    record_draw(regs, P, prim, count, indexType, indexAddr, baseVertex, instances, indices);
 }
 
 }  // namespace gfx
