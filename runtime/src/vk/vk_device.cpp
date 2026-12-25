@@ -306,8 +306,10 @@ void record_thread_main() {
             }
         }
         if (job.picture.swapchain) {
-            for (const RecordFlight& f : flights)
-                if (f.job.id == job.after) wait_fence(f.fence);
+            {
+                std::unique_lock<std::mutex> lk(g_record_mutex);
+                g_record_cv.wait(lk, [&] { return g_record_finished_id >= job.after; });
+            }
             const VkResult r = hand_over(job.picture);
             if ((r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_ERROR_SURFACE_LOST_KHR) && job.presentFailed)
                 job.presentFailed->store(r, std::memory_order_release);
