@@ -137,34 +137,44 @@ The [full list](docs/FEATURES.md) shows every feature.
 <details>
 <summary><b>Controls</b></summary>
 
-**Controller** (the app helps you set it up the first time)
+**Controller**
 
-- **Start** (+ on a Nintendo controller): settings
-- **Select:** the Wii U's +, which leaves a finished level; on the world map, the Game Menu
-- **D-pad down and up, in a level:** open and close the Game Menu
-- **L or R held, in battle:** Battle Spin
-- **In battle,** every button on the display shows which controller button presses it
-- **Start as the + instead?** Turn off "Easy buttons" under Settings > Controls. Hold Start for the settings then; Select is the Game Menu.
+| Button | Does |
+| --- | --- |
+| Start | Settings |
+| Select | + on the Wii U: leaves a finished level |
+| Select on the world map | Game Menu |
+| D-pad down / up in a level | Opens / closes the Game Menu |
+| Hold L or R in battle | Battle Spin |
+
+In battle, the display shows which button does what. Want Start to be the +? Turn off "Easy buttons" under Settings > Controls.
+
+**Keyboard**
+
+| Key | Does |
+| --- | --- |
+| W A S D | Left stick |
+| Arrows | Right stick |
+| K or Space | A |
+| J | B |
+| L | X |
+| I | Y |
+| Q / E | L / R |
+| Left Shift / C | ZL / ZR |
+| 1 2 3 4 | D-pad up, down, left, right |
+| X / V | Stick clicks |
+| Enter | + (hold for the settings) |
+| Tab | Game Menu |
+| Esc | Settings |
+| F10 (Mac: fn+F10) | Second window |
+| F11 or Alt+Enter (Mac: Option+Return) | Full screen |
+
+You can change the keys. The mouse is the touch pen.
 
 **Touch**
 
-- **Menu button** or Android's Back gesture: settings
+- The Menu button or Android's Back gesture opens the settings
 - You can move the touch buttons where you want them
-
-**Keyboard and mouse** (the mouse is the touch pen; you can change the keys)
-
-| Key | Does | Key | Does |
-| --- | --- | --- | --- |
-| W A S D | Left stick | Arrows | Right stick |
-| K or Space | A | J | B |
-| L | X | I | Y |
-| Q, E | L, R | Shift, C | ZL, ZR |
-| 1 2 3 4 | D-pad up, down, left, right | X, V | Stick clicks |
-| Enter | + (hold: settings) | Tab | Game Menu |
-| Esc | Settings | F10 | Second window |
-| F11 or Alt+Enter | Full screen | | |
-
-Shift is the left one. On a Mac, use fn+F10 and Option+Return.
 
 </details>
 
