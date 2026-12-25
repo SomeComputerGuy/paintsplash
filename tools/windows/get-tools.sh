@@ -4,21 +4,21 @@ set -e
 HOST=${PROCESSOR_ARCHITECTURE:-$(uname -m)}
 case $(uname -s)-$HOST in
   Linux-aarch64)
-    FILE=llvm-mingw-20250709-ucrt-ubuntu-22.04-aarch64.tar.xz
-    SHA256=7db379b2af59a2a45f002a32893c9461222939f4ddbb8bcef7d2b4a986761287 ;;
+    FILE=llvm-mingw-20261215-ucrt-ubuntu-22.04-aarch64.tar.xz
+    SHA256=8285046ceb5fb848bcdb8db2bdaef075725453b128ab339f8d4498140dd62eb5 ;;
   Linux-*)
-    FILE=llvm-mingw-20250709-ucrt-ubuntu-22.04-x86_64.tar.xz
-    SHA256=60cafae6474c7411174cff1d4ba21a8e46cadbaeb05a1bace306add301628337 ;;
+    FILE=llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64.tar.xz
+    SHA256=7f4e94c4c3a22644d55d161c15c3c0cb4aae2373a83af87e460bb8c0af7058be ;;
   *-ARM64)
-    FILE=llvm-mingw-20250709-ucrt-aarch64.zip
-    SHA256=167e9afb1288f6d8c68d0d38f5236d34d3c773768b6d885a39a344c733e46977 ;;
+    FILE=llvm-mingw-20261215-ucrt-aarch64.zip
+    SHA256=229e7ee3a76c1a8a1814691508bbd1671976262f7b63b9c260aeac3bad047bc6 ;;
   *)
-    FILE=llvm-mingw-20250709-ucrt-x86_64.zip
-    SHA256=82babcd6aae4dc3606e8e0471d816989c384b4bf86a139f184a8b4a1b2c2758d ;;
+    FILE=llvm-mingw-20261215-ucrt-x86_64.zip
+    SHA256=3a8a99a53ba23f48e8f9c41214e3170a97aeb1b0b7d9dd2eb4e2c514669a2797 ;;
 esac
 [ ! -e "$1" ] || { echo "$1 exists" >&2; exit 1; }
 mkdir -p "$1"
-curl -sSfL --retry 3 -o "$1/$FILE" "https://github.com/mstorsjo/llvm-mingw/releases/download/20250709/$FILE"
+curl -sSfL --retry 3 -o "$1/$FILE" "https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/$FILE"
 echo "$SHA256  $1/$FILE" | sha256sum -c -
 case $FILE in
   *.zip) unzip -q "$1/$FILE" -d "$1"; mv "$1/${FILE%.zip}"/* "$1/"; rmdir "$1/${FILE%.zip}" ;;
