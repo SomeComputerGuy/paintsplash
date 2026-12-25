@@ -1190,6 +1190,7 @@ static LatteDecompilerOptions translate_options() {
     return opt;
 }
 
+constexpr uint64_t kAnyInputs = 0x414E59494E505554ull;
 static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetchShader* fs, uint64_t fsKey,
                                    const PsLink& link = PsLink{}, bool anyInputs = false);
 
@@ -1286,7 +1287,7 @@ static Shader* get_shader(const uint32_t* regs, bool vertex, LatteFetchShader* f
     return s;
 }
 
-static void cache_record_shader(const uint32_t* regs, bool vertex, const PsLink& link);
+static void cache_record_shader(const uint32_t* regs, bool vertex, const PsLink& link, bool anyInputs);
 static bool g_defer_compiles = false;
 
 static void compile_deferred(Shader* s) {
@@ -1593,7 +1594,6 @@ static void narrow_diagnose(const uint32_t* regs, bool vertex, const ProgramUnit
 
 static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetchShader* fs, uint64_t fsKey, const PsLink& link,
                                    bool anyInputs) {
-    constexpr uint64_t kAnyInputs = 0x414E59494E505554ull;
     uint32_t addr = regs[vertex ? mmSQ_PGM_START_VS : mmSQ_PGM_START_PS] << 8;
     uint32_t size = regs[(vertex ? mmSQ_PGM_START_VS : mmSQ_PGM_START_PS) + 1] << 3;
     uint64_t base = 0;
@@ -1643,7 +1643,7 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
             g_shaders[key] = a;
             hot = {key, a};
             mark_used(a);
-            if (!anyInputs) cache_record_shader(regs, vertex, link);
+            cache_record_shader(regs, vertex, link, anyInputs);
             g_narrow_reused++;
             g_t_decompile += now_ms() - t0;
             return a;
@@ -1725,7 +1725,7 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
         g_narrow.emplace(nkey, s);  // (the first translation stays)
     }
     create_set_layout(s);
-    if (!anyInputs) cache_record_shader(regs, vertex, link);
+    cache_record_shader(regs, vertex, link, anyInputs);
     g_t_decompile += now_ms() - t0;
     if (const char* dump = getenv("PAINTSPLASH_DUMP_SHADERS")) {
         std::string dir = dump[0] == '/' ? dump : "shaders";
@@ -3865,7 +3865,7 @@ static bool draw_indices(uint32_t prim, uint32_t count, uint32_t indexType, uint
 namespace {
 // kRecShaderLinked: a pixel shader translated for a vertex shader that leaves some of its inputs
 // unfed (PsLink.unfed); the record ends with that vertex shader's output mask
-constexpr uint32_t kRecShader = 1, kRecPipelineVk = 4, kRecShaderLinked = 5;
+constexpr uint32_t kRecShader = 1, kRecPipelineVk = 4, kRecShaderLinked = 5, kRecShaderAnyInputs = 6;
 FILE* g_cache_out = nullptr;
 bool g_cache_disabled = false;
 std::mutex g_cache_write_m;
@@ -3983,7 +3983,7 @@ void shader_cache_flush() {
     }
 }
 
-static void cache_record_shader(const uint32_t* regs, bool vertex, const PsLink& link) {
+static void cache_record_shader(const uint32_t* regs, bool vertex, const PsLink& link, bool anyInputs) {
     if (g_cache_replaying || !g_cache_out) return;
     uint32_t pgm = vertex ? mmSQ_PGM_START_VS : mmSQ_PGM_START_PS;
     uint32_t addr = regs[pgm] << 8, size = regs[pgm + 1] << 3;
@@ -4001,9 +4001,9 @@ static void cache_record_shader(const uint32_t* regs, bool vertex, const PsLink&
     v.insert(v.end(), mem::ptr(addr), mem::ptr(addr) + size);
     if (fsSize) v.insert(v.end(), mem::ptr(fsAddr), mem::ptr(fsAddr) + fsSize);
     v.insert(v.end(), (const uint8_t*)saved.data(), (const uint8_t*)(saved.data() + saved.size()));
-    bool linked = !vertex && link.unfed;
-    if (linked) put(v, link.vsMask);
-    cache_write(linked ? kRecShaderLinked : kRecShader, std::move(v));
+    const uint32_t type = anyInputs ? kRecShaderAnyInputs : !vertex && link.unfed ? kRecShaderLinked : kRecShader;
+    if (type != kRecShader) put(v, link.vsMask);
+    cache_write(type, std::move(v));
 }
 
 static PipelineRecipe make_recipe(const uint32_t* regs, Shader* vs, Shader* ps, uint64_t fsKey, const PipelineState& st) {
@@ -4274,10 +4274,11 @@ static void cache_load() {
                 }
                 continue;
             }
-            if (hdr[0] != kRecShader && hdr[0] != kRecShaderLinked) continue;
+            if (hdr[0] != kRecShader && hdr[0] != kRecShaderLinked && hdr[0] != kRecShaderAnyInputs) continue;
+            const bool linked = hdr[0] != kRecShader, anyInputs = hdr[0] == kRecShaderAnyInputs;
             uint32_t vertex, size, fsSize, n;
             if (!get(p, end, vertex) || !get(p, end, size) || !get(p, end, fsSize) || !get(p, end, n)) break;
-            if ((uint64_t)size + fsSize + (uint64_t)n * 8 + (hdr[0] == kRecShaderLinked ? 4 : 0) > (uint64_t)(end - p)) break;
+            if ((uint64_t)size + fsSize + (uint64_t)n * 8 + (linked ? 4 : 0) > (uint64_t)(end - p)) break;
             const uint8_t* code = p;
             const uint8_t* fsBytes = p + size;
             p += size + fsSize;
@@ -4289,9 +4290,10 @@ static void cache_load() {
                 if (r < regs.size()) regs[r] = val;
             }
             uint32_t mask = 0;
-            if (hdr[0] == kRecShaderLinked) get(p, end, mask);
-            ReplaySetup rs = replay_setup(regs.data(), vertex != 0, code, size, fsBytes, fsSize, hdr[0] == kRecShaderLinked, mask);
+            if (linked) get(p, end, mask);
+            ReplaySetup rs = replay_setup(regs.data(), vertex != 0, code, size, fsBytes, fsSize, linked, mask);
             if (!rs.ok) continue;
+            if (anyInputs) rs.key ^= kAnyInputs;
             if (compact) {
                 // not used lately, or a second record of a variant
                 if (!rs.key || !g_use.count(rs.key) || !keptKeys.insert(rs.key).second) {
@@ -4301,7 +4303,7 @@ static void cache_load() {
                 }
                 kept.push_back({recAt, recBytes});
             }
-            get_shader_uncached(regs.data(), vertex != 0, rs.fs, rs.fsKey, rs.link);
+            get_shader_uncached(regs.data(), vertex != 0, rs.fs, rs.fsKey, rs.link, anyInputs);
             shaders++;
             if ((shaders & 255) == 0) {
                 g_cache_shaders = shaders;
