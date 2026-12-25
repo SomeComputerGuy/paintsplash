@@ -37,7 +37,7 @@ jobs:
           PIN=$(printf '%s' "$CERT_SHA256" | tr A-F a-f | tr -cd 0-9a-f)
           [ "${#PIN}" -eq 64 ] || { echo "RELEASE_CERT_SHA256 must be the release certificate's SHA-256 digest (64 hex digits)"; exit 1; }
 
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
