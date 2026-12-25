@@ -751,6 +751,7 @@ void swap_images(Image& a, Image& b) {
 }
 
 static Image* same_elsewhere(const Image& img) {
+    if (img.aspect != VK_IMAGE_ASPECT_COLOR_BIT && !depth_read_while_attached(img.format)) return nullptr;
     if (const DepthCopy& d = g_depth_copy; d.made && !d.usedOtherwise && &img == &d.from->img) return &d.to->img;
     if (!img.contents) return nullptr;
     for (Surface* s : {g_game_copy.first, g_game_copy.second, g_depth_copy.from, g_depth_copy.to})
@@ -759,6 +760,7 @@ static Image* same_elsewhere(const Image& img) {
 }
 
 void before_write(Image& img, bool replaced) {
+    if (replaced && g_depth_copy.waits && &img == &g_depth_copy.from->img) make_depth_copy();
     std::vector<KeptImage*> waiting;
     for (KeptImage* k : g_kept) {
         if (k->at != &img) continue;
@@ -853,7 +855,6 @@ bool leave_depth_copy(Surface* from, Surface* to) {
     if (d.made && !d.usedOtherwise) return true;
     if (d.usedOtherwise || !from->fmt.stencil || from->img.pendingClear.on || !interchangeable(from->img, to->img)) {
         d.waits = d.made = false;
-        d.kept = nullptr;
         return false;
     }
     before_write(to->img, true);
@@ -861,7 +862,6 @@ bool leave_depth_copy(Surface* from, Surface* to) {
     to->img.pendingClear = {};
     to->img.contents = 0;
     d.waits = true;
-    d.kept = nullptr;
     return true;
 }
 
@@ -869,9 +869,8 @@ void make_depth_copy() {
     if (!g_depth_copy.waits) return;
     g_depth_copy.waits = false;
     const ProfName name("made by the game", g_depth_copy.from->addr);
-    const bool fromKept = g_depth_copy.kept;
-    copy_whole(g_depth_copy.kept ? *std::exchange(g_depth_copy.kept, nullptr) : g_depth_copy.from->img, g_depth_copy.to->img);
-    g_depth_copy.made = !fromKept;
+    copy_whole(g_depth_copy.from->img, g_depth_copy.to->img);
+    g_depth_copy.made = true;
 }
 
 void forget_depth_copy() {
@@ -879,17 +878,11 @@ void forget_depth_copy() {
     g_depth_copy.made = false;
 }
 
-void keep_left_depth(Image& kept, const Image& from) {
-    if (!g_depth_copy.from || &from != &g_depth_copy.from->img) return;
-    if (g_depth_copy.waits) g_depth_copy.kept = &kept;
-    g_depth_copy.made = false;
-}
-
 static void transition(Image& img, Use use, VkPipelineStageFlags readStages) {
     if (!img.image) return;
+    if (g_depth_copy.waits && (&img == &g_depth_copy.to->img || (&img == &g_depth_copy.from->img && use == Use::COPY_DST))) make_depth_copy();
     if (use == Use::COLOR || use == Use::COPY_DST) before_write(img);
     if (use == Use::COPY_DST && g_depth_copy.made && (&img == &g_depth_copy.from->img || &img == &g_depth_copy.to->img)) g_depth_copy.made = false;
-    if (g_depth_copy.waits && (&img == &g_depth_copy.to->img || (&img == (g_depth_copy.kept ? g_depth_copy.kept : &g_depth_copy.from->img) && use == Use::COPY_DST))) make_depth_copy();
     first_use(img, false);
     if (img.pendingClear.on) record_pending_clear(img);
     // render passes order attachment writes among themselves (subpass dependencies); reads after reads need nothing
@@ -3549,12 +3542,11 @@ static void clear_surface(Surface* s, const float* rgba, bool clearDepth, float 
     if (!s || !s->img.image) return;
     draw_tv_page(s->addr);
     if (clearDepth && (s == g_depth_copy.from || s == g_depth_copy.to)) g_depth_copy.made = false;
-    if (g_depth_copy.waits && clearDepth && ((s == g_depth_copy.from && !g_depth_copy.kept) || s == g_depth_copy.to)) {
+    if (g_depth_copy.waits && clearDepth && (s == g_depth_copy.from || s == g_depth_copy.to)) {
         if (!clearStencil) {
             make_depth_copy();
         } else {
             g_depth_copy.waits = false;
-            g_depth_copy.kept = nullptr;
             if (s == g_depth_copy.from) {
                 end_pass();
                 swap_images(s->img, g_depth_copy.to->img);
@@ -3562,7 +3554,7 @@ static void clear_surface(Surface* s, const float* rgba, bool clearDepth, float 
             }
         }
     }
-    before_write(s->img);
+    before_write(s->img, s->img.layers == 1 && (!s->isDepth || (clearDepth && (clearStencil || !s->fmt.stencil))));
     uint32_t layers = std::min(numSlices, s->img.layers - std::min(firstSlice, s->img.layers - 1));
     if (lazy_clears() && layers == 1) {
         VkImageAspectFlags aspects = s->isDepth ? (clearDepth ? VK_IMAGE_ASPECT_DEPTH_BIT : 0) |
@@ -3636,7 +3628,7 @@ void clear_depth_stencil(const uint32_t* regs, uint32_t db, float depth, uint32_
     if ((flags & 1) && s && s->addr == R.mainDepthAddr && rp::enabled()) {
         static uint64_t lastFrame = ~0ull;
         static uint32_t lastAddr = 0;
-        if (lastFrame == R.frame && lastAddr == s->addr && !s->img.pendingClear.on) rp::scene_done(color_target(regs, 0), s, (flags & 2) || !s->fmt.stencil);
+        if (lastFrame == R.frame && lastAddr == s->addr && !s->img.pendingClear.on) rp::scene_done(color_target(regs, 0), s);
         lastFrame = R.frame;
         lastAddr = s->addr;
     }

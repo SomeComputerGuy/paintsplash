@@ -333,7 +333,8 @@ bool join(Grid& need, const Grid& more, const Grid& kept, int rows) {
 }
 
 bool plan(Shading& s, const scene_camera::View& v, const Grid& kept) {
-    const uint32_t w = S.scene.width, h = S.scene.height;
+    const Image& picture = *kept_in(S.scene, S.sceneFrame);
+    const uint32_t w = picture.width, h = picture.height;
     const float edge = 6 * std::max(1.0f, (float)h / 720.0f);
     const int rows = (int)((h + kCell - 1) / kCell);
     s.kept = kept;

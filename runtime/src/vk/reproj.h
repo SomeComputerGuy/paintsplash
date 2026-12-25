@@ -13,7 +13,7 @@ bool affordable();
 int real_slot(int steps);
 void note_camera(const scene_camera::View& v);
 void lit(Surface* picture, Surface* light, Surface* normals);
-void scene_done(Surface* color, Surface* depth, bool cleared, bool uncleared = false);
+void scene_done(Surface* color, Surface* depth, bool uncleared = false);
 void scene_ends(Surface* color, Surface* depth);
 void scene_over();
 Image& scene_depth();

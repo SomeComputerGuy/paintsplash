@@ -236,13 +236,12 @@ extern std::pair<Surface*, Surface*> g_game_copy;
 struct DepthCopy {
     Surface *from = nullptr, *to = nullptr;
     bool waits = false, usedOtherwise = false, made = false;
-    Image* kept = nullptr;
 };
 extern DepthCopy g_depth_copy;
 bool leave_depth_copy(Surface* from, Surface* to);
 void make_depth_copy();
 void forget_depth_copy();
-void keep_left_depth(Image& kept, const Image& from);
+bool depth_read_while_attached(VkFormat f);
 bool interchangeable(const Image& a, const Image& b);
 struct KeptImage {
     Image own;

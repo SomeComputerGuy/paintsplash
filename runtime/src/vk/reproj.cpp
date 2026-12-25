@@ -620,7 +620,7 @@ struct State {
     Cam after, now, before;
     int multiplier = 2;
     VkFormat windowFormat = VK_FORMAT_UNDEFINED;
-    Image scene, depth;
+    KeptImage scene, depth;
     bool rests = false;
     uint64_t sceneFrame = ~0ull, endingFrame = ~0ull, clearedFrame = ~0ull;
     Surface *endingColor = nullptr, *endingDepth = nullptr;
@@ -974,28 +974,8 @@ void run_parts(VkCommandBuffer cmd, const char* what, VkRenderPass pass, const T
     vkCmdEndRenderPass(cmd);
 }
 
-bool take(Image& kept, Image& from) {
-    if (from.type != VK_IMAGE_TYPE_2D || from.depth != 1 || from.layers != 1 || from.mips != 1 || from.cube) return false;
-    if (g_depth_copy.kept == &kept) make_depth_copy();
-    if (kept.image && (kept.width != from.width || kept.height != from.height || kept.format != from.format || kept.usage != from.usage)) {
-        retire_image(kept);
-        kept = Image{};
-    }
-    if (!kept.image && !create_image(kept, from.type, from.viewType, from.format, from.width, from.height, 1, 1, 1, from.usage, false, true,
-                                     (from.aspect & VK_IMAGE_ASPECT_STENCIL_BIT) != 0)) {
-        kept = Image{};
-        return false;
-    }
-    end_pass();
-    keep_left_depth(kept, from);
-    std::swap(kept, from);
-    kept.lastPass = from.lastPass = {};
-    return true;
-}
-
-bool keep(Image& kept, Image& from, VkImageAspectFlags aspect, const std::vector<VkRect2D>* areas = nullptr) {
+bool keep(Image& kept, Image& from, VkImageAspectFlags aspect) {
     const bool depth = aspect == VK_IMAGE_ASPECT_DEPTH_BIT;
-    if (g_depth_copy.kept == &kept) make_depth_copy();
     if (kept.image && (kept.width != from.width || kept.height != from.height || kept.format != from.format)) {
         retire_image(kept);
         kept = Image{};
@@ -1008,15 +988,10 @@ bool keep(Image& kept, Image& from, VkImageAspectFlags aspect, const std::vector
     }
     prepare(from, Use::COPY_SRC);
     prepare(kept, Use::COPY_DST);
-    const std::vector<VkRect2D> whole{{{0, 0}, {from.width, from.height}}};
-    std::vector<VkImageCopy> copies;
-    for (const VkRect2D& a : areas ? *areas : whole) {
-        VkImageCopy& r = copies.emplace_back();
-        r.srcSubresource = r.dstSubresource = {aspect, 0, 0, 1};
-        r.srcOffset = r.dstOffset = {a.offset.x, a.offset.y, 0};
-        r.extent = {a.extent.width, a.extent.height, 1};
-    }
-    vkCmdCopyImage(command_buffer(), from.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, kept.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, (uint32_t)copies.size(), copies.data());
+    VkImageCopy r{};
+    r.srcSubresource = r.dstSubresource = {aspect, 0, 0, 1};
+    r.extent = {from.width, from.height, 1};
+    vkCmdCopyImage(command_buffer(), from.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, kept.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &r);
     return true;
 }
 
@@ -1024,7 +999,7 @@ bool keep(Image& kept, Image& from, VkImageAspectFlags aspect, const std::vector
 }  // namespace
 
 bool enabled() { return S.enabled; }
-Image& scene_depth() { return S.depth; }
+Image& scene_depth() { return *kept_in(S.depth, S.sceneFrame); }
 bool copy_into(Image& kept, Image& from, VkImageAspectFlags aspect) {
     const ProfName name("fog and blur");
     return keep(kept, from, aspect);
@@ -1107,7 +1082,7 @@ static void drop_shading() {
     for (KeptImage* kept : {&S.light, &S.normals, &S.bare}) forget(*kept);
 }
 
-void scene_done(Surface* color, Surface* depth, bool cleared, bool uncleared) {
+void scene_done(Surface* color, Surface* depth, bool uncleared) {
     if (!uncleared && color && color == S.endingColor) S.clearedFrame = R.frame;
     if (!S.enabled || S.sceneFrame == R.frame) return;
     drop_shading();
@@ -1115,9 +1090,7 @@ void scene_done(Surface* color, Surface* depth, bool cleared, bool uncleared) {
         color->img.height != depth->img.height)
         return;
     S.rests = rests();
-    const ProfName name("3D picture");
-    if (!keep(S.scene, color->img, VK_IMAGE_ASPECT_COLOR_BIT)) return;
-    if (!(cleared && take(S.depth, depth->img)) && !keep(S.depth, depth->img, VK_IMAGE_ASPECT_DEPTH_BIT)) return;
+    for (auto [kept, from] : {std::pair{&S.scene, color}, {&S.depth, depth}}) keep_later(*kept, from->img, "3D picture");
     S.sceneFrame = R.frame;
     S.sceneAddr = color->addr;
     moving::scene_done(depth->addr, uncleared);
@@ -1130,7 +1103,7 @@ void scene_ends(Surface* color, Surface* depth) {
 
 void scene_over() {
     if (std::exchange(S.endingFrame, ~0ull) != R.frame || S.sceneFrame == R.frame || S.clearedFrame + 1 == R.frame) return;
-    scene_done(S.endingColor, S.endingDepth, false, true);
+    scene_done(S.endingColor, S.endingDepth, true);
     if (S.litFrame == R.frame) S.litFrame--;
 }
 
@@ -1214,7 +1187,7 @@ bool ensure_between(uint32_t w, uint32_t h) {
     if (!p.before || !p.after || p.before->width != w || p.before->height != h || p.before->format != VK_FORMAT_B10G11R11_UFLOAT_PACK32) return false;
     if (!S.lightPass) S.lightPass = create_pass(VK_FORMAT_B10G11R11_UFLOAT_PACK32, false);
     return pipeline_for(kLight, S.lightPass) && pipeline_for(kThen, S.scenePass) && ensure_target(S.again, w, h, VK_FORMAT_B10G11R11_UFLOAT_PACK32, S.lightPass) &&
-           ensure_target(S.then, w, h, S.scene.format, S.scenePass);
+           ensure_target(S.then, w, h, S.sceneFormat, S.scenePass);
 }
 
 Input in_between(VkCommandBuffer cmd, const Input& scene, float time) {
@@ -1261,7 +1234,7 @@ Input in_between(VkCommandBuffer cmd, const Input& scene, float time) {
     const Push curve{{{c.exposure, c.white, c.key}}};
     const ProfName mist("fog and blur");
     run_pass(cmd, "3D picture in between", S.scenePass, S.then, {scene, input(between::through_mist(cmd, *p.after, 0)), input(between::through_mist(cmd, light, time))}, {pipeline_for(kThen, S.scenePass), &curve});
-    prepare(S.depth, Use::SAMPLED);
+    prepare(scene_depth(), Use::SAMPLED);
     on_complete([views] {
         for (VkImageView v : views) vkDestroyImageView(R.device, v, nullptr);
     });
@@ -1311,14 +1284,15 @@ void record(VkCommandBuffer cmd, const Shown& to) {
     }
     auto time_of = [&](int k) { return to.time[k]; };
     const uint32_t picAddr = &pic == &R.tv ? S.tvAddr : S.drcAddr;
-    const bool scene = S.sceneFrame + 1 == R.frame && S.scene.image && S.depth.image && pic.img.image;
-    const moving::Found found = scene && S.sceneAddr == picAddr && (ahead.known || back.known) ? moving::gather(S.sceneFrame, now.view.eye, 2 * now.view.tanY / (float)S.scene.height, time_of(0) < 0 ? 2 : 1) : moving::Found{};
+    Image *const picture = kept_in(S.scene, S.sceneFrame), *const depth = kept_in(S.depth, S.sceneFrame);
+    const bool scene = S.sceneFrame + 1 == R.frame && picture && depth && pic.img.image;
+    const moving::Found found = scene && S.sceneAddr == picAddr && (ahead.known || back.known) ? moving::gather(S.sceneFrame, now.view.eye, 2 * now.view.tanY / (float)picture->height, time_of(0) < 0 ? 2 : 1) : moving::Found{};
     const between::Found mixed = scene && S.sceneAddr == picAddr && (ahead.known || back.known) ? between::gather(S.sceneFrame, time_of(0) < 0 ? 2 : 1, ahead.known && back.known) : between::Found{};
     Shading shade;
     Image *const light = kept_in(S.light, S.sceneFrame), *const normals = kept_in(S.normals, S.sceneFrame), *const bare = kept_in(S.bare, S.sceneFrame);
-    auto fits_scene = [&](const Image* i) { return i && i->width == S.scene.width && i->height == S.scene.height; };
+    auto fits_scene = [&](const Image* i) { return i && i->width == picture->width && i->height == picture->height; };
     if (found.count) {
-        shade.now = moving::shades(S.sceneFrame, now.view.eye, 2 * now.view.tanY / (float)S.scene.height, time_of(0) < 0 ? 2 : 1);
+        shade.now = moving::shades(S.sceneFrame, now.view.eye, 2 * now.view.tanY / (float)picture->height, time_of(0) < 0 ? 2 : 1);
         shade.on = R.features.independentBlend && shade.now.any() && S.litFrame == S.sceneFrame && fits_scene(light) && fits_scene(normals) && fits_scene(bare);
     }
     ahead.on |= ahead.known && (found.ahead || mixed.ahead);
@@ -1334,19 +1308,19 @@ void record(VkCommandBuffer cmd, const Shown& to) {
     const float tanX = now.view.tanX, tanY = now.view.tanY, znear = now.view.znear, zfar = now.view.zfar;
     static const float hudThreshold = getenv("PAINTSPLASH_FRAMEGEN_HUD") ? (float)atof(getenv("PAINTSPLASH_FRAMEGEN_HUD")) : 3.0f / 255.0f;
     static const bool tint = getenv("PAINTSPLASH_FRAMEGEN_TINT") != nullptr;
-    const uint32_t tw = S.scene.width, th = S.scene.height, nw = (tw + 1) / 2, nh = (th + 1) / 2;
+    const uint32_t tw = picture->width, th = picture->height, nw = (tw + 1) / 2, nh = (th + 1) / 2;
     const uint32_t mw = std::max(1u, (pic.img.width + 3) / 4), mh = std::max(1u, (pic.img.height + 3) / 4);
     const uint32_t bw = (nw + 7) / 8, bh = (nh + 7) / 8;
     Image* cov = hud_coverage(S.sceneFrame);
-    if (S.sceneFormat != S.scene.format) {
+    if (S.sceneFormat != picture->format) {
         std::erase_if(S.pipelines, [](const auto& p) {
             if (p.src != kFree && p.src != kFreeShaded && p.src != kThen) return false;
             on_complete([pipe = p.pipe] { vkDestroyPipeline(R.device, pipe, nullptr); });
             return true;
         });
         if (S.scenePass) on_complete([pass = S.scenePass] { vkDestroyRenderPass(R.device, pass, nullptr); });
-        S.scenePass = create_pass(S.scene.format, false);
-        S.sceneFormat = S.scene.format;
+        S.scenePass = create_pass(picture->format, false);
+        S.sceneFormat = picture->format;
     }
     const VkPipeline nearPipe = pipeline_for(kNear, S.nearPass), nearFree = pipeline_for(kNearFree, S.nearPass), tilePipe = pipeline_for(kTiles, S.nearPass), aroundPipe = pipeline_for(kTilesAround, S.nearPass),
                      freePipe = pipeline_for(kFree, S.scenePass), genPipe = pipeline_for(kGen, S.pass), genMoving = pipeline_for(kGenBehind, S.movingPass),
@@ -1358,7 +1332,7 @@ void record(VkCommandBuffer cmd, const Shown& to) {
         !ensure_target(S.tilesAround, bw, bh, VK_FORMAT_R16G16_SFLOAT, S.nearPass) || (!cov && !ensure_target(S.hudMask, mw, mh, VK_FORMAT_R8G8B8A8_UNORM, S.maskPass)))
         return;
     if (found.count) {
-        if (!ensure_target(S.ids, tw, th, VK_FORMAT_R8G8_UNORM, S.idPass) || !ensure_target(S.free, nw, nh, S.scene.format, S.scenePass)) return;
+        if (!ensure_target(S.ids, tw, th, VK_FORMAT_R8G8_UNORM, S.idPass) || !ensure_target(S.free, nw, nh, S.sceneFormat, S.scenePass)) return;
         if (S.order.width != w || S.order.height != h) release_order();
         if (!S.order.image) {
             if (!create_image(S.order, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, kOrderFormat, w, h, 1, 1, 1, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT, false, true, false)) return;
@@ -1390,13 +1364,13 @@ void record(VkCommandBuffer cmd, const Shown& to) {
     const int timer = time_begin(cmd, made);
 
     // sampled images: layouts the renderer tracks (recorded into this command buffer before the pass)
-    prepare(S.depth, Use::SAMPLED);
+    prepare(*depth, Use::SAMPLED);
     prepare(pic.img, Use::SAMPLED);
-    prepare(S.scene, Use::SAMPLED);
+    prepare(*picture, Use::SAMPLED);
     // views made per frame (the depth surface may be recreated); released once the frame is done
-    VkImageView depthView = make_view(S.depth, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_DEPTH_BIT);
+    VkImageView depthView = make_view(*depth, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_DEPTH_BIT);
     VkImageView scanView = make_view(pic.img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
-    VkImageView sceneView = make_view(S.scene, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
+    VkImageView sceneView = make_view(*picture, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
     auto view_now = [&](Image& img) {
         prepare(img, Use::SAMPLED);
         const VkImageView view = make_view(img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
@@ -1541,15 +1515,10 @@ void record(VkCommandBuffer cmd, const Shown& to) {
 }
 
 void destroy() {
-    if (g_depth_copy.kept) make_depth_copy();
     release_order();
     for (Target* t : {&S.hudMask, &S.nearer, &S.tiles, &S.tilesAround, &S.ids, &S.free, &S.again, &S.then}) release_target(*t);
     for (Pair* p : {&S.maps, &S.lit, &S.deep}) release_pair(*p);
-    for (Image* kept : {&S.scene, &S.depth}) {
-        if (kept->image) retire_image(*kept);
-        *kept = Image{};
-    }
-    for (KeptImage* kept : {&S.light, &S.normals, &S.bare}) forget(*kept);
+    for (KeptImage* kept : {&S.scene, &S.depth, &S.light, &S.normals, &S.bare}) forget(*kept);
     between::drop();
 }
 
