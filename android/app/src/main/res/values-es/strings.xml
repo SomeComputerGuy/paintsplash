@@ -614,6 +614,8 @@
     <string name="opt_cheat_mushrooms_hint">Cada carta de Champiñón llena tus PC al máximo.</string>
     <string name="opt_cheat_hp">PC ilimitados</string>
     <string name="opt_cheat_hp_hint">Tus PC se quedan siempre al máximo.</string>
+    <string name="opt_cheat_keep">No perder nunca cartas</string>
+    <string name="opt_cheat_keep_hint">Las cartas que usas o entregas al museo vuelven a tu mazo. Los enemigos no pueden robarlas.</string>
     <string name="opt_group_third_party">De terceros</string>
     <string name="opt_reset_settings">Restablecer todos los ajustes</string>
     <string name="opt_reset_settings_hint">Devuelve todos los ajustes a sus valores predeterminados y reinicia la app. Se conservan tus partidas, estados guardados, archivos del juego y mods.</string>

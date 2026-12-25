@@ -1,20 +1,26 @@
 #include "unused_cards.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
+#include <vector>
 
+#include "cheats.h"
 #include "release.h"
 #include "runtime.h"
 
 namespace unused_cards {
 namespace {
 constexpr uint32_t kMostThrown = 5, kDeckLimit = 99, kNotPlaced = ~0u;
+constexpr const char* kHuey = "PNL_PAINKY";
 constexpr uint32_t kUiThrown = 60, kUiCount = 360, kUiCurrent = 364, kUiHand = 1640, kUiSize = 8192;
 constexpr uint32_t kThrownSize = 60, kThrownCover = 20, kThrownPaints = 24, kThrownPaint = 36, kThrownCosts = 40, kThrownItem = 52;
-constexpr uint32_t kCardSize = 296, kCardPlace = 244, kItemSize = 88, kItemNumber = 80;
+constexpr uint32_t kCardSize = 296, kCardNumber = 220, kCardPlace = 244, kCardMarks = 256, kItemSize = 88, kItemNumber = 80;
+constexpr uint32_t kFunction = 24, kFunctionName = 48;
+constexpr uint32_t kUiBattle = 20, kBattleResult = 40, kWon = 1, kTakenAway = 48, kDeck = 280, kStolen = 1;
 
-const release::Data kPouch{0x100B5F54};
-const release::Code kClearThrown{0x02188108}, kAddCard{0x02426AE4}, kFindItem{0x0220330C}, kAddPaint{0x02212340};
+const release::Data kPouch{0x100B5F54}, kScripts{0x100B5F3C};
+const release::Code kClearThrown{0x02188108}, kAddCard{0x02426AE4}, kFindItem{0x0220330C}, kAddPaint{0x02212340}, kEmptyHand{0x0242660C}, kScriptRun{0x0211CF98};
 
 std::atomic<bool> g_on{kOnByDefault};
 
@@ -26,6 +32,39 @@ uint32_t painted(Cpu* c, uint32_t item) {
     return guest_call(c, kFindItem, {name});
 }
 
+std::vector<uint32_t> numbers(uint32_t list) {
+    std::vector<uint32_t> v;
+    for (uint32_t p = ld32(list + 4); p && p != ld32(list + 8) && v.size() < 2 * kDeckLimit; p += 4)
+        if (ok(p, 4) && ok(ld32(p), kCardSize)) v.push_back(ld32(ld32(p) + kCardNumber));
+    return v;
+}
+
+std::vector<uint32_t> deck() {
+    std::vector<uint32_t> v;
+    for (uint32_t i = 0, at = ld32(kPouch) + kDeck; i < kDeckLimit; i++)
+        if (const uint32_t n = ld16(at + 2 * i)) v.push_back(n);
+    return v;
+}
+
+bool take(std::vector<uint32_t>& from, uint32_t number) {
+    const auto at = std::find(from.begin(), from.end(), number);
+    if (at == from.end()) return false;
+    from.erase(at);
+    return true;
+}
+
+std::vector<uint32_t> gone(uint32_t hand) {
+    std::vector<uint32_t> v = deck();
+    for (uint32_t n : numbers(hand)) take(v, n);
+    for (uint32_t n : numbers(hand + kTakenAway)) take(v, n);
+    return v;
+}
+
+void paint_in_deck(uint32_t plain, uint32_t colored) {
+    for (uint32_t i = 0, at = ld32(kPouch) + kDeck; i < kDeckLimit; i++)
+        if (ld16(at + 2 * i) == plain) return st16(at + 2 * i, colored);
+}
+
 void give_paint_back(Cpu* c, uint32_t thrown) {
     static const uint32_t paint = mem::host_alloc(12);
     constexpr int kOrder[] = {0, 2, 1};
@@ -34,31 +73,75 @@ void give_paint_back(Cpu* c, uint32_t thrown) {
 }
 
 void give_back(Cpu* c, uint32_t ui) {
-    if (!g_on.load(std::memory_order_relaxed) || !ok(ui, kUiSize)) return;
+    const bool unused = g_on.load(std::memory_order_relaxed), all = cheats::keeps_cards();
+    if (!(unused || all) || !ok(ui, kUiSize)) return;
     const uint32_t count = ld32(ui + kUiCount), hand = ui + kUiHand;
     if (count > kMostThrown) return;
     for (uint32_t p = ld32(hand + 4); p != ld32(hand + 8); p += 4)
         if (!ok(p, 4) || !ok(ld32(p), kCardSize) || ld32(ld32(p) + kCardPlace) != kNotPlaced) return;
-    for (uint32_t i = ld32(ui + kUiCurrent) + 1; i < count && ld32(hand + 8) - ld32(hand + 4) < 4 * kDeckLimit; i++) {
-        const uint32_t thrown = ui + kUiThrown + i * kThrownSize, plain = ld32(thrown + kThrownItem);
-        if (!ok(plain, kItemSize)) continue;
-        const bool full = ldf32(thrown + kThrownCover) >= 100 && ldf32(thrown + kThrownPaint) >= 100;
-        const uint32_t item = full ? painted(c, plain) : 0;
-        guest_call(c, kAddCard, {hand, ~0u, ld32((item ? item : plain) + kItemNumber)});
-        if (!full) give_paint_back(c, thrown);
+    std::vector<uint32_t> lost = gone(hand), back, won;
+    const uint32_t next = ld32(ui + kUiCurrent) + 1;
+    for (uint32_t i = all ? 0 : next; i < count; i++) {
+        const uint32_t thrown = ui + kUiThrown + i * kThrownSize, item = ld32(thrown + kThrownItem);
+        if (!ok(item, kItemSize)) continue;
+        const bool full = ldf32(thrown + kThrownCover) >= 100 && ldf32(thrown + kThrownPaint) >= 100, keep = unused && i >= next;
+        const uint32_t twin = full ? painted(c, item) : 0, plain = ld32(item + kItemNumber), now = twin ? ld32(twin + kItemNumber) : plain;
+        if (take(lost, now)) back.push_back(now);
+        else if (take(lost, plain)) {
+            back.push_back(keep ? now : plain);
+            if (keep && now != plain) paint_in_deck(plain, now);
+        }
+        else if (!all || mem::read_cstr(ld32(item)) != kHuey) won.push_back(now);
+        if (keep && !full) give_paint_back(c, thrown);
     }
+    if (all) {
+        won.resize(won.size() - std::min(won.size(), lost.size()));
+        back.insert(back.end(), lost.begin(), lost.end());
+    }
+    back.insert(back.end(), won.begin(), won.end());
+    for (uint32_t n : back)
+        if (ld32(hand + 8) - ld32(hand + 4) < 4 * kDeckLimit) guest_call(c, kAddCard, {hand, ~0u, n});
     st32(ui + kUiCount, 0);
+}
+
+std::vector<uint32_t> g_deck;
+
+void sum_up(uint32_t ui) {
+    g_deck.clear();
+    if (!cheats::keeps_cards() || !ok(ui, kUiSize)) return;
+    const uint32_t battle = ld32(ui + kUiBattle);
+    std::vector<uint32_t> have = numbers(ui + kUiHand), taken = numbers(ui + kUiHand + kTakenAway);
+    if (ok(battle, kBattleResult + 4) && ld32(battle + kBattleResult) == kWon) have.insert(have.end(), taken.begin(), taken.end()), taken.clear();
+    for (uint32_t n : deck()) {
+        if (take(have, n) || !take(taken, n)) g_deck.push_back(n);
+    }
+    g_deck.insert(g_deck.end(), have.begin(), have.end());
+    g_deck.resize(std::min<size_t>(g_deck.size(), kDeckLimit));
+}
+
+bool thief_looks(Cpu* c) {
+    const uint32_t run = guest_call(c, kScriptRun, {ld32(kScripts)}), context = ok(run, 4) ? ld32(run) : 0;
+    const uint32_t function = ok(context, kFunction + 4) ? ld32(context + kFunction) : 0;
+    if (!ok(function, kFunctionName + 16)) return false;
+    const uint32_t name = ld32(function + kFunctionName);
+    const std::string text = mem::read_cstr(ok(name, 64) ? name : function + kFunctionName);
+    return text == "is_usable_steal" || text == "steal_card" || text == "steal_card_parts";
 }
 }
 
 std::string patch() {
-    char text[512];
+    char text[1024];
     snprintf(text, sizeof text, R"ASM([UnusedCards]
 moduleMatches = 0x7467d6cf, 0xca6b9a52
 0x%08X = bla import.paintsplash.TurnEnds
 0x%08X = bla import.paintsplash.TurnEnds
 0x%08X = bla import.paintsplash.BattleEnds
-)ASM", release::code(0x02170834), release::code(0x02170DD4), release::code(0x02188010));
+0x%08X = bla import.paintsplash.DeckWritten
+0x%08X = bla import.paintsplash.CardMarks
+0x%08X = bla import.paintsplash.CutoutCard
+0x%08X = bla import.paintsplash.MuseumCard
+)ASM", release::code(0x02170834), release::code(0x02170DD4), release::code(0x02188010),
+             release::code(0x02188044), release::code(0x024C3C50), release::code(0x022FD108), release::code(0x025FA464));
     return text;
 }
 
@@ -73,6 +156,23 @@ HLE(paintsplash, TurnEnds) {
 HLE(paintsplash, BattleEnds) {
     const uint32_t ui = c->r[31];
     give_back(c, ui);
+    sum_up(ui);
     c->r[3] = ui + kUiHand;
 }
+
+HLE(paintsplash, DeckWritten) {
+    const uint32_t hand = c->r[3];
+    for (uint32_t i = 0; !g_deck.empty() && i < kDeckLimit; i++) st16(ld32(kPouch) + kDeck + 2 * i, i < g_deck.size() ? g_deck[i] : 0);
+    g_deck.clear();
+    guest_call(c, kEmptyHand, {hand});
+}
+
+HLE(paintsplash, CardMarks) {
+    const uint32_t marks = ld32(c->r[7] + kCardMarks);
+    c->r[0] = cheats::keeps_cards() && thief_looks(c) ? marks | kStolen : marks;
+}
+
+HLE(paintsplash, CutoutCard) { c->r[4] = cheats::keeps_cards() ? kDeckLimit : c->r[3]; }
+
+HLE(paintsplash, MuseumCard) { c->r[4] = cheats::keeps_cards() ? 0 : c->r[24]; }
 }

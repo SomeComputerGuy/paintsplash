@@ -614,6 +614,8 @@
     <string name="opt_cheat_mushrooms_hint">Jede Pilz-Karte füllt deine KP ganz auf.</string>
     <string name="opt_cheat_hp">Unbegrenzte KP</string>
     <string name="opt_cheat_hp_hint">Deine KP bleiben immer beim Maximum.</string>
+    <string name="opt_cheat_keep">Karten nie verlieren</string>
+    <string name="opt_cheat_keep_hint">Karten, die du benutzt oder dem Museum gibst, kommen zurück in dein Deck. Gegner können sie nicht stehlen.</string>
     <string name="opt_group_third_party">Drittanbieter</string>
     <string name="opt_reset_settings">Alle Einstellungen zurücksetzen</string>
     <string name="opt_reset_settings_hint">Setzt alle Einstellungen auf den Standard zurück und startet die App neu. Spielstände, Speicherzustände, Spieldateien und Mods bleiben.</string>

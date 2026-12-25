@@ -601,6 +601,8 @@
     <string name="opt_cheat_mushrooms_hint">Каждая карта гриба полностью восстанавливает здоровье.</string>
     <string name="opt_cheat_hp">Бесконечное здоровье</string>
     <string name="opt_cheat_hp_hint">Здоровье всегда остаётся на максимуме.</string>
+    <string name="opt_cheat_keep">Карты не теряются</string>
+    <string name="opt_cheat_keep_hint">Карты, которые вы использовали или отдали в музей, возвращаются в колоду. Враги не могут их украсть.</string>
     <string name="opt_group_third_party">Сторонние</string>
     <string name="opt_reset_settings">Сбросить все настройки</string>
     <string name="opt_reset_settings_hint">Возвращает все настройки к значениям по умолчанию и перезапускает приложение. Сохранения, состояния, файлы игры и моды остаются.</string>

@@ -29,7 +29,7 @@ const release::Code kSetText{0x02633A30};
 constexpr uint32_t kHp = 244, kMostHp = 248, kUnitMostHp = 484, kUnitHp = 492, kUnits = 132, kFirstUnit = 24, kAttackAmount = 4716, kAttackScript = 256;
 constexpr std::string_view kMushroom = "btl/player/as_btl_kinoko";
 const release::Data kBattles{0x100B5F40};
-std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_no_kamek{false}, g_things{false}, g_shop{false}, g_fill_by_hearts{false}, g_fill_by_mushrooms{false}, g_keep_hp{false};
+std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_no_kamek{false}, g_things{false}, g_shop{false}, g_fill_by_hearts{false}, g_fill_by_mushrooms{false}, g_keep_hp{false}, g_keep{false};
 std::atomic<int> g_scraps{1};
 struct Thing {
     uint32_t real, replica, painted;
@@ -221,9 +221,11 @@ void fill_by_hearts(bool on) { g_fill_by_hearts = on; }
 void fill_by_mushrooms(bool on) { g_fill_by_mushrooms = on; }
 void keep_hp(bool on) { g_keep_hp = on; }
 void multiply_scraps(int times) { g_scraps = times == 2 || times == 5 || times == 10 ? times : 1; }
+void keep_cards(bool on) { g_keep = on; }
 void paint_cards(bool on) { g_cards = on; }
 void paint_real_things(bool on) { g_things = on; }
 bool paints_cards() { return cards(); }
+bool keeps_cards() { return g_on.load(std::memory_order_relaxed) && g_keep.load(std::memory_order_relaxed); }
 void keep_kamek_away(bool on) { g_no_kamek = on; }
 
 void on_swap() {
