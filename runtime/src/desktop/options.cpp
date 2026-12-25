@@ -1,7 +1,5 @@
 #include "options.h"
 
-#include <SDL3/SDL.h>
-
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>

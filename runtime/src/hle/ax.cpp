@@ -620,7 +620,6 @@ void ax_init_locked(uint32_t core) {
 }  // namespace
 
 // ---- save states: voices and the registered callbacks (the AX frame thread is idle meanwhile)
-#include "../savestate.h"
 void ax_ss_save(ss::Writer& w) {
     std::lock_guard<std::mutex> lk(g_ax_mutex);
     w.u8(g_running);
@@ -654,7 +653,6 @@ void ax_ss_load(ss::Reader& r) {
     r.u32();
     uint32_t n = r.u32();
     for (uint32_t i = 0; i < n && i < (uint32_t)kMaxVoices; i++) { g_voices[i] = r.pod<Voice>(); g_voices[i].lpf_yn1 = 0; }
-    g_app_frame_cb[0] = 0;
     r.bytes(g_app_frame_cb, sizeof g_app_frame_cb);
     r.bytes(g_final_mix_cb, sizeof g_final_mix_cb);
     r.bytes(g_aux_cb, sizeof g_aux_cb);
