@@ -22,6 +22,7 @@ else()
   FetchContent_Declare(SDL3 URL https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-3.4.22.tar.gz
                        URL_HASH SHA256=60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427)
   FetchContent_MakeAvailable(SDL3)
+  set(SDL_LICENSE "SDL|Zlib|${SDL3_SOURCE_DIR}/LICENSE.txt")
 endif()
 if(WIN32)
   enable_language(RC)
@@ -75,7 +76,7 @@ set(LIC_PARTS
   "Cemu (GPU address library, shader decompiler, PPC assembler and graphic pack patches, in runtime/third_party/cemu)|MPL-2.0 (same license text as this project)|"
   "fast_float (number parsing in Cemu's expression parser)|MIT or Apache-2.0 (notice in runtime/third_party/cemu/Common/unix/fast_float.h)|"
   "FFmpeg (libavcodec and libavutil, the two library files next to the program, source: https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz)|LGPL-2.1-or-later|${CMAKE_SOURCE_DIR}/licenses/LICENSE-LGPL-2.1.txt"
-  "SDL|Zlib|${SDL3_SOURCE_DIR}/LICENSE.txt"
+  ${SDL_LICENSE}
   "{fmt}|MIT|${CMAKE_SOURCE_DIR}/runtime/third_party/fmt/LICENSE"
   "Zstandard (zstd: .wua archives, save states)|BSD-3-Clause|${CMAKE_SOURCE_DIR}/runtime/third_party/zstd/LICENSE"
   "LZMA SDK 9.20 decoder (runtime/third_party/lzma920)|Public domain|${CMAKE_SOURCE_DIR}/runtime/third_party/lzma920/LICENSE.txt"
