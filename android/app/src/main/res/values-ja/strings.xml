@@ -112,12 +112,15 @@
     <string name="pad_lost_title">コントローラーの接続が切れました</string>
     <string name="pad_lost_text">もう一度電源を入れると続けられます。</string>
     <string name="opt_drc_shape">下画面の表示</string>
+    <string name="opt_drc_shape_pad">GamePad画面の表示</string>
     <string name="opt_drc_shape_hint">「フィット」は黒帯付きで16:9を保ちます。「引き伸ばし」は画面いっぱいに広げ、「広げる」は余白をゲームの絵でうめます。</string>
     <string name="opt_cut_top">切り取りを上画面に表示</string>
     <string name="opt_cut_top_hint">切り取り中は、線をなぞる画面を上画面にフル解像度で表示します。オフにすると下画面のままです。</string>
+    <string name="opt_cut_top_pad">切り取りをテレビ画面に表示</string>
+    <string name="opt_cut_top_hint_pad">切り取り中は、線をなぞる画面をテレビ画面の場所にフル解像度で表示します。オフにするとGamePad画面の場所のままです。</string>
     <string name="opt_level_map">コースマップ</string>
     <string name="opt_level_map_hint">プレイ中のコースのマップを下画面に表示します。オフにするとゲームのロゴを表示します。</string>
-    <string name="opt_level_map_hint_tv">プレイ中のコースのマップをテレビに表示します。オフにするとゲームのロゴを表示します。</string>
+    <string name="opt_level_map_hint_pad">プレイ中のコースのマップをGamePad画面に表示します。オフにするとゲームのロゴを表示します。</string>
     <string name="opt_level_map_all">マップにすべて表示</string>
     <string name="opt_level_map_all_hint">まだ見つけていない場所やアイテムも表示します。オフにすると表示しません。</string>
     <string name="opt_map_fps">マップのフレームレート</string>
@@ -205,6 +208,7 @@
     <string name="opt_onscreen_size_hint">この画面に表示するタッチボタンの大きさです。</string>
     <string name="opt_menu_place">メニューボタン</string>
     <string name="menu_button_bottom">この設定を開くボタンの、下画面での位置です。</string>
+    <string name="menu_button_pad">この設定を開くボタンの、GamePad画面での位置です。</string>
     <string-array name="menu_places">
         <item>左上</item>
         <item>上中央</item>
@@ -237,6 +241,7 @@
     <string name="opt_perf_move_hint">メニューを閉じます。指でドラッグして動かし、終わったら別の場所をタップします。</string>
     <string name="opt_perf_screen">表示する画面</string>
     <string name="opt_perf_screen_hint">「上」は動かせる1行表示、「下」はGamePad画面の上下の黒帯に最大3行で表示します。</string>
+    <string name="opt_perf_screen_hint_pad">「テレビ画面」は動かせる1行表示、「GamePad画面」はその上下の黒帯に最大3行で表示します。</string>
     <string name="opt_perf_reset">位置を戻す</string>
     <string name="opt_profile">プロファイル</string>
     <string name="opt_profile_hint">端末向けの画質・フレームレート・画面設定をまとめて切り替えます。一部を変えると「カスタム」になり、戻すと自分の設定が復元されます。</string>

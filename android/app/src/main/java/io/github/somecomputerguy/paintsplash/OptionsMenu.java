@@ -1053,7 +1053,9 @@ final class OptionsMenu extends Dialog {
         pageTitle(R.string.opt_perf);
         toggle(R.string.perf_show, 0, a.prefs.getBoolean("perf_hud", false), a::setPerfHud);
         if (a.padWindowWanted())
-            choice(R.string.opt_perf_screen, R.string.opt_perf_screen_hint, a.getResources().getStringArray(R.array.menu_screens), a.perfBottom() ? 1 : 0, a::setPerfScreen);
+            choice(R.string.opt_perf_screen, a.padOnBottom() ? R.string.opt_perf_screen_hint : R.string.opt_perf_screen_hint_pad,
+                    a.padOnBottom() ? a.getResources().getStringArray(R.array.menu_screens) : new String[] {a.getString(R.string.res_group_tv), a.getString(R.string.res_group_pad)},
+                    a.perfBottom() ? 1 : 0, a::setPerfScreen);
         int bits = a.prefs.getInt("perf_items", PerfLine.ALL);
         for (int i = 0; i < MainActivity.PERF_BITS.length; i++) {
             int bit = MainActivity.PERF_BITS[i];
@@ -1445,7 +1447,7 @@ final class OptionsMenu extends Dialog {
         if (a.padWindowWanted()) {
             String[] shapes = a.drcExtendApplies() ? new String[] {a.getString(R.string.drc_shape_fit), a.getString(R.string.drc_shape_stretch), a.getString(R.string.drc_shape_extend)}
                     : new String[] {a.getString(R.string.drc_shape_fit), a.getString(R.string.drc_shape_stretch)};
-            choice(a.padOnTv() ? R.string.res_group_pad : R.string.opt_drc_shape, R.string.opt_drc_shape_hint, shapes, a.drcShapeSetting(), i -> {
+            choice(a.padOnBottom() ? R.string.opt_drc_shape : R.string.opt_drc_shape_pad, R.string.opt_drc_shape_hint, shapes, a.drcShapeSetting(), i -> {
                 a.setDrcShape(i);
                 fill();
             });
@@ -1453,7 +1455,7 @@ final class OptionsMenu extends Dialog {
         if (a.levelMapApplies()) {
             boolean map = LevelHud.on(a.prefs);
             indentNext = true;
-            toggle(R.string.opt_level_map, a.padOnTv() ? R.string.opt_level_map_hint_tv : R.string.opt_level_map_hint, map, on -> {
+            toggle(R.string.opt_level_map, a.padOnBottom() ? R.string.opt_level_map_hint : R.string.opt_level_map_hint_pad, map, on -> {
                 a.setLevelMap(LevelHud.MAP, on);
                 fill();
             });
@@ -1572,7 +1574,7 @@ final class OptionsMenu extends Dialog {
         toggle(R.string.opt_unused_cards, R.string.opt_unused_cards_hint, a.prefs.getBoolean("unused_cards", UNUSED_CARDS), on -> a.setBool("unused_cards", on));
         toggle(R.string.opt_card_upgrades, R.string.opt_card_upgrades_hint, a.prefs.getBoolean("card_upgrades", true), on -> a.setBool("card_upgrades", on));
         if (a.cutTopApplies())
-            toggle(R.string.opt_cut_top, R.string.opt_cut_top_hint, a.cutTopSetting(), a::setCutTop);
+            toggle(a.padOnBottom() ? R.string.opt_cut_top : R.string.opt_cut_top_pad, a.padOnBottom() ? R.string.opt_cut_top_hint : R.string.opt_cut_top_hint_pad, a.cutTopSetting(), a::setCutTop);
         group(R.string.opt_group_third_party);
         int packsOn = ModPacks.countOn(a.baseDir(), a.prefs);
         pageRow(R.string.opt_packs, R.string.opt_packs_hint, packsOn > 0 ? a.getString(R.string.packs_on_count, packsOn) : "",
@@ -1834,7 +1836,7 @@ final class OptionsMenu extends Dialog {
         if (!touchLive()) dimLast();
         pageRow(R.string.opt_page_touch, R.string.opt_page_touch_hint, "", this::touchPage);
         if (a.menuButtonMoves())
-            choice(R.string.opt_menu_place, R.string.menu_button_bottom, a.getResources().getStringArray(R.array.menu_places),
+            choice(R.string.opt_menu_place, a.padOnBottom() ? R.string.menu_button_bottom : R.string.menu_button_pad, a.getResources().getStringArray(R.array.menu_places),
                     a.menuPlace(), a::setMenuPlace);
     }
 

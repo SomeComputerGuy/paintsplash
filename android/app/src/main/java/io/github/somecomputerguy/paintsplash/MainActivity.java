@@ -1686,7 +1686,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     boolean padOnSecond() { return drcDisplay != null && wantedPictures().own == Pictures.GAME && wantedPictures().padOn == Pictures.SECOND; }
 
-    boolean padOnTv() { return drcDisplay != null && wantedPictures().padOn == Pictures.TV; }
+    boolean padOnBottom() { return drcDisplay != null && wantedPictures().padOn == Pictures.SECOND; }
 
     boolean menuButtonMoves() { return padWindowWanted() && wantedPictures().padOn != Pictures.TV && drcShapeSetting() != DrcShape.EXTEND; }
 

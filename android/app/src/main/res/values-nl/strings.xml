@@ -108,12 +108,15 @@
     <string name="pad_lost_title">Controller losgekoppeld</string>
     <string name="pad_lost_text">Zet hem weer aan om verder te spelen.</string>
     <string name="opt_drc_shape">Vorm van het onderste scherm</string>
+    <string name="opt_drc_shape_pad">Vorm van het GamePad-beeld</string>
     <string name="opt_drc_shape_hint">Passend: GamePad-beeld in 16:9 met balken. Uitrekken: vult het scherm. Uitbreiden: vult de rest met spelafbeeldingen.</string>
     <string name="opt_cut_top">Uitknippen op het bovenste scherm</string>
     <string name="opt_cut_top_hint">Tijdens het uitknippen staat het beeld waarop je tekent in volle resolutie op het bovenste scherm. Uit: het blijft op het onderste scherm.</string>
+    <string name="opt_cut_top_pad">Uitknippen in het tv-beeld</string>
+    <string name="opt_cut_top_hint_pad">Tijdens het uitknippen staat het beeld waarop je tekent in volle resolutie op de plaats van het tv-beeld. Uit: het blijft op de plaats van het GamePad-beeld.</string>
     <string name="opt_level_map">Levelkaart</string>
     <string name="opt_level_map_hint">Toont tijdens het spelen een kaart van het level op het onderste scherm. Uit: het logo van het spel.</string>
-    <string name="opt_level_map_hint_tv">Toont tijdens het spelen een kaart van het level op de tv. Uit: het logo van het spel.</string>
+    <string name="opt_level_map_hint_pad">Toont tijdens het spelen een kaart van het level in het GamePad-beeld. Uit: het logo van het spel.</string>
     <string name="opt_level_map_all">Alles op de kaart tonen</string>
     <string name="opt_level_map_all_hint">Toont ook plekken en voorwerpen die je nog niet hebt gevonden. Uit: ze blijven verborgen.</string>
     <string name="opt_map_fps">Framerate van de kaart</string>
@@ -201,6 +204,7 @@
     <string name="opt_onscreen_size_hint">Grootte van de aanraakknoppen op dit scherm</string>
     <string name="opt_menu_place">Menuknop</string>
     <string name="menu_button_bottom">Plaats van de knop op het onderste scherm die deze instellingen opent.</string>
+    <string name="menu_button_pad">Plaats van de knop op het GamePad-beeld die deze instellingen opent.</string>
     <string-array name="menu_places">
         <item>Linksboven</item>
         <item>Midden boven</item>
@@ -233,6 +237,7 @@
     <string name="opt_perf_move_hint">Sluit het menu: sleep de weergave met een vinger, tik elders als je klaar bent</string>
     <string name="opt_perf_screen">Scherm van de weergave</string>
     <string name="opt_perf_screen_hint">Boven: één verplaatsbare regel. Onder: tot 3 regels in de zwarte balk boven of onder het GamePad-beeld.</string>
+    <string name="opt_perf_screen_hint_pad">Tv-beeld: één verplaatsbare regel. GamePad-beeld: tot 3 regels in de zwarte balk erboven of eronder.</string>
     <string name="opt_perf_reset">Positie terugzetten</string>
     <string name="opt_profile">Profiel</string>
     <string name="opt_profile_hint">Zet in één keer de instellingen voor graphics, framerate en schermen die voor een apparaat gemaakt zijn. Verander je er één, dan wordt het Aangepast. Terug naar Aangepast zet je eigen instellingen terug.</string>

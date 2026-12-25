@@ -112,12 +112,15 @@
     <string name="pad_lost_title">Mando desconectado</string>
     <string name="pad_lost_text">Vuelve a encenderlo para seguir jugando.</string>
     <string name="opt_drc_shape">Forma de la pantalla inferior</string>
+    <string name="opt_drc_shape_pad">Forma de la imagen del GamePad</string>
     <string name="opt_drc_shape_hint">Ajustar: imagen del GamePad en 16:9 con bandas. Estirar: llena la pantalla. Ampliar: llena el resto con arte del juego.</string>
     <string name="opt_cut_top">Recortes en la pantalla superior</string>
     <string name="opt_cut_top_hint">Al recortar, la imagen en la que dibujas está en la pantalla superior a resolución completa. Desactivado: sigue en la pantalla inferior.</string>
+    <string name="opt_cut_top_pad">Recortes en la imagen del televisor</string>
+    <string name="opt_cut_top_hint_pad">Al recortar, la imagen en la que dibujas ocupa el lugar de la del televisor, a resolución completa. No: sigue en el lugar de la del GamePad.</string>
     <string name="opt_level_map">Mapa del nivel</string>
     <string name="opt_level_map_hint">Muestra un mapa del nivel en la pantalla inferior mientras juegas. Desactivado: el logotipo del juego.</string>
-    <string name="opt_level_map_hint_tv">Muestra un mapa del nivel en el televisor mientras juegas. Desactivado: el logotipo del juego.</string>
+    <string name="opt_level_map_hint_pad">Muestra un mapa del nivel en la imagen del GamePad mientras juegas. No: el logotipo del juego.</string>
     <string name="opt_level_map_all">Mostrar todo en el mapa</string>
     <string name="opt_level_map_all_hint">Muestra también zonas y objetos que aún no has encontrado. Desactivado: siguen ocultos.</string>
     <string name="opt_map_fps">Tasa de fotogramas del mapa</string>
@@ -205,6 +208,7 @@
     <string name="opt_onscreen_size_hint">Tamaño de los botones táctiles en esta pantalla</string>
     <string name="opt_menu_place">Botón de menú</string>
     <string name="menu_button_bottom">Lugar del botón en la pantalla inferior que abre estos ajustes.</string>
+    <string name="menu_button_pad">Lugar del botón en la imagen del GamePad que abre estos ajustes.</string>
     <string-array name="menu_places">
         <item>Arriba a la izquierda</item>
         <item>Arriba en el centro</item>
@@ -237,6 +241,7 @@
     <string name="opt_perf_move_hint">Cierra el menú: arrastra la superposición con un dedo y toca en otro sitio al terminar</string>
     <string name="opt_perf_screen">Pantalla de la superposición</string>
     <string name="opt_perf_screen_hint">Arriba: una línea que puedes mover. Abajo: hasta 3 filas en la banda negra sobre o bajo la imagen del GamePad.</string>
+    <string name="opt_perf_screen_hint_pad">Imagen del televisor: una línea que puedes mover. Imagen del GamePad: hasta 3 filas en la banda negra encima o debajo.</string>
     <string name="opt_perf_reset">Restablecer su posición</string>
     <string name="opt_profile">Perfil</string>
     <string name="opt_profile_hint">Aplica de una vez los ajustes de gráficos, tasa de fotogramas y pantallas hechos para un dispositivo. Al cambiar uno, pasa a Personalizado. Al volver a Personalizado se recuperan tus ajustes.</string>

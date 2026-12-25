@@ -108,12 +108,15 @@
     <string name="pad_lost_title">Comando desligado</string>
     <string name="pad_lost_text">Volta a ligá-lo para continuares a jogar.</string>
     <string name="opt_drc_shape">Forma do ecrã inferior</string>
+    <string name="opt_drc_shape_pad">Forma da imagem do GamePad</string>
     <string name="opt_drc_shape_hint">Ajustar mantém a imagem do GamePad em 16:9 com barras. Esticar preenche o ecrã todo. Expandir preenche o resto do ecrã com imagens do jogo.</string>
     <string name="opt_cut_top">Recortes no ecrã superior</string>
     <string name="opt_cut_top_hint">Durante um recorte, a imagem em que desenha está no ecrã superior em resolução total. Desativado: fica no ecrã inferior.</string>
+    <string name="opt_cut_top_pad">Recortes na imagem da TV</string>
+    <string name="opt_cut_top_hint_pad">Durante um recorte, a imagem em que desenhas fica no lugar da imagem da TV, em resolução total. Desligado: fica no lugar da imagem do GamePad.</string>
     <string name="opt_level_map">Mapa do nível</string>
     <string name="opt_level_map_hint">Mostra um mapa do nível no ecrã inferior enquanto jogas. Desligado: o logótipo do jogo.</string>
-    <string name="opt_level_map_hint_tv">Mostra um mapa do nível na TV enquanto jogas. Desligado: o logótipo do jogo.</string>
+    <string name="opt_level_map_hint_pad">Mostra um mapa do nível na imagem do GamePad enquanto jogas. Desligado: o logótipo do jogo.</string>
     <string name="opt_level_map_all">Mostrar tudo no mapa</string>
     <string name="opt_level_map_all_hint">Mostra também zonas e objetos que ainda não encontraste. Desligado: ficam escondidos.</string>
     <string name="opt_map_fps">Taxa de fotogramas do mapa</string>
@@ -201,6 +204,7 @@
     <string name="opt_onscreen_size_hint">Tamanho dos botões táteis neste ecrã</string>
     <string name="opt_menu_place">Botão de menu</string>
     <string name="menu_button_bottom">Lugar do botão no ecrã inferior que abre estas definições.</string>
+    <string name="menu_button_pad">Lugar do botão na imagem do GamePad que abre estas definições.</string>
     <string-array name="menu_places">
         <item>Em cima à esquerda</item>
         <item>Em cima ao centro</item>
@@ -233,6 +237,7 @@
     <string name="opt_perf_move_hint">Fecha o menu: arrasta a sobreposição com um dedo, toca noutro ponto quando acabares</string>
     <string name="opt_perf_screen">Ecrã da sobreposição</string>
     <string name="opt_perf_screen_hint">Em cima: uma linha que pode mover. Em baixo: até 3 linhas na barra preta acima ou abaixo da imagem do GamePad.</string>
+    <string name="opt_perf_screen_hint_pad">Imagem da TV: uma linha que podes mover. Imagem do GamePad: até 3 linhas na barra preta acima ou abaixo.</string>
     <string name="opt_perf_reset">Repor a posição dela</string>
     <string name="opt_profile">Perfil</string>
     <string name="opt_profile_hint">Aplica de uma vez as definições de gráficos, taxa de fotogramas e ecrãs feitas para um dispositivo. Mudar uma delas passa a Personalizada. Voltar a Personalizada repõe as suas definições.</string>

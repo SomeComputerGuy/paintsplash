@@ -112,12 +112,15 @@
     <string name="pad_lost_title">Controller getrennt</string>
     <string name="pad_lost_text">Schalte ihn wieder ein, um weiterzuspielen.</string>
     <string name="opt_drc_shape">Form des unteren Bildschirms</string>
+    <string name="opt_drc_shape_pad">Form des GamePad-Bilds</string>
     <string name="opt_drc_shape_hint">Anpassen: GamePad-Bild in 16:9 mit Balken. Strecken: füllt den Bildschirm. Erweitern: füllt den Rest mit Spielgrafik.</string>
     <string name="opt_cut_top">Ausschneiden oben anzeigen</string>
     <string name="opt_cut_top_hint">Beim Ausschneiden ist das Bild, auf dem du zeichnest, in voller Auflösung auf dem oberen Bildschirm. Aus: Es bleibt auf dem unteren Bildschirm.</string>
+    <string name="opt_cut_top_pad">Ausschneiden im TV-Bild</string>
+    <string name="opt_cut_top_hint_pad">Beim Ausschneiden ist das Bild, auf dem du zeichnest, in voller Auflösung an der Stelle des TV-Bilds. Aus: Es bleibt an der Stelle des GamePad-Bilds.</string>
     <string name="opt_level_map">Levelkarte</string>
     <string name="opt_level_map_hint">Zeigt beim Spielen eine Karte des Levels auf dem unteren Bildschirm. Aus: das Logo des Spiels.</string>
-    <string name="opt_level_map_hint_tv">Zeigt beim Spielen eine Karte des Levels auf dem Fernseher. Aus: das Logo des Spiels.</string>
+    <string name="opt_level_map_hint_pad">Zeigt beim Spielen eine Karte des Levels im GamePad-Bild. Aus: das Logo des Spiels.</string>
     <string name="opt_level_map_all">Alles auf der Karte zeigen</string>
     <string name="opt_level_map_all_hint">Zeigt auch Orte und Gegenstände, die du noch nicht gefunden hast. Aus: Sie bleiben verborgen.</string>
     <string name="opt_map_fps">Bildrate der Karte</string>
@@ -205,6 +208,7 @@
     <string name="opt_onscreen_size_hint">Größe der Touch-Tasten auf diesem Bildschirm</string>
     <string name="opt_menu_place">Menütaste</string>
     <string name="menu_button_bottom">Platz der Taste auf dem unteren Bildschirm, die diese Einstellungen öffnet.</string>
+    <string name="menu_button_pad">Platz der Taste auf dem GamePad-Bild, die diese Einstellungen öffnet.</string>
     <string-array name="menu_places">
         <item>Oben links</item>
         <item>Oben Mitte</item>
@@ -237,6 +241,7 @@
     <string name="opt_perf_move_hint">Schließt das Menü: Zieh das Overlay mit dem Finger, tippe danach woanders hin</string>
     <string name="opt_perf_screen">Bildschirm des Overlays</string>
     <string name="opt_perf_screen_hint">Oben: eine verschiebbare Zeile. Unten: bis zu 3 Zeilen im schwarzen Balken über oder unter dem GamePad-Bild.</string>
+    <string name="opt_perf_screen_hint_pad">TV-Bild: eine verschiebbare Zeile. GamePad-Bild: bis zu 3 Zeilen im schwarzen Balken darüber oder darunter.</string>
     <string name="opt_perf_reset">Position zurücksetzen</string>
     <string name="opt_profile">Profil</string>
     <string name="opt_profile_hint">Setzt die für ein Gerät gemachten Grafik-, Bildraten- und Bildschirmeinstellungen auf einmal. Wird eine davon geändert, wird daraus „Eigene“. Zurück auf „Eigene“ holt deine Einstellungen wieder.</string>

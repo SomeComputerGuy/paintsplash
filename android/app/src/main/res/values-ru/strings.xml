@@ -112,12 +112,15 @@
     <string name="pad_lost_title">Геймпад отключился</string>
     <string name="pad_lost_text">Включите его снова, чтобы продолжить игру.</string>
     <string name="opt_drc_shape">Форма нижнего экрана</string>
+    <string name="opt_drc_shape_pad">Форма изображения GamePad</string>
     <string name="opt_drc_shape_hint">Вписать: картинка GamePad 16:9 с полосами. Растянуть: на весь экран. Расширить: остальное заполняет графика игры.</string>
     <string name="opt_cut_top">Вырезание на верхнем экране</string>
     <string name="opt_cut_top_hint">Во время вырезания картинка, на которой вы рисуете, показана на верхнем экране в полном разрешении. Выкл.: она остаётся на нижнем экране.</string>
+    <string name="opt_cut_top_pad">Вырезание на изображении телевизора</string>
+    <string name="opt_cut_top_hint_pad">Во время вырезания изображение, на котором вы рисуете, показано на месте изображения телевизора в полном разрешении. Выкл.: оно остаётся на месте изображения GamePad.</string>
     <string name="opt_level_map">Карта уровня</string>
     <string name="opt_level_map_hint">Показывает карту уровня на нижнем экране во время игры. Выкл.: логотип игры.</string>
-    <string name="opt_level_map_hint_tv">Показывает карту уровня на телевизоре во время игры. Выкл.: логотип игры.</string>
+    <string name="opt_level_map_hint_pad">Показывает карту уровня на изображении GamePad во время игры. Выкл.: логотип игры.</string>
     <string name="opt_level_map_all">Показывать на карте всё</string>
     <string name="opt_level_map_all_hint">Показывает также места и предметы, которые вы ещё не нашли. Выкл.: они остаются скрытыми.</string>
     <string name="opt_map_fps">Частота кадров карты</string>
@@ -205,6 +208,7 @@
     <string name="opt_onscreen_size_hint">Размер сенсорных кнопок на этом экране</string>
     <string name="opt_menu_place">Кнопка меню</string>
     <string name="menu_button_bottom">Место кнопки на нижнем экране, которая открывает эти настройки.</string>
+    <string name="menu_button_pad">Место кнопки на изображении GamePad, которая открывает эти настройки.</string>
     <string-array name="menu_places">
         <item>Вверху слева</item>
         <item>Вверху по центру</item>
@@ -237,6 +241,7 @@
     <string name="opt_perf_move_hint">Закрывает меню: тащите оверлей пальцем; коснитесь в другом месте, когда закончите</string>
     <string name="opt_perf_screen">Экран оверлея</string>
     <string name="opt_perf_screen_hint">Верхний: одна строка, можно двигать. Нижний: в свободной чёрной полосе над или под изображением GamePad на нижнем экране, до 3 строк.</string>
+    <string name="opt_perf_screen_hint_pad">Изображение телевизора: одна строка, можно двигать. Изображение GamePad: до 3 строк в чёрной полосе над или под ним.</string>
     <string name="opt_perf_reset">Сбросить его положение</string>
     <string name="opt_profile">Профиль</string>
     <string name="opt_profile_hint">Сразу задаёт настройки графики, частоты кадров и экранов, сделанные для устройства. Если изменить одну из них, станет «Свои». При возврате к «Свои» вернутся ваши настройки.</string>

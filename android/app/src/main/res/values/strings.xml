@@ -115,12 +115,15 @@
     <string name="pad_lost_title">Controller disconnected</string>
     <string name="pad_lost_text">Switch it on again to go on playing.</string>
     <string name="opt_drc_shape">Bottom screen shape</string>
+    <string name="opt_drc_shape_pad">GamePad picture shape</string>
     <string name="opt_drc_shape_hint">Fit: 16:9 GamePad picture with bars. Stretch: fills the screen. Extend: fills the rest with game art.</string>
     <string name="opt_cut_top">Cutouts on the top screen</string>
     <string name="opt_cut_top_hint">While cutting out, the game picture you draw on is on the top screen at full resolution. Off: it stays on the bottom screen.</string>
+    <string name="opt_cut_top_pad">Cutouts in the TV picture</string>
+    <string name="opt_cut_top_hint_pad">While cutting out, the picture you draw on takes the place of the TV picture, at full resolution. Off: it stays in the place of the GamePad picture.</string>
     <string name="opt_level_map">Level map</string>
     <string name="opt_level_map_hint">Shows a map of the level on the bottom screen while you play. Off: the game logo.</string>
-    <string name="opt_level_map_hint_tv">Shows a map of the level on the TV while you play. Off: the game logo.</string>
+    <string name="opt_level_map_hint_pad">Shows a map of the level in the GamePad picture while you play. Off: the game logo.</string>
     <string name="opt_level_map_all">Show everything on the map</string>
     <string name="opt_level_map_all_hint">Also shows areas and items you have not found yet. Off: they stay hidden.</string>
     <string name="opt_map_fps">Map frame rate</string>
@@ -208,6 +211,7 @@
     <string name="opt_onscreen_size_hint">Size of the touch buttons on this screen</string>
     <string name="opt_menu_place">Menu button</string>
     <string name="menu_button_bottom">The place of the button on the bottom screen that opens these settings.</string>
+    <string name="menu_button_pad">The place of the button on the GamePad picture that opens these settings.</string>
     <string-array name="menu_places">
         <item>Top left</item>
         <item>Top center</item>
@@ -240,6 +244,7 @@
     <string name="opt_perf_move_hint">Closes the menu: drag the overlay with a finger, tap elsewhere when done</string>
     <string name="opt_perf_screen">Overlay screen</string>
     <string name="opt_perf_screen_hint">Top: one line you can move. Bottom: up to 3 rows in the black bar above or below the GamePad picture.</string>
+    <string name="opt_perf_screen_hint_pad">TV picture: one line you can move. GamePad picture: up to 3 rows in the black bar above or below it.</string>
     <string name="opt_perf_reset">Reset its position</string>
     <string name="opt_profile">Profile</string>
     <string name="opt_profile_hint">Sets the graphics, frame rate and screen settings made for a device at once. Changing one of them makes it Custom. Going back to Custom brings back your own settings.</string>
