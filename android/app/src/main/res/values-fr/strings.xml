@@ -605,6 +605,7 @@
     <string name="opt_group_picture">Image</string>
     <string name="opt_group_controller">Manette</string>
     <string name="opt_group_text">Texte et menu</string>
+    <string name="opt_group_playing">Pendant le jeu</string>
     <string name="opt_group_mods">Modifications du jeu</string>
     <string name="opt_group_cheats">Triches</string>
     <string name="cheats_backup">Faites une copie de la sauvegarde du jeu avant d\'utiliser les triches.</string>

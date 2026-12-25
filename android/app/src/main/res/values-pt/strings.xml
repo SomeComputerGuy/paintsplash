@@ -596,6 +596,7 @@
     <string name="opt_group_picture">Imagem</string>
     <string name="opt_group_controller">Comando</string>
     <string name="opt_group_text">Texto e menu</string>
+    <string name="opt_group_playing">Durante o jogo</string>
     <string name="opt_group_mods">Alterações ao jogo</string>
     <string name="opt_group_cheats">Batotas</string>
     <string name="cheats_backup">Faz uma cópia de segurança do jogo guardado antes de usar batotas.</string>

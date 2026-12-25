@@ -605,6 +605,7 @@
     <string name="opt_group_picture">Bild</string>
     <string name="opt_group_controller">Controller</string>
     <string name="opt_group_text">Text und Menü</string>
+    <string name="opt_group_playing">Beim Spielen</string>
     <string name="opt_group_mods">Spieländerungen</string>
     <string name="opt_group_cheats">Cheats</string>
     <string name="cheats_backup">Sichere deinen Spielstand, bevor du Cheats benutzt.</string>

@@ -596,6 +596,7 @@
     <string name="opt_group_picture">Beeld</string>
     <string name="opt_group_controller">Controller</string>
     <string name="opt_group_text">Tekst en menu</string>
+    <string name="opt_group_playing">Tijdens het spelen</string>
     <string name="opt_group_mods">Spelwijzigingen</string>
     <string name="opt_group_cheats">Cheats</string>
     <string name="cheats_backup">Maak een back-up van je spel-save voordat je cheats gebruikt.</string>

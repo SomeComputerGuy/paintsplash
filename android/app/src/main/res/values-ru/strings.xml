@@ -592,6 +592,7 @@
     <string name="opt_group_picture">Изображение</string>
     <string name="opt_group_controller">Геймпад</string>
     <string name="opt_group_text">Текст и меню</string>
+    <string name="opt_group_playing">Во время игры</string>
     <string name="opt_group_mods">Изменения игры</string>
     <string name="opt_group_cheats">Читы</string>
     <string name="cheats_backup">Сделайте копию сохранения игры, прежде чем использовать читы.</string>

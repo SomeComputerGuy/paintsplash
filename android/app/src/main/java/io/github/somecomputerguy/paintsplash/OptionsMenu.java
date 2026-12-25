@@ -1503,6 +1503,10 @@ final class OptionsMenu extends Dialog {
         if (space)
             choice(R.string.opt_menu_border, R.string.opt_menu_border_hint, a.getResources().getStringArray(R.array.menu_borders),
                     MenuArt.border(a.prefs), i -> MenuArt.setBorder(a.prefs, i));
+        if (!a.tv && a.faceDownOffered()) {
+            group(R.string.opt_group_playing);
+            toggle(R.string.opt_face_down, R.string.opt_face_down_hint, a.prefs.getBoolean("face_down", false), a::setFaceDown);
+        }
         group(R.string.opt_group_files);
         submenu(R.string.opt_check_files, R.string.opt_check_files_hint, "", () -> GameCheck.ask(a, null));
         pageRow(R.string.folders_title, R.string.folders_hint, "", foldersPage);
@@ -1803,7 +1807,6 @@ final class OptionsMenu extends Dialog {
         });
         if (!touchLive()) dimLast();
         pageRow(R.string.opt_page_touch, R.string.opt_page_touch_hint, "", this::touchPage);
-        if (a.faceDownOffered()) toggle(R.string.opt_face_down, R.string.opt_face_down_hint, a.prefs.getBoolean("face_down", false), a::setFaceDown);
     }
 
     private boolean touchLive() { return OnscreenControls.mode(a.prefs, a.tv) != OnscreenControls.NEVER; }

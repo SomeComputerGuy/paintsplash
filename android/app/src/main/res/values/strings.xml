@@ -592,6 +592,7 @@
     <string name="opt_group_picture">Picture</string>
     <string name="opt_group_controller">Controller</string>
     <string name="opt_group_text">Text and menu</string>
+    <string name="opt_group_playing">While playing</string>
     <string name="opt_group_mods">Game changes</string>
     <string name="opt_group_cheats">Cheats</string>
     <string name="cheats_backup">Back up your game save before using cheats.</string>

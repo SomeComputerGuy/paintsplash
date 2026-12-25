@@ -599,6 +599,7 @@
     <string name="opt_group_picture">画面</string>
     <string name="opt_group_controller">コントローラー</string>
     <string name="opt_group_text">文字とメニュー</string>
+    <string name="opt_group_playing">プレイ中</string>
     <string name="opt_group_mods">ゲームの調整</string>
     <string name="opt_group_cheats">チート</string>
     <string name="cheats_backup">チートを使う前に、セーブデータをバックアップしてください。</string>
