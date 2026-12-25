@@ -72,7 +72,7 @@ jobs:
           python3 tools/release/guard.py --abi ${{ matrix.abi }} android/app/build/outputs/apk/release/*.apk
 
       - name: Keep the APK for a few days (no game code, not a release)
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.file }}-android-${{ github.sha }}
           path: android/app/build/outputs/apk/release/*.apk

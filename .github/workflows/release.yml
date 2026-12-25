@@ -102,7 +102,7 @@ jobs:
           APK: ${{ matrix.file }}-${{ github.ref_name }}.apk
         run: cp "$(ls android/app/build/outputs/apk/release/*.apk)" "$APK"
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.file }}-android-${{ github.ref_name }}
           path: ${{ matrix.file }}-${{ github.ref_name }}.apk
@@ -116,7 +116,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           pattern: paintsplash-*
           merge-multiple: true
