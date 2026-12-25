@@ -39,7 +39,8 @@
     <string name="opt_shadows_near">Alleen dichtbij</string>
     <string name="opt_shadows_hint">Alleen dichtbij: geen ver van de camera. Uit: helemaal geen. Beide zijn minder werk voor zwakkere apparaten.</string>
     <string name="opt_aspect">Beeldverhouding</string>
-    <string name="opt_aspect_hint">16:9 houdt de vorm, met balken. Uitrekken vult het scherm. Vullen snijdt de randen af.</string>
+    <string name="opt_aspect_hint">Maakt alleen verschil als het scherm niet 16:9 is. 16:9 houdt de vorm, met balken. Uitrekken vult het scherm. Vullen snijdt de randen af.</string>
+    <string name="opt_aspect_hint_top">Maakt alleen verschil als het bovenste scherm niet 16:9 is. 16:9 houdt de vorm, met balken. Uitrekken vult het scherm. Vullen snijdt de randen af.</string>
     <string name="opt_auto_slot">Automatisch opslaan %1$d</string>
     <string name="opt_auto_state">Automatische save state</string>
     <string name="opt_auto_state_hint">Maakt tijdens het spelen met tussenpozen een save state. De twee automatische slots wisselen elkaar af.</string>

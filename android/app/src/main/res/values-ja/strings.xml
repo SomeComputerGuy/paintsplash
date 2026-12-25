@@ -42,7 +42,8 @@
     <string name="opt_shadows_near">近くのみ</string>
     <string name="opt_shadows_hint">近くのみ：カメラから遠い影を表示しません。オフ：影を表示しません。どちらも負荷が軽くなります。</string>
     <string name="opt_aspect">画面比率</string>
-    <string name="opt_aspect_hint">「16:9」は黒帯付き、「引き伸ばし」は画面いっぱい、「全画面」は端を切って表示します。</string>
+    <string name="opt_aspect_hint">画面が16:9でないときだけ変わります。「16:9」は黒帯付き、「引き伸ばし」は画面いっぱい、「ズーム」は端を切って表示します。</string>
+    <string name="opt_aspect_hint_top">上画面が16:9でないときだけ変わります。「16:9」は黒帯付き、「引き伸ばし」は画面いっぱい、「ズーム」は端を切って表示します。</string>
     <string name="opt_auto_slot">オートセーブ %1$d</string>
     <string name="opt_auto_state">自動途中セーブ</string>
     <string name="opt_auto_state_hint">プレイ中、一定時間ごとに自動で途中セーブします。2つのオート枠を交互に使います。</string>
@@ -309,7 +310,7 @@
     <string-array name="aspect_modes">
         <item>16:9</item>
         <item>引き伸ばし</item>
-        <item>全画面</item>
+        <item>ズーム</item>
     </string-array>
     <string-array name="auto_state_modes">
         <item>@string/opt_off</item>

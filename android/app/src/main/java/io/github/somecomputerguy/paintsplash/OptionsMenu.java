@@ -1326,7 +1326,7 @@ final class OptionsMenu extends Dialog {
         pageRow(R.string.opt_page_res, outputHere() ? R.string.opt_page_res_hint_output : R.string.opt_page_res_hint,
                 a.resolutionLabel(MainActivity.RES_SCALES[indexOf(MainActivity.RES_SCALES, a.prefs.getString("res_scale", "auto"), 0)], 720), this::resolutionPage);
         pageRow(R.string.opt_page_quality, R.string.opt_page_quality_hint, "", this::qualityPage);
-        choice(R.string.opt_aspect, R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes),
+        choice(R.string.opt_aspect, a.padOnSecond() ? R.string.opt_aspect_hint_top : R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes),
                 a.prefs.getInt("tv_aspect", 0), a::setTvAspect);
         pageRow(R.string.opt_page_advanced, R.string.opt_page_advanced_hint, "", this::advancedPage);
         screens();

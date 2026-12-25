@@ -28,7 +28,7 @@
     <string name="compile_info">ゲームをこのパソコンで遊べるように準備しています。数分かかることがあります。Paint Splashを新しくした後に、もう一度必要になる場合もあります。\n\n待っている間は、ほかのソフトを使えます。途中で止まっても、次回は続きから再開します。</string>
     <string name="setup_welcome">ようこそ！\n\nPaint Splashにゲームファイルは入っていません。お持ちのWii U用ソフト「ペーパーマリオ カラースプラッシュ」（日本・アメリカ・ヨーロッパのいずれか）で遊べます。\n\nゲームのCemuアーカイブ（.wua）を選んでください。\n\nゲームファイルを取り出し、このパソコン向けにゲームコードを準備します。最初の一度だけで、パソコンの性能により時間がかかります。</string>
     <string name="language_restart">言語は再起動後に切り替わります。セーブしていない進行状況は失われます。</string>
-    <string name="opt_aspect_hint">「16:9」は黒帯付き、「引き伸ばし」はウィンドウいっぱい、「全画面」は端を切って表示します。</string>
+    <string name="opt_aspect_hint">ウィンドウが16:9でないときだけ変わります。「16:9」は黒帯付き、「引き伸ばし」はウィンドウいっぱい、「ズーム」は端を切って表示します。</string>
     <string name="opt_language_hint">ゲームとPaint Splashで使う言語です。再起動後に有効になります。</string>
     <string name="opt_leave_state_hint">Paint Splashを閉じるときに今の場面を保存し、次回はそこから始めます。その後にゲーム内でセーブしていた場合は、いつもどおり始まります。</string>
     <string name="opt_reset_settings_hint">すべての設定を初期値に戻してPaint Splashを再起動します。セーブデータ、途中セーブ、ゲームファイル、Modは残ります。</string>

@@ -28,7 +28,7 @@
     <string name="compile_info">This gets the game ready for your computer. It can take several minutes, and some new versions of Paint Splash need it again.\n\nYou can use other programs in the meantime. If it gets interrupted, it picks up where it left off.</string>
     <string name="setup_welcome">Welcome!\n\nPaint Splash contains no game files. It plays your own copy of Paper Mario: Color Splash for Wii U (USA, European or Japanese version).\n\nChoose a Cemu archive of your game (.wua).\n\nPaint Splash then copies the game files out of it and prepares the game code for this computer. That happens once and takes a while, depending on the processor.</string>
     <string name="language_restart">The game and Paint Splash use the new language after a restart. Unsaved progress is lost.</string>
-    <string name="opt_aspect_hint">16:9 keeps the shape with bars. Stretch fills the window. Fill cuts off the edges.</string>
+    <string name="opt_aspect_hint">Only matters if the window is not 16:9. 16:9 keeps the shape with bars. Stretch fills the window. Fill cuts off the edges.</string>
     <string name="opt_language_hint">The language of your copy of the game, used for the game and Paint Splash; applies after a restart</string>
     <string name="opt_leave_state_hint">Saves your place when you close Paint Splash and starts there next time. If the game itself saved later, it starts as usual.</string>
     <string name="opt_reset_settings_hint">Puts every setting back to its default and restarts Paint Splash. Your saves, save states, game files and mods stay.</string>
