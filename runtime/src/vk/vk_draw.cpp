@@ -6194,7 +6194,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     resolve_textures(regs, ps, false, colors, depth, replaced, ptex);
     note_pass_reads(vtex, VK_PIPELINE_STAGE_VERTEX_SHADER_BIT);
     note_pass_reads(ptex, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
-    between::watch(regs, vs, ps, colors, depth, depth && !borrowedDepth ? regs[REGADDR::DB_DEPTH_CONTROL] : 0, ptex, rp::enabled() ? between::mesh_of(regs, fs, indexAddr, count) : 0);
+    between::watch(regs, vs, ps, colors, depth, depth && !borrowedDepth ? regs[REGADDR::DB_DEPTH_CONTROL] : 0, ptex, fs, indexAddr, count);
     prepare_sampled(vtex, true);
     const bool depthRead = depth && std::find(ptex.sampled, ptex.sampled + ptex.count, &depth->img) != ptex.sampled + ptex.count;
     prepare_sampled(ptex, false, depthRead ? &depth->img : nullptr);

@@ -45,6 +45,12 @@ public:
             epoch_ = 1;
         }
     }
+    V& put(uint64_t key, bool& fresh) {
+        const size_t before = used_;
+        V& value = (*this)[key];
+        fresh = used_ != before;
+        return value;
+    }
     size_t size() const { return used_; }
 
 private:

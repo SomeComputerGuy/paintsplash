@@ -22,7 +22,7 @@ struct Stage {
     uint32_t vars = 0, blocks = 0;
     moving::Block block[LATTE_NUM_MAX_UNIFORM_BUFFERS];
     uint8_t slot[LATTE_NUM_MAX_UNIFORM_BUFFERS]{};
-    uint32_t other[2]{};
+    moving::Block other;
 };
 
 struct Again {
@@ -47,7 +47,24 @@ struct Again {
 
 moving::Held g_now, g_before;
 std::vector<Again> g_solid, g_over, g_full;
-std::unordered_map<uint64_t, uint32_t> g_kept;
+FlatTable<uint32_t> g_kept;
+struct Draws {
+    uint64_t mesh;
+    uint32_t at, next;
+};
+struct Material { uint32_t at = 0, last = 0; bool still = false, rewritten = false; };
+struct Materials {
+    FlatTable<Material> at;
+    std::vector<Draws> uses;
+    static uint64_t key(uint32_t addr, uint32_t size) { return (uint64_t)addr << 32 | size; }
+    const Draws* find(uint64_t mesh, uint32_t addr, uint32_t size) {
+        const Material* m = at.find(key(addr, size));
+        for (uint32_t n = m ? m->last : 0; n; n = uses[n - 1].next)
+            if (uses[n - 1].mesh == mesh) return &uses[n - 1];
+        return nullptr;
+    }
+};
+Materials g_materials, g_materials_before;
 std::unordered_map<uint64_t, bool> g_still;
 std::unordered_set<uint64_t> g_spoiled, g_scrolling;
 std::unordered_set<uint32_t> g_rewritten;
@@ -100,6 +117,9 @@ void start() {
     std::swap(g_now, g_before);
     g_now.begin(R.frame);
     g_kept.clear();
+    std::swap(g_materials, g_materials_before);
+    g_materials.at.clear();
+    g_materials.uses.clear();
     g_solid.clear();
     g_over.clear();
     g_full.clear();
@@ -109,9 +129,10 @@ void start() {
 
 uint32_t keep_shared(uint32_t addr, uint32_t size) {
     const uint64_t key = (uint64_t)addr << 32 | size;
-    auto it = g_kept.find(key);
-    if (it != g_kept.end() && !std::memcmp(g_now.bytes.data() + it->second, mem::ptr(addr), size)) return it->second;
-    return g_kept[key] = g_now.keep(mem::ptr(addr), size);
+    bool fresh;
+    uint32_t& at = g_kept.put(key, fresh);
+    if (fresh || std::memcmp(g_now.bytes.data() + at, mem::ptr(addr), size)) at = g_now.keep(mem::ptr(addr), size);
+    return at;
 }
 
 bool uses(const Shader* sh, uint32_t i) {
@@ -130,15 +151,44 @@ Where block_of(const uint32_t* regs, int stage, uint32_t i) {
 
 uint64_t slot_key(uint64_t mesh, int stage, uint32_t i) { return mesh + i + 32 * stage; }
 
-uint32_t material(const uint32_t* regs, const Shader* sh, int stage, uint64_t mesh, moving::Block& b) {
-    if (!uses(sh, kMaterial)) return 0;
+bool still(const moving::Block& b) {
+    for (uint32_t addr : {b.addr - b.size, b.addr + b.size})
+        if (const Material* m = g_materials_before.at.find(Materials::key(addr, b.size)); m && (m->rewritten || std::memcmp(g_before.bytes.data() + m->at, g_now.bytes.data() + b.at, b.size))) return false;
+    return true;
+}
+
+moving::Block material_before(uint64_t mesh, const moving::Block& b) {
+    if (g_materials_before.find(mesh, b.addr, b.size)) return {};
+    const Draws* found[2];
+    for (int k = 0; k < 2; k++) {
+        const uint32_t at = k ? b.addr + b.size : b.addr - b.size;
+        found[k] = g_materials_before.find(mesh, at, b.size);
+        if (found[k] && g_materials.find(mesh, at, b.size)) found[k] = nullptr;
+    }
+    if (!found[0] == !found[1]) return {};
+    return found[0] ? moving::Block{b.addr - b.size, b.size, found[0]->at} : moving::Block{b.addr + b.size, b.size, found[1]->at};
+}
+
+moving::Block material(const uint32_t* regs, const Shader* sh, int stage, uint64_t mesh, bool open, bool& changed) {
+    if (!uses(sh, kMaterial)) return {};
     const Where w = block_of(regs, stage, kMaterial);
-    if (!w.addr) return 0;
-    b = {w.addr, (w.size + 255) & ~255u, 0};
-    b.at = keep_shared(b.addr, b.size);
+    if (!w.addr) return {};
+    moving::Block b{w.addr, (w.size + 255) & ~255u, 0};
+    bool fresh;
+    Material& m = g_materials.at.put(Materials::key(b.addr, b.size), fresh);
+    b.at = m.at;
+    if (fresh || std::memcmp(g_now.bytes.data() + m.at, mem::ptr(b.addr), b.size)) {
+        m.at = b.at = g_now.keep(mem::ptr(b.addr), b.size);
+        m.rewritten = !fresh;
+        m.still = still(b);
+    }
     const uint64_t key = slot_key(mesh, stage, kMaterial);
-    g_now.at[moving::Held::key(key, b.addr)] = {b.at, b.size};
-    return moving::twin(g_before, g_now, key, b);
+    g_materials.uses.push_back({key, b.at, m.last});
+    m.last = (uint32_t)g_materials.uses.size();
+    if (m.still && !open) return {};
+    const moving::Block other = material_before(key, b);
+    changed |= other.addr && std::memcmp(g_now.bytes.data() + b.at, g_before.bytes.data() + other.at, b.size);
+    return other;
 }
 
 bool record(const uint32_t* regs, const Prepared& P, Again& a) {
@@ -343,7 +393,7 @@ static void close() {
     on_complete([frame = R.frame, sum = g_pixels, drawn = std::move(drawn)] { saw(frame, *sum, drawn); });
 }
 
-static void watch(const uint32_t* regs, const Shader* vs, const Shader* ps, Surface* const* colors, Surface* depth, uint32_t depthControl, StageTextures& ptex, uint64_t mesh) {
+static void watch(const uint32_t* regs, const Shader* vs, const Shader* ps, Surface* const* colors, Surface* depth, uint32_t depthControl, StageTextures& ptex, const LatteFetchShader* fs, uint32_t indexAddr, uint32_t count) {
     if (!rp::enabled() || low_memory() || !rp::affordable()) return;
     const bool main = depth && depth->addr == R.mainDepthAddr;
     const bool blended = regs[REGADDR::CB_COLOR_CONTROL] >> 8 & 1;
@@ -380,7 +430,7 @@ static void watch(const uint32_t* regs, const Shader* vs, const Shader* ps, Surf
     if (colors[0] != g_light || g_closed == R.frame || g_curved == R.frame) return;
     const auto always = [&](int at) { return (depthControl >> at & 7) == 7; };
     const bool unmarked = !(depthControl & 1) || (always(8) && (!(depthControl & 0x80) || always(20)));
-    bool over = main && unmarked && (depthControl & 2) && (g_opened == R.frame || (blended && may_move(regs, vs, mesh))) &&
+    bool over = main && unmarked && (depthControl & 2) && (g_opened == R.frame || (blended && may_move(regs, vs, mesh_of(regs, fs, indexAddr, count)))) &&
                       colors[0]->img.width == depth->img.width && colors[0]->img.height == depth->img.height && !g_spoiled.count(ps->key) && hold(regs, ps, colors, depth, ptex, -1);
     if (g_opened == R.frame) {
         if (!over) close();
@@ -388,7 +438,7 @@ static void watch(const uint32_t* regs, const Shader* vs, const Shader* ps, Surf
         open();
         before_depth_changes(main, depthControl);
     }
-    if (over) count_pixels(may_move(regs, vs, mesh));
+    if (over) count_pixels(may_move(regs, vs, mesh_of(regs, fs, indexAddr, count)));
 }
 
 static void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_t count, uint32_t indexType, uint32_t indexAddr, uint32_t baseVertex, uint32_t instances,
@@ -417,8 +467,8 @@ static void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_
         }
         state_of(regs, P, a);
         for (int s = 0; s < 2; s++) {
-            moving::Block b;
-            a.stage[s].other[0] = material(regs, s ? P.ps : P.vs, s, a.mesh, b);
+            bool changed = false;
+            a.stage[s].other = material(regs, s ? P.ps : P.vs, s, a.mesh, true, changed);
         }
         if (!record(regs, P, a)) return;
         g_tail = P.colors[0];
@@ -430,18 +480,13 @@ static void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_
     const bool solid = !open && g_opened != R.frame && !(regs[REGADDR::CB_COLOR_CONTROL] >> 8 & 1) && (P.depthControl & 6) == 6 && P.colors[1] && P.colors[0]->img.format == VK_FORMAT_B10G11R11_UFLOAT_PACK32;
     const bool later = !open && !solid && g_opened != R.frame && (P.depthControl & 2) && (regs[REGADDR::CB_COLOR_CONTROL] >> 8 & 1);
     if (!open && !solid && !later) return;
-    Again a;
-    a.mesh = mesh_of(regs, P.fs, indexAddr, count);
-    uint32_t others[2]{};
+    const uint64_t mesh = mesh_of(regs, P.fs, indexAddr, count);
+    moving::Block others[2];
     bool changed = false;
-    for (int s = 0; s < 2; s++) {
-        moving::Block b;
-        others[s] = material(regs, s ? P.ps : P.vs, s, a.mesh, b);
-        if (others[s]) changed |= std::memcmp(g_now.bytes.data() + b.at, g_before.bytes.data() + g_before.at[moving::Held::key(slot_key(a.mesh, s, kMaterial), others[s])].at, b.size) != 0;
-    }
+    for (int s = 0; s < 2; s++) others[s] = material(regs, s ? P.ps : P.vs, s, mesh, open, changed);
     if (later && changed) {
         if (g_scrolling.size() > 1000) g_scrolling.clear();
-        g_scrolling.insert(a.mesh);
+        g_scrolling.insert(mesh);
     }
     if (later) return;
     if (solid && (!changed || !place_stays(regs, P.vs, P.fs))) return;
@@ -450,6 +495,8 @@ static void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_
         g_broken = true;
         return;
     }
+    Again a;
+    a.mesh = mesh;
     a.fs = P.fs, a.pipe = P.pipe;
     a.prim = prim, a.count = count, a.indexType = indexType, a.indexAddr = indexAddr, a.baseVertex = baseVertex, a.instances = instances;
     a.view = view;
@@ -475,7 +522,7 @@ static void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_
         if (open) g_broken = true;
         return;
     }
-    for (int s = 0; s < 2; s++) a.stage[s].other[0] = others[s];
+    for (int s = 0; s < 2; s++) a.stage[s].other = others[s];
     if (a.source.emitter)
         for (uint32_t k = 0; k < a.stage[0].blocks; k++)
             if (a.stage[0].slot[k] == kValues) g_now.at[moving::Held::key(a.source.emitter, ~0u)] = {a.stage[0].block[k].at, a.stage[0].block[k].size};
@@ -530,12 +577,12 @@ bool mix(const Again& a, float time, Mixed& m) {
     }
     for (int s = 0; s < 2; s++)
         for (uint32_t k = 0; k < a.stage[s].blocks; k++) {
-            if (a.stage[s].slot[k] != kMaterial || !a.stage[s].other[0]) continue;
+            if (a.stage[s].slot[k] != kMaterial || !a.stage[s].other.addr) continue;
             const moving::Block& b = a.stage[s].block[k];
-            const auto before = g_before.at.find(moving::Held::key(slot_key(a.mesh, s, kMaterial), a.stage[s].other[0]));
-            if (before == g_before.at.end() || before->second.size < b.size) return false;
+            const moving::Block& other = a.stage[s].other;
+            if (other.size < b.size) return false;
             m.block[s].resize(b.size);
-            const Change c = mix_block(g_before.bytes.data() + before->second.at, g_now.bytes.data() + b.at, mem::ptr(a.stage[s].other[0]), b.size, time, m.block[s].data());
+            const Change c = mix_block(g_before.bytes.data() + other.at, g_now.bytes.data() + b.at, mem::ptr(other.addr), b.size, time, m.block[s].data());
             if (c == UNSURE) return false;
             m.at[s] = (int)k;
             m.on |= c == EVEN;
