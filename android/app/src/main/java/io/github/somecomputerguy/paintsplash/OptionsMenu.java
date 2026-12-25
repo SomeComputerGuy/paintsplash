@@ -397,6 +397,10 @@ final class OptionsMenu extends Dialog {
             @Override public boolean requestChildRectangleOnScreen(View child, android.graphics.Rect r, boolean immediate) {
                 return !isLayoutRequested() && super.requestChildRectangleOnScreen(child, r, immediate);
             }
+
+            @Override protected int computeScrollDeltaToGetChildRectOnScreen(android.graphics.Rect r) {
+                return super.computeScrollDeltaToGetChildRectOnScreen(new android.graphics.Rect(r.left, r.top - getPaddingTop(), r.right, r.bottom + getPaddingBottom()));
+            }
         };
         rows = new LinearLayout(getContext());
         rows.setOrientation(LinearLayout.VERTICAL);
