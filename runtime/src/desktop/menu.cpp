@@ -321,6 +321,11 @@ Row safe_mode() {
             }};
 }
 
+Row volume(const char* key, const char* label, const char* hint) {
+    const int at = std::clamp(options::number(key, 100), 0, 100);
+    return {.kind = Row::Slider, .label = text(label), .hint = text(hint), .values = {text("opt_volume_percent", {std::to_string(at)})}, .at = at, .act = [key](int to) { options::set(key, to); }};
+}
+
 std::vector<Row> game() {
     std::vector<const Language*> offered;
     for (const Language& l : kLanguages)
@@ -337,7 +342,8 @@ std::vector<Row> game() {
     for (int i = 1; i <= kBoosts; i++) boosts.push_back(text("opt_audio_boost_db", {std::to_string(i)}));
     Row boost{.kind = Row::Choice, .label = text("opt_audio_boost"), .hint = text("opt_audio_boost_hint"), .values = boosts,
               .at = std::clamp(options::number("audio_boost_db", 0), 0, kBoosts), .act = [](int i) { options::set("audio_boost_db", i); }, .wrap = false};
-    return {heading("opt_group_text"), language, heading("opt_group_sound"), boost, heading("opt_group_files"),
+    return {heading("opt_group_text"), language, heading("opt_group_sound"), volume("music_volume", "opt_music_volume", "opt_music_volume_hint"),
+            volume("effects_volume", "opt_effects_volume", "opt_effects_volume_hint"), boost, heading("opt_group_files"),
             {.kind = Row::Open, .label = text("opt_check_files"), .hint = text("opt_check_files_hint"), .act = [](int) { start_check(); }}, folders_menu::row(), safe_mode(), heading("opt_group_delete"),
             files_menu::remove_game()};
 }

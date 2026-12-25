@@ -110,6 +110,17 @@ final class MenuRules {
 
     static int boost(int stored) { return Math.max(0, Math.min(BOOST_MAX, stored)); }
 
+    static int volume(int stored) { return Math.max(0, Math.min(100, stored)); }
+
+    static float volumeGain(int stored) {
+        float part = volume(stored) / 100f;
+        return part * part;
+    }
+
+    static int volumeAt(float part) { return volume(Math.round(part * 100 / VOLUME_STEP) * VOLUME_STEP); }
+
+    static final int VOLUME_STEP = 5;
+
     static int side(java.util.Random r) { return r.nextBoolean() ? 1 : -1; }
 
     static final int RECORD_THREAD_OFF = 2;

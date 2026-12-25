@@ -34,7 +34,7 @@ struct FreeFrame { void operator()(AVFrame* f) const { av_frame_free(&f); } };
 struct FreeStream { void operator()(SDL_AudioStream* s) const { SDL_DestroyAudioStream(s); } };
 using Stream = std::unique_ptr<SDL_AudioStream, FreeStream>;
 
-std::atomic<float> g_boost{1};
+std::atomic<float> g_boost{1}, g_music_volume{1}, g_effects_volume{1};
 
 SDL_AudioDeviceID device() {
     static const SDL_AudioDeviceID id = SDL_InitSubSystem(SDL_INIT_AUDIO) ? SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr) : 0;
@@ -119,13 +119,13 @@ private:
     }
 
     bool mix(const AVFrame& frame, int channels, int rate, std::vector<float>& to) {
-        const float gain = g_boost, out = (float)fade_out_.load(), step = 1000.0f / ((out > 0 ? out : fade_in_) * (float)rate);
+        const float gain = g_boost, volume = g_music_volume, out = (float)fade_out_.load(), step = 1000.0f / ((out > 0 ? out : fade_in_) * (float)rate);
         for (int i = 0; i < frame.nb_samples; i++) {
             level_ = out > 0 ? std::max(0.0f, level_ - step) : std::min(1.0f, level_ + step);
             float peak = 0;
             for (int c = 0; c < channels; c++) peak = std::max(peak, std::fabs(((const float*)frame.data[c])[i] * gain));
             limit_ = std::min(peak > kCeiling ? kCeiling / peak : 1.0f, limit_ + (1 - limit_) * kRelease);
-            for (int c = 0; c < channels; c++) to[(size_t)i * channels + c] = ((const float*)frame.data[c])[i] * gain * limit_ * level_;
+            for (int c = 0; c < channels; c++) to[(size_t)i * channels + c] = ((const float*)frame.data[c])[i] * gain * limit_ * level_ * volume;
         }
         return out <= 0 || level_ > 0;
     }
@@ -172,13 +172,17 @@ void play(ui::Sound sound) {
     const game_sounds::Wave& w = g_waves[(size_t)sound];
     Stream s = stream({SDL_AUDIO_S16, w.channels, w.rate});
     if (!s) return;
-    SDL_SetAudioStreamGain(s.get(), w.volume * g_boost);
+    SDL_SetAudioStreamGain(s.get(), w.volume * g_boost * g_effects_volume);
     SDL_PutAudioStreamData(s.get(), w.samples.data(), (int)(w.samples.size() * sizeof(int16_t)));
     SDL_FlushAudioStream(s.get());
     g_streams.push_back(std::move(s));
 }
 
 void set_boost(int db) { g_boost = std::pow(10.0f, (float)db / 20); }
+
+void set_music_volume(float gain) { g_music_volume = gain; }
+
+void set_effects_volume(float gain) { g_effects_volume = gain; }
 
 void music(bool on) {
     if (on) start(g_game);

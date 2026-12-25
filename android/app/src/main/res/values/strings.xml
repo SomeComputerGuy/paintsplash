@@ -558,6 +558,11 @@
 
     <string name="opt_low_latency_audio">Low-latency audio</string>
     <string name="opt_low_latency_audio_hint">Lowers the sound delay but may crackle on some devices. Applies after a restart.</string>
+    <string name="opt_music_volume">Music</string>
+    <string name="opt_music_volume_hint">The music and the opening film.</string>
+    <string name="opt_effects_volume">Effects</string>
+    <string name="opt_effects_volume_hint">Steps, hits, voices and everything else.</string>
+    <string name="opt_volume_percent">%1$d%%</string>
     <string name="opt_audio_boost">Volume boost</string>
     <string name="opt_audio_boost_hint">Makes the game louder. Loud moments are held back so they don\'t crackle.</string>
     <string name="opt_audio_boost_db">+%1$d dB</string>

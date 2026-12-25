@@ -14,6 +14,7 @@ namespace {
 constexpr Color kInk = 0xFF2B2E24, kDark = 0xFF1E1923, kWash = 0x78FFFFFF, kDim = 0x99203448;
 constexpr float kTitleSize = 22, kHintSize = 17, kHeadSize = 24, kHeadBig = 26, kRowGap = 8, kSectionGap = 16, kIndent = 28, kGutter = 25, kLine = 1.19f;
 constexpr float kChosenText = 1.12f, kChosenPlate = 1.08f, kChosenHeight = 1.2f, kSlide = 0.8f, kPageStep = 0.7f, kPeekIn = 0.7f, kPeekFps = 60, kLean = 10, kCursorSwing = 0.12f, kCursorPeriod = 0.8f;
+constexpr int kSliderStep = 5;
 constexpr float kPi = 3.14159265f;
 
 struct Look {
@@ -42,7 +43,7 @@ std::u32string upper(const std::string& s) {
 
 void SettingsView::start(int tab) {
     pages_.clear();
-    asking_ = held_ = on_info_ = false;
+    asking_ = held_ = sliding_ = on_info_ = false;
     tab_ = std::clamp(tab, 0, (int)tabs.size() - 1);
     zone_ = kTabs;
     row_ = -1;
@@ -186,6 +187,20 @@ void SettingsView::press(const Row& pressed, int sub, int way) {
     refill();
 }
 
+void SettingsView::slide(int to) {
+    const Row r = rows_[row_];
+    to = std::clamp(to, 0, 100);
+    if (to == r.at) return;
+    r.act(to);
+    play(Sound::Cursor);
+    refill();
+}
+
+void SettingsView::slide_to(float x) {
+    const Rect& b = places_[row_].button;
+    slide((int)std::lround((x - b.x) / b.w * 100 / kSliderStep) * kSliderStep);
+}
+
 float SettingsView::top_of(int row) const {
     float y = px(10);
     for (int i = 0; i <= row && i < (int)heights_.size(); i++) {
@@ -286,6 +301,7 @@ void SettingsView::handle(Input key) {
         if (r.kind == Row::Choice) {
             if (r.at + way >= 0 && r.at + way < (int)r.values.size()) press(r, 0, way);
         }
+        else if (r.kind == Row::Slider) slide(r.at + way * kSliderStep);
         else if (r.kind == Row::Open && way > 0) press(r, 0, 0);
         else if (r.kind == Row::Title && way < 0) go_back();
         else if (r.kind == Row::Slot && (way > 0 ? r.second : r.first)) sub_ = way > 0;
@@ -313,6 +329,11 @@ void SettingsView::pointer(float x, float y, bool down, bool was_down) {
             dialog_.pressed = -1;
             if (same) answer(i);
         }
+        return;
+    }
+    if (sliding_ && was_down) {
+        if (down) slide_to(x);
+        else sliding_ = false;
         return;
     }
     if (down && was_down) {
@@ -345,6 +366,8 @@ void SettingsView::pointer(float x, float y, bool down, bool was_down) {
         press_x_ = x;
         press_y_ = y;
         press_scroll_ = scroll_;
+        sliding_ = row >= 0 && rows_[row].kind == Row::Slider && places_[row].button.contains(x, y);
+        if (sliding_) slide_to(x);
         return;
     }
     if (!was_down) return;
@@ -383,6 +406,17 @@ void SettingsView::draw_value(Canvas& c, const GameArt& art, Rect at, const std:
     if (right) centred(c, U"\u2192", kText, r, arrow, label, label);
     const float x0 = left ? l.right() : at.x + pad, x1 = right ? r.x : at.right() - pad;
     centred(c, wide(text), kTitle, {x0, at.y, x1 - x0, h}, h * 0.62f, white, label);
+}
+
+void SettingsView::draw_slider(Canvas& c, const GameArt& art, Rect at, const std::string& text, int level, bool focused, bool down, float dim) const {
+    const Rect b = scaled(at, focused ? 1 : kRest);
+    const float x = b.x + b.w * (float)level / 100, bar = b.h * 0.1f, left = std::clamp(x - bar / 2, b.x + b.h * 0.25f, b.right() - b.h * 0.25f - bar);
+    yellow_pill(c, art, at, focused, down, dim * 0.4f);
+    c.push_clip({b.x, b.y, x - b.x, b.h});
+    yellow_pill(c, art, at, focused, down, dim);
+    c.pop_clip();
+    c.fill({left, b.y + b.h * 0.12f, bar, b.h * 0.76f}, faded(kLabelEdge, dim));
+    centred(c, wide(text), kTitle, at, at.h * 0.62f, faded(kWhite, dim), faded(kLabelEdge, dim));
 }
 
 void SettingsView::draw_row(Canvas& c, const GameArt& art, const Row& r, const Place& at, bool focused, float seconds) const {
@@ -434,6 +468,7 @@ void SettingsView::draw_row(Canvas& c, const GameArt& art, const Row& r, const P
     const bool down = focused && held_ && !dragged_;
     if (r.kind == Row::Toggle) draw_value(c, art, at.button, r.values[r.at], false, false, focused, down, dim);
     else if (r.kind == Row::Choice) draw_value(c, art, at.button, r.values[r.at], true, true, focused, down, dim);
+    else if (r.kind == Row::Slider) draw_slider(c, art, at.button, r.values[0], r.at, focused, down, dim);
     else if (r.kind == Row::Open) draw_value(c, art, at.button, r.values.empty() ? "" : r.values[0], false, r.values.empty(), focused, down, dim);
     else if (r.kind == Row::Delete) {
         capped(c, art.get("InfoBar"), at.button, 0xFF16295A);
@@ -580,7 +615,7 @@ void SettingsView::draw(Canvas& c, const GameArt& art, float seconds) {
     value_width_ = px(150);
     slot_width_ = px(112);
     for (const Row& r : rows_) {
-        if (r.kind != Row::Toggle && r.kind != Row::Choice && r.kind != Row::Delete && r.kind != Row::Slot && r.kind != Row::Open) continue;
+        if (r.kind != Row::Toggle && r.kind != Row::Choice && r.kind != Row::Slider && r.kind != Row::Delete && r.kind != Row::Slot && r.kind != Row::Open) continue;
         for (const std::string& v : r.values) {
             const std::u32string t = wide(v);
             const Font& f = font(kTitle, t);

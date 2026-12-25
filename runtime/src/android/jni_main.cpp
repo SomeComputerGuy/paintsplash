@@ -45,6 +45,7 @@
 #include "../release.h"
 #include "../runtime.h"
 #include "../savestate.h"
+#include "../sound_volume.h"
 #include "../unused_cards.h"
 #include "../vk/lsfg.h"
 #include "../vk/vk_window.h"
@@ -695,6 +696,8 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "native_60") real60::set(value != 0);
     else if (n == "fps_generated") gfx::request_builtin_frame_generation(value);
     else if (n == "audio_boost_db") audio::set_boost_db(value);
+    else if (n == "music_volume") sound_volume::set_music(value);
+    else if (n == "effects_volume") sound_volume::set_effects(value);
     // auto save states (savestate.cpp): the interval in minutes, 0 off
     else if (n == "auto_state") ss::set_auto_interval(value);
     else if (n == "cheats") cheats::enable(value != 0);

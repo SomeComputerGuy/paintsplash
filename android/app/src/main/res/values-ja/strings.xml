@@ -565,6 +565,11 @@
 
     <string name="opt_low_latency_audio">音のおくれを減らす</string>
     <string name="opt_low_latency_audio_hint">音のズレを減らしますが、機種によってはノイズが出ることがあります。再起動後に有効になります。</string>
+    <string name="opt_music_volume">音楽</string>
+    <string name="opt_music_volume_hint">ゲームの音楽と、オープニングムービーの音です。</string>
+    <string name="opt_effects_volume">効果音</string>
+    <string name="opt_effects_volume_hint">足音、攻撃の音、声など、そのほかの音です。</string>
+    <string name="opt_volume_percent">%1$d%%</string>
     <string name="opt_audio_boost">音量ブースト</string>
     <string name="opt_audio_boost_hint">ゲームの音を大きくします。大きな音は、ノイズが出ないようにおさえます。</string>
     <string name="opt_audio_boost_db">+%1$d dB</string>

@@ -562,6 +562,11 @@
     <string name="delete_save_done">O jogo guardado foi apagado.</string>
     <string name="opt_low_latency_audio">Áudio de baixa latência</string>
     <string name="opt_low_latency_audio_hint">Reduz o atraso do som, mas pode estalar em alguns dispositivos. Aplica-se após reiniciar.</string>
+    <string name="opt_music_volume">Música</string>
+    <string name="opt_music_volume_hint">A música e o filme de abertura.</string>
+    <string name="opt_effects_volume">Efeitos</string>
+    <string name="opt_effects_volume_hint">Passos, golpes, vozes e todo o resto.</string>
+    <string name="opt_volume_percent">%1$d%%</string>
     <string name="opt_audio_boost">Reforço de volume</string>
     <string name="opt_audio_boost_hint">Aumenta o volume do jogo. Os momentos mais altos são limitados para não estalarem.</string>
     <string name="opt_audio_boost_db">+%1$d dB</string>

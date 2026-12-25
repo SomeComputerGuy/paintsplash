@@ -20,6 +20,7 @@
 #include "../release.h"
 #include "../runtime.h"
 #include "../savestate.h"
+#include "../sound_volume.h"
 
 
 namespace {
@@ -34,6 +35,8 @@ constexpr auto kFramePeriod = std::chrono::microseconds(3000);
 constexpr uint32_t kVpbIndex = 0x00, kVpbState = 0x04, kVpbPriority = 0x1C, kVpbCallback = 0x20, kVpbUser = 0x24,
                    kVpbOffsets = 0x34, kVpbCallbackEx = 0x48;
 constexpr uint32_t kVpbSize = 0x58;
+
+const release::Code kFilmVoice{0x02435C88};
 
 enum Format : uint16_t { ADPCM = 0, PCM16 = 0x0A, PCM8 = 0x19 };
 enum FilterMode : uint16_t { FILTER_TAP = 0, FILTER_LINEAR = 1, FILTER_NONE = 2 };
@@ -288,6 +291,7 @@ void log_stats() {
 void process_voices() {
     log_stats();
     const bool stats = voice_stats_on();
+    const float music = sound_volume::music();
     memset(g_tv_bus, 0, sizeof g_tv_bus);
     memset(g_gamepad_only, 0, sizeof g_gamepad_only);
     float buf[kSamples];
@@ -297,6 +301,8 @@ void process_voices() {
         apply_envelope(v, buf);
         apply_biquad(v, buf);
         apply_lpf(v, buf);
+        if (music != 1.0f && ld32(v.vpb + kVpbCallback) == kFilmVoice)
+            for (float& s : buf) s *= music;
         if (stats && v.type == 0) {
             float tv = 0;
             for (int ch = 0; ch < 2; ch++) tv += v.tv[ch][0].vol / 32768.0f;

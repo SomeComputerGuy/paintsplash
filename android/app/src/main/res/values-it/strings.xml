@@ -571,6 +571,11 @@
 
     <string name="opt_low_latency_audio">Audio a bassa latenza</string>
     <string name="opt_low_latency_audio_hint">Riduce il ritardo del suono, ma su alcuni dispositivi può crepitare. Ha effetto dopo un riavvio.</string>
+    <string name="opt_music_volume">Musica</string>
+    <string name="opt_music_volume_hint">La musica e il filmato iniziale.</string>
+    <string name="opt_effects_volume">Effetti</string>
+    <string name="opt_effects_volume_hint">Passi, colpi, voci e tutto il resto.</string>
+    <string name="opt_volume_percent">%1$d%%</string>
     <string name="opt_audio_boost">Amplificazione del volume</string>
     <string name="opt_audio_boost_hint">Alza il volume del gioco. I momenti più forti vengono limitati per evitare crepitii.</string>
     <string name="opt_audio_boost_db">+%1$d dB</string>

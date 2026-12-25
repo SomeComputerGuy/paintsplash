@@ -318,6 +318,65 @@ final class GameUi {
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 
+    static final class SliderPill extends Drawable {
+        private final Paint faint = new Paint(), bar = new Paint();
+        private int level;
+        private boolean focused;
+
+        SliderPill() {
+            faint.setAlpha(102);
+            bar.setColor(MenuArt.LABEL);
+        }
+
+        void level(int to) {
+            level = to;
+            invalidateSelf();
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            RectF b = pillBox(new RectF(getBounds()), focused);
+            float x = b.left + b.width() * level / 100, w = b.height() * 0.1f, edge = b.height() * 0.25f;
+            canvas.saveLayer(b, faint);
+            pill(canvas, b);
+            canvas.restore();
+            canvas.save();
+            canvas.clipRect(b.left, b.top, x, b.bottom);
+            pill(canvas, b);
+            canvas.restore();
+            float left = Math.max(b.left + edge, Math.min(b.right - edge - w, x - w / 2));
+            canvas.drawRect(left, b.top + b.height() * 0.12f, left + w, b.top + b.height() * 0.88f, bar);
+        }
+
+        private void pill(Canvas canvas, RectF b) {
+            MenuArt.Art a = MenuArt.get();
+            if (!MenuArt.hasButton(a)) {
+                Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+                p.setColor(YELLOW);
+                canvas.drawRoundRect(b, b.height() / 2, b.height() / 2, p);
+                return;
+            }
+            drawPill(canvas, a.buttonShadow, b);
+            drawPill(canvas, a.button, b);
+        }
+
+        @Override public boolean isStateful() { return true; }
+
+        @Override
+        protected boolean onStateChange(int[] state) {
+            boolean f = false;
+            for (int st : state) f |= st == android.R.attr.state_focused;
+            if (f == focused) return false;
+            focused = f;
+            invalidateSelf();
+            return true;
+        }
+
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(ColorFilter cf) {}
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
     static final String BACK_GLYPH = "\u2190", NEXT_GLYPH = "\u2192";
 
     static final class Glyph extends Drawable {

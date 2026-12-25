@@ -33,7 +33,7 @@ final class MenuMusic {
 
     static final class Level {
         float limit = 1, fade, fadeTo = 1, fadeStep;
-        volatile float gain = 1;
+        volatile float gain = 1, volume = 1;
 
         void fade(float to, long ms, int rate) {
             fadeTo = to;
@@ -41,13 +41,13 @@ final class MenuMusic {
         }
 
         void process(short[] pcm, int n, int channels) {
-            float g = gain;
+            float g = gain, v = volume;
             for (int i = 0; i + channels <= n; i += channels) {
                 fade = fade < fadeTo ? Math.min(fadeTo, fade + fadeStep) : Math.max(fadeTo, fade - fadeStep);
                 float peak = 0;
                 for (int c = 0; c < channels; c++) peak = Math.max(peak, Math.abs(pcm[i + c] * g));
                 limit = Math.min(peak > CEILING ? CEILING / peak : 1f, limit + (1f - limit) * RELEASE);
-                float k = g * limit * fade;
+                float k = g * limit * fade * v;
                 for (int c = 0; c < channels; c++) pcm[i + c] = (short) Math.max(-32768, Math.min(32767, Math.round(pcm[i + c] * k)));
             }
         }
@@ -61,11 +61,12 @@ final class MenuMusic {
         private volatile long fadeOutMs = -1;
         private volatile AudioTrack track;
 
-        Player(File file, int db, long from) {
+        Player(MainActivity a, File file, long from) {
             super("menu-music");
             this.file = file;
             at = from;
-            level.gain = gain(db);
+            level.gain = gain(a.prefs.getInt("audio_boost_db", 0));
+            level.volume = MenuRules.volumeGain(a.prefs.getInt("music_volume", 100));
         }
 
         void fadeOut(long ms) { fadeOutMs = ms; }
@@ -172,12 +173,16 @@ final class MenuMusic {
         if (player != null) return;
         File f = track(a.gameDir());
         if (f == null) return;
-        player = new Player(f, a.prefs.getInt("audio_boost_db", 0), 0);
+        player = new Player(a, f, 0);
         player.start();
     }
 
     static synchronized void boost(int db) {
         if (player != null) player.level.gain = gain(db);
+    }
+
+    static synchronized void volume(int percent) {
+        if (player != null) player.level.volume = MenuRules.volumeGain(percent);
     }
 
     static synchronized void fadeOut(long ms) {

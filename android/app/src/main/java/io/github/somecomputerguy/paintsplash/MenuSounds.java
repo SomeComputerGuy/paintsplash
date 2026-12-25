@@ -99,9 +99,10 @@ final class MenuSounds {
     }
 
     static void play(MainActivity a, int sound) {
+        float v = MenuRules.volumeGain(a.prefs.getInt("effects_volume", 100));
         PLAY.execute(() -> {
             synchronized (MenuSounds.class) {
-                if (pool != null) pool.play(ids[sound], volumes[sound], volumes[sound], 1, 0, 1);
+                if (pool != null) pool.play(ids[sound], volumes[sound] * v, volumes[sound] * v, 1, 0, 1);
             }
         });
     }

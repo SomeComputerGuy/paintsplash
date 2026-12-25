@@ -41,7 +41,7 @@ final class SetupMusic {
     private static void start(MainActivity a) {
         File f = file(a);
         if (f == null) return;
-        player = new MenuMusic.Player(f, a.prefs.getInt("audio_boost_db", 0), at);
+        player = new MenuMusic.Player(a, f, at);
         player.start();
     }
 

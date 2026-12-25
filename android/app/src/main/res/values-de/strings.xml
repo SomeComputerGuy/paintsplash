@@ -571,6 +571,11 @@
 
     <string name="opt_low_latency_audio">Audio mit niedriger Latenz</string>
     <string name="opt_low_latency_audio_hint">Verringert die Tonverzögerung, kann auf manchen Geräten aber knistern. Wirkt nach einem Neustart.</string>
+    <string name="opt_music_volume">Musik</string>
+    <string name="opt_music_volume_hint">Die Musik und der Film am Anfang.</string>
+    <string name="opt_effects_volume">Effekte</string>
+    <string name="opt_effects_volume_hint">Schritte, Schläge, Stimmen und alles andere.</string>
+    <string name="opt_volume_percent">%1$d&#160;%%</string>
     <string name="opt_audio_boost">Lautstärke-Boost</string>
     <string name="opt_audio_boost_hint">Macht das Spiel lauter. Laute Stellen werden abgefangen, damit nichts knistert.</string>
     <string name="opt_audio_boost_db">+%1$d dB</string>

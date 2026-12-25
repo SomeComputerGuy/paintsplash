@@ -1484,6 +1484,8 @@ final class OptionsMenu extends Dialog {
             choice(R.string.opt_menu_border, R.string.opt_menu_border_hint, a.getResources().getStringArray(R.array.menu_borders),
                     MenuArt.border(a.prefs), i -> MenuArt.setBorder(a.prefs, i));
         group(R.string.opt_group_sound);
+        volume(R.string.opt_music_volume, R.string.opt_music_volume_hint, "music_volume", MenuMusic::volume);
+        volume(R.string.opt_effects_volume, R.string.opt_effects_volume_hint, "effects_volume", i -> {});
         String[] boosts = new String[MenuRules.BOOST_MAX + 1];
         for (int i = 0; i < boosts.length; i++) boosts[i] = i == 0 ? a.getString(R.string.opt_off) : a.getString(R.string.opt_audio_boost_db, i);
         choice(row(R.string.opt_audio_boost, R.string.opt_audio_boost_hint), boosts, MenuRules.boost(a.prefs.getInt("audio_boost_db", 0)), false, i -> {
@@ -2010,6 +2012,58 @@ final class OptionsMenu extends Dialog {
             int act = MenuRules.padKey(MenuRules.ROW_VALUE, padDx(code));
             if (act == MenuRules.PAD_DEC || act == MenuRules.PAD_INC) go.accept(MenuRules.step(idx, values.length, act == MenuRules.PAD_DEC ? -1 : 1, false));
             return act != MenuRules.PAD_NONE;
+        });
+    }
+
+    private void volume(int label, int hint, String key, IntSetter live) {
+        LinearLayout r = row(label, hint);
+        GameUi.OutlinedText value = valueButton(a.getString(R.string.opt_volume_percent, 100), false, false);
+        GameUi.SliderPill pill = new GameUi.SliderPill();
+        value.setTextColor(MenuArt.FILL);
+        value.outlines = null;
+        value.outline = MenuArt.LABEL;
+        value.setBackground(pill);
+        values.put(value, new String[] {value.getText().toString()});
+        int[] now = {MenuRules.volume(a.prefs.getInt(key, 100))};
+        Runnable show = () -> {
+            value.setText(a.getString(R.string.opt_volume_percent, now[0]));
+            pill.level(now[0]);
+        };
+        show.run();
+        java.util.function.IntConsumer go = to -> {
+            if (to == now[0]) return;
+            now[0] = to;
+            a.prefs.edit().putInt(key, to).apply();
+            Native.setOption(key, to);
+            live.set(to);
+            show.run();
+            sound(MenuSounds.CURSOR);
+        };
+        r.addView(value, new LinearLayout.LayoutParams(-2, valueH()));
+        value.setOnTouchListener(new View.OnTouchListener() {
+            private final int slop = android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop();
+            private float from;
+            private boolean held;
+
+            @Override
+            public boolean onTouch(View v, android.view.MotionEvent e) {
+                int what = e.getActionMasked();
+                if (what == android.view.MotionEvent.ACTION_DOWN) {
+                    from = e.getX();
+                    held = false;
+                } else if (what == android.view.MotionEvent.ACTION_MOVE && !held && Math.abs(e.getX() - from) > slop) {
+                    held = true;
+                    v.getParent().requestDisallowInterceptTouchEvent(true);
+                }
+                if (held && what == android.view.MotionEvent.ACTION_MOVE || what == android.view.MotionEvent.ACTION_UP) go.accept(MenuRules.volumeAt(e.getX() / v.getWidth()));
+                return true;
+            }
+        });
+        r.setOnKeyListener((v, code, e) -> {
+            int dx = padDx(code);
+            if (dx == 0) return false;
+            if (e.getAction() == KeyEvent.ACTION_DOWN) go.accept(MenuRules.volume(now[0] + dx * MenuRules.VOLUME_STEP));
+            return true;
         });
     }
 

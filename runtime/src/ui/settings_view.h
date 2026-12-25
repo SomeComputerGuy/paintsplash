@@ -9,7 +9,7 @@
 namespace ui {
 
 struct Row {
-    enum Kind { Heading, Title, Note, Toggle, Choice, Open, Delete, Slot };
+    enum Kind { Heading, Title, Note, Toggle, Choice, Slider, Open, Delete, Slot };
     Kind kind = Note;
     std::string label, hint;
     std::vector<std::string> values;
@@ -75,9 +75,12 @@ private:
     bool can(int row) const;
     void move(int way);
     void press(const Row& row, int sub, int way);
+    void slide(int to);
+    void slide_to(float x);
     float row_height(const Row& row, float width) const;
     void draw_row(Canvas& c, const GameArt& art, const Row& row, const Place& at, bool focused, float seconds) const;
     void draw_value(Canvas& c, const GameArt& art, Rect at, const std::string& text, bool left, bool right, bool focused, bool down, float dim = 1) const;
+    void draw_slider(Canvas& c, const GameArt& art, Rect at, const std::string& text, int level, bool focused, bool down, float dim) const;
     float top_of(int row) const;
     void draw_peekers(Canvas& c, Rect page, float unit) const;
     void draw_tabs(Canvas& c, const GameArt& art, Rect page, float height);
@@ -106,7 +109,7 @@ private:
     float px_ = 1, value_width_ = 0, slot_width_ = 0, scroll_ = 0, content_ = 0, cell_ = 0;
     float press_x_ = 0, press_y_ = 0, press_scroll_ = 0, seconds_ = 0, slide_from_ = -10;
     int slide_way_ = 0;
-    bool on_info_ = false, held_ = false, dragged_ = false, asking_ = false, reveal_ = false, played_ = false;
+    bool on_info_ = false, held_ = false, dragged_ = false, sliding_ = false, asking_ = false, reveal_ = false, played_ = false;
     Dialog question_;
     DialogView dialog_;
     std::function<void(int)> answer_;
