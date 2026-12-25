@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <cstdio>
+#include <string>
 #include <string_view>
 #include <unordered_map>
 #include <vector>
@@ -15,14 +16,20 @@ namespace {
 constexpr uint32_t kCoins = 252, kCollected = 1032, kPouchSize = 2520;
 constexpr uint32_t kMostCoins = 9999, kMostCollected = 10000;
 constexpr uint32_t kCards = 280, kCardPlaces = 99, kItems = 184, kItemNumber = 80, kMostItems = 4096;
-constexpr std::string_view kPainted = "_100";
+constexpr uint32_t kItemPaint = 24, kItemPaintSize = 8;
+constexpr std::string_view kPainted = "_100", kCard = "PNL_", kReplica = "PNL_SMPL_";
 const release::Data kPouch{0x100B5F54}, kField{0x100B5EEC};
-std::atomic<bool> g_on{false}, g_coins{false}, g_cards{false};
+std::atomic<bool> g_on{false}, g_coins{false}, g_cards{false}, g_things{false};
+struct Thing {
+    uint32_t real, replica, painted;
+};
 std::vector<uint16_t> g_painted;
+std::vector<Thing> g_real_things;
 uint32_t g_painted_from = 0;
 
 bool coins() { return g_on.load(std::memory_order_relaxed) && g_coins.load(std::memory_order_relaxed); }
 bool cards() { return g_on.load(std::memory_order_relaxed) && g_cards.load(std::memory_order_relaxed); }
+bool things() { return cards() && g_things.load(std::memory_order_relaxed); }
 
 bool ok(uint32_t at, uint32_t size) { return at >= mem::kMem2Start && at <= mem::kMem2End - size && !(at & 3); }
 
@@ -30,9 +37,13 @@ void raise(uint32_t at, uint32_t most) {
     if (ld32(at) != most) st32(at, most);
 }
 
-bool painted_numbers() {
+uint32_t item_table() {
     const uint32_t field = ld32(kField), file = ok(field, kItems + 4) ? ld32(field + kItems) : 0;
-    const uint32_t table = ok(file, 8) ? ld32(file + 4) : 0, items = ok(table, 8) ? ld32(table) : 0, count = items ? ld32(table + 4) : 0;
+    return ok(file, 8) ? ld32(file + 4) : 0;
+}
+
+bool painted_numbers() {
+    const uint32_t table = item_table(), items = ok(table, 8) ? ld32(table) : 0, count = items ? ld32(table + 4) : 0;
     if (!count || count > kMostItems || !ok(items, count * 4)) return false;
     if (items == g_painted_from) return true;
     std::unordered_map<std::string_view, uint32_t> numbers;
@@ -46,8 +57,27 @@ bool painted_numbers() {
         const auto plain = numbers.find(name.substr(0, name.size() - kPainted.size()));
         if (plain != numbers.end() && plain->second < count && number < count) g_painted[plain->second] = (uint16_t)number;
     }
+    g_real_things.clear();
+    for (const auto& [name, number] : numbers) {
+        if (!name.starts_with(kReplica) || !name.ends_with(kPainted)) continue;
+        const std::string_view replica = name.substr(0, name.size() - kPainted.size()), thing = replica.substr(kReplica.size());
+        const auto plain = numbers.find(replica), real = numbers.find(std::string(kCard).append(thing));
+        if (plain == numbers.end() || real == numbers.end() || numbers.contains(std::string(kCard).append(thing).append(kPainted))) continue;
+        if (real->second < count && plain->second < count && number < count) g_real_things.push_back({real->second, plain->second, number});
+    }
     g_painted_from = items;
     return true;
+}
+
+void paint_things(bool on) {
+    const uint32_t table = item_table();
+    if (!ok(table, 16)) return;
+    const uint32_t by_number = ld32(table + 8);
+    for (const Thing& t : g_real_things) {
+        const uint32_t real = ld32(by_number + 4 * t.real), like = ld32(by_number + 4 * (on ? t.painted : t.replica));
+        for (uint32_t at = kItemPaint; at < kItemPaint + kItemPaintSize; at += 4)
+            if (ld32(real + at) != ld32(like + at)) st32(real + at, ld32(like + at));
+    }
 }
 
 void paint(uint32_t card) {
@@ -82,17 +112,21 @@ b 0x%08X
 void enable(bool on) { g_on = on; }
 void keep_coins(bool on) { g_coins = on; }
 void paint_cards(bool on) { g_cards = on; }
+void paint_real_things(bool on) { g_things = on; }
 bool paints_cards() { return cards(); }
 
 void on_swap() {
     using namespace game_state;
     const uint32_t state = now(), pouch = ld32(kPouch);
-    if (!(coins() || cards()) || state & kTitle || !ok(pouch, kPouchSize)) return;
+    if (state & kTitle || !ok(pouch, kPouchSize)) return;
     if (coins() && state & (kPlaying | kBattle | kWorldMap)) {
         raise(pouch + kCoins, kMostCoins);
         raise(pouch + kCollected, kMostCollected);
     }
-    if (cards() && state & (kReady | kWorldMap) && !(state & (kMenu | kBattle | kCutout)) && painted_numbers()) paint(pouch + kCards);
+    if (state & (kReady | kWorldMap) && !(state & (kMenu | kBattle | kCutout)) && painted_numbers()) {
+        if (cards()) paint(pouch + kCards);
+        paint_things(things());
+    }
 }
 
 HLE(paintsplash, CoinsKept) {

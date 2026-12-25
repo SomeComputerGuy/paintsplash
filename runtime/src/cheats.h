@@ -6,6 +6,7 @@ std::string patch();
 void enable(bool on);
 void keep_coins(bool on);
 void paint_cards(bool on);
+void paint_real_things(bool on);
 bool paints_cards();
 void on_swap();
 }

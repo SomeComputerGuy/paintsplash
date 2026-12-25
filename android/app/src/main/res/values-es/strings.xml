@@ -598,6 +598,8 @@
     <string name="opt_cheat_coins_hint">Tus monedas se quedan en 9999.</string>
     <string name="opt_cheat_cards">Cartas pintadas</string>
     <string name="opt_cheat_cards_hint">Todas tus cartas están pintadas por completo.</string>
+    <string name="opt_cheat_things">También los objetos reales</string>
+    <string name="opt_cheat_things_hint">Las cartas de objetos reales, como el limón o el ventilador, también están pintadas.</string>
     <string name="opt_group_third_party">De terceros</string>
     <string name="opt_reset_settings">Restablecer todos los ajustes</string>
     <string name="opt_reset_settings_hint">Devuelve todos los ajustes a sus valores predeterminados y reinicia la app. Se conservan tus partidas, estados guardados, archivos del juego y mods.</string>

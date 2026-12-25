@@ -585,6 +585,8 @@
     <string name="opt_cheat_coins_hint">У вас всегда остаётся 9999 монет.</string>
     <string name="opt_cheat_cards">Раскрашенные карты</string>
     <string name="opt_cheat_cards_hint">Все ваши карты полностью раскрашены.</string>
+    <string name="opt_cheat_things">И карты настоящих вещей</string>
+    <string name="opt_cheat_things_hint">Карты настоящих вещей, например лимона или вентилятора, тоже раскрашены.</string>
     <string name="opt_group_third_party">Сторонние</string>
     <string name="opt_reset_settings">Сбросить все настройки</string>
     <string name="opt_reset_settings_hint">Возвращает все настройки к значениям по умолчанию и перезапускает приложение. Сохранения, состояния, файлы игры и моды остаются.</string>

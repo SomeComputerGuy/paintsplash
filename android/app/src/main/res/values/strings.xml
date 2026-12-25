@@ -585,6 +585,8 @@
     <string name="opt_cheat_coins_hint">Your coins stay at 9999.</string>
     <string name="opt_cheat_cards">Painted cards</string>
     <string name="opt_cheat_cards_hint">All your cards are fully painted.</string>
+    <string name="opt_cheat_things">Real thing cards too</string>
+    <string name="opt_cheat_things_hint">The cards of real things, like the lemon or the fan, are painted as well.</string>
     <string name="opt_group_third_party">Third-party</string>
     <string name="opt_reset_settings">Reset all settings</string>
     <string name="opt_reset_settings_hint">Puts every setting back to its default and restarts the app. Your saves, save states, game files and mods stay.</string>

@@ -589,6 +589,8 @@
     <string name="opt_cheat_coins_hint">Je munten blijven op 9999.</string>
     <string name="opt_cheat_cards">Ingekleurde kaarten</string>
     <string name="opt_cheat_cards_hint">Al je kaarten zijn volledig ingekleurd.</string>
+    <string name="opt_cheat_things">Ook echte voorwerpen</string>
+    <string name="opt_cheat_things_hint">Ook de kaarten van echte voorwerpen, zoals de citroen of de ventilator, zijn ingekleurd.</string>
     <string name="opt_group_third_party">Van derden</string>
     <string name="opt_reset_settings">Alle instellingen herstellen</string>
     <string name="opt_reset_settings_hint">Zet alle instellingen terug naar de standaard en start de app opnieuw. Je opgeslagen spel, opgeslagen standen, gamebestanden en mods blijven.</string>
