@@ -36,7 +36,7 @@ target_compile_options(cemu_latte PRIVATE "SHELL:-include ${CEMU_DIR}/cemu_shim.
 target_compile_definitions(cemu_latte PUBLIC ENABLE_VULKAN=1)
 target_compile_options(cemu_latte PRIVATE -w -O2)
 
-# ---- vendored zstd 1.5.7 (BSD): Cemu .wua archives (runtime/src/disc/wua.cpp) and save states
+# ---- vendored zstd 1.6.0 (BSD): Cemu .wua archives (runtime/src/disc/wua.cpp) and save states
 # (savestate.cpp); without its multithreaded compressor
 set(ZSTD_DIR ${CMAKE_SOURCE_DIR}/runtime/third_party/zstd/lib)
 file(GLOB ZSTD_SOURCES CONFIGURE_DEPENDS ${ZSTD_DIR}/common/*.c ${ZSTD_DIR}/decompress/*.c ${ZSTD_DIR}/compress/*.c)
