@@ -956,7 +956,7 @@ HLE(gx2, GX2ExpandDepthBuffer) { emit(OP_EXPAND_DEPTH, {arg(c, 0)}); }
 HLE(gx2, GX2Invalidate) {
     // the CPU bit flushes the range on the console (mem_writes.h); "everything" carries no information
     if ((arg(c, 0) & 0x40) && arg(c, 2) < 0x10000000) memw::mark(arg(c, 1), arg(c, 2));
-    emit(OP_INVALIDATE, {arg(c, 0), arg(c, 1), arg(c, 2)});
+    if (arg(c, 0) != 0x40) emit(OP_INVALIDATE, {arg(c, 0), arg(c, 1), arg(c, 2)});
 }
 
 // ---------------------------------------------------------------- submission and presentation
