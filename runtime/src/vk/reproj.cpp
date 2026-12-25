@@ -110,7 +110,18 @@ void main() {
 }
 )glsl";
 
-const char* kTilesAround = R"glsl(#version 450
+const char* kTilesFar = R"glsl(#version 450
+layout(set=0,binding=0) uniform sampler2D nearImg;
+layout(location=0) out vec4 result;
+void main() {
+ ivec2 b = ivec2(gl_FragCoord.xy) * 4;
+ vec4 w = vec4(0.0);
+ for (int k = 0; k < 4; k++) w = max(w, textureGather(nearImg, vec2(b + 1 + 2 * ivec2(k & 1, k >> 1)) / vec2(textureSize(nearImg, 0)), 0));
+ result = vec4(max(max(w.x, w.y), max(w.z, w.w)), 0.0, 0.0, 1.0);
+}
+)glsl";
+
+#define RP_AROUND R"glsl(
 layout(set=0,binding=0) uniform sampler2D partImg;
 layout(set=0,binding=13) uniform Cells { uvec4 of[160]; } cells;
 layout(location=0) out vec4 result;
@@ -121,11 +132,14 @@ void main() {
  for (int k = 0; k < 9; k++) {
   vec2 at = vec2(2 * c - 1 + 2 * ivec2(k % 3, k / 3)) / vec2(textureSize(partImg, 0));
   w = max(w, textureGather(partImg, at, 0));
-  g = max(g, textureGather(partImg, at, 1));
+  if (figures) g = max(g, textureGather(partImg, at, 1));
  }
  result = vec4(max(max(w.x, w.y), max(w.z, w.w)), (g != vec4(0.0) ? 1.0 : 0.0) + (in_cells(0, c >> 1) ? 2.0 : 0.0) + (in_cells(1, c >> 1) ? 4.0 : 0.0), 0.0, 1.0);
 }
-)glsl";
+)glsl"
+
+const char* kTilesAround = "#version 450\nconst bool figures = true;\n" RP_AROUND;
+const char* kTilesAroundFar = "#version 450\nconst bool figures = false;\n" RP_AROUND;
 
 const char* kId = R"glsl(#version 450
 layout(set=1,binding=0) uniform sampler2D depthImg;
@@ -585,6 +599,7 @@ struct Target {
     Image img;
     VkImageView view = VK_NULL_HANDLE;
     VkFramebuffer fb = VK_NULL_HANDLE;
+    VkRect2D used{};
 };
 
 using Push = moving::Push;
@@ -630,7 +645,7 @@ struct State {
     uint64_t sceneFrame = ~0ull, endingFrame = ~0ull, clearedFrame = ~0ull;
     Surface *endingColor = nullptr, *endingDepth = nullptr;
     uint32_t sceneAddr = 0, tvAddr = 0, drcAddr = 0;
-    VkRenderPass pass = VK_NULL_HANDLE, nearPass = VK_NULL_HANDLE, scenePass = VK_NULL_HANDLE, idPass = VK_NULL_HANDLE, movingPass = VK_NULL_HANDLE, lightPass = VK_NULL_HANDLE;
+    VkRenderPass pass = VK_NULL_HANDLE, nearPass = VK_NULL_HANDLE, scenePass = VK_NULL_HANDLE, idPass = VK_NULL_HANDLE, idAgainPass = VK_NULL_HANDLE, movingPass = VK_NULL_HANDLE, lightPass = VK_NULL_HANDLE;
     VkFormat sceneFormat = VK_FORMAT_UNDEFINED;
     VkDescriptorSetLayout dsl = VK_NULL_HANDLE;
     VkPipelineLayout layout = VK_NULL_HANDLE;
@@ -680,7 +695,7 @@ VkShaderModule module(const char* src, bool vertex, uint64_t* journalIdOut) {
 
 constexpr VkFormat kOrderFormat = VK_FORMAT_D32_SFLOAT;
 
-VkRenderPass create_pass(VkFormat format, bool shown, bool cleared = false, bool ordered = false) {
+VkRenderPass create_pass(VkFormat format, bool shown, bool cleared = false, bool ordered = false, bool again = false) {
     VkAttachmentDescription both[2]{};
     VkAttachmentDescription& a = both[0];
     a.format = format;
@@ -690,6 +705,7 @@ VkRenderPass create_pass(VkFormat format, bool shown, bool cleared = false, bool
     a.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
     a.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
     a.finalLayout = shown ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;  // read by the present thread
+    if (again) a.initialLayout = a.finalLayout;
     VkAttachmentDescription& z = both[1];
     z.format = kOrderFormat;
     z.samples = VK_SAMPLE_COUNT_1_BIT;
@@ -738,6 +754,7 @@ void make_pass() {
     S.pass = create_pass(VK_FORMAT_R8G8B8A8_UNORM, true);
     S.nearPass = create_pass(VK_FORMAT_R16G16_SFLOAT, false);
     S.idPass = create_pass(VK_FORMAT_R8G8_UNORM, false, true);
+    S.idAgainPass = create_pass(VK_FORMAT_R8G8_UNORM, false, true, false, true);
     S.movingPass = create_pass(VK_FORMAT_R8G8B8A8_UNORM, true, false, true);
     S.castPass = shade_pass(0, &kOrderFormat);
     S.litPass = shade_pass(2, kLitFormats);
@@ -944,13 +961,13 @@ VkDescriptorSet inputs(const std::vector<Input>& in, const Upload* block = nullp
     vkUpdateDescriptorSets(R.device, block ? kInputs + 1 : kInputs, wr, 0, nullptr);
     return set;
 }
-void begin(VkCommandBuffer cmd, VkRenderPass pass, VkFramebuffer fb, uint32_t w, uint32_t h) {
+void begin(VkCommandBuffer cmd, VkRenderPass pass, VkFramebuffer fb, uint32_t w, uint32_t h, const VkRect2D* area = nullptr) {
     VkClearValue clear[2]{};
     clear[1].depthStencil.depth = 1;
     VkRenderPassBeginInfo bi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
     bi.renderPass = pass;
     bi.framebuffer = fb;
-    bi.renderArea = {{0, 0}, {w, h}};
+    bi.renderArea = area ? *area : VkRect2D{{0, 0}, {w, h}};
     bi.clearValueCount = 2;
     bi.pClearValues = clear;
     vkCmdBeginRenderPass(cmd, &bi, VK_SUBPASS_CONTENTS_INLINE);
@@ -964,10 +981,29 @@ void cover(VkCommandBuffer cmd, VkDescriptorSet set, const Draw& d) {
     vkCmdPushConstants(cmd, S.layout, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof *d.push, d.push);
     vkCmdDraw(cmd, 3, 1, 0, 0);
 }
+void cover(VkCommandBuffer cmd, VkDescriptorSet set, const Draw& d, const std::vector<VkRect2D>& areas) {
+    for (size_t n = 0; n < areas.size(); n++) {
+        vkCmdSetScissor(cmd, 0, 1, &areas[n]);
+        if (n) vkCmdDraw(cmd, 3, 1, 0, 0);
+        else cover(cmd, set, d);
+    }
+}
 void run_pass(VkCommandBuffer cmd, const char* what, VkRenderPass pass, const Target& to, const std::vector<Input>& in, const Draw& d, const Upload* block = nullptr, VkDeviceSize size = 0) {
     const ProfName name(what);
     begin(cmd, pass, to.fb, to.img.width, to.img.height);
     cover(cmd, inputs(in, block, size), d);
+    vkCmdEndRenderPass(cmd);
+}
+
+struct Parts {
+    std::vector<VkRect2D> near, far;
+};
+void run_parts(VkCommandBuffer cmd, const char* what, VkRenderPass pass, const Target& to, const std::vector<Input>& in, const Draw& near, VkPipeline far, const Parts& parts, const Upload* block = nullptr, VkDeviceSize size = 0) {
+    const ProfName name(what);
+    begin(cmd, pass, to.fb, to.img.width, to.img.height);
+    const VkDescriptorSet set = inputs(in, block, size);
+    cover(cmd, set, near, parts.near);
+    cover(cmd, set, {far, near.push}, parts.far);
     vkCmdEndRenderPass(cmd);
 }
 
@@ -1381,12 +1417,12 @@ std::vector<const Image*> record(VkCommandBuffer cmd, Screen& pic, const float p
         S.scenePass = create_pass(S.scene.format, false);
         S.sceneFormat = S.scene.format;
     }
-    const VkPipeline nearPipe = pipeline_for(kNear, S.nearPass), nearFree = pipeline_for(kNearFree, S.nearPass), tilePipe = pipeline_for(kTiles, S.nearPass), aroundPipe = pipeline_for(kTilesAround, S.nearPass),
+    const VkPipeline tileFar = pipeline_for(kTilesFar, S.nearPass), aroundFar = pipeline_for(kTilesAroundFar, S.nearPass), nearPipe = pipeline_for(kNear, S.nearPass), nearFree = pipeline_for(kNearFree, S.nearPass), tilePipe = pipeline_for(kTiles, S.nearPass), aroundPipe = pipeline_for(kTilesAround, S.nearPass),
                      freePipe = pipeline_for(kFree, S.scenePass), genPipe = pipeline_for(kGen, S.pass), genMoving = pipeline_for(kGenBehind, S.movingPass),
                      maskPipe = cov ? VK_NULL_HANDLE : pipeline_for(kHudMask, S.pass);
     for (auto [src, pass] : {std::pair{kCover, S.litPass}, {kCover, S.coverPass}, {kSpot, S.litPass}, {kDeep, S.deepPass}, {kFreeShaded, S.scenePass}, {kGenBehindShaded, S.movingPass}})
         shade.on = pipeline_for(src, pass) && shade.on;
-    if (!nearPipe || !nearFree || !tilePipe || !aroundPipe || !freePipe || !genPipe || !genMoving || (!cov && !maskPipe)) return out;
+    if (!nearPipe || !nearFree || !tilePipe || !aroundPipe || !tileFar || !aroundFar || !freePipe || !genPipe || !genMoving || (!cov && !maskPipe)) return out;
     if (!ensure_target(S.nearer, nw, nh, VK_FORMAT_R16G16_SFLOAT, S.nearPass) || !ensure_target(S.tiles, (nw + 3) / 4, (nh + 3) / 4, VK_FORMAT_R16G16_SFLOAT, S.nearPass) ||
         !ensure_target(S.tilesAround, bw, bh, VK_FORMAT_R16G16_SFLOAT, S.nearPass) || (!cov && !ensure_target(S.hudMask, mw, mh, VK_FORMAT_R8G8B8A8_UNORM, S.pass)))
         return out;
@@ -1401,6 +1437,20 @@ std::vector<const Image*> record(VkCommandBuffer cmd, Screen& pic, const float p
     shade.shown[kReal] = true;
     shade.on = shade.on && plan(shade, now.view, S.kept) && ensure_shading(shade, tw, th);
     const bool between = (mixed.ahead || mixed.back) && ensure_between(tw, th);
+    const bool placed = found.bounded && fits(tw, th);
+    const VkRect2D full{{0, 0}, {tw, th}};
+    Grid figures, beside;
+    if (placed) {
+        const float hop = std::max(1.0f, (float)th / 720.0f);
+        figures = around(found.boxes, now.view, tw, th, 16 * hop), beside = around(found.boxes, now.view, tw, th, 40 + 8 * hop);
+    }
+    auto parts_of = [&](const Grid& near, uint32_t by) {
+        if (!placed) return Parts{{part_of(full, by)}, {}};
+        Parts p{areas_of(near, tw, th), areas_of(rest_of(near, tw, th), tw, th)};
+        for (auto* list : {&p.near, &p.far})
+            for (VkRect2D& r : *list) r = part_of(r, by);
+        return p;
+    };
     const int timer = time_begin(cmd, made);
 
     // sampled images: layouts the renderer tracks (recorded into this command buffer before the pass)
@@ -1473,19 +1523,33 @@ std::vector<const Image*> record(VkCommandBuffer cmd, Screen& pic, const float p
     const Input shadeIn[4] = {other, shade.on ? Input{S.lit.view[!shade.spots.empty()], R.linearClamp, read} : sceneIn, shade.on ? Input{S.deep.view[0], R.linearClamp, read} : sceneIn, shade.on ? Input{S.deep.view[1], R.linearClamp, read} : sceneIn};
     if (found.count) {
         const ProfName name("figures");
-        begin(cmd, S.idPass, S.ids.fb, tw, th);
-        moving::draw_ids(cmd, inputs({depthIn}), tw, th);
+        const bool fresh = !S.ids.used.extent.width;
+        VkRect2D area = placed ? bounds_of(areas_of(figures, tw, th)) : full;
+        if (!area.extent.width) area.extent = {1, 1};
+        const VkRect2D cleared = fresh ? full : both_of(area, S.ids.used);
+        S.ids.used = area;
+        begin(cmd, fresh ? S.idPass : S.idAgainPass, S.ids.fb, tw, th, &cleared);
+        moving::draw_ids(cmd, inputs({depthIn}), area);
         vkCmdEndRenderPass(cmd);
-        run_pass(cmd, "distance", S.nearPass, S.nearer, {depthIn, idIn}, {nearFree, &lens});
+        run_parts(cmd, "distance", S.nearPass, S.nearer, {depthIn, idIn}, {nearFree, &lens}, nearPipe, parts_of(figures, 2));
     } else {
         run_pass(cmd, "distance", S.nearPass, S.nearer, {depthIn}, {nearPipe, &lens});
     }
-    run_pass(cmd, "tiles", S.nearPass, S.tiles, {nearIn}, {tilePipe, &lens});
+    run_parts(cmd, "tiles", S.nearPass, S.tiles, {nearIn}, {tilePipe, &lens}, tileFar, parts_of(figures, 8));
     const Upload cells = shade.on ? upload(shade.cells, sizeof(Grid[2]), 256) : upload(std::array<Grid, 2>{}.data(), sizeof(Grid[2]), 256);
-    run_pass(cmd, "tiles", S.nearPass, S.tilesAround, {{S.tiles.view, S.nearest, read}}, {aroundPipe, &lens}, &cells, sizeof(Grid[2]));
+    run_parts(cmd, "tiles", S.nearPass, S.tilesAround, {{S.tiles.view, S.nearest, read}}, {aroundPipe, &lens}, aroundFar, parts_of(beside, 16), &cells, sizeof(Grid[2]));
     const Input aroundIn{S.tilesAround.view, S.nearest, read};
     if (shade.on) draw_shading(cmd, shade, now.view, mapIn, depthIn, idIn, nearIn, sceneIn, lightIn, bareIn, normalIn, aroundIn);
-    if (found.count) run_pass(cmd, "behind figures", S.scenePass, S.free, {sceneIn, idIn, nearIn, aroundIn, sceneIn, sceneIn, sceneIn, sceneIn, shadeIn[0], shadeIn[1], shadeIn[2], shadeIn[3]}, {shade.on ? pipeline_for(kFreeShaded, S.scenePass) : freePipe, &open});
+    if (found.count) {
+        const ProfName name("behind figures");
+        const std::vector<VkRect2D> areas = parts_of(shade.on ? both_of(beside, both_of(shade.cells[0], shade.cells[1])) : beside, 2).near;
+        const VkRect2D all = bounds_of(areas);
+        if (all.extent.width) {
+            begin(cmd, S.scenePass, S.free.fb, nw, nh, &all);
+            cover(cmd, inputs({sceneIn, idIn, nearIn, aroundIn, sceneIn, sceneIn, sceneIn, sceneIn, shadeIn[0], shadeIn[1], shadeIn[2], shadeIn[3]}), {shade.on ? pipeline_for(kFreeShaded, S.scenePass) : freePipe, &open}, areas);
+            vkCmdEndRenderPass(cmd);
+        }
+    }
     const float size = picRect[2] * (float)S.w / (float)tw;
     const float how = size > 1.05f ? upscale : size > 0.95f ? 0.0f : 2.0f;
     auto whole = [](float at) { return std::abs(at - std::round(at)) < 1e-3f; };

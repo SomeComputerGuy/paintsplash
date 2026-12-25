@@ -5005,32 +5005,49 @@ float from_half(uint16_t h) {
     return h & 0x8000 ? -v : v;
 }
 
-const Box& box_of(const Thing& t) {
-    static std::unordered_map<uint64_t, Box> boxes;
-    if (boxes.size() > 4096) boxes.clear();
-    const auto [it, fresh] = boxes.emplace(t.mesh, Box{{-12, -12, -12}, {12, 12, 12}});
-    if (!fresh || !t.vertexBuffers) return it->second;
+struct Measured {
+    Box box{{-12, -12, -12}, {12, 12, 12}};
+    bool sure = false;
+    uint64_t gen = 0;
+};
+
+Measured& measured(const Thing& t, bool anew) {
+    static std::unordered_map<uint64_t, Measured> known;
+    if (known.size() > 4096) known.clear();
+    const auto [it, fresh] = known.emplace(t.mesh, Measured{});
+    Measured& m = it->second;
+    if ((!fresh && !anew) || !t.vertexBuffers) return m;
+    m.sure = false;
+    m.gen = memw::now();
     const auto& v = t.vertices[0];
     const LatteParsedFetchShaderAttribute* place = nullptr;
     for (auto& g : t.fs->bufferGroups)
         for (int j = 0; j < g.attribCount && (uint32_t)g.attributeBufferIndex == v.slot; j++)
             if (g.attrib[j].offset == 0) place = &g.attrib[j];
-    if (!place) return it->second;
+    if (!place) return m;
     const bool whole = place->format == Latte::E_HWFMT::HWFMT_32_32_32_FLOAT && place->endianSwap == LatteConst::VertexFetchEndianMode::SWAP_U32;
     const bool half = place->format == Latte::E_HWFMT::HWFMT_16_16_16_16_FLOAT && place->endianSwap == LatteConst::VertexFetchEndianMode::SWAP_U16;
-    if ((!whole && !half) || v.stride < 8) return it->second;
+    if ((!whole && !half) || v.stride < 8) return m;
     Box b{{1e9f, 1e9f, 1e9f}, {-1e9f, -1e9f, -1e9f}};
-    const uint32_t count = v.size / v.stride, every = count / 4096 + 1;
-    for (uint32_t n = 0; n < count; n += every)
+    const uint32_t count = v.size / v.stride;
+    for (uint32_t n = 0; n < count; n++)
         for (int c = 0; c < 3; c++) {
             const uint32_t from = v.addr + n * v.stride;
             const float at = whole ? gx2::bitsf(ld32(from + 4 * c)) : from_half(ld16(from + 2 * c));
-            if (!std::isfinite(at) || std::abs(at) > 1e4f) return it->second;
+            if (!std::isfinite(at) || std::abs(at) > 1e4f) return m;
             b.low[c] = std::min(b.low[c], at);
             b.high[c] = std::max(b.high[c], at);
         }
-    if (count) it->second = b;
-    return it->second;
+    if (count) m.box = b, m.sure = true;
+    return m;
+}
+
+const Box& box_of(const Thing& t) { return measured(t, false).box; }
+
+bool box_holds(const Thing& t) {
+    const Measured& m = measured(t, false);
+    if (!m.sure || !g_track_writes || memw::unchanged_since(t.vertices[0].addr, t.vertices[0].size, m.gen)) return m.sure;
+    return measured(t, true).sure;
 }
 
 bool may_make(bool first, bool cast) {
@@ -5432,6 +5449,7 @@ static Found collect(std::vector<Thing>& things, size_t many, uint32_t depth, st
         if (!moves[AHEAD] && !moves[BACK]) continue;
         Matrix at;
         std::memcpy(&at, g_now.bytes.data() + t.block[block[0] >= 0 ? block[0] : block[1]].at, kMatrix);
+        f.bounded = box_holds(t) && f.bounded;
         const Box& box = box_of(t);
         float way[3];
         for (int r = 0; r < 3; r++) {
@@ -5471,6 +5489,12 @@ static Found collect(std::vector<Thing>& things, size_t many, uint32_t depth, st
             Matrix to = at;
             if (t.known[way] && moves[way]) std::memcpy(&to, other[way][root].data(), kMatrix);
             for (int i = 0; i < 3; i++) t.goes[way][i] = to.m[4 * i + 3] - t.place[i];
+        }
+        f.boxes.push_back(t.body);
+        if (!root && block[1] >= 0 && boneless(t)) {
+            grow(f.boxes.back(), g_now.bytes.data() + t.block[block[1]].at, 1, box);
+            for (int way = 0; way < ways; way++)
+                if (moves[way]) grow(f.boxes.back(), other[way][1].data(), 1, box);
         }
         bind_poses(t, ways, moves, other, uploads);
         found.push_back(&t);
@@ -5716,11 +5740,10 @@ void draw_casters(VkCommandBuffer cmd, VkDescriptorSet inputs, int map, Way way,
     }
 }
 
-void draw_ids(VkCommandBuffer cmd, VkDescriptorSet inputs, uint32_t w, uint32_t h) {
+void draw_ids(VkCommandBuffer cmd, VkDescriptorSet inputs, const VkRect2D& area) {
     if (g_found.empty()) return;
-    const VkRect2D all{{0, 0}, {w, h}};
     vkCmdSetViewport(cmd, 0, 1, &g_found[0]->view);
-    vkCmdSetScissor(cmd, 0, 1, &all);
+    vkCmdSetScissor(cmd, 0, 1, &area);
     Push push{};
     draw_all(cmd, inputs, push, false, AHEAD, false);
 }

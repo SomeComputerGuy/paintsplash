@@ -189,9 +189,45 @@ std::vector<VkRect2D> areas_of(const Grid& grid, uint32_t w, uint32_t h) {
     return out;
 }
 
+Grid rest_of(const Grid& grid, uint32_t w, uint32_t h) {
+    Grid out;
+    for (uint32_t y = 0; y * kCell < h; y++)
+        for (uint32_t x = 0; x * kCell < w; x++) out.at[y][x / 32] |= ~grid.at[y][x / 32] & 1u << (x % 32);
+    return out;
+}
+
+Grid around(const std::vector<moving::Box>& boxes, const scene_camera::View& v, uint32_t w, uint32_t h, float edge) {
+    const float none[3] = {};
+    Grid out;
+    for (const moving::Box& b : boxes) {
+        Points points;
+        points.add(b, none, 0);
+        add_cells(out, points, v, w, h, edge);
+    }
+    return out;
+}
+
+Grid both_of(const Grid& a, const Grid& b) {
+    Grid out = a;
+    for (int row = 0; row < kRows; row++)
+        for (int k = 0; k < 4; k++) out.at[row][k] |= b.at[row][k];
+    return out;
+}
+
 VkRect2D both_of(const VkRect2D& a, const VkRect2D& b) {
     const int x = std::min(a.offset.x, b.offset.x), y = std::min(a.offset.y, b.offset.y);
     return {{x, y}, {(uint32_t)(std::max(a.offset.x + (int)a.extent.width, b.offset.x + (int)b.extent.width) - x), (uint32_t)(std::max(a.offset.y + (int)a.extent.height, b.offset.y + (int)b.extent.height) - y)}};
+}
+
+VkRect2D part_of(const VkRect2D& r, uint32_t by) {
+    const uint32_t x = (uint32_t)r.offset.x / by, y = (uint32_t)r.offset.y / by;
+    return {{(int)x, (int)y}, {((uint32_t)r.offset.x + r.extent.width + by - 1) / by - x, ((uint32_t)r.offset.y + r.extent.height + by - 1) / by - y}};
+}
+
+VkRect2D bounds_of(const std::vector<VkRect2D>& areas) {
+    VkRect2D all{};
+    for (const VkRect2D& r : areas) all = all.extent.width ? both_of(all, r) : r;
+    return all;
 }
 
 VkRect2D shared_of(const VkRect2D& a, const VkRect2D& b) {
@@ -279,7 +315,7 @@ bool plan(Shading& s, const scene_camera::View& v, const Grid& kept) {
     Grid need = s.cells[0];
     join(need, s.cells[1], kept);
     s.areas = areas_of(need, w, h);
-    for (const VkRect2D& r : s.areas) s.all = s.all.extent.width ? both_of(s.all, r) : r;
+    s.all = bounds_of(s.areas);
     int x = 0, y = 0;
     for (int m = 0; m < 2; m++) {
         if (!s.now.casters[m]) continue;

@@ -17,7 +17,8 @@ struct Passes {
 enum Way { AHEAD, BACK };
 struct Found {
     uint32_t count = 0;
-    bool ahead = false, back = false;
+    bool ahead = false, back = false, bounded = true;
+    std::vector<Box> boxes;
 };
 struct Spot {
     float at[3][4], box[3][4], middle[3], deep, open, up;
@@ -43,6 +44,6 @@ void draw_casters(VkCommandBuffer cmd, VkDescriptorSet inputs, int map, Way way,
 std::vector<Cast> may_cast(float along[3]);
 void scene_done(uint32_t depth, bool uncleared);
 Found gather(uint64_t frame, const float eye[3], float pixel, int ways);
-void draw_ids(VkCommandBuffer cmd, VkDescriptorSet inputs, uint32_t w, uint32_t h);
+void draw_ids(VkCommandBuffer cmd, VkDescriptorSet inputs, const VkRect2D& area);
 void draw_picture(VkCommandBuffer cmd, VkDescriptorSet inputs, Push push, Way way, float time, float w, float h, const VkViewport& shown, bool figures);
 }
