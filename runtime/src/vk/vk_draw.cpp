@@ -4298,6 +4298,8 @@ static void cache_load() {
                     }
                     ok = fclose(o) == 0 && ok;
                 }
+                fclose(f);
+                f = nullptr;
                 if (ok && rename(tmp.c_str(), path.c_str()) == 0)
                     LOG("[gfx] shader cache compacted: %.1f -> %.1f MB (%.0f ms)", fileBytes / 1048576.0, newBytes / 1048576.0,
                         now_ms() - tc);
@@ -4307,7 +4309,7 @@ static void cache_load() {
                 }
             }
         }
-        fclose(f);
+        if (f) fclose(f);
         g_cache_replaying = false;
         g_defer_compiles = false;
     }
