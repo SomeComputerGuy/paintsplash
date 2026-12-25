@@ -4876,10 +4876,17 @@ struct Maker {
     bool wanted = false;
 };
 
+struct Measured {
+    Box box{{-12, -12, -12}, {12, 12, 12}};
+    bool sure = false;
+    uint64_t gen = 0;
+};
+
 struct Thing {
     struct Vertices { uint32_t slot, addr, size, stride; };
     const LatteFetchShader* fs = nullptr;
     Maker* maker = nullptr;
+    Measured* shape = nullptr;
     uint64_t mesh = 0;
     uint32_t prim = 0, count = 0, indexType = 0, indexAddr = 0, baseVertex = 0, instances = 0, depth = 0;
     uint32_t vars = 0, varsSize = 0, blocks = 0, vertexBuffers = 0;
@@ -4896,9 +4903,31 @@ struct Thing {
 };
 
 Passes g_passes;
-std::unordered_map<uint64_t, Maker*> g_makers;
+FlatTable<Maker*> g_makers;
 std::chrono::steady_clock::time_point g_begun;
 uint64_t g_late = 0;
+struct Drawn {
+    uint64_t mesh;
+    Measured* shape;
+    Maker* maker;
+    const Module* mod;
+    const LatteFetchShader* fs;
+    uint32_t how;
+};
+struct Order {
+    std::vector<Drawn> now, before;
+    size_t at = 0;
+    void begin() {
+        now.swap(before);
+        now.clear();
+        at = 0;
+    }
+    const Drawn* find(uint64_t mesh) {
+        for (size_t n = at; n < std::min(at + 8, before.size()); n++)
+            if (before[n].mesh == mesh) return at = n + 1, &before[n];
+        return nullptr;
+    }
+} g_order[3];
 Held g_now, g_before;
 std::vector<Thing> g_things, g_casters[2];
 std::vector<Thing*> g_found, g_cast[2];
@@ -4916,7 +4945,7 @@ std::vector<Contact> g_contacts;
 Surface* g_lit[3] = {};
 constexpr uint64_t kContact = 0x636F6E74616374ull;
 constexpr uint32_t kContactBlock = 9, kContactSize = 256, kSunBlockSize = 560;
-std::unordered_map<uint64_t, uint32_t> g_kept;
+FlatTable<uint32_t> g_kept;
 size_t g_done = 0;
 uint32_t g_done_depth = 0;
 bool g_uncleared = false;
@@ -5005,17 +5034,14 @@ float from_half(uint16_t h) {
     return h & 0x8000 ? -v : v;
 }
 
-struct Measured {
-    Box box{{-12, -12, -12}, {12, 12, 12}};
-    bool sure = false;
-    uint64_t gen = 0;
-};
+FlatTable<Measured*> g_measured;
+std::deque<Measured> g_measures;
 
 Measured& measured(const Thing& t, bool anew) {
-    static std::unordered_map<uint64_t, Measured> known;
-    if (known.size() > 4096) known.clear();
-    const auto [it, fresh] = known.emplace(t.mesh, Measured{});
-    Measured& m = it->second;
+    bool fresh;
+    Measured*& known = g_measured.put(t.mesh, fresh);
+    if (fresh) known = &g_measures.emplace_back();
+    Measured& m = *known;
     if ((!fresh && !anew) || !t.vertexBuffers) return m;
     m.sure = false;
     m.gen = memw::now();
@@ -5042,10 +5068,10 @@ Measured& measured(const Thing& t, bool anew) {
     return m;
 }
 
-const Box& box_of(const Thing& t) { return measured(t, false).box; }
+const Box& box_of(const Thing& t) { return t.shape->box; }
 
 bool box_holds(const Thing& t) {
-    const Measured& m = measured(t, false);
+    const Measured& m = *t.shape;
     if (!m.sure || !g_track_writes || memw::unchanged_since(t.vertices[0].addr, t.vertices[0].size, m.gen)) return m.sure;
     return measured(t, true).sure;
 }
@@ -5059,15 +5085,21 @@ bool may_make(bool first, bool cast) {
     return true;
 }
 
-Maker* maker_for(const uint32_t* regs, const Prepared& P, uint32_t prim, VkPrimitiveTopology topology, bool figure, bool cast, bool solid) {
+Maker* maker_for(const uint32_t* regs, const Prepared& P, uint32_t prim, VkPrimitiveTopology topology, bool figure, bool cast, bool solid, const Drawn* before, Drawn& drawn) {
     const uint32_t sides = figure ? 0 : regs[REGADDR::PA_SU_SC_MODE_CNTL] & 7;
-    const uint64_t key = ((hash_bytes(&P.vs->mod, sizeof P.vs->mod) ^ (uint64_t)(uintptr_t)P.fs) * 31 + topology) * 32 + sides + 8 * cast + 16 * solid;
-    Maker*& known = g_makers[key];
-    if (!known) {
-        known = new Maker();
-        known->state = CS_DEFERRED;
+    const uint32_t how = topology * 32 + sides + 8 * cast + 16 * solid;
+    drawn.mod = P.vs->mod, drawn.fs = P.fs, drawn.how = how;
+    drawn.maker = before && before->mod == drawn.mod && before->fs == drawn.fs && before->how == how ? before->maker : nullptr;
+    if (!drawn.maker) {
+        const uint64_t key = ((hash_bytes(&P.vs->mod, sizeof P.vs->mod) ^ (uint64_t)(uintptr_t)P.fs) * 31 + topology) * 32 + sides + 8 * cast + 16 * solid;
+        Maker*& known = g_makers[key];
+        if (!known) {
+            known = new Maker();
+            known->state = CS_DEFERRED;
+        }
+        drawn.maker = known;
     }
-    Maker* k = known;
+    Maker* k = drawn.maker;
     if (k->state.load(std::memory_order_acquire) != CS_DEFERRED || !may_make(figure || k->wanted, cast)) return k;
     k->state = CS_PENDING;
     const auto& rm = P.vs->dec->resourceMapping;
@@ -5117,12 +5149,21 @@ Maker* maker_for(const uint32_t* regs, const Prepared& P, uint32_t prim, VkPrimi
     return k;
 }
 
+uint32_t keep_bones(const Block& b) {
+    static Block last;
+    static uint64_t frame = ~0ull;
+    if (frame != R.frame || last.addr != b.addr || last.size != b.size || std::memcmp(g_now.bytes.data() + last.at, mem::ptr(b.addr), b.size)) last = {b.addr, b.size, g_now.keep(mem::ptr(b.addr), b.size)};
+    frame = R.frame;
+    return last.at;
+}
+
 uint32_t keep_shared(uint32_t addr, uint32_t size) {
     const uint64_t key = (uint64_t)addr << 32 | size;
-    auto it = g_kept.find(key);
     const uint8_t* from = shadow_blocks::read(addr, size);
-    if (it != g_kept.end() && !std::memcmp(g_now.bytes.data() + it->second, from, size)) return it->second;
-    return g_kept[key] = g_now.keep(from, size);
+    bool fresh;
+    uint32_t& at = g_kept.put(key, fresh);
+    if (fresh || std::memcmp(g_now.bytes.data() + at, from, size)) at = g_now.keep(from, size);
+    return at;
 }
 
 const float* floats_at(uint32_t addr, uint32_t size) { return addr && addr + (uint64_t)size <= 0x100000000ull ? (const float*)mem::ptr(addr) : nullptr; }
@@ -5147,10 +5188,79 @@ void note_sun(const uint32_t* regs, const Prepared& P) {
 void note_contact(const uint32_t* regs) {
     const uint32_t addr = regs[mmSQ_PS_UNIFORM_BLOCK_START + kContactBlock * 7];
     if (!floats_at(addr, kContactSize) || g_contacts.size() >= 64) return;
-    const auto [it, fresh] = g_now.at.emplace(Held::key(kContact, addr), Kept{});
+    bool fresh;
+    Kept& kept = g_now.put(kContact, addr, fresh);
     if (!fresh) return;
-    it->second = {g_now.keep(mem::ptr(addr), kContactSize), kContactSize};
-    g_contacts.push_back({addr, it->second.at});
+    kept.at = g_now.keep(mem::ptr(addr), kContactSize), kept.size = kContactSize;
+    g_contacts.push_back({addr, kept.at});
+}
+
+bool fill(Thing& t, int map, const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_t count, uint32_t indexType, uint32_t indexAddr, uint32_t baseVertex,
+          uint32_t instances, VkPrimitiveTopology topology, const VkViewport& view, const std::vector<uint8_t>& vars) {
+    Shader* vs = P.vs;
+    const auto& rm = vs->dec->resourceMapping;
+    bool own = false, whole = true;
+    auto take = [&](uint32_t i) {
+        for (uint32_t k = 0; k < t.blocks; k++)
+            if (t.slot[k] == i) return;
+        const uint32_t addr = regs[mmSQ_VTX_UNIFORM_BLOCK_START + i * 7], game = regs[mmSQ_VTX_UNIFORM_BLOCK_START + i * 7 + 1] + 1;
+        const bool moving = i == kBones || i == kShape;
+        uint32_t size = vs->blockRange[i];
+        if (rm.uniformBuffersBindingPoint[i] < 0 || moving) size = game;
+        else if (game > 16 && game < size) size = std::min(size, std::bit_ceil(std::max(game, 256u)));
+        if (!addr || size < (moving ? kMatrix : 1) || size > 0x10000 || addr + (uint64_t)size > 0x100000000ull) {
+            whole = false;
+            return;
+        }
+        t.slot[t.blocks] = (uint8_t)i;
+        t.block[t.blocks++] = {addr, size, 0};
+        own |= moving;
+    };
+    for (uint32_t i = 0; i < LATTE_NUM_MAX_UNIFORM_BUFFERS; i++)
+        if (rm.uniformBuffersBindingPoint[i] >= 0) take(i);
+    for (auto& g : vs->dec->list_remappedUniformEntries_bufferGroups)
+        if (uint32_t i = g.kcacheBankIdOffset / 28; i == kBones || i == kShape) take(i);
+    if (!own || !whole) return false;
+    t.fs = P.fs;
+    t.mesh = ((uint64_t)indexAddr << 32 | count) * 0x9E3779B97F4A7C15ull;
+    for (auto& g : P.fs->bufferGroups) {
+        const uint32_t slot = (uint32_t)g.attributeBufferIndex, addr = regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + slot * 7], size = regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + slot * 7 + 1] + 1;
+        if (!addr || addr + (uint64_t)size > 0x100000000ull || t.vertexBuffers == std::size(t.vertices)) return false;
+        if (!t.vertexBuffers) t.mesh = (t.mesh ^ addr) * 0x9E3779B97F4A7C15ull;
+        t.vertices[t.vertexBuffers++] = {slot, addr, size, (regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + slot * 7 + 2] >> 11) & 0xFFFF};
+    }
+    Order& order = g_order[map + 1];
+    const Drawn* before = order.find(t.mesh);
+    Drawn drawn{t.mesh, before ? before->shape : &measured(t, false)};
+    t.shape = drawn.shape;
+    const Box& box = box_of(t);
+    t.solid = map >= 0 && !P.ps->dec->textureUnitListCount;
+    t.figure = std::count(t.slot, t.slot + t.blocks, kBones) && box.high[2] - box.low[2] < 1e-3f;
+    t.maker = maker_for(regs, P, prim, topology, t.figure, map >= 0, t.solid, before, drawn);
+    order.now.push_back(drawn);
+    if (t.maker->state.load(std::memory_order_acquire) == CS_FAILED) return false;
+    for (uint32_t k = 0; k < t.blocks; k++) {
+        Block& b = t.block[k];
+        if (t.slot[k] != kBones && t.slot[k] != kShape) continue;
+        bool fresh;
+        Kept& kept = g_now.put(t.mesh + t.slot[k], b.addr, fresh);
+        if (fresh) kept.at = t.slot[k] == kBones ? keep_bones(b) : g_now.keep(mem::ptr(b.addr), b.size), kept.size = b.size;
+        if (kept.size != b.size) return false;
+        b.at = kept.at;
+    }
+    for (uint32_t k = 0; k < t.blocks; k++)
+        if (t.slot[k] != kBones && t.slot[k] != kShape) t.block[k].at = keep_shared(t.block[k].addr, t.block[k].size);
+    t.varsSize = rm.uniformVarsBufferBindingPoint >= 0 ? vs->varsRange : 0;
+    if (t.varsSize) t.vars = g_now.keep(vars.data(), t.varsSize);
+    t.prim = prim, t.count = count, t.indexType = indexType, t.indexAddr = indexAddr, t.baseVertex = baseVertex, t.instances = instances;
+    t.depth = P.depth->addr;
+    t.view = view;
+    if (map >= 0) {
+        g_sun.map[map] = P.colors[0];
+        const uint32_t camera = regs[mmSQ_VTX_UNIFORM_BLOCK_START + kCamera * 7];
+        g_sun.camera[map] = floats_at(camera, kCameraSize) ? keep_shared(camera, kCameraSize) + 1 : 0;
+    }
+    return true;
 }
 
 void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_t count, uint32_t indexType, uint32_t indexAddr, uint32_t baseVertex,
@@ -5167,6 +5277,11 @@ void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_t count
         std::swap(g_now, g_before);
         g_now.begin(R.frame);
         g_kept.clear();
+        for (Order& order : g_order) order.begin();
+        if (g_measures.size() > 4096) {
+            g_measured.clear(), g_measures.clear();
+            for (Order& order : g_order) order.before.clear();
+        }
         for (auto* list : {&g_things, &g_casters[0], &g_casters[1]}) list->clear();
         g_contacts.clear();
         std::fill_n(g_lit, 3, nullptr);
@@ -5175,63 +5290,7 @@ void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_t count
     if (g_done) return;
     if (contact) return note_contact(regs);
     if (map < 0 && P.colors[2] && P.colors[3]) note_sun(regs, P);
-    Shader* vs = P.vs;
-    const auto& rm = vs->dec->resourceMapping;
-    Thing t;
-    bool own = false, whole = true;
-    auto take = [&](uint32_t i) {
-        for (uint32_t k = 0; k < t.blocks; k++)
-            if (t.slot[k] == i) return;
-        const uint32_t addr = regs[mmSQ_VTX_UNIFORM_BLOCK_START + i * 7], game = regs[mmSQ_VTX_UNIFORM_BLOCK_START + i * 7 + 1] + 1;
-        const bool moving = i == kBones || i == kShape;
-        uint32_t size = vs->blockRange[i];
-        if (rm.uniformBuffersBindingPoint[i] < 0 || moving) size = game;
-        else if (game > 16 && game < size) size = std::min(size, std::bit_ceil(std::max(game, 256u)));
-        if (!addr || size < (moving ? kMatrix : 1) || size > 0x10000 || addr + (uint64_t)size > 0x100000000ull) {
-            whole = false;
-            return;
-        }
-        t.slot[t.blocks] = (uint8_t)i;
-        t.block[t.blocks++] = {addr, size, moving ? 0 : keep_shared(addr, size)};
-        own |= moving;
-    };
-    for (uint32_t i = 0; i < LATTE_NUM_MAX_UNIFORM_BUFFERS; i++)
-        if (rm.uniformBuffersBindingPoint[i] >= 0) take(i);
-    for (auto& g : vs->dec->list_remappedUniformEntries_bufferGroups)
-        if (uint32_t i = g.kcacheBankIdOffset / 28; i == kBones || i == kShape) take(i);
-    if (!own || !whole) return;
-    t.fs = P.fs;
-    t.mesh = ((uint64_t)indexAddr << 32 | count) * 0x9E3779B97F4A7C15ull;
-    for (auto& g : P.fs->bufferGroups) {
-        const uint32_t slot = (uint32_t)g.attributeBufferIndex, addr = regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + slot * 7], size = regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + slot * 7 + 1] + 1;
-        if (!addr || addr + (uint64_t)size > 0x100000000ull || t.vertexBuffers == std::size(t.vertices)) return;
-        if (!t.vertexBuffers) t.mesh = (t.mesh ^ addr) * 0x9E3779B97F4A7C15ull;
-        t.vertices[t.vertexBuffers++] = {slot, addr, size, (regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + slot * 7 + 2] >> 11) & 0xFFFF};
-    }
-    const Box& box = box_of(t);
-    t.solid = map >= 0 && !P.ps->dec->textureUnitListCount;
-    t.figure = std::count(t.slot, t.slot + t.blocks, kBones) && box.high[2] - box.low[2] < 1e-3f;
-    t.maker = maker_for(regs, P, prim, topology, t.figure, map >= 0, t.solid);
-    if (!t.maker || t.maker->state.load(std::memory_order_acquire) == CS_FAILED) return;
-    for (uint32_t k = 0; k < t.blocks; k++) {
-        Block& b = t.block[k];
-        if (t.slot[k] != kBones && t.slot[k] != kShape) continue;
-        const auto [it, fresh] = g_now.at.emplace(Held::key(t.mesh + t.slot[k], b.addr), Kept{});
-        if (fresh) it->second = {g_now.keep(mem::ptr(b.addr), b.size), b.size};
-        if (it->second.size != b.size) return;
-        b.at = it->second.at;
-    }
-    t.varsSize = rm.uniformVarsBufferBindingPoint >= 0 ? vs->varsRange : 0;
-    if (t.varsSize) t.vars = g_now.keep(vars.data(), t.varsSize);
-    t.prim = prim, t.count = count, t.indexType = indexType, t.indexAddr = indexAddr, t.baseVertex = baseVertex, t.instances = instances;
-    t.depth = P.depth->addr;
-    t.view = view;
-    if (map >= 0) {
-        g_sun.map[map] = P.colors[0];
-        const uint32_t camera = regs[mmSQ_VTX_UNIFORM_BLOCK_START + kCamera * 7];
-        g_sun.camera[map] = floats_at(camera, kCameraSize) ? keep_shared(camera, kCameraSize) + 1 : 0;
-    }
-    things.push_back(t);
+    if (!fill(things.emplace_back(), map, regs, P, prim, count, indexType, indexAddr, baseVertex, instances, topology, view, vars)) things.pop_back();
 }
 
 void write(VkWriteDescriptorSet* w, VkDescriptorBufferInfo* infos, uint32_t& n, VkDescriptorSet set, uint32_t at, const Upload& u, uint32_t size) {
@@ -5308,15 +5367,17 @@ static void bind_poses(Thing& t, int ways, const bool moves[2], std::vector<uint
 }
 
 static void grow(Box& body, const uint8_t* bytes, uint32_t matrices, const Box& box) {
+    float middles[3], halves[3];
+    for (int c = 0; c < 3; c++) middles[c] = 0.5f * (box.low[c] + box.high[c]), halves[c] = 0.5f * (box.high[c] - box.low[c]);
     for (uint32_t n = 0; n < matrices; n++) {
         Matrix a;
         std::memcpy(&a, bytes + n * kMatrix, kMatrix);
-        if (std::max({a.length(0), a.length(1), a.length(2)}) < 1e-4f) continue;
+        if (std::sqrt(std::max({a.dot(a, 0), a.dot(a, 1), a.dot(a, 2)})) < 1e-4f) continue;
         for (int r = 0; r < 3; r++) {
             float middle = a.m[4 * r + 3], half = 0;
             for (int c = 0; c < 3; c++) {
-                middle += a.m[4 * r + c] * 0.5f * (box.low[c] + box.high[c]);
-                half += std::abs(a.m[4 * r + c]) * 0.5f * (box.high[c] - box.low[c]);
+                middle += a.m[4 * r + c] * middles[c];
+                half += std::abs(a.m[4 * r + c]) * halves[c];
             }
             body.low[r] = std::min(body.low[r], middle - half), body.high[r] = std::max(body.high[r], middle + half);
         }
@@ -5412,6 +5473,7 @@ static Found collect(std::vector<Thing>& things, size_t many, uint32_t depth, st
     found.clear();
     if (g_now.frame != frame || g_before.frame + 1 != frame) return f;
     std::vector<uint8_t> other[2][2];
+    struct { uint32_t at = ~0u, from = 0, size = 0; bool flat = false; Step step[2]{}; } last;
     for (size_t n = 0; n < many && found.size() < kMost; n++) {
         Thing& t = things[n];
         if (t.depth != depth) continue;
@@ -5421,28 +5483,49 @@ static Found collect(std::vector<Thing>& things, size_t many, uint32_t depth, st
         float gone[2] = {};
         int block[2] = {-1, -1};
         const bool unboned = g_uncleared && boneless(t);
+        const uint8_t *before[2] = {}, *after[2] = {};
+        bool same = true, lost = false;
+        for (uint32_t k = 0; k < t.blocks && !lost; k++) {
+            const int which = t.slot[k] == kBones ? 0 : t.slot[k] == kShape ? 1 : -1;
+            if (which < 0 || (!which && unboned)) continue;
+            const Block& b = t.block[k];
+            const uint32_t addr = twin(g_before, g_now, t.mesh + t.slot[k], b), whole = which ? kMatrix : b.size / kMatrix * kMatrix;
+            lost = !addr;
+            if (lost) break;
+            before[which] = g_before.bytes.data() + g_before.find(t.mesh + t.slot[k], addr)->at, after[which] = mem::ptr(addr);
+            same = same && !std::memcmp(before[which], g_now.bytes.data() + b.at, whole) && !std::memcmp(after[which], before[which], whole);
+        }
+        if (same || lost) continue;
         for (uint32_t k = 0; k < t.blocks; k++) {
             const int which = t.slot[k] == kBones ? 0 : t.slot[k] == kShape ? 1 : -1;
             if (which < 0) continue;
             const Block& b = t.block[k];
             const uint8_t* now = g_now.bytes.data() + b.at;
-            const uint32_t addr = twin(g_before, g_now, t.mesh + t.slot[k], b), matrices = which ? 1 : b.size / kMatrix;
-            for (int way = 0; way < ways; way++) other[way][which].assign(now, now + b.size);
+            const uint32_t matrices = which ? 1 : b.size / kMatrix;
+            const uint8_t *was = before[which], *next = after[which];
+            const bool again = !which && !unboned && last.at == b.at && last.from == (uint32_t)(was - g_before.bytes.data()) && last.size == b.size && last.flat == t.figure;
+            if (!again)
+                for (int way = 0; way < ways; way++) other[way][which].assign(now, now + b.size);
+            if (!which && !again) last.at = ~0u;
             if (!which && unboned) continue;
             block[which] = (int)k;
-            if (!addr) {
-                known[AHEAD] = known[BACK] = false;
-                break;
+            Step step[2];
+            if (again) {
+                std::copy_n(last.step, 2, step);
+            } else {
+                if (ways > BACK) std::memcpy(other[BACK][which].data(), was, b.size);
+                std::memcpy(other[AHEAD][which].data(), next, b.size);
+                const bool stale = !std::memcmp(other[AHEAD][which].data(), was, matrices * kMatrix);
+                for (int way = 0; way < ways; way++) step[way] = way == AHEAD && stale ? (std::memcmp(was, now, matrices * kMatrix) ? UNKNOWN : SAME) : step_of(now, other[way][which].data(), matrices, kFar, t.figure && !which ? eye : nullptr);
+                if (!which) {
+                    last.at = b.at, last.from = (uint32_t)(was - g_before.bytes.data()), last.size = b.size, last.flat = t.figure;
+                    std::copy_n(step, 2, last.step);
+                }
             }
-            const uint8_t *was = g_before.bytes.data() + g_before.at[Held::key(t.mesh + t.slot[k], addr)].at, *next = mem::ptr(addr);
-            if (ways > BACK) std::memcpy(other[BACK][which].data(), was, b.size);
-            std::memcpy(other[AHEAD][which].data(), next, b.size);
-            const bool stale = !std::memcmp(other[AHEAD][which].data(), was, matrices * kMatrix);
             for (int way = 0; way < ways; way++) {
-                const Step s = way == AHEAD && stale ? (std::memcmp(was, now, matrices * kMatrix) ? UNKNOWN : SAME) : step_of(now, other[way][which].data(), matrices, kFar, t.figure && !which ? eye : nullptr);
-                known[way] = known[way] && s != UNKNOWN;
-                moves[way] = moves[way] || s == MOVES;
-                if (s == MOVES) gone[way] = std::max(gone[way], reach(now, other[way][which].data(), matrices, box_of(t)));
+                known[way] = known[way] && step[way] != UNKNOWN;
+                moves[way] = moves[way] || step[way] == MOVES;
+                if (step[way] == MOVES) gone[way] = std::max(gone[way], reach(now, other[way][which].data(), matrices, box_of(t)));
             }
         }
         for (int way = 0; way < ways; way++) moves[way] = moves[way] && known[way];
@@ -5537,8 +5620,12 @@ static void find_ground() {
 
 static float fall_of(const Box& b, const float way[3]) {
     if (way[1] > -0.1f) return kFall;
+    float low[3], high[3];
+    const float deepest = g_ground.empty() ? 0 : 1.001f * std::max(0.0f, (g_ground[0].low[1] - b.high[1]) / way[1]) + 0.01f;
+    for (int i = 0; i < 3; i += 2) low[i] = b.low[i] + std::min(0.0f, way[i] * deepest) - 0.01f, high[i] = b.high[i] + std::max(0.0f, way[i] * deepest) + 0.01f;
     for (const Box& g : g_ground) {
         if (g.low[1] >= b.low[1]) break;
+        if (g.low[0] > high[0] || g.high[0] < low[0] || g.low[2] > high[2] || g.high[2] < low[2]) continue;
         const float from = std::max(0.0f, (g.high[1] - b.low[1]) / way[1]), to = (g.low[1] - b.high[1]) / way[1];
         bool under = from < kDeepest;
         for (int i = 0; i < 3 && under; i += 2) under = g.low[i] <= b.high[i] + std::max(way[i] * from, way[i] * to) && g.high[i] >= b.low[i] + std::min(way[i] * from, way[i] * to);
@@ -5550,14 +5637,16 @@ static float fall_of(const Box& b, const float way[3]) {
 constexpr uint64_t kRest = 60;
 
 static bool at_rest(uint32_t addr, bool moves) {
-    static std::unordered_map<uint32_t, uint64_t> last;
+    static FlatTable<uint64_t> last;
     if (last.size() > 4096) last.clear();
     if (moves) last[addr] = R.frame;
-    const auto it = last.find(addr);
-    return it == last.end() || R.frame - it->second > kRest;
+    const uint64_t* moved = last.find(addr);
+    return !moved || R.frame - *moved > kRest;
 }
 
 std::vector<Cast> may_cast(float along[3]) {
+    static uint32_t round = 0;
+    round++;
     std::vector<Cast> out;
     const bool sun = g_sun.frame == R.frame;
     for (int i = 0; i < 3; i++) along[i] = sun ? g_sun.way[i] : 0;
@@ -5572,9 +5661,11 @@ std::vector<Cast> may_cast(float along[3]) {
             if (root < 0) continue;
             const Block& b = t.block[root];
             const bool bones = t.slot[root] == kBones;
+            Kept* own = g_now.find(t.mesh + t.slot[root], b.addr);
+            if (!own || std::exchange(own->round, round) == round) continue;
             const uint32_t addr = twin(g_before, g_now, t.mesh + t.slot[root], b), matrices = bones ? b.size / kMatrix : 1;
             if (!addr) continue;
-            const uint8_t *now = g_now.bytes.data() + b.at, *was = g_before.bytes.data() + g_before.at[Held::key(t.mesh + t.slot[root], addr)].at;
+            const uint8_t *now = g_now.bytes.data() + b.at, *was = g_before.bytes.data() + g_before.find(t.mesh + t.slot[root], addr)->at;
             const float step = std::min(reach(now, was, matrices, box_of(t)), kFar);
             if (at_rest(std::min(addr, b.addr), step > 0) || (!bones && step == 0)) continue;
             Box body{{1e9f, 1e9f, 1e9f}, {-1e9f, -1e9f, -1e9f}};
@@ -5598,15 +5689,23 @@ std::vector<Cast> may_cast(float along[3]) {
     return out;
 }
 
-static bool left_alone(const Thing& caster) {
-    auto same = [&](const Thing& t) {
-        if (t.depth != g_done_depth) return false;
+static FlatTable<bool> g_drawn_again;
+
+static void find_drawn_again() {
+    g_drawn_again.clear();
+    auto add = [](const Thing& t, bool found) {
+        if (t.depth != g_done_depth) return;
         for (uint32_t k = 0; k < t.blocks; k++)
-            for (uint32_t c = 0; c < caster.blocks; c++)
-                if (t.slot[k] == caster.slot[c] && t.slot[k] == (caster.bones ? kBones : kShape) && t.block[k].addr == caster.block[c].addr) return true;
-        return false;
+            if (t.slot[k] == kBones || t.slot[k] == kShape) g_drawn_again[(uint64_t)t.slot[k] << 32 | t.block[k].addr] |= found;
     };
-    return std::none_of(g_found.begin(), g_found.end(), [&](const Thing* t) { return same(*t); }) && std::any_of(g_things.begin(), g_things.begin() + g_done, same);
+    for (size_t n = 0; n < g_done; n++) add(g_things[n], false);
+    for (const Thing* t : g_found) add(*t, true);
+}
+
+static bool left_alone(const Thing& caster) {
+    const uint8_t *end = caster.slot + caster.blocks, *at = std::find(caster.slot, end, caster.bones ? kBones : kShape);
+    const bool* found = at == end ? nullptr : g_drawn_again.find((uint64_t)*at << 32 | caster.block[at - caster.slot].addr);
+    return found && !*found;
 }
 
 static bool follows(const float* now, const float* to, Way way) {
@@ -5637,6 +5736,7 @@ Shades shades(uint64_t frame, const float eye[3], float pixel, int ways) {
     std::copy_n(g_sun.way, 3, s.sun);
     std::copy_n(g_sun.dark, 3, s.dark);
     std::copy_n(g_sun.reach, 2, s.reach);
+    if (sun) find_drawn_again();
     for (int m = 0; m < 2; m++) {
         std::vector<Thing>& list = g_casters[m];
         g_cast[m].clear();
@@ -5664,7 +5764,7 @@ Shades shades(uint64_t frame, const float eye[3], float pixel, int ways) {
     for (const Contact& c : g_contacts) {
         const uint32_t addr = twin(g_before, g_now, kContact, {c.addr, kContactSize, c.at});
         if (!addr) continue;
-        const float *now = (const float*)(g_now.bytes.data() + c.at), *was = (const float*)(g_before.bytes.data() + g_before.at[Held::key(kContact, addr)].at), *next = (const float*)mem::ptr(addr);
+        const float *now = (const float*)(g_now.bytes.data() + c.at), *was = (const float*)(g_before.bytes.data() + g_before.find(kContact, addr)->at), *next = (const float*)mem::ptr(addr);
         if (now[30] >= 1) continue;
         std::array<Spot, 3> spot;
         read_spot(now, spot[0]);

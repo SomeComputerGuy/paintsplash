@@ -4,8 +4,9 @@
 #include <cstdint>
 #include <cstring>
 #include <string>
-#include <unordered_map>
 #include <vector>
+
+#include "flat_table.h"
 
 namespace gfx::moving {
 
@@ -16,35 +17,56 @@ struct Block {
 };
 
 struct Kept {
-    uint32_t at = 0, size = 0;
+    uint64_t mesh = 0;
+    uint32_t addr = 0, next = 0, at = 0, size = 0, round = 0;
 };
 
 struct Held {
     std::vector<uint8_t> bytes;
-    std::unordered_map<uint64_t, Kept> at;
+    std::vector<Kept> kept;
+    FlatTable<uint32_t> last;
     uint64_t frame = ~0ull;
 
-    static uint64_t key(uint64_t mesh, uint32_t addr) { return (mesh ^ addr) * 0x9E3779B97F4A7C15ull ^ mesh >> 29; }
+    static uint64_t key(uint64_t mesh, uint32_t addr) { return mesh >> 8 ^ (uint64_t)(addr >> 13) << 40; }
+    Kept* find(uint64_t mesh, uint32_t addr) {
+        const uint32_t* n = last.find(key(mesh, addr));
+        return n ? find(*n, mesh, addr) : nullptr;
+    }
+    Kept* find(uint32_t n, uint64_t mesh, uint32_t addr) {
+        for (; n; n = kept[n - 1].next)
+            if (kept[n - 1].addr == addr && kept[n - 1].mesh == mesh) return &kept[n - 1];
+        return nullptr;
+    }
+    Kept& put(uint64_t mesh, uint32_t addr, bool& fresh) {
+        uint32_t& n = last[key(mesh, addr)];
+        Kept* k = find(n, mesh, addr);
+        fresh = !k;
+        if (k) return *k;
+        kept.push_back({mesh, addr, n});
+        n = (uint32_t)kept.size();
+        return kept.back();
+    }
     void begin(uint64_t f) {
         bytes.clear();
-        at.clear();
+        kept.clear();
+        last.clear();
         frame = f;
     }
     uint32_t keep(const void* p, uint32_t size) {
         const uint32_t to = (uint32_t)bytes.size();
-        bytes.resize(to + size);
-        std::memcpy(bytes.data() + to, p, size);
+        bytes.insert(bytes.end(), (const uint8_t*)p, (const uint8_t*)p + size);
         return to;
     }
 };
 
-inline uint32_t twin(const Held& before, const Held& now, uint64_t mesh, const Block& b) {
+inline uint32_t twin(Held& before, Held& now, uint64_t mesh, const Block& b) {
+    if (before.find(mesh, b.addr)) return 0;
     auto other = [&](uint32_t addr) {
-        const auto it = before.at.find(Held::key(mesh, addr));
-        return it != before.at.end() && it->second.size == b.size && !now.at.count(Held::key(mesh, addr));
+        const Kept* k = before.find(mesh, addr);
+        return k && k->size == b.size && !now.find(mesh, addr);
     };
     const bool low = other(b.addr - b.size), high = other(b.addr + b.size);
-    return low == high || before.at.count(Held::key(mesh, b.addr)) ? 0 : low ? b.addr - b.size : b.addr + b.size;
+    return low == high ? 0 : low ? b.addr - b.size : b.addr + b.size;
 }
 
 enum Step { SAME, MOVES, UNKNOWN };
@@ -60,20 +82,22 @@ struct Box {
 };
 
 inline float reach(const uint8_t* now, const uint8_t* other, uint32_t matrices, const Box& box) {
-    float far = 0;
+    float far = 0, corners[3][8];
+    for (int corner = 0; corner < 8; corner++)
+        for (int c = 0; c < 3; c++) corners[c][corner] = corner >> c & 1 ? box.high[c] : box.low[c];
     for (uint32_t k = 0; k < matrices; k++) {
+        if (!std::memcmp(now + k * kMatrix, other + k * kMatrix, kMatrix)) continue;
         Matrix a, b;
         std::memcpy(&a, now + k * kMatrix, kMatrix);
         std::memcpy(&b, other + k * kMatrix, kMatrix);
-        for (int corner = 0; corner < 8; corner++) {
-            float sum = 0;
-            for (int r = 0; r < 3; r++) {
-                float d = b.m[4 * r + 3] - a.m[4 * r + 3];
-                for (int c = 0; c < 3; c++) d += (b.m[4 * r + c] - a.m[4 * r + c]) * (corner >> c & 1 ? box.high[c] : box.low[c]);
-                sum += d * d;
+        float d[12], sum[8] = {};
+        for (int i = 0; i < 12; i++) d[i] = b.m[i] - a.m[i];
+        for (int r = 0; r < 3; r++)
+            for (int corner = 0; corner < 8; corner++) {
+                const float way = d[4 * r + 3] + d[4 * r] * corners[0][corner] + d[4 * r + 1] * corners[1][corner] + d[4 * r + 2] * corners[2][corner];
+                sum[corner] += way * way;
             }
-            far = std::max(far, sum);
-        }
+        for (float s : sum) far = std::max(far, s);
     }
     return std::sqrt(far);
 }

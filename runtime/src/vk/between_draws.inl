@@ -511,9 +511,10 @@ static void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_
         const uint32_t all = a.source.count * kRow;
         if (a.source.emitter && !g.wide && a.vertices[a.vertexBuffers].stride == kRow && regs[at] >= a.source.rows && regs[at] + a.vertices[a.vertexBuffers].size <= a.source.rows + all && all < 0x100000) {
             a.rowsIn = (int)a.vertexBuffers;
-            const auto [it, fresh] = g_now.at.emplace(moving::Held::key(a.source.emitter, 0), moving::Kept{});
-            if (fresh) it->second = {g_now.keep(mem::ptr(a.source.rows), all), all};
-            a.rows = it->second.at + regs[at] - a.source.rows;
+            bool fresh;
+            moving::Kept& kept = g_now.put(a.source.emitter, 0, fresh);
+            if (fresh) kept.at = g_now.keep(mem::ptr(a.source.rows), all), kept.size = all;
+            a.rows = kept.at + regs[at] - a.source.rows;
         }
         a.vertexBuffers++;
     }
@@ -524,8 +525,12 @@ static void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_
     }
     for (int s = 0; s < 2; s++) a.stage[s].other = others[s];
     if (a.source.emitter)
-        for (uint32_t k = 0; k < a.stage[0].blocks; k++)
-            if (a.stage[0].slot[k] == kValues) g_now.at[moving::Held::key(a.source.emitter, ~0u)] = {a.stage[0].block[k].at, a.stage[0].block[k].size};
+        for (uint32_t k = 0; k < a.stage[0].blocks; k++) {
+            if (a.stage[0].slot[k] != kValues) continue;
+            bool fresh;
+            moving::Kept& kept = g_now.put(a.source.emitter, ~0u, fresh);
+            kept.at = a.stage[0].block[k].at, kept.size = a.stage[0].block[k].size;
+        }
     a.counted = open && g_counting;
     list.push_back(a);
 }
@@ -546,9 +551,9 @@ bool mix(const Again& a, float time, Mixed& m) {
         const uint8_t *rows = nullptr, *values = nullptr;
         uint32_t size = 0;
         if (time < 0) {
-            const auto r = g_before.at.find(moving::Held::key(a.source.emitter, 0)), v = g_before.at.find(moving::Held::key(a.source.emitter, ~0u));
-            if (r != g_before.at.end()) rows = g_before.bytes.data() + r->second.at, size = r->second.size;
-            if (v != g_before.at.end()) values = g_before.bytes.data() + v->second.at;
+            const moving::Kept *r = g_before.find(a.source.emitter, 0), *v = g_before.find(a.source.emitter, ~0u);
+            if (r) rows = g_before.bytes.data() + r->at, size = r->size;
+            if (v) values = g_before.bytes.data() + v->at;
         } else {
             const uint32_t at = ld32(a.source.emitter + kRowsAt), count = ld32(a.source.emitter + kCountAt), block = ld32(a.source.emitter + kValuesAt);
             if (at >= mem::kMem2Start && at != a.source.rows && count && count < 0x4000 && at < mem::kMem2End - count * kRow) rows = mem::ptr(at), size = count * kRow;
