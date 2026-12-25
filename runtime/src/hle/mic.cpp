@@ -31,7 +31,8 @@ void mic_ss_save(ss::Writer& w) { w.pod(g_mic); }
 void mic_ss_load(ss::Reader r) {
     const bool was = g_mic.ring.open;
     g_mic = r.pod<Mic>();
-    if (g_mic.ring.open != was) jni::mic_listening(g_mic.ring.open);
+    const bool show = g_mic.ring.open && !cheats::attacks_are_perfect();
+    if (show || was) jni::mic_listening(show);
 }
 
 HLE(mic, MICInit) {
