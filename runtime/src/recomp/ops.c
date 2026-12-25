@@ -136,65 +136,76 @@ OP(stfdu) { UNUSED; uint32_t ea = c->r[A] + SIMM; stf64(ea, F0(D)); c->r[A] = ea
    floats), which is two 32-bit loads or stores. That path is inlined; the scaled integer types go
    through the shared helpers (ppc.h), which LLVM kept out of line anyway (psq_load was ~5% of the
    game thread on a Helio G85 when every psq_l called it). */
-typedef struct { float ps0, ps1; } Pair;
-__attribute__((noinline)) PPC_PRESERVE(preserve_all) static Pair psq_load_far(uint32_t gqr, uint32_t ea, int w) {
+#define INLINE static inline __attribute__((always_inline))
+typedef float V2f __attribute__((vector_size(8)));
+typedef uint32_t V2u __attribute__((vector_size(8)));
+typedef uint8_t V8b __attribute__((vector_size(8)));
+typedef double V2d __attribute__((vector_size(16)));
+typedef uint64_t V2q __attribute__((vector_size(16)));
+typedef double FprPair __attribute__((vector_size(16), aligned(8), may_alias));
+int ppc_is_single2(V2d d) __attribute__((const, nothrow));
+int ppc_is_float2(V2d d) __attribute__((const, nothrow));
+int ppc_is_flushed2(V2d d) __attribute__((const, nothrow));
+#define FV(n) (*(FprPair*)&c->f[n])
+#define NARROW(v) __builtin_convertvector(v, V2f)
+#define WIDE(v) __builtin_convertvector(v, V2d)
+#define MIN_SINGLE ((float)PPC_MIN_SINGLE)
+INLINE V2u pair_swap(V2u v) { V8b b = (V8b)v; return (V2u)__builtin_shufflevector(b, b, 3, 2, 1, 0, 7, 6, 5, 4); }
+INLINE int pair_all(V2u m) { return (uint64_t)m == ~0ull; }
+#if defined(__aarch64__)
+INLINE int pair_ordered(V2f v) { float m = __builtin_reduce_minimum(v); return m == m; }
+INLINE int pair_normal(V2f v) { return __builtin_reduce_minimum(__builtin_elementwise_abs(v)) > MIN_SINGLE; }
+#else
+INLINE int pair_ordered(V2f v) { return pair_all((V2u)(v == v)); }
+INLINE int pair_normal(V2f v) { return pair_all((V2u)(__builtin_elementwise_abs(v) > MIN_SINGLE)); }
+#endif
+PPC_COLD_PRESERVE static V2d psq_get_nan(V2u w) { return (V2d){ppc_lfs_value(w[0]), ppc_lfs_value(w[1])}; }
+PPC_COLD_PRESERVE static void psq_put_slow(uint8_t* p, V2d d) { st32p(p, ppc_psq_bits(d[0])); st32p(p + 4, ppc_psq_bits(d[1])); }
+INLINE V2d psq_get(const uint8_t* p) {
+    V2u w;
+    memcpy(&w, p, 8);
+    w = pair_swap(w);
+    return __builtin_expect(pair_ordered((V2f)w), 1) ? WIDE((V2f)w) : psq_get_nan(w);
+}
+INLINE void psq_put(uint8_t* p, V2d d) {
+    V2f f = NARROW(d);
+    if (!ppc_is_float2(d)) {
+        int same = ppc_is_single2(d) ? pair_ordered(f) : pair_all(__builtin_convertvector((V2q)(WIDE(f) == d), V2u));
+        if (PPC_RARE(!same)) { psq_put_slow(p, d); return; }
+    }
+    V2u w = (V2u)f;
+    if (!ppc_is_flushed2(d)) w &= ~((V2u)(__builtin_elementwise_abs(f) < MIN_SINGLE) & 0x7FFFFFFFu);
+    w = pair_swap(w);
+    memcpy(p, &w, 8);
+}
+__attribute__((noinline)) PPC_PRESERVE(preserve_all) static V2f psq_load_far(uint32_t gqr, uint32_t ea, int w) {
     Cpu c;
     double p0, p1;
     c.gqr[0] = gqr;
     psq_load_l(&c, &p0, &p1, ea, w, 0);
-    return (Pair){(float)p0, (float)p1};
+    return (V2f){(float)p0, (float)p1};
 }
 __attribute__((noinline)) PPC_PRESERVE(preserve_all) static void psq_store_far(uint32_t gqr, double p0, double p1, uint32_t ea, int w) {
     Cpu c;
     c.gqr[0] = gqr;
     psq_store_l(&c, p0, p1, ea, w, 0);
 }
-static inline __attribute__((always_inline)) void psq_store_q(Cpu* c, int fs, uint32_t ea, int w, int i) {
-    psq_store_far(c->gqr[i], c->f[fs].ps0, c->f[fs].ps1, ea, w);
+INLINE void psq_ld_at(Cpu* c, int fd, const uint8_t* p, uint32_t ea, int w, int i) {
+    int far = !__builtin_expect(((c->gqr[i] >> 16) & 7) < 4, 1);
+    if (!w) { FV(fd) = far ? WIDE(psq_load_far(c->gqr[i], ea, 0)) : psq_get(p); return; }
+    c->f[fd].ps0 = far ? psq_load_far(c->gqr[i], ea, 1)[0] : ppc_lfs_value(ld32p(p));
+    c->f[fd].ps1 = 1.0;
 }
-static inline __attribute__((always_inline)) void psq_ld(Cpu* c, int fd, uint32_t ea, int w, int i) {
-    double p0, p1 = 1.0;
-    if (__builtin_expect(((c->gqr[i] >> 16) & 7) < 4, 1)) {
-        p0 = ppc_lfs_value(ld32(ea));
-        if (!w) p1 = ppc_lfs_value(ld32(ea + 4));
-    } else {
-        Pair p = psq_load_far(c->gqr[i], ea, w);
-        p0 = p.ps0, p1 = p.ps1;
-    }
-    c->f[fd].ps0 = p0;
-    c->f[fd].ps1 = p1;
+INLINE void psq_st_at(Cpu* c, int fs, uint8_t* p, uint32_t ea, int w, int i) {
+    if (!__builtin_expect((c->gqr[i] & 7) < 4, 1)) psq_store_far(c->gqr[i], c->f[fs].ps0, c->f[fs].ps1, ea, w);
+    else if (w) st32p(p, psq_bits(c->f[fs].ps0));
+    else psq_put(p, FV(fs));
 }
-static inline __attribute__((always_inline)) void psq_st(Cpu* c, int fs, uint32_t ea, int w, int i) {
-    if (__builtin_expect((c->gqr[i] & 7) < 4, 1)) {
-        if (w) st32(ea, psq_bits(c->f[fs].ps0));
-        else { st32(ea, psq_bits(c->f[fs].ps0)); st32(ea + 4, psq_bits(c->f[fs].ps1)); }
-        return;
-    }
-    psq_store_q(c, fs, ea, w, i);
-}
+#define psq_ld(c, fd, ea, w, i) psq_ld_at(c, fd, ppc_ptr(ea), ea, w, i)
+#define psq_st(c, fs, ea, w, i) psq_st_at(c, fs, ppc_ptr(ea), ea, w, i)
 /* D-form (as DP above) */
-static inline __attribute__((always_inline)) void psq_ld_d(Cpu* c, int fd, uint32_t ra, int32_t off, int w, int i) {
-    double p0, p1 = 1.0;
-    if (__builtin_expect(((c->gqr[i] >> 16) & 7) < 4, 1)) {
-        const uint8_t* p = PPC_MEM_BASE + (uint64_t)(ra + (uint32_t)off);
-        p0 = ppc_lfs_value(ld32p(p));
-        if (!w) p1 = ppc_lfs_value(ld32p(p + 4));
-    } else {
-        Pair p = psq_load_far(c->gqr[i], ra + (uint32_t)off, w);
-        p0 = p.ps0, p1 = p.ps1;
-    }
-    c->f[fd].ps0 = p0;
-    c->f[fd].ps1 = p1;
-}
-static inline __attribute__((always_inline)) void psq_st_d(Cpu* c, int fs, uint32_t ra, int32_t off, int w, int i) {
-    if (__builtin_expect((c->gqr[i] & 7) < 4, 1)) {
-        uint8_t* p = PPC_MEM_BASE + (uint64_t)(ra + (uint32_t)off);
-        if (w) st32p(p, psq_bits(c->f[fs].ps0));
-        else { st32p(p, psq_bits(c->f[fs].ps0)); st32p(p + 4, psq_bits(c->f[fs].ps1)); }
-        return;
-    }
-    psq_store_q(c, fs, ra + (uint32_t)off, w, i);
-}
+#define psq_ld_d(c, fd, ra, off, w, i) psq_ld_at(c, fd, PPC_MEM_BASE + (uint64_t)((ra) + (uint32_t)(off)), (ra) + (uint32_t)(off), w, i)
+#define psq_st_d(c, fs, ra, off, w, i) psq_st_at(c, fs, PPC_MEM_BASE + (uint64_t)((ra) + (uint32_t)(off)), (ra) + (uint32_t)(off), w, i)
 OP(psq_l) { UNUSED; psq_ld_d(c, D, RA0, (int32_t)PSQ_OFF, (w >> 15) & 1, (w >> 12) & 7); }
 OP(psq_lu) { UNUSED; uint32_t ea = c->r[A] + PSQ_OFF; psq_ld(c, D, ea, (w >> 15) & 1, (w >> 12) & 7); c->r[A] = ea; }
 OP(psq_st) { UNUSED; psq_st_d(c, D, RA0, (int32_t)PSQ_OFF, (w >> 15) & 1, (w >> 12) & 7); }
@@ -380,7 +391,6 @@ OP(mcrxr) {
 }
 
 /* ---- single precision results ---- */
-#define INLINE static inline __attribute__((always_inline))
 #define RARE_ARGS double a, double b, double c
 #define RARE_FN(name, expr) \
     __attribute__((noinline, cold)) PPC_PRESERVE(preserve_all) static float rare_##name(RARE_ARGS) { (void)a; (void)b; (void)c; return (float)(expr); }
@@ -394,13 +404,6 @@ RARE_FN(msubs, ppc_madds(a, c, b, 1, 0))
 RARE_FN(nmadds, ppc_madds(a, c, b, 0, 1))
 RARE_FN(nmsubs, ppc_madds(a, c, b, 1, 1))
 INLINE int is_rare(float f) { return PPC_RARE(!(fabsf(f) > (float)PPC_MIN_SINGLE)) && f != 0; }
-INLINE int is_rare2(float f, float g) {
-#if defined(__aarch64__)
-    return PPC_RARE(!(__builtin_elementwise_minimum(fabsf(f), fabsf(g)) > (float)PPC_MIN_SINGLE));
-#else
-    return PPC_RARE(!(fabsf(f) > (float)PPC_MIN_SINGLE)) || PPC_RARE(!(fabsf(g) > (float)PPC_MIN_SINGLE));
-#endif
-}
 #define BOTH(x, y) (ppc_is_single(x) && ppc_is_single(y))
 #define RAW_ARGS double a, double b, double c, int* tie
 INLINE float raw_adds(RAW_ARGS) { (void)c; (void)tie; return BOTH(a, b) ? (float)a + (float)b : (float)(a + b); }
@@ -419,8 +422,10 @@ INLINE float raw_madds(RAW_ARGS) {
 INLINE float raw_msubs(RAW_ARGS) { return raw_madds(a, -b, c, tie); }
 #if defined(__aarch64__)
 #define KEEP_APART(f) __asm__("" : "+w"(f))
+#define PAIR_KEEP_APART(v) KEEP_APART(v)
 #else
 #define KEEP_APART(f) __asm__("" : "+x"(f))
+#define PAIR_KEEP_APART(v) (void)0
 #endif
 INLINE float raw_nmadds(RAW_ARGS) { float f = raw_madds(a, b, c, tie); KEEP_APART(f); return -f; }
 INLINE float raw_nmsubs(RAW_ARGS) { return raw_nmadds(a, -b, c, tie); }
@@ -484,37 +489,69 @@ OP(mcrfs) {
 
 /* ---- op 4: paired singles ---- */
 #define PAIR(e0, e1) do { double v0 = (e0), v1 = (e1); F0(D) = v0; F1(D) = v1; fprc(c, w); } while (0)
-#define PAIR_OP(name, a0, b0, c0, a1, b1, c1) do { \
-    const double a0_ = (a0), b0_ = (b0), c0_ = (c0), a1_ = (a1), b1_ = (b1), c1_ = (c1); \
+#define VEC_ARGS V2d a, V2d b, V2d c
+#define SINGLE2(x, y) (ppc_is_single2(x) && ppc_is_single2(y))
+INLINE V2d round25v(V2d d) { return (V2d)(((V2q)d + 0x8000000ull) & 0xFFFFFFFFF0000000ull); }
+INLINE V2d narrowed2(V2d d) { return ppc_is_single2(d) ? WIDE(NARROW(d)) : d; }
+INLINE V2f vec_adds(VEC_ARGS, int* tie) { (void)c; (void)tie; return SINGLE2(a, b) ? NARROW(a) + NARROW(b) : NARROW(a + b); }
+INLINE V2f vec_subs(VEC_ARGS, int* tie) { (void)c; (void)tie; return SINGLE2(a, b) ? NARROW(a) - NARROW(b) : NARROW(a - b); }
+INLINE V2f vec_divs(VEC_ARGS, int* tie) { (void)c; (void)tie; return SINGLE2(a, b) ? NARROW(a) / NARROW(b) : NARROW(a / b); }
+INLINE V2f vec_muls(VEC_ARGS, int* tie) { (void)b; (void)tie; return SINGLE2(a, c) ? NARROW(a) * NARROW(c) : NARROW(a * round25v(c)); }
+INLINE V2f vec_madds(VEC_ARGS, int* tie) {
+#if defined(__aarch64__)
+    if (SINGLE2(a, c) && ppc_is_single2(b)) return __builtin_elementwise_fma(NARROW(a), NARROW(c), NARROW(b));
+    V2d r = __builtin_elementwise_fma(a, round25v(c), b);
+#else
+    V2d r = SINGLE2(a, c) ? a * c + b : __builtin_elementwise_fma(a, round25v(c), b);
+#endif
+    V2q t = (V2q)(((V2q)r << 35) == 1ull << 63);
+#if defined(__aarch64__)
+    *tie |= (uint64_t)__builtin_convertvector(t, V2u) != 0;
+#else
+    *tie |= __builtin_reduce_or(t) != 0;
+#endif
+    return NARROW(r);
+}
+INLINE V2f vec_msubs(VEC_ARGS, int* tie) { return vec_madds(a, -b, c, tie); }
+INLINE V2f vec_nmadds(VEC_ARGS, int* tie) { return -vec_madds(a, b, c, tie); }
+INLINE V2f vec_nmsubs(VEC_ARGS, int* tie) { return -vec_madds(a, -b, c, tie); }
+#define RARE2(name) PPC_COLD_PRESERVE static V2f rare2_##name(VEC_ARGS) { return (V2f){rare_##name(a[0], b[0], c[0]), rare_##name(a[1], b[1], c[1])}; }
+RARE2(adds) RARE2(subs) RARE2(divs) RARE2(muls) RARE2(madds) RARE2(msubs) RARE2(nmadds) RARE2(nmsubs)
+#define PAIR_OP(name, a0, b0, c0) do { \
+    const V2d a_ = (a0), b_ = (b0), c_ = (c0); \
     int tie = 0; \
-    float f_ = raw_##name(a0_, b0_, c0_, &tie), g_ = raw_##name(a1_, b1_, c1_, &tie); \
-    if (is_rare2(f_, g_) || PPC_RARE(tie)) { \
-        if (is_rare(f_) || tie) f_ = rare_##name(a0_, b0_, c0_); \
-        if (is_rare(g_) || tie) g_ = rare_##name(a1_, b1_, c1_); \
+    V2f v = vec_##name(a_, b_, c_, &tie); \
+    if (PPC_RARE(!pair_normal(v)) || PPC_RARE(tie)) { \
+        PAIR_KEEP_APART(v); \
+        if (PPC_RARE(!pair_all((V2u)(__builtin_elementwise_abs(v) > MIN_SINGLE) | (V2u)(v == 0))) || tie) \
+            v = rare2_##name(narrowed2(a_), narrowed2(b_), narrowed2(c_)); \
     } \
-    PAIR(f_, g_); \
+    FV(D) = WIDE(v); \
+    fprc(c, w); \
 } while (0)
+#define NONE ((V2d){0, 0})
+#define LANE(n, k) __builtin_shufflevector((V2d)FV(n), (V2d)FV(n), k, k)
 OP(ps_sum0) { UNUSED; PAIR(SINGLE_OP(adds, F0(A), F1(B), 0), SINGLE_OP(rsp, F1(CC), 0, 0)); }
 OP(ps_sum1) { UNUSED; PAIR(SINGLE_OP(rsp, F0(CC), 0, 0), SINGLE_OP(adds, F0(A), F1(B), 0)); }
-OP(ps_muls0) { UNUSED; PAIR_OP(muls, F0(A), 0, F0(CC), F1(A), 0, F0(CC)); }
-OP(ps_muls1) { UNUSED; PAIR_OP(muls, F0(A), 0, F1(CC), F1(A), 0, F1(CC)); }
-OP(ps_madds0) { UNUSED; PAIR_OP(madds, F0(A), F0(B), F0(CC), F1(A), F1(B), F0(CC)); }
-OP(ps_madds1) { UNUSED; PAIR_OP(madds, F0(A), F0(B), F1(CC), F1(A), F1(B), F1(CC)); }
-OP(ps_div) { UNUSED; PAIR_OP(divs, F0(A), F0(B), 0, F1(A), F1(B), 0); }
-OP(ps_sub) { UNUSED; PAIR_OP(subs, F0(A), F0(B), 0, F1(A), F1(B), 0); }
-OP(ps_add) { UNUSED; PAIR_OP(adds, F0(A), F0(B), 0, F1(A), F1(B), 0); }
+OP(ps_muls0) { UNUSED; PAIR_OP(muls, FV(A), NONE, LANE(CC, 0)); }
+OP(ps_muls1) { UNUSED; PAIR_OP(muls, FV(A), NONE, LANE(CC, 1)); }
+OP(ps_madds0) { UNUSED; PAIR_OP(madds, FV(A), FV(B), LANE(CC, 0)); }
+OP(ps_madds1) { UNUSED; PAIR_OP(madds, FV(A), FV(B), LANE(CC, 1)); }
+OP(ps_div) { UNUSED; PAIR_OP(divs, FV(A), FV(B), NONE); }
+OP(ps_sub) { UNUSED; PAIR_OP(subs, FV(A), FV(B), NONE); }
+OP(ps_add) { UNUSED; PAIR_OP(adds, FV(A), FV(B), NONE); }
+OP(ps_mul) { UNUSED; PAIR_OP(muls, FV(A), NONE, FV(CC)); }
+OP(ps_msub) { UNUSED; PAIR_OP(msubs, FV(A), FV(B), FV(CC)); }
+OP(ps_madd) { UNUSED; PAIR_OP(madds, FV(A), FV(B), FV(CC)); }
+OP(ps_nmsub) { UNUSED; PAIR_OP(nmsubs, FV(A), FV(B), FV(CC)); }
+OP(ps_nmadd) { UNUSED; PAIR_OP(nmadds, FV(A), FV(B), FV(CC)); }
 OP(ps_sel) {
     UNUSED;
     double v0 = ppc_fsel(F0(A), F0(B), F0(CC)), v1 = ppc_fsel(F1(A), F1(B), F1(CC));
     F0(D) = v0; F1(D) = v1;
 }
 OP(ps_res) { UNUSED; PAIR(to_single(ppc_fres(F0(B))), to_single(ppc_fres(F1(B)))); }
-OP(ps_mul) { UNUSED; PAIR_OP(muls, F0(A), 0, F0(CC), F1(A), 0, F1(CC)); }
 OP(ps_rsqrte) { UNUSED; PAIR(to_single(ppc_frsqrte(F0(B))), to_single(ppc_frsqrte(F1(B)))); }
-OP(ps_msub) { UNUSED; PAIR_OP(msubs, F0(A), F0(B), F0(CC), F1(A), F1(B), F1(CC)); }
-OP(ps_madd) { UNUSED; PAIR_OP(madds, F0(A), F0(B), F0(CC), F1(A), F1(B), F1(CC)); }
-OP(ps_nmsub) { UNUSED; PAIR_OP(nmsubs, F0(A), F0(B), F0(CC), F1(A), F1(B), F1(CC)); }
-OP(ps_nmadd) { UNUSED; PAIR_OP(nmadds, F0(A), F0(B), F0(CC), F1(A), F1(B), F1(CC)); }
 #define PSQX_EA(upd) (((upd) ? c->r[A] : RA0) + c->r[B])
 OP(psq_lx) { UNUSED; psq_ld(c, D, PSQX_EA(0), (w >> 10) & 1, (w >> 7) & 7); }
 OP(psq_lux) { UNUSED; uint32_t ea = PSQX_EA(1); psq_ld(c, D, ea, (w >> 10) & 1, (w >> 7) & 7); c->r[A] = ea; }

@@ -60,7 +60,8 @@ struct SingleBitsPass : llvm::PassInfoMixin<SingleBitsPass> {
         if (auto* u = dyn_cast<UnaryOperator>(v)) return u->getOpcode() == Instruction::FNeg && single(u->getOperand(0), seen, depth + 1);
         if (auto* c = dyn_cast<CallInst>(v)) {
             if (c->getIntrinsicID() == Intrinsic::fabs) return single(c->getArgOperand(0), seen, depth + 1);
-            return c->getCalledFunction() && c->getCalledFunction()->getName() == "ppc_lfs_nan";
+            const StringRef callee = c->getCalledFunction() ? c->getCalledFunction()->getName() : "";
+            return callee == "ppc_lfs_nan" || callee == "psq_get_nan";
         }
         if (auto* e = dyn_cast<ExtractElementInst>(v)) return single(e->getVectorOperand(), seen, depth + 1);
         if (auto* e = dyn_cast<InsertElementInst>(v))
@@ -76,20 +77,43 @@ struct SingleBitsPass : llvm::PassInfoMixin<SingleBitsPass> {
     }
     static bool is_float(llvm::Value* v, llvm::SmallPtrSetImpl<llvm::Value*>& seen) {
         using namespace llvm;
-        if (auto* e = dyn_cast<FPExtInst>(v)) return e->getSrcTy()->isFloatTy();
+        if (auto* e = dyn_cast<FPExtInst>(v)) return e->getSrcTy()->getScalarType()->isFloatTy();
         if (auto* c = dyn_cast<ConstantFP>(v)) return !c->isNaN() && single(v, seen, 0);
+        if (isa<PoisonValue>(v)) return true;
         if (seen.size() > 32) return false;
         if (!seen.insert(v).second) return true;
         if (auto* s = dyn_cast<SelectInst>(v)) return is_float(s->getTrueValue(), seen) && is_float(s->getFalseValue(), seen);
         if (auto* u = dyn_cast<UnaryOperator>(v)) return u->getOpcode() == Instruction::FNeg && is_float(u->getOperand(0), seen);
         if (auto* c = dyn_cast<CallInst>(v); c && c->getIntrinsicID() == Intrinsic::fabs) return is_float(c->getArgOperand(0), seen);
+        if (auto* e = dyn_cast<ExtractElementInst>(v)) return is_float(e->getVectorOperand(), seen);
+        if (auto* e = dyn_cast<InsertElementInst>(v)) return is_float(e->getOperand(0), seen) && is_float(e->getOperand(1), seen);
+        if (auto* e = dyn_cast<ShuffleVectorInst>(v)) return is_float(e->getOperand(0), seen) && is_float(e->getOperand(1), seen);
         auto* p = dyn_cast<PHINode>(v);
         if (!p) return false;
         return all_of(p->incoming_values(), [&](Value* in) { return is_float(in, seen); });
     }
+    static bool is_flushed(llvm::Value* v, llvm::SmallPtrSetImpl<llvm::Value*>& seen) {
+        using namespace llvm;
+        if (seen.size() > 32) return false;
+        if (!seen.insert(v).second) return true;
+        auto all = [&](auto&& of) { return all_of(of, [&](Value* in) { return is_flushed(in, seen); }); };
+        if (isa<PoisonValue>(v)) return true;
+        if (auto* e = dyn_cast<FPExtInst>(v)) return is_flushed(e->getOperand(0), seen);
+        if (auto* p = dyn_cast<PHINode>(v)) return all(p->incoming_values());
+        if (auto* e = dyn_cast<ExtractElementInst>(v)) return is_flushed(e->getVectorOperand(), seen);
+        if (auto* e = dyn_cast<InsertElementInst>(v)) return is_flushed(e->getOperand(0), seen) && is_flushed(e->getOperand(1), seen);
+        if (auto* e = dyn_cast<ShuffleVectorInst>(v)) return is_flushed(e->getOperand(0), seen) && is_flushed(e->getOperand(1), seen);
+        if (auto* u = dyn_cast<UnaryOperator>(v)) return is_flushed(u->getOperand(0), seen);
+        if (auto* b = dyn_cast<BinaryOperator>(v)) return b->getType()->getScalarType()->isFloatTy();
+        if (auto* c = dyn_cast<CallInst>(v); c && c->getType()->getScalarType()->isFloatTy()) {
+            if (c->getIntrinsicID() == Intrinsic::fabs) return is_flushed(c->getArgOperand(0), seen);
+            return c->getIntrinsicID() == Intrinsic::fma || (c->getCalledFunction() && c->getCalledFunction()->getName().starts_with("rare"));
+        }
+        return false;
+    }
     static llvm::Value* as_float(llvm::Value* v, llvm::Instruction* use, llvm::DenseMap<llvm::Value*, llvm::Value*>& done) {
         using namespace llvm;
-        Type* ty = Type::getFloatTy(v->getContext());
+        Type* ty = v->getType()->getWithNewType(Type::getFloatTy(v->getContext()));
         if (auto* e = dyn_cast<FPExtInst>(v)) return e->getOperand(0);
         if (auto it = done.find(v); it != done.end()) return it->second;
         if (auto* p = dyn_cast<PHINode>(v)) {
@@ -103,6 +127,15 @@ struct SingleBitsPass : llvm::PassInfoMixin<SingleBitsPass> {
         auto* i = dyn_cast<Instruction>(v);
         IRBuilder<> b(use);
         if (i && !i->isTerminator()) b.SetInsertPoint(i->getParent(), std::next(i->getIterator()));
+        if (auto* e = dyn_cast<ExtractElementInst>(v)) return done[v] = b.CreateExtractElement(as_float(e->getVectorOperand(), e, done), e->getIndexOperand());
+        if (auto* e = dyn_cast<InsertElementInst>(v)) {
+            Value* to = as_float(e->getOperand(0), e, done);
+            return done[v] = b.CreateInsertElement(to, as_float(e->getOperand(1), e, done), e->getOperand(2));
+        }
+        if (auto* e = dyn_cast<ShuffleVectorInst>(v)) {
+            Value* lo = as_float(e->getOperand(0), e, done);
+            return done[v] = b.CreateShuffleVector(lo, as_float(e->getOperand(1), e, done), e->getShuffleMask());
+        }
         return done[v] = b.CreateFPTrunc(v, ty);
     }
     static bool narrow_phis(llvm::Function& f) {
@@ -110,7 +143,7 @@ struct SingleBitsPass : llvm::PassInfoMixin<SingleBitsPass> {
         SmallVector<FPTruncInst*, 32> cuts;
         for (BasicBlock& b : f)
             for (Instruction& i : b)
-                if (auto* t = dyn_cast<FPTruncInst>(&i); t && t->getType()->isFloatTy() && isa<PHINode>(t->getOperand(0))) cuts.push_back(t);
+                if (auto* t = dyn_cast<FPTruncInst>(&i); t && t->getType()->getScalarType()->isFloatTy() && isa<PHINode, ExtractElementInst, InsertElementInst, ShuffleVectorInst>(t->getOperand(0))) cuts.push_back(t);
         DenseMap<Value*, Value*> done;
         bool changed = false;
         for (FPTruncInst* t : cuts) {
@@ -128,10 +161,12 @@ struct SingleBitsPass : llvm::PassInfoMixin<SingleBitsPass> {
         bool changed = false;
         for (BasicBlock& b : f)
             for (Instruction& i : make_early_inc_range(b)) {
-                if (auto* q = dyn_cast<CallInst>(&i); q && q->getCalledFunction() && (q->getCalledFunction()->getName() == "ppc_is_single" || q->getCalledFunction()->getName() == "ppc_is_float")) {
+                if (auto* q = dyn_cast<CallInst>(&i); q && q->getCalledFunction() && q->getCalledFunction()->getName().starts_with("ppc_is_")) {
+                    const StringRef asks = q->getCalledFunction()->getName();
                     SmallPtrSet<Value*, 16> seen;
                     Value* v = q->getArgOperand(0);
-                    q->replaceAllUsesWith(ConstantInt::get(q->getType(), q->getCalledFunction()->getName() == "ppc_is_float" ? is_float(v, seen) : single(v, seen, 0)));
+                    const bool yes = asks.starts_with("ppc_is_flushed") ? is_flushed(v, seen) : asks.starts_with("ppc_is_float") ? is_float(v, seen) : single(v, seen, 0);
+                    q->replaceAllUsesWith(ConstantInt::get(q->getType(), yes));
                     q->eraseFromParent();
                     changed = true;
                     continue;

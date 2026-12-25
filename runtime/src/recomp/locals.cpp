@@ -194,7 +194,7 @@ private:
     const std::vector<Slot>& slots;
     const llvm::DataLayout& DL;
     std::vector<int> byteSlot;
-    Slots keepAtReturn, scratch;
+    Slots keepAtReturn, scratch, pairs;
     std::map<llvm::Instruction*, Effect> effects;  // accesses to the copy
     std::set<llvm::CallBase*> calls;               // sync points: calls that get the Cpu
     std::map<llvm::CallBase*, Slots> dirtyAt, liveAfter;
@@ -256,9 +256,11 @@ private:
             } else if (auto* l = llvm::dyn_cast<llvm::LoadInst>(user)) {
                 if (l->isVolatile() || l->isAtomic()) return fail(l);
                 access(l, w, (int64_t)DL.getTypeStoreSize(l->getType()), true, false);
+                if (l->getType()->isVectorTy()) pairs |= range(w, 16);
             } else if (auto* s = llvm::dyn_cast<llvm::StoreInst>(user)) {
                 if (s->getValueOperand() == p || s->isVolatile() || s->isAtomic()) return fail(s);
                 access(s, w, (int64_t)DL.getTypeStoreSize(s->getValueOperand()->getType()), false, true);
+                if (s->getValueOperand()->getType()->isVectorTy()) pairs |= range(w, 16);
             } else if (auto* mi = llvm::dyn_cast<llvm::MemIntrinsic>(user)) {
                 auto* len = llvm::dyn_cast<llvm::ConstantInt>(mi->getLength());
                 int64_t n = len ? (int64_t)len->getZExtValue() : -1;
@@ -424,6 +426,11 @@ private:
             const Slot& s = slots[i];
             llvm::Value* from = at(B, toCopy ? c : (llvm::Value*)A, s.off);
             llvm::Value* to = at(B, toCopy ? (llvm::Value*)A : c, s.off);
+            if (pairs.test(i) && (s.off - offsetof(Cpu, f)) % 16 == 0 && which.test(i + 1)) {
+                B.CreateAlignedStore(B.CreateAlignedLoad(llvm::FixedVectorType::get(s.ty, 2), from, llvm::Align(8)), to, llvm::Align(8));
+                i++;
+                continue;
+            }
             B.CreateStore(B.CreateLoad(s.ty, from), to);
         }
     }
