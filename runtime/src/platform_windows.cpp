@@ -661,13 +661,18 @@ int start_again(char** argv, const std::function<void(bool)>& wait) {
     if (!event) return 1;
     setenv(kShownEvent, std::to_string((uintptr_t)event).c_str(), 1);
     const HANDLE process = start(arguments, {event}, nullptr, nullptr);
-    if (!process) return 1;
+    if (!process) {
+        CloseHandle(event);
+        return 1;
+    }
     const HANDLE both[] = {event, process};
     DWORD what;
     while ((what = WaitForMultipleObjects(2, both, FALSE, 0)) == WAIT_TIMEOUT) wait(false);
     wait(true);
     DWORD code = 0;
     if (what != WAIT_OBJECT_0) GetExitCodeProcess(process, &code);
+    CloseHandle(process);
+    CloseHandle(event);
     return (int)code;
 }
 
@@ -699,8 +704,13 @@ void* share_memory(size_t size, std::string& name) {
     SECURITY_ATTRIBUTES inherit{sizeof inherit, nullptr, TRUE};
     const HANDLE map = CreateFileMappingW(INVALID_HANDLE_VALUE, &inherit, PAGE_READWRITE, (DWORD)((uint64_t)size >> 32), (DWORD)size, nullptr);
     if (!map) return nullptr;
+    void* view = MapViewOfFile(map, FILE_MAP_ALL_ACCESS, 0, 0, size);
+    if (!view) {
+        CloseHandle(map);
+        return nullptr;
+    }
     name = std::to_string((uintptr_t)map);
-    return MapViewOfFile(map, FILE_MAP_ALL_ACCESS, 0, 0, size);
+    return view;
 }
 
 void* shared_memory(const std::string& name) {
@@ -778,9 +788,15 @@ void log_to(const std::string& file) {
     const HANDLE h = CreateFileW(wide(file.c_str()).c_str(), FILE_APPEND_DATA | SYNCHRONIZE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (h == INVALID_HANDLE_VALUE) return;
     const int fd = _open_osfhandle((intptr_t)h, _O_BINARY | _O_APPEND);
+    if (fd < 0) {
+        CloseHandle(h);
+        return;
+    }
     if (_fileno(stderr) < 0) (void)freopen("NUL", "w", stderr);
-    _dup2(fd, _fileno(stderr));
-    if (_fileno(stderr) != 2) _dup2(fd, 2);
+    const int err = _fileno(stderr);
+    if (err >= 0 && err != fd) _dup2(fd, err);
+    if (fd != 2 && err != 2) _dup2(fd, 2);
+    if (fd != 2 && fd != err) _close(fd);
     SetStdHandle(STD_ERROR_HANDLE, (HANDLE)_get_osfhandle(2));
 }
 

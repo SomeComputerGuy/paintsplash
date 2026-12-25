@@ -586,7 +586,10 @@ int start_again(char** argv, const std::function<void(bool)>& wait) {
         _exit(1);
     }
     ::close(ends[1]);
-    if (child < 0) return 1;
+    if (child < 0) {
+        ::close(ends[0]);
+        return 1;
+    }
     for (pollfd p{ends[0], POLLIN, 0}; poll(&p, 1, 0) == 0;) wait(false);
     ::close(ends[0]);
     wait(true);
