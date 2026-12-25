@@ -1144,7 +1144,7 @@ final class OptionsMenu extends Dialog {
     private void saves() {
         if (a.canGoToWorldMap()) {
             group(R.string.opt_group_level);
-            submenu(a.getString(R.string.opt_world_map), a.getString(R.string.opt_world_map_hint, a.leaveMark()), "", a::goToWorldMap);
+            submenu(a.getString(R.string.opt_world_map), a.getString(R.string.opt_world_map_hint, GameFont.sign(a.leaveMark())), "", a::goToWorldMap);
         }
         group(R.string.opt_group_saving);
         pageRow(R.string.opt_page_states, 0, "", this::statesPage);
@@ -1759,7 +1759,7 @@ final class OptionsMenu extends Dialog {
     private void controls() {
         group(R.string.opt_group_controller);
         pageRow(R.string.opt_page_controller, R.string.opt_page_controller_hint, "", this::controllerPage);
-        toggle(rowText(a.getString(R.string.opt_easy_buttons), a.getString(R.string.opt_easy_buttons_hint, a.inputMapper().mark(9), a.inputMapper().mark(8))),
+        toggle(rowText(a.getString(R.string.opt_easy_buttons), a.getString(R.string.opt_easy_buttons_hint, GameFont.sign(a.inputMapper().mark(9)), GameFont.sign(a.inputMapper().mark(8)))),
                 a.easyButtons(), on -> {
                     a.prefs.edit().putBoolean("easy_buttons", on).apply();
                     Native.setOption("easy_buttons", on ? 1 : 0);

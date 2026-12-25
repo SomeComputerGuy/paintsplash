@@ -118,7 +118,7 @@ final class GameFont {
                     if (f != null) got.put(n, f);
                 }
             Font jp = got.remove(JP), pop = got.get(POP);
-            for (Font f : got.values()) f.japanese = japanese(f, jp, pop);
+            for (Font f : got.values()) f.japanese = japanese(f, jp == null ? pop : jp, pop);
             List<Runnable> run;
             synchronized (GameFont.class) {
                 fonts.clear();
@@ -185,6 +185,7 @@ final class GameFont {
         j.shift = f.end - Math.round(jp.end * j.zoom);
         j.glyphs.putAll(f.glyphs);
         for (Map.Entry<Character, Glyph> e : jp.glyphs.entrySet()) {
+            if (jp == pop && e.getKey() < 0xE000) continue;
             Glyph from = e.getValue(), g = new Glyph();
             g.jp = from;
             g.advance = Math.round(from.advance * j.zoom);
@@ -286,6 +287,11 @@ final class GameFont {
     }
 
     static synchronized boolean covers(String s) { return pick(font, s) != null; }
+
+    static String sign(String mark) {
+        String s = mark.equals("+") ? "\uE045" : mark.equals("−") ? "\uE046" : mark;
+        return covers(s) ? s : mark;
+    }
 
     static Font pick(Font f, String s) { return covers(f, s) ? f : f != null && covers(f.japanese, s) ? f.japanese : null; }
 
