@@ -60,7 +60,7 @@ For an ARM processor, set `WINDOWS_ARCH=aarch64` first and build on a Windows PC
 
 ## Mac
 
-On a Mac with Apple silicon, with Xcode's compiler, CMake, Ninja, `glslc` and clang 23 from Homebrew (`llvm`).
+On a Mac with Apple silicon, with Xcode's compiler, CMake, Ninja, `glslc` and clang 23 from Homebrew (`llvm`, or `llvm@23` once `llvm` is newer).
 
 ```sh
 export MACOSX_DEPLOYMENT_TARGET=13.3
