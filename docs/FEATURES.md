@@ -68,7 +68,7 @@
 
 - [x] In-app menu that pauses the game, styled with art built from your game files, with the title music and the game's menu sounds
 - [x] The menu works with touch, a controller, a TV remote, or mouse and keyboard
-- [x] Title music while the game is set up, with a Sound button to turn it off
+- [x] Music while the game is set up: arrangements of the main theme from your game files, one after the other, with a Sound button to turn it off
 
 ## Saves and settings
 
