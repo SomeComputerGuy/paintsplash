@@ -87,5 +87,19 @@ uint64_t frames_submitted();
 uint64_t frames_finished();
 int drc_shape();
 void drc_physical(uint32_t& w, uint32_t& h);
+bool aniso_enabled();
+void set_aniso(bool v);
+bool vsync();
+void set_vsync(bool v);
+void set_drc_window_tv(bool on);
+int bloom_strength();
+void set_bloom_strength(int pct);
+int shadows();
+void set_shadows(int v);
+bool edge_smoothing();
+void set_edge_smoothing(bool v);
+bool depth_of_field();
+void set_depth_of_field(bool v);
+void request_capture();
 
 }  // namespace gfx

@@ -57,22 +57,6 @@
 #include "recomp_table.h"
 #include "ui_icons.h"
 
-namespace gfx {
-bool aniso_enabled();
-void set_aniso(bool v);
-bool vsync();
-void set_drc_window_tv(bool on);
-void set_vsync(bool v);
-int bloom_strength();
-void set_bloom_strength(int pct);
-int shadows();
-void set_shadows(int v);
-bool edge_smoothing();
-void set_edge_smoothing(bool v);
-bool depth_of_field();
-void set_depth_of_field(bool v);
-void request_capture();
-}  // namespace gfx
 bool fs_save_busy(std::chrono::steady_clock::time_point now);
 int fs_save_failures();
 

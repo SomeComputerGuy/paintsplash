@@ -20,15 +20,6 @@
 #include "lossless.h"
 #include "menu_audio.h"
 
-namespace gfx {
-void set_aniso(bool v);
-void set_vsync(bool v);
-void set_bloom_strength(int pct);
-void set_shadows(int v);
-void set_edge_smoothing(bool v);
-void set_depth_of_field(bool v);
-}  // namespace gfx
-
 namespace desktop::options {
 namespace {
 
