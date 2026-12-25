@@ -163,26 +163,31 @@ Shift is the left one. On a Mac, use fn+F10 and Option+Return.
 <details>
 <summary><b>Frame rate and picture</b></summary>
 
-Have an AYN Thor or a Shield TV Pro (2019)? A new installation starts with the settings we recommend. You can get them back under Settings > Graphics > Profile:
+**Frame rates** (Settings > Graphics; you only see the ones your display can show)
 
-- **AYN Thor:** 1080p on top, Automatic below, Interpolated 60 (2x 30), the bottom on Extend with the level map, and cutouts on the top display
-- **Shield TV Pro:** 720p for the TV picture and the output, Automatic for the GamePad picture, Interpolated 60 (2x 30)
-- **Both:** shadows on All, depth of field and sharper textures on, bloom at 100%, edge smoothing and dynamic resolution off
+- **Native 30:** as on the Wii U
+- **Native 60:** the game itself draws 60 fps; needs a fast device
+- **Interpolated 60 or 120:** adds pictures in between
+- **Lossless 60, 90 or 120:** the same with Lossless Scaling, using your own `Lossless.dll` (tested with 3.2.2)
 
-On anything else, the frame rate is the setting to try first:
+**Too slow?**
 
-- **Native 30** is how the Wii U plays it.
-- **Native 60** really draws 60 fps. It is new and needs a fast device. If it isn't smooth, go back to Native 30.
-- **Interpolated 60 or 120** adds frames in between.
-- **Lossless 60, 90 or 120** does that with Lossless Scaling. Choose `Lossless.dll` from your own copy under Settings > Graphics > Lossless Scaling, and these rates appear in the list. We tested the one from version 3.2.2.
+- Go back to Native 30
+- Lower the rendering resolution
+- Set the shadows to Near only or Off
+- Turn on Dynamic resolution
+- On Android: lower the output resolution
 
-You only see rates your display can show.
+**Already set up for you** (Settings > Graphics > Profile brings it back)
 
-Too slow? Lower the rendering resolution, or set the shadows to Near only or Off. On Android, a lower output resolution helps too, but looks softer. Dynamic resolution lowers the rendering resolution for you, down to 540p, and only when it has to.
+- **AYN Thor:** 1080p, Interpolated 60, level map on the bottom display
+- **Shield TV Pro (2019):** 720p, Interpolated 60
 
-**Known problems:**
+**Known problems with Interpolated 60 and 120**
 
-- **Interpolated 60 and 120:** shadows, dust and water can get less smooth when your device can't keep up. With less than 4.5 GB of memory, dust, water, fog and see-through things always move at the game's own rate. When Mario turns around, you may see a thin strip beside him, or miss him for a single frame.
+- Shadows, dust and water get less smooth when your device can't keep up
+- With less than 4.5 GB of memory, dust, water, fog and see-through things move at 30 fps
+- When Mario turns around, you may see a thin strip beside him, or miss him for a single frame
 
 </details>
 
