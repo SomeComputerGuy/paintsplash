@@ -117,6 +117,7 @@
     <string name="opt_cut_top_hint">Durante un ritaglio, l\'immagine su cui disegni è sullo schermo superiore a piena risoluzione. Disattivato: resta sullo schermo inferiore.</string>
     <string name="opt_level_map">Mappa del livello</string>
     <string name="opt_level_map_hint">Mostra una mappa del livello sullo schermo inferiore mentre giochi. Disattivato: il logo del gioco.</string>
+    <string name="opt_level_map_hint_tv">Mostra una mappa del livello sul televisore mentre giochi. Disattivato: il logo del gioco.</string>
     <string name="opt_level_map_all">Mostra tutto sulla mappa</string>
     <string name="opt_level_map_all_hint">Mostra anche zone e oggetti che non hai ancora trovato. Disattivato: restano nascosti.</string>
     <string name="opt_map_fps">Immagini della mappa al secondo</string>
@@ -202,6 +203,7 @@
     <string name="opt_onscreen_size_hint">Dimensione dei tasti touch su questo schermo</string>
     <string name="opt_menu_place">Tasto menu</string>
     <string name="menu_button_bottom">Posizione del tasto sullo schermo inferiore che apre queste impostazioni.</string>
+    <string name="menu_button_tv">Posizione del tasto sul televisore che apre queste impostazioni.</string>
     <string-array name="menu_places">
         <item>In alto a sinistra</item>
         <item>In alto al centro</item>

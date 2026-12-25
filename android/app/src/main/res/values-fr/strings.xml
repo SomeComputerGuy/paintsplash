@@ -117,6 +117,7 @@
     <string name="opt_cut_top_hint">Pendant un découpage, l\'image sur laquelle vous dessinez est sur l\'écran du haut en pleine résolution. Désactivé : elle reste sur l\'écran du bas.</string>
     <string name="opt_level_map">Carte du niveau</string>
     <string name="opt_level_map_hint">Affiche une carte du niveau sur l\'écran du bas pendant que vous jouez. Désactivé : le logo du jeu.</string>
+    <string name="opt_level_map_hint_tv">Affiche une carte du niveau sur le téléviseur pendant que vous jouez. Désactivé : le logo du jeu.</string>
     <string name="opt_level_map_all">Tout afficher sur la carte</string>
     <string name="opt_level_map_all_hint">Affiche aussi les zones et les objets pas encore trouvés. Désactivé : ils restent cachés.</string>
     <string name="opt_map_fps">Images de la carte par seconde</string>
@@ -202,6 +203,7 @@
     <string name="opt_onscreen_size_hint">Taille des boutons tactiles sur cet écran</string>
     <string name="opt_menu_place">Bouton de menu</string>
     <string name="menu_button_bottom">Place du bouton sur l\'écran du bas qui ouvre ces réglages.</string>
+    <string name="menu_button_tv">Place du bouton sur le téléviseur qui ouvre ces réglages.</string>
     <string-array name="menu_places">
         <item>En haut à gauche</item>
         <item>En haut au centre</item>

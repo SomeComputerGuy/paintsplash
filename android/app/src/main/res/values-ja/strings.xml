@@ -117,6 +117,7 @@
     <string name="opt_cut_top_hint">切り取り中は、線をなぞる画面を上画面にフル解像度で表示します。オフにすると下画面のままです。</string>
     <string name="opt_level_map">コースマップ</string>
     <string name="opt_level_map_hint">プレイ中のコースのマップを下画面に表示します。オフにするとゲームのロゴを表示します。</string>
+    <string name="opt_level_map_hint_tv">プレイ中のコースのマップをテレビに表示します。オフにするとゲームのロゴを表示します。</string>
     <string name="opt_level_map_all">マップにすべて表示</string>
     <string name="opt_level_map_all_hint">まだ見つけていない場所やアイテムも表示します。オフにすると表示しません。</string>
     <string name="opt_map_fps">マップの1秒あたりの描画回数</string>
@@ -202,6 +203,7 @@
     <string name="opt_onscreen_size_hint">この画面に表示するタッチボタンの大きさです。</string>
     <string name="opt_menu_place">メニューボタン</string>
     <string name="menu_button_bottom">この設定を開くボタンの、下画面での位置です。</string>
+    <string name="menu_button_tv">この設定を開くボタンの、テレビでの位置です。</string>
     <string-array name="menu_places">
         <item>左上</item>
         <item>上中央</item>

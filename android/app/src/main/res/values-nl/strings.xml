@@ -113,6 +113,7 @@
     <string name="opt_cut_top_hint">Tijdens het uitknippen staat het beeld waarop je tekent in volle resolutie op het bovenste scherm. Uit: het blijft op het onderste scherm.</string>
     <string name="opt_level_map">Levelkaart</string>
     <string name="opt_level_map_hint">Toont tijdens het spelen een kaart van het level op het onderste scherm. Uit: het logo van het spel.</string>
+    <string name="opt_level_map_hint_tv">Toont tijdens het spelen een kaart van het level op de tv. Uit: het logo van het spel.</string>
     <string name="opt_level_map_all">Alles op de kaart tonen</string>
     <string name="opt_level_map_all_hint">Toont ook plekken en voorwerpen die je nog niet hebt gevonden. Uit: ze blijven verborgen.</string>
     <string name="opt_map_fps">Kaartbeelden per seconde</string>
@@ -198,6 +199,7 @@
     <string name="opt_onscreen_size_hint">Grootte van de aanraakknoppen op dit scherm</string>
     <string name="opt_menu_place">Menuknop</string>
     <string name="menu_button_bottom">Plaats van de knop op het onderste scherm die deze instellingen opent.</string>
+    <string name="menu_button_tv">Plaats van de knop op de tv die deze instellingen opent.</string>
     <string-array name="menu_places">
         <item>Linksboven</item>
         <item>Midden boven</item>

@@ -1414,7 +1414,7 @@ final class OptionsMenu extends Dialog {
         if (a.padWindowWanted()) {
             String[] shapes = a.drcExtendApplies() ? new String[] {a.getString(R.string.drc_shape_fit), a.getString(R.string.drc_shape_stretch), a.getString(R.string.drc_shape_extend)}
                     : new String[] {a.getString(R.string.drc_shape_fit), a.getString(R.string.drc_shape_stretch)};
-            choice(R.string.opt_drc_shape, R.string.opt_drc_shape_hint, shapes, a.drcShapeSetting(), i -> {
+            choice(a.padOnTv() ? R.string.res_group_pad : R.string.opt_drc_shape, R.string.opt_drc_shape_hint, shapes, a.drcShapeSetting(), i -> {
                 a.setDrcShape(i);
                 fill();
             });
@@ -1422,7 +1422,7 @@ final class OptionsMenu extends Dialog {
         if (a.levelMapApplies()) {
             boolean map = LevelHud.on(a.prefs);
             indentNext = true;
-            toggle(R.string.opt_level_map, R.string.opt_level_map_hint, map, on -> {
+            toggle(R.string.opt_level_map, a.padOnTv() ? R.string.opt_level_map_hint_tv : R.string.opt_level_map_hint, map, on -> {
                 a.setLevelMap(LevelHud.MAP, on);
                 fill();
             });
@@ -1805,7 +1805,8 @@ final class OptionsMenu extends Dialog {
         if (!touchLive()) dimLast();
         pageRow(R.string.opt_page_touch, R.string.opt_page_touch_hint, "", this::touchPage);
         if (a.padWindowWanted() && a.drcShapeSetting() != DrcShape.EXTEND)
-            choice(R.string.opt_menu_place, R.string.menu_button_bottom, a.getResources().getStringArray(R.array.menu_places), a.menuPlace(), a::setMenuPlace);
+            choice(R.string.opt_menu_place, a.padOnTv() ? R.string.menu_button_tv : R.string.menu_button_bottom, a.getResources().getStringArray(R.array.menu_places),
+                    a.menuPlace(), a::setMenuPlace);
     }
 
     private boolean touchLive() { return OnscreenControls.mode(a.prefs, a.tv) != OnscreenControls.NEVER; }

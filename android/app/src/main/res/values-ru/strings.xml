@@ -117,6 +117,7 @@
     <string name="opt_cut_top_hint">Во время вырезания картинка, на которой вы рисуете, показана на верхнем экране в полном разрешении. Выкл.: она остаётся на нижнем экране.</string>
     <string name="opt_level_map">Карта уровня</string>
     <string name="opt_level_map_hint">Показывает карту уровня на нижнем экране во время игры. Выкл.: логотип игры.</string>
+    <string name="opt_level_map_hint_tv">Показывает карту уровня на телевизоре во время игры. Выкл.: логотип игры.</string>
     <string name="opt_level_map_all">Показывать на карте всё</string>
     <string name="opt_level_map_all_hint">Показывает также места и предметы, которые вы ещё не нашли. Выкл.: они остаются скрытыми.</string>
     <string name="opt_map_fps">Кадры карты в секунду</string>
@@ -202,6 +203,7 @@
     <string name="opt_onscreen_size_hint">Размер сенсорных кнопок на этом экране</string>
     <string name="opt_menu_place">Кнопка меню</string>
     <string name="menu_button_bottom">Место кнопки на нижнем экране, которая открывает эти настройки.</string>
+    <string name="menu_button_tv">Место кнопки на телевизоре, которая открывает эти настройки.</string>
     <string-array name="menu_places">
         <item>Вверху слева</item>
         <item>Вверху по центру</item>

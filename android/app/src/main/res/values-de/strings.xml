@@ -117,6 +117,7 @@
     <string name="opt_cut_top_hint">Beim Ausschneiden ist das Bild, auf dem du zeichnest, in voller Auflösung auf dem oberen Bildschirm. Aus: Es bleibt auf dem unteren Bildschirm.</string>
     <string name="opt_level_map">Levelkarte</string>
     <string name="opt_level_map_hint">Zeigt beim Spielen eine Karte des Levels auf dem unteren Bildschirm. Aus: das Logo des Spiels.</string>
+    <string name="opt_level_map_hint_tv">Zeigt beim Spielen eine Karte des Levels auf dem Fernseher. Aus: das Logo des Spiels.</string>
     <string name="opt_level_map_all">Alles auf der Karte zeigen</string>
     <string name="opt_level_map_all_hint">Zeigt auch Orte und Gegenstände, die du noch nicht gefunden hast. Aus: Sie bleiben verborgen.</string>
     <string name="opt_map_fps">Kartenbilder pro Sekunde</string>
@@ -202,6 +203,7 @@
     <string name="opt_onscreen_size_hint">Größe der Touch-Tasten auf diesem Bildschirm</string>
     <string name="opt_menu_place">Menütaste</string>
     <string name="menu_button_bottom">Platz der Taste auf dem unteren Bildschirm, die diese Einstellungen öffnet.</string>
+    <string name="menu_button_tv">Platz der Taste auf dem Fernseher, die diese Einstellungen öffnet.</string>
     <string-array name="menu_places">
         <item>Oben links</item>
         <item>Oben Mitte</item>

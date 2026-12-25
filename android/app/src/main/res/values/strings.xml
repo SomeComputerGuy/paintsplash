@@ -120,6 +120,7 @@
     <string name="opt_cut_top_hint">While cutting out, the game picture you draw on is on the top display at full resolution. Off: it stays on the bottom display.</string>
     <string name="opt_level_map">Level map</string>
     <string name="opt_level_map_hint">Shows a map of the level on the bottom screen while you play. Off: the game logo.</string>
+    <string name="opt_level_map_hint_tv">Shows a map of the level on the TV while you play. Off: the game logo.</string>
     <string name="opt_level_map_all">Show everything on the map</string>
     <string name="opt_level_map_all_hint">Also shows areas and items you have not found yet. Off: they stay hidden.</string>
     <string name="opt_map_fps">Map pictures a second</string>
@@ -205,6 +206,7 @@
     <string name="opt_onscreen_size_hint">Size of the touch buttons on this screen</string>
     <string name="opt_menu_place">Menu button</string>
     <string name="menu_button_bottom">The place of the button on the bottom screen that opens these settings.</string>
+    <string name="menu_button_tv">The place of the button on the TV that opens these settings.</string>
     <string-array name="menu_places">
         <item>Top left</item>
         <item>Top center</item>
