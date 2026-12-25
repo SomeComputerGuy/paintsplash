@@ -1,8 +1,10 @@
 #include <algorithm>
 #include <atomic>
 #include <cstring>
+#include <deque>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -20,7 +22,7 @@ constexpr uint64_t kEvery = 10, kSamples = 30;
 struct Pass {
     uint32_t begin, end;  // query indices
     std::string label;
-    uint32_t draws;
+    uint32_t draws, firstPs, lastPs;
     bool op;      // a transfer or compute command outside the render passes (prof_op)
 };
 struct CmdProf {
@@ -45,7 +47,6 @@ bool g_sampled = false;
 uint64_t g_since = 0;
 std::shared_ptr<CmdProf> g_cur;
 int g_open = -1;  // index in g_cur->passes of the open pass
-uint64_t g_draws_at_begin = 0;
 std::map<std::string, Stat> g_stats;
 std::map<std::string, uint32_t> g_seen;
 double g_busy_ns = 0, g_pass_ns = 0, g_op_ns = 0;
@@ -53,6 +54,28 @@ uint64_t g_pass_count = 0, g_op_count = 0;
 uint64_t g_last_end = 0;  // end of the previous command buffer (ticks)
 double g_gap_ns = 0;
 uint64_t g_frames = 0;
+using Span = std::pair<uint64_t, uint64_t>;
+std::deque<Span> g_busy_at, g_gap_at;
+
+constexpr uint32_t kShownSlots = 12;
+struct Shown {
+    Span at;
+    std::string label;
+};
+VkQueryPool g_shown_pool = VK_NULL_HANDLE;
+std::string g_shown_label[kShownSlots];
+std::mutex g_shown_mutex;
+std::vector<Shown> g_shown;
+
+void keep_span(std::deque<Span>& in, uint64_t from, uint64_t to) {
+    in.push_back({from, to});
+    if (in.size() > 256) in.pop_front();
+}
+double shared_ns(const std::deque<Span>& with, const Span& s) {
+    uint64_t sum = 0;
+    for (const Span& w : with) sum += std::max(std::min(w.second, s.second), std::max(w.first, s.first)) - std::max(w.first, s.first);
+    return sum * g_period;
+}
 
 bool on() {
     if (!g_checked) {
@@ -108,7 +131,7 @@ uint32_t query(VkPipelineStageFlagBits stage) {
 
 void begin_timed(std::string label, bool op) {
     if (g_cur->used + 4 > kQueries) return;
-    g_cur->passes.push_back({query(VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT), UINT32_MAX, std::move(label), 0, op});
+    g_cur->passes.push_back({query(VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT), UINT32_MAX, std::move(label), 0, 0, 0, op});
     g_open = (int)g_cur->passes.size() - 1;
 }
 
@@ -126,13 +149,19 @@ void collect(const std::shared_ptr<CmdProf>& p) {
         uint64_t first = at(p->cmdBegin), last = at(p->used - 1);
         if (last > first) {
             const double busy = (last - std::min(last, std::max(first, g_last_end))) * g_period;
-            if (p->passesTimed) g_busy_ns += busy;
+            if (p->passesTimed) {
+                g_busy_ns += busy;
+                keep_span(g_busy_at, std::min(last, std::max(first, g_last_end)), last);
+            }
             frame_log::g_gpu += (int64_t)busy;
             // dynamic resolution: only time no earlier command buffer covered (the next one's start
             // timestamp can come while the GPU still works on the previous one: the sum went past 100%)
             dynres_gpu_interval(first * g_period, last * g_period);
         }
-        if (p->passesTimed && g_last_end && first > g_last_end) g_gap_ns += (first - g_last_end) * g_period;
+        if (p->passesTimed && g_last_end && first > g_last_end) {
+            g_gap_ns += (first - g_last_end) * g_period;
+            keep_span(g_gap_at, g_last_end, first);
+        }
         g_last_end = last;
         for (const Pass& ps : p->passes) {
             if (ps.end == UINT32_MAX || ps.begin == UINT32_MAX || at(ps.end) < at(ps.begin)) continue;
@@ -194,22 +223,24 @@ void prof_pass_begin(uint32_t w, uint32_t h, const VkFormat* colors, uint32_t nC
     char at[16];
     snprintf(at, sizeof at, " @%08X", addr);
     begin_timed(label + at, false);
-    g_draws_at_begin = R.drawCount;
 }
 
 // a draw with this pixel shader (guest address) was recorded
-static uint32_t g_last_ps = 0;
-void prof_draw(uint32_t ps) { g_last_ps = ps; }
+void prof_draw(uint32_t ps) {
+    if (!passes_timed() || g_open < 0) return;
+    Pass& p = g_cur->passes[g_open];
+    if (!p.draws++) p.firstPs = ps;
+    p.lastPs = ps;
+}
 
 // the open game render pass ended
 void prof_pass_end() {
     if (!passes_timed() || g_open < 0) return;
     Pass& p = g_cur->passes[g_open];
     p.end = query(VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
-    p.draws = (uint32_t)(R.drawCount - g_draws_at_begin);
     if (p.draws && p.draws <= 2) {  // full-screen effects: one kind per pixel shader
-        char b[16];
-        snprintf(b, sizeof b, " ps %08X", g_last_ps);
+        char b[24];
+        snprintf(b, sizeof b, p.firstPs == p.lastPs ? " ps %08X" : " ps %08X %08X", p.firstPs, p.lastPs);
         p.label += b;
     }
     number(p.label);
@@ -223,7 +254,7 @@ ProfName::~ProfName() { g_name = before, g_name_addr = beforeAddr; }
 
 // a transfer or compute command outside the render passes (vk_record.cpp wrappers): timed on its own
 void prof_op_begin(VkCommandBuffer cmd, const char* kind, uint32_t w, uint32_t h) {
-    if (!passes_timed() || cmd != R.cmd || g_open >= 0) return;
+    if (cmd != R.cmd || !passes_timed() || g_open >= 0) return;
     std::string label = std::string("[") + kind + "]";
     if (w) label += " " + std::to_string(w) + "x" + std::to_string(h);
     if (g_name) label += std::string(" ") + g_name;
@@ -232,9 +263,53 @@ void prof_op_begin(VkCommandBuffer cmd, const char* kind, uint32_t w, uint32_t h
     begin_timed(std::move(label), true);
 }
 void prof_op_end(VkCommandBuffer cmd) {
-    if (!passes_timed() || cmd != R.cmd || g_open < 0 || !g_cur->passes[g_open].op) return;
+    if (cmd != R.cmd || !passes_timed() || g_open < 0 || !g_cur->passes[g_open].op) return;
     g_cur->passes[g_open].end = query(VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
     g_open = -1;
+}
+
+bool prof_timed() { return g_on || g_sampled; }
+
+void prof_shown_begin(VkCommandBuffer cmd, uint32_t slot, bool timed, const char* kind, uint32_t w, uint32_t h) {
+    std::string& label = g_shown_label[slot];
+    if (!label.empty()) {
+        uint64_t t[2];
+        if (vkGetQueryPoolResults(R.device, g_shown_pool, 2 * slot, 2, sizeof t, t, 8, VK_QUERY_RESULT_64_BIT) == VK_SUCCESS) {
+            std::lock_guard<std::mutex> lk(g_shown_mutex);
+            g_shown.push_back({{t[0] & g_mask, t[1] & g_mask}, std::move(label)});
+        }
+        label.clear();
+    }
+    if (!timed) return;
+    if (!g_shown_pool) {
+        VkQueryPoolCreateInfo qi{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
+        qi.queryType = VK_QUERY_TYPE_TIMESTAMP;
+        qi.queryCount = 2 * kShownSlots;
+        VK_CHECK(vkCreateQueryPool(R.device, &qi, nullptr, &g_shown_pool));
+    }
+    label = std::string("[") + kind + "] " + std::to_string(w) + "x" + std::to_string(h) + " to the display";
+    vkCmdResetQueryPool(cmd, g_shown_pool, 2 * slot, 2);
+    vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, g_shown_pool, 2 * slot);
+}
+void prof_shown_end(VkCommandBuffer cmd, uint32_t slot) {
+    if (!g_shown_label[slot].empty()) vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, g_shown_pool, 2 * slot + 1);
+}
+
+static void add_shown() {
+    std::lock_guard<std::mutex> lk(g_shown_mutex);
+    std::erase_if(g_shown, [](const Shown& s) {
+        if (s.at.second >= g_last_end) return false;
+        if (s.at.second <= s.at.first) return true;
+        const double ns = (s.at.second - s.at.first) * g_period;
+        Stat& stat = g_stats[s.label];
+        stat.ns += ns;
+        stat.count++;
+        g_op_ns += ns;
+        g_op_count++;
+        g_busy_ns += ns - shared_ns(g_busy_at, s.at);
+        g_gap_ns -= shared_ns(g_gap_at, s.at);
+        return true;
+    });
 }
 
 // the GPU can time command buffers (dynamic resolution needs it)
@@ -266,6 +341,7 @@ static void forget() {
 
 void prof_frame() {
     g_seen.clear();
+    add_shown();
     if (g_on) {
         if (++g_frames < 150) return;
         report();

@@ -5827,6 +5827,7 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
         }
         vkCmdDrawIndexed(cmd, indices.n, instances, (uint32_t)(u.offset / indices.elem), (int32_t)baseVertex, 0);
     }
+    prof_draw(regs[mmSQ_PGM_START_PS] << 8);
     if (rp::enabled()) moving::note(regs, P, prim, count, indexType, indexAddr, baseVertex, instances, indices.type, vp, g_last_vars[0].data);
     if (rp::enabled()) between::note(regs, P, prim, count, indexType, indexAddr, baseVertex, instances, vp);
     if (title_texts::watching()) note_title_text(regs, ps, ptex);
@@ -5917,7 +5918,6 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
          regs[mmCB_COLOR0_INFO], regs[mmDB_DEPTH_BASE], regs[REGADDR::DB_DEPTH_CONTROL], regs[REGADDR::CB_COLOR_CONTROL],
          regs[REGADDR::CB_TARGET_MASK]);
     if (!count || !instances) return;
-    prof_draw(regs[mmSQ_PGM_START_PS] << 8);
     ((uint32_t*)regs)[REGADDR::VGT_PRIMITIVE_TYPE] = prim;
     if (regs[REGADDR::VGT_GS_MODE] & 3) { g_skip[SK_GS]++; return; }  // geometry shaders: not supported yet
     if (gx2::special_state(8) || gx2::special_state(5)) return;

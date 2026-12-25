@@ -2016,6 +2016,7 @@ bool present_frame(DrcPage* page = nullptr) {
     bi.renderArea = {{0, 0}, g_sc.extent};
     bi.clearValueCount = 1;
     bi.pClearValues = &clear;
+    const ProfName name("to the display");
     vkCmdBeginRenderPass(cmd, &bi, VK_SUBPASS_CONTENTS_INLINE);
     VkViewport vp{0, 0, (float)g_sc.extent.width, (float)g_sc.extent.height, 0, 1};
     VkRect2D sc{{0, 0}, g_sc.extent};
@@ -2164,6 +2165,7 @@ void present_drc_window() {
     bi.renderArea = {{0, 0}, out};
     bi.clearValueCount = 1;
     bi.pClearValues = &clear;
+    const ProfName name("to the second display");
     vkCmdBeginRenderPass(cmd, &bi, VK_SUBPASS_CONTENTS_INLINE);
     VkViewport vp{0, 0, (float)out.width, (float)out.height, 0, 1};
     VkRect2D scissor{{0, 0}, out};
@@ -2240,6 +2242,7 @@ struct FgJob {
     bool paced = false;
     int real = 0;
     uint64_t frame = 0;
+    bool timed = false;
 };
 std::atomic<uint64_t> g_frames_completed{0}, g_frames_submitted{0};
 std::atomic<int64_t> g_frame_done_ns[16], g_frame_sent_ns[16];
@@ -2346,7 +2349,7 @@ void copy_to_window(VkCommandBuffer cmd, VkImage from, VkImage window) {
     vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, writers, 0, 0, nullptr, 0, nullptr, 1, &to);
 }
 
-FgShow fg_present(const Image* img, bool paced = false, int64_t desired = 0) {
+FgShow fg_present(const Image* img, bool timed, bool paced = false, int64_t desired = 0) {
     std::lock_guard<std::mutex> wl(g_window_mutex);
     if (!ensure_swapchain(g_sc)) return FgShow::FAILED;
     request_display_rate(g_sc.window, false);
@@ -2354,7 +2357,8 @@ FgShow fg_present(const Image* img, bool paced = false, int64_t desired = 0) {
     if (!view) return FgShow::FAILED;
     const uint32_t ring = paced ? 12 : 3;
     g_fg_next %= ring;
-    PresentSlot& ps = g_fg_slots[g_fg_next];
+    const uint32_t slot = g_fg_next;
+    PresentSlot& ps = g_fg_slots[slot];
     if (paced && vkGetFenceStatus(R.device, ps.fence) == VK_NOT_READY) return FgShow::BUSY;
     wait_fence(ps.fence);
     if (!takes_picture(g_sc, kCoveredAfter)) return FgShow::BUSY;
@@ -2395,6 +2399,7 @@ FgShow fg_present(const Image* img, bool paced = false, int64_t desired = 0) {
     bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     VK_CHECK(vkBeginCommandBuffer(cmd, &bi));
     const bool copied = g_sc.copied && rp::enabled() && img->format == g_sc.format && img->width == g_sc.extent.width && img->height == g_sc.extent.height;
+    prof_shown_begin(cmd, slot, timed, copied ? "copy" : "picture", g_sc.extent.width, g_sc.extent.height);
     if (copied) {
         copy_to_window(cmd, img->image, g_sc.images[idx]);
     } else {
@@ -2429,6 +2434,7 @@ FgShow fg_present(const Image* img, bool paced = false, int64_t desired = 0) {
     }
     vkCmdEndRenderPass(cmd);
     }
+    prof_shown_end(cmd, slot);
     VK_CHECK(vkEndCommandBuffer(cmd));
     VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO};
     VkPipelineStageFlags stage = copied ? VK_PIPELINE_STAGE_TRANSFER_BIT : VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
@@ -2534,7 +2540,7 @@ bool fg_present_paced(FgPaced& s, const FgJob& job) {
             std::this_thread::sleep_until(Clock::time_point(std::chrono::nanoseconds(at[k] - v.lead - v.period / 2)));
         const int64_t giveUp = at[k] + (k == job.real ? 3 : 0) * v.period;
         for (;;) {
-            const FgShow r = fg_present(job.images[k], true, at[k] - v.period / 2);
+            const FgShow r = fg_present(job.images[k], job.timed, true, at[k] - v.period / 2);
             if (r == FgShow::SHOWN) {
                 g_fg_generated_near[g_fg_present_id % 64] = made;
                 fg_count_present(k != job.real);
@@ -2586,7 +2592,7 @@ void fg_present_thread() {
             for (size_t k = 0; k < n; k++) {
                 if (k) std::this_thread::sleep_until(job.arrival + std::chrono::duration<double>(interval * k / n));
                 if (k && job.images[k] == job.images[k - 1]) continue;
-                if (fg_present(job.images[k]) == FgShow::SHOWN) fg_count_present(job.images[k] != real);
+                if (fg_present(job.images[k], job.timed) == FgShow::SHOWN) fg_count_present(job.images[k] != real);
             }
         }
         if (job.paced) fg_learn_refresh(rest);
@@ -2806,7 +2812,10 @@ bool present_frame_fg() {
     bi.renderArea = {{0, 0}, {w, h}};
     bi.clearValueCount = 1;
     bi.pClearValues = &clear;
-    vkCmdBeginRenderPass(cmd, &bi, VK_SUBPASS_CONTENTS_INLINE);
+    {
+        const ProfName name("real picture");
+        vkCmdBeginRenderPass(cmd, &bi, VK_SUBPASS_CONTENTS_INLINE);
+    }
     VkViewport vp{0, 0, (float)w, (float)h, 0, 1};
     VkRect2D sc{{0, 0}, {w, h}};
     vkCmdSetViewport(cmd, 0, 1, &vp);
@@ -2821,6 +2830,7 @@ bool present_frame_fg() {
     vkCmdEndRenderPass(cmd);
     FgJob job;
     job.paced = gen_paced();
+    job.timed = prof_timed();
     refresh_clock::want(job.paced);
     if (job.paced || !rp::enabled()) fg_wait_images();
     if (rp::enabled()) {
@@ -2849,6 +2859,7 @@ bool present_frame_fg() {
             job.images[job.real] = real;
         }
     } else {
+        const ProfName name("Lossless");
         job.images = fg::record(cmd, generate);
         job.real = (int)job.images.size() - 1;
         if (job.paced && job.images.size() == 1) {

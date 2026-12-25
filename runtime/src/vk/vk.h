@@ -248,6 +248,9 @@ void prof_pass_end();
 void prof_draw(uint32_t ps);
 void prof_op_begin(VkCommandBuffer cmd, const char* kind, uint32_t w = 0, uint32_t h = 0);
 void prof_op_end(VkCommandBuffer cmd);
+bool prof_timed();
+void prof_shown_begin(VkCommandBuffer cmd, uint32_t slot, bool timed, const char* kind, uint32_t w, uint32_t h);
+void prof_shown_end(VkCommandBuffer cmd, uint32_t slot);
 struct ProfName {
     explicit ProfName(const char* name, uint32_t addr = 0);
     ~ProfName();
