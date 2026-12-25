@@ -59,6 +59,7 @@
 - Keyboard and mouse
 - TV remote in the menus
 - Easy buttons
+- Fast-forward cutscenes
 - Change any button
 - Layout editor for the touch controls
 - Face down to pause
