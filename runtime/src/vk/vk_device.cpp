@@ -1460,7 +1460,9 @@ struct Swapchain {
     bool stale = false;  // out of date: recreate before the next present
     bool surfaceLost = false;
     bool fifo = false, covered = false;
-    uint64_t shownId = 0;
+    uint64_t shownId = 0, seenId = 0;
+    int64_t seenAt = 0, wished[16] = {}, behind = INT64_MAX;
+    uint32_t atOnce = 1;
     // the GamePad's window: an image acquired with a fence, drawn into only once the fence says it is free
     VkFence acquireFence = VK_NULL_HANDLE;
     bool acquirePending = false;
@@ -1627,7 +1629,7 @@ static bool no_60hz_request() {
 }
 static bool gen_on() { return fg::loaded() || rp::enabled(); }
 static int gen_multiplier() { return rp::enabled() ? rp::multiplier() : fg::config().multiplier; }
-static bool gen_paced() { return gen_on() && (gen_multiplier() > 2 || native_window::kAsksTimes || native_window::mailbox_never_tears()); }
+static bool gen_paced() { return gen_on() && (gen_multiplier() > 2 || native_window::kAsksTimes || native_window::mailbox_never_tears() || g_present_wait || g_display_timing); }
 static float g_rate_requested = -1.0f;
 static void request_display_rate(ANativeWindow* window, bool force) {
     if (!window) return;
@@ -1739,7 +1741,7 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
 
     VkSwapchainCreateInfoKHR ci{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR};
     ci.surface = sc.surface;
-    ci.minImageCount = std::max(caps.minImageCount, !main || !gen_paced() || mode != VK_PRESENT_MODE_FIFO_KHR ? 3u : gen_multiplier() > 2 ? 10u : 8u);
+    ci.minImageCount = std::max(caps.minImageCount, !main || !gen_paced() || mode != VK_PRESENT_MODE_FIFO_KHR ? 3u : gen_multiplier() > 2 ? 10u : rp::enabled() ? 8u : 6u);
     if (main && rp::enabled()) ci.minImageCount = std::max(ci.minImageCount, caps.minImageCount + (uint32_t)rp::multiplier());
     if (caps.maxImageCount) ci.minImageCount = std::min(ci.minImageCount, caps.maxImageCount);
     ci.imageFormat = fmt.format;
@@ -1828,7 +1830,10 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
     }
     sc.stale = sc.covered = false;
     sc.fifo = mode == VK_PRESENT_MODE_FIFO_KHR;
-    sc.shownId = 0;
+    sc.shownId = sc.seenId = 0;
+    sc.behind = INT64_MAX;
+    sc.seenAt = std::chrono::steady_clock::now().time_since_epoch() / std::chrono::nanoseconds(1);
+    sc.atOnce = n > caps.minImageCount ? n - caps.minImageCount + 1 : 1;
     LOG("[vk] %sswapchain %ux%u, %u images, format %d, %s, display transform %d%s, generation %llu", main ? "" : "GamePad display ", ext.width, ext.height, n, (int)fmt.format,
         mode == VK_PRESENT_MODE_MAILBOX_KHR ? "mailbox" : mode == VK_PRESENT_MODE_IMMEDIATE_KHR ? "immediate" : "fifo", (int)caps.currentTransform, turn ? " (drawn turned)" : "", (unsigned long long)sc.generation);
     return true;
@@ -2021,6 +2026,7 @@ struct WindowPicture {
     uint32_t image = 0;
     uint64_t life = 0, submitId = 0;
     VkSemaphore free = VK_NULL_HANDLE;
+    const Image* own = nullptr;
 };
 bool take_window_picture(WindowPicture& to, uint64_t waitNs) {
     VkSemaphore acquire;
@@ -2324,6 +2330,7 @@ Composite g_comp;
 
 using Clock = std::chrono::steady_clock;
 int64_t g_game_step = 33'366'667;
+constexpr int64_t kFgBlit = 1'000'000;
 struct FgShot {
     WindowPicture picture;
     Clock::time_point at;
@@ -2336,6 +2343,7 @@ struct FgJob {
     Clock::time_point arrival;
     bool paced = false;
     int real = 0;
+    uint64_t frame = 0;
     bool timed = false, planned = false;
     int64_t at[FgPacer::kMaxSlots] = {};
     refresh_clock::Clock clock;
@@ -2403,6 +2411,8 @@ struct FgShown {
 struct FgSent {
     bool real = true, near = false;
     int64_t arrival = 0;
+    const std::atomic<int64_t>* finished = nullptr;
+    int64_t blit = 0, called = 0;
 };
 uint32_t g_fg_present_id = 0;
 FgSent g_fg_sent[64];
@@ -2424,6 +2434,8 @@ void fg_read_shown() {
         if (!t[i].actualPresentTime) continue;
         const int64_t at = (int64_t)t[i].actualPresentTime + slept;
         const FgSent& sent = g_fg_sent[t[i].presentID % 64];
+        const int64_t finished = sent.finished ? sent.finished->load() : 0;
+        if (finished > sent.arrival && t[i].presentMargin) refresh_clock::took((int64_t)(t[i].earliestPresentTime - t[i].presentMargin) + slept - std::max(finished, sent.called) - sent.blit);
         if (sent.near && sent.real) g_fg_shown.delay.add(at - sent.arrival);
         if (clock && sent.near && t[i].presentID == g_fg_shown.id + 1 && at > g_fg_shown.at && at - g_fg_shown.at < 1'000'000'000) {
             (sent.real ? g_fg_shown.real : g_fg_shown.made).add(at - g_fg_shown.at);
@@ -2448,6 +2460,7 @@ void fg_show(uint32_t idx, bool paced, int64_t desired, const VkSubmitInfo* draw
     VkPresentTimesInfoGOOGLE times{VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE, nullptr, 1, &when};
     if (paced && g_display_timing) pi.pNext = &times;
     const uint64_t shownId = next_shown_id(g_sc);
+    g_sc.wished[shownId % 16] = desired;
     VkPresentIdKHR shown{VK_STRUCTURE_TYPE_PRESENT_ID_KHR, pi.pNext, 1, &shownId};
     if (shownId) pi.pNext = &shown;
     VkResult r;
@@ -2462,11 +2475,23 @@ void fg_show(uint32_t idx, bool paced, int64_t desired, const VkSubmitInfo* draw
     g_unshown &= ~kMainWindow;
 }
 
+struct FgOwn {
+    Image img;
+    VkImageView view = VK_NULL_HANDLE;
+};
+FgOwn g_fg_own[2][3];
+VkImageView fg_view_of(const Image* img) {
+    for (auto& set : g_fg_own)
+        for (FgOwn& own : set)
+            if (&own.img == img) return own.view;
+    return fg::view_of(img);
+}
+
 FgShow fg_present(const Image* img, bool timed, bool paced = false, int64_t desired = 0) {
     std::lock_guard<std::mutex> wl(g_window_mutex);
     if (!ensure_swapchain(g_sc)) return FgShow::FAILED;
     request_display_rate(g_sc.window, false);
-    const VkImageView view = fg::view_of(img);
+    const VkImageView view = fg_view_of(img);
     if (!view) return FgShow::FAILED;
     const uint32_t ring = paced ? 12 : 3;
     g_fg_next %= ring;
@@ -2474,7 +2499,7 @@ FgShow fg_present(const Image* img, bool timed, bool paced = false, int64_t desi
     PresentSlot& ps = g_fg_slots[slot];
     if (paced && vkGetFenceStatus(R.device, ps.fence) == VK_NOT_READY) return FgShow::BUSY;
     wait_fence(ps.fence);
-    if (!takes_picture(g_sc, kCoveredAfter)) return FgShow::BUSY;
+    if ((!paced || g_sc.covered) && !takes_picture(g_sc, paced ? 0 : kCoveredAfter)) return FgShow::BUSY;
     uint32_t idx = 0;
     VkResult r;
     {
@@ -2576,11 +2601,12 @@ void fg_count_present(bool generatedFrame) {
         double mean = sum / std::max(count - 1, 1);
         LOG("[fg] presented %.1f fps (%.1f generated), %llu left out late, interval %.1f ms +- %.1f", count / el, generated / el,
             (unsigned long long)g_fg_dropped.exchange(0), mean, std::sqrt(std::max(0.0, sumSq / std::max(count - 1, 1) - mean * mean)));
-        if (g_fg_shown.count)
-            LOG("[fg] on the display: %llu measured, %llu one refresh after the one before, %llu two, %llu three or more; generated %.1f ms +- %.1f after the one before, real %.1f ms +- %.1f, real on the display %.1f ms +- %.1f after its hand-over",
+        refresh_clock::Clock v;
+        if (g_fg_shown.count && refresh_clock::read(v))
+            LOG("[fg] on the display: %llu measured, %llu one refresh after the one before, %llu two, %llu three or more; generated %.1f ms +- %.1f after the one before, real %.1f ms +- %.1f, real on the display %.1f ms +- %.1f after its hand-over, finished pictures taken %.1f ms ahead",
                 (unsigned long long)g_fg_shown.count, (unsigned long long)g_fg_shown.one, (unsigned long long)g_fg_shown.two,
                 (unsigned long long)g_fg_shown.more, g_fg_shown.made.mean(), g_fg_shown.made.around(), g_fg_shown.real.mean(), g_fg_shown.real.around(),
-                g_fg_shown.delay.mean(), g_fg_shown.delay.around());
+                g_fg_shown.delay.mean(), g_fg_shown.delay.around(), v.lead / 1e6);
         g_fg_shown.count = g_fg_shown.one = g_fg_shown.two = g_fg_shown.more = 0;
         g_fg_shown.real = g_fg_shown.made = g_fg_shown.delay = {};
         statStart = t;
@@ -2592,7 +2618,7 @@ void fg_count_present(bool generatedFrame) {
 struct FgPaced {
     struct Waiting {
         uint64_t frame, record;
-        int64_t arrival, real, made, moved;
+        int64_t arrival, real, made, moved, spare;
     };
     FgPacer pacer;
     FgLatency real, whole;
@@ -2609,12 +2635,101 @@ bool fg_plan(FgPaced& s, int64_t arrival, uint64_t frame, uint64_t record, int64
         const int64_t whole = g_frame_done_ns[w.frame % 16].load(), first = w.record ? g_record_done_ns[w.record % 128].load() : whole;
         s.whole.add(whole - w.arrival);
         s.real.add(first - w.arrival);
-        s.pacer.finished(std::min(w.real - first, w.made - whole) - blit - v.lead, w.moved);
+        s.pacer.finished(std::min(w.real - first, w.made - whole) - blit - v.lead, w.spare, w.moved);
     }
-    const int64_t ahead = g_game_step, made = real ? -s.pacer.step * real / n : ahead / n;
+    const int64_t ahead = g_game_step, made = s.pacer.made(ahead, v.period, n, real);
     s.pacer.plan(arrival + std::max(s.real.typical(), s.whole.typical() - made) + blit + v.lead, ahead, v.at, v.period, n, real, at, time);
-    s.waiting.push_back({frame, record, arrival, s.pacer.due, s.pacer.due + made, s.pacer.moved});
+    s.waiting.push_back({frame, record, arrival, s.pacer.due, s.pacer.due + made, s.pacer.moved, s.pacer.slack});
     return true;
+}
+
+std::atomic<bool> g_fg_behind{false};
+bool g_showing_again = false;
+bool fg_gives_way(FgPaced& s, Clock::time_point now, int64_t blit, const refresh_clock::Clock& v) {
+    if (!g_fg_behind.exchange(false) && !s.pacer.crowded(ns_of(now) + s.real.typical() + blit + v.lead, v.at, v.period)) return false;
+    s.pacer.skip(g_game_step);
+    g_fg_dropped++;
+    g_unshown |= kMainWindow;
+    g_show_tries = 100;
+    return true;
+}
+
+bool fg_seen_within(uint64_t id, uint64_t life, int64_t ns) {
+    std::lock_guard<std::mutex> wl(g_window_mutex);
+    std::lock_guard<std::mutex> sl(R.swapchainMutex);
+    if (!g_sc.sc || g_sc.life != life || g_sc.seenId >= id || vkWaitForPresentKHR(R.device, g_sc.sc, id, (uint64_t)ns) != VK_SUCCESS) return false;
+    g_sc.seenId = id;
+    return true;
+}
+
+void fg_seen(Clock::time_point until) {
+    static int rest = 0;
+    static bool asked = false, missed = false;
+    constexpr int64_t kSlack = 2'000'000, kLongest = 40'000'000;
+    if (!g_present_wait) return;
+    uint64_t id, last, life;
+    {
+        std::lock_guard<std::mutex> wl(g_window_mutex);
+        if (!g_sc.sc) return;
+        id = g_sc.seenId, last = g_sc.shownId, life = g_sc.life;
+    }
+    const uint64_t before = id;
+    if (fg_seen_within(last, life, 0)) id = last;
+    while (id < last && fg_seen_within(id + 1, life, 0)) id++;
+    int64_t now = ns_of(Clock::now()), wished, behind;
+    bool fifo;
+    {
+        std::lock_guard<std::mutex> wl(g_window_mutex);
+        if (!g_sc.sc || g_sc.life != life) return;
+        if (id > before || id == last) g_sc.seenAt = now;
+        else if (g_sc.fifo && !g_sc.covered && now - g_sc.seenAt > (int64_t)kCoveredAfter) {
+            g_sc.covered = true;
+            LOG("[vk] the window is covered: the game goes on without it");
+        }
+        if (g_sc.covered || g_display_timing || id == last || rest-- > 0) return;
+        wished = g_sc.wished[(id + 1) % 16], behind = g_sc.behind, fifo = g_sc.fifo;
+    }
+    refresh_clock::Clock v;
+    const bool known = refresh_clock::read(v) && wished, sure = known && !missed;
+    const int64_t expected = wished + v.period / 2 + (behind == INT64_MAX ? 0 : behind), end = std::min(ns_of(until) + kSlack, sure ? expected + kSlack : now + kLongest);
+    if (sure && expected > end) return;
+    if (sure) std::this_thread::sleep_until(Clock::time_point(std::chrono::nanoseconds(expected - kSlack)));
+    bool seen = false;
+    while (!(seen = fg_seen_within(id + 1, life, std::clamp<int64_t>(end - ns_of(Clock::now()), 0, 2 * kSlack))) && ns_of(Clock::now()) < end) std::this_thread::sleep_for(std::chrono::microseconds(200));
+    if (!seen) {
+        rest = missed ? 30 : 0;
+        missed = !missed;
+        return;
+    }
+    rest = 30;
+    missed = false;
+    const int64_t at = ns_of(Clock::now()), late = at - wished - v.period / 2;
+    refresh_clock::shown_at(at);
+    if (!fifo || !known) return;
+    const bool more = behind != INT64_MAX && late - behind > v.period * 3 / 4;
+    if (more && !asked) g_fg_behind = true;
+    asked = more && !asked;
+    if (asked) return;
+    std::lock_guard<std::mutex> wl(g_window_mutex);
+    if (g_sc.life == life) g_sc.behind = more ? late : std::min(behind, late);
+}
+
+void fg_present_by(const Image* img, bool timed, int64_t desired, int64_t giveUp, const FgSent& sent) {
+    for (;;) {
+        const int64_t called = ns_of(Clock::now());
+        const FgShow r = fg_present(img, timed, true, desired);
+        if (r == FgShow::SHOWN) {
+            g_fg_sent[g_fg_present_id % 64] = sent;
+            g_fg_sent[g_fg_present_id % 64].called = called;
+            fg_count_present(!sent.real);
+        }
+        if (r != FgShow::BUSY) return;
+        if (ns_of(Clock::now()) >= giveUp) {
+            g_fg_dropped++;
+            return;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
 }
 
 void fg_present_paced(const FgJob& job) {
@@ -2629,54 +2744,32 @@ void fg_present_paced(const FgJob& job) {
             g_fg_dropped++;
             continue;
         }
-        if (!g_display_timing)
-            std::this_thread::sleep_until(Clock::time_point(std::chrono::nanoseconds(at[k] - v.lead - v.period / 2)));
-        const int64_t giveUp = at[k] + (k == job.real ? 3 : 0) * v.period;
-        for (;;) {
-            const FgShow r = fg_present(job.images[k], job.timed, true, at[k] - v.period / 2);
-            if (r == FgShow::SHOWN) {
-                g_fg_sent[g_fg_present_id % 64] = {k == job.real, made, ns_of(job.arrival)};
-                fg_count_present(k != job.real);
-            }
-            if (r != FgShow::BUSY) break;
-            if (ns_of(Clock::now()) >= giveUp) {
-                g_fg_dropped++;
-                break;
-            }
-            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        if (!g_display_timing) {
+            const Clock::time_point call{std::chrono::nanoseconds(at[k] - v.lead - v.period / 2)};
+            fg_seen(call);
+            std::this_thread::sleep_until(call);
         }
-    }
-}
-
-void fg_learn_refresh(int& rest) {
-    if (!g_present_wait || !native_window::mailbox_never_tears() || rest-- > 0) return;
-    rest = 30;
-    std::lock_guard<std::mutex> wl(g_window_mutex);
-    if (g_sc.sc && g_sc.shownId && vkWaitForPresentKHR(R.device, g_sc.sc, g_sc.shownId, 40'000'000) == VK_SUCCESS) refresh_clock::shown_at(ns_of(Clock::now()));
-}
-
-void fg_wait_seen() {
-    for (int k = 0; g_present_wait; k++) {
-        {
-            std::lock_guard<std::mutex> wl(g_window_mutex);
-            if (!g_sc.sc || g_sc.covered || takes_picture(g_sc, k < 50 ? 0 : 1) || k == 50) return;
-        }
-        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        fg_present_by(job.images[k], job.timed, at[k] - v.period / 2, at[k] + (k == job.real ? 3 : 0) * v.period,
+                      {k == job.real, made, ns_of(job.arrival), &g_frame_done_ns[job.frame % 16], kFgBlit});
     }
 }
 
 void fg_show_drawn(const FgJob& job) {
     if (job.paced) fg_read_shown();
     for (const FgShot& shot : job.shots) {
+        fg_seen(shot.at);
         std::this_thread::sleep_until(shot.at);
+        if (shot.picture.own) {
+            fg_present_by(shot.picture.own, false, shot.desired, std::max(shot.desired, ns_of(shot.at)), {shot.real, shot.near, ns_of(job.arrival)});
+            continue;
+        }
         {
             std::lock_guard<std::mutex> wl(g_window_mutex);
             if (!g_sc.sc || g_sc.life != shot.picture.life) continue;
             fg_show(shot.picture.image, job.paced, shot.desired);
         }
-        g_fg_sent[g_fg_present_id % 64] = {shot.real, shot.near, ns_of(job.arrival)};
+        g_fg_sent[g_fg_present_id % 64] = {shot.real, shot.near, ns_of(job.arrival), &g_record_done_ns[shot.picture.submitId % 128], 0, ns_of(Clock::now())};
         fg_count_present(!shot.real);
-        fg_wait_seen();
     }
 }
 
@@ -2685,7 +2778,6 @@ void fg_present_thread() {
     platform::set_thread_high_priority();
     double interval = 1.0 / 30;  // the game's frame interval, smoothed
     Clock::time_point last{};
-    int rest = 0;
     for (;;) {
         FgJob job;
         {
@@ -2714,7 +2806,8 @@ void fg_present_thread() {
                 if (fg_present(job.images[k], job.timed) == FgShow::SHOWN) fg_count_present(job.images[k] != real);
             }
         }
-        if (job.paced) fg_learn_refresh(rest);
+        refresh_clock::Clock known;
+        if (job.paced && !refresh_clock::read(known)) fg_seen(Clock::now() + std::chrono::milliseconds(40));
         std::lock_guard<std::mutex> lk(g_fgq_mutex);
         g_fg_busy = false;
         g_fgq_cv.notify_all();
@@ -2822,6 +2915,26 @@ void drop_composed() {
         if (g_fg_dpool) vkResetDescriptorPool(R.device, g_fg_dpool, 0);
     }
     destroy_composite();
+    for (auto& set : g_fg_own)
+        for (FgOwn& own : set) {
+            if (own.view) vkDestroyImageView(R.device, own.view, nullptr);
+            if (own.img.image) vmaDestroyImage(R.vma, own.img.image, own.img.alloc);
+            own = {};
+        }
+}
+
+FgOwn* fg_own_images(VkExtent2D size, VkFormat format) {
+    static int turn = 0;
+    const Image& has = g_fg_own[0][0].img;
+    if (has.image && (has.width != size.width || has.height != size.height || has.format != format)) drop_composed();
+    if (!has.image)
+        for (auto& set : g_fg_own)
+            for (FgOwn& own : set) {
+                if (!create_image(own.img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, format, size.width, size.height, 1, 1, 1, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, false, false, false)) return nullptr;
+                own.view = make_view(own.img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
+            }
+    turn ^= 1;
+    return g_fg_own[turn];
 }
 
 void apply_frame_generation() {
@@ -2880,10 +2993,18 @@ bool present_frame_between() {
         if (d > 0.004 && d < 0.2) interval += (d - interval) * 0.1;
     }
     last = now;
+    const bool paced = gen_paced();
+    refresh_clock::want(paced);
+    static FgPaced pacing;
+    if (!paced) pacing = {};
+    refresh_clock::Clock clock;
+    bool planned = paced && !g_showing_again && refresh_clock::read(clock);
+    if (planned && fg_gives_way(pacing, now, 0, clock)) return false;
     WindowPicture real;
     Composed on;
     VkExtent2D size;
     VkFormat format;
+    uint32_t atOnce;
     {
         const frame_log::Timed timed(frame_log::g_display);
         fg_wait_present(false);
@@ -2892,7 +3013,7 @@ bool present_frame_between() {
                 std::lock_guard<std::mutex> wl(g_window_mutex);
                 if (!g_sc.window) return false;
                 if (draw_window(real, 0, "real picture", nullptr, &on)) {
-                    size = g_sc.extent, format = g_sc.format;
+                    size = g_sc.extent, format = g_sc.format, atOnce = g_sc.atOnce;
                     break;
                 }
                 if (!g_sc.sc || g_sc.stale || g_sc.covered || native_window::covered(g_sc.window)) return false;
@@ -2906,8 +3027,6 @@ bool present_frame_between() {
         wait_record_submitted(real.submitId);
     }
     const Clock::time_point arrival = Clock::now();
-    const bool paced = gen_paced();
-    refresh_clock::want(paced);
     auto show = [&](std::vector<FgShot> shots) {
         FgJob job;
         job.shots = std::move(shots);
@@ -2921,24 +3040,21 @@ bool present_frame_between() {
     };
 
     int steps = gen_multiplier();
-    bool generate = steps / interval <= native_window::display_rate() * 1.1;
-    static FgPaced pacing;
-    if (!paced) pacing = {};
+    bool generate = !g_showing_again && steps / interval <= native_window::display_rate() * 1.1;
     int64_t at[FgPacer::kMaxSlots] = {};
     float time[FgPacer::kMaxSlots] = {};
-    refresh_clock::Clock clock;
-    bool planned = false;
-    if (paced && refresh_clock::read(clock)) {
+    if (planned) {
         steps = std::clamp((int)((33'366'667 / real60::pictures(1) + clock.period / 2) / clock.period), 2, steps);
         planned = fg_plan(pacing, ns_of(arrival), g_frames_submitted.load(), real.submitId, 0, steps, rp::real_slot(steps), at, time, clock);
     }
     const int realAt = rp::real_slot(steps);
     if (planned) generate = steps - std::count(at, at + steps, FgPacer::kDrop) > 1;
+    FgOwn* const own = steps > 2 && (int)atOnce < steps ? fg_own_images(size, format) : nullptr;
     const bool padOnly = on.first.w < 0 && on.second_drawn && !on.backdrop;
     generate = generate && (padOnly ? !g_page_drawn && R.drc.dark <= 0 : on.tv && !on.hidden && !on.cut);
     auto time_of = [&](int slot) {
         if (!planned) return arrival + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(generate ? std::min(g_game_step / 1e9, 2 * interval) * slot / steps : 0));
-        return Clock::time_point(std::chrono::nanoseconds(g_display_timing ? 0 : at[slot] - clock.lead - clock.period / 2));
+        return Clock::time_point(std::chrono::nanoseconds(g_display_timing && !own ? 0 : at[slot] - clock.lead - clock.period / 2));
     };
     auto shot = [&](const WindowPicture& p, int slot) {
         return FgShot{p, time_of(slot), planned ? at[slot] - clock.period / 2 : 0, slot == realAt, planned && generate};
@@ -2969,6 +3085,12 @@ bool present_frame_between() {
                 continue;
             }
             WindowPicture p;
+            if (own) {
+                p.own = &own[k].img;
+                views[k] = own[k].view;
+                drawn.push_back({slot, p});
+                continue;
+            }
             bool got = false;
             while (g_sc.sc && !g_sc.stale && g_sc.life == real.life && !(got = take_window_picture(p, 0)) && drawn.empty() &&
                    Clock::now() < (planned ? Clock::time_point(std::chrono::nanoseconds(at[slot])) : time_of(slot))) {
@@ -2987,13 +3109,21 @@ bool present_frame_between() {
     to.over = [&](VkCommandBuffer cmd, VkRenderPass pass) {
         if (on.second_drawn && !padOnly) draw_over(cmd, pass, on);
     };
+    if (own) vkCmdPipelineBarrier(command_buffer(), VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, 0, 0, nullptr, 0, nullptr, 0, nullptr);
     if (generate) rp::record(command_buffer(), to);
     std::vector<VkSemaphore> frees, dones;
     for (const auto& [slot, p] : drawn) {
+        if (p.own) {
+            VkImageMemoryBarrier done{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, nullptr, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VK_IMAGE_LAYOUT_GENERAL,
+                                      VK_QUEUE_FAMILY_IGNORED, VK_QUEUE_FAMILY_IGNORED, p.own->image, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
+            vkCmdPipelineBarrier(command_buffer(), VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0, nullptr, 0, nullptr, 1, &done);
+            continue;
+        }
         frees.push_back(p.free), dones.push_back(g_sc.renderDone[p.image]);
         on_complete([free = p.free] { g_acquire_free.push_back(free); });
     }
     const uint64_t submitId = generate ? submit(frees, dones) : 0;
+    for (auto& [slot, p] : drawn) p.submitId = submitId;
     if (wl.owns_lock()) wl.unlock();
     {
         const frame_log::Timed timed(frame_log::g_submitting);
@@ -3046,7 +3176,15 @@ bool present_frame_fg() {
         if (d > 0.004 && d < 0.2) interval += (d - interval) * 0.1;
     }
     last = now;
-    bool generate = gen_multiplier() / interval <= native_window::display_rate() * 1.1;
+    bool generate = !g_showing_again && gen_multiplier() / interval <= native_window::display_rate() * 1.1;
+    FgJob job;
+    job.paced = gen_paced();
+    refresh_clock::want(job.paced);
+    static FgPaced pacing;
+    if (!job.paced) pacing = {};
+    refresh_clock::Clock clock;
+    const bool plans = job.paced && !g_showing_again && refresh_clock::read(clock);
+    if (plans && fg_gives_way(pacing, now, kFgBlit, clock)) return false;
 
     ScreenRect tvRect, drcRect;
     bool drcVisible;
@@ -3099,10 +3237,7 @@ bool present_frame_fg() {
         if (hideTv && !cut) draw_screen(cmd, R.tv, tvRect, {w, h}, tvMode);
     }
     vkCmdEndRenderPass(cmd);
-    FgJob job;
-    job.paced = gen_paced();
     job.timed = prof_timed();
-    refresh_clock::want(job.paced);
     {
         const frame_log::Timed timed(frame_log::g_display);
         fg_wait_images();
@@ -3110,9 +3245,7 @@ bool present_frame_fg() {
     const int slots = gen_multiplier();
     float time[FgPacer::kMaxSlots];
     for (int k = 0; k < slots; k++) time[k] = (float)(k + 1 - slots) / (float)slots;
-    static FgPaced pacing;
-    if (!job.paced) pacing = {};
-    else job.planned = fg_plan(pacing, ns_of(Clock::now()), g_frames_submitted.load(), 0, 1'000'000, slots, slots - 1, job.at, time, job.clock);
+    if (plans) job.planned = fg_plan(pacing, ns_of(Clock::now()), job.frame = g_frames_submitted.load(), 0, kFgBlit, slots, slots - 1, job.at, time, job.clock);
     {
         const ProfName name("Lossless");
         job.images = fg::record(cmd, generate, time);
@@ -4029,11 +4162,13 @@ void show_again() {
     if (page_over_game()) g_unshown &= ~kMainWindow;
     if (g_unshown & kMainWindow) {
         const unsigned window = g_first_picture.window();
+        g_showing_again = true;
         if (keep_last_picture() || !present()) submit();
         else {
             std::lock_guard<std::mutex> wl(g_window_mutex);
             g_first_picture.presented(frames_submitted(), g_game_drawn, true, window);
         }
+        g_showing_again = false;
     }
     if (g_unshown & kDrcWindow) present_drc_window();
 }

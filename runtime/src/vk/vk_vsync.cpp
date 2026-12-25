@@ -9,6 +9,7 @@
 #include <mutex>
 #include <thread>
 
+#include "fg_pace.h"
 #include "platform.h"
 #include "runtime.h"
 
@@ -31,6 +32,7 @@ int64_t g_last_frame = 0, g_measured = 0;
 PostVsync g_post_vsync = nullptr;
 PreferredTimeline g_preferred = nullptr;
 TimelineTime g_expected = nullptr, g_deadline = nullptr;
+FgLatency g_took;
 
 void post(AChoreographer* c, uint32_t delayMs);
 
@@ -129,6 +131,13 @@ void shown_at(int64_t ns) {
     std::lock_guard<std::mutex> lk(g_mutex);
     g_clock.at = ns;
     g_seen = true;
+}
+
+void took(int64_t ns) {
+    if (g_post_vsync || ns <= 0 || ns > 40'000'000) return;
+    std::lock_guard<std::mutex> lk(g_mutex);
+    g_took.add(ns);
+    if (g_took.n >= FgLatency::kKeep && g_clock.period) g_clock.lead = std::clamp(g_took.typical(), g_clock.period / 2, 3 * g_clock.period);
 }
 
 }  // namespace gfx::refresh_clock

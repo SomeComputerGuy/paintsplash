@@ -24,4 +24,6 @@ void shown_at(int64_t ns) {
     if (ns > 0) g_shown = ns;
 }
 
+void took(int64_t) {}
+
 }  // namespace gfx::refresh_clock

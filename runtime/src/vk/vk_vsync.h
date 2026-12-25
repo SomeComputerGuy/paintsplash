@@ -12,5 +12,6 @@ struct Clock {
 void want(bool on);
 bool read(Clock& out);
 void shown_at(int64_t ns);
+void took(int64_t ns);
 
 }  // namespace gfx::refresh_clock
