@@ -11,6 +11,7 @@
 #include "../cheats.h"
 #include "../card_upgrades.h"
 #include "../game_menu.h"
+#include "../intro_skip.h"
 #include "../platform.h"
 #include "../runtime.h"
 #include "../savestate.h"
@@ -37,7 +38,7 @@ std::map<std::string, std::string> g_values;
 
 const std::map<std::string, int> kPlain = {{"res_scale", 100}, {"res_scale_drc", 100}, {"dyn_res", 0}, {"edge_smoothing", 1}, {"depth_of_field", 1}, {"bloom_strength", 100},
                                            {"shadows", 2}, {"aniso", 0}, {"tv_aspect", 0}, {"frame_rate", 0}, {"auto_state", 0}, {"leave_state", 0},
-                                           {"perf_hud", 0}, {"level_map", 0}, {"cut_top", 0}, {"skip_fade", 0}, {"cheats", 0}, {"unused_cards", 0}, {"card_upgrades", 0}};
+                                           {"perf_hud", 0}, {"level_map", 0}, {"cut_top", 0}, {"skip_fade", 0}, {"intro_skip", 0}, {"cheats", 0}, {"unused_cards", 0}, {"card_upgrades", 0}};
 std::map<std::string, int> g_plain;
 bool g_is_plain = false;
 
@@ -91,6 +92,7 @@ void apply(const std::string& name) {
     else if (name == "easy_buttons") game_menu::set_easy(on(true));
     else if (name == "unused_cards") unused_cards::enable(on(unused_cards::kOnByDefault));
     else if (name == "card_upgrades") card_upgrades::enable(on(true));
+    else if (name == "intro_skip") intro_skip::enable(on(false));
     else if (name == "rumble") pad::set_rumble(on(true));
     else if (name == "detailed_log") platform::set_detailed_log(on(false));
 }
@@ -144,7 +146,7 @@ void forget(const std::string& name) {
 
 void apply_all() {
     for (const char* name : {"res_scale", "res_scale_drc", "dyn_res", "edge_smoothing", "depth_of_field", "bloom_strength", "shadows", "aniso", "vsync",
-                             "tv_aspect", "frame_rate", "auto_state", "audio_boost_db", "easy_buttons", "rumble", "detailed_log", "cheats", "cheat_coins", "cheat_shop", "cheat_paint", "cheat_scraps", "cheat_cards", "cheat_keep", "cheat_attack", "cheat_block", "cheat_hearts", "cheat_mushrooms", "cheat_hp", "cheat_kamek", "cheat_strike", "cheat_things", "unused_cards", "card_upgrades"})
+                             "tv_aspect", "frame_rate", "auto_state", "audio_boost_db", "easy_buttons", "rumble", "detailed_log", "cheats", "cheat_coins", "cheat_shop", "cheat_paint", "cheat_scraps", "cheat_cards", "cheat_keep", "cheat_attack", "cheat_block", "cheat_hearts", "cheat_mushrooms", "cheat_hp", "cheat_kamek", "cheat_strike", "cheat_things", "unused_cards", "card_upgrades", "intro_skip"})
         if (g_values.contains(name) || g_plain.contains(name)) apply(name);
 }
 

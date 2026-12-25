@@ -156,6 +156,8 @@
     <string name="opt_leave_state_hint">Guarda dónde estás al salir de la app y empieza ahí la próxima vez. Si el juego guardó después, empieza como siempre.</string>
     <string name="opt_skip_fade">Saltar el fundido inicial</string>
     <string name="opt_skip_fade_hint">La imagen del título aparece al instante en vez de aparecer poco a poco. Se aplica tras reiniciar.</string>
+    <string name="opt_intro_skip">Saltar la introducción</string>
+    <string name="opt_intro_skip_hint">Una partida nueva empieza sin el vídeo del principio.</string>
     <string name="opt_unused_cards">Conservar cartas sin usar</string>
     <string name="opt_unused_cards_hint">Las cartas de combate que elegiste y no usaste vuelven a tu mazo, con su pintura.</string>
     <string name="opt_card_upgrades">Mejora de cartas</string>

@@ -156,6 +156,8 @@
     <string name="opt_leave_state_hint">アプリを離れるときに今の場面を保存し、次回はそこから始めます。その後にゲーム内でセーブしていた場合は、いつもどおり始まります。</string>
     <string name="opt_skip_fade">起動フェードを省略</string>
     <string name="opt_skip_fade_hint">タイトル画面がゆっくり明るくならず、すぐ表示されます。再起動後に有効になります。</string>
+    <string name="opt_intro_skip">オープニングを省略</string>
+    <string name="opt_intro_skip_hint">はじめから遊ぶとき、最初のムービーが流れません。</string>
     <string name="opt_unused_cards">使わなかったカードを戻す</string>
     <string name="opt_unused_cards_hint">バトルで選んだのに使わなかったカードが、塗ったペンキごと手元に戻ります。</string>
     <string name="opt_card_upgrades">カードの入れ替え</string>

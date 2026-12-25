@@ -137,6 +137,7 @@ std::vector<Row> rows() {
         return r;
     };
     std::vector<Row> all = {heading("opt_group_mods"), toggle("opt_skip_fade", "opt_skip_fade_hint", "skip_fade", true),
+                            toggle("opt_intro_skip", "opt_intro_skip_hint", "intro_skip", false),
                             toggle("opt_unused_cards", "opt_unused_cards_hint", "unused_cards", unused_cards::kOnByDefault),
                             toggle("opt_card_upgrades", "opt_card_upgrades_hint", "card_upgrades", true)};
     if (options::number("two_windows", windows::count() == 2)) all.push_back(toggle("pc_cut_top", "pc_cut_top_hint", "cut_top", true));

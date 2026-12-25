@@ -156,6 +156,8 @@
     <string name="opt_leave_state_hint">Merkt sich beim Verlassen der App, wo du bist, und startet beim nächsten Mal dort. Hat das Spiel danach noch gespeichert, startet es wie gewohnt.</string>
     <string name="opt_skip_fade">Einblenden am Anfang überspringen</string>
     <string name="opt_skip_fade_hint">Das Titelbild erscheint sofort, statt langsam eingeblendet zu werden. Wirkt nach einem Neustart.</string>
+    <string name="opt_intro_skip">Intro überspringen</string>
+    <string name="opt_intro_skip_hint">Ein neues Spiel beginnt ohne das Video am Anfang.</string>
     <string name="opt_unused_cards">Unbenutzte Karten behalten</string>
     <string name="opt_unused_cards_hint">Kampfkarten, die du gewählt, aber nicht benutzt hast, kommen samt Farbe zurück in dein Deck.</string>
     <string name="opt_card_upgrades">Karten aufwerten</string>

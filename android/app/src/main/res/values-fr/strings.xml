@@ -156,6 +156,8 @@
     <string name="opt_leave_state_hint">Retient où vous en êtes quand vous quittez l\'application et y reprend la fois suivante. Si le jeu a sauvegardé après, il démarre comme d\'habitude.</string>
     <string name="opt_skip_fade">Passer le fondu d\'ouverture</string>
     <string name="opt_skip_fade_hint">L\'image titre s\'affiche tout de suite au lieu d\'apparaître lentement en fondu. Pris en compte après un redémarrage.</string>
+    <string name="opt_intro_skip">Passer l\'intro</string>
+    <string name="opt_intro_skip_hint">Une nouvelle partie commence sans la vidéo du début.</string>
     <string name="opt_unused_cards">Garder les cartes inutilisées</string>
     <string name="opt_unused_cards_hint">Les cartes de combat choisies mais non utilisées reviennent dans votre jeu de cartes, avec leur peinture.</string>
     <string name="opt_card_upgrades">Cartes améliorées</string>

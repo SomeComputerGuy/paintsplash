@@ -156,6 +156,8 @@
     <string name="opt_leave_state_hint">Memorizza dove sei quando esci dall\'app e la volta dopo riparte da lì. Se il gioco ha salvato dopo, parte come al solito.</string>
     <string name="opt_skip_fade">Salta la dissolvenza iniziale</string>
     <string name="opt_skip_fade_hint">L\'immagine del titolo appare subito invece di comparire lentamente in dissolvenza. Ha effetto dopo un riavvio.</string>
+    <string name="opt_intro_skip">Salta l\'introduzione</string>
+    <string name="opt_intro_skip_hint">Una nuova partita comincia senza il video iniziale.</string>
     <string name="opt_unused_cards">Conserva le carte non usate</string>
     <string name="opt_unused_cards_hint">Le carte battaglia scelte ma non usate tornano nel tuo mazzo, con il loro colore.</string>
     <string name="opt_card_upgrades">Carte migliorate</string>

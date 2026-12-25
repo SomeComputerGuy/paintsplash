@@ -1345,6 +1345,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     void applyGameOptions() {
+        SafeStart.option("intro_skip", prefs.getBoolean("intro_skip", false) ? 1 : 0);
         SafeStart.option("card_upgrades", prefs.getBoolean("card_upgrades", true) ? 1 : 0);
         SafeStart.option("auto_state", prefs.getInt("auto_state", 0));
         SafeStart.option("cheats", prefs.getBoolean("cheats", false) ? 1 : 0);

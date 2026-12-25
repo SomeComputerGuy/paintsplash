@@ -29,6 +29,7 @@
 #include "drc_turn.h"
 #include "game_menu.h"
 #include "gameid.h"
+#include "intro_skip.h"
 #include "real60.h"
 #include "recomp/program.h"
 #include "runtime.h"
@@ -609,6 +610,7 @@ void init(const std::string& gameDir) {
     if (skipFade) builtin("patch_skip_fade.asm", kCsSkipFadeAsm, "opening fade");
     builtin("patch_title_view.asm", kCsTitleViewAsm, "title view");
     builtin("patch_film_end.asm", kCsFilmEndAsm, "opening film end");
+    builtin("patch_intro_skip.asm", intro_skip::kPatch, "intro film");
     builtin("patch_game_menu.asm", game_menu::kPatch, "Game Menu button");
     builtin("patch_real60.asm", real60::patch().c_str(), "60 steps a second");
     builtin("patch_cut_top.asm", cut_top::kPatch, "cutouts on the top display");
