@@ -123,8 +123,18 @@ void main() {
 
 #define RP_AROUND R"glsl(
 layout(set=0,binding=0) uniform sampler2D partImg;
+layout(set=0,binding=1) uniform sampler2D covImg;
 layout(set=0,binding=13) uniform Cells { uvec4 of[160]; } cells;
 layout(location=0) out vec4 result;
+layout(push_constant) uniform P { vec4 size; } p;
+bool menu(ivec2 c) {
+ vec2 all = vec2(textureSize(covImg, 0)), by = all * p.size.zw * 16.0;
+ ivec2 from = ivec2(floor(vec2(c) * by - 0.5)), to = ivec2(ceil(vec2(c + 1) * by - 0.5));
+ for (int y = from.y; y <= to.y; y += 2)
+  for (int x = from.x; x <= to.x; x += 2)
+   if (textureGather(covImg, vec2(x + 1, y + 1) / all, 0) != vec4(0.0)) return true;
+ return false;
+}
 bool in_cells(int n, ivec2 at) { return (cells.of[80 * n + at.y][at.x >> 5] >> (at.x & 31) & 1u) != 0u; }
 void main() {
  ivec2 c = ivec2(gl_FragCoord.xy);
@@ -134,7 +144,7 @@ void main() {
   w = max(w, textureGather(partImg, at, 0));
   if (figures) g = max(g, textureGather(partImg, at, 1));
  }
- result = vec4(max(max(w.x, w.y), max(w.z, w.w)), (g != vec4(0.0) ? 1.0 : 0.0) + (in_cells(0, c >> 1) ? 2.0 : 0.0) + (in_cells(1, c >> 1) ? 4.0 : 0.0), 0.0, 1.0);
+ result = vec4(max(max(w.x, w.y), max(w.z, w.w)), (g != vec4(0.0) ? 1.0 : 0.0) + (in_cells(0, c >> 1) ? 2.0 : 0.0) + (in_cells(1, c >> 1) ? 4.0 : 0.0) + (menu(c) ? 8.0 : 0.0), 0.0, 1.0);
 }
 )glsl"
 
@@ -206,7 +216,7 @@ layout(location=0) in vec2 uv;
 layout(location=0) out vec4 result;
 layout(push_constant) uniform P { vec4 v[4]; vec4 inside; } p;
 )glsl" RP_DIM R"glsl(
-int tile = int(texelFetch(tileImg, ivec2(gl_FragCoord.xy) / 8, 0).g);
+int tile = int(texelFetch(tileImg, ivec2(gl_FragCoord.xy) / 8, 0).g) & 7;
 float light = 0.0;
 vec4 plain(vec2 q) {
  vec4 c = textureLod(sceneImg, q, 0.0);
@@ -312,9 +322,13 @@ float near(vec2 q) {
 ivec2 tileAt = ivec2(0);
 vec2 tileHeld = vec2(0.0);
 int marks(ivec2 c) { return int((c >> 4) == tileAt ? tileHeld.g : texelFetch(tileImg, c >> 4, 0).g); }
-vec2 source(vec2 to) {
- tileAt = clamp(ivec2(to * p.size.xy), ivec2(0), ivec2(p.size.xy) - 1) >> 4;
+float covered(vec2 to) {
+ if (to != clamp(to, 0.0, 1.0)) return 1.0;
+ tileAt = min(ivec2(to * p.size.xy), ivec2(p.size.xy) - 1) >> 4;
  tileHeld = texelFetch(tileImg, tileAt, 0).rg;
+ return tileHeld.g < 7.5 ? 0.0 : textureLod(covImg, to, 0.0).r;
+}
+vec2 source(vec2 to) {
  if (p.which.y > 0.5) return to;
  float was = tileHeld.r, w;
  vec2 q = to + to - moved(to, seen_from(to), was);
@@ -340,7 +354,7 @@ vec2 source(vec2 to) {
 #define RP_SHOW R"glsl(
 void main() {
  vec2 tv = uv * p.rect.xy + p.rect.zw;
- float cov = tv != clamp(tv, 0.0, 1.0) ? 1.0 : textureLod(covImg, tv, 0.0).r;
+ float cov = covered(tv);
  if (cov > 0.996) { result = textureLod(comp, uv, 0.0); return; }
  vec3 c = scene(tv);
  if (cov >= 0.004) c = clamp(textureLod(comp, uv, 0.0).rgb + (c - still(tv)) * (1.0 - cov), 0.0, 1.0);
@@ -1512,6 +1526,8 @@ std::vector<const Image*> record(VkCommandBuffer cmd, Screen& pic, const float p
         const Push limit{{{hudThreshold}}};
         run_pass(cmd, "HUD", S.pass, S.hudMask, {{scanView, S.nearest, read}, {sceneView, S.nearest, read}}, {maskPipe, &limit});
     }
+    const Input covIn{cov ? covView : S.hudMask.view, R.linearClamp, cov ? read : general};
+    const Push points{{{(float)tw, (float)th, 1 / (float)tw, 1 / (float)th}}};
     const Push lens{{{tanX, tanY, znear, zfar}}};
     Push open = lens;
     if (shade.on) {
@@ -1537,7 +1553,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, Screen& pic, const float p
     }
     run_parts(cmd, "tiles", S.nearPass, S.tiles, {nearIn}, {tilePipe, &lens}, tileFar, parts_of(figures, 8));
     const Upload cells = shade.on ? upload(shade.cells, sizeof(Grid[2]), 256) : upload(std::array<Grid, 2>{}.data(), sizeof(Grid[2]), 256);
-    run_parts(cmd, "tiles", S.nearPass, S.tilesAround, {{S.tiles.view, S.nearest, read}}, {aroundPipe, &lens}, aroundFar, parts_of(beside, 16), &cells, sizeof(Grid[2]));
+    run_parts(cmd, "tiles", S.nearPass, S.tilesAround, {{S.tiles.view, S.nearest, read}, covIn}, {aroundPipe, &points}, aroundFar, parts_of(beside, 16), &cells, sizeof(Grid[2]));
     const Input aroundIn{S.tilesAround.view, S.nearest, read};
     if (shade.on) draw_shading(cmd, shade, now.view, mapIn, depthIn, idIn, nearIn, sceneIn, lightIn, bareIn, normalIn, aroundIn);
     if (found.count) {
@@ -1554,7 +1570,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, Screen& pic, const float p
     const float how = size > 1.05f ? upscale : size > 0.95f ? 0.0f : 2.0f;
     auto whole = [](float at) { return std::abs(at - std::round(at)) < 1e-3f; };
     const bool same = picRect[2] * (float)S.w == (float)tw && picRect[3] * (float)S.h == (float)th && whole(picRect[0] * (float)S.w) && whole(picRect[1] * (float)S.h);
-    const Input compIn{compView, R.linearClamp, general}, covIn{cov ? covView : S.hudMask.view, R.linearClamp, cov ? read : general};
+    const Input compIn{compView, R.linearClamp, general};
     auto sets = [&](const Input& from) {
         return std::pair{inputs({compIn, covIn, from, nearIn, aroundIn, found.count ? idIn : sceneIn, depthIn, found.count ? Input{S.free.view, R.linearClamp, read} : sceneIn, shadeIn[0], shadeIn[1], shadeIn[2], shadeIn[3], sceneIn}),
                          found.count ? inputs({compIn, covIn, from, nearIn, depthIn, idIn, from, from, sceneIn}) : VK_NULL_HANDLE};
@@ -1579,10 +1595,10 @@ std::vector<const Image*> record(VkCommandBuffer cmd, Screen& pic, const float p
         float from[3][4];
         for (int i = 0; i < 3; i++) from[i][0] = 2 * m[0][i] * tanX, from[i][1] = -2 * m[1][i] * tanY, from[i][2] = m[1][i] * tanY - m[0][i] * tanX - over[i], from[i][3] = -(m[0][i] * go[0] + m[1][i] * go[1] + over[i] * go[2]);
         for (int c = 0; c < 4; c++) drawn.v[0][c] = 0.5f * (from[2][c] - from[0][c] / tanX), drawn.v[1][c] = 0.5f * (from[2][c] + from[1][c] / tanY), drawn.v[2][c] = from[2][c];
-        const float seen[4] = {1 / picRect[2], 1 / picRect[3], -picRect[0] / picRect[2], -picRect[1] / picRect[3]}, points[4] = {(float)tw, (float)th, 1 / (float)tw, 1 / (float)th};
+        const float seen[4] = {1 / picRect[2], 1 / picRect[3], -picRect[0] / picRect[2], -picRect[1] / picRect[3]};
         std::copy_n(seen, 4, drawn.v[3]);
         std::copy_n(open.v[4], 4, drawn.v[4]);
-        std::copy_n(points, 4, drawn.v[6]);
+        std::copy_n(points.v[0], 4, drawn.v[6]);
         const bool still = m[0][0] == 1 && m[0][1] == 0 && m[0][2] == 0 && m[1][0] == 0 && m[1][1] == 1 && m[1][2] == 0 && go[0] == 0 && go[1] == 0 && go[2] == 0;
         drawn.v[5][0] = (float)k, drawn.v[5][1] = still, drawn.v[5][2] = still && same, drawn.v[5][3] = p.v[2][3];
         const ProfName name("picture in between");
