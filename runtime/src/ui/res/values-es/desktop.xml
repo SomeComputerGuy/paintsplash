@@ -20,6 +20,7 @@
     <string name="pc_level_map_hint">Muestra un mapa del nivel en la ventana del GamePad mientras juegas. Desactivado: la imagen del GamePad del juego.</string>
     <string name="pc_cut_top">Recortes en la ventana del juego</string>
     <string name="pc_cut_top_hint">Al recortar, la imagen sobre la que dibujas está en la ventana del juego. Desactivado: se queda en la ventana del GamePad.</string>
+    <string name="pc_page_advanced_hint">Superposición de rendimiento, registro, caché de shaders</string>
     <string name="pc_rumble_hint">En el último mando que has usado</string>
     <string name="pc_controller_note">Mantén pulsado Start para abrir los ajustes. Pulsa Select para el menú del juego.</string>
     <string name="pc_keyboard">Teclado</string>

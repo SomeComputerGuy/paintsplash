@@ -20,6 +20,7 @@
     <string name="pc_level_map_hint">プレイ中、GamePadのウィンドウにステージのマップを表示します。オフ：ゲームのGamePad画面。</string>
     <string name="pc_cut_top">切り抜きをゲームのウィンドウに表示</string>
     <string name="pc_cut_top_hint">切り抜き中、線を描く画面をゲームのウィンドウに表示します。オフ：GamePadのウィンドウのままです。</string>
+    <string name="pc_page_advanced_hint">パフォーマンス表示、ログ、シェーダーキャッシュ</string>
     <string name="pc_rumble_hint">最後に使ったコントローラーを振動させます。</string>
     <string name="pc_controller_note">Startを長押しすると設定、Selectを押すとゲームメニューが開きます。</string>
     <string name="pc_keyboard">キーボード</string>

@@ -262,7 +262,7 @@ std::vector<Row> graphics() {
     two.hint = text("pc_two_windows_hint", {second_window_key()});
     std::vector<Row> rows = {heading("opt_group_picture"), rate, lossless::row(), page("opt_page_res", text("opt_page_res_hint"), resolutions), page("opt_page_quality", text("opt_page_quality_hint"), quality),
             choice("opt_aspect", "opt_aspect_hint", "tv_aspect", kAspects, ui::text_list("aspect_modes"), 0),
-            page("opt_page_advanced", text("opt_page_advanced_hint"), advanced), heading("opt_page_screen"),
+            page("opt_page_advanced", text(gfx::vsync_matters() ? "opt_page_advanced_hint" : "pc_page_advanced_hint"), advanced), heading("opt_page_screen"),
             {.kind = Row::Toggle, .label = text("pc_fullscreen"), .hint = fullscreen_key(), .values = on_off(), .at = windows::fullscreen(), .act = [](int on) { windows::set_fullscreen(on); }},
             two};
     if (options::number("two_windows", windows::count() == 2)) {

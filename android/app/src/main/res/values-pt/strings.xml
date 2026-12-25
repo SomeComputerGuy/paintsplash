@@ -190,7 +190,8 @@
     <string name="opt_page_advanced">Avançado</string>
     <string name="opt_page_states">Estados guardados</string>
     <string name="opt_group_delete">Apagar dados</string>
-    <string name="opt_page_advanced_hint">Definições raramente precisas e apagar dados</string>
+    <string name="opt_page_advanced_hint">Sobreposição de desempenho, VSync, registo, cache de shaders</string>
+    <string name="opt_page_advanced_hint_driver">Sobreposição de desempenho, driver da GPU, VSync, registo, cache de shaders</string>
     <string name="opt_onscreen">Controlos no ecrã</string>
     <string name="opt_onscreen_hint">Até tocar: escondidos enquanto usas um comando, voltam quando tocas no ecrã. Nunca: abre as definições com o gesto de retroceder ou mantendo Start premido.</string>
     <string name="opt_onscreen_hint_easy">Até tocar: escondidos enquanto usas um comando, voltam quando tocas no ecrã. Nunca: abre as definições com o gesto de retroceder ou com Start.</string>

@@ -194,7 +194,8 @@
     <string name="opt_page_advanced">Erweitert</string>
     <string name="opt_page_states">Speicherstände</string>
     <string name="opt_group_delete">Daten löschen</string>
-    <string name="opt_page_advanced_hint">Selten gebrauchte Einstellungen und Daten löschen</string>
+    <string name="opt_page_advanced_hint">Leistungs-Overlay, VSync, Protokoll, Shader-Cache</string>
+    <string name="opt_page_advanced_hint_driver">Leistungs-Overlay, GPU-Treiber, VSync, Protokoll, Shader-Cache</string>
     <string name="opt_onscreen">Bildschirm-Steuerung</string>
     <string name="opt_onscreen_hint">Bis zur Berührung ausblenden: aus bei Controller-Nutzung, zurück bei Berührung. Nie: Die Einstellungen öffnen sich mit der Zurück-Geste oder langem Druck auf Start.</string>
     <string name="opt_onscreen_hint_easy">Bis zur Berührung ausblenden: aus bei Controller-Nutzung, zurück bei Berührung. Nie: Die Einstellungen öffnen sich mit der Zurück-Geste oder mit Start.</string>

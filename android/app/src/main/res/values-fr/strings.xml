@@ -194,7 +194,8 @@
     <string name="opt_page_advanced">Avancé</string>
     <string name="opt_page_states">États</string>
     <string name="opt_group_delete">Supprimer des données</string>
-    <string name="opt_page_advanced_hint">Réglages rarement utiles et suppression de données</string>
+    <string name="opt_page_advanced_hint">Superposition des performances, VSync, journal, cache des shaders</string>
+    <string name="opt_page_advanced_hint_driver">Superposition des performances, pilote GPU, VSync, journal, cache des shaders</string>
     <string name="opt_onscreen">Commandes à l\'écran</string>
     <string name="opt_onscreen_hint">Masquer jusqu\'au toucher : cachées avec une manette, de retour au toucher. Jamais : ouvrez les paramètres avec le geste Retour ou en maintenant Start.</string>
     <string name="opt_onscreen_hint_easy">Masquer jusqu\'au toucher : cachées avec une manette, de retour au toucher. Jamais : ouvrez les paramètres avec le geste Retour ou avec Start.</string>

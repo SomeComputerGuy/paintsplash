@@ -194,7 +194,8 @@
     <string name="opt_page_advanced">Avanzate</string>
     <string name="opt_page_states">Stati</string>
     <string name="opt_group_delete">Elimina dati</string>
-    <string name="opt_page_advanced_hint">Impostazioni usate di rado ed eliminazione dei dati</string>
+    <string name="opt_page_advanced_hint">Overlay prestazioni, VSync, registro, cache degli shader</string>
+    <string name="opt_page_advanced_hint_driver">Overlay prestazioni, driver GPU, VSync, registro, cache degli shader</string>
     <string name="opt_onscreen">Comandi su schermo</string>
     <string name="opt_onscreen_hint">Fino al tocco: nascosti mentre usi un controller, tornano quando tocchi lo schermo. Mai: apri le impostazioni con il gesto Indietro o tenendo premuto Start.</string>
     <string name="opt_onscreen_hint_easy">Fino al tocco: nascosti mentre usi un controller, tornano quando tocchi lo schermo. Mai: apri le impostazioni con il gesto Indietro o con Start.</string>

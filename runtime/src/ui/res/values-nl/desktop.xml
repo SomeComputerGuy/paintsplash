@@ -20,6 +20,7 @@
     <string name="pc_level_map_hint">Toont tijdens het spelen een kaart van het level in het GamePad-venster. Uit: het GamePad-beeld van het spel.</string>
     <string name="pc_cut_top">Uitknippen in het spelvenster</string>
     <string name="pc_cut_top_hint">Tijdens het uitknippen staat het beeld waarop je tekent in het spelvenster. Uit: het blijft in het GamePad-venster.</string>
+    <string name="pc_page_advanced_hint">Prestatieweergave, logboek, shadercache</string>
     <string name="pc_rumble_hint">Op de controller die je het laatst hebt gebruikt</string>
     <string name="pc_controller_note">Houd Start ingedrukt voor de instellingen. Druk op Select voor het spelmenu.</string>
     <string name="pc_keyboard">Toetsenbord</string>

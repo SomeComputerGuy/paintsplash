@@ -1327,7 +1327,7 @@ final class OptionsMenu extends Dialog {
         pageRow(R.string.opt_page_quality, R.string.opt_page_quality_hint, "", this::qualityPage);
         choice(R.string.opt_aspect, a.padOnSecond() ? R.string.opt_aspect_hint_top : R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes),
                 a.prefs.getInt("tv_aspect", 0), a::setTvAspect);
-        pageRow(R.string.opt_page_advanced, R.string.opt_page_advanced_hint, "", this::advancedPage);
+        pageRow(R.string.opt_page_advanced, GpuDrivers.supported() ? R.string.opt_page_advanced_hint_driver : R.string.opt_page_advanced_hint, "", this::advancedPage);
         screens();
     }
 
