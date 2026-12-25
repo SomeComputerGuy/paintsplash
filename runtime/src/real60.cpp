@@ -43,7 +43,10 @@ const Code kSites[] = {
     {0x022A7DDC, "bla import.paintsplash.Real60Slow_9_10"},
     {0x022A8248, "bla import.paintsplash.Real60Damp"}, {0x022A8334, "bla import.paintsplash.Real60Smooth_1_12_30_9"},
     {0x022A8338, "bla import.paintsplash.Real60Smooth_10_13_30_10"}, {0x022ABC48, "bla import.paintsplash.Real60Up_12_12"},
+    {0x022ABC70, "bla import.paintsplash.Real60WaysKept"},
     {0x022A8ED4, "bla import.paintsplash.Real60Way_10_11_0"},
+    {0x022AC74C, "bla import.paintsplash.Real60Part_9_1_30"}, {0x022AC7BC, "bla import.paintsplash.Real60Part_9_1_30"},
+    {0x022AC818, "bla import.paintsplash.Real60Part_9_1_30"}, {0x022AC948, "bla import.paintsplash.Real60Part_9_8_10"},
     {0x022AD9E4, "bla import.paintsplash.Real60Wind"},
     {0x022AF468, "bla import.paintsplash.Real60Down_10_10"}, {0x022AF4CC, "bla import.paintsplash.Real60Add_13_13_0"},
     {0x022C1F4C, "bla import.paintsplash.Real60Up_11_11"},
@@ -442,6 +445,9 @@ HLE(paintsplash, Real60Slow_9_10) {
 HLE(paintsplash, Real60Way_10_11_0) {
     c->f[10].ps0 = c->f[10].ps1 = (float)((c->f[11].ps0 * c->f[11].ps0 + c->f[0].ps0) / (each() * each()));
 }
+HLE(paintsplash, Real60WaysKept) { c->r[12] = std::max(c->r[12], (c->r[5] - c->r[31]) / 12); }
+HLE(paintsplash, Real60Part_9_1_30) { c->f[9].ps0 = c->f[9].ps1 = (float)(c->f[1].ps0 * c->f[30].ps0 * each()); }
+HLE(paintsplash, Real60Part_9_8_10) { c->f[9].ps0 = c->f[9].ps1 = (float)(c->f[8].ps0 * c->f[10].ps0 * each()); }
 HLE(paintsplash, Real60Wind) {
     c->f[10].ps0 = c->f[10].ps1 = (float)(c->f[11].ps0 >= 0 ? c->f[10].ps0 * each() : c->f[0].ps0);
 }
