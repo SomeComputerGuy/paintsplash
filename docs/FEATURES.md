@@ -99,4 +99,4 @@
 
 - [x] GamePad speaker sounds through the device or computer speakers
 - [x] Performance overlay: frame rate, frame time, CPU and GPU load, temperatures, current settings
-- [ ] Music and effects volumes
+- [x] Music and effects volumes
