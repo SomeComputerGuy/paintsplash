@@ -990,6 +990,7 @@ void run_parts(VkCommandBuffer cmd, const char* what, VkRenderPass pass, const T
 
 bool take(Image& kept, Image& from) {
     if (from.type != VK_IMAGE_TYPE_2D || from.depth != 1 || from.layers != 1 || from.mips != 1 || from.cube) return false;
+    if (g_depth_copy.kept == &kept) make_depth_copy();
     if (kept.image && (kept.width != from.width || kept.height != from.height || kept.format != from.format || kept.usage != from.usage)) {
         retire_image(kept);
         kept = Image{};
@@ -1000,6 +1001,7 @@ bool take(Image& kept, Image& from) {
         return false;
     }
     end_pass();
+    keep_left_depth(kept, from);
     std::swap(kept, from);
     kept.lastPass = from.lastPass = {};
     return true;
@@ -1007,6 +1009,7 @@ bool take(Image& kept, Image& from) {
 
 bool keep(Image& kept, Image& from, VkImageAspectFlags aspect, const std::vector<VkRect2D>* areas = nullptr) {
     const bool depth = aspect == VK_IMAGE_ASPECT_DEPTH_BIT;
+    if (g_depth_copy.kept == &kept) make_depth_copy();
     if (kept.image && (kept.width != from.width || kept.height != from.height || kept.format != from.format)) {
         retire_image(kept);
         kept = Image{};
@@ -1617,6 +1620,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, Screen& pic, const float p
 }
 
 void destroy() {
+    if (g_depth_copy.kept) make_depth_copy();
     release_images();
     for (Target* t : {&S.hudMask, &S.nearer, &S.tiles, &S.tilesAround, &S.ids, &S.free, &S.again, &S.then}) release_target(*t);
     for (Pair* p : {&S.maps, &S.lit, &S.deep}) release_pair(*p);

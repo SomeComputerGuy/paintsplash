@@ -3021,7 +3021,7 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
         bool shared = false;
         if (g_depth_copy.waits && s == g_depth_copy.to) {
             shared = g_depth_copy.from == depth;
-            if (shared && (vertex || !depth_read_while_attached(depth->img.format))) {
+            if (g_depth_copy.kept || (vertex && rp::enabled()) || shared && (vertex || !depth_read_while_attached(depth->img.format))) {
                 make_depth_copy();
                 shared = false;
             } else {
@@ -3438,7 +3438,7 @@ static bool ensure_pass(Surface* const* colors, const uint32_t* colorSlices, Sur
         if (same) return true;
     }
     end_pass();
-    depthRead |= depth && !depthWritten && g_depth_copy.waits && g_depth_copy.from == depth && depth_read_while_attached(depth->img.format);
+    depthRead |= depth && !depthWritten && g_depth_copy.waits && !g_depth_copy.kept && g_depth_copy.from == depth && depth_read_while_attached(depth->img.format);
     prefetch_pass_reads(colors, depth, w, h);
     // clears the game asked for that wait for this pass (Image::pendingClear) become its load ops
     VkClearValue clearValues[9] = {};
@@ -6184,7 +6184,10 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     if (const Surface* c = g_game_copy.second; replaced && c) g_copy_read_too = units_reading(regs, vs, true, c->addr) || units_reading(regs, ps, false, c->addr);
     const bool depthWritten = depth && !borrowedDepth && regs[REGADDR::DB_DEPTH_CONTROL] & 4;
     if (depth && depth == g_depth_copy.to) g_depth_copy.usedOtherwise = true;
-    if (rp::enabled() || (depthWritten && depth == g_depth_copy.from)) make_depth_copy();
+    if (depthWritten && depth == g_depth_copy.from) {
+        if (!g_depth_copy.kept) make_depth_copy();
+        g_depth_copy.made = false;
+    }
     FeedbackSwapScope unswap;
     if (page && take_copied_target(colors[0]->img, R.drc.img)) R.drc.viewed = VK_NULL_HANDLE;
     resolve_textures(regs, vs, true, colors, depth, replaced, vtex);

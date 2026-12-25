@@ -749,18 +749,21 @@ DepthCopy g_depth_copy;
 bool leave_depth_copy(Surface* from, Surface* to) {
     DepthCopy& d = g_depth_copy;
     if (d.from != from || d.to != to) {
-        make_depth_copy();
+        forget_depth_copy();
         d = {from, to};
     }
     if (to->img.contents && to->img.contents == from->img.contents) return false;
-    if (d.usedOtherwise || !from->fmt.stencil || from->img.pendingClear.on || rp::enabled() || !interchangeable(from->img, to->img)) {
-        d.waits = false;
+    if (d.made && !d.usedOtherwise) return true;
+    if (d.usedOtherwise || !from->fmt.stencil || from->img.pendingClear.on || !interchangeable(from->img, to->img)) {
+        d.waits = d.made = false;
+        d.kept = nullptr;
         return false;
     }
     drop_unread_copy(to->img);
     to->img.pendingClear = {};
     to->img.contents = 0;
     d.waits = true;
+    d.kept = nullptr;
     return true;
 }
 
@@ -768,12 +771,26 @@ void make_depth_copy() {
     if (!g_depth_copy.waits) return;
     g_depth_copy.waits = false;
     const ProfName name("made by the game", g_depth_copy.from->addr);
-    copy_whole(g_depth_copy.from->img, g_depth_copy.to->img);
+    const bool fromKept = g_depth_copy.kept;
+    copy_whole(g_depth_copy.kept ? *std::exchange(g_depth_copy.kept, nullptr) : g_depth_copy.from->img, g_depth_copy.to->img);
+    g_depth_copy.made = !fromKept;
+}
+
+void forget_depth_copy() {
+    make_depth_copy();
+    g_depth_copy.made = false;
+}
+
+void keep_left_depth(Image& kept, const Image& from) {
+    if (!g_depth_copy.from || &from != &g_depth_copy.from->img) return;
+    if (g_depth_copy.waits) g_depth_copy.kept = &kept;
+    g_depth_copy.made = false;
 }
 
 static void transition(Image& img, Use use, VkPipelineStageFlags readStages) {
     if (!img.image) return;
-    if (g_depth_copy.waits && (&img == &g_depth_copy.to->img || (&img == &g_depth_copy.from->img && use == Use::COPY_DST))) make_depth_copy();
+    if (use == Use::COPY_DST && g_depth_copy.made && (&img == &g_depth_copy.from->img || &img == &g_depth_copy.to->img)) g_depth_copy.made = false;
+    if (g_depth_copy.waits && (&img == &g_depth_copy.to->img || (&img == (g_depth_copy.kept ? g_depth_copy.kept : &g_depth_copy.from->img) && use == Use::COPY_DST))) make_depth_copy();
     first_use(img, false);
     if (img.pendingClear.on) record_pending_clear(img);
     // render passes order attachment writes among themselves (subpass dependencies); reads after reads need nothing
@@ -3114,11 +3131,13 @@ static void clear_surface(Surface* s, const float* rgba, bool clearDepth, float 
                           uint32_t firstSlice = 0, uint32_t numSlices = 1) {
     if (!s || !s->img.image) return;
     draw_tv_page(s->addr);
-    if (g_depth_copy.waits && clearDepth && (s == g_depth_copy.from || s == g_depth_copy.to)) {
+    if (clearDepth && (s == g_depth_copy.from || s == g_depth_copy.to)) g_depth_copy.made = false;
+    if (g_depth_copy.waits && clearDepth && ((s == g_depth_copy.from && !g_depth_copy.kept) || s == g_depth_copy.to)) {
         if (!clearStencil) {
             make_depth_copy();
         } else {
             g_depth_copy.waits = false;
+            g_depth_copy.kept = nullptr;
             if (s == g_depth_copy.from) {
                 end_pass();
                 std::swap(s->img, g_depth_copy.to->img);

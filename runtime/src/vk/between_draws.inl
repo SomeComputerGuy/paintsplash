@@ -294,6 +294,17 @@ static bool hold(const uint32_t* regs, const Shader* ps, Surface* const* colors,
     return true;
 }
 
+static void own_depth_copy(const uint32_t* regs, const Shader* ps, StageTextures& tex) {
+    for (int i = 0; g_depth_copy.from && i < tex.count; i++) {
+        if (tex.sampled[i] != &g_depth_copy.from->img) continue;
+        make_depth_copy();
+        const int unit = ps->dec->resourceMapping.getRelativeTextureUnitFromRelativeBindingPoint(i);
+        Surface* to = g_depth_copy.to;
+        tex.view[i] = texture_view(to, to->img, shader_view_type(ps->dec->textureUnitDim[unit]), &regs[REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS + unit * 7]);
+        tex.surf[i] = to, tex.sampled[i] = &to->img;
+    }
+}
+
 static uint64_t mesh_of(const uint32_t* regs, const LatteFetchShader* fs, uint32_t indexAddr, uint32_t count) {
     const uint64_t mesh = ((uint64_t)indexAddr << 32 | count) * 0x9E3779B97F4A7C15ull;
     return fs->bufferGroups.empty() ? mesh : (mesh ^ regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + fs->bufferGroups[0].attributeBufferIndex * 7]) * 0x9E3779B97F4A7C15ull;
@@ -344,6 +355,7 @@ static void watch(const uint32_t* regs, const Shader* vs, const Shader* ps, Surf
         return;
     }
     if (g_lit != R.frame) return;
+    if (g_curved != R.frame) own_depth_copy(regs, ps, ptex);
     before_depth_changes(main, depthControl);
     if (ps->effect == game_effects::TONE_CURVE) {
         const Where w = block_of(regs, 1, kMaterial);

@@ -335,7 +335,7 @@ Surface* rescaled(Surface* s) {
     float want = surface_scale(s), ax, ay;
     target_shape(s, ax, ay);
     if (std::fabs(s->rscale - want) < 1e-3f && s->ax == ax && s->ay == ay) return s;
-    make_depth_copy();
+    forget_depth_copy();
     if (s->ax != 1.0f || s->ay != 1.0f || ax != 1.0f || ay != 1.0f) {
         end_pass();
         if (ax == 1.0f && ay == 1.0f ? to_flat(s, want) : take_shape_spare(s, want, ax, ay)) return s;
@@ -1123,7 +1123,7 @@ static void free_overwritten_targets() {
         if (R.frame - last_use(s) > 300 && overwritten(s)) drop.push_back(s);
     }
     if (drop.empty()) return;
-    make_depth_copy();
+    forget_depth_copy();
     std::vector<Image> imgs;
     uint64_t bytes = 0;
     for (Surface* s : drop) {
@@ -1155,7 +1155,7 @@ static std::vector<GivenBack> g_given_back;
 
 void give_back_redrawn() {
     std::vector<Image> imgs;
-    make_depth_copy();
+    forget_depth_copy();
     release_all_spares();
     for (auto& [a, sp] : R.surfaces) {
         Surface* s = sp.get();

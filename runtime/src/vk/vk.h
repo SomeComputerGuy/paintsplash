@@ -236,11 +236,14 @@ bool copy_whole(Image& from, Image& to);
 extern std::pair<Surface*, Surface*> g_game_copy;
 struct DepthCopy {
     Surface *from = nullptr, *to = nullptr;
-    bool waits = false, usedOtherwise = false;
+    bool waits = false, usedOtherwise = false, made = false;
+    Image* kept = nullptr;
 };
 extern DepthCopy g_depth_copy;
 bool leave_depth_copy(Surface* from, Surface* to);
 void make_depth_copy();
+void forget_depth_copy();
+void keep_left_depth(Image& kept, const Image& from);
 bool interchangeable(const Image& a, const Image& b);
 // for sampling by these shader stages only (VK_PIPELINE_STAGE_VERTEX/FRAGMENT_SHADER_BIT): the GPU
 // can still overlap the other stages' work with the write before
