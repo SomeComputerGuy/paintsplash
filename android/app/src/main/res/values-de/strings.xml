@@ -600,6 +600,8 @@
     <string name="opt_cheat_paint_hint">Deine Farbe bleibt immer voll.</string>
     <string name="opt_cheat_shop">Kartenladen gratis</string>
     <string name="opt_cheat_shop_hint">Jede Karte im Kartenladen kostet 0 Münzen.</string>
+    <string name="opt_cheat_scraps">Hammerpappen</string>
+    <string name="opt_cheat_scraps_hint">Jede Hammerpappe zählt so oft. So passt schneller mehr Farbe in deinen Hammer.</string>
     <string name="opt_cheat_cards">Eingefärbte Karten</string>
     <string name="opt_cheat_cards_hint">Alle deine Karten sind vollständig eingefärbt.</string>
     <string name="opt_cheat_things">Auch Karten echter Dinge</string>

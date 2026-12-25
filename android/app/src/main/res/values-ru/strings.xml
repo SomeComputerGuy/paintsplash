@@ -587,6 +587,8 @@
     <string name="opt_cheat_paint_hint">Краска всегда на максимуме.</string>
     <string name="opt_cheat_shop">Бесплатный магазин карт</string>
     <string name="opt_cheat_shop_hint">Каждая карта в магазине карт стоит 0 монет.</string>
+    <string name="opt_cheat_scraps">Молоточки</string>
+    <string name="opt_cheat_scraps_hint">Каждый молоточек засчитывается столько раз, и запас краски растёт быстрее.</string>
     <string name="opt_cheat_cards">Раскрашенные карты</string>
     <string name="opt_cheat_cards_hint">Все ваши карты полностью раскрашены.</string>
     <string name="opt_cheat_things">И карты настоящих вещей</string>

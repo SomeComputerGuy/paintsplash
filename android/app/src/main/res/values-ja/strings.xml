@@ -594,6 +594,8 @@
     <string name="opt_cheat_paint_hint">ペンキがいつも満タンになります。</string>
     <string name="opt_cheat_shop">カード屋が無料</string>
     <string name="opt_cheat_shop_hint">カード屋のカードがすべて0コインになります。</string>
+    <string name="opt_cheat_scraps">ハンマープレート</string>
+    <string name="opt_cheat_scraps_hint">ハンマープレート1枚が何枚分になるかを選びます。ペンキの最大量が早く増えます。</string>
     <string name="opt_cheat_cards">色がぬられたカード</string>
     <string name="opt_cheat_cards_hint">すべてのカードに色が完全にぬられます。</string>
     <string name="opt_cheat_things">本物のモノのカードも</string>

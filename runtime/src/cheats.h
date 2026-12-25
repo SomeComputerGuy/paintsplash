@@ -9,6 +9,7 @@ void keep_coins(bool on);
 void keep_paint(bool on);
 void free_shop(bool on);
 int shop_price(uint32_t item);
+void multiply_scraps(int times);
 void paint_cards(bool on);
 void paint_real_things(bool on);
 void fill_by_hearts(bool on);

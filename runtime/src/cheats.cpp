@@ -30,6 +30,7 @@ constexpr uint32_t kHp = 244, kMostHp = 248, kUnitMostHp = 484, kUnitHp = 492, k
 constexpr std::string_view kMushroom = "btl/player/as_btl_kinoko";
 const release::Data kBattles{0x100B5F40};
 std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_no_kamek{false}, g_things{false}, g_shop{false}, g_fill_by_hearts{false}, g_fill_by_mushrooms{false}, g_keep_hp{false};
+std::atomic<int> g_scraps{1};
 struct Thing {
     uint32_t real, replica, painted;
 };
@@ -180,6 +181,11 @@ _KamekComes:
 bl import.paintsplash.KamekComes
 cmpwi r3, 0
 b 0x%08X
+_ScrapsPicked:
+mflr r9
+bl import.paintsplash.ScrapsCounted
+mtlr r9
+b 0x%08X
 0x%08X = b _CoinsAdded
 0x%08X = b _CoinsSet
 0x%08X = b _PaintChanged
@@ -196,12 +202,13 @@ b 0x%08X
 0x%08X = bla import.paintsplash.HpChanges
 0x%08X = bla import.paintsplash.MarioHit
 0x%08X = bla import.paintsplash.MarioDrained
-)ASM", release::code(0x02212230), release::code(0x02212294), release::code(0x02181270), release::code(0x021814D0), release::code(0x022CB468), release::code(0x0221222C), release::code(0x02212290),
+0x%08X = bl _ScrapsPicked
+)ASM", release::code(0x02212230), release::code(0x02212294), release::code(0x02181270), release::code(0x021814D0), release::code(0x022CB468), release::code(0x02211048), release::code(0x0221222C), release::code(0x02212290),
              release::code(0x02212320), release::code(0x0218126C), release::code(0x021814CC), release::code(0x022CB464),
              release::code(0x02621F7C), release::code(0x0261F3DC), release::code(0x0262332C), release::code(0x026233D0),
              release::code(0x022C4DF0), release::code(0x022C7354),
              release::code(0x0213D0E8),
-             release::code(0x0231F770), release::code(0x0213DD40), release::code(0x02144274));
+             release::code(0x0231F770), release::code(0x0213DD40), release::code(0x02144274), release::code(0x022C7374));
     return text;
 }
 
@@ -213,6 +220,7 @@ int shop_price(uint32_t item) { return g_free ? 0 : (int16_t)ld16(item + kItemPr
 void fill_by_hearts(bool on) { g_fill_by_hearts = on; }
 void fill_by_mushrooms(bool on) { g_fill_by_mushrooms = on; }
 void keep_hp(bool on) { g_keep_hp = on; }
+void multiply_scraps(int times) { g_scraps = times == 2 || times == 5 || times == 10 ? times : 1; }
 void paint_cards(bool on) { g_cards = on; }
 void paint_real_things(bool on) { g_things = on; }
 bool paints_cards() { return cards(); }
@@ -284,4 +292,8 @@ HLE(paintsplash, HpChanges) {
 
 HLE(paintsplash, MarioHit) { hurt(c->r[28], c->f[29].ps0); }
 HLE(paintsplash, MarioDrained) { hurt(c->r[28], c->f[10].ps0); }
+
+HLE(paintsplash, ScrapsCounted) {
+    if (g_on.load(std::memory_order_relaxed)) c->r[4] *= g_scraps.load(std::memory_order_relaxed);
+}
 }

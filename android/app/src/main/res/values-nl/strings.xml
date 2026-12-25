@@ -591,6 +591,8 @@
     <string name="opt_cheat_paint_hint">Je verf blijft altijd vol.</string>
     <string name="opt_cheat_shop">Gratis kaartenwinkel</string>
     <string name="opt_cheat_shop_hint">Elke kaart in de kaartenwinkel kost 0 munten.</string>
+    <string name="opt_cheat_scraps">Hamer-EP</string>
+    <string name="opt_cheat_scraps_hint">Alle hamer-EP telt zo vaak mee, zodat er sneller meer verf in je hamer past.</string>
     <string name="opt_cheat_cards">Ingekleurde kaarten</string>
     <string name="opt_cheat_cards_hint">Al je kaarten zijn volledig ingekleurd.</string>
     <string name="opt_cheat_things">Ook echte voorwerpen</string>

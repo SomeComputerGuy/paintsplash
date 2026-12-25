@@ -1543,6 +1543,10 @@ final class OptionsMenu extends Dialog {
             toggle(R.string.opt_cheat_coins, R.string.opt_cheat_coins_hint, a.prefs.getBoolean("cheat_coins", false), on -> a.setBool("cheat_coins", on));
             indentNext = true;
             toggle(R.string.opt_cheat_paint, R.string.opt_cheat_paint_hint, a.prefs.getBoolean("cheat_paint", false), on -> a.setBool("cheat_paint", on));
+            int[] times = {1, 2, 5, 10};
+            indentNext = true;
+            choice(R.string.opt_cheat_scraps, R.string.opt_cheat_scraps_hint, new String[]{a.getString(R.string.opt_off), "×2", "×5", "×10"},
+                    indexOf(times, a.prefs.getInt("cheat_scraps", 1)), i -> a.setCheatScraps(times[i]));
             indentNext = true;
             toggle(R.string.opt_cheat_cards, R.string.opt_cheat_cards_hint, a.prefs.getBoolean("cheat_cards", false), on -> {
                 a.setBool("cheat_cards", on);

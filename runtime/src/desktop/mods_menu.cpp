@@ -1,6 +1,8 @@
 #include "mods_menu.h"
 
 #include <cstring>
+#include <algorithm>
+#include <array>
 #include <filesystem>
 
 #include "../unused_cards.h"
@@ -111,6 +113,13 @@ std::vector<Row> packs_page() {
     return rows;
 }
 
+Row scraps() {
+    static constexpr std::array kTimes{1, 2, 5, 10};
+    const auto now = std::ranges::find(kTimes, options::number("cheat_scraps", 1));
+    return {.kind = Row::Choice, .label = text("opt_cheat_scraps"), .hint = text("opt_cheat_scraps_hint"), .values = {text("opt_off"), "×2", "×5", "×10"},
+            .at = now == kTimes.end() ? 0 : (int)(now - kTimes.begin()), .act = [](int i) { options::set("cheat_scraps", kTimes[i]); }, .indent = true};
+}
+
 }  // namespace
 
 std::vector<Row> rows() {
@@ -136,6 +145,7 @@ std::vector<Row> rows() {
         for (const char* name : {"cheat_coins", "cheat_shop", "cheat_paint", "cheat_cards", "cheat_hearts", "cheat_mushrooms", "cheat_hp", "cheat_kamek"}) {
             all.push_back(cheat(name));
             if (!strcmp(name, "cheat_cards") && options::number(name, 0)) all.push_back(cheat("cheat_things"));
+            if (!strcmp(name, "cheat_paint")) all.push_back(scraps());
         }
     }
     all.push_back(heading("opt_group_third_party"));
