@@ -4789,7 +4789,7 @@ static uint32_t units_reading(const uint32_t* regs, const Shader* sh, bool verte
 
 static uint32_t replaced_targets(const uint32_t* regs, bool rect, Shader* vs, const Shader* ps, const LatteFetchShader* fs, uint32_t indexType,
                                  uint32_t indexAddr, uint32_t baseVertex, Surface* const* colors, uint32_t targetMask, uint32_t w,
-                                 uint32_t h, float k, float ky) {
+                                 uint32_t h, float k, float ky, bool traced = true) {
     const uint32_t colorControl = regs[REGADDR::CB_COLOR_CONTROL];
     if (ps->discards || !R.features.independentBlend || (colorControl & 0x70) || ((colorControl >> 16) & 0xFF) != 0xCC ||
         (regs[REGADDR::PA_CL_VTE_CNTL] & 0x3F) != 0x3F)
@@ -4809,6 +4809,7 @@ static uint32_t replaced_targets(const uint32_t* regs, bool rect, Shader* vs, co
     const VkViewport vp = guest_viewport(regs, k, ky);
     const float top = std::min(vp.y, vp.y + vp.height), bottom = std::max(vp.y, vp.y + vp.height);
     if (!(vp.x <= 0 && vp.x + vp.width >= (float)w && top <= 0 && bottom >= (float)h)) return 0;
+    if (!traced) return replaced;
     float corners[4][4];
     if (!quad_corners(regs, vs, fs, indexType, indexAddr, baseVertex, rect ? 3 : 4, corners)) return 0;
     return (rect ? rect_covers_clip_space(corners) : quad_covers_clip_space(corners)) ? replaced : 0;
@@ -6120,8 +6121,10 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     StageTextures& vtex = P.vtex;
     StageTextures& ptex = P.ptex;
     uint32_t replaced = 0;
-    if ((prim == 0x13 ? count == 4 : prim == 0x11 && (count == 3 || count == 4)) && instances == 1 && !hudCov && !cf && !cb && !sx && !sy && ex == w && ey == h &&
-        (!depth || borrowedDepth || !(depthControl & 3)))
+    const bool everywhere = instances == 1 && !hudCov && !sx && !sy && ex == w && ey == h && (!depth || borrowedDepth || !(depthControl & 3));
+    const bool page = everywhere && prim == 4 && count == 6 && mask == 1 && colors[0] && shown_copy_waits(colors[0]) &&
+                      replaced_targets(regs, false, vs, ps, fs, indexType, indexAddr, baseVertex, colors, targetMask, w, h, k, ky, false) == 0x101;
+    if (everywhere && !cf && !cb && (prim == 0x13 ? count == 4 : prim == 0x11 && (count == 3 || count == 4)))
         replaced = replaced_targets(regs, prim == 0x11, vs, ps, fs, indexType, indexAddr, baseVertex, colors, targetMask, w, h, k, ky);
     if (replaced == 0x101 && mask == 1 && !g_tv_page.redrawing && tv_page_unseen(colors[0])) {
         hold(g_tv_page, regs, prim, count, indexType, indexAddr, baseVertex, instances);
@@ -6135,6 +6138,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     }
     if (const Surface* c = g_game_copy.second; replaced && c) g_copy_read_too = units_reading(regs, vs, true, c->addr) || units_reading(regs, ps, false, c->addr);
     FeedbackSwapScope unswap;
+    if (page && take_copied_target(colors[0]->img, R.drc.img)) R.drc.viewed = VK_NULL_HANDLE;
     resolve_textures(regs, vs, true, colors, depth, replaced, vtex);
     resolve_textures(regs, ps, false, colors, depth, replaced, ptex);
     note_pass_reads(vtex, VK_PIPELINE_STAGE_VERTEX_SHADER_BIT);

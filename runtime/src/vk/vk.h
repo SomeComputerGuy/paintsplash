@@ -130,6 +130,7 @@ struct Surface {
 struct Screen {
     Image img;                          // last image copied to the scan buffer
     VkImageView view = VK_NULL_HANDLE;  // for presentation
+    VkImage viewed = VK_NULL_HANDLE;
     std::atomic<bool> srgb{false};      // scan buffer is sRGB: presentation applies the encoding
     bool fill = false, fillNext = false;
     float dark = 0, darkNext = 0;
@@ -314,6 +315,7 @@ void dynres_gpu_interval(double startNs, double endNs);
 bool low_memory();
 bool tv_copy_waits(const Surface* s);
 bool tv_page_unseen(const Surface* s);
+bool shown_copy_waits(const Surface* s);
 void draw_tv_page(uint32_t addr);
 float dynres_scale(float setting);
 int dynamic_resolution_level();

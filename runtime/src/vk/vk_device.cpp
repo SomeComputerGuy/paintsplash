@@ -1922,7 +1922,11 @@ void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent
     constexpr float kTurn[4] = {1, 0, -1, 0};
     pc[10] = kTurn[turn], pc[11] = turn ? kTurn[turn - 1] : 0;
     VkDescriptorSet set = alloc_descriptor_set(g_present_dsl);
-    if (!scr.view) scr.view = make_view(scr.img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
+    if (scr.viewed != scr.img.image) {
+        if (scr.view) on_complete([old = scr.view] { vkDestroyImageView(R.device, old, nullptr); });
+        scr.view = make_view(scr.img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
+        scr.viewed = scr.img.image;
+    }
     VkDescriptorImageInfo ii{R.linearClamp, scr.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
     VkWriteDescriptorSet w{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
     w.dstSet = set;
@@ -3225,6 +3229,15 @@ static uint64_t guest_place(const Surface* s) { return (uint64_t)s->addr << 32 |
 bool pad_left_out(const Surface* target) { return g_pad_left_out && target && guest_place(target) == g_pad_from; }
 bool pad_old() { return g_pad_old; }
 
+static struct ShownCopy {
+    const Surface* from = nullptr;
+    uint64_t frame = 0;
+} g_shown_copy;
+
+bool shown_copy_waits(const Surface* s) {
+    return g_shown_copy.from == s && g_shown_copy.frame == R.frame && hidden_tv_on() && !g_tv_shown_last.load(std::memory_order_relaxed);
+}
+
 static void record_scan_copy(Surface* s, uint32_t target) {
     Screen& scr = (target & 1) ? R.tv : R.drc;
     DrcMarks* const marks = target & 1 ? nullptr : g_drc_marks.load(std::memory_order_acquire);
@@ -3236,22 +3249,16 @@ static void record_scan_copy(Surface* s, uint32_t target) {
         if (g_pad_old) return;
     }
     const ProfName name(target & 1 ? "TV" : "GamePad");
-    if (!scr.img.image || scr.img.width != s->img.width || scr.img.height != s->img.height || scr.img.format != s->img.format) {
-        if (scr.img.image) {
-            // the old image may still be in use by queued presents
-            Image old = scr.img;
-            VkImageView oldView = scr.view;
-            on_complete([old, oldView] {
-                if (oldView) vkDestroyImageView(R.device, oldView, nullptr);
-                vmaDestroyImage(R.vma, old.image, old.alloc);
-            });
-        }
+    const VkImageUsageFlags usage = s->img.usage | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+    if (!scr.img.image || scr.img.width != s->img.width || scr.img.height != s->img.height || scr.img.format != s->img.format || scr.img.usage != usage) {
+        if (scr.img.image) retire_image(scr.img);
         scr.img = Image{};
-        scr.view = VK_NULL_HANDLE;
-        if (!create_image(scr.img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, s->img.format, s->img.width, s->img.height, 1, 1, 1,
-                          VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | (marks ? VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT : 0), false,
-                          false, false))
-            return;
+        scr.viewed = VK_NULL_HANDLE;
+        if (!create_image(scr.img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, s->img.format, s->img.width, s->img.height, 1, 1, 1, usage, false, false, false)) return;
+    }
+    if (!marks && copy_whole(s->img, scr.img)) {
+        if (!(target & 1)) g_shown_copy = {s, R.frame};
+        return;
     }
     prepare(s->img, Use::COPY_SRC);
     prepare(scr.img, Use::COPY_DST);
