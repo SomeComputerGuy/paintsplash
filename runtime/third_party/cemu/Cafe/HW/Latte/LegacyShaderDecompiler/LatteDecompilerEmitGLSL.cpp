@@ -3283,10 +3283,10 @@ void _emitExportCode(LatteDecompilerShaderContext* shaderContext, LatteDecompile
 				}
 				// pixel color output
 				src->addFmt("passPixelColor{} = ", pixelColorOutputIndex);
-				if (shaderContext->options->finiteColorOutputs)
+				if (shaderContext->options->finiteColorOutputs && !(cfInstruction->exportFinite & (1 << i)))
 					src->add("paintsplash_finite(");
 				_emitExportGPRReadCode(shaderContext, cfInstruction, LATTE_DECOMPILER_DTYPE_FLOAT, i);
-				if (shaderContext->options->finiteColorOutputs)
+				if (shaderContext->options->finiteColorOutputs && !(cfInstruction->exportFinite & (1 << i)))
 					src->add(")");
 				src->add(";" _CRLF);
 

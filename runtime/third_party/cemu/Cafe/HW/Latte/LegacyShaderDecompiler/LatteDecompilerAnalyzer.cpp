@@ -9,6 +9,8 @@
 #include "Cafe/HW/Latte/Core/LatteShader.h"
 #include "Cafe/HW/Latte/Renderer/Renderer.h"
 #include "Common/MemPtr.h"
+#include <unordered_map>
+#include <unordered_set>
 #include "Cafe/HW/Latte/ISA/LatteReg.h" // patched include path
 #ifdef ENABLE_METAL
 #include "HW/Latte/Renderer/Metal/MetalCommon.h"
@@ -1365,6 +1367,562 @@ namespace
 		}
 	}
 }
+
+bool LatteDecompiler_isFixedPointTexture(const uint32* words)
+{
+	using enum Latte::E_HWFMT;
+	if ((words[4] & 0x300) != 0)
+		return false;
+	switch ((Latte::E_HWFMT)(words[1] >> 26))
+	{
+	case HWFMT_BC1:
+	case HWFMT_BC2:
+	case HWFMT_BC3:
+	case HWFMT_BC4:
+	case HWFMT_BC5:
+	case HWFMT_4_4:
+	case HWFMT_5_6_5:
+	case HWFMT_1_5_5_5:
+	case HWFMT_4_4_4_4:
+	case HWFMT_5_5_5_1:
+	case HWFMT_2_10_10_10:
+	case HWFMT_10_10_10_2:
+		return true;
+	case HWFMT_8:
+	case HWFMT_8_8:
+	case HWFMT_8_8_8_8:
+		return (words[4] & 0xFF) == 0;
+	default:
+		return false;
+	}
+}
+
+namespace
+{
+	constexpr double kRangeEnd = 1e38;
+	constexpr double kInf = std::numeric_limits<double>::infinity();
+
+	struct Range
+	{
+		double lo = 0.0, hi = 0.0;
+		bool nan = false;
+		uint32 id = 0;
+		uint32 zero = 0;
+		bool bounded() const { return !nan && lo > -kInf && hi < kInf; }
+		bool hasZero() const { return lo <= 0.0 && hi >= 0.0; }
+	};
+
+	Range _any() { return {-kInf, kInf, true}; }
+
+	Range _made(double lo, double hi, bool nan = false)
+	{
+		if (lo != 0.0)
+			lo -= std::abs(lo) * 1e-6;
+		if (hi != 0.0)
+			hi += std::abs(hi) * 1e-6;
+		return {lo < -kRangeEnd ? -kInf : std::min(lo, kRangeEnd), hi > kRangeEnd ? kInf : std::max(hi, -kRangeEnd), nan};
+	}
+
+	Range _joined(const Range& a, const Range& b)
+	{
+		return {std::min(a.lo, b.lo), std::max(a.hi, b.hi), a.nan || b.nan, a.id == b.id ? a.id : 0, 0};
+	}
+
+	Range _product(const Range& a, const Range& b, bool square, bool zeroWins)
+	{
+		auto mul = [](double x, double y) { return x == 0.0 || y == 0.0 ? 0.0 : x * y; };
+		const double p[4] = {mul(a.lo, b.lo), mul(a.lo, b.hi), mul(a.hi, b.lo), mul(a.hi, b.hi)};
+		const bool nan = a.nan || b.nan || (!zeroWins && ((!a.bounded() && b.hasZero()) || (!b.bounded() && a.hasZero())));
+		double lo = *std::min_element(p, p + 4);
+		if (square)
+			lo = std::max(lo, 0.0);
+		return _made(lo, *std::max_element(p, p + 4), nan);
+	}
+
+	Range _sum(const Range& a, const Range& b)
+	{
+		const bool nan = a.nan || b.nan || (a.hi == kInf && b.lo == -kInf) || (a.lo == -kInf && b.hi == kInf);
+		return nan ? _any() : _made(a.lo + b.lo, a.hi + b.hi);
+	}
+
+	Range _larger(const Range& a, const Range& b, bool smaller)
+	{
+		if (a.nan || b.nan)
+			return _any();
+		return {smaller ? std::min(a.lo, b.lo) : std::max(a.lo, b.lo), smaller ? std::min(a.hi, b.hi) : std::max(a.hi, b.hi)};
+	}
+
+	Range _ofBits(uint32 v)
+	{
+		if ((v & 0x7F800000) == 0x7F800000)
+			return _any();
+		float f;
+		memcpy(&f, &v, 4);
+		return {f, f};
+	}
+
+	struct Finiteness
+	{
+		LatteDecompilerShaderContext* ctx;
+		Range reg[128][4];
+		Range pv[4], ps;
+		uint32 ids = 0;
+		std::unordered_set<uint32> sizes;
+		std::unordered_map<uint32, Range> truncated;
+		struct ZeroSign
+		{
+			LatteDecompilerALUInstruction* inst = nullptr;
+			uint8 before = 0;
+			uint32 from[2]{};
+		};
+		std::vector<ZeroSign> zeroSigns{1};
+
+		uint32 zeroOf(uint32 a, uint32 b)
+		{
+			if (!a || !b || a == b)
+				return a ? a : b;
+			zeroSigns.push_back({nullptr, 0, {a, b}});
+			return (uint32)zeroSigns.size() - 1;
+		}
+
+		void keepZeroSign(uint32 zero)
+		{
+			std::vector<uint32> open{zero};
+			while (!open.empty())
+			{
+				const ZeroSign z = zeroSigns[open.back()];
+				zeroSigns[open.back()] = {};
+				open.pop_back();
+				if (z.inst)
+					z.inst->srcMayBeNonFinite = z.before;
+				for (uint32 from : z.from)
+					if (from)
+						open.push_back(from);
+			}
+		}
+
+		uint32 zeroOfResult(LatteDecompilerALUInstruction& inst, const Range* s, uint8 before)
+		{
+			auto product = [&]() -> uint32 {
+				if ((!s[0].hasZero() && !s[1].hasZero()) || sameValue(inst, s[0], s[1]))
+					return 0;
+				const uint32 from = zeroOf(s[0].zero, s[1].zero);
+				if (((before ^ inst.srcMayBeNonFinite) & 3) == 0 || !multipliesStrictly(inst))
+					return from;
+				zeroSigns.push_back({&inst, before, {from, 0}});
+				return (uint32)zeroSigns.size() - 1;
+			};
+			if (inst.isOP3)
+				switch (inst.opcode)
+				{
+				case ALU_OP3_INST_MULADD:
+				case ALU_OP3_INST_MULADD_M2:
+				case ALU_OP3_INST_MULADD_M4:
+				case ALU_OP3_INST_MULADD_D2:
+				case ALU_OP3_INST_MULADD_IEEE: return s[2].hasZero() ? zeroOf(product(), s[2].zero) : 0;
+				case ALU_OP3_INST_CMOVE:
+				case ALU_OP3_INST_CMOVGT:
+				case ALU_OP3_INST_CMOVGE: return zeroOf(s[1].zero, s[2].zero);
+				default:
+					keepZeroSign(s[0].zero);
+					return zeroOf(s[1].zero, s[2].zero);
+				}
+			switch (inst.opcode)
+			{
+			case ALU_OP2_INST_MUL:
+			case ALU_OP2_INST_MUL_IEEE: return product();
+			case ALU_OP2_INST_ADD: return s[0].hasZero() && s[1].hasZero() ? zeroOf(s[0].zero, s[1].zero) : 0;
+			case ALU_OP2_INST_MAX:
+			case ALU_OP2_INST_MAX_DX10:
+			case ALU_OP2_INST_MIN:
+			case ALU_OP2_INST_MIN_DX10:
+			case ALU_OP2_INST_MOV:
+			case ALU_OP2_INST_FLOOR:
+			case ALU_OP2_INST_TRUNC:
+			case ALU_OP2_INST_RNDNE:
+			case ALU_OP2_INST_FRACT:
+			case ALU_OP2_INST_SIN:
+			case ALU_OP2_INST_SQRT_IEEE: return zeroOf(s[0].zero, s[1].zero);
+			case ALU_OP2_INST_COS:
+			case ALU_OP2_INST_EXP_IEEE:
+			case ALU_OP2_INST_LOG_CLAMPED:
+			case ALU_OP2_INST_LOG_IEEE:
+			case ALU_OP2_INST_FLT_TO_INT:
+			case ALU_OP2_INST_FLT_TO_UINT:
+			case ALU_OP2_INST_MOVA_FLOOR:
+			case ALU_OP2_INST_SETE:
+			case ALU_OP2_INST_SETGT:
+			case ALU_OP2_INST_SETGE:
+			case ALU_OP2_INST_SETNE:
+			case ALU_OP2_INST_SETE_DX10:
+			case ALU_OP2_INST_SETGT_DX10:
+			case ALU_OP2_INST_SETGE_DX10:
+			case ALU_OP2_INST_SETNE_DX10:
+			case ALU_OP2_INST_PRED_SETE:
+			case ALU_OP2_INST_PRED_SETGT:
+			case ALU_OP2_INST_PRED_SETGE:
+			case ALU_OP2_INST_PRED_SETNE:
+			case ALU_OP2_INST_KILLE:
+			case ALU_OP2_INST_KILLGT:
+			case ALU_OP2_INST_KILLGE: return 0;
+			default:
+				keepZeroSign(s[0].zero);
+				keepZeroSign(s[1].zero);
+				return 0;
+			}
+		}
+
+		static bool multipliesStrictly(const LatteDecompilerALUInstruction& inst)
+		{
+			if (inst.opcode == (inst.isOP3 ? ALU_OP3_INST_MULADD_IEEE : ALU_OP2_INST_MUL_IEEE))
+				return false;
+			for (int i = 0; i < 2; i++)
+				if (GPU7_ALU_SRC_IS_LITERAL(inst.sourceOperand[i].sel) || GPU7_ALU_SRC_IS_ANY_CONST(inst.sourceOperand[i].sel))
+					return false;
+			return true;
+		}
+
+		Range named(Range r)
+		{
+			r.id = ++ids;
+			return r;
+		}
+
+		Range raw(const LatteDecompilerALUInstruction& inst, int i)
+		{
+			const auto& op = inst.sourceOperand[i];
+			const uint32 sel = op.sel;
+			if (GPU7_ALU_SRC_IS_GPR(sel))
+				return op.rel ? _any() : reg[sel][op.chan & 3];
+			if (GPU7_ALU_SRC_IS_PV(sel))
+				return pv[op.chan & 3];
+			if (GPU7_ALU_SRC_IS_PS(sel))
+				return ps;
+			if (GPU7_ALU_SRC_IS_LITERAL(sel))
+				return _ofBits(inst.literalData.w[op.chan & 3]);
+			if (GPU7_ALU_SRC_IS_CONST_1F(sel))
+				return {1.0, 1.0};
+			if (GPU7_ALU_SRC_IS_CONST_0_5F(sel))
+				return {0.5, 0.5};
+			if (GPU7_ALU_SRC_IS_CONST_0F(sel) || GPU7_ALU_SRC_IS_CONST_1I(sel))
+				return {};
+			return _any();
+		}
+
+		Range source(const LatteDecompilerALUInstruction& inst, int i)
+		{
+			Range r = raw(inst, i);
+			if (inst.sourceOperand[i].abs)
+				r = {r.hasZero() ? 0.0 : std::min(std::abs(r.lo), std::abs(r.hi)), std::max(std::abs(r.lo), std::abs(r.hi)), r.nan, r.id, 0};
+			if (inst.sourceOperand[i].neg)
+				r = {-r.hi, -r.lo, r.nan, r.id, r.zero};
+			return r;
+		}
+
+		bool sameValue(const LatteDecompilerALUInstruction& inst, const Range& a, const Range& b)
+		{
+			return a.id && a.id == b.id && inst.sourceOperand[0].abs == inst.sourceOperand[1].abs && inst.sourceOperand[0].neg == inst.sourceOperand[1].neg;
+		}
+
+		Range finished(const LatteDecompilerALUInstruction& inst, Range r)
+		{
+			if (inst.omod)
+			{
+				const double k = inst.omod == ALU_OMOD_MUL2 ? 2.0 : inst.omod == ALU_OMOD_MUL4 ? 4.0 : 0.5;
+				r = _made(r.lo * k, r.hi * k, r.nan);
+			}
+			if (inst.destClamp)
+				r = r.nan ? _any() : Range{std::clamp(r.lo, 0.0, 1.0), std::clamp(r.hi, 0.0, 1.0)};
+			return r.id ? r : named(r);
+		}
+
+		Range result(LatteDecompilerALUInstruction& inst, const Range* s)
+		{
+			if (inst.isOP3)
+			{
+				double k = 1.0;
+				switch (inst.opcode)
+				{
+				case ALU_OP3_INST_MULADD_M2: k = 2.0; break;
+				case ALU_OP3_INST_MULADD_M4: k = 4.0; break;
+				case ALU_OP3_INST_MULADD_D2: k = 0.5; break;
+				case ALU_OP3_INST_MULADD:
+				case ALU_OP3_INST_MULADD_IEEE: break;
+				case ALU_OP3_INST_CMOVE:
+				case ALU_OP3_INST_CMOVGT:
+				case ALU_OP3_INST_CMOVGE:
+				case ALU_OP3_INST_CNDE_INT:
+				case ALU_OP3_INST_CNDGT_INT:
+				case ALU_OP3_INST_CMOVGE_INT: return named(_joined(s[1], s[2]));
+				default: return _any();
+				}
+				const Range r = _sum(_product(s[0], s[1], sameValue(inst, s[0], s[1]), inst.opcode != ALU_OP3_INST_MULADD_IEEE), s[2]);
+				return _made(r.lo * k, r.hi * k, r.nan);
+			}
+			switch (inst.opcode)
+			{
+			case ALU_OP2_INST_ADD: return _sum(s[0], s[1]);
+			case ALU_OP2_INST_MUL: return _product(s[0], s[1], sameValue(inst, s[0], s[1]), true);
+			case ALU_OP2_INST_MUL_IEEE: return _product(s[0], s[1], sameValue(inst, s[0], s[1]), false);
+			case ALU_OP2_INST_MAX:
+			case ALU_OP2_INST_MAX_DX10: return _larger(s[0], s[1], false);
+			case ALU_OP2_INST_MIN:
+			case ALU_OP2_INST_MIN_DX10: return _larger(s[0], s[1], true);
+			case ALU_OP2_INST_MOV: return s[0];
+			case ALU_OP2_INST_FLOOR:
+			case ALU_OP2_INST_TRUNC:
+			case ALU_OP2_INST_RNDNE: return s[0].bounded() ? _made(s[0].lo - 1.0, s[0].hi + 1.0) : s[0].nan ? _any() : Range{-kInf, kInf};
+			case ALU_OP2_INST_FRACT: return s[0].bounded() ? Range{0.0, 1.0} : _any();
+			case ALU_OP2_INST_SIN:
+			case ALU_OP2_INST_COS: return s[0].lo > -1e30 && s[0].hi < 1e30 && !s[0].nan ? Range{-1.01, 1.01} : _any();
+			case ALU_OP2_INST_SQRT_IEEE: return s[0].nan || s[0].lo < 0.0 ? _any() : _made(std::sqrt(s[0].lo), std::sqrt(s[0].hi));
+			case ALU_OP2_INST_EXP_IEEE: return s[0].nan ? _any() : _made(0.0, 1.01 * std::exp2(std::min(s[0].hi, 200.0)));
+			case ALU_OP2_INST_LOG_CLAMPED:
+			case ALU_OP2_INST_LOG_IEEE:
+				if (s[0].nan || s[0].lo < 0.0)
+					return _any();
+				return s[0].lo > 1e-30 ? _made(std::log2(s[0].lo) - 0.01, std::log2(s[0].hi) + 0.01) : _made(-kInf, std::log2(std::max(s[0].hi, 1.0)) + 0.01);
+			case ALU_OP2_INST_RECIP_IEEE:
+				if (s[0].nan)
+					return _any();
+				if (s[0].lo > 1e-30 || s[0].hi < -1e-30)
+					return _made(1.0 / s[0].hi, 1.0 / s[0].lo);
+				return {-kInf, kInf};
+			case ALU_OP2_INST_RECIPSQRT_IEEE:
+				if (s[0].nan || s[0].lo < 0.0)
+					return _any();
+				return s[0].lo > 1e-30 ? _made(1.0 / std::sqrt(s[0].hi), 1.0 / std::sqrt(s[0].lo)) : Range{-kInf, kInf};
+			case ALU_OP2_INST_SETE:
+			case ALU_OP2_INST_SETGT:
+			case ALU_OP2_INST_SETGE:
+			case ALU_OP2_INST_SETNE: return {0.0, 1.0};
+			case ALU_OP2_INST_FLT_TO_INT:
+			{
+				const Range r = named(_any());
+				if (s[0].bounded())
+					truncated[r.id] = _made(std::min(s[0].lo, -2147483648.0), std::max(s[0].hi, 2147483648.0));
+				return r;
+			}
+			case ALU_OP2_INST_INT_TO_FLOAT:
+				if (sizes.count(s[0].id))
+					return {1.0, 65536.0};
+				if (auto it = truncated.find(s[0].id); it != truncated.end())
+					return it->second;
+				return _any();
+			case ALU_OP2_INST_AND_INT:
+				for (int i = 0; i < 2; i++)
+					if (GPU7_ALU_SRC_IS_LITERAL(inst.sourceOperand[i].sel))
+						if (const uint32 v = inst.literalData.w[inst.sourceOperand[i].chan & 3]; v < 0x7F000000)
+							return {0.0, _ofBits(v | 0x7FFFFF).hi};
+				return _any();
+			default: return _any();
+			}
+		}
+
+		void group(LatteDecompilerALUInstruction* first, LatteDecompilerALUInstruction* end)
+		{
+			struct Write { uint32 gpr, elem; bool rel; Range r; };
+			std::vector<Write> writes;
+			Range newPv[4] = {pv[0], pv[1], pv[2], pv[3]}, newPs = ps, dot, cube;
+			bool haveDot = false;
+			bool zeroIsPositive = false;
+			uint32 zero = 0;
+			LatteDecompilerALUInstruction* firstDot = nullptr;
+			for (auto* i = first; i < end; i++)
+			{
+				if (i->isOP3 || (i->opcode != ALU_OP2_INST_DOT4 && i->opcode != ALU_OP2_INST_DOT4_IEEE && i->opcode != ALU_OP2_INST_CUBE))
+					continue;
+				const Range a = source(*i, 0), b = source(*i, 1);
+				if (i->opcode == ALU_OP2_INST_CUBE)
+				{
+					cube = _joined(cube, _joined(a, b));
+					zero = zeroOf(zero, zeroOf(a.zero, b.zero));
+					continue;
+				}
+				if (haveDot && (i->omod != firstDot->omod || i->destClamp != firstDot->destClamp))
+					dot = _any();
+				if (!haveDot)
+					firstDot = i;
+				haveDot = true;
+				dot = _sum(dot, _product(a, b, sameValue(*i, a, b), false));
+				zero = zeroOf(zero, zeroOf(a.zero, b.zero));
+				zeroIsPositive |= sameValue(*i, a, b);
+			}
+			if (haveDot)
+				dot = finished(*firstDot, {dot.lo, dot.hi, dot.nan});
+			for (auto* i = first; i < end; i++)
+			{
+				if (!i->isOP3 && i->opcode == ALU_OP2_INST_NOP)
+					continue;
+				Range s[3];
+				const uint8 before = i->srcMayBeNonFinite;
+				i->srcMayBeNonFinite = 0;
+				for (int k = 0; k < (i->isOP3 ? 3 : 2); k++)
+				{
+					s[k] = i->sourceOperand[k].sel == (uint32)GPU7_ALU_SRC_UNUSED ? Range{} : source(*i, k);
+					if (!s[k].bounded())
+						i->srcMayBeNonFinite |= before & (1 << k);
+				}
+				Range r;
+				if (!i->isOP3 && (i->opcode == ALU_OP2_INST_DOT4 || i->opcode == ALU_OP2_INST_DOT4_IEEE))
+					r = dot;
+				else if (!i->isOP3 && i->opcode == ALU_OP2_INST_CUBE)
+					r = finished(*i, cube.bounded() ? _made(2.0 * std::min(cube.lo, -cube.hi) - 5.0, 2.0 * std::max(cube.hi, -cube.lo) + 5.0) : _any());
+				else
+				{
+					r = result(*i, s);
+					if (!i->isOP3 && i->opcode == ALU_OP2_INST_MOV && (i->sourceOperand[0].abs || i->sourceOperand[0].neg || i->omod || i->destClamp))
+						r.id = 0;
+					else if (!i->isOP3 && i->opcode == ALU_OP2_INST_FLT_TO_INT)
+						;
+					else if (i->isOP3 || i->opcode != ALU_OP2_INST_MOV)
+						r.id = 0;
+					r = finished(*i, r);
+				}
+				const bool reduction = !i->isOP3 && (i->opcode == ALU_OP2_INST_DOT4 || i->opcode == ALU_OP2_INST_DOT4_IEEE || i->opcode == ALU_OP2_INST_CUBE);
+				r.zero = reduction ? (zeroIsPositive ? 0 : zero) : zeroOfResult(*i, s, before);
+				if (!r.hasZero())
+					r.zero = 0;
+				(i->aluUnit < 4 ? newPv[i->aluUnit] : newPs) = r;
+				if (i->writeMask)
+					writes.push_back({i->destGpr, i->destElem, i->destRel != 0, r});
+			}
+			for (auto& w : writes)
+			{
+				if (w.rel)
+				{
+					for (auto& g : reg)
+						for (Range& e : g)
+						{
+							const uint32 z = zeroOf(e.zero, w.r.zero);
+							e = named(_joined(e, w.r));
+							e.zero = z;
+						}
+				}
+				else if (w.gpr < 128 && w.elem < 4)
+					reg[w.gpr][w.elem] = w.r;
+			}
+			std::copy(newPv, newPv + 4, pv);
+			ps = newPs;
+		}
+
+		Range sampled(sint32 unit)
+		{
+			if (unit < 0 || unit >= LATTE_NUM_MAX_TEX_UNITS)
+				return {};
+			if (!ctx->options->checkedInputs || !LatteDecompiler_isFixedPointTexture(ctx->contextRegisters + Latte::REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS + unit * 7))
+				return _any();
+			ctx->shader->fixedPointTextures |= 1u << unit;
+			return {-1.001, 1.001};
+		}
+
+		void texture(const LatteDecompilerTEXInstruction& t)
+		{
+			if (t.opcode == GPU7_TEX_INST_SET_CUBEMAP_INDEX || t.opcode == GPU7_TEX_INST_SET_GRADIENTS_H || t.opcode == GPU7_TEX_INST_SET_GRADIENTS_V)
+				return;
+			Range r[4];
+			for (int f = 0; f < 4; f++)
+				switch (t.opcode)
+				{
+				case GPU7_TEX_INST_SAMPLE_C:
+				case GPU7_TEX_INST_SAMPLE_C_L:
+				case GPU7_TEX_INST_SAMPLE_C_LZ: r[f] = {0.0, 1.0}; break;
+				case GPU7_TEX_INST_SAMPLE:
+				case GPU7_TEX_INST_SAMPLE_L:
+				case GPU7_TEX_INST_SAMPLE_LB:
+				case GPU7_TEX_INST_SAMPLE_LZ:
+				case GPU7_TEX_INST_SAMPLE_G:
+				case GPU7_TEX_INST_FETCH4:
+				case GPU7_TEX_INST_LD: r[f] = sampled(t.textureFetch.textureIndex); break;
+				default: r[f] = _any(); break;
+				}
+			for (int f = 0; f < 4; f++)
+				if (t.dstSel[f] != 7 && t.dstGpr >= 0 && t.dstGpr < 128)
+				{
+					reg[t.dstGpr][f] = named(t.dstSel[f] < 4 ? r[f] : Range{0.0, 1.0});
+					if (t.opcode == GPU7_TEX_INST_GET_TEXTURE_RESINFO && t.dstSel[f] < 2 && ctx->shader->textureUnitDim[t.textureFetch.textureIndex] == Latte::E_DIM::DIM_2D)
+						sizes.insert(reg[t.dstGpr][f].id);
+				}
+		}
+
+		void inputs()
+		{
+			const LatteShaderPSInputTable* table = LatteSHRC_GetPSInputTable();
+			for (sint32 i = 0; i < table->count && i < 128; i++)
+				for (int f = 0; f < 4; f++)
+				{
+					const bool position = table->import[i].semanticId == LATTE_ANALYZER_IMPORT_INDEX_SPIPOSITION;
+					reg[i][f] = named(position ? (f < 2 ? Range{-65536.0, 65536.0} : _any()) : _any());
+				}
+			if (table->paramGen && table->paramGenGPR < 128)
+				for (Range& e : reg[table->paramGenGPR])
+					e = named({0.0, 1.0});
+			const uint32 control = ctx->contextRegisters[mmSPI_PS_IN_CONTROL_1];
+			if ((control >> 8) & 1)
+			{
+				Range& face = reg[(control >> 12) & 0x1F][(control >> 9) & 3];
+				face = named(_joined(face, {0.0, 1.0}));
+			}
+		}
+
+		void run()
+		{
+			inputs();
+			bool masked = false;
+			for (auto& cf : ctx->cfInstructions)
+			{
+				if (cf.activeStackDepth == 0 && (cf.type == GPU7_CF_INST_ELSE || cf.type == GPU7_CF_INST_ALU_ELSE_AFTER))
+					masked = true;
+				for (auto& i : cf.instructionsALU)
+					if (!i.isOP3 && cf.type != GPU7_CF_INST_ALU_PUSH_BEFORE && ((i.opcode >= ALU_OP2_INST_PRED_SETE && i.opcode <= ALU_OP2_INST_PRED_SETNE) || (i.opcode >= ALU_OP2_INST_PRED_SETE_INT && i.opcode <= ALU_OP2_INST_PRED_SETNE_INT)) && cf.activeStackDepth == 0)
+						masked = true;
+				if (cf.type == GPU7_CF_INST_EXPORT || cf.type == GPU7_CF_INST_EXPORT_DONE)
+				{
+					cf.exportFinite = 0;
+					for (uint32 b = 0; b <= cf.exportBurstCount && b < 8; b++)
+					{
+						bool finite = true;
+						for (int f = 0; f < 4; f++)
+							if (cf.exportComponentSel[f] < 4 && (cf.exportSourceGPR + b >= 128 || !reg[cf.exportSourceGPR + b][cf.exportComponentSel[f]].bounded()))
+								finite = false;
+						if (finite)
+							cf.exportFinite |= 1 << b;
+					}
+					continue;
+				}
+				if (cf.instructionsALU.empty() && cf.instructionsTEX.empty())
+					continue;
+				const bool conditional = cf.activeStackDepth > 0 || masked;
+				auto before = std::make_unique<Range[]>(128 * 4);
+				if (conditional)
+					std::copy(&reg[0][0], &reg[0][0] + 128 * 4, before.get());
+				for (Range& e : pv)
+					e = _any();
+				ps = _any();
+				auto& a = cf.instructionsALU;
+				for (size_t i = 0; i < a.size();)
+				{
+					size_t end = i;
+					while (end < a.size() && a[end].instructionGroupIndex == a[i].instructionGroupIndex)
+						end++;
+					group(&a[i], &a[0] + end);
+					i = end;
+				}
+				for (auto& t : cf.instructionsTEX)
+					texture(t);
+				if (conditional)
+					for (int k = 0; k < 128 * 4; k++)
+						if (Range& e = (&reg[0][0])[k]; e.id != before[k].id)
+						{
+							const uint32 z = zeroOf(e.zero, before[k].zero);
+							e = named(_joined(e, before[k]));
+							e.zero = z;
+						}
+			}
+		}
+	};
+}
+
 void LatteDecompiler_analyzeFiniteness(LatteDecompilerShaderContext* shaderContext)
 {
 	for (auto& cf : shaderContext->cfInstructions)
@@ -1374,4 +1932,10 @@ void LatteDecompiler_analyzeFiniteness(LatteDecompilerShaderContext* shaderConte
 		for (auto& cf : sub.instructions)
 			if (!cf.instructionsALU.empty())
 				_finitenessClause(cf.instructionsALU);
+	if (shaderContext->shaderType == LatteConst::ShaderType::Pixel && !shaderContext->analyzer.hasLoops && shaderContext->list_subroutines.empty())
+	{
+		auto f = std::make_unique<Finiteness>();
+		f->ctx = shaderContext;
+		f->run();
+	}
 }

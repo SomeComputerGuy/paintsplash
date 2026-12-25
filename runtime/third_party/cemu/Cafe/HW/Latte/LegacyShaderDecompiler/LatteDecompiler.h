@@ -220,9 +220,12 @@ struct LatteDecompilerShader
 	};
 	std::vector<LatteFastAccessRemappedUniformEntry_register_t>	list_remappedUniformEntries_register;
 	std::vector<_RemappedUniformBufferGroup> list_remappedUniformEntries_bufferGroups;
+	uint32 fixedPointTextures{};
 	// keys in shader state cache
 	std::vector<uint64> m_shaderStateCacheKeys;
 };
+
+bool LatteDecompiler_isFixedPointTexture(const uint32* words);
 
 struct LatteDecompilerOutputUniformOffsets
 {
@@ -268,6 +271,7 @@ struct LatteDecompilerOptions
 	// floating point math
 	bool strictMul{}; // if true, 0*anything=0 rule is emulated
 	bool finiteColorOutputs{ false };
+	bool checkedInputs{ false };
 	// Vulkan-specific
 	bool useTFViaSSBO{ false };
 	struct

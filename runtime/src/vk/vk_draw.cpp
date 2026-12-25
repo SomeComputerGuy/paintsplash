@@ -1189,9 +1189,15 @@ static LatteDecompilerOptions translate_options() {
 }
 
 static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetchShader* fs, uint64_t fsKey,
-                                   const PsLink& link = PsLink{});
+                                   const PsLink& link = PsLink{}, bool anyInputs = false);
 
 // vs: for a pixel shader, the draw's vertex shader (its inputs are linked to that one's outputs)
+static bool fixed_point_textures_hold(const uint32_t* regs, const Shader* ps) {
+    for (uint32_t units = ps->dec->fixedPointTextures; units; units &= units - 1)
+        if (!LatteDecompiler_isFixedPointTexture(&regs[REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS + std::countr_zero(units) * 7])) return false;
+    return true;
+}
+
 static const bool g_use_key_digest = !getenv("PAINTSPLASH_KEY_DIGEST") || atoi(getenv("PAINTSPLASH_KEY_DIGEST")) != 0;
 static Shader* get_shader(const uint32_t* regs, bool vertex, LatteFetchShader* fs, uint64_t fsKey, const Shader* vs = nullptr) {
     const uint32_t start = vertex ? mmSQ_PGM_START_VS : mmSQ_PGM_START_PS;
@@ -1557,12 +1563,15 @@ static void narrow_diagnose(const uint32_t* regs, bool vertex, const ProgramUnit
     }
 }
 
-static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetchShader* fs, uint64_t fsKey, const PsLink& link) {
+static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetchShader* fs, uint64_t fsKey, const PsLink& link,
+                                   bool anyInputs) {
+    constexpr uint64_t kAnyInputs = 0x414E59494E505554ull;
     uint32_t addr = regs[vertex ? mmSQ_PGM_START_VS : mmSQ_PGM_START_PS] << 8;
     uint32_t size = regs[(vertex ? mmSQ_PGM_START_VS : mmSQ_PGM_START_PS) + 1] << 3;
     uint64_t base = 0;
     uint64_t key = shader_key(regs, vertex, fsKey, link, &base);
     if (!key) return nullptr;
+    if (anyInputs) key ^= kAnyInputs;
     ShaderHot& hot = shader_hot(key);
     g_shader_lookups++;
     if (hot.s && hot.key == key) { mark_used(hot.s); return hot.s; }
@@ -1577,7 +1586,7 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
     Shader* twin = nullptr;  // the translation for the same narrow key
     if (g_narrow_mode) {
         if (auto pu = g_program_units.find(base); pu != g_program_units.end()) {
-            nkey = narrow_key(regs, vertex, pu->second, fs, base, link);
+            nkey = narrow_key(regs, vertex, pu->second, fs, base, link) ^ (anyInputs ? kAnyInputs : 0);
             if (auto ni = g_narrow.find(nkey); ni != g_narrow.end()) twin = ni->second;
         }
         if (twin && g_narrow_mode == 1) {
@@ -1605,7 +1614,7 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
             g_shaders[key] = a;
             hot = {key, a};
             mark_used(a);
-            cache_record_shader(regs, vertex, link);
+            if (!anyInputs) cache_record_shader(regs, vertex, link);
             g_narrow_reused++;
             g_t_decompile += now_ms() - t0;
             return a;
@@ -1621,6 +1630,7 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
     double t0 = now_ms();
     LatteShader_UpdatePSInputs((uint32*)regs);
     LatteDecompilerOptions opt = translate_options();
+    opt.checkedInputs = !anyInputs;
     if (!vertex && link.linked) {
         opt.linkPSInputsToVS = true;
         opt.vsOutputSemantics = link.exports;
@@ -1669,7 +1679,7 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
             u.outputs = s->dec->outputParameterMask;
             pu = g_program_units.emplace(base, u).first;
         }
-        if (!nkey) nkey = narrow_key(regs, vertex, pu->second, fs, base, link);
+        if (!nkey) nkey = narrow_key(regs, vertex, pu->second, fs, base, link) ^ (anyInputs ? kAnyInputs : 0);
         if (g_narrow_mode == 2) {
             const StringBuf* src = s->dec->strBuf_shaderSource;
             s->srcHash = hash_bytes(src->c_str(), src->getLen());
@@ -1686,7 +1696,7 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
         g_narrow.emplace(nkey, s);  // (the first translation stays)
     }
     create_set_layout(s);
-    cache_record_shader(regs, vertex, link);
+    if (!anyInputs) cache_record_shader(regs, vertex, link);
     g_t_decompile += now_ms() - t0;
     if (const char* dump = getenv("PAINTSPLASH_DUMP_SHADERS")) {
         std::string dir = dump[0] == '/' ? dump : "shaders";
@@ -6162,6 +6172,8 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     }
     Shader* vs = get_shader(regs, true, fs, fsKey);
     Shader* ps = get_shader(regs, false, fs, fsKey, vs && shader_state(vs) != CS_FAILED ? vs : nullptr);
+    if (ps && ps->dec && !fixed_point_textures_hold(regs, ps))
+        ps = get_shader_uncached(regs, false, fs, fsKey, ps_link(regs, vs), true);
     if (!vs || !ps || shader_state(vs) == CS_FAILED || shader_state(ps) == CS_FAILED) { g_skip[SK_NO_SHADER]++; return; }
     rp::scene_over();
     if (ps->effect == game_effects::EDGE_SMOOTHING && game_effects::rewrites_own_picture(regs[mmCB_COLOR0_BASE], &regs[REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS])) rp::scene_ends(color_target(regs, 0), depth_target(regs));
