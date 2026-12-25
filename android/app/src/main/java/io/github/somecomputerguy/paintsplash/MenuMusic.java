@@ -11,6 +11,7 @@ import java.io.File;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.ShortBuffer;
+import java.util.function.Supplier;
 
 final class MenuMusic {
     private MenuMusic() {}
@@ -24,8 +25,10 @@ final class MenuMusic {
 
     private static Player player;
 
-    static File track(String gameDir) {
-        File f = new File(gameDir, TRACK);
+    static File track(String gameDir) { return track(gameDir, TRACK); }
+
+    static File track(String gameDir, String name) {
+        File f = new File(gameDir, name);
         return f.isFile() ? f : null;
     }
 
@@ -57,6 +60,7 @@ final class MenuMusic {
         private final File file;
         volatile long at;
         final Level level = new Level();
+        Supplier<File> next = () -> null;
         private volatile boolean done;
         private volatile long fadeOutMs = -1;
         private volatile AudioTrack track;
@@ -118,7 +122,13 @@ final class MenuMusic {
                         ByteBuffer b = codec.getInputBuffer(in);
                         int size = ex.readSampleData(b, 0);
                         if (size < 0) {
-                            ex.seekTo(0, MediaExtractor.SEEK_TO_CLOSEST_SYNC);
+                            File song = next.get();
+                            if (song != null) {
+                                ex.release();
+                                ex = new MediaExtractor();
+                                ex.setDataSource(song.getAbsolutePath());
+                                ex.selectTrack(0);
+                            } else ex.seekTo(0, MediaExtractor.SEEK_TO_CLOSEST_SYNC);
                             size = ex.readSampleData(b, 0);
                         }
                         if (size < 0) break;

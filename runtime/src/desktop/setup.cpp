@@ -11,8 +11,8 @@
 #include "../android/game_check.h"
 #include "../disc/wua.h"
 #include "../runtime.h"
+#include "../setup_songs.h"
 #include "../ui/texts.h"
-#include "menu_audio.h"
 #include "places.h"
 #include "stage.h"
 
@@ -208,7 +208,7 @@ private:
 
         const std::string look = looking().generic_string();
         fs::create_directories(look, e);
-        const bool pictures = archive.extract_some(look, [](const std::string& f) { return ui::setup_file(f) || menu_audio::is_music(f); }, [] { return false; });
+        const bool pictures = archive.extract_some(look, [](const std::string& f) { return ui::setup_file(f) || setup_songs::first(f); }, [] { return false; });
         if (pictures) stage_.use_look(look);
         const auto forget_looks = [&] {
             stage_.drop_look();
@@ -222,6 +222,7 @@ private:
         page.status = text("extract_running");
         const Stage::Work result = stage_.work(page, {text("pc_extract_info"), text("extract_stop_title"), text("extract_stop_text"), [&] { return done.load(); },
             [&] {
+                if (pictures) archive.extract_some(look, setup_songs::later, [&] { return cancel.load(); });
                 ok = archive.extract(work().string(), [&](uint64_t at, uint64_t total) {
                     done = (float)((double)at / (double)std::max<uint64_t>(1, total));
                     return !cancel;

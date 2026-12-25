@@ -6,20 +6,39 @@ import android.os.Handler;
 import android.os.Looper;
 
 import java.io.File;
+import java.util.function.Predicate;
 
 final class SetupMusic {
     private SetupMusic() {}
 
     private static final String KEY = "setup_music";
+    static final String[] SONGS = {MenuMusic.TRACK, "content/sound/stream/BGM_FLD_R1_ch1_aac.aac",
+            "content/sound/stream/BGM_SYS_Title_Rag_aac.aac", "content/sound/stream/BGM_FLD_R1_ch0_aac.aac"};
     private static final int FADE_MS = 400, TAIL_MS = 300;
 
     private static MenuMusic.Player player;
     private static AudioFocusRequest focus;
     private static long at;
+    private static volatile int song;
 
-    static File file(MainActivity a) {
-        File f = MenuMusic.track(a.gameDir());
-        return f != null ? f : MenuMusic.track(new File(a.baseDir(), "game-extracting").getPath());
+    static File file(MainActivity a) { return file(a, MenuMusic.TRACK); }
+
+    private static File file(MainActivity a, String name) {
+        File f = MenuMusic.track(a.gameDir(), name);
+        return f != null ? f : MenuMusic.track(new File(a.baseDir(), "game-extracting").getPath(), name);
+    }
+
+    static int after(int song, Predicate<String> there) {
+        do song = (song + 1) % SONGS.length;
+        while (song > 0 && !there.test(SONGS[song]));
+        return song;
+    }
+
+    private static File next() {
+        MainActivity a = MainActivity.instance;
+        if (a == null) return null;
+        song = after(song, name -> file(a, name) != null);
+        return file(a, SONGS[song]);
     }
 
     static boolean playing() { return player != null && player.isAlive(); }
@@ -39,9 +58,11 @@ final class SetupMusic {
     }
 
     private static void start(MainActivity a) {
-        File f = file(a);
+        if (file(a, SONGS[song]) == null) at = song = 0;
+        File f = file(a, SONGS[song]);
         if (f == null) return;
         player = new MenuMusic.Player(a, f, at);
+        player.next = SetupMusic::next;
         player.start();
     }
 

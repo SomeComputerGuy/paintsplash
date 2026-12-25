@@ -13,7 +13,6 @@ void set_effects_volume(float gain);
 void music(bool on);
 void end();
 bool has_music(const std::string& game);
-bool is_music(const std::string& file);
 bool setup_music_on();
 int setup_music_at();
 void setup_music(const std::string& game, int from = 0);

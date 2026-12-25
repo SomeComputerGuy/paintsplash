@@ -13,12 +13,14 @@ extern "C" {
 #include <fstream>
 #include <future>
 #include <memory>
+#include <mutex>
 #include <thread>
 #include <utility>
 #include <vector>
 
 #include "../platform.h"
 #include "../runtime.h"
+#include "../setup_songs.h"
 #include "game_sounds.h"
 #include "options.h"
 
@@ -47,25 +49,33 @@ Stream stream(const SDL_AudioSpec& spec) {
     return s;
 }
 
-constexpr const char* kTrack = "content/sound/stream/BGM_SYS_Title_aac.aac";
-
-std::string track(const std::string& game) { return game + "/" + kTrack; }
+std::string track(const std::string& game, int song = 0) { return game + "/" + std::string(setup_songs::kSongs[song]); }
 
 class Music {
 public:
-    Music(const std::string& file, float fade_in, int from) : fade_in_(fade_in), frames_(from), thread_([this, file](std::stop_token stop) { run(file, stop); }) {}
+    Music(const std::string& game, int songs, float fade_in, int from) : songs_(songs), fade_in_(fade_in), game_(game), frames_(from), thread_([this](std::stop_token stop) { run(stop); }) {}
+    void moved(const std::string& game) {
+        const std::scoped_lock lock(mutex_);
+        game_ = game;
+    }
     void fade_out(int ms) { fade_out_ = ms; }
     bool leaves() const { return fade_out_ > 0; }
     int at() const { return frames_; }
 
 private:
-    void run(const std::string& file, const std::stop_token& stop) {
-        platform::set_thread_name("menu music");
-        const std::vector<char> all = [&] {
-            std::ifstream in(file, std::ios::binary);
-            return std::vector<char>((std::istreambuf_iterator<char>(in)), {});
+    std::vector<char> read(int song) {
+        const std::string file = [&] {
+            const std::scoped_lock lock(mutex_);
+            return track(game_, song);
         }();
-        const auto* const data = (const uint8_t*)all.data();
+        std::ifstream in(file, std::ios::binary);
+        return std::vector<char>((std::istreambuf_iterator<char>(in)), {});
+    }
+
+    void run(const std::stop_token& stop) {
+        platform::set_thread_name("menu music");
+        int song = 0;
+        std::vector<char> all = read(song);
         const AVCodec* codec = avcodec_find_decoder(AV_CODEC_ID_AAC);
         const std::unique_ptr<AVCodecContext, FreeContext> context(codec ? avcodec_alloc_context3(codec) : nullptr);
         const std::unique_ptr<AVPacket, FreePacket> packet(av_packet_alloc());
@@ -79,9 +89,14 @@ private:
             if (at + kHeader > all.size()) {
                 if (!std::exchange(heard, false)) return;
                 at = 0;
-                frames_ = 0;
+                if (songs_ > 1) {
+                    do all = read(song = (song + 1) % songs_);
+                    while (all.empty() && song > 0);
+                }
+                if (song == 0) frames_ = 0;
+                continue;
             }
-            const uint8_t* h = data + at;
+            const uint8_t* h = (const uint8_t*)all.data() + at;
             const size_t size = (size_t)(h[3] & 3) << 11 | (size_t)h[4] << 3 | h[5] >> 5;
             if (h[0] != 0xFF || (h[1] & 0xF6) != 0xF0 || size < kHeader || at + size > all.size()) {
                 at = all.size();
@@ -130,7 +145,10 @@ private:
         return out <= 0 || level_ > 0;
     }
 
+    const int songs_;
     const float fade_in_;
+    std::mutex mutex_;
+    std::string game_;
     float level_ = 0, limit_ = 1;
     std::atomic<int> fade_out_{0}, frames_;
     std::jthread thread_;
@@ -142,10 +160,10 @@ std::future<std::vector<game_sounds::Wave>> g_loading;
 std::vector<game_sounds::Wave> g_waves;
 std::vector<Stream> g_streams;
 
-void start(const std::string& game, int from = 0) {
-    if (g_music && !g_music->leaves()) return;
+void start(const std::string& game, int songs, int from = 0) {
+    if (g_music && !g_music->leaves()) return g_music->moved(game);
     g_music.reset();
-    if (has_music(game)) g_music = std::make_unique<Music>(track(game), (float)kFade, from);
+    if (has_music(game)) g_music = std::make_unique<Music>(game, songs, (float)kFade, from);
 }
 
 }  // namespace
@@ -185,7 +203,7 @@ void set_music_volume(float gain) { g_music_volume = gain; }
 void set_effects_volume(float gain) { g_effects_volume = gain; }
 
 void music(bool on) {
-    if (on) start(g_game);
+    if (on) start(g_game, 1);
     else if (g_music) g_music->fade_out(kCloses);
 }
 
@@ -199,14 +217,12 @@ void end() {
     g_streams.clear();
 }
 
-bool is_music(const std::string& file) { return file == kTrack; }
-
 bool setup_music_on() { return options::number("setup_music", 1) != 0; }
 
 int setup_music_at() { return g_music && !g_music->leaves() ? g_music->at() : 0; }
 
 void setup_music(const std::string& game, int from) {
-    if (!game.empty() && setup_music_on()) start(game, from);
+    if (!game.empty() && setup_music_on()) start(game, (int)std::size(setup_songs::kSongs), from);
     else if (g_music) g_music->fade_out(kFade);
 }
 
