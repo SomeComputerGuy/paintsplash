@@ -2140,7 +2140,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             awayTouch = awayHint.shown();
             setAway(false);
         }
-        if (stopsFastScene(e) || awayTouch) return true;
+        if (awayTouch) return true;
         if (putDown()) return super.dispatchTouchEvent(e);
         // hidden because a controller is in use: touching the screen brings the controls back (not on the GamePad
         // view with the game elsewhere while a controller is connected: a phone in a controller clamp, its touches
@@ -2168,7 +2168,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             }
             return k == null || super.dispatchKeyEvent(k);
         }
-        if (stopsFastScene(e)) return true;
         int code = e.getKeyCode();
         boolean controller = InputMapper.isController(e.getDevice()) || KeyEvent.isGamepadButton(code);
         if (code == KeyEvent.KEYCODE_BACK && !controller) {  // the menu's shortcut, in the + menu a step back instead
@@ -2696,35 +2695,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private boolean worldMapWanted;
-
-    boolean sceneRuns() { return started && Native.sceneRuns(); }
-
-    void fastScene() {
-        if (openMenu == null) return;
-        Native.fastScene(true);
-        openMenu.closeToGame();
-    }
-
-    private boolean fastSceneRuns() { return started && (Native.gameState & Native.STATE_FAST) != 0; }
-
-    private int fastSceneKey;
-    private boolean fastSceneTouch;
-
-    boolean stopsFastScene(MotionEvent e) {
-        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) fastSceneTouch = fastSceneRuns() && Native.fastScene(false);
-        return fastSceneTouch;
-    }
-
-    private boolean stopsFastScene(KeyEvent e) {
-        int code = e.getKeyCode();
-        boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
-        if (down && fastSceneRuns() && code != KeyEvent.KEYCODE_VOLUME_UP && code != KeyEvent.KEYCODE_VOLUME_DOWN && code != KeyEvent.KEYCODE_VOLUME_MUTE) {
-            if (Native.fastScene(false)) fastSceneKey = code;
-        }
-        if (fastSceneKey == 0 || code != fastSceneKey) return false;
-        if (!down) fastSceneKey = 0;
-        return true;
-    }
 
     private void showMenu(OptionsMenu m) {
         m.setOnDismissListener(x -> {
@@ -4252,9 +4222,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private final MicHint fastHint = new MicHint();
 
+    private int fastShown;
+
     private void showFastScene() {
-        if (fastSceneRuns() == fastHint.shown() || surface == null || !(surface.getParent() instanceof FrameLayout)) return;
-        fastHint.show(pictureFrame(), fastSceneRuns() ? getString(R.string.fast_scene_on) : null);
+        int now = Native.gameState & (Native.STATE_FAST | (prefs.getBoolean("fast_scene_used", false) ? 0 : Native.STATE_FAST_HINT));
+        if (now == fastShown || surface == null || !(surface.getParent() instanceof FrameLayout)) return;
+        fastShown = now;
+        if (now == Native.STATE_FAST) prefs.edit().putBoolean("fast_scene_used", true).apply();
+        String button = lastInput == KEYS ? "E" : lastInput != PAD && controls.rShown() ? "R" : controllerConnected() ? GameFont.sign(mapper.mark(5)) : null;
+        fastHint.show(pictureFrame(), now == Native.STATE_FAST ? getString(R.string.fast_scene_on) : now == 0 || button == null ? null : getString(R.string.fast_scene_hint, button));
     }
 
     private FrameLayout pictureFrame() {

@@ -93,8 +93,6 @@ final class Native {
     static native float drcTitleIcon();
     static native int drcTitle();
     static native boolean canLeaveLevel();
-    static native boolean sceneRuns();
-    static native boolean fastScene(boolean on);
     static native float[] cutStart();
     static native float[] cutLine(boolean back);
     static native boolean gameMenu();
@@ -138,7 +136,7 @@ final class Native {
         if (a != null) a.rumbler().pattern(pattern, bits);
     }
 
-    static final int STATE_OFF_TV = 128, STATE_GAME_MENU = 4, STATE_CHOOSING = 32, STATE_SETTINGS = 1024, STATE_FADING = 2048, STATE_WORLD_MAP = 4096, STATE_LOOKING = 8192, STATE_OFF_TV_OURS = 16384, STATE_CUT_LINE = 32768, STATE_CARDS_LEAVING = 65536, STATE_CUT_TOP = 131072, STATE_FAST = 262144;
+    static final int STATE_OFF_TV = 128, STATE_GAME_MENU = 4, STATE_CHOOSING = 32, STATE_SETTINGS = 1024, STATE_FADING = 2048, STATE_WORLD_MAP = 4096, STATE_LOOKING = 8192, STATE_OFF_TV_OURS = 16384, STATE_CUT_LINE = 32768, STATE_CARDS_LEAVING = 65536, STATE_CUT_TOP = 131072, STATE_FAST = 262144, STATE_FAST_HINT = 524288;
     static volatile int gameState;
 
     @SuppressWarnings("unused")

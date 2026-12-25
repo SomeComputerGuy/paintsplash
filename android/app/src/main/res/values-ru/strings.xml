@@ -154,10 +154,8 @@
     <string name="opt_single_hint">Вся игра в одном изображении, как «Только GamePad» в игре. Второй экран не используется. Во время игры меняется, когда Марио может ходить.</string>
     <string name="opt_both">Оба экрана сразу</string>
     <string name="opt_both_hint">Сверху экран телевизора, под ним экран GamePad. Во время игры меняется, когда Марио может ходить.</string>
-    <string name="opt_group_scene">Сцена</string>
-    <string name="opt_fast_scene">Перемотать эту сцену</string>
-    <string name="opt_fast_scene_hint">Проигрывает сцену до конца как можно быстрее, без звука. Нажмите любую кнопку или коснитесь экрана, чтобы остановить.</string>
-    <string name="fast_scene_on">Перемотка. Нажмите кнопку или экран, чтобы остановить.</string>
+    <string name="fast_scene_hint">Удерживайте %1$s для перемотки</string>
+    <string name="fast_scene_on">Перемотка</string>
     <string name="opt_group_level">Уровень</string>
     <string name="opt_world_map">Выйти на карту мира</string>
     <string name="opt_world_map_hint">Выход из этого уровня; игра сначала спросит. Кнопка %1$s делает то же самое.</string>

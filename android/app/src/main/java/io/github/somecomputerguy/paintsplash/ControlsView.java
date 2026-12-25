@@ -674,6 +674,8 @@ final class ControlsView extends SeeThroughView {
 
     boolean plusShown() { return controlsVisible && usable(controls.get(11)); }
 
+    boolean rShown() { return controlsVisible && usable(controls.get(3)); }
+
     boolean touchPage;
 
     boolean touchPage(boolean on) {

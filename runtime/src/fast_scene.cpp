@@ -1,10 +1,10 @@
 #include "fast_scene.h"
 
 #include <algorithm>
-#include <cmath>
 #include <thread>
 #include <utility>
 
+#include "drc_fade.h"
 #include "game_state.h"
 #include "input.h"
 #include "real60.h"
@@ -42,21 +42,17 @@ const release::Data kPlayers{0x100B5EF0}, kField{0x100B5EEC}, kTalk{0x100B5F7C},
 const release::Code kWindow{0x025E4910}, kWindowObject{0x025E4604}, kChoosing{0x025E52F0}, kCopiesPicture{0x0236BBAC};
 constexpr uint32_t kFieldPlaying = 0x0B, kHolds = 0xC58, kHeld = 8, kLetGo = 0x10, kWindows = 24, kCalls = 160, kWaitsForA = 76;
 constexpr uint32_t kOrdersUsed = 0x38, kOrdersLeft = 4;
-constexpr int kFreePictures = 45;
 constexpr auto kOrdersWait = std::chrono::milliseconds(50);
 constexpr int64_t kSoundPicture = 33'367, kSoundFrame = 3'000, kSoundMost = 100'000;
 constexpr uint32_t kBlankPictures = 248, kNoSwap = 309, kCameras = 84, kNextCamera = 368, kPasses = 424, kDraws = 28, kCopiesTo = 60;
 constexpr auto kEach = std::chrono::milliseconds(50);
 constexpr int kUnseenLeast = 4;
-constexpr float kStickUsed = 0.5f;
+constexpr auto kGap = std::chrono::milliseconds(500), kHintAfter = std::chrono::milliseconds(2000), kHintUntil = std::chrono::milliseconds(5000);
 
-std::atomic<bool> g_offered{false}, g_asked{false}, g_press{false};
+std::atomic<bool> g_offered{false}, g_asked{false}, g_press{false}, g_held{false};
 std::atomic<int64_t> g_sound{0};
-std::atomic<int> g_free{0};
-std::atomic<bool> g_armed{false}, g_swallow{false}, g_started{false};
-int g_loads = 0;
 uint64_t g_pictures = 0;
-Clock::time_point g_since, g_shown;
+Clock::time_point g_since, g_shown, g_ran, g_scene, g_scene_from;
 bool g_unseen = false;
 int g_unseen_steps = 0;
 
@@ -100,7 +96,6 @@ bool picture_copied() {
 
 void run(bool on) {
     if (g_on.exchange(on) == on) return;
-    g_press = false;
     if (on) {
         g_pictures = 0;
         g_since = Clock::now();
@@ -110,78 +105,45 @@ void run(bool on) {
     LOG("[scene] fast for %llu pictures in %.2f s: %.1f a second", (unsigned long long)g_pictures, s, g_pictures / std::max(s, 0.001));
 }
 
-void end(const char* why) {
-    if (!g_armed) return;
-    run(false);
-    g_armed = false;
-    LOG("[scene] normal speed again: %s", why);
-}
-}
-
-bool armed() { return g_armed.load(std::memory_order_relaxed) && g_wanted.load(std::memory_order_relaxed); }
-bool offered() { return g_offered.load(std::memory_order_relaxed); }
-void start() {
-    g_started = true;
-    g_wanted = true;
-}
-void stop() { g_wanted = false; }
-bool stop_by_player() {
-    const bool runs = !g_free;
-    g_swallow = runs;
-    stop();
-    return runs;
-}
-
-void read(input::PadState& pad) {
-    static input::PadState before, spent;
-    static bool pushed_before = false;
-    const bool pushed = std::hypot(pad.lx, pad.ly) > kStickUsed || std::hypot(pad.rx, pad.ry) > kStickUsed;
-    const bool pressed = (pad.buttons & ~before.buttons) || (pad.touch && !before.touch) || (pushed && !pushed_before);
-    before = pad;
-    pushed_before = pushed;
-    if (!g_started.exchange(false) && pressed && g_wanted) stop_by_player();
-    if (g_wanted) {
-        if (g_free) return;
-        pad = {};
-        if (g_press) pad.buttons = input::kA;
-        return;
-    }
-    if (g_swallow.exchange(false)) spent = pad;
-    spent.buttons &= pad.buttons;
-    spent.touch &= pad.touch;
-    pad.buttons &= ~spent.buttons;
-    pad.touch &= !spent.touch;
-}
-
-static void after_step(Cpu* c) {
-    const uint32_t state = game_state::read();
-    const bool asked = g_asked.exchange(false), plays = field_plays();
-    const bool elsewhere = settings_button::scene() != 'D' || state & (game_state::kTitle | game_state::kBattle | game_state::kMenu | game_state::kCutout);
-    const bool held = plays && !elsewhere && mario_held();
-    g_offered = held && !asked && !talk_asks(c);
-    if (!g_wanted) return end("stopped by the player, the menu or the save");
-    if (!g_armed) {
-        if (!g_offered) return stop();
-        g_armed = true;
-        g_free = 0;
-        g_loads = ss::load_count();
-        LOG("[scene] fast forward");
-    }
-    const char* why = g_loads != ss::load_count() ? "a state was loaded" : elsewhere ? "the scene left the field" : asked ? "the scene asks for buttons" : talk_asks(c) ? "a choice" : nullptr;
-    const bool free = plays && !held;
-    g_free = free ? g_free + 1 : 0;
-    if (g_free >= kFreePictures) why = "Mario is free";
-    if (why) {
-        stop();
-        return end(why);
-    }
+void after_step(Cpu* c) {
+    static unsigned loads = 0;
+    if (const unsigned n = ss::load_count(); std::exchange(loads, n) != n) stop();
+    const auto now = Clock::now();
+    const bool plays = field_plays();
+    const bool elsewhere = settings_button::scene() != 'D' || game_state::read() & (game_state::kTitle | game_state::kBattle | game_state::kMenu | game_state::kCutout);
+    const bool scene = plays && !elsewhere && mario_held();
+    const bool asked = g_asked.exchange(false) || ((scene || on()) && talk_asks(c));
+    g_offered = scene && !asked;
+    const bool fast = g_held && !g_stopped && !elsewhere && !asked && (scene || (on() && !plays));
+    if (now - g_scene > kGap) g_scene_from = now;
+    if (scene) g_scene = now;
+    if (drc_fade::next() || elsewhere || asked) g_scene_from = now - g_scene_from < kHintAfter ? now : Clock::time_point{};
     g_between = !plays;
-    run(!free);
-    g_press = !g_press && !free && talk_waits(c);
-    if (!on()) return;
+    run(fast);
+    g_press = fast && !g_press && talk_waits(c);
+    if (!fast) return;
+    g_ran = now;
     g_pictures++;
     g_sound = std::min(g_sound + kSoundPicture / real60::pictures(1), kSoundMost);
     for (const auto latest = Clock::now() + kOrdersWait; ld32(kSoundOrders + kOrdersUsed) > kOrdersLeft && Clock::now() < latest;) std::this_thread::sleep_for(std::chrono::microseconds(100));
+}
+}
+
+bool runs() { return g_held && Clock::now() - g_ran < kGap; }
+
+bool hints() {
+    const auto now = Clock::now(), since = g_scene_from;
+    return now - g_scene < kGap && now - since > kHintAfter && now - since < kHintUntil;
+}
+
+void stop() { g_stopped = true; }
+
+void read(input::PadState& pad) {
+    const bool down = pad.buttons & input::kR;
+    g_held = down && (g_held || g_offered);
+    if (!down) g_stopped = false;
+    if (g_held) pad.buttons &= ~input::kR;
+    if (g_held && on() && g_press) pad.buttons |= input::kA;
 }
 
 void on_swap(Cpu* c) {

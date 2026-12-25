@@ -12,7 +12,7 @@
 #include <thread>
 
 #include "../android/jni_bridge.h"
-#include "../fast_scene.h"
+#include "../game_state.h"
 #include "../ui/font.h"
 #include "../vk/vk_window.h"
 #include "desktop.h"
@@ -226,6 +226,11 @@ std::vector<Row> page_rows() {
     return rows;
 }
 
+std::string fast_button() {
+    constexpr int kR = 5;
+    return pad::used_last() ? controls::short_mark(pad::last(), pad::map_of(pad::last().id).code[kR]) : controls::key_name(controls::keys().code[kR]);
+}
+
 }  // namespace
 
 Row row() {
@@ -242,7 +247,10 @@ void tick(SDL_Window* game) {
     }
     if (now < g_from) return;
     if (g_listening) g_hint.show(game, text("mic_hold"), kHint, kHintAt);
-    else if (fast_scene::armed()) g_hint.show(game, text("fast_scene_on"), kHint, kHintAt);
+    else if (game_state::now() & game_state::kFastScene) {
+        if (!options::number("fast_scene_used", 0)) options::set("fast_scene_used", 1);
+        g_hint.show(game, text("fast_scene_on"), kHint, kHintAt);
+    } else if (game_state::now() & game_state::kFastHint && !options::number("fast_scene_used", 0)) g_hint.show(game, text("fast_scene_hint", {fast_button()}), kHint, kHintAt);
     else g_hint.hide();
     if (!options::number("perf_hud", 0)) return g_figures.hide();
     if (now < g_next) return;

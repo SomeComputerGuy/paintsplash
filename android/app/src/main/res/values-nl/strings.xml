@@ -150,10 +150,8 @@
     <string name="opt_single_hint">Het hele spel in één beeld, zoals „Speel op de GamePad” in het spel. Het andere scherm wordt niet gebruikt. Tijdens het spelen verandert het zodra Mario kan lopen.</string>
     <string name="opt_both">Beide schermen tegelijk</string>
     <string name="opt_both_hint">Boven het tv-scherm, daaronder het scherm van de GamePad. Tijdens het spelen verandert het zodra Mario kan lopen.</string>
-    <string name="opt_group_scene">Scène</string>
-    <string name="opt_fast_scene">Deze scène vooruitspoelen</string>
-    <string name="opt_fast_scene_hint">Speelt de rest van de scène zo snel mogelijk af, zonder geluid. Druk op een knop of tik op het scherm om te stoppen.</string>
-    <string name="fast_scene_on">Vooruitspoelen. Druk op een knop of tik om te stoppen.</string>
+    <string name="fast_scene_hint">Houd %1$s ingedrukt om vooruit te spoelen</string>
+    <string name="fast_scene_on">Vooruitspoelen</string>
     <string name="opt_group_level">Level</string>
     <string name="opt_world_map">Terug naar de wereldkaart</string>
     <string name="opt_world_map_hint">Verlaat dit level; het spel vraagt het eerst. Op %1$s drukken doet hetzelfde.</string>

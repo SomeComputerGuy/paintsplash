@@ -40,7 +40,6 @@
 #include "../gx2/gx2.h"
 #include "../input.h"
 #include "../instant_text.h"
-#include "../fast_scene.h"
 #include "../intro_skip.h"
 #include "../packs.h"
 #include "../platform.h"
@@ -616,12 +615,6 @@ JNI_FN(jfloatArray, cutLine)(JNIEnv* env, jclass, jboolean back) {
     jfloatArray a = line.empty() ? nullptr : env->NewFloatArray((jsize)line.size());
     if (a) env->SetFloatArrayRegion(a, 0, (jsize)line.size(), line.data());
     return a;
-}
-JNI_FN(jboolean, sceneRuns)(JNIEnv*, jclass) { return fast_scene::offered(); }
-JNI_FN(jboolean, fastScene)(JNIEnv*, jclass, jboolean on) {
-    if (!on) return fast_scene::stop_by_player();
-    fast_scene::start();
-    return true;
 }
 JNI_FN(jboolean, canLeaveLevel)(JNIEnv*, jclass) { return (game_state::now() & game_state::kCanLeave) != 0; }
 JNI_FN(jboolean, levelState)(JNIEnv* env, jclass, jbyteArray out) {

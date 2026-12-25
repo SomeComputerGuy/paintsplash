@@ -154,10 +154,8 @@
     <string name="opt_single_hint">ゲームの「GamePadのみであそぶ」と同じく、ゲーム全体を1つの画面に表示します。もう1つの画面は使いません。ゲーム中は、マリオが歩けるときに切り替わります。</string>
     <string name="opt_both">2つの画面を同時に表示</string>
     <string name="opt_both_hint">上にテレビの画面、下にGamePadの画面を表示します。ゲーム中は、マリオが歩けるときに切り替わります。</string>
-    <string name="opt_group_scene">シーン</string>
-    <string name="opt_fast_scene">このシーンを早送り</string>
-    <string name="opt_fast_scene_hint">シーンの続きを、音なしでできるだけ速く進めます。どれかのボタンを押すか、画面をタッチすると止まります。</string>
-    <string name="fast_scene_on">早送り中　ボタンかタッチで止まります</string>
+    <string name="fast_scene_hint">%1$sを押している間は早送り</string>
+    <string name="fast_scene_on">早送り中</string>
     <string name="opt_group_level">コース</string>
     <string name="opt_world_map">ワールドマップへもどる</string>
     <string name="opt_world_map_hint">このコースを出ます。先にゲームが確認します。%1$sを押しても同じです。</string>

@@ -154,10 +154,8 @@
     <string name="opt_single_hint">Tout le jeu dans une seule image, comme le mode sans téléviseur du jeu. L\'autre écran n\'est pas utilisé. En cours de partie, le changement attend que Mario puisse marcher.</string>
     <string name="opt_both">Les deux écrans à la fois</string>
     <string name="opt_both_hint">L\'écran du téléviseur en haut, celui du GamePad en dessous. En cours de partie, le changement attend que Mario puisse marcher.</string>
-    <string name="opt_group_scene">Scène</string>
-    <string name="opt_fast_scene">Accélérer cette scène</string>
-    <string name="opt_fast_scene_hint">Joue le reste de la scène le plus vite possible, sans son. Appuyez sur un bouton ou touchez l\'écran pour arrêter.</string>
-    <string name="fast_scene_on">Avance rapide. Bouton ou toucher pour arrêter.</string>
+    <string name="fast_scene_hint">Maintenez %1$s pour l\'avance rapide</string>
+    <string name="fast_scene_on">Avance rapide</string>
     <string name="opt_group_level">Niveau</string>
     <string name="opt_world_map">Retour à la carte du monde</string>
     <string name="opt_world_map_hint">Quitte ce niveau ; le jeu demande d\'abord. Le bouton %1$s fait la même chose.</string>

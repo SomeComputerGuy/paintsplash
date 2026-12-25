@@ -154,10 +154,8 @@
     <string name="opt_single_hint">Das ganze Spiel in einem Bild, wie der Ohne-TV-Modus des Spiels. Der andere Bildschirm wird nicht benutzt. Im laufenden Spiel erst, wenn Mario gehen kann.</string>
     <string name="opt_both">Beide Bildschirme zugleich</string>
     <string name="opt_both_hint">Oben der TV-Bildschirm, darunter der GamePad-Bildschirm. Im laufenden Spiel erst, wenn Mario gehen kann.</string>
-    <string name="opt_group_scene">Szene</string>
-    <string name="opt_fast_scene">Diese Szene vorspulen</string>
-    <string name="opt_fast_scene_hint">Spielt den Rest der Szene so schnell wie möglich ohne Ton ab. Drücke eine beliebige Taste oder tippe zum Anhalten.</string>
-    <string name="fast_scene_on">Vorspulen. Zum Anhalten Taste drücken oder tippen.</string>
+    <string name="fast_scene_hint">%1$s halten zum Vorspulen</string>
+    <string name="fast_scene_on">Vorspulen</string>
     <string name="opt_group_level">Level</string>
     <string name="opt_world_map">Zurück zur Weltkarte</string>
     <string name="opt_world_map_hint">Verlässt dieses Level; das Spiel fragt vorher. Mit %1$s geht es auch.</string>

@@ -280,7 +280,7 @@ final class OptionsMenu extends Dialog {
         });
         repeek();
         dp = a.getResources().getDisplayMetrics().density;
-        tab = a.sceneRuns() ? 0 : lastTab;
+        tab = lastTab;
         android.graphics.Rect win = a.getWindowManager().getCurrentWindowMetrics().getBounds();
         float wDp = win.width() / dp, hDp = win.height() / dp;
         android.graphics.Insets cut = android.graphics.Insets.NONE;
@@ -1175,10 +1175,6 @@ final class OptionsMenu extends Dialog {
     static final int[] AUTO_STATE_MINUTES = {0, 2, 5, 10};
 
     private void saves() {
-        if (a.sceneRuns()) {
-            group(R.string.opt_group_scene);
-            submenu(R.string.opt_fast_scene, R.string.opt_fast_scene_hint, "", a::fastScene);
-        }
         if (a.canGoToWorldMap()) {
             group(R.string.opt_group_level);
             submenu(a.getString(R.string.opt_world_map), a.getString(R.string.opt_world_map_hint, GameFont.sign(a.leaveMark())), "", a::goToWorldMap);
