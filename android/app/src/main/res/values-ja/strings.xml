@@ -602,6 +602,8 @@
     <string name="opt_cheat_kamek_hint">カメックがバトルに乱入して、カードにいたずらすることがなくなります。ストーリーには登場します。</string>
     <string name="opt_cheat_hearts">ハートで全回復</string>
     <string name="opt_cheat_hearts_hint">ハートを取ると、HPが最大まで回復します。</string>
+    <string name="opt_cheat_mushrooms">キノコで全回復</string>
+    <string name="opt_cheat_mushrooms_hint">キノコのカードを使うと、HPが最大まで回復します。</string>
     <string name="opt_group_third_party">外部ツール</string>
     <string name="opt_reset_settings">すべての設定をリセット</string>
     <string name="opt_reset_settings_hint">すべての設定を初期値に戻してアプリを再起動します。セーブデータ、途中セーブ、ゲームファイル、Modは残ります。</string>

@@ -27,7 +27,10 @@ constexpr uint32_t kShopState = 0x38, kShopPrices = 0x4C, kShopFirst = 0x94, kSh
 const release::Data kAlign{0x10092A74}, kPriceText{0x10090B44}, kPriceLabel{0x10090BDC};
 const release::Code kSetText{0x02633A30};
 constexpr uint32_t kHp = 244, kMostHp = 248;
-std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_no_kamek{false}, g_things{false}, g_shop{false}, g_fill_by_hearts{false};
+constexpr uint32_t kUnitMostHp = 484, kUnitHp = 492;
+constexpr uint32_t kAttackAmount = 4716, kAttackScript = 256;
+constexpr std::string_view kMushroom = "btl/player/as_btl_kinoko";
+std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_no_kamek{false}, g_things{false}, g_shop{false}, g_fill_by_hearts{false}, g_fill_by_mushrooms{false};
 struct Thing {
     uint32_t real, replica, painted;
 };
@@ -119,6 +122,8 @@ int filled(int amount) {
     const uint32_t pouch = ld32(kPouch);
     return hearts() && amount > 0 && ok(pouch, kPouchSize) ? std::max(amount, (int)(ld32(pouch + kMostHp) - ld32(pouch + kHp))) : amount;
 }
+
+bool mushrooms() { return g_on.load(std::memory_order_relaxed) && g_fill_by_mushrooms.load(std::memory_order_relaxed); }
 }
 
 std::string patch() {
@@ -171,10 +176,12 @@ b 0x%08X
 0x%08X = bla import.paintsplash.ShopTakes
 0x%08X = bla import.paintsplash.HeartShows
 0x%08X = bla import.paintsplash.HeartHeals
+0x%08X = bla import.paintsplash.MushroomHeals
 )ASM", release::code(0x02212230), release::code(0x02212294), release::code(0x02181270), release::code(0x021814D0), release::code(0x022CB468), release::code(0x0221222C), release::code(0x02212290),
              release::code(0x02212320), release::code(0x0218126C), release::code(0x021814CC), release::code(0x022CB464),
              release::code(0x02621F7C), release::code(0x0261F3DC), release::code(0x0262332C), release::code(0x026233D0),
-             release::code(0x022C4DF0), release::code(0x022C7354));
+             release::code(0x022C4DF0), release::code(0x022C7354),
+             release::code(0x0213D0E8));
     return text;
 }
 
@@ -184,6 +191,7 @@ void keep_paint(bool on) { g_paint = on; }
 void free_shop(bool on) { g_shop = on; }
 int shop_price(uint32_t item) { return g_free ? 0 : (int16_t)ld16(item + kItemPrice); }
 void fill_by_hearts(bool on) { g_fill_by_hearts = on; }
+void fill_by_mushrooms(bool on) { g_fill_by_mushrooms = on; }
 void paint_cards(bool on) { g_cards = on; }
 void paint_real_things(bool on) { g_things = on; }
 bool paints_cards() { return cards(); }
@@ -236,4 +244,14 @@ HLE(paintsplash, ShopTakes) { c->r[7] = shop_price(c->r[6]); }
 
 HLE(paintsplash, HeartHeals) { c->r[4] = g_healed = filled((int8_t)c->r[4]); }
 HLE(paintsplash, HeartShows) { c->r[5] = std::max((int)(int8_t)c->r[5], std::exchange(g_healed, 0)); }
+
+HLE(paintsplash, MushroomHeals) {
+    const uint32_t attack = c->r[27], unit = c->r[28];
+    if (mushrooms() && mem::read_cstr(ld32(attack + kAttackScript)) == kMushroom) {
+        const double hp = ldf32(unit + kUnitHp), most = ldf32(unit + kUnitMostHp);
+        c->r[10] = std::max((int)c->r[10], (int)(most - hp));
+        c->f[0].ps0 = c->f[0].ps1 = most;
+    }
+    st32(attack + kAttackAmount, c->r[10]);
+}
 }

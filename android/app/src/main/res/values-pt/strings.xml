@@ -599,6 +599,8 @@
     <string name="opt_cheat_kamek_hint">O Kamek já não aparece nos combates para enfeitiçar as tuas cartas. Na história continua a aparecer.</string>
     <string name="opt_cheat_hearts">Corações curam tudo</string>
     <string name="opt_cheat_hearts_hint">Cada coração que apanhas enche os teus PV ao máximo.</string>
+    <string name="opt_cheat_mushrooms">Cogumelos curam tudo</string>
+    <string name="opt_cheat_mushrooms_hint">Cada carta de Cogumelo enche os teus PV ao máximo.</string>
     <string name="opt_group_third_party">De terceiros</string>
     <string name="opt_reset_settings">Repor todas as definições</string>
     <string name="opt_reset_settings_hint">Repõe todas as definições para o padrão e reinicia a app. Os teus jogos guardados, estados guardados, ficheiros do jogo e mods ficam.</string>

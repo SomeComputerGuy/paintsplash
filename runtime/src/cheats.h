@@ -12,6 +12,7 @@ int shop_price(uint32_t item);
 void paint_cards(bool on);
 void paint_real_things(bool on);
 void fill_by_hearts(bool on);
+void fill_by_mushrooms(bool on);
 bool paints_cards();
 void keep_kamek_away(bool on);
 void on_swap();

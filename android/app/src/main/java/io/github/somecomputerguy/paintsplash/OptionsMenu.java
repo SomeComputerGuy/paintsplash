@@ -1558,6 +1558,8 @@ final class OptionsMenu extends Dialog {
             toggle(R.string.opt_cheat_shop, R.string.opt_cheat_shop_hint, a.prefs.getBoolean("cheat_shop", false), on -> a.setBool("cheat_shop", on));
             indentNext = true;
             toggle(R.string.opt_cheat_hearts, R.string.opt_cheat_hearts_hint, a.prefs.getBoolean("cheat_hearts", false), on -> a.setBool("cheat_hearts", on));
+            indentNext = true;
+            toggle(R.string.opt_cheat_mushrooms, R.string.opt_cheat_mushrooms_hint, a.prefs.getBoolean("cheat_mushrooms", false), on -> a.setBool("cheat_mushrooms", on));
         }
         group(R.string.opt_group_third_party);
         int packsOn = ModPacks.countOn(a.baseDir(), a.prefs);
