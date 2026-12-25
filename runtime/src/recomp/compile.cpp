@@ -62,8 +62,7 @@ std::string host_features() {
     if (hw & (1UL << 15)) f += "+rcpc,";      // HWCAP_LRCPC
     if (hw & (1UL << 12)) f += "+rdm,";       // HWCAP_ASIMDRDM (bit 7 is CRC32)
     unsigned long hw2 = getauxval(AT_HWCAP2);
-    static const bool sveOn = getenv("PAINTSPLASH_SVE") && atoi(getenv("PAINTSPLASH_SVE")) != 0;
-    const bool sve = sveOn && (hw & (1UL << 22));  // HWCAP_SVE
+    const bool sve = hw & (1UL << 22);  // HWCAP_SVE
     const bool sve2 = sve && (hw2 & (1UL << 1));  // HWCAP2_SVE2
     f += sve ? "+sve," : "-sve,";
     f += sve2 ? "+sve2," : "-sve2,";
