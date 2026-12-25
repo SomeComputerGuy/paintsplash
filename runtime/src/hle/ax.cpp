@@ -125,8 +125,8 @@ uint32_t base_units(uint16_t fmt, uint32_t samples_ptr) {
 }
 
 // mirror the playback position into the guest VPB (offsets relative to the sample buffer)
-void write_offsets(const Voice& v) {
-    uint32_t o = v.vpb + kVpbOffsets, b = base_units(v.format, v.samples);
+void write_offsets(const Voice& v, uint32_t o) {
+    uint32_t b = base_units(v.format, v.samples);
     st16(o + 0, v.format);
     st16(o + 2, v.loop);
     st32(o + 4, v.loop_abs - b);
@@ -134,6 +134,7 @@ void write_offsets(const Voice& v) {
     st32(o + 0xC, v.cur_abs - b);
     st32(o + 0x10, v.samples);
 }
+void write_offsets(const Voice& v) { write_offsets(v, v.vpb + kVpbOffsets); }
 
 // ------------------------------------------------------------------ decoding
 void voice_end(Voice& v) {
@@ -977,16 +978,7 @@ HLE(snd_core, AXSetVoiceOffsets) {
 }
 HLE(snd_core, AXGetVoiceOffsets) {
     std::lock_guard<std::mutex> lk(g_ax_mutex);
-    Voice* v = voice(arg(c, 0));
-    uint32_t o = arg(c, 1);
-    if (!v) return;
-    uint32_t b = base_units(v->format, v->samples);
-    st16(o, v->format);
-    st16(o + 2, v->loop);
-    st32(o + 4, v->loop_abs - b);
-    st32(o + 8, v->end_abs - b);
-    st32(o + 0xC, v->cur_abs - b);
-    st32(o + 0x10, v->samples);
+    if (Voice* v = voice(arg(c, 0))) write_offsets(*v, arg(c, 1));
 }
 HLE(snd_core, AXSetVoiceLoop) {
     ax_stat(4);
