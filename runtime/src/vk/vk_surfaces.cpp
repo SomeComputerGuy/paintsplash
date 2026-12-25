@@ -336,6 +336,7 @@ Surface* rescaled(Surface* s) {
     target_shape(s, ax, ay);
     if (std::fabs(s->rscale - want) < 1e-3f && s->ax == ax && s->ay == ay) return s;
     forget_depth_copy();
+    s->img.copiedForNow = 0;
     if (s->ax != 1.0f || s->ay != 1.0f || ax != 1.0f || ay != 1.0f) {
         end_pass();
         if (ax == 1.0f && ay == 1.0f ? to_flat(s, want) : take_shape_spare(s, want, ax, ay)) return s;
@@ -1915,6 +1916,7 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
         if (g_depth_copy.to == src) g_depth_copy.usedOtherwise = true;
         const bool copied = (src->isDepth && leave_depth_copy(src, dst)) || copy_whole(src->img, dst->img);
         if (copied) g_game_copy = {src, dst};
+        if (copied && !src->isDepth) watch_game_copy(dst);
         if (!copied) {
             prepare(src->img, Use::COPY_SRC);
             prepare(dst->img, Use::COPY_DST);
@@ -2082,8 +2084,10 @@ void ss_save_surfaces(ss::Writer& w) {
     std::sort(keep.begin(), keep.end(), [](const Surface* a, const Surface* b) { return a->writeSeq < b->writeSeq; });
     std::vector<Readback> rbs(keep.size());
     uint32_t n = 0;
-    for (size_t i = 0; i < keep.size(); i++)
+    for (size_t i = 0; i < keep.size(); i++) {
+        keep[i]->img.copiedForNow = 0;
         if (start_readback(keep[i], 0, keep[i]->width, keep[i]->height, rbs[i])) n++;
+    }
     if (n) wait_idle();
     w.u32(n);
     size_t start = w.b.size();

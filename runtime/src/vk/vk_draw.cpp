@@ -3028,6 +3028,7 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
                 s = g_depth_copy.from;
             }
         }
+        if (s && s->img.copiedForNow) copy_read_later(s->img, regs[vertex ? mmSQ_PGM_START_VS : mmSQ_PGM_START_PS] << 8);
         if (s && !shared) {
             bool attached = s == depth;
             bool kept = attached;
