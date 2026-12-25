@@ -102,6 +102,8 @@ bool there() {
     return fs::is_regular_file(g_dll, e);
 }
 
+bool generated() { return on() || (rate() > 0 && rate() < kRate); }
+
 void apply() {
     real60::set(chosen() >= kNative && windows::refresh_rate() * 1.1f >= 60);
     gfx::request_frame_generation(on(), g_dll.string().c_str(), options::number("fg_quality", 0), options::number("fg_flow", 50) / 100.0f, std::max(rate() - kRate, 2), options::number("fg_ui_detection", 1));

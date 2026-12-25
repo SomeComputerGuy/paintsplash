@@ -217,7 +217,12 @@ Row task_perf() {
 }
 
 std::vector<Row> advanced() {
-    std::vector<Row> rows = {title("opt_page_advanced"), toggle("opt_vsync", gfx::vsync_usual() ? "pc_vsync_off_hint" : "opt_vsync_hint", "vsync", gfx::vsync_usual()), task_perf(), toggle("opt_detailed_log", "opt_detailed_log_hint", "detailed_log", false), heading("opt_group_delete"),
+    Row vsync = toggle("opt_vsync", gfx::vsync_usual() ? "pc_vsync_off_hint" : "opt_vsync_hint", "vsync", gfx::vsync_usual());
+    if (lossless::generated()) {
+        vsync.at = 1;
+        vsync.enabled = false;
+    }
+    std::vector<Row> rows = {title("opt_page_advanced"), vsync, task_perf(), toggle("opt_detailed_log", "opt_detailed_log_hint", "detailed_log", false), heading("opt_group_delete"),
             {.kind = Row::Delete, .label = text("opt_shaders"), .hint = text("opt_shaders_hint"), .values = {text("delete_save_go")}, .act = [](int) {
                  sure("opt_shaders", text("clear_shaders_text"), "clear_shaders_restart", [] {
                      options::set("forget_shaders", 1);
