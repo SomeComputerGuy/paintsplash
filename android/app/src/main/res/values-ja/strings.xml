@@ -599,7 +599,7 @@
     <string name="opt_group_touch">タッチ画面</string>
     <string name="opt_group_sound">サウンド</string>
     <string name="opt_group_saving">セーブ</string>
-    <string name="opt_group_picture">画面</string>
+    <string name="opt_group_picture">映像</string>
     <string name="opt_group_controller">コントローラー</string>
     <string name="opt_group_text">文字とメニュー</string>
     <string name="opt_group_playing">プレイ中</string>
