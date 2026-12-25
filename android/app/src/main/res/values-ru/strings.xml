@@ -158,6 +158,8 @@
     <string name="opt_skip_fade_hint">Титульная картинка появляется сразу, а не проявляется медленно. Вступает в силу после перезапуска.</string>
     <string name="opt_intro_skip">Пропускать вступление</string>
     <string name="opt_intro_skip_hint">Новая игра начинается без вступительного видео.</string>
+    <string name="opt_instant_text">Мгновенный текст</string>
+    <string name="opt_instant_text_hint">Реплики сразу появляются целиком.</string>
     <string name="opt_unused_cards">Возвращать неиспользованные карты</string>
     <string name="opt_unused_cards_hint">Боевые карты, которые вы выбрали, но не использовали, вернутся в колоду вместе с краской.</string>
     <string name="opt_card_upgrades">Улучшение карт</string>

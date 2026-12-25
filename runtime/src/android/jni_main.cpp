@@ -39,6 +39,7 @@
 #include "../one_picture.h"
 #include "../gx2/gx2.h"
 #include "../input.h"
+#include "../instant_text.h"
 #include "../intro_skip.h"
 #include "../packs.h"
 #include "../platform.h"
@@ -652,6 +653,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "title_once") title_view::set_once(value != 0);
     else if (n == "card_upgrades") card_upgrades::enable(value != 0);
     else if (n == "intro_skip") intro_skip::enable(value != 0);
+    else if (n == "instant_text") instant_text::enable(value != 0);
     else if (n == "cut_top") cut_top::want(value != 0);
     else if (n == "easy_buttons") game_menu::set_easy(value != 0);
     else if (n == "last_input") game_menu::used((game_menu::Input)value, value == (int)game_menu::Input::Keys ? "Tab" : "");

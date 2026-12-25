@@ -29,6 +29,7 @@
 #include "drc_turn.h"
 #include "game_menu.h"
 #include "gameid.h"
+#include "instant_text.h"
 #include "intro_skip.h"
 #include "real60.h"
 #include "recomp/program.h"
@@ -615,6 +616,7 @@ void init(const std::string& gameDir) {
     builtin("patch_title_view.asm", kCsTitleViewAsm, "title view");
     builtin("patch_film_end.asm", kCsFilmEndAsm, "opening film end");
     builtin("patch_intro_skip.asm", intro_skip::kPatch, "intro film");
+    builtin("patch_instant_text.asm", instant_text::kPatch, "instant text");
     builtin("patch_sound_volume.asm", sound_volume::kPatch, "music and effects volume");
     builtin("patch_game_menu.asm", game_menu::kPatch, "Game Menu button");
     builtin("patch_real60.asm", real60::patch().c_str(), "60 steps a second");

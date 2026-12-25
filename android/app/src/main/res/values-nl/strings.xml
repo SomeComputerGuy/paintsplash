@@ -154,6 +154,8 @@
     <string name="opt_skip_fade_hint">Het titelbeeld verschijnt meteen in plaats van langzaam in te faden. Werkt na een herstart.</string>
     <string name="opt_intro_skip">Intro overslaan</string>
     <string name="opt_intro_skip_hint">Een nieuw spel begint zonder de video aan het begin.</string>
+    <string name="opt_instant_text">Tekst meteen tonen</string>
+    <string name="opt_instant_text_hint">Tekstballonnen tonen meteen de hele tekst.</string>
     <string name="opt_unused_cards">Ongebruikte kaarten houden</string>
     <string name="opt_unused_cards_hint">Gevechtskaarten die je koos maar niet gebruikte, komen met hun verf terug in je deck.</string>
     <string name="opt_card_upgrades">Kaarten verbeteren</string>

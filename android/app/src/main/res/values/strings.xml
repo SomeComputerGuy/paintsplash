@@ -161,6 +161,8 @@
     <string name="opt_skip_fade_hint">The title picture appears at once instead of slowly fading in. Applies after a restart.</string>
     <string name="opt_intro_skip">Intro Skip</string>
     <string name="opt_intro_skip_hint">A new game starts without the video at the beginning.</string>
+    <string name="opt_instant_text">Instant text</string>
+    <string name="opt_instant_text_hint">Speech bubbles show their whole text at once.</string>
     <string name="opt_unused_cards">Keep unused cards</string>
     <string name="opt_unused_cards_hint">Battle cards you chose but did not use come back to your deck, with their paint.</string>
     <string name="opt_card_upgrades">Card upgrades</string>

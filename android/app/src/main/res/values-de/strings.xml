@@ -158,6 +158,8 @@
     <string name="opt_skip_fade_hint">Das Titelbild erscheint sofort, statt langsam eingeblendet zu werden. Wirkt nach einem Neustart.</string>
     <string name="opt_intro_skip">Intro überspringen</string>
     <string name="opt_intro_skip_hint">Ein neues Spiel beginnt ohne das Video am Anfang.</string>
+    <string name="opt_instant_text">Text sofort zeigen</string>
+    <string name="opt_instant_text_hint">Sprechblasen zeigen ihren ganzen Text auf einmal.</string>
     <string name="opt_unused_cards">Unbenutzte Karten behalten</string>
     <string name="opt_unused_cards_hint">Kampfkarten, die du gewählt, aber nicht benutzt hast, kommen samt Farbe zurück in dein Deck.</string>
     <string name="opt_card_upgrades">Karten aufwerten</string>

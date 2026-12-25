@@ -158,6 +158,8 @@
     <string name="opt_skip_fade_hint">タイトル画面がゆっくり明るくならず、すぐ表示されます。再起動後に有効になります。</string>
     <string name="opt_intro_skip">オープニングを省略</string>
     <string name="opt_intro_skip_hint">はじめから遊ぶとき、最初のムービーが流れません。</string>
+    <string name="opt_instant_text">会話をすぐに表示</string>
+    <string name="opt_instant_text_hint">ふきだしの文章が一度に全部出ます。</string>
     <string name="opt_unused_cards">使わなかったカードを戻す</string>
     <string name="opt_unused_cards_hint">バトルで選んだのに使わなかったカードが、塗ったペンキごと手元に戻ります。</string>
     <string name="opt_card_upgrades">カードの入れ替え</string>

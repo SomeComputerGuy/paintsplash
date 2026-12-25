@@ -158,6 +158,8 @@
     <string name="opt_skip_fade_hint">L\'image titre s\'affiche tout de suite au lieu d\'apparaître lentement en fondu. Pris en compte après un redémarrage.</string>
     <string name="opt_intro_skip">Passer l\'intro</string>
     <string name="opt_intro_skip_hint">Une nouvelle partie commence sans la vidéo du début.</string>
+    <string name="opt_instant_text">Texte instantané</string>
+    <string name="opt_instant_text_hint">Les bulles affichent tout leur texte d\'un coup.</string>
     <string name="opt_unused_cards">Garder les cartes inutilisées</string>
     <string name="opt_unused_cards_hint">Les cartes de combat choisies mais non utilisées reviennent dans votre jeu de cartes, avec leur peinture.</string>
     <string name="opt_card_upgrades">Cartes améliorées</string>

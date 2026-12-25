@@ -1530,6 +1530,7 @@ final class OptionsMenu extends Dialog {
         toggle(R.string.opt_skip_fade, R.string.opt_skip_fade_hint, a.prefs.getBoolean("skip_fade", true),
                 on -> a.prefs.edit().putBoolean("skip_fade", on).apply());
         toggle(R.string.opt_intro_skip, R.string.opt_intro_skip_hint, a.prefs.getBoolean("intro_skip", false), on -> a.setBool("intro_skip", on));
+        toggle(R.string.opt_instant_text, R.string.opt_instant_text_hint, a.prefs.getBoolean("instant_text", false), on -> a.setBool("instant_text", on));
         toggle(R.string.opt_unused_cards, R.string.opt_unused_cards_hint, a.prefs.getBoolean("unused_cards", UNUSED_CARDS), on -> a.setBool("unused_cards", on));
         toggle(R.string.opt_card_upgrades, R.string.opt_card_upgrades_hint, a.prefs.getBoolean("card_upgrades", true), on -> a.setBool("card_upgrades", on));
         if (a.cutTopApplies())

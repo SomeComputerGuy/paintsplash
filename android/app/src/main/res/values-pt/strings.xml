@@ -154,6 +154,8 @@
     <string name="opt_skip_fade_hint">A imagem do título aparece logo, em vez de surgir devagar. Aplica-se após reiniciar.</string>
     <string name="opt_intro_skip">Saltar a introdução</string>
     <string name="opt_intro_skip_hint">Um novo jogo começa sem o vídeo do início.</string>
+    <string name="opt_instant_text">Texto instantâneo</string>
+    <string name="opt_instant_text_hint">Os balões mostram o texto todo de uma vez.</string>
     <string name="opt_unused_cards">Guardar cartas não usadas</string>
     <string name="opt_unused_cards_hint">As cartas de batalha que escolheste mas não usaste voltam ao teu baralho, com a tinta.</string>
     <string name="opt_card_upgrades">Melhoria de cartas</string>
