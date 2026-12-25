@@ -1,4 +1,5 @@
 #include "../android/jni_bridge.h"
+#include "../cheats.h"
 #include "../input.h"
 #include "../runtime.h"
 #include "../savestate.h"
@@ -48,7 +49,7 @@ HLE(mic, MICOpen) {
     int32_t e = check(arg(c, 0));
     if (e == 0 && !g_mic.ring.open) {
         g_mic.ring.start(timebase::guest_now());
-        jni::mic_listening(true);
+        jni::mic_listening(!cheats::attacks_are_perfect());
     }
     ret(c, (uint32_t)e);
 }
@@ -64,7 +65,7 @@ HLE(mic, MICGetStatus) {
     if (e == 0) {
         MicRing& m = g_mic.ring;
         const uint64_t now = timebase::guest_now();
-        const bool loud = now - m.opened < kGrace || input::held(input::kA);
+        const bool loud = now - m.opened < kGrace || cheats::attacks_are_perfect() || input::held(input::kA);
         m.fill(now, timebase::kTicksPerSec, loud, [](uint32_t i, int16_t v) { st16(g_mic.buffer + i * 2, (uint16_t)v); });
         uint32_t out = arg(c, 1);
         st32(out, kStateReady | (m.open ? kStateData : 0));
