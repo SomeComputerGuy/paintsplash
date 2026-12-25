@@ -2121,11 +2121,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override
     public boolean dispatchTouchEvent(MotionEvent e) {
         if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
-            awayTouch = awayHint.shown() || fastSceneRuns();
+            awayTouch = awayHint.shown();
             setAway(false);
-            if (fastSceneRuns()) Native.fastScene(false);
         }
-        if (awayTouch) return true;
+        if (stopsFastScene(e) || awayTouch) return true;
         if (putDown()) return super.dispatchTouchEvent(e);
         // hidden because a controller is in use: touching the screen brings the controls back (not on the GamePad
         // view with the game elsewhere while a controller is connected: a phone in a controller clamp, its touches
@@ -2693,13 +2692,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private boolean fastSceneRuns() { return started && (Native.gameState & Native.STATE_FAST) != 0; }
 
     private int fastSceneKey;
+    private boolean fastSceneTouch;
+
+    boolean stopsFastScene(MotionEvent e) {
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) fastSceneTouch = fastSceneRuns() && Native.fastScene(false);
+        return fastSceneTouch;
+    }
 
     private boolean stopsFastScene(KeyEvent e) {
         int code = e.getKeyCode();
         boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
         if (down && fastSceneRuns() && code != KeyEvent.KEYCODE_VOLUME_UP && code != KeyEvent.KEYCODE_VOLUME_DOWN && code != KeyEvent.KEYCODE_VOLUME_MUTE) {
-            Native.fastScene(false);
-            fastSceneKey = code;
+            if (Native.fastScene(false)) fastSceneKey = code;
         }
         if (fastSceneKey == 0 || code != fastSceneKey) return false;
         if (!down) fastSceneKey = 0;

@@ -94,7 +94,7 @@ final class Native {
     static native int drcTitle();
     static native boolean canLeaveLevel();
     static native boolean sceneRuns();
-    static native void fastScene(boolean on);
+    static native boolean fastScene(boolean on);
     static native float[] cutStart();
     static native float[] cutLine(boolean back);
     static native boolean gameMenu();

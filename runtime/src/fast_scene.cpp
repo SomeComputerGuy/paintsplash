@@ -47,17 +47,18 @@ constexpr auto kOrdersWait = std::chrono::milliseconds(50);
 constexpr int64_t kSoundPicture = 33'367, kSoundFrame = 3'000, kSoundMost = 100'000;
 constexpr uint32_t kBlankPictures = 248, kNoSwap = 309, kCameras = 84, kNextCamera = 368, kPasses = 424, kDraws = 28, kCopiesTo = 60;
 constexpr auto kEach = std::chrono::milliseconds(50);
+constexpr int kUnseenLeast = 4;
 constexpr float kStickUsed = 0.5f;
 
 std::atomic<bool> g_offered{false}, g_asked{false}, g_press{false};
 std::atomic<int64_t> g_sound{0};
-int g_free = 0;
-std::atomic<bool> g_armed{false}, g_swallow{false};
-bool g_seen_still = false;
+std::atomic<int> g_free{0};
+std::atomic<bool> g_armed{false}, g_swallow{false}, g_started{false};
 int g_loads = 0;
 uint64_t g_pictures = 0;
 Clock::time_point g_since, g_shown;
 bool g_unseen = false;
+int g_unseen_steps = 0;
 
 bool ok(uint32_t p) { return p >= mem::kMem2Start && p <= mem::kMem2End - 0x400 && !(p & 3); }
 
@@ -119,30 +120,43 @@ void end(const char* why) {
 
 bool armed() { return g_armed.load(std::memory_order_relaxed) && g_wanted.load(std::memory_order_relaxed); }
 bool offered() { return g_offered.load(std::memory_order_relaxed); }
-void start() { g_wanted = true; }
+void start() {
+    g_started = true;
+    g_wanted = true;
+}
 void stop() { g_wanted = false; }
-void stop_by_player() {
-    g_swallow = true;
+bool stop_by_player() {
+    const bool runs = !g_free;
+    g_swallow = runs;
     stop();
+    return runs;
 }
 
 void read(input::PadState& pad) {
-    const bool used = pad.buttons || pad.touch || std::hypot(pad.lx, pad.ly) > kStickUsed || std::hypot(pad.rx, pad.ry) > kStickUsed;
-    if (!g_wanted) {
-        if (!used) g_swallow = false;
-        if (g_swallow) pad = {};
+    static input::PadState before, spent;
+    static bool pushed_before = false;
+    const bool pushed = std::hypot(pad.lx, pad.ly) > kStickUsed || std::hypot(pad.rx, pad.ry) > kStickUsed;
+    const bool pressed = (pad.buttons & ~before.buttons) || (pad.touch && !before.touch) || (pushed && !pushed_before);
+    before = pad;
+    pushed_before = pushed;
+    if (!g_started.exchange(false) && pressed && g_wanted) stop_by_player();
+    if (g_wanted) {
+        if (g_free) return;
+        pad = {};
+        if (g_press) pad.buttons = input::kA;
         return;
     }
-    if (!used) g_seen_still = true;
-    else if (g_seen_still) stop_by_player();
-    pad = {};
-    if (g_wanted && g_press) pad.buttons = input::kA;
+    if (g_swallow.exchange(false)) spent = pad;
+    spent.buttons &= pad.buttons;
+    spent.touch &= pad.touch;
+    pad.buttons &= ~spent.buttons;
+    pad.touch &= !spent.touch;
 }
 
 static void after_step(Cpu* c) {
     const uint32_t state = game_state::now();
     const bool asked = g_asked.exchange(false), plays = field_plays();
-    const bool elsewhere = state & (game_state::kTitle | game_state::kBattle | game_state::kWorldMap | game_state::kMenu | game_state::kCutout);
+    const bool elsewhere = settings_button::scene() != 'D' || state & (game_state::kTitle | game_state::kBattle | game_state::kMenu | game_state::kCutout);
     const bool held = plays && !elsewhere && mario_held();
     g_offered = held && !asked && !talk_asks(c);
     if (!g_wanted) return end("stopped by the player, the menu or the save");
@@ -150,7 +164,6 @@ static void after_step(Cpu* c) {
         if (!g_offered) return stop();
         g_armed = true;
         g_free = 0;
-        g_seen_still = false;
         g_loads = ss::load_count();
         LOG("[scene] fast forward");
     }
@@ -173,6 +186,7 @@ static void after_step(Cpu* c) {
 
 void on_swap(Cpu* c) {
     g_shown = Clock::now();
+    g_unseen_steps = 0;
     after_step(c);
 }
 
@@ -182,13 +196,14 @@ void wait_for_sound(Clock::time_point latest) {
 }
 
 HLE(paintsplash, SceneDraws) {
-    g_unseen = hurries() && Clock::now() - g_shown < kEach && !picture_copied();
+    g_unseen = hurries() && (g_unseen_steps < kUnseenLeast || Clock::now() - g_shown < kEach) && !picture_copied();
     c->r[12] = g_unseen ? 0xFF : ld8(c->r[30] + kBlankPictures);
 }
 
 HLE(paintsplash, SceneShows) {
     c->r[12] = ld8(c->r[31] + kNoSwap);
     if (!std::exchange(g_unseen, false) || c->r[12]) return;
+    g_unseen_steps++;
     after_step(c);
     c->r[12] = 1;
 }

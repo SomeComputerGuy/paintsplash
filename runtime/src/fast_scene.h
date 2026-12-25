@@ -15,7 +15,7 @@ bool armed();
 bool offered();
 void start();
 void stop();
-void stop_by_player();
+bool stop_by_player();
 void read(input::PadState& pad);
 void on_swap(Cpu* c);
 void wait_for_sound(std::chrono::steady_clock::time_point latest);

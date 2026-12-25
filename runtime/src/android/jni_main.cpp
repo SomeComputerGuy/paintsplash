@@ -615,7 +615,11 @@ JNI_FN(jfloatArray, cutLine)(JNIEnv* env, jclass, jboolean back) {
     return a;
 }
 JNI_FN(jboolean, sceneRuns)(JNIEnv*, jclass) { return fast_scene::offered(); }
-JNI_FN(void, fastScene)(JNIEnv*, jclass, jboolean on) { on ? fast_scene::start() : fast_scene::stop_by_player(); }
+JNI_FN(jboolean, fastScene)(JNIEnv*, jclass, jboolean on) {
+    if (!on) return fast_scene::stop_by_player();
+    fast_scene::start();
+    return true;
+}
 JNI_FN(jboolean, canLeaveLevel)(JNIEnv*, jclass) { return (game_state::now() & game_state::kCanLeave) != 0; }
 JNI_FN(jboolean, levelState)(JNIEnv* env, jclass, jbyteArray out) {
     uint8_t now[level::kStateSize];

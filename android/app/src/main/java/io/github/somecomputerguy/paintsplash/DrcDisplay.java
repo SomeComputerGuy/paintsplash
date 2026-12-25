@@ -360,6 +360,9 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         SecondWindow(Context outer, Display d) { super(outer, d); }
 
         @Override
+        public boolean dispatchTouchEvent(MotionEvent e) { return activity.stopsFastScene(e) || super.dispatchTouchEvent(e); }
+
+        @Override
         protected void onCreate(Bundle state) {
             super.onCreate(state);
             // touches only: keys and controllers stay with the game's window (a dialog would also

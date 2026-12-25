@@ -109,6 +109,9 @@ final class TvOutput implements DisplayManager.DisplayListener {
         Window(Context outer, Display d) { super(outer, d); }
 
         @Override
+        public boolean dispatchTouchEvent(android.view.MotionEvent e) { return activity.stopsFastScene(e) || super.dispatchTouchEvent(e); }
+
+        @Override
         protected void onCreate(Bundle state) {
             super.onCreate(state);
             setCancelable(false);
