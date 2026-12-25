@@ -69,6 +69,7 @@ public:
         } else {
             SDL_SetWindowSize(window_, wide, high);
             SDL_SetWindowPosition(window_, x, y);
+            SDL_SyncWindow(window_);
         }
         words_ = words;
         over_ = over;
