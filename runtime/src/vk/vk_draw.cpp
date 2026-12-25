@@ -3205,7 +3205,7 @@ static DrawState g_ds;
 
 static void bind_draw_set(VkCommandBuffer cmd, VkPipelineLayout layout, uint32_t stage, VkDescriptorSet set, uint32_t dynCount,
                           const uint32_t* dynOffsets) {
-    if (g_ds.valid && g_ds.dsLayout[stage] == layout && g_ds.dsSet[stage] == set && g_ds.dsDynCount[stage] == dynCount &&
+    if (g_ds.dsLayout[stage] == layout && g_ds.dsSet[stage] == set && g_ds.dsDynCount[stage] == dynCount &&
         (!dynCount || memcmp(g_ds.dsDynOffsets[stage], dynOffsets, dynCount * sizeof(uint32_t)) == 0))
         return;
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, stage, 1, &set, dynCount, dynOffsets);
@@ -5911,7 +5911,6 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
     LATTE_PA_SU_SC_MODE_CNTL pm;
     uint32_t pmr = regs[REGADDR::PA_SU_SC_MODE_CNTL];
     memcpy(&pm, &pmr, 4);
-    (void)w; (void)h; (void)vs; (void)ps;
     VkCommandBuffer cmd = command_buffer();
     if (g_slow_pipelines.on() && pipe->status.load(std::memory_order_acquire) != CS_READY) {
         rec::bind_unfinished_pipeline(finished_pipeline, pipe);
@@ -5981,7 +5980,7 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
         Upload u = g.wide ? wide_vertex_buffer(*g.wide, addr, size, vs->spareBones) : vertex_buffer(addr, size);
         VkDeviceSize off = u.offset;
         uint32_t slot = (uint32_t)g.attributeBufferIndex;
-        if (slot < 16 && g_ds.valid && g_ds.vb[slot] == u.buf && g_ds.vbOffset[slot] == off) continue;
+        if (slot < 16 && g_ds.vb[slot] == u.buf && g_ds.vbOffset[slot] == off) continue;
         vkCmdBindVertexBuffers(cmd, slot, 1, &u.buf, &off);
         if (slot < 16) {
             g_ds.vb[slot] = u.buf;
@@ -6004,7 +6003,7 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
     } else {
         // the index buffer stays bound at the start of its chunk; draws select theirs with firstIndex
         const Upload& u = indices.u;
-        if (!g_ds.valid || g_ds.ib != u.buf || g_ds.ibType != indices.indexType) {
+        if (g_ds.ib != u.buf || g_ds.ibType != indices.indexType) {
             vkCmdBindIndexBuffer(cmd, u.buf, 0, indices.indexType);
             g_ds.ib = u.buf;
             g_ds.ibType = indices.indexType;
