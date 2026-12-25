@@ -30,7 +30,7 @@ list(APPEND LIC_PARTS "LLVM (the on-device recompiler) and libc++|Apache-2.0 wit
 set(OPS_BC ${CMAKE_BINARY_DIR}/ops.bc)
 add_custom_command(OUTPUT ${OPS_BC}
   # relative paths: the bitcode records the source file name as given (embedded in the APK)
-  COMMAND ${OPS_CLANG} ${RECOMP_OPS_FLAGS} -emit-llvm
+  COMMAND ${OPS_CLANG} ${RECOMP_OPS_FLAGS} -ffile-compilation-dir=. -emit-llvm
           -c runtime/src/recomp/ops.c -Iruntime/include -o ${OPS_BC}
   WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
   DEPENDS runtime/src/recomp/ops.c runtime/include/ppc.h runtime/include/ppc_nan.h VERBATIM)
