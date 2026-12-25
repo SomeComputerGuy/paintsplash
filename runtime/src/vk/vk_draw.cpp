@@ -3023,7 +3023,7 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
         bool shared = false;
         if (g_depth_copy.waits && s == g_depth_copy.to) {
             shared = g_depth_copy.from == depth;
-            if (g_depth_copy.kept || (vertex && rp::enabled()) || shared && (vertex || !depth_read_while_attached(depth->img.format))) {
+            if (g_depth_copy.kept || (rp::enabled() && (vertex || !depth_read_while_attached(g_depth_copy.from->img.format))) || shared && (vertex || !depth_read_while_attached(depth->img.format))) {
                 make_depth_copy();
                 shared = false;
             } else {

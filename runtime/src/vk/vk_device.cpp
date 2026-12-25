@@ -723,7 +723,7 @@ static std::vector<KeptImage*> g_kept;
 
 void keep_later(KeptImage& k, Image& from, const char* name, std::vector<VkRect2D> areas) {
     if (from.pendingClear.on) prepare(from, Use::SAMPLED);
-    end_pass();
+    if (from.aspect == VK_IMAGE_ASPECT_COLOR_BIT) end_pass();
     from.unreadCopy = {};
     if (std::find(g_kept.begin(), g_kept.end(), &k) == g_kept.end()) g_kept.push_back(&k);
     k.at = &from;

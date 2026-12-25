@@ -315,7 +315,7 @@ static bool hold(const uint32_t* regs, const Shader* ps, Surface* const* colors,
         Surface* owner = depth && depth->feedbackCopy == s ? depth : nullptr;
         for (int c = 0; c < 8; c++)
             if (colors[c] && colors[c]->feedbackCopy == s) owner = colors[c];
-        if (!owner && !g_rewritten.count(s->addr)) continue;
+        if (!owner && s != g_depth_copy.from && !g_rewritten.count(s->addr)) continue;
         const int unit = ps->dec->resourceMapping.getRelativeTextureUnitFromRelativeBindingPoint(i);
         const VkImageViewType type = shader_view_type(ps->dec->textureUnitDim[unit]);
         const uint32_t* words = &regs[REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS + unit * 7];
@@ -348,17 +348,6 @@ static bool hold(const uint32_t* regs, const Shader* ps, Surface* const* colors,
         tex.view[i] = view, tex.surf[i] = free->s, tex.sampled[i] = &free->s->img;
     }
     return true;
-}
-
-static void own_depth_copy(const uint32_t* regs, const Shader* ps, StageTextures& tex) {
-    for (int i = 0; g_depth_copy.from && i < tex.count; i++) {
-        if (tex.sampled[i] != &g_depth_copy.from->img) continue;
-        make_depth_copy();
-        const int unit = ps->dec->resourceMapping.getRelativeTextureUnitFromRelativeBindingPoint(i);
-        Surface* to = g_depth_copy.to;
-        tex.view[i] = texture_view(to, to->img, shader_view_type(ps->dec->textureUnitDim[unit]), &regs[REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS + unit * 7]);
-        tex.surf[i] = to, tex.sampled[i] = &to->img;
-    }
 }
 
 static uint64_t mesh_of(const uint32_t* regs, const LatteFetchShader* fs, uint32_t indexAddr, uint32_t count) {
@@ -411,7 +400,6 @@ static void watch(const uint32_t* regs, const Shader* vs, const Shader* ps, Surf
         return;
     }
     if (g_lit != R.frame) return;
-    if (g_curved != R.frame) own_depth_copy(regs, ps, ptex);
     before_depth_changes(main, depthControl);
     if (ps->effect == game_effects::TONE_CURVE) {
         const Where w = block_of(regs, 1, kMaterial);
@@ -614,8 +602,12 @@ void bind(VkCommandBuffer cmd, const Again& a, int s, const Mixed* m) {
     VkDescriptorBufferInfo infos[LATTE_NUM_MAX_UNIFORM_BUFFERS + 1];
     std::pair<uint32_t, uint32_t> offsets[LATTE_NUM_MAX_UNIFORM_BUFFERS + 1];
     uint32_t n = 0, nb = 0;
-    for (int i = 0; i < t.count; i++)
-        w[n++] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, set, (uint32_t)(rm.getTextureBaseBindingPoint() + i), 0, 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &t.images[i], nullptr, nullptr};
+    VkDescriptorImageInfo images[LATTE_NUM_MAX_TEX_UNITS];
+    for (int i = 0; i < t.count; i++) {
+        images[i] = t.images[i];
+        if (t.sampled[i] && t.sampled[i]->use == Use::DEPTH_READ) images[i].imageLayout = VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_STENCIL_ATTACHMENT_OPTIMAL;
+        w[n++] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, set, (uint32_t)(rm.getTextureBaseBindingPoint() + i), 0, 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &images[i], nullptr, nullptr};
+    }
     auto buffer = [&](uint32_t binding, const uint8_t* from, uint32_t size) {
         const Upload u = upload(from, size, align);
         infos[nb] = {u.buf, dyn ? 0 : u.offset, size};
@@ -720,11 +712,11 @@ bool side(Image& img, uint32_t w, uint32_t h, VkFormat format, VkImageUsageFlags
     return img.image || create_image(img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, format, w, h, 1, 1, 1, usage | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, false, false, false);
 }
 
-void read_all(const std::vector<Again>& list) {
+void read_all(const std::vector<Again>& list, const Image* attached = nullptr) {
     for (const Again& a : list)
         for (int s = 0; s < 2; s++)
             for (int i = 0; i < a.stage[s].count; i++)
-                if (a.stage[s].sampled[i] && !(s && i == a.light)) prepare_read(*a.stage[s].sampled[i], s ? VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT : VK_PIPELINE_STAGE_VERTEX_SHADER_BIT);
+                if (a.stage[s].sampled[i] && a.stage[s].sampled[i] != attached && !(s && i == a.light)) prepare_read(*a.stage[s].sampled[i], s ? VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT : VK_PIPELINE_STAGE_VERTEX_SHADER_BIT);
 }
 
 Image& depth_then() { return g_depth_kept == g_now.frame ? *kept_in(g_d0, g_now.frame) : rp::scene_depth(); }
@@ -740,9 +732,14 @@ bool deepened(const std::vector<Again>& list) {
     return std::any_of(list.begin(), list.end(), [](const Again& a) { return a.deepens; });
 }
 
+bool reads(const Again& a, const Image* depth) {
+    const Stage& t = a.stage[1];
+    return std::find(t.sampled, t.sampled + t.count, depth) != t.sampled + t.count;
+}
+
 uint32_t as_was(const std::vector<Again>& list) { return g_store_none && !deepened(list) ? kDepthAsWas : 0; }
 
-VkRenderPass begin(VkCommandBuffer cmd, const PassFormats& f, Image& first, Image* depth, const VkClearValue* bare, uint32_t how) {
+VkRenderPass begin(VkCommandBuffer cmd, const PassFormats& f, Image& first, Image* depth, const VkClearValue* bare, uint32_t how, bool readDepth = false) {
     VkImageView views[9];
     VkClearValue clear[9]{};
     uint32_t n = 0;
@@ -756,7 +753,8 @@ VkRenderPass begin(VkCommandBuffer cmd, const PassFormats& f, Image& first, Imag
         views[n++] = attachment_view(img, 0);
     }
     if (depth) {
-        prepare(*depth, Use::DEPTH);
+        prepare(*depth, readDepth ? Use::DEPTH_READ : Use::DEPTH);
+        if (readDepth) how |= kDepthRead;
         clear[n].depthStencil = {1, 0};
         views[n++] = attachment_view(*depth, 0);
     }
@@ -836,7 +834,8 @@ void draw_over(VkCommandBuffer cmd, Image& light, float time, const std::functio
         from = std::exchange(depth, &g_depth);
         prepare(*from, Use::SAMPLED);
     }
-    read_all(g_over);
+    const bool readDepth = std::any_of(g_over.begin(), g_over.end(), [&](const Again& a) { return reads(a, depth); });
+    read_all(g_over, depth);
     size_t last = g_over.size() - 1;
     while (last && !std::memcmp(&g_over[last - 1].formats, &g_over[last].formats, sizeof g_over[last].formats)) last--;
     const VkClearValue bare{};
@@ -848,7 +847,7 @@ void draw_over(VkCommandBuffer cmd, Image& light, float time, const std::functio
             if (open) vkCmdEndRenderPass(cmd);
             open = nullptr;
             const uint32_t how = as_was(g_over) | (from && first ? kClearDepth | kClearStencil : 0) | (from && &a >= &g_over[last] ? kUnstored << kPassDepth : 0);
-            const VkRenderPass pass = begin(cmd, a.formats, light, depth, first ? &bare : nullptr, how);
+            const VkRenderPass pass = begin(cmd, a.formats, light, depth, first ? &bare : nullptr, how, readDepth);
             if (!pass) return;
             if (first) ground(pass, 8 - (uint32_t)std::countl_zero((uint8_t)colors_of(a.formats)), from);
             first = false;
@@ -866,7 +865,7 @@ Image& through_mist(VkCommandBuffer cmd, Image& light, float time) {
     if (!then && g_mist_drawn == g_now.frame) return *g_mist_now;
     const VkClearValue bare{};
     Mixed m;
-    read_all(g_full);
+    read_all(g_full, depth);
     for (size_t k = 0; k < g_full.size(); k++) {
         Again& a = g_full[k];
         const bool own = then && a.added && from != &light;
@@ -874,10 +873,11 @@ Image& through_mist(VkCommandBuffer cmd, Image& light, float time) {
         if (!own && !a.added && !side(to, light.width, light.height, light.format)) return *from;
         if (a.added && !own && !rp::copy_into(to, light, VK_IMAGE_ASPECT_COLOR_BIT)) return *from;
         prepare_read(*from, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
+        if (!a.formats.depth && reads(a, depth)) prepare_read(*depth, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
         const VkImageView view = make_view(*from, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
         on_complete([view] { vkDestroyImageView(R.device, view, nullptr); });
         a.stage[1].images[a.light].imageView = view;
-        if (!begin(cmd, a.formats, to, a.formats.depth ? depth : nullptr, a.added ? nullptr : &bare, as_was(g_full))) return *from;
+        if (!begin(cmd, a.formats, to, a.formats.depth ? depth : nullptr, a.added ? nullptr : &bare, as_was(g_full), a.formats.depth && reads(a, depth))) return *from;
         again(cmd, a, then && a.moves[time < 0] && mix(a, time, m) ? &m : nullptr);
         vkCmdEndRenderPass(cmd);
         from = &to;
