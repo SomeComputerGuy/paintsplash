@@ -32,7 +32,7 @@ All artwork in this repository, including the app icon, was made for this projec
 ## Installation
 
 <details>
-<summary><h3>1. Prepare your game files</h3></summary>
+<summary><b>1. Prepare your game files</b></summary>
 
 - **Format:** your own copy of the game as a decrypted Cemu archive (`.wua`).
 - **Supported releases:** USA, European and Japanese all work.
@@ -62,7 +62,7 @@ Don't compare the archives themselves, because every tool makes them a little di
 </details>
 
 <details>
-<summary><h3>2. Get the app for your device</h3></summary>
+<summary><b>2. Get the app for your device</b></summary>
 
 Download it from the [releases page](https://github.com/SomeComputerGuy/paintsplash/releases/latest). The end of the file name tells you which one is yours:
 
@@ -119,7 +119,7 @@ Have one of these, or another Android device? Tell us how it went!
 </details>
 
 <details>
-<summary><h3>3. Start it</h3></summary>
+<summary><b>3. Start it</b></summary>
 
 - **Android:** install the APK and open it.
   - **On a TV:** sideload the APK, for example with `adb install`.
@@ -134,7 +134,7 @@ Have one of these, or another Android device? Tell us how it went!
 </details>
 
 <details>
-<summary><h3>4. Pick your game and play</h3></summary>
+<summary><b>4. Pick your game and play</b></summary>
 
 - **Pick the file:** choose your `.wua` file.
   - **Computer:** you can also drop it on the window.
@@ -145,7 +145,7 @@ Have one of these, or another Android device? Tell us how it went!
 </details>
 
 <details>
-<summary><h3>Where your files are, and playing from a USB drive</h3></summary>
+<summary><b>Where your files are, and playing from a USB drive</b></summary>
 
 **Default folders** (look for `game`, `save`, `states` and `settings` inside):
 
@@ -167,7 +167,7 @@ Have one of these, or another Android device? Tell us how it went!
 </details>
 
 <details>
-<summary><h3>Updating later</h3></summary>
+<summary><b>Updating later</b></summary>
 
 1. Save inside the game, then back up under **Settings > Saves > Back up**.
 2. Install the new version over the old one (or on a computer, just start the new one).
@@ -189,7 +189,7 @@ Have one of these, or another Android device? Tell us how it went!
 ## Displays
 
 <details>
-<summary><h3>Two screens, like on the AYN Thor</h3></summary>
+<summary><b>Two screens, like on the AYN Thor</b></summary>
 
 - The game is on the top screen and the GamePad screen is below.
 - The bottom can keep its shape, stretch, or fill up with game art and a map of the level.
@@ -198,14 +198,14 @@ Have one of these, or another Android device? Tell us how it went!
 </details>
 
 <details>
-<summary><h3>One screen, like on a phone or a TV</h3></summary>
+<summary><b>One screen, like on a phone or a TV</b></summary>
 
 - The whole game fits on one screen, like Off-TV Play on the Wii U.
 
 </details>
 
 <details>
-<summary><h3>Computer</h3></summary>
+<summary><b>Computer</b></summary>
 
 - The game starts in one window.
 - Press **F10** for a second window with the GamePad screen or the map.
@@ -214,7 +214,7 @@ Have one of these, or another Android device? Tell us how it went!
 </details>
 
 <details>
-<summary><h3>Phone or handheld connected to a TV</h3></summary>
+<summary><b>Phone or handheld connected to a TV</b></summary>
 
 - Open **Settings > Graphics > "This device with a TV"**.
 - Select what each screen shows.
@@ -240,7 +240,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 ## Good to know
 
 <details>
-<summary><h3>Controls</h3></summary>
+<summary><b>Controls</b></summary>
 
 **Controller**
 
@@ -286,7 +286,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 </details>
 
 <details>
-<summary><h3>Frame rate and graphics</h3></summary>
+<summary><b>Frame rate and graphics</b></summary>
 
 **Frame rates** (**Settings > Graphics**; you only see the ones your display can show)
 
@@ -321,7 +321,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 </details>
 
 <details>
-<summary><h3>Mods and cheats</h3></summary>
+<summary><b>Mods and cheats</b></summary>
 
 **Mods** (**Settings > Mods**, on from the start)
 
