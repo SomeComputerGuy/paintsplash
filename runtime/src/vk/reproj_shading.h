@@ -55,15 +55,17 @@ moving::Spot spot_at(const std::array<moving::Spot, 3>& s, float time) {
 }
 
 struct Points {
-    std::vector<std::array<float, 3>> at;
+    std::array<float, 3> at[48];
+    int count = 0;
+    void add(const std::array<float, 3>& p) { at[count++] = p; }
     void add(const moving::Box& b, const float along[3], float fall) {
         for (int corner = 0; corner < 8; corner++) {
             std::array<float, 3> p;
             for (int i = 0; i < 3; i++) p[i] = corner >> i & 1 ? b.high[i] : b.low[i];
-            at.push_back(p);
+            add(p);
             if (fall == 0) continue;
             for (int i = 0; i < 3; i++) p[i] += along[i] * fall;
-            at.push_back(p);
+            add(p);
         }
     }
     void add(const moving::Spot& s) {
@@ -73,8 +75,19 @@ struct Points {
                 p[k] = s.box[k][3];
                 for (int i = 0; i < 3; i++) p[k] += s.box[k][i] * (corner >> i & 1 ? 0.5f : -0.5f);
             }
-            at.push_back(p);
+            add(p);
         }
+    }
+};
+
+struct Seen {
+    std::array<float, 2> at[24 * 24 + 24];
+    int count = 0;
+    float low[2] = {1e9f, 1e9f}, high[2] = {-1e9f, -1e9f};
+    void add(float x, float y) {
+        at[count++] = {x, y};
+        low[0] = std::min(low[0], x), high[0] = std::max(high[0], x);
+        low[1] = std::min(low[1], y), high[1] = std::max(high[1], y);
     }
 };
 
@@ -85,70 +98,97 @@ VkRect2D rect_from(const float low[2], const float high[2], uint32_t w, uint32_t
     return {{from[0], from[1]}, {(uint32_t)std::max(to[0] - from[0], 0), (uint32_t)std::max(to[1] - from[1], 0)}};
 }
 
-bool seen_at(const Points& points, const scene_camera::View& v, uint32_t w, uint32_t h, std::vector<std::array<float, 2>>& out) {
-    std::vector<std::array<float, 3>> front, behind;
-    for (auto& p : points.at) {
-        std::array<float, 3> c{};
-        for (int j = 0; j < 3; j++)
-            for (int k = 0; k < 3; k++) c[j] += v.axes[3 * k + j] * (p[k] - v.eye[k]);
-        c[2] = -c[2];
-        (c[2] < v.znear ? behind : front).push_back(c);
+bool seen_at(const Points& points, const scene_camera::View& v, uint32_t w, uint32_t h, Seen& out) {
+    float at[3][48], x[48], y[48];
+    const int count = points.count;
+    for (int j = 0; j < 3; j++)
+        for (int n = 0; n < count; n++) at[j][n] = v.axes[j] * (points.at[n][0] - v.eye[0]) + v.axes[3 + j] * (points.at[n][1] - v.eye[1]) + v.axes[6 + j] * (points.at[n][2] - v.eye[2]);
+    int behind = 0;
+    for (int n = 0; n < count; n++) at[2][n] = -at[2][n], behind += at[2][n] < v.znear;
+    if (behind == count) return false;
+    for (int n = 0; n < count; n++) {
+        x[n] = (at[0][n] / (at[2][n] * v.tanX) * 0.5f + 0.5f) * (float)w;
+        y[n] = (0.5f - at[1][n] / (at[2][n] * v.tanY) * 0.5f) * (float)h;
     }
-    const size_t count = front.size();
-    for (size_t n = 0; n < count; n++)
-        for (auto& b : behind) {
-            const float t = (front[n][2] - v.znear) / (front[n][2] - b[2]);
-            front.push_back({between(front[n][0], b[0], t), between(front[n][1], b[1], t), v.znear});
+    for (int n = 0; n < count; n++) {
+        if (at[2][n] < v.znear) continue;
+        out.add(x[n], y[n]);
+        for (int k = 0; k < count && behind; k++) {
+            if (at[2][k] >= v.znear) continue;
+            const float t = (at[2][n] - v.znear) / (at[2][n] - at[2][k]);
+            out.add((between(at[0][n], at[0][k], t) / (v.znear * v.tanX) * 0.5f + 0.5f) * (float)w, (0.5f - between(at[1][n], at[1][k], t) / (v.znear * v.tanY) * 0.5f) * (float)h);
         }
-    for (auto& c : front) out.push_back({(c[0] / (c[2] * v.tanX) * 0.5f + 0.5f) * (float)w, (0.5f - c[1] / (c[2] * v.tanY) * 0.5f) * (float)h});
-    return !out.empty();
+    }
+    return true;
 }
 
-std::vector<std::array<float, 2>> hull_of(std::vector<std::array<float, 2>>& at) {
-    std::sort(at.begin(), at.end());
-    std::vector<std::array<float, 2>> out;
+int hull_of(Seen& seen, std::array<float, 2>* out) {
+    std::array<float, 2>* const at = seen.at;
+    std::sort(at, at + seen.count);
+    int count = 0;
     for (int side = 0; side < 2; side++) {
-        const size_t first = out.size();
-        for (auto& p : at) {
-            while (out.size() >= first + 2) {
-                const auto &a = out[out.size() - 2], &b = out.back();
+        const int first = count;
+        for (int n = 0; n < seen.count; n++) {
+            const auto& p = at[side ? seen.count - 1 - n : n];
+            while (count >= first + 2) {
+                const auto &a = out[count - 2], &b = out[count - 1];
                 if ((double)(b[0] - a[0]) * (p[1] - a[1]) - (double)(b[1] - a[1]) * (p[0] - a[0]) > 0) break;
-                out.pop_back();
+                count--;
             }
-            out.push_back(p);
+            out[count++] = p;
         }
-        out.pop_back();
-        std::reverse(at.begin(), at.end());
+        count--;
     }
-    if (out.empty()) out.push_back(at[0]);
-    return out;
+    if (!count) out[count++] = at[0];
+    return count;
 }
 
 VkRect2D area_of(const Points& points, const scene_camera::View& v, uint32_t w, uint32_t h, float edge) {
-    std::vector<std::array<float, 2>> at;
+    Seen at;
     if (!seen_at(points, v, w, h, at)) return {};
-    float low[2] = {1e9f, 1e9f}, high[2] = {-1e9f, -1e9f};
-    for (auto& p : at)
-        for (int i = 0; i < 2; i++) low[i] = std::min(low[i], p[i] - edge), high[i] = std::max(high[i], p[i] + edge);
+    const float low[2] = {at.low[0] - edge, at.low[1] - edge}, high[2] = {at.high[0] + edge, at.high[1] + edge};
     return rect_from(low, high, w, h);
+}
+
+uint32_t bits_between(int from, int to) {
+    from = std::clamp(from, 0, 32), to = std::clamp(to, 0, 32);
+    return from < to ? (uint32_t)((1ull << to) - (1ull << from)) : 0;
 }
 
 bool fits(uint32_t w, uint32_t h) { return w <= 128 * kCell && h <= kRows * kCell; }
 
 bool add_cells(Grid& grid, const Points& points, const scene_camera::View& v, uint32_t w, uint32_t h, float edge) {
-    std::vector<std::array<float, 2>> at;
-    if (!seen_at(points, v, w, h, at)) return false;
-    at = hull_of(at);
-    float low = 1e9f, high = -1e9f;
-    for (auto& p : at) low = std::min(low, p[1]), high = std::max(high, p[1]);
-    const float rows = (float)((h + kCell - 1) / kCell), columns = (float)((w + kCell - 1) / kCell);
+    Seen seen;
+    if (!seen_at(points, v, w, h, seen)) return false;
+    const float low = seen.low[1], high = seen.high[1], rows = (float)((h + kCell - 1) / kCell), columns = (float)((w + kCell - 1) / kCell);
     const int first = (int)std::clamp(std::floor((low - edge) / kCell), 0.0f, rows), last = (int)std::clamp(std::ceil((high + edge) / kCell), 0.0f, rows);
+    auto column = [&](float left, float right) {
+        return std::pair{(int)std::clamp(std::floor((left - edge) / kCell), 0.0f, columns), (int)std::clamp(std::ceil((right + edge) / kCell), 0.0f, columns)};
+    };
+    const auto [from, to] = column(seen.low[0], seen.high[0]);
+    if (first >= last || from >= to) return false;
+    uint32_t all[4];
+    for (int k = 0; k < 4; k++) all[k] = bits_between(from - 32 * k, to - 32 * k);
+    auto set = [&](int row) {
+        for (int k = 0; k < 4; k++)
+            if (all[k] & ~grid.at[row][k]) return false;
+        return true;
+    };
+    int open = first;
+    while (open < last && set(open)) open++;
+    if (open == last) return true;
+    if (first + 1 == last && (float)(first * kCell) - edge <= low && (float)(last * kCell) + edge >= high) {
+        for (int k = 0; k < 4; k++) grid.at[first][k] |= all[k];
+        return true;
+    }
+    std::array<float, 2> at[24 * 24 + 32];
+    const int count = hull_of(seen, at);
     bool any = false;
     for (int row = first; row < last; row++) {
         const float top = std::clamp((float)(row * kCell) - edge, low, high), bottom = std::clamp((float)(row * kCell + kCell) + edge, low, high);
         float left = 1e9f, right = -1e9f;
-        for (size_t n = 0; n < at.size(); n++) {
-            const auto &one = at[n], &two = at[(n + 1) % at.size()], &a = one[1] < two[1] ? one : two, &b = one[1] < two[1] ? two : one;
+        for (int n = 0; n < count; n++) {
+            const auto &one = at[n], &two = at[n + 1 < count ? n + 1 : 0], &a = one[1] < two[1] ? one : two, &b = one[1] < two[1] ? two : one;
             if (b[1] < top || a[1] > bottom) continue;
             const float tall = b[1] - a[1];
             for (float y : {std::max(a[1], top), std::min(b[1], bottom)}) {
@@ -157,8 +197,8 @@ bool add_cells(Grid& grid, const Points& points, const scene_camera::View& v, ui
             }
             if (tall <= 1e-3f) left = std::min(left, b[0]), right = std::max(right, b[0]);
         }
-        const int from = (int)std::clamp(std::floor((left - edge) / kCell), 0.0f, columns), to = (int)std::clamp(std::ceil((right + edge) / kCell), 0.0f, columns);
-        for (int x = from; x < to; x++) grid.at[row][x / 32] |= 1u << (x % 32), any = true;
+        const auto [from, to] = column(left, right);
+        for (int k = 0; k < 4 && from < to; k++) grid.at[row][k] |= bits_between(from - 32 * k, to - 32 * k), any = true;
     }
     return any;
 }
@@ -174,6 +214,7 @@ void add_cells(Grid& grid, const moving::Cast& cast, const float along[3], const
 std::vector<VkRect2D> areas_of(const Grid& grid, uint32_t w, uint32_t h) {
     std::vector<VkRect2D> out;
     for (int row = 0; row < kRows; row++) {
+        if (!(grid.at[row][0] | grid.at[row][1] | grid.at[row][2] | grid.at[row][3])) continue;
         auto on = [&](int x) { return x < 128 && (grid.at[row][x / 32] >> (x % 32) & 1); };
         const int y = row * kCell;
         for (int x = 0; x < 128; x++) {
@@ -191,8 +232,9 @@ std::vector<VkRect2D> areas_of(const Grid& grid, uint32_t w, uint32_t h) {
 
 Grid rest_of(const Grid& grid, uint32_t w, uint32_t h) {
     Grid out;
+    const int columns = (int)((w + kCell - 1) / kCell);
     for (uint32_t y = 0; y * kCell < h; y++)
-        for (uint32_t x = 0; x * kCell < w; x++) out.at[y][x / 32] |= ~grid.at[y][x / 32] & 1u << (x % 32);
+        for (int k = 0; k < 4; k++) out.at[y][k] = ~grid.at[y][k] & bits_between(-32 * k, columns - 32 * k);
     return out;
 }
 
@@ -246,7 +288,8 @@ void plan_box(Shading& s, int m) {
             Points points;
             points.add(part.box, none, 0);
             std::array<float, 4> rect{1e9f, 1e9f, -1e9f, -1e9f};
-            for (auto& p : points.at) {
+            for (int n = 0; n < points.count; n++) {
+                const auto& p = points.at[n];
                 float c[4];
                 for (int r = 0; r < 4; r++) {
                     const float* row = s.now.clip[m][r];
@@ -277,14 +320,14 @@ void plan_box(Shading& s, int m) {
     }
 }
 
-bool join(Grid& need, const Grid& more, const Grid& kept) {
+bool join(Grid& need, const Grid& more, const Grid& kept, int rows) {
     bool any = false;
-    for (int row = 0; row < kRows; row++)
+    for (int row = 0; row < rows; row++)
         for (int k = 0; k < 4; k++) {
             if (more.at[row][k] & ~kept.at[row][k]) return false;
             any = any || more.at[row][k];
         }
-    for (int row = 0; row < kRows; row++)
+    for (int row = 0; row < rows; row++)
         for (int k = 0; k < 4; k++) need.at[row][k] |= more.at[row][k];
     return any;
 }
@@ -292,6 +335,7 @@ bool join(Grid& need, const Grid& more, const Grid& kept) {
 bool plan(Shading& s, const scene_camera::View& v, const Grid& kept) {
     const uint32_t w = S.scene.width, h = S.scene.height;
     const float edge = 6 * std::max(1.0f, (float)h / 720.0f);
+    const int rows = (int)((h + kCell - 1) / kCell);
     s.kept = kept;
     if (s.now.spots.size() > RP_SPOTS) s.now.spots.resize(RP_SPOTS);
     for (int m = 0; m < 2; m++) {
@@ -299,7 +343,7 @@ bool plan(Shading& s, const scene_camera::View& v, const Grid& kept) {
         for (const moving::Cast& c : s.now.bodies[m]) {
             Grid own;
             add_cells(own, c, s.now.sun, v, w, h, edge);
-            s.seen[m].push_back(join(s.cells[0], own, kept));
+            s.seen[m].push_back(join(s.cells[0], own, kept, rows));
         }
         plan_box(s, m);
     }
@@ -308,12 +352,12 @@ bool plan(Shading& s, const scene_camera::View& v, const Grid& kept) {
         for (auto& pose : spot) points.add(pose);
         Grid own;
         add_cells(own, points, v, w, h, edge);
-        if (!join(s.cells[1], own, kept)) return true;
+        if (!join(s.cells[1], own, kept, rows)) return true;
         s.spots.push_back(area_of(points, v, w, h, 1));
         return false;
     });
     Grid need = s.cells[0];
-    join(need, s.cells[1], kept);
+    join(need, s.cells[1], kept, rows);
     s.areas = areas_of(need, w, h);
     s.all = bounds_of(s.areas);
     int x = 0, y = 0;
