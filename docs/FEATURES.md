@@ -45,12 +45,12 @@
 - Interpolated 60 (2x 30)
 - Interpolated 120 (4x 30)
 - Interpolated 120 (2x 60)
-- Lossless 60 (2x 30)
-- Lossless 90 (3x 30)
-- Lossless 120 (4x 30)
-- Lossless 120 (2x 60)
+- Lossless 60 (2x 30) \*
+- Lossless 90 (3x 30) \*
+- Lossless 120 (4x 30) \*
+- Lossless 120 (2x 60) \*
 
-Lossless needs your own `Lossless.dll`.
+\* Needs your own `Lossless.dll`.
 
 ## Controls
 
