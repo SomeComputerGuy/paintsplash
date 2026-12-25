@@ -31,9 +31,16 @@
 ## Frame rate
 
 - [x] Native 30
-- [x] Native 60, off by default: the game itself draws 60 pictures a second
-- [x] Interpolated 60 or 120: the camera, Mario, other characters, shadows, dust, water and see-through things move smoothly (dust, water and see-through things only with 4.5 GB of memory or more)
-- [x] Lossless frame generation with your own `Lossless.dll`
+- [x] Native 60
+- [x] Interpolated 60 (2x 30)
+- [x] Interpolated 120 (4x 30)
+- [x] Interpolated 120 (2x 60)
+- [x] Lossless 60 (2x 30)
+- [x] Lossless 90 (3x 30)
+- [x] Lossless 120 (4x 30)
+- [x] Lossless 120 (2x 60)
+
+Lossless needs your own `Lossless.dll`.
 
 ## GPU drivers (Android)
 
