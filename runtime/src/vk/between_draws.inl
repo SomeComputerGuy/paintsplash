@@ -292,7 +292,9 @@ void drawn_from(const uint32_t* registers, uint32_t values) {
 static Image& light_now() {
     for (const CopySwap& c : g_copy_swaps)
         if (c.target == &g_light->img) return *c.copy;
-    return std::count(g_feedback_swaps.begin(), g_feedback_swaps.end(), g_light) ? g_light->feedbackCopy->img : g_light->img;
+    for (auto [s, copy] : g_feedback_swaps)
+        if (s == g_light) return copy->img;
+    return g_light->img;
 }
 
 static int read_of(const StageTextures& tex, const Surface* s) {

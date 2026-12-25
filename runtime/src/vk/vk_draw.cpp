@@ -2773,7 +2773,7 @@ static bool skip_shadow(const uint32_t* regs, const Shader* ps, const Surface* t
     return target && target->width == Maps::kSize && target->height == Maps::kSize && maps.skip_target(target->addr, R.frame, shadows() > 0);
 }
 
-static std::vector<Surface*> g_feedback_swaps;
+static std::vector<std::pair<Surface*, Surface*>> g_feedback_swaps;
 
 struct CopySwap {
     Image *target, *copy;
@@ -2783,7 +2783,7 @@ static std::vector<CopySwap> g_copy_swaps;
 
 struct FeedbackSwapScope {
     ~FeedbackSwapScope() {
-        for (Surface* s : g_feedback_swaps) swap_images(s->img, s->feedbackCopy->img);
+        for (auto [s, copy] : g_feedback_swaps) swap_images(s->img, copy->img);
         g_feedback_swaps.clear();
         for (const CopySwap& c : g_copy_swaps) {
             swap_images(*c.target, *c.copy);
@@ -2843,7 +2843,7 @@ static Surface* feedback_copy(Surface* s, bool replaced) {
     if (replaced && interchangeable(s->img, c->img)) {
         end_pass();
         swap_images(s->img, c->img);
-        g_feedback_swaps.push_back(s);
+        g_feedback_swaps.emplace_back(s, c);
         return c;
     }
     prepare(s->img, Use::COPY_SRC);
