@@ -36,8 +36,7 @@ uint32_t sys_queue_locked() {
     return g_procui.sys_queue;
 }
 
-bool receive_sys_message(uint32_t& data0, uint32_t& data1) {
-    std::lock_guard<std::mutex> lk(g_procui.mu);
+bool receive_sys_message_locked(uint32_t& data0, uint32_t& data1) {
     uint32_t q = sys_queue_locked();
     if (!q || !ld32(q + kQueueOffUsedCount)) return false;
     uint32_t first = ld32(q + kQueueOffFirstIndex), cnt = ld32(q + kQueueOffMsgCount);
@@ -45,15 +44,6 @@ bool receive_sys_message(uint32_t& data0, uint32_t& data1) {
     data0 = ld32(at + 4); data1 = ld32(at + 8);
     st32(q + kQueueOffFirstIndex, cnt ? (first + 1) % cnt : 0); st32(q + kQueueOffUsedCount, ld32(q + kQueueOffUsedCount) - 1);
     return true;
-}
-
-void procui_init_internal() {
-    std::lock_guard<std::mutex> lk(g_procui.mu);
-    if (g_procui.initialized) return;
-    g_procui.initialized = true;
-    g_procui.draw_done_release = false;
-    g_procui.status = kStatusForeground; g_procui.in_foreground = true;
-    g_procui.callbacks.clear();
 }
 
 void fire_callbacks(Cpu* c, uint32_t type) {
@@ -66,13 +56,15 @@ void fire_callbacks(Cpu* c, uint32_t type) {
 }
 
 void procui_init(Cpu* c, bool ex) {
-    {
-        std::lock_guard<std::mutex> lk(g_procui.mu);
-        g_procui.save_cb = ex ? 0 : arg(c, 0);
-        g_procui.save_cb_ex = ex ? arg(c, 0) : 0;
-        g_procui.save_cb_ex_param = ex ? arg(c, 1) : 0;
-    }
-    procui_init_internal();
+    std::lock_guard<std::mutex> lk(g_procui.mu);
+    g_procui.save_cb = ex ? 0 : arg(c, 0);
+    g_procui.save_cb_ex = ex ? arg(c, 0) : 0;
+    g_procui.save_cb_ex_param = ex ? arg(c, 1) : 0;
+    if (g_procui.initialized) return;
+    g_procui.initialized = true;
+    g_procui.draw_done_release = false;
+    g_procui.status = kStatusForeground; g_procui.in_foreground = true;
+    g_procui.callbacks.clear();
 }
 
 }
@@ -144,35 +136,40 @@ HLE(proc_ui, ProcUIProcessMessages) {
         std::lock_guard<std::mutex> lk(g_procui.mu);
         g_procui.draw_done_release = false;
     }
-    uint32_t data0, data1;
+    uint32_t status = kStatusForeground;
     for (;;) {
-        bool got = receive_sys_message(data0, data1), exited = false;
-        if (got) {
-        uint32_t fire = kCbCount;
+        uint32_t data0 = 0, data1 = 0, fire = kCbCount;
+        bool got, exited = false, in_fg;
         {
             std::lock_guard<std::mutex> lk(g_procui.mu);
-            if (data0 == kMsgAcquireForeground) { g_procui.status = kStatusForeground; g_procui.in_foreground = true; fire = kCbAcquireForeground; }
-            else if (data0 == kMsgExit) { g_procui.status = kStatusExit; fire = kCbExit; }
-            else if (data0 == kMsgReleaseForeground) g_procui.status = kStatusReleasing;
-            else if (data0 == kMsgHomeButtonDenied) fire = kCbHomeButtonDenied;
-            else if (data0 == kMsgNetIoStartOrStop) fire = data1 ? kCbNetIoStart : kCbNetIoStop;
-            else LOG("[proc_ui] ProcUIProcessMessages: unknown system message %08X", data0);
+            got = receive_sys_message_locked(data0, data1);
+            if (got) {
+                if (data0 == kMsgAcquireForeground) { g_procui.status = kStatusForeground; g_procui.in_foreground = true; fire = kCbAcquireForeground; }
+                else if (data0 == kMsgExit) { g_procui.status = kStatusExit; fire = kCbExit; }
+                else if (data0 == kMsgReleaseForeground) g_procui.status = kStatusReleasing;
+                else if (data0 == kMsgHomeButtonDenied) fire = kCbHomeButtonDenied;
+                else if (data0 == kMsgNetIoStartOrStop) fire = data1 ? kCbNetIoStart : kCbNetIoStop;
+                else LOG("[proc_ui] ProcUIProcessMessages: unknown system message %08X", data0);
+            }
+            in_fg = g_procui.in_foreground;
+            status = g_procui.status;
         }
-        if (fire != kCbCount) fire_callbacks(c, fire);
-        if (data0 == kMsgExit) {
+        if (fire != kCbCount) {
+            fire_callbacks(c, fire);
             std::lock_guard<std::mutex> lk(g_procui.mu);
-            auto& v = g_procui.callbacks;
-            v.erase(std::remove_if(v.begin(), v.end(), [](const ProcUiCallback& cb) { return cb.type == kCbExit; }), v.end()); exited = true;
+            if (data0 == kMsgExit) {
+                auto& v = g_procui.callbacks;
+                v.erase(std::remove_if(v.begin(), v.end(), [](const ProcUiCallback& cb) { return cb.type == kCbExit; }), v.end());
+                exited = true;
+            }
+            in_fg = g_procui.in_foreground;
+            status = g_procui.status;
         }
-        }
-        bool in_fg;
-        { std::lock_guard<std::mutex> lk(g_procui.mu); in_fg = g_procui.in_foreground; }
         if (!blocking || in_fg || exited) break;
         if (!got) {
             BlockingScope park;
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
     }
-    std::lock_guard<std::mutex> lk(g_procui.mu);
-    ret(c, g_procui.status);
+    ret(c, status);
 }
