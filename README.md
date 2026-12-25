@@ -329,6 +329,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 - **Card upgrades:** with a full deck, a better card replaces its weaker version
 - **Cutouts on the top display:** with two screens, draw your cutout on the top one
 - **Skip the opening fade:** the title screen appears right away
+- **Intro Skip** (off from the start): skips the opening video when you start a new game
 
 **Your own mods** (**Settings > Mods > Mod packs**)
 
@@ -339,16 +340,17 @@ See the [full list](docs/FEATURES.md) for every feature.
 
 Switch them on and off while you play. Back up your save first.
 
-- **First strike always wins:** jump on a normal enemy or hit it with the hammer, and it is beaten without a battle
+- **First strike always wins:** defeats any enemy that your first hit damages. Bosses and story battles still play out normally.
 - **Perfect attacks:** every attack is Excellent
 - **Perfect blocks:** every attack that can be blocked is blocked
 - **Disable Kamek:** he no longer bursts into battles to play tricks with your cards
+- **Free Battle Spin:** including turning the cards around or slowing them down
 - **Unlimited HP**
 - **Hearts heal fully**
 - **Mushrooms heal fully**
 - **Painted cards:** all your cards are fully painted
 - **Never lose cards:** cards you use come back to your deck
-- **Free card shop**
+- **Free shops:** everything in every shop costs 0 coins
 - **9999 coins**
 - **Unlimited paint**
 - **Hammer Scraps:** each one counts 2, 5 or 10 times
