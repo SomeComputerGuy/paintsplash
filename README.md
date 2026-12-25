@@ -11,9 +11,8 @@ It is a static recompilation: the game's PowerPC code is recompiled to ARM code 
 Wii U system libraries the game uses are reimplemented, and the graphics run on Vulkan. It plays with
 two displays, as on the Wii U, or with one.
 
-**Beta.** v0.4.0 is the current release, on the
-[releases page](https://github.com/SomeComputerGuy/paintsplash/releases). The versions for Windows,
-Linux, Mac and Android TV are new in it.
+**Beta.** v0.5.0 is the current release, on the
+[releases page](https://github.com/SomeComputerGuy/paintsplash/releases).
 [What works](#what-works) says what was checked and what was not. Expect bugs.
 
 **No game files are included.** You need your own decrypted copy of the game. Nothing here helps you
@@ -40,7 +39,7 @@ third-party characters or artwork.
 You need your own copy of the game as a decrypted Cemu archive (`.wua`), see [Game files](#game-files),
 and one of these devices. Download the file for yours from the
 [releases page](https://github.com/SomeComputerGuy/paintsplash/releases); `VERSION` stands for the
-version, for example `v0.4.0`.
+version, for example `v0.5.0`.
 
 | Your device | File |
 | --- | --- |
@@ -241,11 +240,11 @@ Played on real devices:
   1440p; Interpolated 60 and 120, and Lossless frame generation; one display instead of two; save
   states, backups and restores; the Qualcomm system driver, the bundled Turnip driver and a Turnip
   driver installed by the user; the Thor's own controls, the controller setup and the performance
-  overlay. Test versions of v0.4.0 were played there too.
+  overlay. Test versions of v0.5.0 were played there too.
 - NVIDIA Shield TV Pro (2019, 3 GB of memory) with a controller: setup, play and battles on a TV at
   720p with Interpolated 60. It did not hold Native 60.
 - Google Pixel phones (Pixel 10 and 11, PowerVR graphics) with the USA release and v0.3.0: the game
-  plays on one display. They have not been tried with v0.4.0.
+  plays on one display. They have not been tried with later versions.
 - A Windows PC with Intel graphics, with keyboard and mouse: an early test version of v0.4.0 started
   and played at 1440p and 30 pictures a second. Battles, cutouts and a controller were not checked
   there.
@@ -327,7 +326,7 @@ A ticked box means the feature is done. See [What works](#what-works) for what h
 - [ ] Card upgrades, on by default: with a full deck, a better version of a basic card replaces the weaker one, and the card shop takes the weaker one in trade (tested on a computer only)
 - [ ] Cemu graphic packs (in the app, untested)
 - [ ] Native code mods (mod SDK)
-- [x] Cheats, off by default, switchable at any moment: 9999 coins, free card shop, unlimited paint, bigger Hammer Scraps, unlimited HP, hearts and Mushroom cards that heal fully, painted cards, never lose cards, no chance visits by Kamek, first strikes that always win
+- [x] Cheats, off by default, switchable at any moment: 9999 coins, free card shop, unlimited paint, bigger Hammer Scraps, unlimited HP, hearts and Mushroom cards that heal fully, painted cards, never lose cards, no chance visits by Kamek, perfect attacks, perfect blocks, first strikes that win at once against many normal enemies
 
 ### Menu
 
