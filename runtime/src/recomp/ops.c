@@ -417,7 +417,12 @@ INLINE float raw_madds(RAW_ARGS) {
     return (float)r;
 }
 INLINE float raw_msubs(RAW_ARGS) { return raw_madds(a, -b, c, tie); }
-INLINE float raw_nmadds(RAW_ARGS) { float f = raw_madds(a, b, c, tie); *tie |= f == 0; return -f; }
+#if defined(__aarch64__)
+#define KEEP_APART(f) __asm__("" : "+w"(f))
+#else
+#define KEEP_APART(f) __asm__("" : "+x"(f))
+#endif
+INLINE float raw_nmadds(RAW_ARGS) { float f = raw_madds(a, b, c, tie); KEEP_APART(f); return -f; }
 INLINE float raw_nmsubs(RAW_ARGS) { return raw_nmadds(a, -b, c, tie); }
 #define SINGLE_OP(name, a, b, c) ({ \
     const double a_ = (a), b_ = (b), c_ = (c); \
