@@ -1400,6 +1400,7 @@ bool LatteDecompiler_isFixedPointTexture(const uint32* words)
 namespace
 {
 	constexpr double kRangeEnd = 1e38;
+	constexpr double kInputEnd = 16.0 * LatteDecompilerShader::kCheckedUniformEnd;
 	constexpr double kInf = std::numeric_limits<double>::infinity();
 
 	struct Range
@@ -1588,6 +1589,38 @@ namespace
 			return r;
 		}
 
+		Range uniform(const LatteDecompilerALUInstruction& inst, uint32 sel, uint32 chan)
+		{
+			const bool isRegister = GPU7_ALU_SRC_IS_CFILE(sel);
+			uint32 bank = 0, index = 0;
+			if (isRegister)
+				index = GPU7_ALU_SRC_GET_CFILE_INDEX(sel);
+			else if (GPU7_ALU_SRC_IS_CBANK0(sel))
+			{
+				bank = inst.cfInstruction->cBank0Index;
+				index = GPU7_ALU_SRC_GET_CBANK0_INDEX(sel) + inst.cfInstruction->cBank0AddrBase;
+			}
+			else if (GPU7_ALU_SRC_IS_CBANK1(sel))
+			{
+				bank = inst.cfInstruction->cBank1Index;
+				index = GPU7_ALU_SRC_GET_CBANK1_INDEX(sel) + inst.cfInstruction->cBank1AddrBase;
+			}
+			else
+				return _any();
+			if (!ctx->options->checkedInputs || ctx->shader->uniformMode != LATTE_DECOMPILER_UNIFORM_MODE_REMAPPED)
+				return _any();
+			for (auto& e : ctx->shader->list_remappedUniformEntries)
+				if (e.isRegister == isRegister && e.index == index && (isRegister || e.kcacheBankId == bank))
+				{
+					auto& checked = ctx->shader->checkedUniforms;
+					if (checked.size() <= e.mappedIndex * 4 + chan)
+						checked.resize(e.mappedIndex * 4 + chan + 1);
+					checked[e.mappedIndex * 4 + chan] = 0x7FFFFFFF;
+					return {-kInputEnd, kInputEnd};
+				}
+			return _any();
+		}
+
 		Range raw(const LatteDecompilerALUInstruction& inst, int i)
 		{
 			const auto& op = inst.sourceOperand[i];
@@ -1606,7 +1639,9 @@ namespace
 				return {0.5, 0.5};
 			if (GPU7_ALU_SRC_IS_CONST_0F(sel) || GPU7_ALU_SRC_IS_CONST_1I(sel))
 				return {};
-			return _any();
+			if (GPU7_ALU_SRC_IS_ANY_CONST(sel))
+				return _any();
+			return op.rel ? _any() : uniform(inst, sel, op.chan & 3);
 		}
 
 		Range source(const LatteDecompilerALUInstruction& inst, int i)
