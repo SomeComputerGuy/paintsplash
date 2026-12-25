@@ -47,7 +47,20 @@
 - [x] Keep unused cards, on by default: battle cards you chose but did not get to use come back to your deck with their paint
 - [x] Card upgrades, on by default: with a full deck, a better version of a basic card replaces the weaker one, and the card shop takes the weaker one in trade
 - [x] Mod packs: Cemu graphic packs, also ones that change the game's code, and mods that replace game files
-- [x] Cheats, off by default, can be switched while you play: first strikes that win at once against many normal enemies, perfect attacks, perfect blocks, no chance visits by Kamek, unlimited HP, hearts and Mushroom cards that heal fully, painted cards, never lose cards, free card shop, 9999 coins, unlimited paint, Hammer Scraps that count 2, 5 or 10 times
+- [x] Cheats, off by default, can be switched while you play:
+  - [x] First strike always wins
+  - [x] Perfect attacks
+  - [x] Perfect blocks
+  - [x] Disable Kamek
+  - [x] Unlimited HP
+  - [x] Hearts heal fully
+  - [x] Mushrooms heal fully
+  - [x] Painted cards
+  - [x] Never lose cards
+  - [x] Free card shop
+  - [x] 9999 coins
+  - [x] Unlimited paint
+  - [x] Hammer Scraps count 2, 5 or 10 times
 
 ## Menu
 

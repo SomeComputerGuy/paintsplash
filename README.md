@@ -189,18 +189,35 @@ Too slow? Lower the rendering resolution, or set the shadows to Near only or Off
 <details>
 <summary><b>Mods and cheats</b></summary>
 
-**On from the start**, under Settings > Mods: "Keep unused cards" brings back battle cards you chose but didn't get to use, with their paint. "Card upgrades" swaps a basic card for a better version when your deck is full, and the card shop takes the weaker one in trade. "Skip the opening fade" shows the title picture at once.
+**Mods** (Settings > Mods, on from the start)
 
-**Under Settings > Graphics > Advanced**, also on from the start: "CPU wait fix" stops the game from wasting processor time.
+- **Keep unused cards:** cards you chose in battle but didn't use come back, with their paint
+- **Card upgrades:** with a full deck, a better card replaces its weaker version
+- **Cutouts on the top display:** with two displays, draw your cutout on the big picture
+- **Skip the opening fade:** the title picture appears at once
 
-**Your own mods:** Mod packs takes Cemu graphic packs, also ones that change the game's code, and mods that replace game files.
+**Your own mods** (Settings > Mods > Mod packs)
 
-**Cheats** are under Settings > Mods too. They are off until you want them, and you can switch them while you play. Back up your save first.
+- Cemu graphic packs, also ones that change the game's code
+- Mods that replace game files
 
-- **Battles:** first strikes that beat many normal enemies at once, perfect attacks, perfect blocks, and no more chance visits by Kamek
-- **HP:** unlimited HP, or hearts and Mushroom cards that heal you fully
-- **Cards:** always painted, never lost, and free in the card shop
-- **Coins and paint:** 9999 coins, unlimited paint, and Hammer Scraps that count 2, 5 or 10 times
+**Cheats** (Settings > Mods > Enable cheats, off from the start)
+
+Switch them on and off while you play. Back up your save first.
+
+- **First strike always wins:** jump on a normal enemy or hit it with the hammer, and it is beaten without a battle
+- **Perfect attacks:** every attack is Excellent
+- **Perfect blocks:** every attack that can be blocked is blocked
+- **Disable Kamek:** he no longer bursts into battles to play tricks with your cards
+- **Unlimited HP**
+- **Hearts heal fully**
+- **Mushrooms heal fully**
+- **Painted cards:** all your cards are fully painted
+- **Never lose cards:** cards you use come back to your deck
+- **Free card shop**
+- **9999 coins**
+- **Unlimited paint**
+- **Hammer Scraps:** each one counts 2, 5 or 10 times
 
 </details>
 
