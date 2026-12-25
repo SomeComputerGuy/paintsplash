@@ -3179,6 +3179,7 @@ bool drc_spread() { return g_drc_spread_aspect.load(std::memory_order_relaxed) >
 static Surface* g_pending_tv_s = nullptr;
 static uint32_t g_pending_tv_addr = 0;
 static uint64_t g_pending_tv_seq = 0;
+static uint64_t g_pending_tv_frame = 0;
 static std::atomic<bool> g_tv_shown_last{true};
 
 static bool tv_shown_now() {
@@ -3188,7 +3189,7 @@ static bool tv_shown_now() {
 
 static bool hidden_tv_on() {
     static const char* e = getenv("PAINTSPLASH_VK_SKIP_HIDDEN_TV");
-    return !(e && *e && std::atoi(e) == 0) && !rp::enabled() && !fg::loaded();
+    return !(e && *e && std::atoi(e) == 0);
 }
 
 void drc_fill_next(float light) {
@@ -3251,6 +3252,7 @@ void copy_to_scan(uint32_t cb, uint32_t target) {
         g_pending_tv_s = s;
         g_pending_tv_addr = s->addr;
         g_pending_tv_seq = s->writeSeq;
+        g_pending_tv_frame = R.frame;
         static uint64_t deferred = 0;
         if (++deferred == 1 || deferred % 3600 == 0)
             LOG("[hidden tv] TV copy waits while no output shows the TV picture (%llu)", (unsigned long long)deferred);
@@ -3263,7 +3265,7 @@ void copy_to_scan(uint32_t cb, uint32_t target) {
 bool tv_copy_waits(const Surface* s) { return s == g_pending_tv_s; }
 
 static void take_pending_tv(bool force) {
-    if (!g_pending_tv_s) return;
+    if (!g_pending_tv_s || g_pending_tv_frame + 1 < R.frame) return;
     if (!force && !g_tv_shown_last.load(std::memory_order_relaxed)) return;
     Surface* s = g_pending_tv_s;
     uint32_t addr = g_pending_tv_addr;
@@ -3284,6 +3286,14 @@ static void take_pending_tv(bool force) {
         }
         break;
     }
+}
+
+static void take_shown_tv() {
+    {
+        std::lock_guard<std::mutex> wl(g_window_mutex);
+        g_tv_shown_last.store(tv_shown_now(), std::memory_order_relaxed);
+    }
+    take_pending_tv(false);
 }
 
 void set_tv_format(uint32_t gx2Format, bool tv) {
@@ -3718,6 +3728,7 @@ void show_page() {
 
 void show_again() {
     g_show_tries--;
+    take_shown_tv();
     if (page_over_game()) g_unshown &= ~kMainWindow;
     if (g_unshown & kMainWindow) {
         const unsigned window = g_first_picture.window();
@@ -3789,11 +3800,7 @@ void swap() {
         pendingCapture.clear();
     }
     if (const char* dir = capture_begin_frame()) pendingCapture = dir;
-    {
-        std::lock_guard<std::mutex> wl(g_window_mutex);
-        g_tv_shown_last.store(tv_shown_now(), std::memory_order_relaxed);
-    }
-    take_pending_tv(false);
+    take_shown_tv();
     present_drc_window();
     static uint64_t leftOut = 0;
     const bool whole = g_draws_left_out == leftOut;
@@ -3812,9 +3819,6 @@ void swap() {
         g_pad_left_out = (g_drc_hidden.load(std::memory_order_relaxed) || (page && page->stays())) && !g_drc_visible && !g_off_tv_drawn && g_pad_from != g_tv_from &&
                          !g_cut.load(std::memory_order_relaxed) && !g_drc_entry.load(std::memory_order_relaxed) && pendingCapture.empty();
     }
-    g_pending_tv_s = nullptr;
-    g_pending_tv_addr = 0;
-    g_pending_tv_seq = 0;
     count_frame(g_frames_submitted);
     prof_frame();
     static bool detailed = false;
