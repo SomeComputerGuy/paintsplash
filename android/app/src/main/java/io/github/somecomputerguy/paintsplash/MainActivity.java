@@ -1131,7 +1131,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private FrameLayout gameRoot, padPlace;
     private boolean split;
 
-    private final class GameRoot extends FrameLayout {
+    private final class GameRoot extends PictureRoot {
         GameRoot(android.content.Context c) { super(c); }
 
         @Override

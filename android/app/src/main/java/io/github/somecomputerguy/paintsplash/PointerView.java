@@ -6,11 +6,10 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.os.SystemClock;
-import android.view.View;
 
 import java.util.function.Consumer;
 
-final class PointerView extends View {
+final class PointerView extends SeeThroughView {
     private static final Paint PAINT = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final Path PATH = new Path();
     private static final int SETTLE_MS = 700;
@@ -50,7 +49,11 @@ final class PointerView extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (!shown && choice == null) return;
+        if (!shown && choice == null) {
+            drewNothing();
+            return;
+        }
+        drewAnywhere();
         if (place != null) {
             place.accept(at);
             picture.set(at[0], at[1], at[0] + at[2], at[1] + at[3]);

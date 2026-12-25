@@ -119,7 +119,7 @@ final class TvOutput implements DisplayManager.DisplayListener {
             getWindow().getDecorView().setBackgroundColor(Color.BLACK);
             SurfaceView v = new SurfaceView(getContext());
             v.getHolder().addCallback(this);
-            android.widget.FrameLayout root = new android.widget.FrameLayout(getContext());
+            PictureRoot root = new PictureRoot(getContext());
             root.addView(v);
             root.addView(pointer = new PointerView(getContext()));
             setContentView(root);

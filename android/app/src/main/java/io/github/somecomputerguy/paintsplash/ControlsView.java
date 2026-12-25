@@ -11,7 +11,7 @@ import android.view.View;
 import java.util.ArrayList;
 import java.util.List;
 
-final class ControlsView extends View {
+final class ControlsView extends SeeThroughView {
     interface Listener {
         void onControlsChanged();
         void onOverlayMoved(float fx, float fy);
@@ -140,6 +140,7 @@ final class ControlsView extends View {
 
     private void drawBgButton(Canvas canvas) {
         if (!placeBgButton()) return;
+        overPicture = true;
         int a = (int) (255 * opacity);
         RectF r = bgButtonRect;
         float h = r.height(), w = r.width(), x = r.centerX(), y = r.centerY();
@@ -443,6 +444,7 @@ final class ControlsView extends View {
     }
 
     private void drawEditor(Canvas canvas) {
+        overPicture = true;
         float d = getResources().getDisplayMetrics().density;
         float h = 40 * d, gap = 8 * d, pad = 14 * d;
         Paint t = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -662,6 +664,7 @@ final class ControlsView extends View {
         perfRect.set(b[0], b[1], b[2], b[3]);
         drawPerfLine(canvas, line, b, size, perfText, perfBox);
         if (perfMoveMode || perfDragPointer >= 0) {
+            overPicture = true;
             stroke.setColor(0xFFFFCC26);
             stroke.setAlpha(255);
             canvas.drawRoundRect(perfRect, size * 0.3f, size * 0.3f, stroke);
@@ -914,8 +917,19 @@ final class ControlsView extends View {
 
     @Override
     public void draw(Canvas canvas) {
+        overPicture = false;
         super.draw(canvas);
+        drawPointer(canvas);
+        if (overPicture) drewAnywhere();
+        else if (perfRect.isEmpty()) drewNothing();
+        else drewLines(perfRect);
+    }
+
+    private boolean overPicture;
+
+    private void drawPointer(Canvas canvas) {
         if ((!pointerShown && choice == null) || drcRect.isEmpty()) return;
+        overPicture = true;
         pictureRect(pic);
         if (choice != null) PointerView.corners(canvas, pic, choice);
         if (!pointerShown) return;
@@ -964,6 +978,7 @@ final class ControlsView extends View {
 
     private void drawFocus(Canvas canvas) {
         if (!focusOn || drcRect.isEmpty()) return;
+        overPicture = true;
         pictureRect(pic);
         focusRect.set(pic.left + pictureU(focusGame.left) * pic.width(), pic.top + pictureV(focusGame.top) * pic.height(),
                 pic.left + pictureU(focusGame.right) * pic.width(), pic.top + pictureV(focusGame.bottom) * pic.height());
@@ -1125,6 +1140,7 @@ final class ControlsView extends View {
             fill.setColor(tvBack ? Math.round((1 - bgTvLevel()) * 255) << 24 : 0x6E000000);
             canvas.drawRect(drcRect, fill);
             fill.setColor(keep);
+            overPicture = true;
         }
         drawPerfHud(canvas);
         int a0 = (int) (255 * opacity);
@@ -1138,6 +1154,7 @@ final class ControlsView extends View {
                 if (flexible && c.kind == KIND_STICK && pointers.indexOfValue(c) < 0) continue;
             } else if (flexible && c.kind == KIND_STICK) continue;
             drawControl(canvas, c, a0);
+            overPicture = true;
         }
         if (editing) drawEditor(canvas);
         else drawFocus(canvas);
