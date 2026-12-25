@@ -70,7 +70,6 @@ struct Image {
         uint64_t commands = 0;
         size_t at = 0;
     } unreadCopy;
-    uint32_t copiedForNow = 0;
     uint64_t contents = 0;
     uint64_t usedIn = 0;
     uint32_t madeAnew = 0;
@@ -234,9 +233,6 @@ uint32_t& draws_since_commit();  // draws recorded since the last submission
 // make an image ready for `use` (records a barrier; ends the render pass if needed)
 void prepare(Image& img, Use use);
 bool copy_whole(Image& from, Image& to);
-void watch_game_copy(Surface* to);
-void leave_out_unread_copies();
-void copy_read_later(Image& img, uint32_t shader);
 extern std::pair<Surface*, Surface*> g_game_copy;
 struct DepthCopy {
     Surface *from = nullptr, *to = nullptr;

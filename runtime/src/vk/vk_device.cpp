@@ -504,7 +504,6 @@ void poll(bool wait = false) {
 
 uint64_t submit(VkSemaphore wait = VK_NULL_HANDLE, VkSemaphore signal = VK_NULL_HANDLE) {
     end_pass();
-    leave_out_unread_copies();
     if (!R.cmd) {
         if (!wait && !signal) return 0;
         command_buffer();
@@ -625,35 +624,8 @@ static struct WaitingCopy {
     int64_t draws = 0;
 } g_waiting_copy;
 
-struct GameCopy {
-    uint32_t unread = 0;
-    uint64_t frame = 0;
-    int64_t draws = 0;
-    bool readLater = false;
-};
-static std::unordered_map<uint32_t, GameCopy> g_game_copies;
-static std::vector<Surface*> g_copies_this_picture;
-static uint64_t g_picture_over = 0;
-constexpr uint32_t kUnreadPictures = 30;
-
-void watch_game_copy(Surface* to) {
-    g_game_copies[to->addr].draws = (int64_t)g_draws_since_commit_;
-    if (std::find(g_copies_this_picture.begin(), g_copies_this_picture.end(), to) == g_copies_this_picture.end()) g_copies_this_picture.push_back(to);
-}
-
-static bool copy_near(const Image& to, int64_t draws) {
-    return to.unreadCopy.commands == R.cmdSerial && (int64_t)g_draws_since_commit_ - draws < 256;
-}
-
-static bool left_out_soon() {
-    return std::any_of(g_copies_this_picture.begin(), g_copies_this_picture.end(), [](const Surface* s) {
-        const GameCopy& c = g_game_copies[s->addr];
-        return !c.readLater && c.unread >= kUnreadPictures && copy_near(s->img, c.draws);
-    });
-}
-
 static bool copy_verdict_near() {
-    return (g_waiting_copy.to && copy_near(*g_waiting_copy.to, g_waiting_copy.draws)) || left_out_soon();
+    return g_waiting_copy.to && g_waiting_copy.to->unreadCopy.commands == R.cmdSerial && (int64_t)g_draws_since_commit_ - g_waiting_copy.draws < 256;
 }
 
 void end_pass() {
@@ -673,9 +645,7 @@ void end_pass() {
     R.passDepthRead = false;
 }
 
-void flush() {
-    if (!left_out_soon()) submit();
-}
+void flush() { submit(); }
 
 void wait_idle() {
     submit();
@@ -686,7 +656,7 @@ void wait_idle() {
 void draw_done(bool idle) {
     static const bool strict = getenv("PAINTSPLASH_STRICT_DRAWDONE") != nullptr;
     if (idle || strict) wait_idle();
-    else flush();
+    else submit();
     write_back_linear();
 }
 
@@ -774,32 +744,6 @@ bool copy_whole(Image& from, Image& to) {
     return true;
 }
 
-void leave_out_unread_copies() {
-    const uint64_t frame = std::exchange(g_picture_over, 0);
-    if (!frame) return;
-    for (Surface* s : g_copies_this_picture) {
-        if (!s->img.unreadCopy.commands) continue;
-        GameCopy& c = g_game_copies[s->addr];
-        c.unread = c.frame + 1 == frame ? c.unread + 1 : 1;
-        c.frame = frame;
-        if (c.readLater) continue;
-        s->img.copiedForNow = s->addr;
-        if (c.unread <= kUnreadPictures || !R.cmd || s->img.unreadCopy.commands != R.cmdSerial) continue;
-        drop_unread_copy(s->img);
-        s->img.contents = 0;
-    }
-    g_copies_this_picture.clear();
-}
-
-void copy_read_later(Image& img, uint32_t shader) {
-    const uint32_t copy = std::exchange(img.copiedForNow, 0);
-    GameCopy& c = g_game_copies[copy];
-    if (platform::detailed_log())
-        LOG("[gfx] copy %08X read in a later picture by shader %08X (%s): made in every picture from now on", copy, shader,
-            c.unread > kUnreadPictures ? "it was left out" : "it was made");
-    c.readLater = true;
-}
-
 DepthCopy g_depth_copy;
 
 bool leave_depth_copy(Surface* from, Surface* to) {
@@ -848,10 +792,6 @@ static void transition(Image& img, Use use, VkPipelineStageFlags readStages) {
     if (use == Use::COPY_DST && g_depth_copy.made && (&img == &g_depth_copy.from->img || &img == &g_depth_copy.to->img)) g_depth_copy.made = false;
     if (g_depth_copy.waits && (&img == &g_depth_copy.to->img || (&img == (g_depth_copy.kept ? g_depth_copy.kept : &g_depth_copy.from->img) && use == Use::COPY_DST))) make_depth_copy();
     first_use(img, false);
-    if (img.copiedForNow) {
-        if (use == Use::COPY_DST || (use == Use::COLOR && img.pendingClear.on)) img.copiedForNow = 0;
-        else copy_read_later(img, 0);
-    }
     if (img.pendingClear.on) record_pending_clear(img);
     // render passes order attachment writes among themselves (subpass dependencies); reads after reads need nothing
     if (img.use == use && (use == Use::COLOR || use == Use::DEPTH || use == Use::DEPTH_READ)) return;
@@ -3954,7 +3894,6 @@ void swap() {
     descriptor_cache_trim();
     static bool sync_gpu = getenv("PAINTSPLASH_SYNC_GPU") != nullptr;
     if (sync_gpu) wait_idle();
-    g_picture_over = R.frame + 1;
     end_pass();
     if (log_this_frame()) LOG("[frame] end %llu", (unsigned long long)R.frame);
     R.frame++;
