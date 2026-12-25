@@ -6100,7 +6100,10 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     for (auto& c : colors)
         if (c && (c->img.width != w || c->img.height != h)) { c = nullptr; g_skip[SK_DROPPED_COLOR]++; }
     if (!w) { g_skip[SK_NO_TARGET]++; return; }
-    if (Surface* made[3]; rp::enabled() && moving::lit(colors, made)) rp::lit(made[0], made[1], made[2]);
+    if (Surface* made[3]; rp::enabled()) {
+        if (moving::lit(colors, made)) rp::lit(made[0], made[1], made[2]);
+        rp::drawn_into(colors);
+    }
     // a HUD draw into the TV picture: its coverage too (hud_coverage_begin)
     bool hudCov = false;
     uint32_t covSlot = 0;

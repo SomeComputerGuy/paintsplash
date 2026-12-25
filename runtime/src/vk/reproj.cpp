@@ -646,6 +646,14 @@ struct Motion {
     Skip why = NO_CAMERA;
 };
 
+struct Part {
+    Surface* from = nullptr;
+    uint64_t seq = 0;
+    Image copy;
+    bool copied = false;
+    Image* now() { return copied ? &copy : from && from->img.image && !from->evicted && from->writeSeq == seq ? &from->img : nullptr; }
+};
+
 struct State {
     std::atomic<bool> enabled{false};
     std::mutex mu;
@@ -671,7 +679,8 @@ struct State {
     VkSampler nearest = VK_NULL_HANDLE;
     Target hudMask, nearer, tiles, tilesAround, ids, free, again, then;
     Pair maps, lit, deep;
-    Image light, normals, bare;
+    Part light, normals;
+    Image bare;
     uint64_t litFrame = ~0ull;
     std::vector<VkRect2D> litAreas;
     Grid kept;
@@ -1142,7 +1151,19 @@ void lit(Surface* picture, Surface* light, Surface* normals) {
     S.litAreas = areas_of(S.kept, w, h);
     if (S.litAreas.empty()) return;
     const ProfName name("shadow parts");
-    if (keep(S.bare, picture->img, VK_IMAGE_ASPECT_COLOR_BIT, &S.litAreas) && keep(S.light, light->img, VK_IMAGE_ASPECT_COLOR_BIT, &S.litAreas) && keep(S.normals, normals->img, VK_IMAGE_ASPECT_COLOR_BIT, &S.litAreas)) S.litFrame = R.frame;
+    if (!keep(S.bare, picture->img, VK_IMAGE_ASPECT_COLOR_BIT, &S.litAreas)) return;
+    S.light.from = light, S.light.seq = light->writeSeq, S.light.copied = false;
+    S.normals.from = normals, S.normals.seq = normals->writeSeq, S.normals.copied = false;
+    S.litFrame = R.frame;
+}
+
+void drawn_into(Surface* const* colors) {
+    if (S.litFrame != R.frame) return;
+    for (Part* p : {&S.light, &S.normals}) {
+        if (p->copied || std::find(colors, colors + 8, p->from) == colors + 8) continue;
+        const ProfName name("shadow parts");
+        p->copied = keep(p->copy, p->from->img, VK_IMAGE_ASPECT_COLOR_BIT, &S.litAreas);
+    }
 }
 
 static void drop_shading() {
@@ -1152,7 +1173,7 @@ static void drop_shading() {
         if (p->img[0].image) on_complete([old = *p]() mutable { release_pair(old); });
         *p = Pair{};
     }
-    for (Image* kept : {&S.light, &S.normals, &S.bare}) {
+    for (Image* kept : {&S.light.copy, &S.normals.copy, &S.bare}) {
         if (kept->image) retire_image(*kept);
         *kept = Image{};
     }
@@ -1403,9 +1424,11 @@ std::vector<const Image*> record(VkCommandBuffer cmd, Screen& pic, const float p
     const moving::Found found = scene && S.sceneAddr == picAddr && (ahead.known || back.known) ? moving::gather(S.sceneFrame, now.view.eye, 2 * now.view.tanY / (float)S.scene.height, time_of(0) < 0 ? 2 : 1) : moving::Found{};
     const between::Found mixed = scene && S.sceneAddr == picAddr && (ahead.known || back.known) ? between::gather(S.sceneFrame, time_of(0) < 0 ? 2 : 1, ahead.known && back.known) : between::Found{};
     Shading shade;
+    Image *const light = S.light.now(), *const normals = S.normals.now();
+    auto fits_scene = [&](const Image* i) { return i && i->width == S.scene.width && i->height == S.scene.height; };
     if (found.count) {
         shade.now = moving::shades(S.sceneFrame, now.view.eye, 2 * now.view.tanY / (float)S.scene.height, time_of(0) < 0 ? 2 : 1);
-        shade.on = R.features.independentBlend && shade.now.any() && S.litFrame == S.sceneFrame && S.light.width == S.scene.width && S.light.height == S.scene.height && S.normals.width == S.scene.width && S.normals.height == S.scene.height && S.bare.width == S.scene.width && S.bare.height == S.scene.height;
+        shade.on = R.features.independentBlend && shade.now.any() && S.litFrame == S.sceneFrame && fits_scene(light) && fits_scene(normals) && fits_scene(&S.bare);
     }
     ahead.on |= ahead.known && (found.ahead || mixed.ahead);
     back.on |= back.known && (found.back || mixed.back);
@@ -1486,7 +1509,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, Screen& pic, const float p
     };
     Input lightIn{}, normalIn{}, bareIn{}, mapIn[2]{};
     if (shade.on) {
-        lightIn = view_now(S.light), normalIn = view_now(S.normals), bareIn = view_now(S.bare);
+        lightIn = view_now(*light), normalIn = view_now(*normals), bareIn = view_now(S.bare);
         for (int m = 0; m < 2; m++)
             if (shade.now.casters[m]) mapIn[m] = view_now(shade.now.map[m]->img);
     }
@@ -1631,7 +1654,7 @@ void destroy() {
     release_images();
     for (Target* t : {&S.hudMask, &S.nearer, &S.tiles, &S.tilesAround, &S.ids, &S.free, &S.again, &S.then}) release_target(*t);
     for (Pair* p : {&S.maps, &S.lit, &S.deep}) release_pair(*p);
-    for (Image* kept : {&S.scene, &S.depth, &S.light, &S.normals, &S.bare}) {
+    for (Image* kept : {&S.scene, &S.depth, &S.light.copy, &S.normals.copy, &S.bare}) {
         if (kept->image) retire_image(*kept);
         *kept = Image{};
     }
