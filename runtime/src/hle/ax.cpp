@@ -847,15 +847,6 @@ HLE(snd_core, AXRmtAdvancePtr) { ret(c, 0); }
 static std::mutex g_sound_trace_mutex;
 static FILE* g_sound_trace = nullptr;
 static uint64_t g_sound_trace_end = 0;
-static FILE* sound_trace_file() {  // g_ax_mutex held
-    std::lock_guard<std::mutex> lk(g_sound_trace_mutex);
-    if (g_sound_trace && timebase::now() > g_sound_trace_end) {
-        fclose(g_sound_trace);
-        g_sound_trace = nullptr;
-        LOG("[ax] sound trace written");
-    }
-    return g_sound_trace;
-}
 namespace ax {
 void start_sound_trace(const char* path, double seconds) {
     std::lock_guard<std::mutex> lk(g_sound_trace_mutex);
@@ -871,27 +862,23 @@ void start_sound_trace(const char* path, double seconds) {
 }  // namespace ax
 
 static void trace_voice_start(Cpu* c, uint32_t voice_addr, uint32_t samples) {
-    FILE* f = sound_trace_file();
-    if (!f) return;
-    char buf[400];
-    int n = snprintf(buf, sizeof buf, "%10.3f ms  voice %08X samples %08X  lr=%08X",
-                     timebase::now() * 1000.0 / timebase::kTicksPerSec, voice_addr, samples, c->lr);
-    for (uint32_t sp = c->r[1], i = 0; i < 9 && sp; i++) {
-        uint32_t prev = ld32(sp);
-        if (!prev || prev <= sp) break;
-        n += snprintf(buf + n, sizeof buf - n, " <- %08X", ld32(prev + 4));
-        sp = prev;
+    std::lock_guard<std::mutex> lk(g_sound_trace_mutex);
+    if (g_sound_trace && timebase::now() > g_sound_trace_end) {
+        fclose(g_sound_trace);
+        g_sound_trace = nullptr;
+        LOG("[ax] sound trace written");
     }
-    fprintf(f, "%s\n", buf);
-    fflush(f);
+    if (!g_sound_trace) return;
+    fprintf(g_sound_trace, "%10.3f ms  voice %08X samples %08X  %s\n",
+            timebase::now() * 1000.0 / timebase::kTicksPerSec, voice_addr, samples, guest_backtrace(c, 9).c_str());
+    fflush(g_sound_trace);
 }
 
 enum { kAxStatCount = 16 };
 static const char* kAxStatNames[kAxStatCount] = {"AXAcquireVoiceEx", "AXFreeVoice", "AXSetVoiceState", "AXSetVoiceOffsets", "AXSetVoiceLoop", "AXSetVoiceEndOffsetEx", "AXSetVoiceLoopOffsetEx", "AXSetVoiceSrcRatio", "AXSetVoiceSrc", "AXSetVoiceVe", "AXSetVoiceDeviceMix", "AXSetVoiceAdpcm", "AXSetVoiceAdpcmLoop", "AXSetVoiceType", "AXSetVoicePriority", "AXAcquireVoice"};
 static std::atomic<uint32_t> g_ax_stats[kAxStatCount];
 static void ax_stat(int i) {
-    static const bool on = getenv("PAINTSPLASH_AX_STATS") != nullptr;
-    if (!on) return;
+    if (!voice_stats_on()) return;
     g_ax_stats[i]++;
     static std::atomic<uint64_t> t0{timebase::now()};
     uint64_t t = timebase::now(), s0 = t0.load();
