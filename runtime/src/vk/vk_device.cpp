@@ -1849,9 +1849,10 @@ bool takes_picture(Swapchain& sc, uint64_t waitNs) {
     return r != VK_TIMEOUT;
 }
 uint64_t next_shown_id(Swapchain& sc) { return g_present_wait ? ++sc.shownId : 0; }
-void show_drawn(Swapchain& sc, uint32_t image, uint64_t submission, std::atomic<VkResult>& failed, bool count, uint32_t timingId = 0, int64_t desired = 0) {
-    const uint64_t before = std::exchange(sc.drawnBefore, submission);
-    enqueue_record_present({sc.sc, image, timingId, sc.renderDone[image], next_shown_id(sc), desired}, native_window::kAsksTimes ? before : 0, &failed, count);
+uint64_t show_drawn(Swapchain& sc, uint32_t image, uint64_t submission, std::atomic<VkResult>& failed, bool count, uint32_t timingId = 0, int64_t desired = 0) {
+    const uint64_t before = std::exchange(sc.drawnBefore, submission), after = native_window::kAsksTimes ? before : 0;
+    enqueue_record_present({sc.sc, image, timingId, sc.renderDone[image], next_shown_id(sc), desired}, after, &failed, count);
+    return after;
 }
 
 // letterboxed rect for an image of aspect `a` in the given pixel rect, in 0..1 units of a window of `ext`
@@ -2295,6 +2296,7 @@ struct FgShot {
     int64_t desired = 0;
     bool real = true, near = false;
     uint32_t timingId = 0;
+    uint64_t after = 0;
 };
 struct FgJob {
     std::vector<FgShot> shots;
@@ -2372,6 +2374,7 @@ struct FgSent {
     int64_t arrival = 0;
     const std::atomic<int64_t>* finished = nullptr;
     int64_t blit = 0, called = 0;
+    const std::atomic<int64_t>* after = nullptr;
 };
 uint32_t g_fg_present_id = 0;
 FgSent g_fg_sent[64];
@@ -2395,7 +2398,7 @@ void fg_read_shown() {
         const FgSent& sent = g_fg_sent[t[i].presentID % 64];
         const int64_t finished = sent.finished ? sent.finished->load() : 0;
         if (finished > sent.arrival && t[i].presentMargin) {
-            const int64_t took = (int64_t)(t[i].earliestPresentTime - t[i].presentMargin) + slept - std::max(finished, sent.called) - sent.blit;
+            const int64_t took = (int64_t)(t[i].earliestPresentTime - t[i].presentMargin) + slept - std::max({finished, sent.called, sent.after ? sent.after->load() : 0}) - sent.blit;
             refresh_clock::took(took);
             (sent.real ? g_fg_shown.tookReal : g_fg_shown.tookMade).add(took);
         }
@@ -2722,7 +2725,7 @@ void fg_show_drawn(const FgJob& job) {
         const int64_t handed = ns_of(wait_record_submitted(shot.picture.submitId));
         fg_seen(shot.at);
         if (shot.timingId) {
-            g_fg_sent[shot.timingId % 64] = {shot.real, shot.near, handed, &g_record_done_ns[shot.picture.submitId % 128]};
+            g_fg_sent[shot.timingId % 64] = {shot.real, shot.near, handed, &g_record_done_ns[shot.picture.submitId % 128], 0, 0, shot.after ? &g_record_done_ns[shot.after % 128] : nullptr};
             fg_count_present(!shot.real);
             continue;
         }
@@ -2998,7 +3001,7 @@ bool present_frame_between() {
             if (!wl.owns_lock()) wl = window_for_drawing();
             for (FgShot& s : shots) {
                 if (g_sc.life != s.picture.life) continue;
-                show_drawn(g_sc, s.picture.image, s.picture.submitId, g_present_failed, true, s.timingId = ++g_fg_present_id, s.desired);
+                s.after = show_drawn(g_sc, s.picture.image, s.picture.submitId, g_present_failed, true, s.timingId = ++g_fg_present_id, s.desired);
                 g_unshown &= ~kMainWindow;
             }
             wl.unlock();
