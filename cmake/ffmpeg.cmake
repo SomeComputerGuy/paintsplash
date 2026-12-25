@@ -24,8 +24,8 @@ if(CMAKE_HOST_WIN32)
 else()
   set(FFMPEG_CONFIGURE CONFIGURE_COMMAND ${FFMPEG_PATH} <SOURCE_DIR>/configure)
 endif()
-set(FFMPEG_URL https://ffmpeg.org/releases/ffmpeg-9.0.3.tar.xz)
-set(FFMPEG_SHA256 ca9648b3add91f598ae8fecdddc18d8e58adc210efff22fd14a3ed39664aa7da)
+set(FFMPEG_URL https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz)
+set(FFMPEG_SHA256 1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433)
 set(FFMPEG_OPTIONS --enable-shared --disable-static --disable-autodetect --disable-programs --disable-doc --disable-debug --disable-avdevice
                    --disable-avfilter --disable-avformat --disable-swscale --disable-swresample --disable-everything --enable-decoder=h264,webp,aac)
 ExternalProject_Add(ffmpeg_build

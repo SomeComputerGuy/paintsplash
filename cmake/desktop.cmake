@@ -74,7 +74,7 @@ set(LIC_PARTS
   "This project|MPL-2.0|${CMAKE_SOURCE_DIR}/LICENSE"
   "Cemu (GPU address library, shader decompiler, PPC assembler and graphic pack patches, in runtime/third_party/cemu)|MPL-2.0 (same license text as this project)|"
   "fast_float (number parsing in Cemu's expression parser)|MIT or Apache-2.0 (notice in runtime/third_party/cemu/Common/unix/fast_float.h)|"
-  "FFmpeg (libavcodec and libavutil, the two library files next to the program, source: https://ffmpeg.org/releases/ffmpeg-9.0.3.tar.xz)|LGPL-2.1-or-later|${CMAKE_SOURCE_DIR}/licenses/LICENSE-LGPL-2.1.txt"
+  "FFmpeg (libavcodec and libavutil, the two library files next to the program, source: https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz)|LGPL-2.1-or-later|${CMAKE_SOURCE_DIR}/licenses/LICENSE-LGPL-2.1.txt"
   "SDL|Zlib|${SDL3_SOURCE_DIR}/LICENSE.txt"
   "{fmt}|MIT|${CMAKE_SOURCE_DIR}/runtime/third_party/fmt/LICENSE"
   "Zstandard (zstd: .wua archives, save states)|BSD-3-Clause|${CMAKE_SOURCE_DIR}/runtime/third_party/zstd/LICENSE"
