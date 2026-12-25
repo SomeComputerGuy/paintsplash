@@ -64,7 +64,7 @@ Don't compare the archives themselves, because every tool makes them a little di
 <details>
 <summary><b>2. Get the app for your device</b></summary>
 
-Download it from the [releases page](https://github.com/SomeComputerGuy/paintsplash/releases/latest). The end of the file name tells you which one is yours:
+Download it from the [releases page](https://github.com/SomeComputerGuy/paintsplash/releases/latest). The file name tells you which one is yours:
 
 | Your device | Look for |
 | --- | --- |
