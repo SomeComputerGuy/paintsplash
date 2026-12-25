@@ -389,7 +389,7 @@
     <string name="backup_exporting">A fazer a cópia...</string>
     <string name="backup_exported">Cópia guardada: “%1$s”</string>
     <string name="backup_import_how">Escolhe uma cópia de segurança feita aqui (PaintSplash-...zip).</string>
-    <string name="backup_import_more">Também servem ficheiros soltos: os de um jogo guardado (data00.bin, pr.bin), ou slot1–5.bin e .png de estados guardados. Escolhe-os juntos: mantém premido o primeiro, depois toca nos outros. Se o seletor não os mostrar, coloca os ficheiros diretamente em Transferências e abre Transferências lá.</string>
+    <string name="backup_import_more">Também servem ficheiros soltos: os de um jogo guardado (data00.bin, pr.bin, cf.bin), ou slot1–5.bin e .png de estados guardados. Escolhe-os juntos: mantém premido o primeiro, depois toca nos outros. Se o seletor não os mostrar, coloca os ficheiros diretamente em Transferências e abre Transferências lá.</string>
     <string name="backup_choose_files">Escolher ficheiros</string>
     <string name="backup_picked_files">os ficheiros escolhidos</string>
     <string name="backup_nothing_files">Não há jogo guardado, estados guardados nem definições entre os ficheiros escolhidos.</string>

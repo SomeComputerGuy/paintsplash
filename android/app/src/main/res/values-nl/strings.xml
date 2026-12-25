@@ -389,7 +389,7 @@
     <string name="backup_exporting">Back-up maken...</string>
     <string name="backup_exported">Back-up opgeslagen: “%1$s”</string>
     <string name="backup_import_how">Kies een hier gemaakte back-up (PaintSplash-...zip).</string>
-    <string name="backup_import_more">Losse bestanden kan ook: die van een spel-save (data00.bin, pr.bin), of slot1–5.bin en .png van save states. Kies ze samen: houd de eerste lang ingedrukt, tik dan op de andere. Als de kiezer ze niet toont, zet de bestanden dan direct in Download en open Downloads daar.</string>
+    <string name="backup_import_more">Losse bestanden kan ook: die van een spel-save (data00.bin, pr.bin, cf.bin), of slot1–5.bin en .png van save states. Kies ze samen: houd de eerste lang ingedrukt, tik dan op de andere. Als de kiezer ze niet toont, zet de bestanden dan direct in Download en open Downloads daar.</string>
     <string name="backup_choose_files">Bestanden kiezen</string>
     <string name="backup_picked_files">de gekozen bestanden</string>
     <string name="backup_nothing_files">Geen spel-save, save states of instellingen bij de gekozen bestanden.</string>

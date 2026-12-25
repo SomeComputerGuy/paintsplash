@@ -394,7 +394,7 @@
     <string name="backup_exporting">Backup in corso...</string>
     <string name="backup_exported">Backup salvato: «%1$s»</string>
     <string name="backup_import_how">Scegli un backup fatto qui (PaintSplash-...zip).</string>
-    <string name="backup_import_more">Vanno bene anche file singoli: quelli di un salvataggio (data00.bin, pr.bin) o slot1–5.bin e .png degli stati. Sceglili insieme: tieni premuto il primo, poi tocca gli altri. Se il selettore non li mostra, metti i file direttamente in Download e apri lì Download.</string>
+    <string name="backup_import_more">Vanno bene anche file singoli: quelli di un salvataggio (data00.bin, pr.bin, cf.bin) o slot1–5.bin e .png degli stati. Sceglili insieme: tieni premuto il primo, poi tocca gli altri. Se il selettore non li mostra, metti i file direttamente in Download e apri lì Download.</string>
     <string name="backup_choose_files">Scegli i file</string>
     <string name="backup_picked_files">i file scelti</string>
     <string name="backup_nothing_files">Nessun salvataggio, stato o impostazione tra i file scelti.</string>

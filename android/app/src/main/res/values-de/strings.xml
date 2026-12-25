@@ -394,7 +394,7 @@
     <string name="backup_exporting">Wird gesichert...</string>
     <string name="backup_exported">Sicherung gespeichert: „%1$s“</string>
     <string name="backup_import_how">Wähle eine hier erstellte Sicherung (PaintSplash-...zip).</string>
-    <string name="backup_import_more">Einzelne Dateien gehen auch: die eines Spielstands (data00.bin, pr.bin) oder slot1–5.bin und .png von Speicherständen. Wähle sie zusammen: die erste lange drücken, dann die anderen antippen. Zeigt die Auswahl sie nicht, lege die Dateien direkt in Download und öffne dort Downloads.</string>
+    <string name="backup_import_more">Einzelne Dateien gehen auch: die eines Spielstands (data00.bin, pr.bin, cf.bin) oder slot1–5.bin und .png von Speicherständen. Wähle sie zusammen: die erste lange drücken, dann die anderen antippen. Zeigt die Auswahl sie nicht, lege die Dateien direkt in Download und öffne dort Downloads.</string>
     <string name="backup_choose_files">Dateien auswählen</string>
     <string name="backup_picked_files">die gewählten Dateien</string>
     <string name="backup_nothing_files">Unter den gewählten Dateien sind weder Spielstand noch Speicherstände oder Einstellungen.</string>

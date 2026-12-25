@@ -394,7 +394,7 @@
     <string name="backup_exporting">Creando la copia...</string>
     <string name="backup_exported">Copia guardada: «%1$s»</string>
     <string name="backup_import_how">Elige una copia hecha aquí (PaintSplash-...zip).</string>
-    <string name="backup_import_more">También valen archivos sueltos: los de una partida (data00.bin, pr.bin) o slot1–5.bin y .png de los estados. Elígelos juntos: mantén pulsado el primero y toca los demás. Si el selector no los muestra, pon los archivos directamente en Download y abre Descargas allí.</string>
+    <string name="backup_import_more">También valen archivos sueltos: los de una partida (data00.bin, pr.bin, cf.bin) o slot1–5.bin y .png de los estados. Elígelos juntos: mantén pulsado el primero y toca los demás. Si el selector no los muestra, pon los archivos directamente en Download y abre Descargas allí.</string>
     <string name="backup_choose_files">Elegir archivos</string>
     <string name="backup_picked_files">los archivos elegidos</string>
     <string name="backup_nothing_files">No hay partida, estados ni ajustes entre los archivos elegidos.</string>

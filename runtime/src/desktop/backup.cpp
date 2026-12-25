@@ -51,7 +51,7 @@ int slot_of(const std::string& name) {
 }
 
 bool save_file(const std::string& name) {
-    return name == "pr.bin" || (name.size() == 10 && name.starts_with("data") && isdigit((unsigned char)name[4]) && isdigit((unsigned char)name[5]) && name.ends_with(".bin"));
+    return name == "cf.bin" || name == "pr.bin" || (name.size() == 10 && name.starts_with("data") && isdigit((unsigned char)name[4]) && isdigit((unsigned char)name[5]) && name.ends_with(".bin"));
 }
 
 bool plain(const std::string& name) { return !name.empty() && name != "." && name != ".." && name.find_first_of("/\\") == name.npos; }
@@ -334,6 +334,7 @@ Found read(const std::vector<std::string>& files) {
         }
         if (!error.empty()) break;
     }
+    if (const fs::path save = g_data / kIncoming / "save"; save_files(save) == std::vector<fs::path>{"user/cf.bin"}) fs::remove_all(save, e);
     Found found = look();
     found.error = !error.empty() ? text("backup_failed", {error}) : found.parts.any() ? "" : text("backup_nothing_files");
     if (!found.error.empty()) forget();
