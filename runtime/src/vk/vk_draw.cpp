@@ -313,6 +313,7 @@ static void compile_done() {
     for (auto build = ready.rbegin(); build != ready.rend(); ++build) push_ready_build(std::move(*build));
 }
 
+static std::atomic<bool> g_making_changed{false};
 static bool g_cache_replaying = false;  // translating cache or head-start records, not the game's draws
 static unsigned compile_threads() {
     static const unsigned n = [] {
@@ -332,7 +333,8 @@ namespace {
 CompileWorkers g_workers;
 void more_workers() {
     const unsigned cores = std::max(std::thread::hardware_concurrency(), 1u), want = cores <= 4 ? cores - 1 : std::min(cores - 2, 6u);
-    if (want > compile_threads()) g_workers.more(want - compile_threads());
+    static std::once_flag once;
+    if (want > compile_threads()) std::call_once(once, [&] { g_workers.more(want - compile_threads()); });
 }
 void push_job(std::function<void()> fn, const void* what, bool urgent, bool inOrder) {
     static std::once_flag once;
@@ -340,7 +342,9 @@ void push_job(std::function<void()> fn, const void* what, bool urgent, bool inOr
         g_workers.start(compile_threads());
         if (g_slow_pipelines.on()) more_workers();
     });
-    if (urgent) {
+    static std::atomic<unsigned> made{0};
+    if (g_making_changed) urgent = made++ % 4 != 0;
+    else if (urgent) {
         auto queued = std::chrono::steady_clock::now();
         g_game_waiting++;
         fn = [fn = std::move(fn), queued] {
@@ -720,6 +724,7 @@ static void compile_shader(Shader* sh, bool defer = false) {
 
 // the module of a translation: shared by identical sources; compiled now, or with defer only created
 // (the cache replay) and compiled on first use
+static size_t g_modules_new;
 static Module* module_for(std::string src, uint64_t key, bool vertex, bool defer) {
     uint64_t hash = hash_bytes(src.data(), src.size(), vertex ? 0x5653ull : 0x5053ull) ^ src.size();
     auto it = g_modules.find(hash);
@@ -729,11 +734,12 @@ static Module* module_for(std::string src, uint64_t key, bool vertex, bool defer
         return it->second;
     }
     auto* m = new Module();
+    m->hash = hash;
     g_modules[hash] = m;
     if (defer) {
+        g_modules_new += !spirv_cache_known(hash);
         m->state = CS_DEFERRED;
         m->pending = std::move(src);
-        m->hash = hash;
         m->key = key;
         m->vertex = vertex;
         g_deferred_modules.push_back(m);
@@ -2044,6 +2050,7 @@ static VkPipeline finished_pipeline(void* what) {
 
 static void cache_record_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, uint64_t fsKey, const PipelineState& st);
 static uint64_t recipe_hash(const uint32_t* regs, Shader* vs, Shader* ps, uint64_t fsKey, const PipelineState& st);
+static uint64_t cached_content(const uint32_t* regs, Shader* vs, Shader* ps, uint64_t fsKey, const PipelineState& st);
 
 struct BuildTimes {
     std::atomic<uint64_t> n{0}, us{0}, slow{0}, most{0};
@@ -2502,6 +2509,7 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
             g_pipelines[h] = made;
             g_pipe_hot.put(h, made);
             g_pipelines_shared++;
+            note_cached_pipeline(cached_content(regs, vs, ps, fsKey, st));
             return pipeline_usable(made) ? made : nullptr;
         }
         pl->content = content;
@@ -2512,7 +2520,8 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     const bool newPair = pairs.insert(hash_bytes(pair, sizeof pair)).second, newShader = !vm->built || !pm->built;
     vm->built = pm->built = true;
     const BuiltKind kind = newShader ? kNewShader : newPair ? kNewPair : kKnownPair;
-    auto build = [pl, d, vsKey = vs->key, psKey = ps->key, vm, pm, early, kind] {
+    const uint64_t known = gsMod || hud_cov_slot(st) ? 0 : cached_content(regs, vs, ps, fsKey, st);
+    auto build = [pl, d, vsKey = vs->key, psKey = ps->key, vm, pm, early, kind, known] {
         if (early) {
             if (vm->state.load(std::memory_order_acquire) != CS_READY || pm->state.load(std::memory_order_acquire) != CS_READY) {
                 pl->status.store(CS_FAILED, std::memory_order_release);
@@ -2546,6 +2555,7 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
         if (r != VK_SUCCESS && !recoverable_pipeline_failure(r)) VK_CHECK(r);
         if (r == VK_SUCCESS) {
             g_pipelines_created++;
+            if (known) note_cached_pipeline(known);
             rec::crumb_pipeline(pl->pipeline, vsKey, psKey);
         }
         pl->status.store(r == VK_SUCCESS ? CS_READY : CS_FAILED, std::memory_order_release);
@@ -4048,6 +4058,14 @@ static uint64_t recipe_hash(const PipelineRecipe& r) {
 static uint64_t recipe_hash(const uint32_t* regs, Shader* vs, Shader* ps, uint64_t fsKey, const PipelineState& st) {
     return recipe_hash(make_recipe(regs, vs, ps, fsKey, st));
 }
+static uint64_t cached_content(PipelineRecipe r, const Shader* vs, const Shader* ps) {
+    r.vsKey = (r.st.depthClamp && !R.features.depthClamp && vs->clampMod ? vs->clampMod : vs->mod)->hash;
+    r.psKey = ps->mod->hash;
+    return recipe_hash(r);
+}
+static uint64_t cached_content(const uint32_t* regs, Shader* vs, Shader* ps, uint64_t fsKey, const PipelineState& st) {
+    return cached_content(make_recipe(regs, vs, ps, fsKey, st), vs, ps);
+}
 
 // progress of cache_load for the app's loading screen (cache_progress): 0 not started, 1 loading,
 // 2 done; bytes of the file read and its size; shader variants prepared
@@ -4226,6 +4244,65 @@ static std::vector<CacheRecord> cache_records(FILE* f) {
     return records;
 }
 
+static size_t evict_pipelines(size_t keep, uint64_t minAge);
+
+static void make_changed_pipelines() {
+    struct Changed { const PipelineRecipe* r; Shader *vs, *ps; LatteFetchShader* fs; };
+    std::vector<Changed> changed;
+    std::unordered_set<uint64_t> seen;
+    const bool renew = g_modules_new * 2 > g_modules.size();
+    size_t fresh = 0;
+    for (const PipelineRecipe& r : g_pending_pipelines) {
+        const auto vs = g_shaders.find(r.vsKey), ps = g_shaders.find(r.psKey);
+        const auto fs = g_fetch.find(r.fsKey);
+        if (vs == g_shaders.end() || ps == g_shaders.end() || fs == g_fetch.end() || !fs->second || !vs->second->mod || !ps->second->mod ||
+            r.st.topology == 0x11)
+            continue;
+        const uint64_t content = cached_content(r, vs->second, ps->second);
+        if (!seen.insert(content).second) continue;
+        const bool known = pipeline_cached(content);
+        fresh += !known;
+        if (renew || !known) changed.push_back({&r, vs->second, ps->second, fs->second});
+    }
+    if (!fresh) return;
+    const double t0 = now_ms();
+    const VkPipelineCache old = renew ? renew_pipeline_cache() : VK_NULL_HANDLE;
+    LOG("[gfx] shader cache: %zu of %zu pipelines and %zu of %zu modules are new to this device%s", fresh, seen.size(), g_modules_new,
+        g_modules.size(), old ? ", the driver's cache starts again" : "");
+    auto wait_until = [](int most) {
+        while (g_compiles_in_flight > most) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    };
+    static std::vector<uint32_t> regs(0x10000);
+    const uint64_t loaded = g_cache_done, left = g_cache_total - loaded;
+    double saved = t0;
+    more_workers();
+    g_cache_replaying = g_building_ahead = g_making_changed = true;
+    for (size_t i = 0; i < changed.size(); i++) {
+        const Changed& c = changed[i];
+        wait_until(64);
+        compile_deferred(c.vs);
+        compile_deferred(c.ps);
+        if (c.r->st.depthClamp && c.vs->clampMod) wait_until(0);
+        for (int k = 0; k < 16; k++) regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + k * 7 + 2] = c.r->strides[k];
+        get_pipeline(regs.data(), c.vs, c.ps, c.fs, c.r->fsKey, c.r->st);
+        g_cache_done = loaded + left * i / changed.size();
+        if (low_memory() && i % 256 == 255) {
+            wait_until(0);
+            evict_pipelines(0, 0);
+        }
+        if (now_ms() - saved > 10000) {
+            request_cache_saves();
+            saved = now_ms();
+        }
+    }
+    wait_until(0);
+    if (low_memory()) evict_pipelines(0, 0);
+    g_cache_replaying = g_building_ahead = g_making_changed = false;
+    request_cache_saves();
+    if (old) vkDestroyPipelineCache(R.device, old, nullptr);
+    LOG("[gfx] shader cache: %zu pipelines made before the game goes on (%.1f s)", changed.size(), (now_ms() - t0) / 1000);
+}
+
 static void cache_load() {
     struct Done { ~Done() { g_cache_state = 2; } } done;  // on every way out
     g_cache_state = 1;
@@ -4247,11 +4324,11 @@ static void cache_load() {
     std::vector<std::pair<PipelineRecipe, Kept>> pipeRecs;
     std::unordered_set<uint64_t> keptKeys;
     size_t dropped = 0;
-    uint64_t droppedBytes = 0, fileBytes = 0;
+    uint64_t droppedBytes = 0, fileBytes = 0, fileSize = 0;
     if (FILE* f = fopen(path.c_str(), "rb")) {
         if (fseek(f, 0, SEEK_END) == 0) {
             long size = ftell(f);
-            if (size > 0) g_cache_total = (uint64_t)size;
+            if (size > 0) g_cache_total = fileSize = (uint64_t)size;
             rewind(f);
         }
         static std::vector<uint32_t> regs(0x10000);
@@ -4308,13 +4385,14 @@ static void cache_load() {
             }
             get_shader_uncached(regs.data(), vertex != 0, rs.fs, rs.fsKey, rs.link, anyInputs);
             shaders++;
+            if (!g_cache_done && g_cache_total == fileSize && (g_modules_new || !cached_pipelines_known())) g_cache_total = fileSize * 5;
             if ((shaders & 255) == 0) {
                 g_cache_shaders = shaders;
                 g_cache_done = (uint64_t)recAt;
             }
         }
-        if (good >= 0 && (uint64_t)good < g_cache_total && !ferror(f)) {
-            LOG("[gfx] shader cache: %llu damaged bytes at the end removed", (unsigned long long)(g_cache_total - good));
+        if (good >= 0 && (uint64_t)good < fileSize && !ferror(f)) {
+            LOG("[gfx] shader cache: %llu damaged bytes at the end removed", (unsigned long long)(fileSize - good));
             truncate(path.c_str(), good);
         }
         if (compact) {
@@ -4367,6 +4445,7 @@ static void cache_load() {
         g_cache_replaying = false;
         g_defer_compiles = false;
     }
+    make_changed_pipelines();
     if (low_memory() && !g_pending_pipelines.empty()) {  // no pipelines made ahead (the shaders are)
         LOG("[gfx] low memory device: %zu cached pipelines made when first drawn, not ahead", g_pending_pipelines.size());
         g_pending_pipelines = {};

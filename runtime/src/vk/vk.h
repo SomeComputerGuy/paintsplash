@@ -28,6 +28,11 @@ void vk_note_device_lost();
 void wait_fence(VkFence f);
 // vkCreateGraphicsPipelines with the pipeline cache, one at a time where the driver needs it (vk_device.cpp)
 VkResult create_graphics_pipeline(const VkGraphicsPipelineCreateInfo* ci, VkPipeline* out);
+bool pipeline_cached(uint64_t content);
+void note_cached_pipeline(uint64_t content);
+bool cached_pipelines_known();
+VkPipelineCache renew_pipeline_cache();
+void request_cache_saves();
 #define VK_CHECK(x)                                                                     \
     do {                                                                                \
         VkResult r_ = (x);                                                              \
