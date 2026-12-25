@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-MESA_COMMIT="${MESA_COMMIT:-7f2a03c1b5e7a8bc1105d189f12743e265f60ac1}"
+MESA_COMMIT="${MESA_COMMIT:-8b3940659b8a4c17dc5e585d3d072896f29053f0}"
 GLSLANG_COMMIT="${GLSLANG_COMMIT:-275822a6261ee689aadb1da5f09a0ec2f058685c}"
 API="${API:-30}"
 WORK="${TURNIP_WORK:-${WORK:-$HOME/.cache/paintsplash-turnip/work}}"
@@ -130,9 +130,9 @@ meta = {
   "name": "Turnip for Paint Splash",
   "description": "Mesa Turnip built from source by Paint Splash (freedreno/kgsl, android-stub)",
   "author": "Mesa, Paint Splash",
-  "packageVersion": "ps4",
+  "packageVersion": "ps5",
   "vendor": "Mesa",
-  "driverVersion": f"{version}-{short}-psplash4",
+  "driverVersion": f"{version}-{short}-psplash5",
   "minApi": api,
   "libraryName": "libvulkan_freedreno.so",
 }

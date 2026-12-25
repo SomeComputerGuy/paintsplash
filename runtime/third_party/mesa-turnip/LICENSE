@@ -5,7 +5,7 @@ Copyright (c) 2015 Intel Corporation
 and the other Mesa authors.
 
 The bundled libvulkan_freedreno.so is built from Mesa commit
-7f2a03c1b5e7a8bc1105d189f12743e265f60ac1
+8b3940659b8a4c17dc5e585d3d072896f29053f0
 (https://gitlab.freedesktop.org/mesa/mesa) with the three patches in
 tools/android/turnip/patches, by tools/android/build-turnip.sh in the
 Paint Splash source repository. All are under the MIT License below:
