@@ -257,14 +257,16 @@ vec3 look(sampler2D img, vec2 q, vec4 size, float how) {
  if (how > 1.5) return textureLod(img, q, 0.0).rgb;
  vec2 at = q * size.xy - 0.5, tc = floor(at), f = at - tc, r = 1.0 - f;
  vec2 w0 = -0.5 * f * r * r, w3 = -0.5 * r * f * f, w12 = 1.0 - w0 - w3, m = f * (0.5 + f * (2.0 - 1.5 * f)) / w12;
- vec2 t0 = (tc - 0.5) * size.zw, t3 = (tc + 2.5) * size.zw, t12 = (tc + 0.5 + m) * size.zw, mid = (tc + 1.0) * size.zw, g = 4.0 * f * r;
+ vec2 mid = (tc + 1.0) * size.zw;
  vec4 red = textureGather(img, mid, 0), green = textureGather(img, mid, 1), blue = textureGather(img, mid, 2);
+ vec3 low = vec3(min(min(red.x, red.y), min(red.z, red.w)), min(min(green.x, green.y), min(green.z, green.w)), min(min(blue.x, blue.y), min(blue.z, blue.w)));
+ vec3 high = vec3(max(max(red.x, red.y), max(red.z, red.w)), max(max(green.x, green.y), max(green.z, green.w)), max(max(blue.x, blue.y), max(blue.z, blue.w)));
+ if (low == high) return low;
+ vec2 t0 = (tc - 0.5) * size.zw, t3 = (tc + 2.5) * size.zw, t12 = (tc + 0.5 + m) * size.zw, g = 4.0 * f * r;
  float sharp = how > 0.0 ? how : max(g.x, g.y), all = (1.0 + sharp) / (w12.x + w12.y - w12.x * w12.y);
  vec4 k = vec4(vec2(1.0 - m.x, m.x) * m.y, vec2(m.x, 1.0 - m.x) * (1.0 - m.y)) * (w12.x * w12.y * all) - vec4(vec2(r.x, f.x) * f.y, vec2(f.x, r.x) * r.y) * sharp;
  vec3 c = textureLod(img, vec2(t12.x, t0.y), 0.0).rgb * (w12.x * w0.y * all) + textureLod(img, vec2(t12.x, t3.y), 0.0).rgb * (w12.x * w3.y * all) +
           textureLod(img, vec2(t0.x, t12.y), 0.0).rgb * (w0.x * w12.y * all) + textureLod(img, vec2(t3.x, t12.y), 0.0).rgb * (w3.x * w12.y * all) + vec3(dot(red, k), dot(green, k), dot(blue, k));
- vec3 low = vec3(min(min(red.x, red.y), min(red.z, red.w)), min(min(green.x, green.y), min(green.z, green.w)), min(min(blue.x, blue.y), min(blue.z, blue.w)));
- vec3 high = vec3(max(max(red.x, red.y), max(red.z, red.w)), max(max(green.x, green.y), max(green.z, green.w)), max(max(blue.x, blue.y), max(blue.z, blue.w)));
  return clamp(c, low, high);
 }
 )glsl"
@@ -285,10 +287,22 @@ vec2 moved(vec2 q, vec3 from, float w) {
  vec3 g = vec3(p.x.w, p.y.w, p.z.w) * w + from;
  return g.z > -1e-3 ? q : g.xy / g.z;
 }
-float near(vec2 q) { return textureLod(nearImg, q, 0.0).r; }
-vec2 source(vec2 to, out float w) {
- if (p.which.y > 0.5) { w = near(to); return to; }
- float was = textureLod(tileImg, to, 0.0).r;
+ivec2 held = ivec2(-1), nearLast = textureSize(nearImg, 0) - 1;
+float kept = 0.0;
+float near(vec2 q) {
+ ivec2 c = clamp(ivec2(q * vec2(nearLast + 1)), ivec2(0), nearLast);
+ if (c != held) kept = texelFetch(nearImg, c, 0).r;
+ held = c;
+ return kept;
+}
+ivec2 tileAt = ivec2(0);
+vec2 tileHeld = vec2(0.0);
+int marks(ivec2 c) { return int((c >> 4) == tileAt ? tileHeld.g : texelFetch(tileImg, c >> 4, 0).g); }
+vec2 source(vec2 to) {
+ tileAt = clamp(ivec2(to * p.size.xy), ivec2(0), ivec2(p.size.xy) - 1) >> 4;
+ tileHeld = texelFetch(tileImg, tileAt, 0).rg;
+ if (p.which.y > 0.5) return to;
+ float was = tileHeld.r, w;
  vec2 q = to + to - moved(to, seen_from(to), was);
  w = near(q);
  q += to - moved(q, seen_from(q), w);
@@ -303,7 +317,6 @@ vec2 source(vec2 to, out float w) {
  vec2 b = moved(next, from, was), gap = abs(a - b) * p.size.xy;
  if (max(gap.x, gap.y) > 0.7) {
   next += to - (w > was ? a : b);
-  w = min(w, was);
   return next;
  }
  return next + to - a;
@@ -329,10 +342,7 @@ const char* kGen = R"glsl(#version 450
 )glsl" RP_GEN_ORDER R"glsl(
 layout(set=0,binding=12) uniform sampler2D stillImg;
 vec3 still(vec2 tv) { return enc(textureLod(stillImg, tv, 0.0).rgb, srgb); }
-vec3 scene(vec2 tv) {
- float w;
- return enc(seen(source(tv, w)), srgb);
-}
+vec3 scene(vec2 tv) { return enc(seen(source(tv)), srgb); }
 )glsl" RP_SHOW;
 
 #define RP_BEHIND RP_GEN_ORDER R"glsl(
@@ -348,10 +358,9 @@ layout(set=0,binding=12) uniform sampler2D stillImg;
 vec3 still(vec2 tv) { return enc(textureLod(stillImg, tv, 0.0).rgb, srgb); }
 int which = int(p.which.x);
 vec3 scene(vec2 tv) {
- float w;
- vec2 q = source(tv, w);
+ vec2 q = source(tv);
  ivec2 c = clamp(ivec2(q * p.size.xy), ivec2(0), ivec2(p.size.xy) - 1);
- int tile = int(texelFetch(tileImg, c >> 4, 0).g);
+ int tile = marks(c);
  bool found = (tile & 1) != 0;
  if (found && (texelFetch(idImg, c, 0).g > 0.0 || beside_figure(c, 0.0))) {
   dim(q, which, tile);
