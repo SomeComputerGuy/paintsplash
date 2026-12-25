@@ -700,6 +700,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "cheat_paint") cheats::keep_paint(value != 0);
     else if (n == "cheat_cards") cheats::paint_cards(value != 0);
     else if (n == "cheat_things") cheats::paint_real_things(value != 0);
+    else if (n == "cheat_kamek") cheats::keep_kamek_away(value != 0);
 }
 
 // a mod pack for the menu (packs.h)

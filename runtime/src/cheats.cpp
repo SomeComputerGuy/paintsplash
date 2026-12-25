@@ -20,7 +20,7 @@ constexpr uint32_t kItemPaint = 24, kItemPaintSize = 8;
 constexpr uint32_t kPaint = 260, kMostPaint = 276, kColours = 3;
 constexpr std::string_view kPainted = "_100", kCard = "PNL_", kReplica = "PNL_SMPL_";
 const release::Data kPouch{0x100B5F54}, kField{0x100B5EEC};
-std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_things{false};
+std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_no_kamek{false}, g_things{false};
 struct Thing {
     uint32_t real, replica, painted;
 };
@@ -94,7 +94,7 @@ void colour_in(uint32_t card) {
 }
 
 std::string patch() {
-    char text[1024];
+    char text[4096];
     snprintf(text, sizeof text, R"ASM([CheatCode]
 moduleMatches = 0x7467d6cf, 0xca6b9a52
 .origin = codecave
@@ -127,13 +127,18 @@ bl import.paintsplash.PaintFree
 mtlr r9
 mflr r0
 b 0x%08X
+_KamekComes:
+bl import.paintsplash.KamekComes
+cmpwi r3, 0
+b 0x%08X
 0x%08X = b _CoinsAdded
 0x%08X = b _CoinsSet
 0x%08X = b _PaintChanged
 0x%08X = b _PaintShown
 0x%08X = b _PaintUsed
-)ASM", release::code(0x02212230), release::code(0x02212294), release::code(0x02181270), release::code(0x021814D0), release::code(0x0221222C), release::code(0x02212290),
-             release::code(0x02212320), release::code(0x0218126C), release::code(0x021814CC));
+0x%08X = b _KamekComes
+)ASM", release::code(0x02212230), release::code(0x02212294), release::code(0x02181270), release::code(0x021814D0), release::code(0x022CB468), release::code(0x0221222C), release::code(0x02212290),
+             release::code(0x02212320), release::code(0x0218126C), release::code(0x021814CC), release::code(0x022CB464));
     return text;
 }
 
@@ -143,6 +148,7 @@ void keep_paint(bool on) { g_paint = on; }
 void paint_cards(bool on) { g_cards = on; }
 void paint_real_things(bool on) { g_things = on; }
 bool paints_cards() { return cards(); }
+void keep_kamek_away(bool on) { g_no_kamek = on; }
 
 void on_swap() {
     using namespace game_state;
@@ -170,5 +176,9 @@ HLE(paintsplash, PaintKept) {
 HLE(paintsplash, PaintFree) {
     if (paint())
         for (int colour = 1; colour <= 3; colour++) c->f[colour].ps0 = c->f[colour].ps1 = 0;
+}
+
+HLE(paintsplash, KamekComes) {
+    if (g_on.load(std::memory_order_relaxed) && g_no_kamek.load(std::memory_order_relaxed)) c->r[3] = 0;
 }
 }

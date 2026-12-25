@@ -602,6 +602,8 @@
     <string name="opt_cheat_cards_hint">Toutes vos cartes sont entièrement peintes.</string>
     <string name="opt_cheat_things">Aussi les vrais objets</string>
     <string name="opt_cheat_things_hint">Les cartes des vrais objets, comme le citron ou le ventilateur, sont peintes aussi.</string>
+    <string name="opt_cheat_kamek">Désactiver Kamek</string>
+    <string name="opt_cheat_kamek_hint">Kamek ne surgit plus dans les combats pour ensorceler vos cartes. Il reste dans l\'histoire.</string>
     <string name="opt_group_third_party">Tiers</string>
     <string name="opt_reset_settings">Réinitialiser tous les réglages</string>
     <string name="opt_reset_settings_hint">Remet tous les réglages par défaut et redémarre l\'appli. Vos sauvegardes, états de sauvegarde, fichiers du jeu et mods sont conservés.</string>

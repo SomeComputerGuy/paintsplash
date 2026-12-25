@@ -1552,6 +1552,8 @@ final class OptionsMenu extends Dialog {
                 indentNext = true;
                 toggle(R.string.opt_cheat_things, R.string.opt_cheat_things_hint, a.prefs.getBoolean("cheat_things", false), on -> a.setBool("cheat_things", on));
             }
+            indentNext = true;
+            toggle(R.string.opt_cheat_kamek, R.string.opt_cheat_kamek_hint, a.prefs.getBoolean("cheat_kamek", false), on -> a.setBool("cheat_kamek", on));
         }
         group(R.string.opt_group_third_party);
         int packsOn = ModPacks.countOn(a.baseDir(), a.prefs);
