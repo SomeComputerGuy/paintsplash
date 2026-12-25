@@ -1470,7 +1470,6 @@ namespace
 		uint32 ids = 0;
 		std::unordered_map<uint32, std::vector<uint32>> squares, roots;
 		std::unordered_set<uint32> sizes;
-		std::unordered_map<uint32, Range> truncated;
 		struct ZeroSign
 		{
 			LatteDecompilerALUInstruction* inst = nullptr;
@@ -1758,19 +1757,7 @@ namespace
 			case ALU_OP2_INST_SETGT:
 			case ALU_OP2_INST_SETGE:
 			case ALU_OP2_INST_SETNE: return {0.0, 1.0};
-			case ALU_OP2_INST_FLT_TO_INT:
-			{
-				const Range r = named(_any());
-				if (s[0].bounded())
-					truncated[r.id] = _made(std::min(s[0].lo, -2147483648.0), std::max(s[0].hi, 2147483648.0));
-				return r;
-			}
-			case ALU_OP2_INST_INT_TO_FLOAT:
-				if (sizes.count(s[0].id))
-					return {1.0, 65536.0};
-				if (auto it = truncated.find(s[0].id); it != truncated.end())
-					return it->second;
-				return _any();
+			case ALU_OP2_INST_INT_TO_FLOAT: return sizes.count(s[0].id) ? Range{1.0, 65536.0} : Range{-2147483648.0, 2147483648.0};
 			case ALU_OP2_INST_AND_INT:
 				for (int i = 0; i < 2; i++)
 					if (GPU7_ALU_SRC_IS_LITERAL(inst.sourceOperand[i].sel))
@@ -1810,7 +1797,7 @@ namespace
 				const bool square = sameValue(*i, a, b);
 				dot = _sum(dot, _product(a, b, square, false));
 				zero = zeroOf(zero, zeroOf(a.zero, b.zero));
-				zeroIsPositive |= sameValue(*i, a, b);
+				zeroIsPositive |= square;
 				if (square)
 					squared.push_back(a.id);
 				else if (!(a.lo == 0.0 && a.hi == 0.0) && !(b.lo == 0.0 && b.hi == 0.0))
@@ -1848,7 +1835,7 @@ namespace
 					r = result(*i, s);
 					if (!i->isOP3 && i->opcode == ALU_OP2_INST_MOV && (i->sourceOperand[0].abs || i->sourceOperand[0].neg || i->omod || i->destClamp))
 						r.id = 0;
-					else if (!i->isOP3 && (i->opcode == ALU_OP2_INST_RECIPSQRT_IEEE || i->opcode == ALU_OP2_INST_FLT_TO_INT))
+					else if (!i->isOP3 && i->opcode == ALU_OP2_INST_RECIPSQRT_IEEE)
 						;
 					else if (i->isOP3 || i->opcode != ALU_OP2_INST_MOV)
 						r.id = 0;
