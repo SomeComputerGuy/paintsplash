@@ -551,6 +551,7 @@ struct Shader {
     bool discards = true;
     bool fromPack = false;
     Shader* anyInputs = nullptr;
+    bool takesAnyInputs = false;
     bool positionTraced = false;
     ShaderPosition position{};
 };
@@ -1637,6 +1638,7 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
             a->gatherUnits = twin->gatherUnits;
             a->discards = twin->discards;
             a->fromPack = twin->fromPack;
+            a->takesAnyInputs = twin->takesAnyInputs;
             a->effect = twin->effect;
             a->splitAttrs = twin->splitAttrs;
             a->spareBones = twin->spareBones;
@@ -1653,6 +1655,7 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
     auto* s = new Shader();
     s->key = key;
     s->vertex = vertex;
+    s->takesAnyInputs = anyInputs;
     g_shaders[key] = s;
     hot = {key, s};
     mark_used(s);
@@ -4486,6 +4489,7 @@ enum Skip { SK_GS, SK_RASTER_KILL, SK_NO_FETCH, SK_NO_SHADER, SK_NO_TARGET, SK_P
             SK_DROPPED_DEPTH, SK_DROPPED_COLOR, SK_PIPE_COMPILING, SK_SHADOW, SK_EFFECT_OFF, SK_COUNT };
 static uint64_t g_skip[SK_COUNT];
 uint64_t g_draws_left_out = 0;
+static uint64_t g_any_input_draws = 0;
 static const char* kSkipNames[SK_COUNT] = {"geometry-shader", "raster-kill", "no-fetch-shader", "shader-failed", "no-target",
                                            "unsupported-prim", "no-pass", "pipeline-failed", "cull-all", "empty-scissor",
                                            "compiling", "dropped-depth", "dropped-color", "pipeline-compiling", "shadow", "effect-off"};
@@ -4496,6 +4500,8 @@ void report_stats(double frames) {
     for (int i = 0; i < SK_COUNT; i++)
         if (g_skip[i]) n += snprintf(buf + n, sizeof buf - n, " %s=%llu", kSkipNames[i], (unsigned long long)g_skip[i]);
     if (n) LOG("[gfx] skipped draws:%s", buf);
+    if (platform::detailed_log()) LOG("[gfx] last %.0f frames, draws/frame without assumptions: %.2f", frames, g_any_input_draws / frames);
+    g_any_input_draws = 0;
     if (g_waited_n) LOG("[gfx] waited for compiles: %llu draws %.0f ms", (unsigned long long)g_waited_n, g_waited_ms);
     if (g_slow_pipelines.on()) {
         std::lock_guard<std::mutex> lk(g_recording_waited_m);
@@ -6042,6 +6048,7 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
     }
     bind_stage(cmd, pipe->layout, regs, vs, true, vtex, targetScale, targetScaleY, ps->effect);
     bind_stage(cmd, pipe->layout, regs, ps, false, ptex, targetScale, targetScaleY, ps->effect);
+    g_any_input_draws += ps->takesAnyInputs;
 
     static uint64_t drawInFrame = 0, lastFrame = 0;
     if (lastFrame != R.frame) { lastFrame = R.frame; drawInFrame = 0; }
@@ -6206,7 +6213,12 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     Shader* vs = get_shader(regs, true, fs, fsKey);
     Shader* ps = get_shader(regs, false, fs, fsKey, vs && shader_state(vs) != CS_FAILED ? vs : nullptr);
     if (ps && ps->dec && vs && shader_state(vs) != CS_FAILED && !inputs_hold(regs, vs, ps)) {
-        if (!ps->anyInputs) ps->anyInputs = get_shader_uncached(regs, false, fs, fsKey, ps_link(regs, vs), true);
+        if (!ps->anyInputs) {
+            ps->anyInputs = get_shader_uncached(regs, false, fs, fsKey, ps_link(regs, vs), true);
+            if (platform::detailed_log())
+                LOG("[gfx] pixel shader %016llx is drawn without assumptions: %s", (unsigned long long)ps->key,
+                    vs && vs->fromPack ? "vertex shader from a pack" : !fixed_point_textures_hold(regs, ps) ? "texture format" : "uniform value");
+        }
         ps = ps->anyInputs;
     }
     if (!vs || !ps || shader_state(vs) == CS_FAILED || shader_state(ps) == CS_FAILED) { g_skip[SK_NO_SHADER]++; return; }
