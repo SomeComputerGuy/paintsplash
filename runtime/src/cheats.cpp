@@ -36,7 +36,7 @@ const release::Data kRating{0x100B34A0}, kRatingIsSet{0x100B34A8};
 constexpr uint32_t kExcellent = 7;
 constexpr uint32_t kGuardForbidden = 45, kAttackKind = 4468, kFrog = 10478, kTail = 10481, kHelmet = 10475;
 const release::Code kGuards{0x02120DF8}, kStartGuard{0x02120558}, kStartFrog{0x02120054}, kStartTail{0x0212019C}, kStartHelmet{0x02120298}, kSuitWorks{0x021C0C38};
-constexpr uint32_t kBattleStart = 160, kHammered = 1, kJumpedOn = 2, kJumpedOnSpikes = 4, kHitPlace = 2916, kPlaceStamp = 7, kPlaceHammer = 14, kSetMusic = 16, kResult = 40, kWon = 1, kForBattle = 64, kBackInPlace = 27;
+constexpr uint32_t kBattleStart = 160, kHammered = 1, kJumpedOn = 2, kSetMusic = 16, kResult = 40, kWon = 1, kForBattle = 64, kBackInPlace = 27;
 constexpr std::string_view kBossMusic = "BOSS_";
 const release::Code kBattleEnemy{0x022ED040}, kBattleSet{0x022EC234}, kHoldPlace{0x025DDE0C};
 std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_no_kamek{false}, g_strike{false}, g_things{false}, g_shop{false}, g_fill_by_hearts{false}, g_fill_by_mushrooms{false}, g_keep_hp{false}, g_keep{false}, g_attacks{false}, g_blocks{false};
@@ -183,8 +183,8 @@ release::Code best_guard(Cpu* c, uint32_t attack, uint32_t unit, uint32_t part) 
 
 bool won_at_once(Cpu* c) {
     if (!g_on.load(std::memory_order_relaxed) || !g_strike.load(std::memory_order_relaxed)) return false;
-    const uint32_t start = ld32(ld32(kPeople) + kBattleStart), enemy = guest_call(c, kBattleEnemy, {ld32(kPeople)}), hit = enemy ? ld32(enemy + kHitPlace) : 0;
-    if (start != kHammered && start != kJumpedOn && start != kJumpedOnSpikes && hit != kPlaceStamp && hit != kPlaceHammer) return false;
+    const uint32_t start = ld32(ld32(kPeople) + kBattleStart), enemy = guest_call(c, kBattleEnemy, {ld32(kPeople)});
+    if (start != kHammered && start != kJumpedOn) return false;
     const uint32_t set = guest_call(c, kBattleSet, {enemy}), music = set ? ld32(set + kSetMusic) : 0;
     return !music || !mem::read_cstr(music).starts_with(kBossMusic);
 }

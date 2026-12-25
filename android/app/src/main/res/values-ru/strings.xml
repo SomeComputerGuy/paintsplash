@@ -598,7 +598,7 @@
     <string name="opt_cheat_kamek">Отключить Камека</string>
     <string name="opt_cheat_kamek_hint">Камек больше не врывается в бои, чтобы заколдовать ваши карты. В сюжете он остаётся.</string>
     <string name="opt_cheat_strike">Первый удар всегда побеждает</string>
-    <string name="opt_cheat_strike_hint">Прыгните на врага или ударьте его молотом первым, и он сразу побеждён, каким бы сильным ни был. Бои с боссами и по сюжету остаются.</string>
+    <string name="opt_cheat_strike_hint">Прыгните на врага или ударьте его молотом первым, и он сразу побеждён, каким бы сильным ни был. Бои с боссами, по сюжету и с врагами, которым ваш удар не вредит, остаются.</string>
     <string name="opt_cheat_hearts">Сердца лечат полностью</string>
     <string name="opt_cheat_hearts_hint">Каждое подобранное сердце полностью восстанавливает здоровье.</string>
     <string name="opt_cheat_mushrooms">Грибы лечат полностью</string>

@@ -602,7 +602,7 @@
     <string name="opt_cheat_kamek">Kamek uitschakelen</string>
     <string name="opt_cheat_kamek_hint">Kamek valt niet meer binnen in gevechten om je kaarten te beheksen. In het verhaal blijft hij.</string>
     <string name="opt_cheat_strike">Eerste klap wint altijd</string>
-    <string name="opt_cheat_strike_hint">Spring je als eerste op een vijand of raak je hem met de hamer, dan is hij meteen verslagen, hoe sterk hij ook is. Gevechten met bazen en in het verhaal blijven.</string>
+    <string name="opt_cheat_strike_hint">Spring je als eerste op een vijand of raak je hem met de hamer, dan is hij meteen verslagen, hoe sterk hij ook is. Gevechten met bazen en in het verhaal blijven, ook met vijanden die je klap geen pijn doet.</string>
     <string name="opt_cheat_hearts">Harten genezen volledig</string>
     <string name="opt_cheat_hearts_hint">Elk hart dat je oppakt vult je HP helemaal aan.</string>
     <string name="opt_cheat_mushrooms">Paddenstoelen genezen volledig</string>

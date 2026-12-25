@@ -611,7 +611,7 @@
     <string name="opt_cheat_kamek">Désactiver Kamek</string>
     <string name="opt_cheat_kamek_hint">Kamek ne surgit plus dans les combats pour ensorceler vos cartes. Il reste dans l\'histoire.</string>
     <string name="opt_cheat_strike">Frapper en premier fait gagner</string>
-    <string name="opt_cheat_strike_hint">Si vous sautez sur un ennemi ou le frappez au marteau en premier, il est vaincu aussitôt, même s\'il est fort. Les combats de boss et de l\'histoire restent.</string>
+    <string name="opt_cheat_strike_hint">Si vous sautez sur un ennemi ou le frappez au marteau en premier, il est vaincu aussitôt, même s\'il est fort. Les combats de boss et de l\'histoire restent, comme ceux contre les ennemis que votre coup ne blesse pas.</string>
     <string name="opt_cheat_hearts">Cœurs : soin complet</string>
     <string name="opt_cheat_hearts_hint">Chaque cœur ramassé remplit vos PV au maximum.</string>
     <string name="opt_cheat_mushrooms">Champignons : soin complet</string>
