@@ -214,19 +214,41 @@ void retire(InFlight& f) {
     g_cmd_free.push_back(f.cmd);
 }
 
+struct HandOver {
+    VkSwapchainKHR swapchain = VK_NULL_HANDLE;
+    uint32_t image = 0, timingId = 0;
+    VkSemaphore drawn = VK_NULL_HANDLE;
+    uint64_t shownId = 0;
+    int64_t desired = 0;
+};
+VkResult hand_over(const HandOver& p, const VkSubmitInfo* drawing = nullptr, VkFence fence = VK_NULL_HANDLE) {
+    VkPresentInfoKHR pi{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
+    pi.waitSemaphoreCount = 1;
+    pi.pWaitSemaphores = &p.drawn;
+    pi.swapchainCount = 1;
+    pi.pSwapchains = &p.swapchain;
+    pi.pImageIndices = &p.image;
+    const VkPresentTimeGOOGLE when{p.timingId, (uint64_t)(p.desired ? p.desired - native_window::slept() : 0)};
+    const VkPresentTimesInfoGOOGLE times{VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE, nullptr, 1, &when};
+    if (p.timingId) pi.pNext = &times;
+    const VkPresentIdKHR shown{VK_STRUCTURE_TYPE_PRESENT_ID_KHR, pi.pNext, 1, &p.shownId};
+    if (p.shownId) pi.pNext = &shown;
+    std::lock_guard<std::mutex> sl(R.swapchainMutex);
+    std::lock_guard<std::mutex> lk(R.queueMutex);
+    if (drawing) VK_CHECK(vkQueueSubmit(R.queue, 1, drawing, fence));
+    return vkQueuePresentKHR(R.queue, &pi);
+}
+
 // With deferred recording, the render thread owns transient allocations until it seals a stream.
 // The record thread then records/submits that stream and returns the allocations only after its GPU
 // fence signals. Completion callbacks remain on the render thread because they mutate renderer caches.
 struct RecordJob {
     uint64_t id = 0;
-    uint64_t presentId = 0;
-    bool present = false, countPresent = false;
+    uint64_t presentId = 0, after = 0;
+    bool countPresent = false;
     rec::Stream stream;
-    VkSemaphore wait = VK_NULL_HANDLE;
     std::vector<VkSemaphore> waits, signals;
-    VkSwapchainKHR swapchain = VK_NULL_HANDLE;
-    uint32_t imageIndex = 0, timingId = 0;
-    uint64_t shownId = 0;
+    HandOver picture;
     std::atomic<VkResult>* presentFailed = nullptr;
     VkFence frameEnd = VK_NULL_HANDLE;
     std::vector<Chunk*> chunks;
@@ -260,7 +282,7 @@ uint64_t thread_cpu_ns() {
 }
 
 void submit_frame_end(VkFence f);
-void wait_for_gpu(VkFence f, uint64_t record);
+void wait_for_gpu(VkFence f, uint64_t record, int64_t sent);
 void start_frame_waiter();
 
 void record_thread_main() {
@@ -283,24 +305,10 @@ void record_thread_main() {
                 g_record_jobs.pop_front();
             }
         }
-        if (job.present) {
-            VkPresentInfoKHR pi{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
-            pi.waitSemaphoreCount = 1;
-            pi.pWaitSemaphores = &job.wait;
-            pi.swapchainCount = 1;
-            pi.pSwapchains = &job.swapchain;
-            pi.pImageIndices = &job.imageIndex;
-            VkPresentTimeGOOGLE when{job.timingId, 0};
-            VkPresentTimesInfoGOOGLE times{VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE, nullptr, 1, &when};
-            if (job.timingId) pi.pNext = &times;
-            VkPresentIdKHR shown{VK_STRUCTURE_TYPE_PRESENT_ID_KHR, pi.pNext, 1, &job.shownId};
-            if (job.shownId) pi.pNext = &shown;
-            VkResult r;
-            {
-                std::lock_guard<std::mutex> sl(R.swapchainMutex);
-                std::lock_guard<std::mutex> lk(R.queueMutex);
-                r = vkQueuePresentKHR(R.queue, &pi);
-            }
+        if (job.picture.swapchain) {
+            for (const RecordFlight& f : flights)
+                if (f.job.id == job.after) wait_fence(f.fence);
+            const VkResult r = hand_over(job.picture);
             if ((r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_ERROR_SURFACE_LOST_KHR) && job.presentFailed)
                 job.presentFailed->store(r, std::memory_order_release);
             else if (VkResult none = VK_SUCCESS; r == VK_SUBOPTIMAL_KHR && job.presentFailed)
@@ -374,7 +382,7 @@ void record_thread_main() {
                 g_record_submitted_at[id % 128] = std::chrono::steady_clock::now();
             }
             g_record_cv.notify_all();
-            wait_for_gpu(fence, id);
+            wait_for_gpu(fence, id, 0);
         }
         while (!flights.empty()) {
             RecordFlight& f = flights.front();
@@ -437,18 +445,13 @@ uint64_t enqueue_record(RecordJob job) {
     return id;
 }
 
-void enqueue_record_present(VkSemaphore wait, VkSwapchainKHR swapchain, uint32_t imageIndex,
-                            std::atomic<VkResult>* failed, bool count, uint64_t shownId, uint32_t timingId = 0) {
+void enqueue_record_present(const HandOver& picture, uint64_t after, std::atomic<VkResult>* failed, bool count) {
     start_record_thread();
     RecordJob job;
-    job.present = true;
+    job.picture = picture;
+    job.after = after;
     job.countPresent = count;
-    job.wait = wait;
-    job.swapchain = swapchain;
-    job.imageIndex = imageIndex;
     job.presentFailed = failed;
-    job.timingId = timingId;
-    job.shownId = shownId;
     {
         std::lock_guard<std::mutex> lk(g_record_mutex);
         job.presentId = ++g_record_present_next;
@@ -474,11 +477,6 @@ std::chrono::steady_clock::time_point wait_record_submitted(uint64_t id) {
     std::unique_lock<std::mutex> lk(g_record_mutex);
     g_record_cv.wait(lk, [=] { return g_record_submitted_id >= id; });
     return g_record_submitted_at[id % 128];
-}
-
-void wait_record_finished(uint64_t id) {
-    std::unique_lock<std::mutex> lk(g_record_mutex);
-    g_record_cv.wait(lk, [=] { return g_record_finished_id >= id; });
 }
 
 void wait_record_idle(bool drain = true) {
@@ -1468,7 +1466,7 @@ struct Swapchain {
     bool stale = false;  // out of date: recreate before the next present
     bool surfaceLost = false;
     bool fifo = false, covered = false;
-    uint64_t shownId = 0, seenId = 0;
+    uint64_t shownId = 0, seenId = 0, drawnBefore = 0;
     int64_t seenAt = 0, wished[16] = {}, behind = INT64_MAX;
     uint32_t atOnce = 1;
     // the GamePad's window: an image acquired with a fence, drawn into only once the fence says it is free
@@ -1695,7 +1693,7 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
     VkSwapchainKHR oldSc = VK_NULL_HANDLE;
     auto retireOld = [&] { if (oldSc) vkDestroySwapchainKHR(R.device, oldSc, nullptr); };
     if (sc.sc) {
-        if (rec::enabled()) wait_record_idle(false);
+        wait_record_idle(false);
         std::lock_guard<std::mutex> lk(R.queueMutex);
         vkQueueWaitIdle(R.queue);
         destroy_swapchain_objects(sc);
@@ -1863,6 +1861,10 @@ bool takes_picture(Swapchain& sc, uint64_t waitNs) {
     return r != VK_TIMEOUT;
 }
 uint64_t next_shown_id(Swapchain& sc) { return g_present_wait ? ++sc.shownId : 0; }
+void show_drawn(Swapchain& sc, uint32_t image, uint64_t submission, std::atomic<VkResult>& failed, bool count, uint32_t timingId = 0, int64_t desired = 0) {
+    const uint64_t before = std::exchange(sc.drawnBefore, submission);
+    enqueue_record_present({sc.sc, image, timingId, sc.renderDone[image], next_shown_id(sc), desired}, native_window::kAsksTimes ? before : 0, &failed, count);
+}
 
 // letterboxed rect for an image of aspect `a` in the given pixel rect, in 0..1 units of a window of `ext`
 // how the TV picture fills its rect (the app's setting): 0 keeps its aspect ratio with bars,
@@ -2136,28 +2138,7 @@ bool present_frame(DrcPage* page = nullptr) {
     const std::unique_lock<std::mutex> wl = window_for_drawing();
     WindowPicture picture;
     if (!draw_window(picture, 100 * 1000000ull, "to the display", page)) return false;
-    const uint32_t idx = picture.image;
-    const uint64_t shownId = next_shown_id(g_sc);
-    if (rec::enabled()) enqueue_record_present(g_sc.renderDone[idx], g_sc.sc, idx, &g_present_failed, true, shownId);
-    else {
-        wait_record_submitted(picture.submitId);
-        VkPresentInfoKHR pi{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
-        pi.waitSemaphoreCount = 1;
-        pi.pWaitSemaphores = &g_sc.renderDone[idx];
-        pi.swapchainCount = 1;
-        pi.pSwapchains = &g_sc.sc;
-        pi.pImageIndices = &idx;
-        VkPresentIdKHR shown{VK_STRUCTURE_TYPE_PRESENT_ID_KHR, nullptr, 1, &shownId};
-        if (shownId) pi.pNext = &shown;
-        VkResult r;
-        {
-            std::lock_guard<std::mutex> sl(R.swapchainMutex);
-            std::lock_guard<std::mutex> lk(R.queueMutex);
-            r = vkQueuePresentKHR(R.queue, &pi);
-        }
-        if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_ERROR_SURFACE_LOST_KHR) swapchain_failed(g_sc, r);
-        count_present();
-    }
+    show_drawn(g_sc, picture.image, picture.submitId, g_present_failed, true);
     g_unshown &= ~kMainWindow;
     return true;
 }
@@ -2298,30 +2279,7 @@ void present_drc_window() {
     }
     if (page) page->draw(cmd, sc.pass, sc.format, sc.extent);
     vkCmdEndRenderPass(cmd);
-    uint64_t submitId = submit({}, {sc.renderDone[idx]});
-    const uint64_t shownId = next_shown_id(sc);
-    if (rec::enabled()) enqueue_record_present(sc.renderDone[idx], sc.sc, idx, &g_drc_present_failed, false, shownId, timingId);
-    else {
-        wait_record_submitted(submitId);
-        VkPresentInfoKHR pi{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
-        pi.waitSemaphoreCount = 1;
-        pi.pWaitSemaphores = &sc.renderDone[idx];
-        pi.swapchainCount = 1;
-        pi.pSwapchains = &sc.sc;
-        pi.pImageIndices = &idx;
-        VkPresentTimeGOOGLE when{timingId, 0};
-        VkPresentTimesInfoGOOGLE times{VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE, nullptr, 1, &when};
-        if (timingId) pi.pNext = &times;
-        VkPresentIdKHR shown{VK_STRUCTURE_TYPE_PRESENT_ID_KHR, pi.pNext, 1, &shownId};
-        if (shownId) pi.pNext = &shown;
-        {
-            std::lock_guard<std::mutex> sl(R.swapchainMutex);
-            std::lock_guard<std::mutex> lk(R.queueMutex);
-            r = vkQueuePresentKHR(R.queue, &pi);
-        }
-        if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_ERROR_SURFACE_LOST_KHR) swapchain_failed(sc, r);
-        else if (r == VK_SUBOPTIMAL_KHR) g_drc_present_failed = r;
-    }
+    show_drawn(sc, idx, submit({}, {sc.renderDone[idx]}), g_drc_present_failed, false, timingId);
     sc.hiddenGeneration = covered ? sc.generation : 0;
     sc.hiddenBack = back;
     g_unshown &= ~kDrcWindow;
@@ -2348,6 +2306,7 @@ struct FgShot {
     Clock::time_point at;
     int64_t desired = 0;
     bool real = true, near = false;
+    uint32_t timingId = 0;
 };
 struct FgJob {
     std::vector<FgShot> shots;
@@ -2469,26 +2428,10 @@ void fg_read_shown() {
 }
 
 void fg_show(uint32_t idx, bool paced, int64_t desired, const VkSubmitInfo* drawn = nullptr, VkFence fence = VK_NULL_HANDLE) {
-    VkPresentInfoKHR pi{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
-    pi.waitSemaphoreCount = 1;
-    pi.pWaitSemaphores = &g_sc.renderDone[idx];
-    pi.swapchainCount = 1;
-    pi.pSwapchains = &g_sc.sc;
-    pi.pImageIndices = &idx;
-    VkPresentTimeGOOGLE when{++g_fg_present_id, (uint64_t)(desired ? desired - native_window::slept() : 0)};
-    VkPresentTimesInfoGOOGLE times{VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE, nullptr, 1, &when};
-    if (paced && g_display_timing) pi.pNext = &times;
+    g_fg_present_id++;
     const uint64_t shownId = next_shown_id(g_sc);
     g_sc.wished[shownId % 16] = desired;
-    VkPresentIdKHR shown{VK_STRUCTURE_TYPE_PRESENT_ID_KHR, pi.pNext, 1, &shownId};
-    if (shownId) pi.pNext = &shown;
-    VkResult r;
-    {
-        std::lock_guard<std::mutex> sl(R.swapchainMutex);
-        std::lock_guard<std::mutex> lk(R.queueMutex);
-        if (drawn) VK_CHECK(vkQueueSubmit(R.queue, 1, drawn, fence));
-        r = vkQueuePresentKHR(R.queue, &pi);
-    }
+    const VkResult r = hand_over({g_sc.sc, idx, paced && g_display_timing ? g_fg_present_id : 0, g_sc.renderDone[idx], shownId, desired}, drawn, fence);
     if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_ERROR_SURFACE_LOST_KHR) swapchain_failed(g_sc, r);
     count_present();
     g_unshown &= ~kMainWindow;
@@ -2786,23 +2729,25 @@ void fg_present_paced(const FgJob& job) {
 }
 
 void fg_show_drawn(const FgJob& job) {
-    static uint64_t before = 0;
     if (job.paced) fg_read_shown();
     for (const FgShot& shot : job.shots) {
         const int64_t handed = ns_of(wait_record_submitted(shot.picture.submitId));
         fg_seen(shot.at);
+        if (shot.timingId) {
+            g_fg_sent[shot.timingId % 64] = {shot.real, shot.near, handed, &g_record_done_ns[shot.picture.submitId % 128]};
+            fg_count_present(!shot.real);
+            continue;
+        }
         std::this_thread::sleep_until(shot.at);
         if (shot.picture.own) {
             fg_present_by(shot.picture.own, false, shot.desired, std::max(shot.desired, ns_of(shot.at)), {shot.real, shot.near, handed});
             continue;
         }
-        wait_record_finished(std::exchange(before, shot.picture.submitId));
         {
             std::lock_guard<std::mutex> wl(g_window_mutex);
             if (!g_sc.sc || g_sc.life != shot.picture.life) continue;
             fg_show(shot.picture.image, job.paced, shot.desired);
         }
-        g_fg_sent[g_fg_present_id % 64] = {shot.real, shot.near, handed, &g_record_done_ns[shot.picture.submitId % 128], 0, ns_of(Clock::now())};
         fg_count_present(!shot.real);
     }
 }
@@ -3058,7 +3003,18 @@ bool present_frame_between() {
         }
     }
     const Clock::time_point arrival = Clock::now();
+    std::unique_lock<std::mutex> wl;
+    const bool direct = g_display_timing && (int)atOnce >= gen_multiplier();
     auto show = [&](std::vector<FgShot> shots) {
+        if (direct) {
+            if (!wl.owns_lock()) wl = window_for_drawing();
+            for (FgShot& s : shots) {
+                if (g_sc.life != s.picture.life) continue;
+                show_drawn(g_sc, s.picture.image, s.picture.submitId, g_present_failed, true, s.timingId = ++g_fg_present_id, s.desired);
+                g_unshown &= ~kMainWindow;
+            }
+            wl.unlock();
+        }
         FgJob job;
         job.shots = std::move(shots);
         job.arrival = arrival;
@@ -3085,7 +3041,7 @@ bool present_frame_between() {
     generate = generate && (padOnly ? !g_page_drawn && R.drc.dark <= 0 : on.tv && !on.hidden && !on.cut);
     auto time_of = [&](int slot) {
         if (!planned) return arrival + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(generate ? std::min(g_game_step / 1e9, 2 * interval) * slot / steps : 0));
-        return Clock::time_point(std::chrono::nanoseconds(g_display_timing && !own ? 0 : at[slot] - clock.lead - clock.period / 2));
+        return Clock::time_point(std::chrono::nanoseconds(at[slot] - clock.lead - clock.period / 2));
     };
     auto shot = [&](const WindowPicture& p, int slot) {
         return FgShot{p, time_of(slot), planned ? at[slot] - clock.period / 2 : 0, slot == realAt, planned && generate};
@@ -3094,7 +3050,6 @@ bool present_frame_between() {
     if (first) show({shot(real, 0)});
 
     std::vector<std::pair<int, WindowPicture>> drawn;
-    std::unique_lock<std::mutex> wl;
     rp::Shown to{};
     to.picture = padOnly ? &R.drc : &R.tv;
     to.size = size;
@@ -3158,7 +3113,7 @@ bool present_frame_between() {
     }
     const uint64_t submitId = generate ? submit(frees, dones) : 0;
     for (auto& [slot, p] : drawn) p.submitId = submitId;
-    if (wl.owns_lock()) wl.unlock();
+    if (!direct && wl.owns_lock()) wl.unlock();
     if (!first) drawn.push_back({realAt, real});
     std::sort(drawn.begin(), drawn.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
     std::vector<FgShot> shots;
@@ -3328,7 +3283,7 @@ static void replace_window(ANativeWindow* w) {
         return;
     }
     if (g_sc.sc || g_sc.surface) {
-        if (rec::enabled()) wait_record_idle(false);
+        wait_record_idle(false);
         std::lock_guard<std::mutex> lk(R.queueMutex);
         vkQueueWaitIdle(R.queue);
         destroy_swapchain(g_sc, false);
@@ -3353,7 +3308,7 @@ static void attach_drc_window(ANativeWindow* w) {
         return;
     }
     if (sc.sc || sc.surface) {
-        if (rec::enabled()) wait_record_idle(false);
+        wait_record_idle(false);
         std::lock_guard<std::mutex> lk(R.queueMutex);
         vkQueueWaitIdle(R.queue);
         destroy_swapchain(sc, false);
@@ -4013,9 +3968,9 @@ void start_frame_waiter() {
     std::call_once(once, [] { std::thread(frame_waiter_thread).detach(); });
 }
 
-void wait_for_gpu(VkFence f, uint64_t record) {
+void wait_for_gpu(VkFence f, uint64_t record, int64_t sent) {
     std::lock_guard<std::mutex> lk(g_fw_mutex);
-    g_fw_pending.push_back({f, record, ns_of(Clock::now())});
+    g_fw_pending.push_back({f, record, sent});
     g_fw_cv.notify_one();
 }
 
@@ -4024,7 +3979,7 @@ void submit_frame_end(VkFence f) {
         std::lock_guard<std::mutex> lk(R.queueMutex);
         VK_CHECK(vkQueueSubmit(R.queue, 0, nullptr, f));
     }
-    wait_for_gpu(f, 0);
+    wait_for_gpu(f, 0, ns_of(wait_record_submitted(g_record_submitted_id)));
 }
 
 // after the frame's work has been submitted: queue order makes this fence signal once it is done
