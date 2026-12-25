@@ -4316,6 +4316,7 @@ static void cache_load() {
     g_use_path = path + ".use";
     const uint32_t sessions = shader_use_load(g_use_path);
     g_use_session = sessions + 1;
+    spirv_cache_session(g_use_session);
     size_t shaders = 0, pipelines = 0;
     // compaction: the records to keep (offset, bytes), the variants they give, what was dropped
     const bool compact = cache_keep_sessions() && sessions >= cache_keep_sessions();

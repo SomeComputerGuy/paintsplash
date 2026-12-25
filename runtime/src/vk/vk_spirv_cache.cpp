@@ -12,7 +12,6 @@
 #include <unistd.h>
 #include <zlib.h>
 
-#include "../on_cores.h"
 #include "runtime.h"
 #include "../platform.h"
 #include "vk_background_checkpoint.h"
@@ -50,7 +49,7 @@ std::vector<uint8_t> encode(const std::vector<std::vector<uint8_t>>& packed, con
         put_le(file, r.sourceLength ? r.sourceLength : wordCounts[r.module] * 4, 4);
         put_le(file, r.sourceLow, 8);
         put_le(file, r.sourceHigh, 8);
-        put_le(file, 0, 4);
+        put_le(file, r.used, 4);
         put_le(file, r.module, 4);
     }
     std::vector<uint8_t> header;
@@ -88,24 +87,9 @@ bool parse(const std::vector<uint8_t>& file, uint64_t fingerprint, std::vector<L
         if (bytes > kMaxBytes) return false;
         const size_t padded = (size_t(packed) + 3) & ~size_t(3);
         if (padded > file.size() - pos) return false;
-        modules.push_back({pos, uint32_t(packed), uint32_t(words), 0});
+        modules.push_back({pos, uint32_t(packed), uint32_t(words)});
         pos += padded;
     }
-    std::atomic<size_t> next{0};
-    std::atomic<bool> good{true};
-    on_cores([&] {
-        for (size_t i; good && (i = next++) < modules.size();) {
-            Loc& m = modules[i];
-            std::vector<uint32_t> code(m.words);
-            uLongf length = uLongf(m.words) * 4;
-            if (uncompress(reinterpret_cast<Bytef*>(code.data()), &length, file.data() + m.offset, uLong(m.packed)) != Z_OK ||
-                length != uLongf(m.words) * 4 || !spirv_valid(code))
-                good = false;
-            else
-                m.digest = words_digest(code.data(), code.size());
-        }
-    });
-    if (!good) return false;
     records.reserve(size_t(count));
     std::unordered_set<uint64_t> seenKeys;
     bytes += size_t(count) * kRecordBytes;
@@ -117,7 +101,7 @@ bool parse(const std::vector<uint8_t>& file, uint64_t fingerprint, std::vector<L
             !take_le(file, pos, low, 8) || !take_le(file, pos, high, 8) || !take_le(file, pos, usage, 4) ||
             !take_le(file, pos, module, 4) || module >= modules.size() || !seenKeys.insert(key).second)
             return false;
-        records.push_back({key, uint32_t(module), stage != 0, uint32_t(sourceLength), low, high});
+        records.push_back({key, uint32_t(module), stage != 0, uint32_t(sourceLength), low, high, uint32_t(usage)});
     }
     return pos == file.size();
 }
@@ -139,6 +123,8 @@ std::string g_path;
 uint64_t g_fp = 0;
 std::atomic<bool> g_opened{false};
 uint64_t g_seq = 0;
+uint32_t g_session = 0;
+bool g_old_marks = false;
 BackgroundCheckpoint& spirv_saver();
 
 bool read_file(const std::string& path, std::vector<uint8_t>& out) {
@@ -187,85 +173,82 @@ bool unpack_packed(const uint8_t* packed, size_t packedSize, uint32_t words, std
            length == uLongf(words) * 4 && spirv_cache::spirv_valid(out);
 }
 
+void mark_used(spirv_cache::Rec& r) {
+    g_old_marks |= r.used + spirv_cache::kKeepSessions / 2 <= g_session;
+    r.used = g_session;
+}
+
 void save_work() {
     std::vector<std::pair<uint64_t, Pending>> fresh;
+    std::vector<spirv_cache::Rec> held;
+    std::vector<spirv_cache::Loc> heldMods;
+    uint32_t session;
     {
         std::lock_guard lk(g_m);
-        fresh.reserve(g_pending.size());
-        for (auto& [k, v] : g_pending) fresh.push_back({k, v});
+        if (g_pending.empty() && !g_old_marks) return;
+        g_old_marks = false;
+        session = g_session;
+        fresh.assign(g_pending.begin(), g_pending.end());
+        heldMods = g_mods;
+        for (auto& [k, r] : g_index)
+            if (r.used + spirv_cache::kKeepSessions > session) held.push_back(r);
     }
-    if (fresh.empty()) return;
     platform::LowPriority low;
+    std::sort(held.begin(), held.end(), [](const auto& a, const auto& b) { return a.used > b.used; });
+    std::sort(fresh.begin(), fresh.end(), [](const auto& a, const auto& b) { return a.second.seq < b.second.seq; });
     std::vector<std::vector<uint8_t>> packed;
     std::vector<uint32_t> wordCounts;
     std::vector<spirv_cache::Rec> records;
-    std::vector<spirv_cache::Loc> mods;
     std::unordered_map<uint64_t, uint32_t> byDigest;
-    {
-        std::lock_guard lk(g_m);
-        mods = g_mods;
-        for (auto& [k, r] : g_index) records.push_back(r);
-    }
-    for (size_t i = 0; i < mods.size(); ++i) {
-        packed.emplace_back(mods[i].packed);
-        if (pread(g_fd, packed.back().data(), mods[i].packed, (off_t)mods[i].offset) != (ssize_t)mods[i].packed) return;
-        wordCounts.push_back(mods[i].words);
-        byDigest.emplace(mods[i].digest, uint32_t(i));
-    }
-    std::unordered_set<uint64_t> haveKey;
-    for (auto& r : records) haveKey.insert(r.key);
-    std::sort(fresh.begin(), fresh.end(), [](const auto& a, const auto& b) { return a.second.seq < b.second.seq; });
-    size_t accounted = spirv_cache::kHeaderBytes + 8 + records.size() * spirv_cache::kRecordBytes;
-    for (uint32_t wc : wordCounts) accounted += size_t(wc) * 4;
-    std::unordered_set<uint64_t> savedKeys;
-    for (auto& [key, p] : fresh) {
-        if (haveKey.count(key)) { savedKeys.insert(key); continue; }
-        uint64_t digest = spirv_cache::words_digest(p.words.data(), p.words.size());
-        uint32_t module = 0;
-        bool found = false;
-        auto it = byDigest.find(digest);
-        if (it != byDigest.end()) {
-            std::vector<uint32_t> words;
-            if (unpack_packed(packed[it->second].data(), packed[it->second].size(), wordCounts[it->second], words) &&
-                words == p.words) {
-                module = it->second;
-                found = true;
-            }
-        }
-        std::vector<uint8_t> comp;
-        if (!found) {
-            uLongf size = compressBound(uLong(p.words.size() * 4));
-            comp.resize(size);
-            if (compress2(comp.data(), &size, reinterpret_cast<const Bytef*>(p.words.data()), uLong(p.words.size() * 4), 1) != Z_OK)
-                continue;
-            comp.resize(size);
-        }
-        const size_t cost = spirv_cache::kRecordBytes + (found ? 0 : size_t(p.words.size()) * 4);
-        if (records.size() >= spirv_cache::kMaxModules || cost > spirv_cache::kMaxBytes - accounted) { savedKeys.insert(key); continue; }
-        if (!found) {
-            module = uint32_t(packed.size());
-            byDigest.emplace(digest, module);
-            packed.push_back(std::move(comp));
-            wordCounts.push_back(uint32_t(p.words.size()));
-            mods.push_back({0, 0, uint32_t(p.words.size()), digest});
-        }
+    size_t accounted = spirv_cache::kHeaderBytes + 8;
+    auto add = [&](spirv_cache::Rec r, std::vector<uint8_t>&& bytes, uint32_t words) {
+        const uint64_t digest = spirv_cache::checksum(bytes.data(), bytes.size());
+        const auto same = byDigest.find(digest);
+        const bool found = same != byDigest.end() && packed[same->second] == bytes;
+        const size_t cost = spirv_cache::kRecordBytes + (found ? 0 : size_t(words) * 4);
+        if (records.size() >= spirv_cache::kMaxModules || cost > spirv_cache::kMaxBytes - accounted) return;
         accounted += cost;
-        records.push_back({key, module, p.vertex});
-        haveKey.insert(key);
-        savedKeys.insert(key);
+        r.module = found ? same->second : uint32_t(packed.size());
+        if (!found) {
+            byDigest[digest] = r.module;
+            packed.push_back(std::move(bytes));
+            wordCounts.push_back(words);
+        }
+        records.push_back(r);
+    };
+    size_t next = 0;
+    auto add_held = [&](uint32_t since) {
+        for (; next < held.size() && held[next].used >= since; next++) {
+            const spirv_cache::Loc& loc = heldMods[held[next].module];
+            std::vector<uint8_t> bytes(loc.packed);
+            if (pread(g_fd, bytes.data(), loc.packed, (off_t)loc.offset) != (ssize_t)loc.packed) return false;
+            add(held[next], std::move(bytes), loc.words);
+        }
+        return true;
+    };
+    if (!add_held(session)) return;
+    for (auto& [key, p] : fresh) {
+        uLongf size = compressBound(uLong(p.words.size() * 4));
+        std::vector<uint8_t> bytes(size);
+        if (compress2(bytes.data(), &size, reinterpret_cast<const Bytef*>(p.words.data()), uLong(p.words.size() * 4), 1) != Z_OK) continue;
+        bytes.resize(size);
+        spirv_cache::Rec r{key, 0, p.vertex};
+        r.used = session;
+        add(r, std::move(bytes), uint32_t(p.words.size()));
     }
+    if (!add_held(0)) return;
     std::vector<uint8_t> bytes = spirv_cache::encode(packed, wordCounts, records, g_fp);
     if (bytes.empty() || !write_atomic(g_path, bytes)) return;
+    std::vector<spirv_cache::Loc> mods;
     uint64_t offset = spirv_cache::kHeaderBytes + 8;
-    for (size_t i = 0; i < mods.size(); ++i) {
-        mods[i].offset = offset + 8;
-        mods[i].packed = uint32_t(packed[i].size());
+    for (size_t i = 0; i < packed.size(); ++i) {
+        mods.push_back({offset + 8, uint32_t(packed[i].size()), wordCounts[i]});
         offset = mods[i].offset + ((packed[i].size() + 3) & ~size_t(3));
     }
     low.end();
     if (!install_index(std::move(mods), std::move(records))) return;
     std::lock_guard lk(g_m);
-    for (uint64_t key : savedKeys) g_pending.erase(key);
+    for (auto& [key, p] : fresh) g_pending.erase(key);
 }
 BackgroundCheckpoint& spirv_saver() {
     static BackgroundCheckpoint saver(save_work);
@@ -299,17 +282,31 @@ bool spirv_cache_read(uint64_t hash, std::vector<uint32_t>& out) {
         }
         auto it = g_index.find(hash);
         if (it == g_index.end() || g_fd < 0) return false;
+        mark_used(it->second);
         const auto& loc = g_mods[it->second.module];
         packedBuf.resize(loc.packed);
         words = loc.words;
         if (pread(g_fd, packedBuf.data(), loc.packed, (off_t)loc.offset) != (ssize_t)loc.packed) return false;
     }
-    return unpack_packed(packedBuf.data(), packedBuf.size(), words, out);
+    if (unpack_packed(packedBuf.data(), packedBuf.size(), words, out)) return true;
+    std::lock_guard lk(g_m);
+    g_index.erase(hash);
+    return false;
 }
 
 bool spirv_cache_known(uint64_t hash) {
     std::lock_guard lk(g_m);
-    return g_index.count(hash) != 0 || g_pending.count(hash) != 0;
+    const auto it = g_index.find(hash);
+    if (it == g_index.end()) return g_pending.count(hash) != 0;
+    mark_used(it->second);
+    return true;
+}
+
+void spirv_cache_session(uint32_t session) {
+    std::lock_guard lk(g_m);
+    g_session = session;
+    for (auto& [key, r] : g_index)
+        if (!r.used) r.used = session;
 }
 
 void spirv_cache_store(uint64_t hash, bool vertex, const std::vector<uint32_t>& spirv) {
@@ -332,6 +329,6 @@ void spirv_cache_save_and_wait() {
 
 size_t spirv_cache_pending() {
     std::lock_guard lk(g_m);
-    return g_pending.size();
+    return g_pending.size() + g_old_marks;
 }
 }
