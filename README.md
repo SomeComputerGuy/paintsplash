@@ -12,7 +12,9 @@ Wii U system libraries the game uses are reimplemented, and the graphics run on 
 two displays, as on the Wii U, or with one.
 
 **Beta.** v0.5.0 is the current release, on the
-[releases page](https://github.com/SomeComputerGuy/paintsplash/releases).
+[releases page](https://github.com/SomeComputerGuy/paintsplash/releases). New in it: more cheats,
+less work for Interpolated 60 and 120, timing fixes for Native 60, and on Android the sound comes back
+after every pause.
 [What works](#what-works) says what was checked and what was not. Expect bugs.
 
 **No game files are included.** You need your own decrypted copy of the game. Nothing here helps you
@@ -73,14 +75,13 @@ age or newer.
 
 ### Updating
 
+- First back up your game save: Settings > Saves > Back up. Android does not let you go back to an
+  older version without uninstalling the app, and uninstalling can delete your game save.
 - Android: install the new APK over the old one. On a computer: unpack or download the new version
   and start it. If you use a `portable` folder, move it beside the new program.
 - Your game save, your settings and the extracted game stay. You do not need the `.wua` again.
 - After an update, only the parts of the game code that changed are compiled again.
-- Save states from earlier versions may not load. Save inside the game before you update; your game
-  save stays.
-- Android does not let you go back to an older version without uninstalling the app, and uninstalling
-  can delete your game save. Back it up first: Settings > Saves > Back up.
+- Save states from earlier versions may not load, so save inside the game before you update.
 
 ### Displays
 
@@ -106,9 +107,9 @@ age or newer.
 - Battles can be played with a controller alone on one display: every battle button shows the
   controller button that presses it, and the D-pad or the left stick reaches all of them. Battle Spin
   starts when you hold L or R; the button fills up while you hold it.
-- On the world map, the D-pad moves Mario as the left stick does.
 - Touch: the Menu button on the picture or Android's Back gesture opens the settings.
-- Keyboard on a computer, as set at first; the mouse is the touch pen:
+- Keyboard on a computer: these are the keys at first, and you can change them. The mouse is the touch
+  pen.
 
 | Keys | Wii U | Keys | Wii U |
 | --- | --- | --- | --- |
@@ -128,7 +129,7 @@ Settings > Graphics > Frame rate. The list only offers what your display can sho
 - Native 60: the game itself draws 60 pictures a second. It is new, off at first, and needs a fast
   device. It stays on until you change it: if the game does not run smoothly, choose Native 30.
 - Interpolated 60 and Interpolated 120: Paint Splash calculates pictures in between. "(2x 30)" in the
-  name means two pictures shown for each of the game's 30.
+  name means two pictures shown for each of the game's 30, "(2x 60)" two for each of Native 60's.
 - Lossless 60, 90 and 120: the pictures in between come from Lossless Scaling. This needs
   `Lossless.dll` from your own copy of Lossless Scaling. Choose the file under Lossless Scaling on the
   same page; the Lossless rates are in the list after that. It was developed and tested with the DLL
@@ -136,7 +137,8 @@ Settings > Graphics > Frame rate. The list only offers what your display can sho
 
 ### Resolution and shadows
 
-Settings > Graphics > Resolution has one group for the TV picture and one for the GamePad picture.
+Settings > Graphics > Resolution has one group for the TV picture and one for the GamePad picture; with
+two displays they are called Top screen and Bottom screen.
 
 - Rendering resolution: the size the game is drawn at. Automatic fits the display or window. Higher
   is sharper and more demanding.
@@ -159,25 +161,31 @@ Near only and Off are less work for weaker devices.
   and see-through things move at the game's own rate; the camera, characters and shadows are smooth.
 - Interpolated 60 and 120: when Mario turns around, single pictures can show a thin strip beside him, or he is
   missing for one picture.
-- Save states from earlier versions may not load.
 - Foldables: after unfolding, the lower picture can stay covered until Mario can walk again. If you
   unfold during a battle, one picture stays until the battle ends. The title shows a dark patch at
   the left edge of the lower picture.
 - Windows on ARM and Mac: the game has not been played there yet. PCs with AMD graphics have not been
   tested.
 
+### Help
+
+Report a problem on the [issues page](https://github.com/SomeComputerGuy/paintsplash/issues), with
+your device, the version and what you did. On Android, "Share game logs" under About and licenses in
+the settings gives you the log; after a crash, the app offers to report it. On a computer, the crash
+page names the log file. Please do not attach game files.
+
 ### Recommended settings (AYN Thor)
 
 Settings > Graphics > Profile > AYN Thor sets these. It is the default for a new installation on a
 Thor.
 
-- Rendering resolution, TV picture: 1080p
-- Rendering resolution, GamePad picture: Automatic
+- Rendering resolution, Top screen: 1080p
+- Rendering resolution, Bottom screen: Automatic
 - Dynamic resolution: Off
 - Edge smoothing: Off
 - Shadows: All
 - Frame rate: Interpolated 60 (2x 30)
-- Shape of the bottom picture: Extend, with Level map on
+- Bottom screen shape: Extend, with Level map on
 - Cutouts on the top display: On
 
 ### Recommended settings (Shield TV Pro)
@@ -326,7 +334,7 @@ A ticked box means the feature is done. See [What works](#what-works) for what h
 - [ ] Card upgrades, on by default: with a full deck, a better version of a basic card replaces the weaker one, and the card shop takes the weaker one in trade (tested on a computer only)
 - [ ] Cemu graphic packs (in the app, untested)
 - [ ] Native code mods (mod SDK)
-- [x] Cheats, off by default, switchable at any moment: 9999 coins, free card shop, unlimited paint, bigger Hammer Scraps, unlimited HP, hearts and Mushroom cards that heal fully, painted cards, never lose cards, no chance visits by Kamek, perfect attacks, perfect blocks, first strikes that win at once against many normal enemies
+- [x] Cheats, off by default, can be switched while you play: 9999 coins, free card shop, unlimited paint, Hammer Scraps that count 2, 5 or 10 times, unlimited HP, hearts and Mushroom cards that heal fully, painted cards, never lose cards, no chance visits by Kamek, perfect attacks, perfect blocks, first strikes that win at once against many normal enemies
 
 ### Menu
 
