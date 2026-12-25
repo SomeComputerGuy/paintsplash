@@ -37,6 +37,7 @@ HLE(gx2, GX2QueryEnd) {
 
 namespace gx2 {
 void query_exec(uint32_t q, uint32_t type, uint32_t begin) {
+    gfx::g_occlusion_asked = begin;
     if (begin) {
         if (type == 0) {
             memset(mem::ptr(q), 0, 0x10);

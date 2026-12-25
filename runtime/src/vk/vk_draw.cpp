@@ -6347,6 +6347,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     st.cull = (cf ? 1 : 0) | (cb ? 2 : 0);
     st.frontCCW = pm.get_FRONT_FACE() == LATTE_PA_SU_SC_MODE_CNTL::E_FRONTFACE::CCW;
     st.depthControl = depth && !borrowedDepth ? regs[REGADDR::DB_DEPTH_CONTROL] : 0;
+    if (!mask && g_occlusion_asked && rp::enabled()) st.depthControl &= ~4u;
     LATTE_PA_CL_CLIP_CNTL clipCntl;
     uint32_t clipRaw = regs[REGADDR::PA_CL_CLIP_CNTL];
     memcpy(&clipCntl, &clipRaw, 4);

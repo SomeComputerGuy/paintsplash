@@ -95,6 +95,8 @@ void occlusion_pause() {
     g_running = {};
 }
 
+bool g_occlusion_asked = false;
+
 void occlusion_begin(uint32_t id) {
     if (!precise()) return;
     occlusion_pause();

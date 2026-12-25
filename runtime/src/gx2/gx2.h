@@ -59,6 +59,7 @@ void invalidate(uint32_t flags, uint32_t addr, uint32_t size);
 void flush();                    // submit queued GPU work
 void wait_idle();                // block until the GPU finished
 void draw_done(bool idle);
+extern bool g_occlusion_asked;
 void occlusion_begin(uint32_t id);
 bool occlusion_end(uint32_t id, std::function<void(uint64_t)> done);
 void occlusion_forget();
