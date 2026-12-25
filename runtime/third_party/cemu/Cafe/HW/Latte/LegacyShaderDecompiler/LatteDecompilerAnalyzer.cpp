@@ -1915,7 +1915,7 @@ namespace
 				for (int f = 0; f < 4; f++)
 				{
 					const bool position = table->import[i].semanticId == LATTE_ANALYZER_IMPORT_INDEX_SPIPOSITION;
-					reg[i][f] = named(position ? (f < 2 ? Range{-65536.0, 65536.0} : _any()) : Range{-kInputEnd, kInputEnd});
+					reg[i][f] = named(position ? (f < 2 ? Range{-65536.0, 65536.0} : _any()) : ctx->options->checkedInputs ? Range{-kInputEnd, kInputEnd} : _any());
 				}
 			if (table->paramGen && table->paramGenGPR < 128)
 				for (Range& e : reg[table->paramGenGPR])
