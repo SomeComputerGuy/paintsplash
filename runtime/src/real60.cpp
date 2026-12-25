@@ -20,6 +20,7 @@ const Code kSites[] = {
     {0x0211A5F0, "b _Real60First"}, {0x0211A71C, "b _Real60Last"}, {0x02116288, "b _Real60ScriptStep"},
     {0x02415DD0, "bla import.paintsplash.Real60Up_0_12"},
     {0x02415E60, "bla import.paintsplash.Real60Up_0_12"},
+    {0x0243B528, "bla import.paintsplash.Real60Down_12_7"},
     {0x025E3068, "bla import.paintsplash.Real60Step"}, {0x02333B48, "bla import.paintsplash.Real60Rise"},
     {0x02126160, "bla import.paintsplash.Real60Add_11_11_13"}, {0x0213080C, "bla import.paintsplash.Real60Down_7_12"},
     {0x02130948, "bla import.paintsplash.Real60DownTest_11_11"}, {0x02152C74, "bla import.paintsplash.Real60Down_0_12"},
@@ -119,6 +120,9 @@ const Rounds kRounds[] = {
     {0x022E2748, "mflr r0", 0},
     {0x0230F158, "mflr r0", 0},
     {0x02314F18, "stwu r1,-344(r1)", 0},
+    {0x0231BEB8, "mflr r0", 0},
+    {0x0231D234, "mflr r0", 0},
+    {0x0232EB40, "stwu r1,-208(r1)", 0},
     {0x02331394, "stwu r1,-104(r1)", 0},
     {0x02332674, "stwu r1,-576(r1)", 0},
     {0x02336570, "mflr r0", 0},
@@ -553,6 +557,7 @@ REAL60_COUNT(DownTest, 9, 9)
 REAL60_COUNT(DownTest, 10, 10)
 REAL60_COUNT(DownTest, 11, 11)
 REAL60_COUNT(DownTest, 12, 12)
+REAL60_COUNT(Down, 12, 7)
 REAL60_COUNT(Up, 0, 9)
 REAL60_COUNT(Up, 4, 4)
 REAL60_COUNT(Up, 5, 5)
