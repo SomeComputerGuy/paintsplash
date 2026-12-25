@@ -1,12 +1,12 @@
 #include "cheats.h"
 
-#include <utility>
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "game_state.h"
@@ -26,11 +26,10 @@ const release::Data kPouch{0x100B5F54}, kField{0x100B5EEC};
 constexpr uint32_t kShopState = 0x38, kShopPrices = 0x4C, kShopFirst = 0x94, kShopEnd = 0x98, kShopPlaces = 66, kShopOpens = 2, kOfferItem = 16, kItemPrice = 20;
 const release::Data kAlign{0x10092A74}, kPriceText{0x10090B44}, kPriceLabel{0x10090BDC};
 const release::Code kSetText{0x02633A30};
-constexpr uint32_t kHp = 244, kMostHp = 248;
-constexpr uint32_t kUnitMostHp = 484, kUnitHp = 492;
-constexpr uint32_t kAttackAmount = 4716, kAttackScript = 256;
+constexpr uint32_t kHp = 244, kMostHp = 248, kUnitMostHp = 484, kUnitHp = 492, kUnits = 132, kFirstUnit = 24, kAttackAmount = 4716, kAttackScript = 256;
 constexpr std::string_view kMushroom = "btl/player/as_btl_kinoko";
-std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_no_kamek{false}, g_things{false}, g_shop{false}, g_fill_by_hearts{false}, g_fill_by_mushrooms{false};
+const release::Data kBattles{0x100B5F40};
+std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_no_kamek{false}, g_things{false}, g_shop{false}, g_fill_by_hearts{false}, g_fill_by_mushrooms{false}, g_keep_hp{false};
 struct Thing {
     uint32_t real, replica, painted;
 };
@@ -118,12 +117,29 @@ void show_prices(Cpu* c, uint32_t shop) {
 }
 
 bool hearts() { return g_on.load(std::memory_order_relaxed) && g_fill_by_hearts.load(std::memory_order_relaxed); }
+
 int filled(int amount) {
     const uint32_t pouch = ld32(kPouch);
     return hearts() && amount > 0 && ok(pouch, kPouchSize) ? std::max(amount, (int)(ld32(pouch + kMostHp) - ld32(pouch + kHp))) : amount;
 }
 
 bool mushrooms() { return g_on.load(std::memory_order_relaxed) && g_fill_by_mushrooms.load(std::memory_order_relaxed); }
+
+bool unlimited() { return g_on.load(std::memory_order_relaxed) && g_keep_hp.load(std::memory_order_relaxed); }
+
+uint32_t mario() {
+    uint32_t at = ld32(kBattles);
+    for (uint32_t step : {kUnits, kFirstUnit, 0u}) at = ok(at, step + 4) ? ld32(at + step) : 0;
+    return ok(at, kUnitHp + 4) ? at : 0;
+}
+
+void refill(uint32_t pouch, bool battle) {
+    if ((int32_t)ld32(pouch + kHp) > 0) raise(pouch + kHp, ld32(pouch + kMostHp));
+    const uint32_t unit = battle ? mario() : 0;
+    if (unit && ldf32(unit + kUnitHp) > 0) raise(unit + kUnitHp, ld32(unit + kUnitMostHp));
+}
+
+void hurt(uint32_t unit, double hp) { stf32(unit + kUnitHp, unlimited() && unit == mario() ? ldf32(unit + kUnitMostHp) : hp); }
 }
 
 std::string patch() {
@@ -177,11 +193,15 @@ b 0x%08X
 0x%08X = bla import.paintsplash.HeartShows
 0x%08X = bla import.paintsplash.HeartHeals
 0x%08X = bla import.paintsplash.MushroomHeals
+0x%08X = bla import.paintsplash.HpChanges
+0x%08X = bla import.paintsplash.MarioHit
+0x%08X = bla import.paintsplash.MarioDrained
 )ASM", release::code(0x02212230), release::code(0x02212294), release::code(0x02181270), release::code(0x021814D0), release::code(0x022CB468), release::code(0x0221222C), release::code(0x02212290),
              release::code(0x02212320), release::code(0x0218126C), release::code(0x021814CC), release::code(0x022CB464),
              release::code(0x02621F7C), release::code(0x0261F3DC), release::code(0x0262332C), release::code(0x026233D0),
              release::code(0x022C4DF0), release::code(0x022C7354),
-             release::code(0x0213D0E8));
+             release::code(0x0213D0E8),
+             release::code(0x0231F770), release::code(0x0213DD40), release::code(0x02144274));
     return text;
 }
 
@@ -192,6 +212,7 @@ void free_shop(bool on) { g_shop = on; }
 int shop_price(uint32_t item) { return g_free ? 0 : (int16_t)ld16(item + kItemPrice); }
 void fill_by_hearts(bool on) { g_fill_by_hearts = on; }
 void fill_by_mushrooms(bool on) { g_fill_by_mushrooms = on; }
+void keep_hp(bool on) { g_keep_hp = on; }
 void paint_cards(bool on) { g_cards = on; }
 void paint_real_things(bool on) { g_things = on; }
 bool paints_cards() { return cards(); }
@@ -210,6 +231,7 @@ void on_swap() {
         if (cards()) colour_in(pouch + kCards);
         paint_things(things());
     }
+    if (unlimited() && state & (kPlaying | kBattle | kWorldMap)) refill(pouch, state & kBattle);
 }
 
 HLE(paintsplash, CoinsKept) {
@@ -254,4 +276,12 @@ HLE(paintsplash, MushroomHeals) {
     }
     st32(attack + kAttackAmount, c->r[10]);
 }
+
+HLE(paintsplash, HpChanges) {
+    c->r[3] = ld32(kPouch);
+    if (unlimited() && (int32_t)c->r[4] < 0) c->r[4] = 0;
+}
+
+HLE(paintsplash, MarioHit) { hurt(c->r[28], c->f[29].ps0); }
+HLE(paintsplash, MarioDrained) { hurt(c->r[28], c->f[10].ps0); }
 }

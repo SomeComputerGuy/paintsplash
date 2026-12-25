@@ -597,6 +597,8 @@
     <string name="opt_cheat_hearts_hint">Каждое подобранное сердце полностью восстанавливает здоровье.</string>
     <string name="opt_cheat_mushrooms">Грибы лечат полностью</string>
     <string name="opt_cheat_mushrooms_hint">Каждая карта гриба полностью восстанавливает здоровье.</string>
+    <string name="opt_cheat_hp">Бесконечное здоровье</string>
+    <string name="opt_cheat_hp_hint">Здоровье всегда остаётся на максимуме.</string>
     <string name="opt_group_third_party">Сторонние</string>
     <string name="opt_reset_settings">Сбросить все настройки</string>
     <string name="opt_reset_settings_hint">Возвращает все настройки к значениям по умолчанию и перезапускает приложение. Сохранения, состояния, файлы игры и моды остаются.</string>

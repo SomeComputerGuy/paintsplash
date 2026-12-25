@@ -77,6 +77,7 @@ void apply(const std::string& name) {
     else if (name == "cheat_kamek") cheats::keep_kamek_away(on(false));
     else if (name == "cheat_hearts") cheats::fill_by_hearts(on(false));
     else if (name == "cheat_mushrooms") cheats::fill_by_mushrooms(on(false));
+    else if (name == "cheat_hp") cheats::keep_hp(on(false));
     else if (name == "audio_boost_db") {
         audio::set_boost_db(number(name, 0));
         menu_audio::set_boost(number(name, 0));
@@ -138,7 +139,7 @@ void forget(const std::string& name) {
 
 void apply_all() {
     for (const char* name : {"res_scale", "res_scale_drc", "dyn_res", "edge_smoothing", "depth_of_field", "bloom_strength", "shadows", "aniso", "vsync",
-                             "tv_aspect", "frame_rate", "auto_state", "audio_boost_db", "easy_buttons", "rumble", "detailed_log", "cheats", "cheat_coins", "cheat_shop", "cheat_paint", "cheat_cards", "cheat_hearts", "cheat_mushrooms", "cheat_kamek", "cheat_things", "unused_cards", "card_upgrades"})
+                             "tv_aspect", "frame_rate", "auto_state", "audio_boost_db", "easy_buttons", "rumble", "detailed_log", "cheats", "cheat_coins", "cheat_shop", "cheat_paint", "cheat_cards", "cheat_hearts", "cheat_mushrooms", "cheat_hp", "cheat_kamek", "cheat_things", "unused_cards", "card_upgrades"})
         if (g_values.contains(name) || g_plain.contains(name)) apply(name);
 }
 

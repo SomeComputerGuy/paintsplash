@@ -704,6 +704,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "cheat_kamek") cheats::keep_kamek_away(value != 0);
     else if (n == "cheat_hearts") cheats::fill_by_hearts(value != 0);
     else if (n == "cheat_mushrooms") cheats::fill_by_mushrooms(value != 0);
+    else if (n == "cheat_hp") cheats::keep_hp(value != 0);
 }
 
 // a mod pack for the menu (packs.h)

@@ -597,6 +597,8 @@
     <string name="opt_cheat_hearts_hint">Every heart you pick up fills your HP to the maximum.</string>
     <string name="opt_cheat_mushrooms">Mushrooms heal fully</string>
     <string name="opt_cheat_mushrooms_hint">Every Mushroom card fills your HP to the maximum.</string>
+    <string name="opt_cheat_hp">Unlimited HP</string>
+    <string name="opt_cheat_hp_hint">Your HP always stays at the maximum.</string>
     <string name="opt_group_third_party">Third-party</string>
     <string name="opt_reset_settings">Reset all settings</string>
     <string name="opt_reset_settings_hint">Puts every setting back to its default and restarts the app. Your saves, save states, game files and mods stay.</string>

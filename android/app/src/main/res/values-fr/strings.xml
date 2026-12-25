@@ -610,6 +610,8 @@
     <string name="opt_cheat_hearts_hint">Chaque cœur ramassé remplit vos PV au maximum.</string>
     <string name="opt_cheat_mushrooms">Champignons : soin complet</string>
     <string name="opt_cheat_mushrooms_hint">Chaque carte Champignon remplit vos PV au maximum.</string>
+    <string name="opt_cheat_hp">PV illimités</string>
+    <string name="opt_cheat_hp_hint">Vos PV restent toujours au maximum.</string>
     <string name="opt_group_third_party">Tiers</string>
     <string name="opt_reset_settings">Réinitialiser tous les réglages</string>
     <string name="opt_reset_settings_hint">Remet tous les réglages par défaut et redémarre l\'appli. Vos sauvegardes, états de sauvegarde, fichiers du jeu et mods sont conservés.</string>
