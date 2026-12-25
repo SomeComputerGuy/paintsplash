@@ -1409,6 +1409,7 @@ namespace
 		bool nan = false;
 		uint32 id = 0;
 		uint32 zero = 0;
+		uint32 assumed = 0;
 		bool bounded() const { return !nan && lo > -kInf && hi < kInf; }
 		bool hasZero() const { return lo <= 0.0 && hi >= 0.0; }
 	};
@@ -1477,6 +1478,71 @@ namespace
 			uint32 from[2]{};
 		};
 		std::vector<ZeroSign> zeroSigns{1};
+		struct Assumed
+		{
+			uint32 input = 0;
+			uint32 from[2]{};
+		};
+		std::vector<Assumed> assumptions{1};
+		static constexpr uint32 kTextureInputs = 0x10000;
+
+		Range assuming(uint32 input, double lo, double hi)
+		{
+			assumptions.push_back({input});
+			return {lo, hi, false, 0, 0, (uint32)assumptions.size() - 1};
+		}
+
+		uint32 assumedBy(uint32 a, uint32 b)
+		{
+			if (!a || !b || a == b)
+				return a ? a : b;
+			assumptions.push_back({0, {a, b}});
+			return (uint32)assumptions.size() - 1;
+		}
+
+		void check(uint32 assumed)
+		{
+			std::vector<uint32> open{assumed};
+			while (!open.empty())
+			{
+				const Assumed a = assumptions[open.back()];
+				assumptions[open.back()] = {};
+				open.pop_back();
+				if (a.input >= kTextureInputs)
+					ctx->shader->fixedPointTextures |= 1u << (a.input - kTextureInputs);
+				else if (a.input)
+				{
+					auto& checked = ctx->shader->checkedUniforms;
+					if (checked.size() < a.input)
+						checked.resize(a.input);
+					checked[a.input - 1] = 0x7FFFFFFF;
+				}
+				for (uint32 from : a.from)
+					if (from)
+						open.push_back(from);
+			}
+		}
+
+		uint32 assumedByResult(const LatteDecompilerALUInstruction& inst, const Range* s, const Range& r)
+		{
+			if (r.nan)
+				return 0;
+			if (inst.isOP3)
+			{
+				const uint32 a = assumedBy(s[1].assumed, s[2].assumed);
+				return inst.opcode <= ALU_OP3_INST_MULADD_IEEE ? assumedBy(s[0].assumed, a) : a;
+			}
+			switch (inst.opcode)
+			{
+			case ALU_OP2_INST_SETE:
+			case ALU_OP2_INST_SETGT:
+			case ALU_OP2_INST_SETGE:
+			case ALU_OP2_INST_SETNE:
+			case ALU_OP2_INST_INT_TO_FLOAT:
+			case ALU_OP2_INST_AND_INT: return 0;
+			default: return assumedBy(s[0].assumed, s[1].assumed);
+			}
+		}
 
 		uint32 zeroOf(uint32 a, uint32 b)
 		{
@@ -1520,7 +1586,15 @@ namespace
 				case ALU_OP3_INST_MULADD_M2:
 				case ALU_OP3_INST_MULADD_M4:
 				case ALU_OP3_INST_MULADD_D2:
-				case ALU_OP3_INST_MULADD_IEEE: return s[2].hasZero() ? zeroOf(product(), s[2].zero) : 0;
+				case ALU_OP3_INST_MULADD_IEEE:
+				{
+					const uint32 zero = zeroOf(product(), s[2].zero);
+					if (s[2].hasZero())
+						return zero;
+					if (zero)
+						check(s[2].assumed);
+					return 0;
+				}
 				case ALU_OP3_INST_CMOVE:
 				case ALU_OP3_INST_CMOVGT:
 				case ALU_OP3_INST_CMOVGE: return zeroOf(s[1].zero, s[2].zero);
@@ -1532,7 +1606,12 @@ namespace
 			{
 			case ALU_OP2_INST_MUL:
 			case ALU_OP2_INST_MUL_IEEE: return product();
-			case ALU_OP2_INST_ADD: return s[0].hasZero() && s[1].hasZero() ? zeroOf(s[0].zero, s[1].zero) : 0;
+			case ALU_OP2_INST_ADD:
+				if (s[0].hasZero() && s[1].hasZero())
+					return zeroOf(s[0].zero, s[1].zero);
+				if (s[0].zero || s[1].zero)
+					check(s[s[0].hasZero() ? 1 : 0].assumed);
+				return 0;
 			case ALU_OP2_INST_MAX:
 			case ALU_OP2_INST_MAX_DX10:
 			case ALU_OP2_INST_MIN:
@@ -1575,7 +1654,7 @@ namespace
 
 		static bool multipliesStrictly(const LatteDecompilerALUInstruction& inst)
 		{
-			if (inst.opcode == (inst.isOP3 ? ALU_OP3_INST_MULADD_IEEE : ALU_OP2_INST_MUL_IEEE))
+			if (inst.isOP3 ? inst.opcode < ALU_OP3_INST_MULADD || inst.opcode > ALU_OP3_INST_MULADD_D2 : inst.opcode != ALU_OP2_INST_MUL)
 				return false;
 			for (int i = 0; i < 2; i++)
 				if (GPU7_ALU_SRC_IS_LITERAL(inst.sourceOperand[i].sel) || GPU7_ALU_SRC_IS_ANY_CONST(inst.sourceOperand[i].sel))
@@ -1611,13 +1690,7 @@ namespace
 				return _any();
 			for (auto& e : ctx->shader->list_remappedUniformEntries)
 				if (e.isRegister == isRegister && e.index == index && (isRegister || e.kcacheBankId == bank))
-				{
-					auto& checked = ctx->shader->checkedUniforms;
-					if (checked.size() <= e.mappedIndex * 4 + chan)
-						checked.resize(e.mappedIndex * 4 + chan + 1);
-					checked[e.mappedIndex * 4 + chan] = 0x7FFFFFFF;
-					return {-kInputEnd, kInputEnd};
-				}
+					return assuming(e.mappedIndex * 4 + chan + 1, -kInputEnd, kInputEnd);
 			return _any();
 		}
 
@@ -1648,9 +1721,9 @@ namespace
 		{
 			Range r = raw(inst, i);
 			if (inst.sourceOperand[i].abs)
-				r = {r.hasZero() ? 0.0 : std::min(std::abs(r.lo), std::abs(r.hi)), std::max(std::abs(r.lo), std::abs(r.hi)), r.nan, r.id, 0};
+				r = {r.hasZero() ? 0.0 : std::min(std::abs(r.lo), std::abs(r.hi)), std::max(std::abs(r.lo), std::abs(r.hi)), r.nan, r.id, 0, r.assumed};
 			if (inst.sourceOperand[i].neg)
-				r = {-r.hi, -r.lo, r.nan, r.id, r.zero};
+				r = {-r.hi, -r.lo, r.nan, r.id, r.zero, r.assumed};
 			return r;
 		}
 
@@ -1686,6 +1759,8 @@ namespace
 					{
 						inst.srcCapped = 1 << i;
 						inst.srcMayBeNonFinite &= ~3;
+						check(s[0].assumed);
+						check(s[1].assumed);
 						return {-2.0, 2.0};
 					}
 			return _product(s[0], s[1], sameValue(inst, s[0], s[1]), strict || writtenZero);
@@ -1777,13 +1852,14 @@ namespace
 			std::vector<uint32> squared;
 			bool isSquare = true, haveDot = false;
 			bool zeroIsPositive = false;
-			uint32 zero = 0;
+			uint32 zero = 0, assumed = 0;
 			LatteDecompilerALUInstruction* firstDot = nullptr;
 			for (auto* i = first; i < end; i++)
 			{
 				if (i->isOP3 || (i->opcode != ALU_OP2_INST_DOT4 && i->opcode != ALU_OP2_INST_DOT4_IEEE && i->opcode != ALU_OP2_INST_CUBE))
 					continue;
 				const Range a = source(*i, 0), b = source(*i, 1);
+				assumed = assumedBy(assumed, assumedBy(a.assumed, b.assumed));
 				if (i->opcode == ALU_OP2_INST_CUBE)
 				{
 					cube = _joined(cube, _joined(a, b));
@@ -1825,8 +1901,11 @@ namespace
 					s[k] = i->sourceOperand[k].sel == (uint32)GPU7_ALU_SRC_UNUSED ? Range{} : source(*i, k);
 					if (!s[k].bounded())
 						i->srcMayBeNonFinite |= before & (1 << k);
+					else if (k < 2 && (before & (1 << k)) && multipliesStrictly(*i))
+						check(s[k].assumed);
 				}
 				Range r;
+				uint32 assumedHere = assumed;
 				if (!i->isOP3 && (i->opcode == ALU_OP2_INST_DOT4 || i->opcode == ALU_OP2_INST_DOT4_IEEE))
 					r = dot;
 				else if (!i->isOP3 && i->opcode == ALU_OP2_INST_CUBE)
@@ -1834,6 +1913,9 @@ namespace
 				else
 				{
 					r = result(*i, s);
+					assumedHere = assumedByResult(*i, s, r);
+					if (i->destClamp)
+						check(assumedHere);
 					if (!i->isOP3 && i->opcode == ALU_OP2_INST_MOV && (i->sourceOperand[0].abs || i->sourceOperand[0].neg || i->omod || i->destClamp))
 						r.id = 0;
 					else if (!i->isOP3 && i->opcode == ALU_OP2_INST_RECIPSQRT_IEEE)
@@ -1844,8 +1926,13 @@ namespace
 				}
 				const bool reduction = !i->isOP3 && (i->opcode == ALU_OP2_INST_DOT4 || i->opcode == ALU_OP2_INST_DOT4_IEEE || i->opcode == ALU_OP2_INST_CUBE);
 				r.zero = reduction ? (zeroIsPositive ? 0 : zero) : zeroOfResult(*i, s, before);
+				r.assumed = r.nan ? 0 : assumedHere;
 				if (!r.hasZero())
+				{
+					if (r.zero)
+						check(r.assumed);
 					r.zero = 0;
+				}
 				(i->aluUnit < 4 ? newPv[i->aluUnit] : newPs) = r;
 				if (i->writeMask)
 					writes.push_back({i->destGpr, i->destElem, i->destRel != 0, r});
@@ -1857,9 +1944,10 @@ namespace
 					for (auto& g : reg)
 						for (Range& e : g)
 						{
-							const uint32 z = zeroOf(e.zero, w.r.zero);
+							const uint32 z = zeroOf(e.zero, w.r.zero), a = assumedBy(e.assumed, w.r.assumed);
 							e = named(_joined(e, w.r));
 							e.zero = z;
+							e.assumed = a;
 						}
 				}
 				else if (w.gpr < 128 && w.elem < 4)
@@ -1875,8 +1963,7 @@ namespace
 				return {};
 			if (!ctx->options->checkedInputs || !LatteDecompiler_isFixedPointTexture(ctx->contextRegisters + Latte::REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS + unit * 7))
 				return _any();
-			ctx->shader->fixedPointTextures |= 1u << unit;
-			return {-1.001, 1.001};
+			return assuming(kTextureInputs + unit, -1.001, 1.001);
 		}
 
 		void texture(const LatteDecompilerTEXInstruction& t)
@@ -1948,8 +2035,12 @@ namespace
 						for (int f = 0; f < 4; f++)
 							if (cf.exportComponentSel[f] < 4 && (cf.exportSourceGPR + b >= 128 || !reg[cf.exportSourceGPR + b][cf.exportComponentSel[f]].bounded()))
 								finite = false;
-						if (finite)
-							cf.exportFinite |= 1 << b;
+						if (!finite)
+							continue;
+						cf.exportFinite |= 1 << b;
+						for (int f = 0; f < 4; f++)
+							if (cf.exportComponentSel[f] < 4)
+								check(reg[cf.exportSourceGPR + b][cf.exportComponentSel[f]].assumed);
 					}
 					continue;
 				}
@@ -1977,9 +2068,10 @@ namespace
 					for (int k = 0; k < 128 * 4; k++)
 						if (Range& e = (&reg[0][0])[k]; e.id != before[k].id)
 						{
-							const uint32 z = zeroOf(e.zero, before[k].zero);
+							const uint32 z = zeroOf(e.zero, before[k].zero), a = assumedBy(e.assumed, before[k].assumed);
 							e = named(_joined(e, before[k]));
 							e.zero = z;
+							e.assumed = a;
 						}
 			}
 		}
