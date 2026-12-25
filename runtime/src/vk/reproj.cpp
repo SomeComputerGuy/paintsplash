@@ -598,7 +598,7 @@ struct State {
     uint32_t w = 0, h = 0;
     Image scene, depth;
     bool rests = false;
-    uint64_t sceneFrame = ~0ull, endingFrame = ~0ull;
+    uint64_t sceneFrame = ~0ull, endingFrame = ~0ull, clearedFrame = ~0ull;
     Surface *endingColor = nullptr, *endingDepth = nullptr;
     uint32_t sceneAddr = 0, tvAddr = 0, drcAddr = 0;
     VkRenderPass pass = VK_NULL_HANDLE, nearPass = VK_NULL_HANDLE, scenePass = VK_NULL_HANDLE, idPass = VK_NULL_HANDLE, movingPass = VK_NULL_HANDLE, lightPass = VK_NULL_HANDLE;
@@ -1080,6 +1080,7 @@ static void drop_shading() {
 }
 
 void scene_done(Surface* color, Surface* depth, bool cleared, bool uncleared) {
+    if (!uncleared && color && color == S.endingColor) S.clearedFrame = R.frame;
     if (!S.enabled || S.sceneFrame == R.frame) return;
     drop_shading();
     if (!color || !color->img.image || !depth->img.image || color->img.type != VK_IMAGE_TYPE_2D || color->img.width != depth->img.width ||
@@ -1100,7 +1101,7 @@ void scene_ends(Surface* color, Surface* depth) {
 }
 
 void scene_over() {
-    if (std::exchange(S.endingFrame, ~0ull) != R.frame || S.sceneFrame == R.frame) return;
+    if (std::exchange(S.endingFrame, ~0ull) != R.frame || S.sceneFrame == R.frame || S.clearedFrame + 1 == R.frame) return;
     scene_done(S.endingColor, S.endingDepth, false, true);
     if (S.litFrame == R.frame) S.litFrame--;
 }
