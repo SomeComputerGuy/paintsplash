@@ -140,8 +140,10 @@ private:
 };
 
 std::string read_file(const std::string& path) {
-    std::ifstream f(path, std::ios::binary);
-    return std::string(std::istreambuf_iterator<char>(f), {});
+    std::ifstream f(path, std::ios::binary | std::ios::ate);
+    std::string s(std::max<std::streamoff>(f.tellg(), 0), 0);
+    f.seekg(0).read(s.data(), (std::streamsize)s.size());
+    return s;
 }
 
 bool write_file(const std::string& path, const std::string& s) {

@@ -240,8 +240,8 @@ bool load_rpx(const std::string& path, LoadedModule& out) {
     std::ifstream f(path, std::ios::binary | std::ios::ate);
     if (!f) return false;
     if (f.tellg() < 0 || f.tellg() > (std::streampos)(32u << 20)) return false;
-    f.seekg(0);
-    std::vector<uint8_t> d((std::istreambuf_iterator<char>(f)), {});
+    std::vector<uint8_t> d((size_t)f.tellg());
+    f.seekg(0).read((char*)d.data(), (std::streamsize)d.size());
     std::string err; guestmap::Layout layout;
     if (!guestmap::parseRpx(d, layout, err)) {
         LOG("[boot] %s: %s", path.c_str(), err.c_str());
