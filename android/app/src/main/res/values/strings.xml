@@ -605,6 +605,8 @@
     <string name="opt_cheat_keep_hint">Cards you use or give to the museum come back to your deck. Enemies cannot steal them; cards Kamek takes only come back if you win.</string>
     <string name="opt_cheat_attack">Perfect attacks</string>
     <string name="opt_cheat_attack_hint">Every attack is Excellent. You press nothing.</string>
+    <string name="opt_cheat_block">Perfect blocks</string>
+    <string name="opt_cheat_block_hint">Every attack that can be blocked is blocked. You press nothing.</string>
     <string name="opt_group_third_party">Third-party</string>
     <string name="opt_reset_settings">Reset all settings</string>
     <string name="opt_reset_settings_hint">Puts every setting back to its default and restarts the app. Your saves, save states, game files and mods stay.</string>

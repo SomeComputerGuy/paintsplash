@@ -31,7 +31,9 @@ constexpr std::string_view kMushroom = "btl/player/as_btl_kinoko";
 const release::Data kBattles{0x100B5F40};
 const release::Data kRating{0x100B34A0}, kRatingIsSet{0x100B34A8};
 constexpr uint32_t kExcellent = 7;
-std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_no_kamek{false}, g_things{false}, g_shop{false}, g_fill_by_hearts{false}, g_fill_by_mushrooms{false}, g_keep_hp{false}, g_keep{false}, g_attacks{false};
+constexpr uint32_t kGuardForbidden = 45, kAttackKind = 4468, kFrog = 10478, kTail = 10481, kHelmet = 10475;
+const release::Code kGuards{0x02120DF8}, kStartGuard{0x02120558}, kStartFrog{0x02120054}, kStartTail{0x0212019C}, kStartHelmet{0x02120298}, kSuitWorks{0x021C0C38};
+std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_no_kamek{false}, g_things{false}, g_shop{false}, g_fill_by_hearts{false}, g_fill_by_mushrooms{false}, g_keep_hp{false}, g_keep{false}, g_attacks{false}, g_blocks{false};
 std::atomic<int> g_scraps{1};
 struct Thing {
     uint32_t real, replica, painted;
@@ -149,6 +151,15 @@ void set_rating() {
     st8(kRatingIsSet, on);
 }
 
+release::Code best_guard(Cpu* c, uint32_t attack, uint32_t unit, uint32_t part) {
+    const uint32_t kind = ld32(attack + kAttackKind);
+    if (!guest_call(c, kSuitWorks, {part, 0})) return kStartGuard;
+    if (ld8(unit + kFrog)) return kind & 0x400000 ? kStartGuard : kStartFrog;
+    if (ld8(unit + kTail)) return kind & 0x101121 || (kind & 0x2008) == 0x2008 ? kStartGuard : kStartTail;
+    const bool from_above = (kind & 0x4000001) == 1 || (kind & 0x4004108) == 8;
+    return ld8(unit + kHelmet) && from_above ? kStartHelmet : kStartGuard;
+}
+
 void hurt(uint32_t unit, double hp) { stf32(unit + kUnitHp, unlimited() && unit == mario() ? ldf32(unit + kUnitMostHp) : hp); }
 }
 
@@ -211,13 +222,14 @@ b 0x%08X
 0x%08X = bla import.paintsplash.HpChanges
 0x%08X = bla import.paintsplash.MarioHit
 0x%08X = bla import.paintsplash.MarioDrained
+0x%08X = bla import.paintsplash.GuardJudged
 0x%08X = bl _ScrapsPicked
 )ASM", release::code(0x02212230), release::code(0x02212294), release::code(0x02181270), release::code(0x021814D0), release::code(0x022CB468), release::code(0x02211048), release::code(0x0221222C), release::code(0x02212290),
              release::code(0x02212320), release::code(0x0218126C), release::code(0x021814CC), release::code(0x022CB464),
              release::code(0x02621F7C), release::code(0x0261F3DC), release::code(0x0262332C), release::code(0x026233D0),
              release::code(0x022C4DF0), release::code(0x022C7354),
              release::code(0x0213D0E8),
-             release::code(0x0231F770), release::code(0x0213DD40), release::code(0x02144274), release::code(0x022C7374));
+             release::code(0x0231F770), release::code(0x0213DD40), release::code(0x02144274), release::code(0x0213C458), release::code(0x022C7374));
     return text;
 }
 
@@ -232,6 +244,7 @@ void keep_hp(bool on) { g_keep_hp = on; }
 void multiply_scraps(int times) { g_scraps = times == 2 || times == 5 || times == 10 ? times : 1; }
 void keep_cards(bool on) { g_keep = on; }
 void perfect_attacks(bool on) { g_attacks = on; }
+void perfect_blocks(bool on) { g_blocks = on; }
 void paint_cards(bool on) { g_cards = on; }
 void paint_real_things(bool on) { g_things = on; }
 bool paints_cards() { return cards(); }
@@ -305,6 +318,13 @@ HLE(paintsplash, HpChanges) {
 
 HLE(paintsplash, MarioHit) { hurt(c->r[28], c->f[29].ps0); }
 HLE(paintsplash, MarioDrained) { hurt(c->r[28], c->f[10].ps0); }
+
+HLE(paintsplash, GuardJudged) {
+    const uint32_t guard = c->r[3], attack = c->r[27], unit = c->r[28], part = c->r[29];
+    const bool on = g_on.load(std::memory_order_relaxed) && g_blocks.load(std::memory_order_relaxed);
+    if (on && !ld8(guard + kGuardForbidden) && !guest_call(c, kGuards, {guard})) guest_call(c, best_guard(c, attack, unit, part), {guard});
+    c->r[3] = guest_call(c, kGuards, {guard});
+}
 
 HLE(paintsplash, ScrapsCounted) {
     if (g_on.load(std::memory_order_relaxed)) c->r[4] *= g_scraps.load(std::memory_order_relaxed);

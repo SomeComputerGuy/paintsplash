@@ -20,5 +20,6 @@ void keep_kamek_away(bool on);
 void keep_cards(bool on);
 bool keeps_cards();
 void perfect_attacks(bool on);
+void perfect_blocks(bool on);
 void on_swap();
 }

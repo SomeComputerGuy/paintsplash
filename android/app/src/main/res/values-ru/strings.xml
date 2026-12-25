@@ -605,6 +605,8 @@
     <string name="opt_cheat_keep_hint">Карты, которые вы использовали или отдали в музей, возвращаются в колоду. Враги не могут их украсть. Карты, которые забрал Камек, вернутся, только если вы победите.</string>
     <string name="opt_cheat_attack">Идеальные атаки</string>
     <string name="opt_cheat_attack_hint">Каждая атака отличная, нажимать ничего не нужно.</string>
+    <string name="opt_cheat_block">Идеальные блоки</string>
+    <string name="opt_cheat_block_hint">Каждая атака, которую можно блокировать, блокируется, нажимать ничего не нужно.</string>
     <string name="opt_group_third_party">Сторонние</string>
     <string name="opt_reset_settings">Сбросить все настройки</string>
     <string name="opt_reset_settings_hint">Возвращает все настройки к значениям по умолчанию и перезапускает приложение. Сохранения, состояния, файлы игры и моды остаются.</string>

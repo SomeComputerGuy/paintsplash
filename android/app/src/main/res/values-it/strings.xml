@@ -618,6 +618,8 @@
     <string name="opt_cheat_keep_hint">Le carte che usi o doni al museo tornano nel tuo mazzo. I nemici non possono rubarle. Quelle prese da Kamek tornano solo se vinci.</string>
     <string name="opt_cheat_attack">Attacchi perfetti</string>
     <string name="opt_cheat_attack_hint">Ogni attacco è \"Fantastico!\", senza premere nulla.</string>
+    <string name="opt_cheat_block">Parate perfette</string>
+    <string name="opt_cheat_block_hint">Ogni attacco che si può parare viene parato, senza premere nulla.</string>
     <string name="opt_group_third_party">Di terze parti</string>
     <string name="opt_reset_settings">Ripristina tutte le impostazioni</string>
     <string name="opt_reset_settings_hint">Riporta tutte le impostazioni ai valori predefiniti e riavvia l\'app. Salvataggi, stati salvati, file del gioco e mod restano.</string>
