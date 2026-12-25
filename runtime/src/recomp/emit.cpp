@@ -203,7 +203,7 @@ private:
             if (P.dataWords.count(a)) continue;
             auto it = blocks.find(a);
             if (it != blocks.end()) {
-                if (!B.GetInsertBlock()->getTerminator()) B.CreateBr(it->second);
+                if (!B.GetInsertBlock()->hasTerminator()) B.CreateBr(it->second);
                 B.SetInsertPoint(it->second);
                 if (loopHeads.count(a)) {
                     loop_barrier();
@@ -212,7 +212,7 @@ private:
                 trace(a);
             } else if (a == start) {
                 trace(a);
-            } else if (B.GetInsertBlock()->getTerminator()) {
+            } else if (B.GetInsertBlock()->hasTerminator()) {
                 B.SetInsertPoint(llvm::BasicBlock::Create(C, "", F));  // unreachable code after a jump
             }
             if (H.sites.count(a)) B.CreateCall(external("site_" + sym(a)), {c});
@@ -220,7 +220,7 @@ private:
             instruction(a, P.word(a));
             if (!fastTo) S.instructions++;  // (a function split in two: counted once)
         }
-        if (!B.GetInsertBlock()->getTerminator()) {  // falls through into the next function
+        if (!B.GetInsertBlock()->hasTerminator()) {  // falls through into the next function
             if (std::binary_search(P.entries.begin(), P.entries.end(), end)) {  // (a code cave's data: no)
                 std::string next = "f_" + sym(end) + (H.functions.count(end) ? "_orig" : "");
                 tail(guest(next));
@@ -474,7 +474,7 @@ private:
         B.CreateCondBr(cond, then, after);
         B.SetInsertPoint(then);
         body();
-        if (!B.GetInsertBlock()->getTerminator()) B.CreateBr(after);
+        if (!B.GetInsertBlock()->hasTerminator()) B.CreateBr(after);
         B.SetInsertPoint(after);
     }
 
@@ -601,8 +601,11 @@ std::unique_ptr<llvm::Module> emit_module(llvm::LLVMContext& ctx, const Program&
     std::unique_ptr<llvm::Module> m = std::move(*ops);
     m->setModuleIdentifier(name);
     // the ops are inlined into every module; keep them out of the symbol table
-    for (llvm::Function& f : *m)
-        if (!f.isDeclaration() && f.getName().starts_with("ppcop_")) f.setLinkage(llvm::GlobalValue::InternalLinkage);
+    for (llvm::Function& f : *m) {
+        if (f.isDeclaration() || !f.getName().starts_with("ppcop_")) continue;
+        f.setLinkage(llvm::GlobalValue::InternalLinkage);
+        for (const char* a : {"target-cpu", "target-features", "tune-cpu"}) f.removeFnAttr(a);
+    }
     FunctionEmitter fe(*m, prog, hooks, stats);
     for (uint32_t f : functions) fe.emit(f);
     const size_t instructions = stats.instructions, unhandled = stats.unhandled;

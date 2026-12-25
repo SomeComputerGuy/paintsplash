@@ -11,7 +11,7 @@ The releases are built on GitHub by the [workflow files](../.github/workflows), 
 You need JDK 25 and the Android SDK with platform 37.2, build tools 37.0.0, CMake 4.4.5 and NDK 30.0.16248370.
 
 ```sh
-# LLVM 20.1.8 for the on-device recompiler, into build/llvm/install
+# LLVM 23.1.8 for the on-device recompiler, into build/llvm/install
 bash tools/android/build-llvm.sh
 
 # the bundled Turnip driver, into ~/.cache/paintsplash-turnip/out
@@ -28,11 +28,11 @@ For a device with an x86_64 processor, run `ANDROID_ABI=x86_64 bash tools/androi
 
 ## Linux
 
-On Ubuntu 22.04 or newer, on the processor you build for. You need clang and clang++ (the releases use clang 20 on ARM and the NDK's clang on x86_64), CMake, Ninja, NASM, pkg-config, `glslc` (the Android NDK has one for x86_64; `tools/linux/build-glslc.sh` builds it into `build/glslc-linux`) and the development packages listed in [`linux.yml`](../.github/workflows/linux.yml).
+On Ubuntu 22.04 or newer, on the processor you build for. You need clang and clang++ (the releases use clang 23 on ARM and the NDK's clang on x86_64), CMake, Ninja, NASM, pkg-config, `glslc` (the Android NDK has one for x86_64; `tools/linux/build-glslc.sh` builds it into `build/glslc-linux`) and the development packages listed in [`linux.yml`](../.github/workflows/linux.yml).
 
 ```sh
 export CC=clang CXX=clang++
-bash tools/linux/build-llvm.sh        # LLVM 20.1.8, into build/llvm-linux/install
+bash tools/linux/build-llvm.sh        # LLVM 23.1.8, into build/llvm-linux/install
 cmake -S . -B build/linux -G Ninja -DCMAKE_BUILD_TYPE=Release -DPAINTSPLASH_DESKTOP=ON \
   -DCMAKE_EXE_LINKER_FLAGS=-static-libstdc++ -DGLSLC=/path/to/glslc
 ninja -C build/linux paintsplash
@@ -60,7 +60,7 @@ For an ARM processor, set `WINDOWS_ARCH=aarch64` first and build on a Windows PC
 
 ## Mac
 
-On a Mac with Apple silicon, with Xcode's compiler, CMake, Ninja, `glslc` and clang 20 from Homebrew (`llvm@20`).
+On a Mac with Apple silicon, with Xcode's compiler, CMake, Ninja, `glslc` and clang 23 from Homebrew (`llvm`).
 
 ```sh
 export MACOSX_DEPLOYMENT_TARGET=13.3

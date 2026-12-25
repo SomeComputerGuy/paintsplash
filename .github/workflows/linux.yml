@@ -48,14 +48,14 @@ jobs:
         run: |
           if [ "${{ matrix.cpu }}" = aarch64 ]; then
             curl -sSfL --retry 3 -o /etc/apt/trusted.gpg.d/llvm.asc https://apt.llvm.org/llvm-snapshot.gpg.key
-            echo 'deb https://apt.llvm.org/jammy/ llvm-toolchain-jammy-20 main' > /etc/apt/sources.list.d/llvm.list
+            echo 'deb https://apt.llvm.org/jammy/ llvm-toolchain-jammy-23 main' > /etc/apt/sources.list.d/llvm.list
             apt-get update
-            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends clang-20
-            echo "CC=clang-20" >> "$GITHUB_ENV"
-            echo "CXX=clang++-20" >> "$GITHUB_ENV"
+            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends clang-23
+            echo "CC=clang-23" >> "$GITHUB_ENV"
+            echo "CXX=clang++-23" >> "$GITHUB_ENV"
             echo "GLSLC=$PWD/build/glslc-linux/glslc" >> "$GITHUB_ENV"
-            echo "version=$(clang-20 --version | sed -n 's/.*clang version \([0-9.]*\).*/\1/p')" >> "$GITHUB_OUTPUT"
-            clang-20 --version
+            echo "version=$(clang-23 --version | sed -n 's/.*clang version \([0-9.]*\).*/\1/p')" >> "$GITHUB_OUTPUT"
+            clang-23 --version
             exit
           fi
           ndk=$(printf '%s\n' /ndk/*/shader-tools | sort -V | tail -1)

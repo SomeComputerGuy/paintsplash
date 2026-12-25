@@ -1,7 +1,6 @@
 // Loading the game code from the code cache (see loader.h).
 #include "loader.h"
 
-#include <llvm/ExecutionEngine/JITLink/EHFrameSupport.h>
 #if defined(PAINTSPLASH_TARGET_X86_64)
 #include <llvm/ExecutionEngine/JITLink/x86_64.h>
 #else
@@ -421,26 +420,25 @@ bool load_game_code(const std::string& rpxPath, const std::string& dir, std::str
     auto jit = llvm::orc::LLJITBuilder()
                    .setJITTargetMachineBuilder(llvm::orc::JITTargetMachineBuilder(llvm::Triple(kTargetTriple)))
                    .setPlatformSetUp(llvm::orc::setUpInactivePlatform)
-                   .setObjectLinkingLayerCreator([](llvm::orc::ExecutionSession& es, const llvm::Triple&)
-                                                     -> llvm::Expected<std::unique_ptr<llvm::orc::ObjectLayer>> {
+                   .setMemoryManagerCreator([](llvm::orc::ExecutionSession& es) -> llvm::Expected<std::unique_ptr<llvm::jitlink::JITLinkMemoryManager>> {
 #ifdef _WIN32
-                       auto mm = llvm::orc::MapperJITLinkMemoryManager::CreateWithMapper<code_slab::Mapper>(slab.size(), slab);
-                       if (!mm) return mm.takeError();
-                       auto ol = std::make_unique<llvm::orc::ObjectLinkingLayer>(es, std::move(*mm));
-                       ol->addPlugin(std::make_unique<code_slab::Plugin>(slab));
+                       return llvm::orc::MapperJITLinkMemoryManager::CreateWithMapper<code_slab::Mapper>(slab.size(), slab);
 #else
                        static const bool slab = !getenv("PAINTSPLASH_JIT_SLAB") || atoi(getenv("PAINTSPLASH_JIT_SLAB")) != 0;
-                       std::unique_ptr<llvm::orc::ObjectLinkingLayer> ol;
-                       if (slab) {
-                           auto mm = llvm::orc::MapperJITLinkMemoryManager::CreateWithMapper<llvm::orc::InProcessMemoryMapper>(size_t(256) << 20);
-                           if (!mm) return mm.takeError();
-                           ol = std::make_unique<llvm::orc::ObjectLinkingLayer>(es, std::move(*mm));
-                       } else {
-                           ol = std::make_unique<llvm::orc::ObjectLinkingLayer>(es);
-                       }
+                       if (!slab) return es.getExecutorProcessControl().createDefaultMemoryManager();
+                       return llvm::orc::MapperJITLinkMemoryManager::CreateWithMapper<llvm::orc::InProcessMemoryMapper>(size_t(256) << 20);
+#endif
+                   })
+                   .setObjectLinkingLayerCreator([](llvm::orc::ExecutionSession& es, llvm::jitlink::JITLinkMemoryManager& mm)
+                                                     -> llvm::Expected<std::unique_ptr<llvm::orc::ObjectLayer>> {
+                       auto ol = std::make_unique<llvm::orc::ObjectLinkingLayer>(es, mm);
+#ifdef _WIN32
+                       ol->addPlugin(std::make_unique<code_slab::Plugin>(slab));
+#else
                        // the code's unwind tables (compile.cpp), for backtraces in crash logs
-                       ol->addPlugin(std::make_unique<llvm::orc::EHFrameRegistrationPlugin>(
-                           es, std::make_unique<llvm::jitlink::InProcessEHFrameRegistrar>()));
+                       auto frames = llvm::orc::EHFrameRegistrationPlugin::Create(es);
+                       if (!frames) return frames.takeError();
+                       ol->addPlugin(std::move(*frames));
 #endif
                        if (getenv("PAINTSPLASH_PERF_MAP")) ol->addPlugin(std::make_unique<PerfMapPlugin>());
                        if (!getenv("PAINTSPLASH_JIT_STUBS")) ol->addPlugin(std::make_unique<DirectBranchPlugin>());

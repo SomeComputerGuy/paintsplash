@@ -42,7 +42,7 @@ if [ ! -d src ]; then
   if [ -n "$LLVM_SRC" ]; then
     ln -s "$LLVM_SRC" src
   else
-    git clone --depth 1 --branch llvmorg-20.1.8 https://github.com/llvm/llvm-project.git src
+    git clone --depth 1 --branch llvmorg-23.1.8 https://github.com/llvm/llvm-project.git src
   fi
 fi
 if [ -n "$LLVM_SRC" ] && [ "$(readlink -f src)" != "$(readlink -f "$LLVM_SRC")" ]; then
@@ -50,11 +50,11 @@ if [ -n "$LLVM_SRC" ] && [ "$(readlink -f src)" != "$(readlink -f "$LLVM_SRC")" 
   exit 1
 fi
 if [ ! -e src/.git ] || ! rev=$(git -C src rev-parse HEAD 2>/dev/null); then
-  echo "LLVM source $PWD/src is not a git checkout; clone llvmorg-20.1.8 or point LLVM_SRC at such a checkout" >&2
+  echo "LLVM source $PWD/src is not a git checkout; clone llvmorg-23.1.8 or point LLVM_SRC at such a checkout" >&2
   exit 1
 fi
-if [ "$rev" != "87f0227cb60147a26a1eeb4fb06e3b505e9c7261" ]; then
-  echo "LLVM source is $rev, expected 87f0227cb60147a26a1eeb4fb06e3b505e9c7261 (llvmorg-20.1.8)" >&2
+if [ "$rev" != "8bd1f7f0e77138b8a5a310dd1d74e74510aa32a3" ]; then
+  echo "LLVM source is $rev, expected 8bd1f7f0e77138b8a5a310dd1d74e74510aa32a3 (llvmorg-23.1.8)" >&2
   exit 1
 fi
 if [ -n "$(git -C src status --porcelain)" ]; then

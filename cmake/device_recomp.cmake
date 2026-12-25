@@ -1,6 +1,6 @@
 find_package(LLVM REQUIRED CONFIG PATHS ${PAINTSPLASH_LLVM_DIR}/lib/cmake/llvm NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
-if(NOT LLVM_PACKAGE_VERSION STREQUAL "20.1.8")
-  message(FATAL_ERROR "on-device recompiler needs LLVM 20.1.8 (tools/android/build-llvm.sh), found ${LLVM_PACKAGE_VERSION}")
+if(NOT LLVM_PACKAGE_VERSION STREQUAL "23.1.8")
+  message(FATAL_ERROR "on-device recompiler needs LLVM 23.1.8 (tools/android/build-llvm.sh), found ${LLVM_PACKAGE_VERSION}")
 endif()
 message(STATUS "on-device recompiler: LLVM ${LLVM_PACKAGE_VERSION} from ${PAINTSPLASH_LLVM_DIR}")
 include(cmake/recomp_inputs.cmake)

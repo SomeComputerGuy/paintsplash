@@ -20,7 +20,7 @@ function(paintsplash_macos target)
 endfunction()
 
 function(paintsplash_macos_recomp)
-  find_program(PAINTSPLASH_OPS_CLANG clang PATHS /opt/homebrew/opt/llvm@20/bin NO_DEFAULT_PATH REQUIRED)
+  find_program(PAINTSPLASH_OPS_CLANG clang PATHS /opt/homebrew/opt/llvm/bin NO_DEFAULT_PATH REQUIRED)
   execute_process(COMMAND ${PAINTSPLASH_OPS_CLANG} --version OUTPUT_VARIABLE version COMMAND_ERROR_IS_FATAL ANY)
   if(version MATCHES "clang version ([0-9.]+)")
     set(clang ${CMAKE_MATCH_1})

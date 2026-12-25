@@ -176,8 +176,8 @@ elseif(WIN32 OR (PAINTSPLASH_DESKTOP AND (APPLE OR CMAKE_SYSTEM_NAME STREQUAL "L
 
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   find_package(LLVM REQUIRED CONFIG)
-  if(NOT LLVM_PACKAGE_VERSION STREQUAL "20.1.8")
-    message(FATAL_ERROR "recomp_llvm needs LLVM 20.1.8, found ${LLVM_PACKAGE_VERSION}")
+  if(NOT LLVM_PACKAGE_VERSION STREQUAL "23.1.8")
+    message(FATAL_ERROR "recomp_llvm needs LLVM 23.1.8, found ${LLVM_PACKAGE_VERSION}")
   endif()
   set(PAINTSPLASH_RECOMP_TARGET aarch64 CACHE STRING "CPU recomp_llvm compiles for: aarch64 or x86_64")
   include(cmake/recomp_inputs.cmake)

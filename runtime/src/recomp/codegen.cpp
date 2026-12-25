@@ -67,7 +67,7 @@ struct SingleBitsPass : llvm::PassInfoMixin<SingleBitsPass> {
             return single(sv->getOperand(0), seen, depth + 1) && single(sv->getOperand(1), seen, depth + 1);
         if (isa<PoisonValue>(v) || isa<UndefValue>(v)) return true;
         if (auto* b = dyn_cast<BitCastInst>(v); b && b->getSrcTy()->isIntegerTy(64)) {
-            KnownBits k = computeKnownBits(b->getOperand(0), 0, SimplifyQuery(b->getModule()->getDataLayout()));
+            KnownBits k = computeKnownBits(b->getOperand(0), SimplifyQuery(b->getModule()->getDataLayout()));
             return k.Zero.countr_one() >= 29 && (k.One.getZExtValue() >> 52 & 0x7FF) == 0x7FF;
         }
         return false;
@@ -155,7 +155,7 @@ struct SingleBitsPass : llvm::PassInfoMixin<SingleBitsPass> {
 };
 }
 
-static constexpr double kEmitShare = 0.08, kOptimizeShare = 0.44, kPassesPerFunction = 94;
+static constexpr double kEmitShare = 0.08, kOptimizeShare = 0.44, kPassesPerFunction = 100;
 
 double process_seconds() {
     timespec t;
@@ -177,7 +177,7 @@ bool compile_module(const Program& prog, const Hooks& hooks, const std::vector<u
         init_target();
         init_asm_printer();
     });
-    const std::string triple = kTargetTriple;
+    const llvm::Triple triple(kTargetTriple);
     const llvm::Target* target = llvm::TargetRegistry::lookupTarget(triple, err);
     if (!target) return false;
     llvm::TargetOptions to;

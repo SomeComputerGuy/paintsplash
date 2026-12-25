@@ -41,17 +41,14 @@ jobs:
 
       - name: Compiler of the instruction code
         env:
-          NAME: LLVM-20.1.8-macOS-ARM64
-          SHA256: a9a22f450d35f1f73cd61ab6a17c6f27d8f6051d56197395c1eb397f0c9bbec4
+          NAME: llvm-mingw-20261215-ucrt-macos-universal
+          SHA256: b4351e7d29b9b0a706802a29e9006b0c617e06608d8d781d521d463c783bf46c
         run: |
-          OPS_CLANG=/opt/homebrew/opt/llvm@20/bin/clang
-          if [ ! -x "$OPS_CLANG" ]; then
-            curl -fsSL --retry 3 -o "$RUNNER_TEMP/$NAME.tar.xz" "https://github.com/llvm/llvm-project/releases/download/llvmorg-20.1.8/$NAME.tar.xz"
-            echo "$SHA256  $RUNNER_TEMP/$NAME.tar.xz" | shasum -a 256 -c -
-            tar -xf "$RUNNER_TEMP/$NAME.tar.xz" -C "$RUNNER_TEMP" "$NAME/bin/clang" "$NAME/bin/clang-20" "$NAME/lib/clang/20/include"
-            rm "$RUNNER_TEMP/$NAME.tar.xz"
-            OPS_CLANG=$RUNNER_TEMP/$NAME/bin/clang
-          fi
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$NAME.tar.xz" "https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/$NAME.tar.xz"
+          echo "$SHA256  $RUNNER_TEMP/$NAME.tar.xz" | shasum -a 256 -c -
+          tar -xf "$RUNNER_TEMP/$NAME.tar.xz" -C "$RUNNER_TEMP"
+          rm "$RUNNER_TEMP/$NAME.tar.xz"
+          OPS_CLANG=$RUNNER_TEMP/$NAME/bin/clang
           "$OPS_CLANG" --version
           echo "OPS_CLANG=$OPS_CLANG" >> "$GITHUB_ENV"
 
