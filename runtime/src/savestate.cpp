@@ -12,7 +12,6 @@
 #include <dlfcn.h>
 #include <link.h>
 #endif
-#include <zstd.h>
 #include <fcntl.h>
 #ifndef _WIN32
 #include <sys/mman.h>
@@ -21,15 +20,18 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <condition_variable>
 #include <cstdarg>
 #include <cstddef>
 #include <cstdlib>
 #include <ctime>
+#include <deque>
 #include <map>
 #include <memory>
 #include <mutex>
+#include <system_error>
 #include <thread>
 #include <unordered_map>
 
@@ -70,7 +72,7 @@ bool gx2_ss_validate(ss::Reader r, std::string& why);
 bool gx2_ss_check(ss::Reader r, std::string& why);
 void gx2_ss_load(ss::Reader& r);
 void gx2_ss_save_surfaces(ss::Writer& w);
-void gx2_ss_load_surfaces(ss::Reader& r);
+void gx2_ss_load_surfaces(ss::FileReader& r);
 void boss_ss_save(ss::Writer& w);
 void boss_ss_load(ss::Reader& r);
 void axfx_ss_save(ss::Writer& w);
@@ -93,7 +95,6 @@ void dynload_place(uint32_t addr, const std::string& key);
 namespace ss {
 namespace {
 
-constexpr int kZstdLevel = 1;
 constexpr uint32_t kChunk = 0x10000;
 
 enum : uint32_t {
@@ -129,25 +130,16 @@ std::vector<Region> regions() {
     return r;
 }
 
-// a memory chunk of a snapshot: 64 KiB as they are (comp == 0) or zstd-compressed (comp bytes)
 struct ChunkRef {
-    const uint8_t* p = nullptr;
-    uint32_t comp = 0;
+    uint64_t at = 0;
 };
-bool chunk_data(const ChunkRef& c, uint8_t* dst) {
-    if (!c.comp) {
-        memcpy(dst, c.p, kChunk);
-        return true;
-    }
-    return ZSTD_decompress(dst, kChunk, c.p, c.comp) == kChunk;
-}
 
 struct Snapshot {
     LoadResult load_result;
     FullStateHeader h{};
-    std::vector<uint8_t> payload;
-    std::vector<uint8_t> blob;
-    std::map<uint32_t, std::pair<size_t, size_t>> sections;
+    std::unique_ptr<FullStateFile> file;
+    std::map<uint32_t, std::vector<uint8_t>> sections;
+    uint64_t surfaces = 0, surfaces_end = 0;
     std::unordered_map<uint32_t, ChunkRef> chunks;
     std::vector<Region> regs;
     int slot = 0;
@@ -156,7 +148,6 @@ struct Snapshot {
     Snapshot() = default;
     Snapshot(const Snapshot&) = delete;
     Snapshot& operator=(const Snapshot&) = delete;
-    size_t chunk_bytes() const { return blob.size(); }
 
     std::string pack_key() const {
         const Reader r = section(kSecPacks);
@@ -165,18 +156,7 @@ struct Snapshot {
     Reader section(uint32_t tag) const {
         auto it = sections.find(tag);
         if (it == sections.end()) return Reader(nullptr, 0);
-        return Reader(payload.data() + it->second.first, it->second.second);
-    }
-    bool parse_sections() {
-        Reader r(payload.data(), payload.size());
-        while (r.ok && !r.at_end()) {
-            uint32_t tag = r.u32();
-            uint64_t n = r.u64();
-            size_t off = r.p - payload.data();
-            if (!r.bytes(nullptr, n)) return false;
-            if (!sections.emplace(tag, std::pair<size_t, size_t>{off, (size_t)n}).second) return false;
-        }
-        return r.ok;
+        return Reader(it->second.data(), it->second.size());
     }
 };
 
@@ -187,7 +167,7 @@ LastResult g_result;
 std::atomic<int> g_save_req{0};
 int g_done_slot = 0;
 std::function<void(bool, const std::string&)> g_done;
-std::shared_ptr<Snapshot> g_load_ready;   // decompressed, waiting for the frame boundary
+std::shared_ptr<Snapshot> g_load_ready;   // checked, waiting for the frame boundary
 std::atomic<bool> g_loading{false};       // a slot file is being read
 NoDestroy<std::condition_variable> g_hold_cv_store;
 std::condition_variable& g_hold_cv = g_hold_cv_store.value;
@@ -205,6 +185,7 @@ double g_auto_played = 0;                 // seconds played since the last auto 
 std::atomic<int> g_auto_done{-1};
 double g_auto_retry = -1;
 const Snapshot* g_check = nullptr;        // snapshot whose memory snap_ld32 reads
+bool g_check_failed = false;
 uint64_t g_check_serial = 0;              // bumped with each g_check (snap_ld32's unpacked chunk)
 
 void message(Result r, int slot, const char* fmt, ...) __attribute__((format(printf, 3, 4)));
@@ -346,20 +327,6 @@ uint64_t game_id() {
 
 // ---------------------------------------------------------------- memory
 void restore_memory(const Snapshot& s) {
-    // the saved chunks, unpacked on every core straight into guest memory (read_slot checked them)
-    std::vector<std::pair<uint32_t, ChunkRef>> list(s.chunks.begin(), s.chunks.end());
-    std::atomic<size_t> next{0};
-    std::atomic<int> bad{0};
-    auto work = [&] {
-        for (size_t i; (i = next.fetch_add(1, std::memory_order_relaxed)) < list.size();)
-            if (!chunk_data(list[i].second, mem::ptr(list[i].first))) bad++;
-    };
-    const unsigned nt = std::max(1u, std::min(8u, std::thread::hardware_concurrency()));
-    std::vector<std::thread> pool;
-    for (unsigned t = 1; t < nt; t++) pool.emplace_back(work);
-    work();
-    for (auto& th : pool) th.join();
-    if (bad) LOG("[savestate] %d memory chunks could not be unpacked", bad.load());
     for (auto& g : s.regs) {
         for (uint32_t off = 0; off < g.size; off += kChunk) {
             uint32_t a = g.base + off;
@@ -377,6 +344,28 @@ void restore_memory(const Snapshot& s) {
 #endif
         }
     }
+    // the saved chunks, unpacked on every core from the file straight into guest memory (read_slot checked them)
+    std::vector<std::pair<uint64_t, uint32_t>> list;
+    list.reserve(s.chunks.size());
+    for (auto& [addr, c] : s.chunks) list.push_back({c.at, addr});
+    if (list.empty()) return;
+    std::sort(list.begin(), list.end());
+    const uint32_t end = uint32_t((list.back().first + kChunk - 1) / kStreamBlock) + 1;
+    std::atomic<uint32_t> next{uint32_t(list.front().first / kStreamBlock)};
+    std::atomic<bool> bad{false};
+    auto put = [&](uint64_t at, const uint8_t* raw, size_t size) {
+        auto it = std::partition_point(list.begin(), list.end(), [&](auto& c) { return c.first + kChunk <= at; });
+        for (; it != list.end() && it->first < at + size; ++it) {
+            const uint64_t from = std::max(at, it->first), to = std::min(at + size, it->first + kChunk);
+            memcpy(mem::ptr(it->second) + (from - it->first), raw + (from - at), size_t(to - from));
+        }
+    };
+    on_cores([&] {
+        std::vector<uint8_t> in, raw;
+        for (uint32_t b; !bad && (b = next.fetch_add(kBlockRun)) < end;)
+            if (!s.file->blocks(b, std::min(b + kBlockRun, end), in, raw, put)) bad = true;
+    });
+    if (bad) fatal("save state: the file can no longer be read");
 }
 
 FILE* open_tmp_slot(int slot) {
@@ -454,16 +443,12 @@ std::shared_ptr<Snapshot> read_slot(int slot, std::string& why) {
     if (!f) { why = "empty"; return nullptr; }
     auto s = std::make_shared<Snapshot>();
     s->slot = slot;
-    if (!read_header(f, s->h, why)) { fclose(f); return nullptr; }
-    if (!validate_full_state_stream(f, s->h, why)) { fclose(f); return nullptr; }
-    if (fseek(f, long(s->h.header_size), SEEK_SET) != 0) { fclose(f); why = "file is truncated"; return nullptr; }
+    s->file = std::make_unique<FullStateFile>(f);
+    if (!read_header(f, s->h, why) || !check_full_state_size(f, s->h, why)) return nullptr;
     FullStateBlockReader br(f, s->h);
-    struct Ref { uint32_t addr; size_t off; uint32_t comp; };
+    struct Ref { uint32_t addr; uint64_t at; };
     std::vector<Ref> refs;
-    std::vector<uint8_t> chunk(kChunk);
-    ZSTD_CCtx* cx = ZSTD_createCCtx();
-    std::vector<uint8_t> tmp(ZSTD_compressBound(kChunk));
-    bool ok = cx != nullptr;
+    bool ok = true;
     bool mem = false;
     while (ok && !mem) {
         uint32_t tag = 0;
@@ -488,58 +473,40 @@ std::shared_ptr<Snapshot> read_slot(int slot, std::string& why) {
                     uint32_t idx = 0;
                     ok = take(&idx, 4) && idx < g.size / kChunk;
                     if (!ok) break;
-                    uint32_t addr = g.base + idx * kChunk;
-                    ok = take(chunk.data(), kChunk);
-                    if (!ok) break;
-                    size_t cn = ZSTD_compressCCtx(cx, tmp.data(), tmp.size(), chunk.data(), kChunk, kZstdLevel);
-                    const bool stored = ZSTD_isError(cn) || cn >= kChunk;
-                    Ref ref{addr, s->blob.size(), stored ? 0u : (uint32_t)cn};
-                    if (stored) s->blob.insert(s->blob.end(), chunk.begin(), chunk.end());
-                    else s->blob.insert(s->blob.end(), tmp.begin(), tmp.begin() + cn);
-                    refs.push_back(ref);
+                    refs.push_back({g.base + idx * kChunk, br.at()});
+                    ok = take(nullptr, kChunk);
                 }
             }
             ok = ok && left == 0 && regions_whitelisted(regs);
             if (ok) s->regs = regs;
+        } else if (n > s->h.raw_size - br.at()) {
+            ok = false;
+        } else if (tag == kSecSurfaces) {
+            ok = !s->surfaces_end;
+            s->surfaces = br.at();
+            s->surfaces_end = br.at() + n;
+            ok = ok && br.read(nullptr, n);
         } else {
-            if (n > s->h.raw_size) { ok = false; break; }
-            size_t at = s->payload.size();
-            s->payload.resize(at + 12);
-            memcpy(&s->payload[at], &tag, 4);
-            memcpy(&s->payload[at + 4], &n, 8);
-            uint64_t rem = n;
-            while (ok && rem) {
-                size_t m = (size_t)std::min<uint64_t>(kChunk, rem);
-                s->payload.resize(s->payload.size() + m);
-                ok = br.read(s->payload.data() + s->payload.size() - m, m);
-                rem -= m;
-            }
+            auto [it, added] = s->sections.try_emplace(tag, n);
+            ok = added && br.read(it->second.data(), n);
         }
     }
-    if (cx) ZSTD_freeCCtx(cx);
     if (ok) ok = mem && br.finish(why);
     if (!ok && why.empty()) why = "file is corrupt";
-    if (ok && !s->parse_sections()) { ok = false; why = "file is corrupt"; }
     if (ok && (!s->sections.count(kSecFiles) || !s->sections.count(kSecPacks))) { ok = false; why = "incomplete state"; }
     if (ok && !check_file_section(s->section(kSecFiles), why)) ok = false;
     if (ok && s->pack_key() != packs::state_key()) { ok = false; why = "saved with other mod packs or pack settings"; }
-    fclose(f);
     if (!ok) return nullptr;
+    s->file->checked(s->h, br.block_starts());
     s->chunks.reserve(refs.size());
     for (auto& r : refs) {
-        if (!s->chunks.emplace(r.addr, ChunkRef{s->blob.data() + r.off, r.comp}).second) { why = "file is corrupt"; return nullptr; }
+        if (!s->chunks.emplace(r.addr, ChunkRef{r.at}).second) { why = "file is corrupt"; return nullptr; }
     }
     why.clear();
     return s;
 }
 
 // ---------------------------------------------------------------- save / load at the frame boundary
-void put_section(Writer& w, uint32_t tag, const Writer& sec) {
-    w.u32(tag);
-    w.u64(sec.b.size());
-    w.bytes(sec.b.data(), sec.b.size());
-}
-
 void save_allocs(Writer& w) {
     auto log = mem::runtime_alloc_log();
     w.u32(mem::runtime_top());
@@ -612,19 +579,13 @@ void load_dispatch() {
 }
 
 
-void finish_save(int slot, bool quiet, FullStateHeader h, std::shared_ptr<Writer> payload,
-                 std::function<void(bool, const std::string&)> done) {
+void finish_save(int slot, bool quiet, FILE* f, bool ok, std::function<void(bool, const std::string&)> done) {
     struct Done { ~Done() { g_writes--; } } guard;
     auto t1 = std::chrono::steady_clock::now();
-    bool ok = false;
     {
         std::lock_guard<std::mutex> io(g_io);
-        FILE* f = open_tmp_slot(slot);
-        if (f) {
-            FullStateStreamWriter w(f, h);
-            ok = w.bytes(payload->b.data(), payload->b.size()) && w.finish();
-            ok = fclose(f) == 0 && ok;
-        }
+        ok = ok && fflush(f) == 0 && fsync(fileno(f)) == 0;
+        ok = fclose(f) == 0 && ok;
         ok = commit_tmp_slot(slot, ok);
     }
     double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t1).count();
@@ -636,12 +597,6 @@ void finish_save(int slot, bool quiet, FullStateHeader h, std::shared_ptr<Writer
     std::lock_guard<std::mutex> lk(g_mu);
     g_result = {ok ? Result::Saved : Result::NotWritten, slot, g_result.serial + 1};
 }
-
-#ifdef __ANDROID__
-constexpr bool kStreamSave = true;
-#else
-constexpr bool kStreamSave = false;
-#endif
 
 std::atomic<int> g_headroom_mb{-1};
 int min_headroom_mb() {
@@ -669,7 +624,9 @@ bool do_save(int slot, bool quiet) {
         report_done(slot, false, why);
         return true;
     };
-    if (fs_save_write_holds(std::chrono::steady_clock::now())) return false;
+    if (fs_save_write_holds(std::chrono::steady_clock::now()) || g_writes.load()) return false;
+    std::unique_lock<std::mutex> io(g_io, std::try_to_lock);
+    if (!io) return false;
     std::string busy, why;
     const int headroom = g_headroom_mb.load();
     if (headroom >= 0 && headroom < min_headroom_mb()) {
@@ -713,52 +670,53 @@ bool do_save(int slot, bool quiet) {
     }
     gfx::request_tv_dump(slot_path(slot, "png"), 0);
     gx2_ss_drain();
-    auto payload = std::make_shared<Writer>();
+    std::vector<std::pair<uint32_t, Writer>> sections;
+    auto put_section = [&](uint32_t tag, Writer& sec) { sections.emplace_back(tag, std::move(sec)); };
     Writer w;
     static uint64_t order = last_order();
     w.pod(SaveMark{save_key(config::save_dir), ++order});
-    put_section(*payload, kSecSaveMark, w);
-    put_section(*payload, kSecThreads, threads_w);
+    put_section(kSecSaveMark, w);
+    put_section(kSecThreads, threads_w);
     w = Writer();
     mem_ss_save(w);
-    put_section(*payload, kSecHeaps, w);
+    put_section(kSecHeaps, w);
     w = Writer();
     fs_ss_save(w);
-    put_section(*payload, kSecFiles, w);
+    put_section(kSecFiles, w);
     w = Writer();
     ax_ss_save(w);
-    put_section(*payload, kSecAudio, w);
+    put_section(kSecAudio, w);
     w = Writer();
     gx2_ss_save(w);
-    put_section(*payload, kSecGx2, w);
+    put_section(kSecGx2, w);
     w = Writer();
     gx2_ss_save_surfaces(w);
-    put_section(*payload, kSecSurfaces, w);
+    put_section(kSecSurfaces, w);
     w = Writer();
     boss_ss_save(w);
-    put_section(*payload, kSecBoss, w);
+    put_section(kSecBoss, w);
     w = Writer();
     save_allocs(w);
-    put_section(*payload, kSecAllocs, w);
+    put_section(kSecAllocs, w);
     w = Writer();
     save_dispatch(w);
-    put_section(*payload, kSecDispatch, w);
+    put_section(kSecDispatch, w);
     w = Writer();
     w.u64((uint64_t)os_time::bias());
-    put_section(*payload, kSecOsTime, w);
+    put_section(kSecOsTime, w);
     w = Writer();
     axfx_ss_save(w);
-    put_section(*payload, kSecAxfx, w);
+    put_section(kSecAxfx, w);
     w = Writer();
     h264_ss_save(w);
-    put_section(*payload, kSecMovie, w);
+    put_section(kSecMovie, w);
     w = Writer();
     mic_ss_save(w);
-    put_section(*payload, kSecMic, w);
+    put_section(kSecMic, w);
     w = Writer();
     const std::string packKey = packs::state_key();
     w.bytes(packKey.data(), packKey.size());
-    put_section(*payload, kSecPacks, w);
+    put_section(kSecPacks, w);
     double tSections = ms_since(t);
     t = std::chrono::steady_clock::now();
     std::vector<Region> regs = regions();
@@ -772,91 +730,54 @@ bool do_save(int slot, bool quiet) {
     h.cpu_size = sizeof(Cpu);
     h.controller = 1;
     h.reserved = 0;
-    if (kStreamSave) {
-        g_writes++;
-        struct Done { ~Done() { g_writes--; } } guard;
-        struct Plan { const Region* reg; std::vector<uint32_t> pages; };
-        std::vector<Plan> plan;
-        uint64_t memSize = 4;
-        for (auto& g : regs) {
-            plan.push_back({&g, {}});
-            for (uint32_t off = 0; off < g.size; off += kChunk) {
-                uint8_t* p = mem::ptr(g.base + off);
-                if (!ever_touched(p, kChunk)) continue;
-                if (!chunk_zero(p)) plan.back().pages.push_back(off / kChunk);
-            }
-            memSize += 12 + uint64_t(plan.back().pages.size()) * (4 + kChunk);
-        }
-        double tMemory = ms_since(t);
-        bool ok = false;
-        {
-            std::lock_guard<std::mutex> io(g_io);
-            bool started = g_save_req.load() != 0;
-            FILE* f = open_tmp_slot(slot);
-            if (f) {
-                FullStateStreamWriter sw(f, h);
-                ok = sw.bytes(payload->b.data(), payload->b.size());
-                uint32_t tag = kSecMemory;
-                uint64_t msz = memSize;
-                uint32_t nr = (uint32_t)regs.size();
-                ok = ok && sw.bytes(&tag, 4) && sw.bytes(&msz, 8) && sw.bytes(&nr, 4);
-                for (auto& pl : plan) {
-                    const Region& g = *pl.reg;
-                    uint32_t present = (uint32_t)pl.pages.size();
-                    ok = ok && sw.bytes(&g.base, 4) && sw.bytes(&g.size, 4) && sw.bytes(&present, 4);
-                    for (uint32_t pg : pl.pages)
-                        ok = ok && sw.bytes(&pg, 4) && sw.bytes(mem::ptr(g.base + pg * kChunk), kChunk);
-                }
-                ok = ok && sw.finish();
-                ok = fclose(f) == 0 && ok;
-            }
-            ok = commit_tmp_slot(slot, ok && started);
-        }
-        threads::thaw(); thaw.active = false;
-        LOG("[savestate] %s: game stopped %.1f ms (threads parked %.1f, renderer drained %.1f, sections %.1f, memory planned %.1f); %s",
-            slot_label(slot).c_str(), ms_since(t0), tQuiesce, tDrain, tSections, tMemory, ok ? "streamed" : "WRITE FAILED");
-        if (!ok) {
-            if (!quiet) message(Result::NotWritten, slot, "%s: write failed", slot_label(slot, true).c_str());
-            return fail("write failed");
-        }
-        if (!quiet) message(Result::Saved, slot, "Saved to %s", slot_label(slot).c_str());
-        report_done(slot, true, "");
-        return true;
+    std::vector<Piece> pieces;
+    std::deque<std::array<uint32_t, 3>> heads;
+    auto head = [&](uint32_t x, uint32_t y, uint32_t z, size_t size) -> std::array<uint32_t, 3>& {
+        heads.push_back({x, y, z});
+        pieces.push_back({heads.back().data(), size});
+        return heads.back();
+    };
+    for (auto& [tag, sec] : sections) {
+        head(tag, (uint32_t)sec.b.size(), 0, 12);
+        pieces.push_back({sec.b.data(), sec.b.size()});
     }
-    payload->u32(kSecMemory);
-    size_t len_at = payload->b.size();
-    payload->u64(0);
-    payload->u32((uint32_t)regs.size());
+    auto& memory = head(kSecMemory, 4, 0, 12);
+    head((uint32_t)regs.size(), 0, 0, 4);
     for (auto& g : regs) {
-        payload->u32(g.base);
-        payload->u32(g.size);
-        size_t count_at = payload->b.size();
-        payload->u32(0);
-        uint32_t count = 0;
+        auto& region = head(g.base, g.size, 0, 12);
         for (uint32_t off = 0; off < g.size; off += kChunk) {
             uint8_t* p = mem::ptr(g.base + off);
             if (!ever_touched(p, kChunk)) continue;
             if (chunk_zero(p)) continue;
-            payload->u32(off / kChunk);
-            payload->bytes(p, kChunk);
-            count++;
+            head(off / kChunk, 0, 0, 4);
+            pieces.push_back({p, kChunk});
+            region[2]++;
         }
-        memcpy(&payload->b[count_at], &count, 4);
+        memory[1] += 12 + region[2] * (4 + kChunk);
     }
-    uint64_t mlen = payload->b.size() - len_at - 8;
-    memcpy(&payload->b[len_at], &mlen, 8);
     double tMemory = ms_since(t);
-    threads::thaw(); thaw.active = false;
-    LOG("[savestate] %s: game stopped %.1f ms (threads parked %.1f, renderer drained %.1f, sections %.1f, memory captured %.1f)",
-        slot_label(slot).c_str(), ms_since(t0), tQuiesce, tDrain, tSections, tMemory);
-    if (!g_save_req.load()) return fail("cancelled");
-    auto done = take_done(slot);
+    t = std::chrono::steady_clock::now();
     g_writes++;
-    try {
-        std::thread(finish_save, slot, quiet, h, payload, done).detach();
-    } catch (...) {
+    FILE* f = open_tmp_slot(slot);
+    const bool ok = f && write_full_state(f, h, pieces);
+    double tWrite = ms_since(t);
+    threads::thaw(); thaw.active = false;
+    LOG("[savestate] %s: game stopped %.1f ms (threads parked %.1f, renderer drained %.1f, sections %.1f, memory planned %.1f, packed %.1f)",
+        slot_label(slot).c_str(), ms_since(t0), tQuiesce, tDrain, tSections, tMemory, tWrite);
+    const bool cancelled = !g_save_req.load();
+    if (!f || cancelled) {
+        if (f) fclose(f);
+        commit_tmp_slot(slot, false);
         g_writes--;
-        if (done) try { done(false, "cannot start writing"); } catch (...) {}
+        if (!cancelled && !quiet) message(Result::NotWritten, slot, "%s: write failed", slot_label(slot, true).c_str());
+        return fail(cancelled ? "cancelled" : "write failed");
+    }
+    io.unlock();
+    auto done = take_done(slot);
+    try {
+        std::thread(finish_save, slot, quiet, f, ok, done).detach();
+    } catch (const std::system_error&) {
+        finish_save(slot, quiet, f, ok, done);
     }
     return true;
 }
@@ -910,12 +831,17 @@ bool do_load(const std::shared_ptr<Snapshot>& s, bool& ok_out) {
     gx2_ss_drain();
     g_check = s.get();
     g_check_serial++;
-    bool ok = check_allocs(s->section(kSecAllocs), why) && check_dispatch(s->section(kSecDispatch), why) &&
+    g_check_failed = !s->file->unchanged();
+    bool ok = !g_check_failed && check_allocs(s->section(kSecAllocs), why) && check_dispatch(s->section(kSecDispatch), why) &&
               mem_ss_check(s->section(kSecHeaps), why) && ax_ss_check(s->section(kSecAudio), why) &&
               gx2_ss_check(s->section(kSecGx2), why);
     bool layout_ok = ok;
     ok = ok && threads_ss_check(s->section(kSecThreads), why);
     g_check = nullptr;
+    if (g_check_failed) {
+        ok = layout_ok = false;
+        why = "the file has changed or can no longer be read";
+    }
     bool slow = ok && threads_ss_rebuild_needed();
     if (slow && g_attempts < 3) {  // a few frames for the threads to get where they were saved
         threads::thaw(); thaw.active = false;
@@ -956,8 +882,8 @@ bool do_load(const std::shared_ptr<Snapshot>& s, bool& ok_out) {
     ax_ss_load(r);
     r = s->section(kSecGx2);
     gx2_ss_load(r);
-    r = s->section(kSecSurfaces);
-    gx2_ss_load_surfaces(r);
+    FileReader pictures{[&](uint64_t at, void* out, size_t n) { return s->file->read(at, out, n); }, s->surfaces, s->surfaces_end};
+    gx2_ss_load_surfaces(pictures);
     r = s->section(kSecBoss);
     boss_ss_load(r);
     axfx_ss_load(s->section(kSecAxfx));
@@ -1031,7 +957,10 @@ uint32_t snap_ld32(uint32_t ea) {
     static uint32_t cachedBase = 0;
     static std::vector<uint8_t> buf(kChunk);
     if (cachedSerial != g_check_serial || cachedBase != base) {
-        if (!chunk_data(it->second, buf.data())) memset(buf.data(), 0, kChunk);
+        if (!g_check->file->read(it->second.at, buf.data(), kChunk)) {
+            memset(buf.data(), 0, kChunk);
+            g_check_failed = true;
+        }
         cachedSerial = g_check_serial;
         cachedBase = base;
     }
@@ -1135,7 +1064,7 @@ void request_load(int slot, std::function<void(bool, const std::string&)> done) 
             return;
         }
         LOG("[savestate] slot %d: read %.1f MB (%zu memory chunks, version %u) in %.0f ms", slot,
-            (s->payload.size() + s->chunk_bytes()) / 1048576.0, s->chunks.size(), s->h.version,
+            s->file->bytes() / 1048576.0, s->chunks.size(), s->h.version,
             std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
         std::lock_guard<std::mutex> lk(g_mu);
         s->load_result = result;

@@ -2118,7 +2118,7 @@ static bool in_guest_memory(uint32_t addr, uint64_t size) {
     return false;
 }
 
-static bool read_picture_header(ss::Reader& r, SurfaceDesc& d, bool& sampled, uint32_t& size, bool& usable) {
+static bool read_picture_header(ss::FileReader& r, SurfaceDesc& d, bool& sampled, uint32_t& size, bool& usable) {
     d.addr = r.u32();
     d.width = r.u32();
     d.height = r.u32();
@@ -2133,15 +2133,15 @@ static bool read_picture_header(ss::Reader& r, SurfaceDesc& d, bool& sampled, ui
     usable = d.width != 0 && d.width <= 8192 && d.height != 0 && d.height <= 8192 && d.pitch >= d.width && d.pitch <= 8192 &&
              d.dim != (uint32_t)Latte::E_DIM::DIM_CUBEMAP && d.tileMode < 16 && plain_texels(f) &&
              size == (uint64_t)d.width * d.height * f.bytesPerBlock && in_guest_memory(d.addr, (uint64_t)d.pitch * d.height * f.bytesPerBlock);
-    return r.ok && size <= (size_t)(r.e - r.p);
+    return r.ok && size <= r.left();
 }
 
-void ss_load_surfaces(ss::Reader& r) {
+void ss_load_surfaces(ss::FileReader& r) {
     uint32_t n = r.u32();
     if (!r.ok) return;
     std::set<PictureKey> leftOut;
     {
-        ss::Reader q = r;
+        ss::FileReader q = r;
         SurfaceDesc d;
         bool sampled = false, usable = false;
         uint32_t size = 0, i = 0;
@@ -2172,7 +2172,7 @@ void ss_load_surfaces(ss::Reader& r) {
             continue;
         }
         texels.resize(size);
-        r.bytes(texels.data(), size);
+        if (!r.bytes(texels.data(), size)) break;
         Surface* s = find_or_create_surface(d, true);
         if (!s || s->slices != 1 || s->img.layers != 1 || !texels_readable(s)) continue;
         write_guest_texels(s, texels);

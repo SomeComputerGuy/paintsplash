@@ -1171,7 +1171,7 @@ HLE(gx2, GX2SampleBottomGPUCycle) { if (arg(c, 0)) st64(arg(c, 0), timebase::gue
 namespace gfx {
 void ss_reset_surfaces();
 void ss_save_surfaces(ss::Writer& w);
-void ss_load_surfaces(ss::Reader& r);
+void ss_load_surfaces(ss::FileReader& r);
 }
 
 // the game is frozen between frames: finish all queued GPU work and let pending flips execute, so no
@@ -1221,7 +1221,7 @@ void gx2_ss_save_surfaces(ss::Writer& w) {
     gfx::ss_save_surfaces(w);
 }
 
-void gx2_ss_load_surfaces(ss::Reader& r) {
+void gx2_ss_load_surfaces(ss::FileReader& r) {
     std::lock_guard<std::recursive_mutex> lk(g_exec_mutex);
     gfx::ss_load_surfaces(r);
 }

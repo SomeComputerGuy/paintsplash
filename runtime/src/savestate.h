@@ -57,6 +57,24 @@ struct Reader {
     bool at_end() const { return p == e; }
 };
 
+struct FileReader {
+    std::function<bool(uint64_t at, void* out, size_t n)> read;
+    uint64_t at = 0, end = 0;
+    bool ok = true;
+    size_t left() const { return (size_t)(end - at); }
+    bool bytes(void* out, size_t n) {
+        ok = ok && n <= left() && (!out || read(at, out, n));
+        if (ok) at += n;
+        else if (out) memset(out, 0, n);
+        return ok;
+    }
+    uint32_t u32() {
+        uint32_t v = 0;
+        bytes(&v, sizeof v);
+        return v;
+    }
+};
+
 // ---- UI / test API (any thread) ----
 constexpr int kSlots = 5;
 constexpr int kAutoSlots = 2;  // slots kSlots+1.. : written by the auto save only, taking turns
