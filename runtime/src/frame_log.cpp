@@ -61,13 +61,13 @@ void report(double frames) {
     const bool first = last == std::chrono::steady_clock::time_point{} || wall > frames * 1000;
     last = now;
     const auto ms = [frames](std::atomic<int64_t>& sum) { return sum.exchange(0) / 1e6 / frames; };
-    const double done = ms(g_draw_done), vsync = ms(g_vsync), scan = ms(g_scan), finished = ms(g_finished), gpu = ms(g_gpu);
+    const double done = ms(g_draw_done), vsync = ms(g_vsync), scan = ms(g_scan), finished = ms(g_finished), gpu = ms(g_gpu), display = ms(g_display), submitting = ms(g_submitting);
     const double spins = g_spins.exchange(0) / frames, sleeps = g_sleeps.exchange(0) / frames;
     const std::vector<Thread> threads = since_last();
     if (first) return;
-    LOG("[frame] %.0f pictures, ms each: %.2f in all, GX2DrawDone %.2f, vsync wait %.2f, scan copy wait %.2f, handed over to finished %.2f, graphics chip %.2f; "
+    LOG("[frame] %.0f pictures, ms each: %.2f in all, GX2DrawDone %.2f, vsync wait %.2f, scan copy wait %.2f, handed over to finished %.2f, graphics chip %.2f, wait for the display thread %.2f, for the submission %.2f; "
         "event waits %.1f short, %.1f slept",
-        frames, wall / frames, done, vsync, scan, finished, gpu, spins, sleeps);
+        frames, wall / frames, done, vsync, scan, finished, gpu, display, submitting, spins, sleeps);
     std::string s;
     for (const Thread& t : threads) {
         if (t.t.ran / 1e6 / frames < 0.2) break;

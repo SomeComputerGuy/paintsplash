@@ -2810,7 +2810,11 @@ bool present_frame_fg() {
     });
     uint32_t w, h;
     {
-        std::lock_guard<std::mutex> wl(g_window_mutex);
+        std::unique_lock<std::mutex> wl(g_window_mutex, std::defer_lock);
+        {
+            const frame_log::Timed timed(frame_log::g_display);
+            wl.lock();
+        }
         if (!g_sc.window) return false;
         w = (uint32_t)ANativeWindow_getWidth(g_sc.window);
         h = (uint32_t)ANativeWindow_getHeight(g_sc.window);
@@ -2897,7 +2901,10 @@ bool present_frame_fg() {
     job.paced = gen_paced();
     job.timed = prof_timed();
     refresh_clock::want(job.paced);
-    if (job.paced || !rp::enabled()) fg_wait_images();
+    if (job.paced || !rp::enabled()) {
+        const frame_log::Timed timed(frame_log::g_display);
+        fg_wait_images();
+    }
     if (rp::enabled()) {
         const bool padOnly = tvRect.w < 0 && secondDrawn && !backdrop;
         Screen& shown = padOnly ? R.drc : R.tv;
@@ -2933,10 +2940,16 @@ bool present_frame_fg() {
         }
     }
     uint64_t submitId = submit();
-    wait_record_submitted(submitId);  // the present thread also submits to R.queue
+    {
+        const frame_log::Timed timed(frame_log::g_submitting);
+        wait_record_submitted(submitId);  // the present thread also submits to R.queue
+    }
     job.arrival = Clock::now();
     job.frame = g_frames_submitted.load();
-    fg_wait_present(false);  // at most one frame waiting: the images are reused two frames later
+    {
+        const frame_log::Timed timed(frame_log::g_display);
+        fg_wait_present(false);  // at most one frame waiting: the images are reused two frames later
+    }
     {
         std::lock_guard<std::mutex> lk(g_fgq_mutex);
         g_fgq.push_back(std::move(job));
