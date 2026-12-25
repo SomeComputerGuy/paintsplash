@@ -7,7 +7,7 @@
 namespace gfx {
 
 struct FgPacer {
-    static constexpr int kMaxSlots = 8, kWatched = 60, kSpared = 2, kRoomy = 12, kLonger = 4, kLongest = 1200, kMisses = 1, kApart = 4, kFar = 4;
+    static constexpr int kMaxSlots = 8, kWatched = 60, kSpared = 2, kRoomy = 12, kLonger = 2, kLongest = 150, kMisses = 1, kApart = 4, kFar = 4;
     static constexpr int64_t kDrop = -1;
 
     static int64_t grid_up(int64_t t, int64_t at, int64_t period) {
@@ -48,7 +48,7 @@ struct FgPacer {
 
     bool crowded(int64_t earliest, int64_t at, int64_t period) const {
         const int64_t late = shown - wanted(due + step, earliest, at, period);
-        return shown && late < kFar * period && (late > (step < period * 49 / 50 ? -period : period) / 2 || behind >= patience);
+        return shown && late < kFar * period && (late > (usual < period * 49 / 50 ? -period : period) / 2 || behind >= patience);
     }
     void skip(int64_t ahead) { step += ahead, behind = 0; }
 
@@ -65,6 +65,7 @@ struct FgPacer {
         near = shown - due < period / 2;
         behind = shown - first > period / 2 ? behind + 1 : 0;
         step = ahead;
+        usual += ((usual ? step : 64 * step) - usual) / 64;
         const int64_t next = std::max(grid_up(due + step + hold(period), at, period), shown + period);
         const int past = before ? refreshes(shown - before, period) : 0, coming = refreshes(next - shown, period);
         for (int k = 0; k < slots; k++) {
@@ -78,7 +79,7 @@ struct FgPacer {
         last = std::max(last, shown);
     }
 
-    int64_t due = 0, step = 0, shown = 0, last = 0, moved = 0, refresh = 0, slack = 0, least[kSpared + 1] = {INT64_MAX, INT64_MAX, INT64_MAX};
+    int64_t due = 0, step = 0, usual = 0, shown = 0, last = 0, moved = 0, refresh = 0, slack = 0, least[kSpared + 1] = {INT64_MAX, INT64_MAX, INT64_MAX};
     int64_t nearest = INT64_MIN, owed = 0;
     int watched = 0, roomy = 0, behind = 0, missed = 0, patience = kRoomy;
     bool near = false, tried = false;
@@ -96,8 +97,9 @@ private:
     void shift(int64_t by) { due += by, moved += by, owed = std::max<int64_t>(owed + by, 0); }
 };
 
-struct FgLatency {
-    static constexpr int kKeep = 9;
+template <int kLast>
+struct FgTypical {
+    static constexpr int kKeep = kLast;
     void add(int64_t ns) { v[n++ % kKeep] = std::max<int64_t>(ns, 0); }
     int64_t typical() const {
         const int m = std::min(n, kKeep);
@@ -110,5 +112,6 @@ struct FgLatency {
     int64_t v[kKeep] = {};
     int n = 0;
 };
+using FgLatency = FgTypical<9>;
 
 }  // namespace gfx

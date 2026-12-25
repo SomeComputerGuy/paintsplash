@@ -32,7 +32,7 @@ int64_t g_last_frame = 0, g_measured = 0;
 PostVsync g_post_vsync = nullptr;
 PreferredTimeline g_preferred = nullptr;
 TimelineTime g_expected = nullptr, g_deadline = nullptr;
-FgLatency g_took;
+FgTypical<61> g_took;
 
 void post(AChoreographer* c, uint32_t delayMs);
 
@@ -48,7 +48,7 @@ void on_vsync(const AChoreographerFrameCallbackData* data, void*) {
     const int64_t shown = g_expected(data, i), deadline = g_deadline(data, i);
     std::lock_guard<std::mutex> lk(g_mutex);
     if (shown > 0) g_clock.at = shown;
-    if (shown > deadline && deadline > 0) g_clock.lead = std::min<int64_t>(shown - deadline, 40'000'000);
+    if (shown > deadline && deadline > 0) g_clock.lead = std::min(shown - deadline, 3 * std::max<int64_t>(g_clock.period, 16'000'000));
 }
 
 void on_frame(int64_t frameTime, void* c) {
@@ -67,7 +67,11 @@ void on_frame(int64_t frameTime, void* c) {
 void on_rate(int64_t period, void*) {
     if (period <= 0) return;
     std::lock_guard<std::mutex> lk(g_mutex);
-    if (g_clock.period != period) LOG("[fg] display refresh: %.2f ms", period / 1e6);
+    if (g_clock.period != period) {
+        LOG("[fg] display refresh: %.2f ms", period / 1e6);
+        g_took = {};
+        g_clock.lead = 0;
+    }
     g_clock.period = period;
 }
 
@@ -134,10 +138,10 @@ void shown_at(int64_t ns) {
 }
 
 void took(int64_t ns) {
-    if (g_post_vsync || ns <= 0 || ns > 40'000'000) return;
+    if (g_post_vsync || ns <= 0) return;
     std::lock_guard<std::mutex> lk(g_mutex);
     g_took.add(ns);
-    if (g_took.n >= FgLatency::kKeep && g_clock.period) g_clock.lead = std::clamp(g_took.typical(), g_clock.period / 2, 3 * g_clock.period);
+    if (g_took.n >= g_took.kKeep && g_clock.period) g_clock.lead = std::clamp(g_took.typical(), g_clock.period / 2, 3 * g_clock.period);
 }
 
 }  // namespace gfx::refresh_clock

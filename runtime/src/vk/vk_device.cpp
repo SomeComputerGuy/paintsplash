@@ -2418,7 +2418,7 @@ struct FgShown {
     uint32_t id = 0;
     int64_t at = 0;
     uint64_t count = 0, one = 0, two = 0, more = 0;
-    FgSpread real, made, delay;
+    FgSpread real, made, delay, drawn, tookReal, tookMade;
 } g_fg_shown;
 struct FgSent {
     bool real = true, near = false;
@@ -2447,8 +2447,15 @@ void fg_read_shown() {
         const int64_t at = (int64_t)t[i].actualPresentTime + slept;
         const FgSent& sent = g_fg_sent[t[i].presentID % 64];
         const int64_t finished = sent.finished ? sent.finished->load() : 0;
-        if (finished > sent.arrival && t[i].presentMargin) refresh_clock::took((int64_t)(t[i].earliestPresentTime - t[i].presentMargin) + slept - std::max(finished, sent.called) - sent.blit);
-        if (sent.near && sent.real) g_fg_shown.delay.add(at - sent.arrival);
+        if (finished > sent.arrival && t[i].presentMargin) {
+            const int64_t took = (int64_t)(t[i].earliestPresentTime - t[i].presentMargin) + slept - std::max(finished, sent.called) - sent.blit;
+            refresh_clock::took(took);
+            (sent.real ? g_fg_shown.tookReal : g_fg_shown.tookMade).add(took);
+        }
+        if (sent.near && sent.real) {
+            g_fg_shown.delay.add(at - sent.arrival);
+            if (finished > sent.arrival) g_fg_shown.drawn.add(finished - sent.arrival);
+        }
         if (clock && sent.near && t[i].presentID == g_fg_shown.id + 1 && at > g_fg_shown.at && at - g_fg_shown.at < 1'000'000'000) {
             (sent.real ? g_fg_shown.real : g_fg_shown.made).add(at - g_fg_shown.at);
             const int64_t d = (at - g_fg_shown.at + v.period / 2) / v.period;
@@ -2615,12 +2622,12 @@ void fg_count_present(bool generatedFrame) {
             (unsigned long long)g_fg_dropped.exchange(0), mean, std::sqrt(std::max(0.0, sumSq / std::max(count - 1, 1) - mean * mean)));
         refresh_clock::Clock v;
         if (g_fg_shown.count && refresh_clock::read(v))
-            LOG("[fg] on the display: %llu measured, %llu one refresh after the one before, %llu two, %llu three or more; generated %.1f ms +- %.1f after the one before, real %.1f ms +- %.1f, real on the display %.1f ms +- %.1f after its hand-over, finished pictures taken %.1f ms ahead",
+            LOG("[fg] on the display: %llu measured, %llu one refresh after the one before, %llu two, %llu three or more; generated %.1f ms +- %.1f after the one before, real %.1f ms +- %.1f, real on the display %.1f ms +- %.1f after its hand-over, finished after %.1f ms +- %.1f, taken %.1f ms ahead (real %.1f +- %.1f, generated %.1f +- %.1f)",
                 (unsigned long long)g_fg_shown.count, (unsigned long long)g_fg_shown.one, (unsigned long long)g_fg_shown.two,
                 (unsigned long long)g_fg_shown.more, g_fg_shown.made.mean(), g_fg_shown.made.around(), g_fg_shown.real.mean(), g_fg_shown.real.around(),
-                g_fg_shown.delay.mean(), g_fg_shown.delay.around(), v.lead / 1e6);
+                g_fg_shown.delay.mean(), g_fg_shown.delay.around(), g_fg_shown.drawn.mean(), g_fg_shown.drawn.around(), v.lead / 1e6, g_fg_shown.tookReal.mean(), g_fg_shown.tookReal.around(), g_fg_shown.tookMade.mean(), g_fg_shown.tookMade.around());
         g_fg_shown.count = g_fg_shown.one = g_fg_shown.two = g_fg_shown.more = 0;
-        g_fg_shown.real = g_fg_shown.made = g_fg_shown.delay = {};
+        g_fg_shown.real = g_fg_shown.made = g_fg_shown.delay = g_fg_shown.drawn = g_fg_shown.tookReal = g_fg_shown.tookMade = {};
         statStart = t;
         count = generated = 0;
         sum = sumSq = 0;
@@ -2676,7 +2683,9 @@ bool fg_seen_within(uint64_t id, uint64_t life, int64_t ns) {
 
 void fg_seen(Clock::time_point until) {
     static int rest = 0;
-    static bool asked = false, missed = false;
+    static bool asked = false, first = false, again = false, missed = false;
+    static int64_t tried = 0;
+    static int vain = 0, held = 0;
     constexpr int64_t kSlack = 2'000'000, kLongest = 40'000'000;
     if (!g_present_wait) return;
     uint64_t id, last, life;
@@ -2688,11 +2697,14 @@ void fg_seen(Clock::time_point until) {
     const uint64_t before = id;
     if (fg_seen_within(last, life, 0)) id = last;
     while (id < last && fg_seen_within(id + 1, life, 0)) id++;
+    refresh_clock::Clock v;
+    const bool ticking = refresh_clock::read(v);
     int64_t now = ns_of(Clock::now()), wished, behind;
     bool fifo;
     {
         std::lock_guard<std::mutex> wl(g_window_mutex);
         if (!g_sc.sc || g_sc.life != life) return;
+        if (const int64_t by = g_sc.wished[id % 16]; ticking && id > before && by && g_sc.behind != INT64_MAX) g_sc.behind = std::min(g_sc.behind, now - by - v.period / 2);
         if (id > before || id == last) g_sc.seenAt = now;
         else if (g_sc.fifo && !g_sc.covered && now - g_sc.seenAt > (int64_t)kCoveredAfter) {
             g_sc.covered = true;
@@ -2701,8 +2713,7 @@ void fg_seen(Clock::time_point until) {
         if (g_sc.covered || g_display_timing || id == last || rest-- > 0) return;
         wished = g_sc.wished[(id + 1) % 16], behind = g_sc.behind, fifo = g_sc.fifo;
     }
-    refresh_clock::Clock v;
-    const bool known = refresh_clock::read(v) && wished, sure = known && !missed;
+    const bool known = ticking && wished, sure = known && !missed;
     const int64_t expected = wished + v.period / 2 + (behind == INT64_MAX ? 0 : behind), end = std::min(ns_of(until) + kSlack, sure ? expected + kSlack : now + kLongest);
     if (sure && expected > end) return;
     if (sure) std::this_thread::sleep_until(Clock::time_point(std::chrono::nanoseconds(expected - kSlack)));
@@ -2718,12 +2729,20 @@ void fg_seen(Clock::time_point until) {
     const int64_t at = ns_of(Clock::now()), late = at - wished - v.period / 2;
     refresh_clock::shown_at(at);
     if (!fifo || !known) return;
-    const bool more = behind != INT64_MAX && late - behind > v.period * 3 / 4;
-    if (more && !asked) g_fg_behind = true;
-    asked = more && !asked;
-    if (asked) return;
+    const bool fresh = behind == INT64_MAX;
+    if (fresh) asked = false, vain = held = 0;
+    const bool less = asked && tried - late > v.period * 3 / 4, more = late - std::min(behind, late) > v.period * 3 / 4;
+    if (asked && !less) held = 1 << std::min(++vain, 8);
+    if (!more) vain = 0;
+    first = fresh || (first && less);
+    asked = first || (more && again && held-- <= 0);
+    again = more;
+    if (asked) {
+        g_fg_behind = true;
+        tried = late;
+    }
     std::lock_guard<std::mutex> wl(g_window_mutex);
-    if (g_sc.life == life) g_sc.behind = more ? late : std::min(behind, late);
+    if (g_sc.life == life) g_sc.behind = std::min(behind, late);
 }
 
 void fg_present_by(const Image* img, bool timed, int64_t desired, int64_t giveUp, const FgSent& sent) {
