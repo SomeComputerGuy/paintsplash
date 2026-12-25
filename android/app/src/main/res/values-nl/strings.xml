@@ -152,8 +152,8 @@
     <string name="opt_both_hint">Boven het tv-scherm, daaronder het scherm van de GamePad. Tijdens het spelen verandert het zodra Mario kan lopen.</string>
     <string name="opt_group_scene">Scène</string>
     <string name="opt_fast_scene">Deze scène vooruitspoelen</string>
-    <string name="opt_fast_scene_hint">Toont de rest van de scène zo snel mogelijk, zonder geluid. Elke knop of een tik stopt het.</string>
-    <string name="fast_scene_on">Vooruitspoelen. Elke knop of een tik stopt het.</string>
+    <string name="opt_fast_scene_hint">Speelt de rest van de scène zo snel mogelijk af, zonder geluid. Druk op een knop of tik op het scherm om te stoppen.</string>
+    <string name="fast_scene_on">Vooruitspoelen. Druk op een knop of tik om te stoppen.</string>
     <string name="opt_group_level">Level</string>
     <string name="opt_world_map">Terug naar de wereldkaart</string>
     <string name="opt_world_map_hint">Verlaat dit level; het spel vraagt het eerst. Op %1$s drukken doet hetzelfde.</string>
@@ -164,7 +164,7 @@
     <string name="opt_intro_skip">Intro overslaan</string>
     <string name="opt_intro_skip_hint">Een nieuw spel begint zonder de video aan het begin.</string>
     <string name="opt_instant_text">Tekst meteen tonen</string>
-    <string name="opt_instant_text_hint">Tekstballonnen tonen meteen de hele tekst.</string>
+    <string name="opt_instant_text_hint">Tekstballonnen laten alles in één keer zien.</string>
     <string name="opt_unused_cards">Ongebruikte kaarten houden</string>
     <string name="opt_unused_cards_hint">Gevechtskaarten die je koos maar niet gebruikte, komen met hun verf terug in je deck.</string>
     <string name="opt_card_upgrades">Kaarten verbeteren</string>

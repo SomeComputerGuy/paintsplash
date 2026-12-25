@@ -155,9 +155,9 @@
     <string name="opt_both">Las dos pantallas a la vez</string>
     <string name="opt_both_hint">Arriba, la pantalla del televisor; debajo, la del GamePad. Durante la partida, cambia cuando Mario puede andar.</string>
     <string name="opt_group_scene">Escena</string>
-    <string name="opt_fast_scene">Avanzar rápido esta escena</string>
-    <string name="opt_fast_scene_hint">Muestra el resto de la escena lo más rápido posible, sin sonido. Cualquier botón o un toque lo detiene.</string>
-    <string name="fast_scene_on">Avance rápido. Cualquier botón o un toque lo detiene.</string>
+    <string name="opt_fast_scene">Acelerar esta escena</string>
+    <string name="opt_fast_scene_hint">Reproduce el resto de la escena lo más rápido posible, sin sonido. Pulsa cualquier botón o toca la pantalla para parar.</string>
+    <string name="fast_scene_on">Avance rápido. Pulsa un botón o toca para parar.</string>
     <string name="opt_group_level">Nivel</string>
     <string name="opt_world_map">Ir al mapa del mundo</string>
     <string name="opt_world_map_hint">Sales de este nivel; el juego pregunta antes. También puedes pulsar %1$s.</string>

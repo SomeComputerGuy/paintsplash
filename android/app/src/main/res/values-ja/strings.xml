@@ -156,7 +156,7 @@
     <string name="opt_both_hint">上にテレビの画面、下にGamePadの画面を表示します。ゲーム中は、マリオが歩けるときに切り替わります。</string>
     <string name="opt_group_scene">シーン</string>
     <string name="opt_fast_scene">このシーンを早送り</string>
-    <string name="opt_fast_scene_hint">シーンの続きを、音なしでできるだけ速く見せます。どれかボタンを押すか画面にさわると止まります。</string>
+    <string name="opt_fast_scene_hint">シーンの続きを、音なしでできるだけ速く進めます。どれかのボタンを押すか、画面をタッチすると止まります。</string>
     <string name="fast_scene_on">早送り中　ボタンかタッチで止まります</string>
     <string name="opt_group_level">コース</string>
     <string name="opt_world_map">ワールドマップへもどる</string>
@@ -167,8 +167,8 @@
     <string name="opt_skip_fade_hint">タイトル画面がゆっくり明るくならず、すぐ表示されます。再起動後に有効になります。</string>
     <string name="opt_intro_skip">オープニングを省略</string>
     <string name="opt_intro_skip_hint">はじめから遊ぶとき、最初のムービーが流れません。</string>
-    <string name="opt_instant_text">会話をすぐに表示</string>
-    <string name="opt_instant_text_hint">ふきだしの文章が一度に全部出ます。</string>
+    <string name="opt_instant_text">メッセージを一気に表示</string>
+    <string name="opt_instant_text_hint">ふきだしの文章を一度にすべて表示します。</string>
     <string name="opt_unused_cards">使わなかったカードを戻す</string>
     <string name="opt_unused_cards_hint">バトルで選んだのに使わなかったカードが、塗ったペンキごと手元に戻ります。</string>
     <string name="opt_card_upgrades">カードの入れ替え</string>

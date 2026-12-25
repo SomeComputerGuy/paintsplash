@@ -159,8 +159,8 @@
     <string name="opt_both_hint">The TV screen above, the GamePad screen below it. While playing, it changes once Mario can walk.</string>
     <string name="opt_group_scene">Scene</string>
     <string name="opt_fast_scene">Fast-forward this scene</string>
-    <string name="opt_fast_scene_hint">Shows the rest of the scene as fast as possible, without sound. Any button or a tap stops it.</string>
-    <string name="fast_scene_on">Fast forward. Any button or a tap stops it.</string>
+    <string name="opt_fast_scene_hint">Plays the rest of the scene as fast as possible, without sound. Any button or tap stops it.</string>
+    <string name="fast_scene_on">Fast-forwarding. Any button or tap stops it.</string>
     <string name="opt_group_level">Level</string>
     <string name="opt_world_map">Go to the world map</string>
     <string name="opt_world_map_hint">Leaves this level; the game asks first. Pressing %1$s does the same.</string>
@@ -171,7 +171,7 @@
     <string name="opt_intro_skip">Intro Skip</string>
     <string name="opt_intro_skip_hint">A new game starts without the video at the beginning.</string>
     <string name="opt_instant_text">Instant text</string>
-    <string name="opt_instant_text_hint">Speech bubbles show their whole text at once.</string>
+    <string name="opt_instant_text_hint">Speech bubbles show all their text at once.</string>
     <string name="opt_unused_cards">Keep unused cards</string>
     <string name="opt_unused_cards_hint">Battle cards you chose but did not use come back to your deck, with their paint.</string>
     <string name="opt_card_upgrades">Card upgrades</string>
