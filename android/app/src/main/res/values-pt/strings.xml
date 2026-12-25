@@ -197,7 +197,7 @@
     <string name="opt_onscreen_size">Tamanho dos controlos no ecrã</string>
     <string name="opt_onscreen_size_hint">Tamanho dos botões táteis neste ecrã</string>
     <string name="opt_menu_place">Botão de menu</string>
-    <string name="menu_button_bottom">No ecrã inferior.</string>
+    <string name="menu_button_bottom">Lugar do botão no ecrã inferior que abre estas definições.</string>
     <string-array name="menu_places">
         <item>Em cima à esquerda</item>
         <item>Em cima ao centro</item>

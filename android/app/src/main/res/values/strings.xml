@@ -204,7 +204,7 @@
     <string name="opt_onscreen_size">On-screen controls size</string>
     <string name="opt_onscreen_size_hint">Size of the touch buttons on this screen</string>
     <string name="opt_menu_place">Menu button</string>
-    <string name="menu_button_bottom">On the bottom screen.</string>
+    <string name="menu_button_bottom">The place of the button on the bottom screen that opens these settings.</string>
     <string-array name="menu_places">
         <item>Top left</item>
         <item>Top center</item>

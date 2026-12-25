@@ -201,7 +201,7 @@
     <string name="opt_onscreen_size">Tamaño de los controles en pantalla</string>
     <string name="opt_onscreen_size_hint">Tamaño de los botones táctiles en esta pantalla</string>
     <string name="opt_menu_place">Botón de menú</string>
-    <string name="menu_button_bottom">En la pantalla inferior.</string>
+    <string name="menu_button_bottom">Lugar del botón en la pantalla inferior que abre estos ajustes.</string>
     <string-array name="menu_places">
         <item>Arriba a la izquierda</item>
         <item>Arriba en el centro</item>

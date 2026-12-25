@@ -1406,7 +1406,6 @@ final class OptionsMenu extends Dialog {
                 a.setBoth(on);
                 fill();
             });
-        boolean bottom = a.padWindowWanted();
         if (a.tvConnected())
             choice(R.string.opt_tv_role, R.string.opt_tv_role_hint, a.getResources().getStringArray(R.array.tv_roles), a.tvRole(), i -> {
                 a.setTvRole(i);
@@ -1434,8 +1433,6 @@ final class OptionsMenu extends Dialog {
                 choice(R.string.opt_map_fps, R.string.opt_map_fps_hint, new String[] {"60", "30"}, a.mapRate(), a::setMapRate);
             }
         }
-        if (bottom && a.drcShapeSetting() != DrcShape.EXTEND)
-            choice(R.string.opt_menu_place, R.string.menu_button_bottom, a.getResources().getStringArray(R.array.menu_places), a.menuPlace(), a::setMenuPlace);
         if (!a.tv) choice(R.string.opt_orientation, R.string.opt_orientation_hint, a.getResources().getStringArray(R.array.orientation_modes),
                 a.screenOrientation(), a::setScreenOrientation);
         int last = rows.getChildCount() - 1;
@@ -1807,6 +1804,8 @@ final class OptionsMenu extends Dialog {
         });
         if (!touchLive()) dimLast();
         pageRow(R.string.opt_page_touch, R.string.opt_page_touch_hint, "", this::touchPage);
+        if (a.padWindowWanted() && a.drcShapeSetting() != DrcShape.EXTEND)
+            choice(R.string.opt_menu_place, R.string.menu_button_bottom, a.getResources().getStringArray(R.array.menu_places), a.menuPlace(), a::setMenuPlace);
     }
 
     private boolean touchLive() { return OnscreenControls.mode(a.prefs, a.tv) != OnscreenControls.NEVER; }

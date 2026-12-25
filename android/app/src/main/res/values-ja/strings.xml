@@ -201,7 +201,7 @@
     <string name="opt_onscreen_size">タッチボタンの大きさ</string>
     <string name="opt_onscreen_size_hint">この画面に表示するタッチボタンの大きさです。</string>
     <string name="opt_menu_place">メニューボタン</string>
-    <string name="menu_button_bottom">下画面に置きます。</string>
+    <string name="menu_button_bottom">この設定を開くボタンの、下画面での位置です。</string>
     <string-array name="menu_places">
         <item>左上</item>
         <item>上中央</item>
