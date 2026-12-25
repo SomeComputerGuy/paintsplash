@@ -253,7 +253,7 @@ const char* kFree = RP_PLAIN RP_FREE;
 const char* kFreeShaded = RP_SHADED RP_FREE;
 
 #define RP_LOOK R"glsl(
-vec3 look(sampler2D img, vec2 q, vec4 size, float how, float even) {
+vec3 look(sampler2D img, vec2 q, vec4 size, float how) {
  if (how > 1.5) return textureLod(img, q, 0.0).rgb;
  vec2 at = q * size.xy - 0.5, tc = floor(at), f = at - tc, r = 1.0 - f;
  vec2 w0 = -0.5 * f * r * r, w3 = -0.5 * r * f * f, w12 = 1.0 - w0 - w3, m = f * (0.5 + f * (2.0 - 1.5 * f)) / w12;
@@ -261,10 +261,6 @@ vec3 look(sampler2D img, vec2 q, vec4 size, float how, float even) {
  vec4 red = textureGather(img, mid, 0), green = textureGather(img, mid, 1), blue = textureGather(img, mid, 2);
  vec3 low = vec3(min(min(red.x, red.y), min(red.z, red.w)), min(min(green.x, green.y), min(green.z, green.w)), min(min(blue.x, blue.y), min(blue.z, blue.w)));
  vec3 high = vec3(max(max(red.x, red.y), max(red.z, red.w)), max(max(green.x, green.y), max(green.z, green.w)), max(max(blue.x, blue.y), max(blue.z, blue.w)));
- if (all(lessThanEqual(high - low, vec3(even)))) {
-  vec4 by = vec4(vec2(r.x, f.x) * f.y, vec2(f.x, r.x) * r.y);
-  return vec3(dot(red, by), dot(green, by), dot(blue, by));
- }
  vec2 t0 = (tc - 0.5) * size.zw, t3 = (tc + 2.5) * size.zw, t12 = (tc + 0.5 + m) * size.zw, g = 4.0 * f * r;
  float sharp = how > 0.0 ? how : max(g.x, g.y), all = (1.0 + sharp) / (w12.x + w12.y - w12.x * w12.y);
  vec4 k = vec4(vec2(1.0 - m.x, m.x) * m.y, vec2(m.x, 1.0 - m.x) * (1.0 - m.y)) * (w12.x * w12.y * all) - vec4(vec2(r.x, f.x) * f.y, vec2(f.x, r.x) * r.y) * sharp;
@@ -325,7 +321,7 @@ void main() {
 )glsl"
 
 #define RP_GEN_ORDER RP_LOOK RP_ENC RP_GEN R"glsl(
-vec3 seen(vec2 q) { return p.which.z > 0.5 ? texelFetch(sceneImg, ivec2(q * p.size.xy), 0).rgb : look(sceneImg, q, p.size, how, srgb ? 0.0 : 0.004); }
+vec3 seen(vec2 q) { return p.which.z > 0.5 ? texelFetch(sceneImg, ivec2(q * p.size.xy), 0).rgb : look(sceneImg, q, p.size, how); }
 )glsl"
 
 const char* kGen = R"glsl(#version 450
@@ -365,7 +361,7 @@ vec3 scene(vec2 tv) {
   vec4 ids = vec4(0.0);
   if (far > 0.0 && found)
    for (int k = 0; k < 4; k++) ids += textureGather(idImg, q + (vec2(k & 1, k >> 1) * 4.0 - 2.0) * p.size.zw, 1);
-  if (far > 0.0 && ids == vec4(0.0)) at = mix(at, look(freeImg, q, vec4(textureSize(freeImg, 0), 1.0 / vec2(textureSize(freeImg, 0))), how, srgb ? 0.0 : 0.004) * will, far);
+  if (far > 0.0 && ids == vec4(0.0)) at = mix(at, look(freeImg, q, vec4(textureSize(freeImg, 0), 1.0 / vec2(textureSize(freeImg, 0))), how) * will, far);
   if (any(greaterThan(by, vec3(1.02)))) at = as_beside(at, q, spots ? textureLod(spotImg, q, 0.0)[which] : 1.0);
  }
  return enc(at, srgb);
@@ -478,7 +474,7 @@ void main() {
  if (!clean && sum.a < 0.004) discard;
  bool srgb = mod(p.t.w, 8.0) > 3.5;
  float how = mod(p.t.w, 4.0);
- vec3 c = enc(clean || (sum.a > 0.99 && others == 0.0) ? look(sceneImg, at, vec4(textureSize(sceneImg, 0), 1.0 / vec2(textureSize(sceneImg, 0))), how, srgb ? 0.0 : 0.004) : sum.rgb / sum.a, srgb);
+ vec3 c = enc(clean || (sum.a > 0.99 && others == 0.0) ? look(sceneImg, at, vec4(textureSize(sceneImg, 0), 1.0 / vec2(textureSize(sceneImg, 0))), how) : sum.rgb / sum.a, srgb);
  if (clean || p.how.w < 0.75) sum.a = 1.0;
  if (p.t.w > 7.5) c *= vec3(0.6, 1.0, 0.6);
  if (cov >= 0.004) c = clamp(texelFetch(comp, ivec2(gl_FragCoord.xy), 0).rgb + (c - enc(textureLod(stillImg, tv, 0.0).rgb, srgb)) * (1.0 - cov), 0.0, 1.0);
