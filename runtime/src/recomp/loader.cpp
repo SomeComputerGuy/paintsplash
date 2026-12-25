@@ -263,6 +263,9 @@ void keep_only(const std::string& dir, const std::string& path, const std::vecto
         closedir(d);
     }
 }
+
+std::string stamp_path(const std::string& dir) { return dir + "/made_for"; }
+std::string stamp() { return code_part_key() + "cpu " + host_features() + "\n"; }
 }  // namespace
 
 bool code_cache_ready(const std::string& dir, const std::string& key) {
@@ -272,11 +275,15 @@ bool code_cache_ready(const std::string& dir, const std::string& key) {
     for (auto& o : objs)
         if (stat((dir + "/" + o).c_str(), &st) != 0) return false;
     keep_only(dir, manifest_path(dir, key), objs);
+    if (stat(stamp_path(dir).c_str(), &st) != 0) write_file(stamp_path(dir), stamp());
     return true;
 }
 
 void begin_code_cache(const std::string& dir) {
     mkdir(dir.c_str(), 0700);
+    if (read_file(stamp_path(dir)) == stamp()) return;
+    keep_only(dir, stamp_path(dir), {});
+    write_file(stamp_path(dir), stamp());
 }
 
 bool finish_code_cache(const std::string& dir, const std::string& key, const std::vector<std::string>& objects, std::string& err) {

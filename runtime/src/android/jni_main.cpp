@@ -428,7 +428,10 @@ using recomp::compile_code, recomp::g_compile_cancel, recomp::g_compile_progress
 JNI_FN(jboolean, needsCompile)(JNIEnv* env, jclass, jstring gameDir, jstring codeDir) {
     packs::init(jstr(env, gameDir));  // mod packs change the code (packs.h)
     std::string key = recomp::code_cache_key(gameid::game_rpx_path(jstr(env, gameDir)));
-    if (!recomp::code_cache_ready(jstr(env, codeDir), key)) return true;
+    if (!recomp::code_cache_ready(jstr(env, codeDir), key)) {
+        recomp::begin_code_cache(jstr(env, codeDir));
+        return true;
+    }
     g_compile_cancel = true;
     return false;
 }
