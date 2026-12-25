@@ -72,7 +72,7 @@ std::string host_features() {
     f += "+lse,+fullfp16,+dotprod,+rcpc,+rdm,-sve,-sve2,-sme";
 #elif defined(PAINTSPLASH_TARGET_X86_64)
     const auto have = llvm::sys::getHostCPUFeatures();
-    for (const char* name : {"avx", "avx2", "bmi", "bmi2", "f16c", "fma", "lzcnt", "movbe"}) {
+    for (const char* name : {"avx", "avx2", "avx512f", "avx512vl", "bmi", "bmi2", "f16c", "fma", "lzcnt", "movbe"}) {
         if (!f.empty()) f += ",";
         f += (have.lookup(name) ? "+" : "-") + std::string(name);
     }

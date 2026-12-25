@@ -239,6 +239,8 @@ bool compile_module(const Program& prog, const Hooks& hooks, const std::vector<u
         for (llvm::Function& f : *m) {
             if (f.isDeclaration()) continue;
             if (!tune.empty() && tune != "generic") f.addFnAttr("tune-cpu", tune);
+            f.addFnAttr("prefer-vector-width", "256");
+            f.addFnAttr("min-legal-vector-width", "0");
             f.setUWTableKind(llvm::UWTableKind::Async);
         }
         std::string verr;
