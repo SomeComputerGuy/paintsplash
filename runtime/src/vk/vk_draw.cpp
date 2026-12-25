@@ -4256,8 +4256,7 @@ static void cache_load() {
             shaders++;
             if ((shaders & 255) == 0) {
                 g_cache_shaders = shaders;
-                long at = ftell(f);
-                if (at > 0) g_cache_done = (uint64_t)at;
+                g_cache_done = (uint64_t)recAt;
             }
         }
         if (good >= 0 && (uint64_t)good < g_cache_total && !ferror(f)) {
