@@ -2320,6 +2320,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private final Runnable faceDownSleep = () -> {
         lyingLong = true;
         keepScreenOn();
+        faceDown.sleep();
     };
 
     boolean faceDownOffered() {

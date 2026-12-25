@@ -38,6 +38,8 @@ final class FaceDown implements SensorEventListener {
 
     boolean down() { return down; }
 
+    void sleep() { if (dark.isHeld()) dark.release(); }
+
     void run(boolean wanted) {
         wanted &= possible();
         if (wanted == on) return;
