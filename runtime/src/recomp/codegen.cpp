@@ -58,8 +58,10 @@ struct SingleBitsPass : llvm::PassInfoMixin<SingleBitsPass> {
         }
         if (auto* s = dyn_cast<SelectInst>(v)) return single(s->getTrueValue(), seen, depth + 1) && single(s->getFalseValue(), seen, depth + 1);
         if (auto* u = dyn_cast<UnaryOperator>(v)) return u->getOpcode() == Instruction::FNeg && single(u->getOperand(0), seen, depth + 1);
-        if (auto* c = dyn_cast<CallInst>(v))
+        if (auto* c = dyn_cast<CallInst>(v)) {
             if (c->getIntrinsicID() == Intrinsic::fabs) return single(c->getArgOperand(0), seen, depth + 1);
+            return c->getCalledFunction() && c->getCalledFunction()->getName() == "ppc_lfs_nan";
+        }
         if (auto* e = dyn_cast<ExtractElementInst>(v)) return single(e->getVectorOperand(), seen, depth + 1);
         if (auto* e = dyn_cast<InsertElementInst>(v))
             return single(e->getOperand(0), seen, depth + 1) && single(e->getOperand(1), seen, depth + 1);

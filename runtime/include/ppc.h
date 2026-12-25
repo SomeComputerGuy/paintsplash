@@ -129,12 +129,13 @@ static inline uint32_t ppc_psq_bits(double d) {
     uint32_t w = ppc_stfs_bits(d);
     return __builtin_expect(((f64_as_u64(d) >> 52) & 0x7FF) > 896, 1) ? w : w & 0x80000000u;
 }
+static PPC_COLD_PRESERVE double ppc_lfs_nan(uint32_t w) {
+    return u64_as_f64(((uint64_t)(w & 0xC0000000u) << 32) | 0x7FF0000000000000ull |
+                      ((uint64_t)(w & 0x3FFFFFFFu) << 29));
+}
 static inline double ppc_lfs_value(uint32_t w) {
     float f = u32_as_f32(w);
-    if (__builtin_expect(f != f, 0))
-        return u64_as_f64(((uint64_t)(w & 0xC0000000u) << 32) | 0x7FF0000000000000ull |
-                          ((uint64_t)(w & 0x3FFFFFFFu) << 29));
-    return f;
+    return __builtin_expect(f != f, 0) ? ppc_lfs_nan(w) : f;
 }
 static inline double ldf32(uint32_t ea) { return ppc_lfs_value(ld32(ea)); }
 static inline double ldf64(uint32_t ea) { return u64_as_f64(ld64(ea)); }

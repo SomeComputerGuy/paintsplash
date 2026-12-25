@@ -424,11 +424,12 @@ INLINE float raw_msubs(RAW_ARGS) { return raw_madds(a, -b, c, tie); }
 #endif
 INLINE float raw_nmadds(RAW_ARGS) { float f = raw_madds(a, b, c, tie); KEEP_APART(f); return -f; }
 INLINE float raw_nmsubs(RAW_ARGS) { return raw_nmadds(a, -b, c, tie); }
+INLINE double narrowed(double d) { return ppc_is_single(d) ? (double)(float)d : d; }
 #define SINGLE_OP(name, a, b, c) ({ \
     const double a_ = (a), b_ = (b), c_ = (c); \
     int tie = 0; \
     float f_ = raw_##name(a_, b_, c_, &tie); \
-    if (is_rare(f_) || PPC_RARE(tie)) f_ = rare_##name(a_, b_, c_); \
+    if (is_rare(f_) || PPC_RARE(tie)) f_ = rare_##name(narrowed(a_), narrowed(b_), narrowed(c_)); \
     (double)f_; })
 
 /* ---- op 59: single precision ---- */
