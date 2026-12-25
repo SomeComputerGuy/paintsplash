@@ -227,7 +227,7 @@ Have one of these, or another Android device? Tell us how it went!
 - **Languages:** every language of your release (the European one also has German, Italian, Dutch, Russian and Portuguese)
 - **Resolution:** sharper than on the Wii U, up to four times the resolution, depending on your display
 - **Frame rate:** smoother if your device can keep up, 60 or even 120 fps
-- **Cutouts:** big, sharp cutouts on the top display
+- **Cutouts:** big, sharp cutouts on the top screen
 - **Saves:** save states, and picking up right where you left off
 - **Backups and safety:** backups of your save and settings in one file, and a safe mode if something goes wrong
 - **Menus:** the game's own art, music and sounds
@@ -309,7 +309,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 
 | Device | Preset |
 | --- | --- |
-| **AYN Thor** | 1080p, Interpolated 60, level map on the bottom display |
+| **AYN Thor** | 1080p, Interpolated 60, level map on the bottom screen |
 | **Shield TV Pro (2019)** | 720p, Interpolated 60 |
 
 **Known problems with Interpolated 60 and 120**
@@ -327,7 +327,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 
 - **Keep unused cards:** cards you chose in battle but didn't use come back, with their paint
 - **Card upgrades:** with a full deck, a better card replaces its weaker version
-- **Cutouts on the top display:** with two screens, draw your cutout on the top one
+- **Cutouts on the top screen:** with two screens, draw your cutout on the top one
 - **Skip the opening fade:** the title screen appears right away
 - **Intro Skip** (off from the start): skips the opening video when you start a new game
 
