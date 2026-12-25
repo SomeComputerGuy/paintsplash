@@ -619,6 +619,15 @@ VkCommandBuffer command_buffer() {
 
 void on_complete(std::function<void()> fn) { g_pending_done.push_back(std::move(fn)); }
 
+static struct WaitingCopy {
+    const Image* to = nullptr;
+    int64_t draws = 0;
+} g_waiting_copy;
+
+static bool copy_verdict_near() {
+    return g_waiting_copy.to && g_waiting_copy.to->unreadCopy.commands == R.cmdSerial && (int64_t)g_draws_since_commit_ - g_waiting_copy.draws < 256;
+}
+
 void end_pass() {
     if (R.pass) {
         occlusion_pause();
@@ -629,7 +638,7 @@ void end_pass() {
         // submit work in chunks so the GPU starts while the frame is still being built (like the
         // hardware command processor), instead of all at once on swap
         static const bool chunked = getenv("PAINTSPLASH_NO_CHUNK") == nullptr;
-        if (chunked && (g_draws_since_commit_ >= kDrawsPerSubmit || (g_draws_since_commit_ >= kDrawsForIdleGpu && gpu_idle()))) submit();
+        if (chunked && !copy_verdict_near() && (g_draws_since_commit_ >= kDrawsPerSubmit || (g_draws_since_commit_ >= kDrawsForIdleGpu && gpu_idle()))) submit();
     }
     for (auto& c : R.passColor) c = nullptr;
     R.passDepth = nullptr;
@@ -724,7 +733,10 @@ bool copy_whole(Image& from, Image& to) {
     vkCmdCopyImage(command_buffer(), from.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, to.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &c);
     if (!from.contents) from.contents = ++contents;
     to.contents = from.contents;
-    if (rec::enabled()) to.unreadCopy = {R.cmdSerial, rec::last_copy()};
+    if (rec::enabled()) {
+        to.unreadCopy = {R.cmdSerial, rec::last_copy()};
+        g_waiting_copy = {&to, (int64_t)g_draws_since_commit_};
+    }
     return true;
 }
 
