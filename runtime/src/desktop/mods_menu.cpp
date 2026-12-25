@@ -133,7 +133,7 @@ std::vector<Row> rows() {
     if (options::number("two_windows", windows::count() == 2)) all.push_back(toggle("pc_cut_top", "pc_cut_top_hint", "cut_top", true));
     all.insert(all.end(), {heading("opt_group_cheats"), {.kind = Row::Note, .label = text("cheats_backup")}, cheat("cheats", false)});
     if (options::number("cheats", 0)) {
-        for (const char* name : {"cheat_coins", "cheat_shop", "cheat_paint", "cheat_cards", "cheat_kamek"}) {
+        for (const char* name : {"cheat_coins", "cheat_shop", "cheat_paint", "cheat_cards", "cheat_hearts", "cheat_kamek"}) {
             all.push_back(cheat(name));
             if (!strcmp(name, "cheat_cards") && options::number(name, 0)) all.push_back(cheat("cheat_things"));
         }

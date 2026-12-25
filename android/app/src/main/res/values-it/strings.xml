@@ -606,6 +606,8 @@
     <string name="opt_cheat_things_hint">Anche le carte degli oggetti veri, come il limone o il ventilatore, sono colorate.</string>
     <string name="opt_cheat_kamek">Disattiva Kamek</string>
     <string name="opt_cheat_kamek_hint">Kamek non irrompe più nelle battaglie per stregare le tue carte. Nella storia resta.</string>
+    <string name="opt_cheat_hearts">Cuori: cura completa</string>
+    <string name="opt_cheat_hearts_hint">Ogni cuore che raccogli riempie i tuoi PV al massimo.</string>
     <string name="opt_group_third_party">Di terze parti</string>
     <string name="opt_reset_settings">Ripristina tutte le impostazioni</string>
     <string name="opt_reset_settings_hint">Riporta tutte le impostazioni ai valori predefiniti e riavvia l\'app. Salvataggi, stati salvati, file del gioco e mod restano.</string>

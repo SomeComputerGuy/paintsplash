@@ -1,5 +1,7 @@
 #include "cheats.h"
 
+#include <utility>
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <string>
@@ -24,12 +26,14 @@ const release::Data kPouch{0x100B5F54}, kField{0x100B5EEC};
 constexpr uint32_t kShopState = 0x38, kShopPrices = 0x4C, kShopFirst = 0x94, kShopEnd = 0x98, kShopPlaces = 66, kShopOpens = 2, kOfferItem = 16, kItemPrice = 20;
 const release::Data kAlign{0x10092A74}, kPriceText{0x10090B44}, kPriceLabel{0x10090BDC};
 const release::Code kSetText{0x02633A30};
-std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_no_kamek{false}, g_things{false}, g_shop{false};
+constexpr uint32_t kHp = 244, kMostHp = 248;
+std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_no_kamek{false}, g_things{false}, g_shop{false}, g_fill_by_hearts{false};
 struct Thing {
     uint32_t real, replica, painted;
 };
 bool g_free = false;
 unsigned g_loads = 0;
+int g_healed = 0;
 std::vector<uint16_t> g_painted;
 std::vector<Thing> g_real_things;
 uint32_t g_painted_from = 0;
@@ -109,6 +113,12 @@ void show_prices(Cpu* c, uint32_t shop) {
         guest_call(c, kSetText, {ld32(shop + kShopPrices), name, kPriceText, kPriceLabel, ld32(kAlign), 0, 0, (uint32_t)shop_price(ld32(ld32(first + 4 * n) + kOfferItem))});
     }
 }
+
+bool hearts() { return g_on.load(std::memory_order_relaxed) && g_fill_by_hearts.load(std::memory_order_relaxed); }
+int filled(int amount) {
+    const uint32_t pouch = ld32(kPouch);
+    return hearts() && amount > 0 && ok(pouch, kPouchSize) ? std::max(amount, (int)(ld32(pouch + kMostHp) - ld32(pouch + kHp))) : amount;
+}
 }
 
 std::string patch() {
@@ -159,9 +169,12 @@ b 0x%08X
 0x%08X = bla import.paintsplash.ShopShows
 0x%08X = bla import.paintsplash.ShopChecks
 0x%08X = bla import.paintsplash.ShopTakes
+0x%08X = bla import.paintsplash.HeartShows
+0x%08X = bla import.paintsplash.HeartHeals
 )ASM", release::code(0x02212230), release::code(0x02212294), release::code(0x02181270), release::code(0x021814D0), release::code(0x022CB468), release::code(0x0221222C), release::code(0x02212290),
              release::code(0x02212320), release::code(0x0218126C), release::code(0x021814CC), release::code(0x022CB464),
-             release::code(0x02621F7C), release::code(0x0261F3DC), release::code(0x0262332C), release::code(0x026233D0));
+             release::code(0x02621F7C), release::code(0x0261F3DC), release::code(0x0262332C), release::code(0x026233D0),
+             release::code(0x022C4DF0), release::code(0x022C7354));
     return text;
 }
 
@@ -170,6 +183,7 @@ void keep_coins(bool on) { g_coins = on; }
 void keep_paint(bool on) { g_paint = on; }
 void free_shop(bool on) { g_shop = on; }
 int shop_price(uint32_t item) { return g_free ? 0 : (int16_t)ld16(item + kItemPrice); }
+void fill_by_hearts(bool on) { g_fill_by_hearts = on; }
 void paint_cards(bool on) { g_cards = on; }
 void paint_real_things(bool on) { g_things = on; }
 bool paints_cards() { return cards(); }
@@ -219,4 +233,7 @@ HLE(paintsplash, ShopRuns) {
 HLE(paintsplash, ShopShows) { c->r[10] = shop_price(c->r[12]); }
 HLE(paintsplash, ShopChecks) { c->r[9] = shop_price(c->r[7]); }
 HLE(paintsplash, ShopTakes) { c->r[7] = shop_price(c->r[6]); }
+
+HLE(paintsplash, HeartHeals) { c->r[4] = g_healed = filled((int8_t)c->r[4]); }
+HLE(paintsplash, HeartShows) { c->r[5] = std::max((int)(int8_t)c->r[5], std::exchange(g_healed, 0)); }
 }

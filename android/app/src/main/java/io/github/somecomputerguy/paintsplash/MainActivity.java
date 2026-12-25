@@ -1354,6 +1354,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         SafeStart.option("cheat_cards", prefs.getBoolean("cheat_cards", false) ? 1 : 0);
         SafeStart.option("cheat_things", prefs.getBoolean("cheat_things", false) ? 1 : 0);
         SafeStart.option("cheat_kamek", prefs.getBoolean("cheat_kamek", false) ? 1 : 0);
+        SafeStart.option("cheat_hearts", prefs.getBoolean("cheat_hearts", false) ? 1 : 0);
         SafeStart.option("detailed_log", prefs.getBoolean("detailed_log", false) ? 1 : 0);
         Native.setOption("audio_boost_db", prefs.getInt("audio_boost_db", 0));
         SafeStart.option("unused_cards", prefs.getBoolean("unused_cards", OptionsMenu.UNUSED_CARDS) ? 1 : 0);

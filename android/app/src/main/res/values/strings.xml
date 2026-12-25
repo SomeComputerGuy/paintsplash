@@ -593,6 +593,8 @@
     <string name="opt_cheat_things_hint">The cards of real things, like the lemon or the fan, are painted as well.</string>
     <string name="opt_cheat_kamek">Disable Kamek</string>
     <string name="opt_cheat_kamek_hint">Kamek no longer bursts into battles to play tricks with your cards. He stays in the story.</string>
+    <string name="opt_cheat_hearts">Hearts heal fully</string>
+    <string name="opt_cheat_hearts_hint">Every heart you pick up fills your HP to the maximum.</string>
     <string name="opt_group_third_party">Third-party</string>
     <string name="opt_reset_settings">Reset all settings</string>
     <string name="opt_reset_settings_hint">Puts every setting back to its default and restarts the app. Your saves, save states, game files and mods stay.</string>

@@ -593,6 +593,8 @@
     <string name="opt_cheat_things_hint">Карты настоящих вещей, например лимона или вентилятора, тоже раскрашены.</string>
     <string name="opt_cheat_kamek">Отключить Камека</string>
     <string name="opt_cheat_kamek_hint">Камек больше не врывается в бои, чтобы заколдовать ваши карты. В сюжете он остаётся.</string>
+    <string name="opt_cheat_hearts">Сердца лечат полностью</string>
+    <string name="opt_cheat_hearts_hint">Каждое подобранное сердце полностью восстанавливает здоровье.</string>
     <string name="opt_group_third_party">Сторонние</string>
     <string name="opt_reset_settings">Сбросить все настройки</string>
     <string name="opt_reset_settings_hint">Возвращает все настройки к значениям по умолчанию и перезапускает приложение. Сохранения, состояния, файлы игры и моды остаются.</string>

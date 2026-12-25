@@ -606,6 +606,8 @@
     <string name="opt_cheat_things_hint">Auch die Karten echter Dinge wie Zitrone oder Ventilator sind eingefärbt.</string>
     <string name="opt_cheat_kamek">Kamek abschalten</string>
     <string name="opt_cheat_kamek_hint">Kamek platzt nicht mehr in Kämpfe, um deine Karten zu verhexen. In der Geschichte bleibt er.</string>
+    <string name="opt_cheat_hearts">Herzen heilen ganz</string>
+    <string name="opt_cheat_hearts_hint">Jedes Herz, das du einsammelst, füllt deine KP ganz auf.</string>
     <string name="opt_group_third_party">Drittanbieter</string>
     <string name="opt_reset_settings">Alle Einstellungen zurücksetzen</string>
     <string name="opt_reset_settings_hint">Setzt alle Einstellungen auf den Standard zurück und startet die App neu. Spielstände, Speicherzustände, Spieldateien und Mods bleiben.</string>

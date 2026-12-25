@@ -597,6 +597,8 @@
     <string name="opt_cheat_things_hint">Ook de kaarten van echte voorwerpen, zoals de citroen of de ventilator, zijn ingekleurd.</string>
     <string name="opt_cheat_kamek">Kamek uitschakelen</string>
     <string name="opt_cheat_kamek_hint">Kamek valt niet meer binnen in gevechten om je kaarten te beheksen. In het verhaal blijft hij.</string>
+    <string name="opt_cheat_hearts">Harten genezen volledig</string>
+    <string name="opt_cheat_hearts_hint">Elk hart dat je oppakt vult je HP helemaal aan.</string>
     <string name="opt_group_third_party">Van derden</string>
     <string name="opt_reset_settings">Alle instellingen herstellen</string>
     <string name="opt_reset_settings_hint">Zet alle instellingen terug naar de standaard en start de app opnieuw. Je opgeslagen spel, opgeslagen standen, gamebestanden en mods blijven.</string>
