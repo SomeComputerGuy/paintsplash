@@ -1770,7 +1770,7 @@ struct PassFormats {  // only uint32 members: hashed as raw bytes
 // clears instead of loading; render passes that differ only in that stay compatible)
 constexpr uint32_t kClearDepth = 1u << 8, kClearStencil = 1u << 9;
 constexpr uint32_t kUnstored = 1u << 10;
-constexpr uint32_t kDepthAsWas = 1u << 24;
+constexpr uint32_t kDepthAsWas = 1u << 24, kDepthRead = 1u << 25;
 static VkRenderPass get_render_pass(const PassFormats& pf, uint32_t clears = 0) {
     static std::unordered_map<uint64_t, VkRenderPass> cache;
     uint64_t h = hash_bytes(&pf, sizeof pf, hash_bytes(&clears, sizeof clears));
@@ -1800,12 +1800,13 @@ static VkRenderPass get_render_pass(const PassFormats& pf, uint32_t clears = 0) 
         a.format = (VkFormat)pf.depth;
         a.samples = VK_SAMPLE_COUNT_1_BIT;
         a.loadOp = clears & kClearDepth ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
-        a.storeOp = clears & kDepthAsWas ? VK_ATTACHMENT_STORE_OP_NONE_EXT : clears & (kUnstored << kPassDepth) ? VK_ATTACHMENT_STORE_OP_DONT_CARE : VK_ATTACHMENT_STORE_OP_STORE;
+        a.storeOp = clears & kDepthAsWas || (clears & kDepthRead && g_store_none) ? VK_ATTACHMENT_STORE_OP_NONE_EXT : clears & (kUnstored << kPassDepth) ? VK_ATTACHMENT_STORE_OP_DONT_CARE : VK_ATTACHMENT_STORE_OP_STORE;
         a.stencilLoadOp = !pf.stencil ? VK_ATTACHMENT_LOAD_OP_DONT_CARE
                           : clears & kClearStencil ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
-        a.stencilStoreOp = pf.stencil ? a.storeOp : VK_ATTACHMENT_STORE_OP_DONT_CARE;
-        a.initialLayout = a.finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
-        depthRef = {(uint32_t)atts.size(), VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL};
+        a.stencilStoreOp = !pf.stencil ? VK_ATTACHMENT_STORE_OP_DONT_CARE
+                           : clears & kDepthRead ? VK_ATTACHMENT_STORE_OP_STORE : a.storeOp;
+        a.initialLayout = a.finalLayout = clears & kDepthRead ? VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_STENCIL_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+        depthRef = {(uint32_t)atts.size(), a.initialLayout};
         atts.push_back(a);
     }
     VkSubpassDescription sp{};
@@ -2792,13 +2793,17 @@ struct FeedbackSwapScope {
     }
 };
 
-static bool interchangeable(const Image& a, const Image& b) {
+bool interchangeable(const Image& a, const Image& b) {
     return a.image && b.image && a.type == b.type && a.format == b.format && a.usage == b.usage && a.cube == b.cube &&
            a.width == b.width && a.height == b.height && a.depth == 1 && b.depth == 1 && a.layers == 1 && b.layers == 1 &&
            a.mips == 1 && b.mips == 1;
 }
 
 static bool g_copy_read_too = false;
+
+static bool depth_read_while_attached(VkFormat f) {
+    return R.props.vendorID == 0x10DE || f == VK_FORMAT_D32_SFLOAT_S8_UINT;
+}
 
 static bool take_copied_target(Image& target, Image& copy) {
     if (!copy.contents || copy.contents != target.contents || !copy.unreadCopy.commands || copy.unreadCopy.commands != R.cmdSerial ||
@@ -2961,9 +2966,9 @@ static void prefetch_pass_reads(Surface* const* colors, Surface* depth, uint32_t
     }
 }
 
-static void prepare_sampled(StageTextures& t, bool vertex) {
+static void prepare_sampled(StageTextures& t, bool vertex, const Image* attached = nullptr) {
     for (int i = 0; i < t.count; i++)
-        if (t.sampled[i]) prepare_read(*t.sampled[i], vertex ? VK_PIPELINE_STAGE_VERTEX_SHADER_BIT : VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
+        if (t.sampled[i] && t.sampled[i] != attached) prepare_read(*t.sampled[i], vertex ? VK_PIPELINE_STAGE_VERTEX_SHADER_BIT : VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
 }
 
 // Linear filtering where the format supports it (depth formats often don't: D32_SFLOAT on the Adreno
@@ -3013,7 +3018,17 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
             else reach = std::max((uint32_t)s1.get_MIN_LOD(), (uint32_t)s1.get_MAX_LOD()) / 64 + 2;
         }
         Surface* s = sampled_texture(tw, dec->textureUsesDepthCompare[unit], reach);
-        if (s) {
+        bool shared = false;
+        if (g_depth_copy.waits && s == g_depth_copy.to) {
+            shared = g_depth_copy.from == depth;
+            if (shared && (vertex || !depth_read_while_attached(depth->img.format))) {
+                make_depth_copy();
+                shared = false;
+            } else {
+                s = g_depth_copy.from;
+            }
+        }
+        if (s && !shared) {
             bool attached = s == depth;
             bool kept = attached;
             for (int c = 0; c < 8; c++) {
@@ -3239,7 +3254,8 @@ static void bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint3
         w.pBufferInfo = bi;
     };
     for (sint32 i = 0; i < rm.getTextureCount(); i++) {
-        images[i] = {tex.sampler[i], tex.view[i], VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+        const bool attached = tex.sampled[i] && tex.sampled[i]->use == Use::DEPTH_READ;
+        images[i] = {tex.sampler[i], tex.view[i], attached ? VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_STENCIL_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
         write((uint32_t)(rm.getTextureBaseBindingPoint() + i), VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &images[i], nullptr);
     }
     const VkDeviceSize uboAlign = std::max<VkDeviceSize>(R.props.limits.minUniformBufferOffsetAlignment, 16);
@@ -3391,7 +3407,7 @@ static void bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint3
         set = L.set;
     } else {
         uint64_t key = hash_bytes(&sh->dsl, sizeof(sh->dsl));
-        for (uint32_t i = 0; i < nt; i++) key = hash_bytes(&images[i], 2 * sizeof(void*), key);
+        for (uint32_t i = 0; i < nt; i++) key = hash_bytes(&images[i], 2 * sizeof(void*) + sizeof(VkImageLayout), key);
         for (uint32_t i = 0; i < nb; i++) key = hash_bytes(&buffers[i], sizeof(VkBuffer) + sizeof(VkDeviceSize) * 2, key);
         set = cached_descriptor_set(key, sh->dsl, writes, nw);
         L.dsl = sh->dsl;
@@ -3414,14 +3430,15 @@ static void bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint3
 static uint64_t g_pass_serial = 0;  // render passes begun by draws (the fast path stays within one)
 
 static bool ensure_pass(Surface* const* colors, const uint32_t* colorSlices, Surface* depth, uint32_t depthSlice, uint32_t w,
-                        uint32_t h, const PassFormats& pf) {
+                        uint32_t h, const PassFormats& pf, bool depthRead, bool depthWritten) {
     if (R.pass) {
-        bool same = R.passDepth == depth && (!depth || R.passDepthSlice == depthSlice);
+        bool same = R.passDepth == depth && (!depth || R.passDepthSlice == depthSlice) && !(R.passDepthRead ? depthWritten : depthRead);
         for (int i = 0; i < 8 && same; i++)
             same = R.passColor[i] == colors[i] && (!colors[i] || R.passColorSlice[i] == colorSlices[i]);
         if (same) return true;
     }
     end_pass();
+    depthRead |= depth && !depthWritten && g_depth_copy.waits && g_depth_copy.from == depth && depth_read_while_attached(depth->img.format);
     prefetch_pass_reads(colors, depth, w, h);
     // clears the game asked for that wait for this pass (Image::pendingClear) become its load ops
     VkClearValue clearValues[9] = {};
@@ -3441,7 +3458,8 @@ static bool ensure_pass(Surface* const* colors, const uint32_t* colorSlices, Sur
     }
     for (int i = 0; i < 8; i++)
         if (colors[i]) prepare(colors[i]->img, Use::COLOR);
-    if (depth) prepare(depth->img, Use::DEPTH);
+    if (depthRead) clears |= kDepthRead;
+    if (depth) prepare(depth->img, depthRead ? Use::DEPTH_READ : Use::DEPTH);
     VkImageView views[9];
     uint32_t n = 0;
     for (int i = 0; i < 8; i++)
@@ -3502,6 +3520,7 @@ static bool ensure_pass(Surface* const* colors, const uint32_t* colorSlices, Sur
         R.passColorSlice[i] = colorSlices[i];
     }
     R.passDepth = depth;
+    R.passDepthRead = depthRead;
     R.passDepthSlice = depthSlice;
     if (depth && depth->width == 1280 && depth->height == 720) R.mainDepthAddr = depth->addr;
     R.passWidth = w;
@@ -6137,6 +6156,9 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         if (!(replaced >> (8 + i) & 1)) adopt_newer_alias(colors[i]);
     }
     if (const Surface* c = g_game_copy.second; replaced && c) g_copy_read_too = units_reading(regs, vs, true, c->addr) || units_reading(regs, ps, false, c->addr);
+    const bool depthWritten = depth && !borrowedDepth && regs[REGADDR::DB_DEPTH_CONTROL] & 4;
+    if (depth && depth == g_depth_copy.to) g_depth_copy.usedOtherwise = true;
+    if (rp::enabled() || (depthWritten && depth == g_depth_copy.from)) make_depth_copy();
     FeedbackSwapScope unswap;
     if (page && take_copied_target(colors[0]->img, R.drc.img)) R.drc.viewed = VK_NULL_HANDLE;
     resolve_textures(regs, vs, true, colors, depth, replaced, vtex);
@@ -6145,7 +6167,8 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     note_pass_reads(ptex, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
     between::watch(regs, vs, ps, colors, depth, depth && !borrowedDepth ? regs[REGADDR::DB_DEPTH_CONTROL] : 0, ptex, rp::enabled() ? between::mesh_of(regs, fs, indexAddr, count) : 0);
     prepare_sampled(vtex, true);
-    prepare_sampled(ptex, false);
+    const bool depthRead = depth && std::find(ptex.sampled, ptex.sampled + ptex.count, &depth->img) != ptex.sampled + ptex.count;
+    prepare_sampled(ptex, false, depthRead ? &depth->img : nullptr);
 
     PipelineState st;
     for (int i = 0; i < 8; i++)
@@ -6223,7 +6246,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     }
     for (int i = 0; i < 8; i++)
         if ((replaced >> (8 + i)) & 1) first_use(colors[i]->img, true);
-    if (!ensure_pass(colors, colorSlices, depth, depthSlice, w, h, st.pass)) { g_skip[SK_PASS]++; return; }
+    if (!ensure_pass(colors, colorSlices, depth, depthSlice, w, h, st.pass, depthRead, depthWritten)) { g_skip[SK_PASS]++; return; }
     g_feedback_swaps.clear();
     for (const CopySwap& c : g_copy_swaps)
         if (c.unread.commands == R.cmdSerial) rec::drop_copy(c.unread.at);

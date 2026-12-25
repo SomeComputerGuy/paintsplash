@@ -642,6 +642,7 @@ void end_pass() {
     }
     for (auto& c : R.passColor) c = nullptr;
     R.passDepth = nullptr;
+    R.passDepthRead = false;
 }
 
 void flush() { submit(); }
@@ -665,6 +666,7 @@ static VkImageLayout layout_for(Use u, const Image& img) {
     case Use::SAMPLED: return VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     case Use::COLOR: return VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
     case Use::DEPTH: return VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+    case Use::DEPTH_READ: return VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_STENCIL_ATTACHMENT_OPTIMAL;
     case Use::COPY_SRC: return VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
     case Use::COPY_DST: return VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
     default: return VK_IMAGE_LAYOUT_GENERAL;
@@ -680,6 +682,7 @@ static VkPipelineStageFlags use_stages(Use u) {
     case Use::SAMPLED: return VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
     case Use::COLOR: return VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
     case Use::DEPTH: return VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
+    case Use::DEPTH_READ: return VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
     case Use::COPY_SRC: case Use::COPY_DST: return VK_PIPELINE_STAGE_TRANSFER_BIT;
     default: return VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
     }
@@ -687,7 +690,7 @@ static VkPipelineStageFlags use_stages(Use u) {
 static VkAccessFlags use_writes(Use u) {
     switch (u) {
     case Use::COLOR: return VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-    case Use::DEPTH: return VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+    case Use::DEPTH: case Use::DEPTH_READ: return VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
     case Use::COPY_DST: return VK_ACCESS_TRANSFER_WRITE_BIT;
     default: return 0;  // reads: an execution dependency is enough
     }
@@ -697,6 +700,7 @@ static VkAccessFlags use_accesses(Use u) {
     case Use::SAMPLED: return VK_ACCESS_SHADER_READ_BIT;
     case Use::COLOR: return VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
     case Use::DEPTH: return VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+    case Use::DEPTH_READ: return VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT;
     case Use::COPY_SRC: return VK_ACCESS_TRANSFER_READ_BIT;
     case Use::COPY_DST: return VK_ACCESS_TRANSFER_WRITE_BIT;
     default: return 0;
@@ -740,12 +744,40 @@ bool copy_whole(Image& from, Image& to) {
     return true;
 }
 
+DepthCopy g_depth_copy;
+
+bool leave_depth_copy(Surface* from, Surface* to) {
+    DepthCopy& d = g_depth_copy;
+    if (d.from != from || d.to != to) {
+        make_depth_copy();
+        d = {from, to};
+    }
+    if (to->img.contents && to->img.contents == from->img.contents) return false;
+    if (d.usedOtherwise || !from->fmt.stencil || from->img.pendingClear.on || rp::enabled() || !interchangeable(from->img, to->img)) {
+        d.waits = false;
+        return false;
+    }
+    drop_unread_copy(to->img);
+    to->img.pendingClear = {};
+    to->img.contents = 0;
+    d.waits = true;
+    return true;
+}
+
+void make_depth_copy() {
+    if (!g_depth_copy.waits) return;
+    g_depth_copy.waits = false;
+    const ProfName name("made by the game", g_depth_copy.from->addr);
+    copy_whole(g_depth_copy.from->img, g_depth_copy.to->img);
+}
+
 static void transition(Image& img, Use use, VkPipelineStageFlags readStages) {
     if (!img.image) return;
+    if (g_depth_copy.waits && (&img == &g_depth_copy.to->img || (&img == &g_depth_copy.from->img && use == Use::COPY_DST))) make_depth_copy();
     first_use(img, false);
     if (img.pendingClear.on) record_pending_clear(img);
     // render passes order attachment writes among themselves (subpass dependencies); reads after reads need nothing
-    if (img.use == use && (use == Use::COLOR || use == Use::DEPTH)) return;
+    if (img.use == use && (use == Use::COLOR || use == Use::DEPTH || use == Use::DEPTH_READ)) return;
     const bool broad = broad_barriers();
     if (img.use == use && use == Use::SAMPLED) {
         if ((img.readStages & readStages) == readStages || broad) return;
@@ -3082,6 +3114,18 @@ static void clear_surface(Surface* s, const float* rgba, bool clearDepth, float 
                           uint32_t firstSlice = 0, uint32_t numSlices = 1) {
     if (!s || !s->img.image) return;
     draw_tv_page(s->addr);
+    if (g_depth_copy.waits && clearDepth && (s == g_depth_copy.from || s == g_depth_copy.to)) {
+        if (!clearStencil) {
+            make_depth_copy();
+        } else {
+            g_depth_copy.waits = false;
+            if (s == g_depth_copy.from) {
+                end_pass();
+                std::swap(s->img, g_depth_copy.to->img);
+                s->img.contents = g_depth_copy.to->img.contents = 0;
+            }
+        }
+    }
     uint32_t layers = std::min(numSlices, s->img.layers - std::min(firstSlice, s->img.layers - 1));
     if (lazy_clears() && layers == 1) {
         VkImageAspectFlags aspects = s->isDepth ? (clearDepth ? VK_IMAGE_ASPECT_DEPTH_BIT : 0) |

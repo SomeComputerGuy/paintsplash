@@ -335,6 +335,7 @@ Surface* rescaled(Surface* s) {
     float want = surface_scale(s), ax, ay;
     target_shape(s, ax, ay);
     if (std::fabs(s->rscale - want) < 1e-3f && s->ax == ax && s->ay == ay) return s;
+    make_depth_copy();
     if (s->ax != 1.0f || s->ay != 1.0f || ax != 1.0f || ay != 1.0f) {
         end_pass();
         if (ax == 1.0f && ay == 1.0f ? to_flat(s, want) : take_shape_spare(s, want, ax, ay)) return s;
@@ -1122,6 +1123,7 @@ static void free_overwritten_targets() {
         if (R.frame - last_use(s) > 300 && overwritten(s)) drop.push_back(s);
     }
     if (drop.empty()) return;
+    make_depth_copy();
     std::vector<Image> imgs;
     uint64_t bytes = 0;
     for (Surface* s : drop) {
@@ -1153,6 +1155,7 @@ static std::vector<GivenBack> g_given_back;
 
 void give_back_redrawn() {
     std::vector<Image> imgs;
+    make_depth_copy();
     release_all_spares();
     for (auto& [a, sp] : R.surfaces) {
         Surface* s = sp.get();
@@ -1909,7 +1912,8 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
         if (dst == src) return;  // same image: only a slice-to-itself copy reaches here in practice
         src->sampledSinceWrite = true;
         const ProfName name("made by the game", sbase);
-        const bool copied = copy_whole(src->img, dst->img);
+        if (g_depth_copy.to == src) g_depth_copy.usedOtherwise = true;
+        const bool copied = (src->isDepth && leave_depth_copy(src, dst)) || copy_whole(src->img, dst->img);
         if (copied) g_game_copy = {src, dst};
         if (!copied) {
             prepare(src->img, Use::COPY_SRC);

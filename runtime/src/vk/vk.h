@@ -36,7 +36,7 @@ VkResult create_graphics_pipeline(const VkGraphicsPipelineCreateInfo* ci, VkPipe
     } while (0)
 
 // what an image is about to be used for; decides its layout and the barrier before that use
-enum class Use : uint8_t { NONE, SAMPLED, COLOR, DEPTH, COPY_SRC, COPY_DST };
+enum class Use : uint8_t { NONE, SAMPLED, COLOR, DEPTH, DEPTH_READ, COPY_SRC, COPY_DST };
 
 // A Vulkan image with its tracked layout (one layout for all subresources).
 struct Image {
@@ -191,6 +191,7 @@ struct Renderer {
     VkRenderPass pass = VK_NULL_HANDLE;
     Surface* passColor[8] = {};
     Surface* passDepth = nullptr;
+    bool passDepthRead = false;
     uint32_t mainDepthAddr = 0;  // guest address of the last TV-sized (1280x720) depth buffer drawn with (peek_z)
     uint32_t passColorSlice[8] = {}, passDepthSlice = 0;
     uint32_t passWidth = 0, passHeight = 0;
@@ -233,6 +234,14 @@ uint32_t& draws_since_commit();  // draws recorded since the last submission
 void prepare(Image& img, Use use);
 bool copy_whole(Image& from, Image& to);
 extern std::pair<Surface*, Surface*> g_game_copy;
+struct DepthCopy {
+    Surface *from = nullptr, *to = nullptr;
+    bool waits = false, usedOtherwise = false;
+};
+extern DepthCopy g_depth_copy;
+bool leave_depth_copy(Surface* from, Surface* to);
+void make_depth_copy();
+bool interchangeable(const Image& a, const Image& b);
 // for sampling by these shader stages only (VK_PIPELINE_STAGE_VERTEX/FRAGMENT_SHADER_BIT): the GPU
 // can still overlap the other stages' work with the write before
 void prepare_read(Image& img, VkPipelineStageFlags stages);
