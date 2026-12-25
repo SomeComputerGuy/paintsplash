@@ -1540,15 +1540,13 @@ final class OptionsMenu extends Dialog {
         });
         if (cheats) {
             indentNext = true;
-            toggle(R.string.opt_cheat_coins, R.string.opt_cheat_coins_hint, a.prefs.getBoolean("cheat_coins", false), on -> a.setBool("cheat_coins", on));
+            toggle(R.string.opt_cheat_strike, R.string.opt_cheat_strike_hint, a.prefs.getBoolean("cheat_strike", false), on -> a.setBool("cheat_strike", on));
             indentNext = true;
-            toggle(R.string.opt_cheat_shop, R.string.opt_cheat_shop_hint, a.prefs.getBoolean("cheat_shop", false), on -> a.setBool("cheat_shop", on));
+            toggle(R.string.opt_cheat_attack, R.string.opt_cheat_attack_hint, a.prefs.getBoolean("cheat_attack", false), on -> a.setBool("cheat_attack", on));
             indentNext = true;
-            toggle(R.string.opt_cheat_paint, R.string.opt_cheat_paint_hint, a.prefs.getBoolean("cheat_paint", false), on -> a.setBool("cheat_paint", on));
-            int[] times = {1, 2, 5, 10};
+            toggle(R.string.opt_cheat_block, R.string.opt_cheat_block_hint, a.prefs.getBoolean("cheat_block", false), on -> a.setBool("cheat_block", on));
             indentNext = true;
-            choice(R.string.opt_cheat_scraps, R.string.opt_cheat_scraps_hint, new String[]{a.getString(R.string.opt_off), "×2", "×5", "×10"},
-                    indexOf(times, a.prefs.getInt("cheat_scraps", 1)), i -> a.setCheatScraps(times[i]));
+            toggle(R.string.opt_cheat_kamek, R.string.opt_cheat_kamek_hint, a.prefs.getBoolean("cheat_kamek", false), on -> a.setBool("cheat_kamek", on));
             indentNext = true;
             toggle(R.string.opt_cheat_hp, R.string.opt_cheat_hp_hint, a.prefs.getBoolean("cheat_hp", false), on -> a.setBool("cheat_hp", on));
             indentNext = true;
@@ -1567,13 +1565,15 @@ final class OptionsMenu extends Dialog {
             indentNext = true;
             toggle(R.string.opt_cheat_keep, R.string.opt_cheat_keep_hint, a.prefs.getBoolean("cheat_keep", false), on -> a.setBool("cheat_keep", on));
             indentNext = true;
-            toggle(R.string.opt_cheat_attack, R.string.opt_cheat_attack_hint, a.prefs.getBoolean("cheat_attack", false), on -> a.setBool("cheat_attack", on));
+            toggle(R.string.opt_cheat_shop, R.string.opt_cheat_shop_hint, a.prefs.getBoolean("cheat_shop", false), on -> a.setBool("cheat_shop", on));
             indentNext = true;
-            toggle(R.string.opt_cheat_block, R.string.opt_cheat_block_hint, a.prefs.getBoolean("cheat_block", false), on -> a.setBool("cheat_block", on));
+            toggle(R.string.opt_cheat_coins, R.string.opt_cheat_coins_hint, a.prefs.getBoolean("cheat_coins", false), on -> a.setBool("cheat_coins", on));
             indentNext = true;
-            toggle(R.string.opt_cheat_kamek, R.string.opt_cheat_kamek_hint, a.prefs.getBoolean("cheat_kamek", false), on -> a.setBool("cheat_kamek", on));
+            toggle(R.string.opt_cheat_paint, R.string.opt_cheat_paint_hint, a.prefs.getBoolean("cheat_paint", false), on -> a.setBool("cheat_paint", on));
+            int[] times = {1, 2, 5, 10};
             indentNext = true;
-            toggle(R.string.opt_cheat_strike, R.string.opt_cheat_strike_hint, a.prefs.getBoolean("cheat_strike", false), on -> a.setBool("cheat_strike", on));
+            choice(R.string.opt_cheat_scraps, R.string.opt_cheat_scraps_hint, new String[]{a.getString(R.string.opt_off), "×2", "×5", "×10"},
+                    indexOf(times, a.prefs.getInt("cheat_scraps", 1)), i -> a.setCheatScraps(times[i]));
         }
         group(R.string.opt_group_third_party);
         int packsOn = ModPacks.countOn(a.baseDir(), a.prefs);
