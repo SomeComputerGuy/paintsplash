@@ -25,7 +25,7 @@ mkdir -p "$WORK" "$OUT_DIR"
 WORK="$(realpath "$WORK")"
 OUT_DIR="$(realpath "$OUT_DIR")"
 export PATH="$WORK/venv/bin:$WORK/bin:$NDK_BIN:$PATH"
-PY_TOOLS="meson==1.12.1 ninja==1.13.2 mako==1.4.3 markupsafe==3.0.4 pyyaml==6.0.5 packaging==26.4 ply==3.11"
+PY_TOOLS="meson==1.13.1 ninja==1.13.2 mako==1.4.3 markupsafe==3.0.4 pyyaml==6.0.5 packaging==26.4 ply==3.11"
 if command -v uv >/dev/null 2>&1; then
   [ -x "$WORK/venv/bin/python" ] || uv venv --clear "$WORK/venv" --python python3
   uv pip install -p "$WORK/venv/bin/python" $PY_TOOLS
