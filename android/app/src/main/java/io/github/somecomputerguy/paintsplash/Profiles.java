@@ -12,7 +12,7 @@ final class Profiles {
 
     static final Object[][] THOR = {
             {"output_res", 0}, {"res_scale", "1.5"}, {"res_scale_drc", "auto"}, {"dyn_res_min", 0},
-            {"edge_smoothing", true}, {"depth_of_field", true}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", true},
+            {"edge_smoothing", false}, {"depth_of_field", true}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", true},
             {"fps_generated", true}, {"fg_enabled", false}, {"fg_flow_scale", "1"},
             {"drc_shape", DrcShape.EXTEND}, {"cut_top", true}, {"tv_aspect", 0},
             {LevelHud.MAP, true}, {LevelHud.ALL, false},
@@ -21,7 +21,7 @@ final class Profiles {
 
     static final Object[][] SHIELD = {
             {"output_res", 720}, {"res_scale", "1"}, {"res_scale_drc", "auto"}, {"dyn_res_min", 0},
-            {"edge_smoothing", true}, {"depth_of_field", true}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", true},
+            {"edge_smoothing", false}, {"depth_of_field", true}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", true},
             {"fps_generated", true}, {"fg_enabled", false},
     };
 

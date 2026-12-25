@@ -175,6 +175,7 @@ Thor.
 - Rendering resolution, TV picture: 1080p
 - Rendering resolution, GamePad picture: Automatic
 - Dynamic resolution: Off
+- Edge smoothing: Off
 - Shadows: All
 - Frame rate: Interpolated 60 (2x 30)
 - Shape of the bottom picture: Extend, with Level map on
@@ -189,7 +190,8 @@ a Shield TV Pro (2019).
 - Output resolution: 720p
 - Rendering resolution, GamePad picture: Automatic
 - Dynamic resolution: Off
-- Edge smoothing, depth of field and sharper textures: On
+- Edge smoothing: Off
+- Depth of field and sharper textures: On
 - Bloom strength: 100%
 - Shadows: All
 - Frame rate: Interpolated 60 (2x 30)
