@@ -51,7 +51,6 @@ static uint64_t content_hash(const uint8_t* p, size_t n) {
 
 static uint64_t g_write_seq = 0;
 static std::vector<Surface*> g_linear_targets;  // linear-aligned colour render targets (never freed: see evict_unused_textures)
-static Surface* adopt_newer_alias(Surface* s);
 static bool restore_evicted(Surface* s, bool forRendering = false);
 static void take_cpu_writes(Surface* s);
 uint64_t next_write_seq() { return ++g_write_seq; }
@@ -610,7 +609,7 @@ Surface* find_or_create_surface(const SurfaceDesc& desc, bool forRendering) {
     return raw;
 }
 
-static Surface* adopt_newer_alias(Surface* s) {
+Surface* adopt_newer_alias(Surface* s) {
     if (!s || !s->aliased || !s->img.image || s->isDepth || s->fmt.compressed || s->fmt.convert != Convert::NONE) return s;
     Surface* newest = nullptr;
     auto range = R.surfaces.equal_range(s->addr);
@@ -648,7 +647,7 @@ static Surface* adopt_newer_alias(Surface* s) {
 // CB_COLORn_BASE holds the full guest address; CB_COLORn_TILE/FRAG hold width/height (our convention).
 constexpr uint32_t kDim2D = 1, kDim2DArray = 5;
 
-Surface* color_target(const uint32_t* regs, int i, uint32_t* slice) {
+Surface* color_target(const uint32_t* regs, int i, uint32_t* slice, bool adopt) {
     uint32_t base = regs[mmCB_COLOR0_BASE + i];
     if (!base) return nullptr;
     uint32_t size = regs[mmCB_COLOR0_SIZE + i], info = regs[mmCB_COLOR0_INFO + i];
@@ -669,7 +668,8 @@ Surface* color_target(const uint32_t* regs, int i, uint32_t* slice) {
     d.slices = slices;
     d.dim = slices > 1 ? kDim2DArray : kDim2D;
     Surface* s = find_or_create_surface(d, true);
-    return adopt_newer_alias(rescaled(s));
+    s = rescaled(s);
+    return adopt ? adopt_newer_alias(s) : s;
 }
 
 Surface* depth_target(const uint32_t* regs, uint32_t* slice) {
@@ -1865,6 +1865,7 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
     auto* s = (GX2Surface*)mem::ptr(srcAddr);
     auto* d = (GX2Surface*)mem::ptr(dstAddr);
     uint32_t sbase = level_address(s, srcMip), dbase = level_address(d, dstMip);
+    for (uint32_t a : {sbase, dbase}) draw_tv_page(a);
     uint32_t w = std::max<uint32_t>(s->width >> srcMip, 1), h = std::max<uint32_t>(s->height >> srcMip, 1);
     FormatInfo f = format_info((uint32_t)s->format.value(), false);
 

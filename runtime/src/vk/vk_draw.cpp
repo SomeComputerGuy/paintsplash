@@ -4715,7 +4715,7 @@ static float line_width(uint32_t cntl, float scale) {
 }
 
 static bool quad_corners(const uint32_t* regs, Shader* vs, const LatteFetchShader* fs, uint32_t indexType, uint32_t indexAddr,
-                         uint32_t baseVertex, float (&out)[4][4]) {
+                         uint32_t baseVertex, uint32_t count, float (&out)[4][4]) {
     if (!vs->positionTraced) {
         vs->positionTraced = true;
         vs->position = trace_position((const uint32_t*)mem::ptr(regs[mmSQ_PGM_START_VS] << 8), regs[mmSQ_PGM_START_VS + 1] * 2);
@@ -4725,6 +4725,14 @@ static bool quad_corners(const uint32_t* regs, Shader* vs, const LatteFetchShade
         if (v.kind == ShaderValue::Unknown) return false;
         if (v.kind == ShaderValue::Constant) {
             for (auto& vertex : out) vertex[c] = v.value;
+            continue;
+        }
+        if (v.kind == ShaderValue::PerVertex) {
+            for (uint32_t i = 0; i < count; i++) {
+                const uint64_t at = v.reg + (uint64_t)guest_index(indexType, indexAddr, i) + baseVertex;
+                if (at > 255) return false;
+                out[i][c] = gx2::bitsf(regs[mmSQ_ALU_CONSTANT0_0 + 0x400 + at * 4 + v.chan]);
+            }
             continue;
         }
         if (v.reg < 1 || v.reg > 32) return false;
@@ -4751,7 +4759,7 @@ static bool quad_corners(const uint32_t* regs, Shader* vs, const LatteFetchShade
         const uint32_t* buffer = &regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + attribute->attributeBufferIndex * 7];
         const uint64_t size = (uint64_t)buffer[1] + 1, stride = (buffer[2] >> 11) & 0xFFFF;
         if (!buffer[0] || buffer[0] + size > 0x100000000ull) return false;
-        for (uint32_t i = 0; i < 4; i++) {
+        for (uint32_t i = 0; i < count; i++) {
             if (select >= held) {
                 out[i][c] = select == 5 ? 1.0f : 0.0f;
                 continue;
@@ -4775,7 +4783,7 @@ static uint32_t units_reading(const uint32_t* regs, const Shader* sh, bool verte
     return n;
 }
 
-static uint32_t replaced_targets(const uint32_t* regs, Shader* vs, const Shader* ps, const LatteFetchShader* fs, uint32_t indexType,
+static uint32_t replaced_targets(const uint32_t* regs, bool rect, Shader* vs, const Shader* ps, const LatteFetchShader* fs, uint32_t indexType,
                                  uint32_t indexAddr, uint32_t baseVertex, Surface* const* colors, uint32_t targetMask, uint32_t w,
                                  uint32_t h, float k, float ky) {
     const uint32_t colorControl = regs[REGADDR::CB_COLOR_CONTROL];
@@ -4798,7 +4806,8 @@ static uint32_t replaced_targets(const uint32_t* regs, Shader* vs, const Shader*
     const float top = std::min(vp.y, vp.y + vp.height), bottom = std::max(vp.y, vp.y + vp.height);
     if (!(vp.x <= 0 && vp.x + vp.width >= (float)w && top <= 0 && bottom >= (float)h)) return 0;
     float corners[4][4];
-    return quad_corners(regs, vs, fs, indexType, indexAddr, baseVertex, corners) && quad_covers_clip_space(corners) ? replaced : 0;
+    if (!quad_corners(regs, vs, fs, indexType, indexAddr, baseVertex, rect ? 3 : 4, corners)) return 0;
+    return (rect ? rect_covers_clip_space(corners) : quad_covers_clip_space(corners)) ? replaced : 0;
 }
 
 static void note_title_text(const uint32_t* regs, const Shader* ps, const StageTextures& textures) {
@@ -5889,6 +5898,28 @@ struct HeldDraw {
     bool redrawing = false;
 };
 static HeldDraw g_corners;
+static HeldDraw g_tv_page;
+static const Surface* g_tv_page_target = nullptr;
+
+static void hold(HeldDraw& h, const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexType, uint32_t indexAddr, uint32_t baseVertex, uint32_t instances) {
+    h.regs.assign(regs, regs + kRegisters);
+    h.prim = prim, h.count = count, h.indexType = indexType, h.indexAddr = indexAddr;
+    h.baseVertex = baseVertex, h.instances = instances, h.frame = R.frame;
+}
+
+static void redraw(HeldDraw& h) {
+    prep_invalidate();
+    h.redrawing = true;
+    draw(h.regs.data(), h.prim, h.count, h.indexType, h.indexAddr, h.baseVertex, h.instances);
+    h.redrawing = false;
+    prep_invalidate();
+}
+
+void draw_tv_page(uint32_t addr) {
+    if (!g_tv_page_target || g_tv_page_target->addr != addr) return;
+    g_tv_page_target = nullptr;
+    redraw(g_tv_page);
+}
 
 static bool tall_picture() {
     float wide, up, down;
@@ -5898,13 +5929,9 @@ static bool tall_picture() {
 
 void draw_corners() {
     prep_invalidate();
-    HeldDraw& h = g_corners;
-    if (h.frame != R.frame) return;
-    h.redrawing = true;
-    draw(h.regs.data(), h.prim, h.count, h.indexType, h.indexAddr, h.baseVertex, h.instances);
-    h.redrawing = false;
-    prep_invalidate();
-    if (tall_picture()) h.frame = ~0ull;
+    if (g_corners.frame != R.frame) return;
+    redraw(g_corners);
+    if (tall_picture()) g_corners.frame = ~0ull;
 }
 
 void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexType, uint32_t indexAddr, uint32_t baseVertex,
@@ -5954,20 +5981,19 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     if (ps->effect == game_effects::EDGE_SMOOTHING && game_effects::rewrites_own_picture(regs[mmCB_COLOR0_BASE], &regs[REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS])) rp::scene_ends(color_target(regs, 0), depth_target(regs));
     if (effect_off(regs, ps->effect)) { g_skip[SK_EFFECT_OFF]++; return; }
     if (ps->effect == game_effects::DARK_CORNERS && !g_corners.redrawing && tall_picture()) {
-        g_corners.regs.assign(regs, regs + kRegisters);
-        g_corners.prim = prim, g_corners.count = count, g_corners.indexType = indexType, g_corners.indexAddr = indexAddr;
-        g_corners.baseVertex = baseVertex, g_corners.instances = instances, g_corners.frame = R.frame;
+        hold(g_corners, regs, prim, count, indexType, indexAddr, baseVertex, instances);
         return;
     }
     compile_deferred(vs);
     compile_deferred(ps);
+    if (g_tv_page_target && (units_reading(regs, vs, true, g_tv_page_target->addr) || units_reading(regs, ps, false, g_tv_page_target->addr))) draw_tv_page(g_tv_page_target->addr);
 
     const LatteContextRegister& lcr = *(const LatteContextRegister*)regs;
     Surface* colors[8] = {};
     uint32_t colorSlices[8] = {}, depthSlice = 0;
     uint8_t mask = LatteMRT::GetActiveColorBufferMask(ps->dec, lcr);
     for (int i = 0; i < 8; i++)
-        if (mask & (1 << i)) colors[i] = color_target(regs, i, &colorSlices[i]);
+        if (mask & (1 << i)) colors[i] = color_target(regs, i, &colorSlices[i], false);
     Surface* depth = LatteMRT::GetActiveDepthBufferMask(lcr) ? depth_target(regs, &depthSlice) : nullptr;
     if (shadows() < 2 && skip_shadow(regs, ps, colors[0])) { g_skip[SK_SHADOW]++; return; }
     // attachments that can't be rendered to on this device (or images that aren't 2D) are dropped
@@ -6090,9 +6116,19 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     StageTextures& vtex = P.vtex;
     StageTextures& ptex = P.ptex;
     uint32_t replaced = 0;
-    if (prim == 0x13 && count == 4 && instances == 1 && !hudCov && !cf && !cb && !sx && !sy && ex == w && ey == h &&
+    if ((prim == 0x13 ? count == 4 : prim == 0x11 && (count == 3 || count == 4)) && instances == 1 && !hudCov && !cf && !cb && !sx && !sy && ex == w && ey == h &&
         (!depth || borrowedDepth || !(depthControl & 3)))
-        replaced = replaced_targets(regs, vs, ps, fs, indexType, indexAddr, baseVertex, colors, targetMask, w, h, k, ky);
+        replaced = replaced_targets(regs, prim == 0x11, vs, ps, fs, indexType, indexAddr, baseVertex, colors, targetMask, w, h, k, ky);
+    if (replaced == 0x101 && mask == 1 && !g_tv_page.redrawing && tv_page_unseen(colors[0])) {
+        hold(g_tv_page, regs, prim, count, indexType, indexAddr, baseVertex, instances);
+        g_tv_page_target = colors[0];
+        return;
+    }
+    for (int i = 0; i < 8; i++) {
+        if (!(mask >> i & 1) || !colors[i]) continue;
+        if (g_tv_page_target && colors[i]->addr == g_tv_page_target->addr) g_tv_page_target = nullptr;
+        if (!(replaced >> (8 + i) & 1)) adopt_newer_alias(colors[i]);
+    }
     FeedbackSwapScope unswap;
     resolve_textures(regs, vs, true, colors, depth, replaced, vtex);
     resolve_textures(regs, ps, false, colors, depth, replaced, ptex);

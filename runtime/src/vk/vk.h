@@ -283,7 +283,8 @@ struct SurfaceDesc {
     bool isDepth = false;
 };
 Surface* find_or_create_surface(const SurfaceDesc& d, bool forRendering);
-Surface* color_target(const uint32_t* regs, int index, uint32_t* slice = nullptr);
+Surface* color_target(const uint32_t* regs, int index, uint32_t* slice = nullptr, bool adopt = true);
+Surface* adopt_newer_alias(Surface* s);
 Surface* depth_target(const uint32_t* regs, uint32_t* slice = nullptr);             // from DB_DEPTH_* registers
 Surface* surface_from_color_buffer(uint32_t gx2ColorBuffer, uint32_t* firstSlice = nullptr, uint32_t* numSlices = nullptr);
 Surface* surface_from_depth_buffer(uint32_t gx2DepthBuffer, uint32_t* firstSlice = nullptr, uint32_t* numSlices = nullptr);
@@ -311,6 +312,8 @@ float dynamic_resolution_busy();      // GPU busy share 0..1 over the last half 
 void dynres_gpu_interval(double startNs, double endNs);
 bool low_memory();
 bool tv_copy_waits(const Surface* s);
+bool tv_page_unseen(const Surface* s);
+void draw_tv_page(uint32_t addr);
 float dynres_scale(float setting);
 int dynamic_resolution_level();
 int dynamic_resolution_lowest();

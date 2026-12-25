@@ -3065,6 +3065,7 @@ bool take_pending_clear(Image& img, uint32_t layer, uint32_t w, uint32_t h, VkIm
 static void clear_surface(Surface* s, const float* rgba, bool clearDepth, float depth, bool clearStencil, uint32_t stencil,
                           uint32_t firstSlice = 0, uint32_t numSlices = 1) {
     if (!s || !s->img.image) return;
+    draw_tv_page(s->addr);
     uint32_t layers = std::min(numSlices, s->img.layers - std::min(firstSlice, s->img.layers - 1));
     if (lazy_clears() && layers == 1) {
         VkImageAspectFlags aspects = s->isDepth ? (clearDepth ? VK_IMAGE_ASPECT_DEPTH_BIT : 0) |
@@ -3275,6 +3276,10 @@ void copy_to_scan(uint32_t cb, uint32_t target) {
 
 bool tv_copy_waits(const Surface* s) { return s == g_pending_tv_s; }
 
+bool tv_page_unseen(const Surface* s) {
+    return tv_copy_waits(s) && g_pending_tv_frame + 1 >= R.frame && hidden_tv_on() && !g_tv_shown_last.load(std::memory_order_relaxed);
+}
+
 static void take_pending_tv(bool force) {
     if (!g_pending_tv_s || g_pending_tv_frame + 1 < R.frame) return;
     if (!force && !g_tv_shown_last.load(std::memory_order_relaxed)) return;
@@ -3293,6 +3298,7 @@ static void take_pending_tv(bool force) {
                 if (++changed == 1 || changed % 3600 == 0)
                     LOG("[hidden tv] late TV copy recorded from a surface written since the game's copy (%llu)", (unsigned long long)changed);
             }
+            draw_tv_page(s->addr);
             record_scan_copy(s, 1);
         }
         break;

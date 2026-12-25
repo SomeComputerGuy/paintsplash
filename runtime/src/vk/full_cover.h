@@ -7,7 +7,7 @@
 namespace gfx {
 
 struct ShaderValue {
-    enum Kind : uint8_t { Unknown, Input, Constant } kind = Unknown;
+    enum Kind : uint8_t { Unknown, Input, Constant, PerVertex } kind = Unknown;
     uint8_t reg = 0, chan = 0;
     float value = 0;
 };
@@ -20,14 +20,16 @@ inline ShaderPosition trace_position(const uint32_t* code, size_t words) {
     for (uint32_t r = 0; r < 128; r++)
         for (uint32_t c = 0; c < 4; c++) regs[r][c] = {V::Input, (uint8_t)r, (uint8_t)c, 0};
     ShaderPosition position{};
-    bool exported = false;
+    bool exported = false, numberLast = false, numberIndexes = false;
 
     auto alu = [&](size_t at, size_t count) {
         const size_t end = at + count;
+        numberLast = numberIndexes = false;
         if (end * 2 > words) return false;
         while (at < end) {
-            struct Move { uint32_t reg, chan, source, sourceChan; bool plain; } moves[5];
+            struct Move { uint32_t reg, chan, source, sourceChan; bool plain, indexed; } moves[5];
             uint32_t n = 0, literals = 0;
+            bool number = false, indexes = numberIndexes;
             for (bool last = false; !last; at++) {
                 if (at >= end || n == 5) return false;
                 const uint32_t w0 = code[at * 2], w1 = code[at * 2 + 1];
@@ -38,16 +40,24 @@ inline ShaderPosition trace_position(const uint32_t* code, size_t words) {
                 literal(w0 & 0x1FF, (w0 >> 10) & 3);
                 literal((w0 >> 13) & 0x1FF, (w0 >> 23) & 3);
                 if (op3) literal(w1 & 0x1FF, (w1 >> 10) & 3);
+                const uint32_t op = op3 ? ~0u : (w1 >> 7) & 0x7FF;
+                if (op == 0x6C) {
+                    const V& v = regs[w0 & 0x7F][(w0 >> 10) & 3];
+                    number = last && !(w0 & 0x1380) && !(w1 & 0x61) && v.kind == V::Input && !v.reg && !v.chan;
+                }
+                if (op >= 0x15 && op <= 0x18) indexes = op == 0x16 && numberLast && (w0 & 0x13FF) == 0xFF && !(w1 & 0x61);
                 if (!op3 && !(w1 & 0x10)) continue;
-                const bool move = !op3 && ((w1 >> 7) & 0x7FF) == 0x19 && !(w1 & 0x61) && !(w1 >> 31) && !(w0 & 0x1200);
-                moves[n++] = {(w1 >> 21) & 0x7F, (w1 >> 29) & 3, w0 & 0x1FF, (w0 >> 10) & 3, move};
+                const bool perVertex = numberIndexes && (w0 & 0x300) == 0x300 && !((w0 >> 26) & 7);
+                const bool move = op == 0x19 && !(w1 & 0x61) && !(w1 >> 31) && !(w0 & 0x1000) && (!(w0 & 0x200) || perVertex);
+                moves[n++] = {(w1 >> 21) & 0x7F, (w1 >> 29) & 3, w0 & 0x1FF, (w0 >> 10) & 3, move, perVertex};
             }
             if (at + literals > end) return false;
             V results[5];
             for (uint32_t i = 0; i < n; i++) {
                 const Move& m = moves[i];
                 if (!m.plain) continue;
-                if (m.source < 128) results[i] = regs[m.source][m.sourceChan];
+                if (m.source >= 256) { if (m.indexed) results[i] = {V::PerVertex, (uint8_t)m.source, (uint8_t)m.sourceChan, 0}; }
+                else if (m.source < 128) results[i] = regs[m.source][m.sourceChan];
                 else if (m.source == 248) results[i] = {V::Constant, 0, 0, 0.0f};
                 else if (m.source == 249) results[i] = {V::Constant, 0, 0, 1.0f};
                 else if (m.source == 253) {
@@ -57,6 +67,7 @@ inline ShaderPosition trace_position(const uint32_t* code, size_t words) {
             }
             for (uint32_t i = 0; i < n; i++) regs[moves[i].reg][moves[i].chan] = results[i];
             at += literals;
+            numberLast = number, numberIndexes = indexes;
         }
         return true;
     };
@@ -88,6 +99,15 @@ inline ShaderPosition trace_position(const uint32_t* code, size_t words) {
         if ((w1 >> 21) & 1) return exported ? position : unknown;
     }
     return unknown;
+}
+
+inline bool rect_covers_clip_space(const float (&v)[4][4]) {
+    for (int i = 0; i < 3; i++) {
+        const float *a = v[i], *b = v[(i + 1) % 3];
+        if ((a[0] != 1 && a[0] != -1) || (a[1] != 1 && a[1] != -1) || !(a[2] >= 0 && a[2] <= 1) || a[3] != 1) return false;
+        if ((a[0] == b[0] && a[1] == b[1]) || a[2] != b[2]) return false;
+    }
+    return true;
 }
 
 inline bool quad_covers_clip_space(const float (&v)[4][4]) {
