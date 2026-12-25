@@ -1,6 +1,5 @@
 #pragma once
 
-constexpr float kFall = 14;
 constexpr int kReal = 3;
 constexpr int kCell = 32, kRows = 80;
 
@@ -87,17 +86,42 @@ VkRect2D rect_from(const float low[2], const float high[2], uint32_t w, uint32_t
 }
 
 bool seen_at(const Points& points, const scene_camera::View& v, uint32_t w, uint32_t h, std::vector<std::array<float, 2>>& out) {
-    size_t behind = 0;
+    std::vector<std::array<float, 3>> front, behind;
     for (auto& p : points.at) {
-        float c[3] = {};
+        std::array<float, 3> c{};
         for (int j = 0; j < 3; j++)
             for (int k = 0; k < 3; k++) c[j] += v.axes[3 * k + j] * (p[k] - v.eye[k]);
-        if (-c[2] < v.znear) behind++;
-        else out.push_back({(c[0] / (-c[2] * v.tanX) * 0.5f + 0.5f) * (float)w, (0.5f - c[1] / (-c[2] * v.tanY) * 0.5f) * (float)h});
+        c[2] = -c[2];
+        (c[2] < v.znear ? behind : front).push_back(c);
     }
-    if (behind == points.at.size()) out.clear();
-    else if (behind) out = {{0, 0}, {(float)w, 0}, {0, (float)h}, {(float)w, (float)h}};
+    const size_t count = front.size();
+    for (size_t n = 0; n < count; n++)
+        for (auto& b : behind) {
+            const float t = (front[n][2] - v.znear) / (front[n][2] - b[2]);
+            front.push_back({between(front[n][0], b[0], t), between(front[n][1], b[1], t), v.znear});
+        }
+    for (auto& c : front) out.push_back({(c[0] / (c[2] * v.tanX) * 0.5f + 0.5f) * (float)w, (0.5f - c[1] / (c[2] * v.tanY) * 0.5f) * (float)h});
     return !out.empty();
+}
+
+std::vector<std::array<float, 2>> hull_of(std::vector<std::array<float, 2>>& at) {
+    std::sort(at.begin(), at.end());
+    std::vector<std::array<float, 2>> out;
+    for (int side = 0; side < 2; side++) {
+        const size_t first = out.size();
+        for (auto& p : at) {
+            while (out.size() >= first + 2) {
+                const auto &a = out[out.size() - 2], &b = out.back();
+                if ((double)(b[0] - a[0]) * (p[1] - a[1]) - (double)(b[1] - a[1]) * (p[0] - a[0]) > 0) break;
+                out.pop_back();
+            }
+            out.push_back(p);
+        }
+        out.pop_back();
+        std::reverse(at.begin(), at.end());
+    }
+    if (out.empty()) out.push_back(at[0]);
+    return out;
 }
 
 VkRect2D area_of(const Points& points, const scene_camera::View& v, uint32_t w, uint32_t h, float edge) {
@@ -114,6 +138,7 @@ bool fits(uint32_t w, uint32_t h) { return w <= 128 * kCell && h <= kRows * kCel
 bool add_cells(Grid& grid, const Points& points, const scene_camera::View& v, uint32_t w, uint32_t h, float edge) {
     std::vector<std::array<float, 2>> at;
     if (!seen_at(points, v, w, h, at)) return false;
+    at = hull_of(at);
     float low = 1e9f, high = -1e9f;
     for (auto& p : at) low = std::min(low, p[1]), high = std::max(high, p[1]);
     const float rows = (float)((h + kCell - 1) / kCell), columns = (float)((w + kCell - 1) / kCell);
@@ -122,19 +147,28 @@ bool add_cells(Grid& grid, const Points& points, const scene_camera::View& v, ui
     for (int row = first; row < last; row++) {
         const float top = std::clamp((float)(row * kCell) - edge, low, high), bottom = std::clamp((float)(row * kCell + kCell) + edge, low, high);
         float left = 1e9f, right = -1e9f;
-        for (auto& a : at)
-            for (auto& b : at) {
-                if (a[1] > b[1] || b[1] < top || a[1] > bottom) continue;
-                const float tall = b[1] - a[1];
-                for (float y : {std::max(a[1], top), std::min(b[1], bottom)}) {
-                    const float x = tall > 1e-3f ? a[0] + (b[0] - a[0]) * (y - a[1]) / tall : a[0];
-                    left = std::min(left, x), right = std::max(right, x);
-                }
+        for (size_t n = 0; n < at.size(); n++) {
+            const auto &one = at[n], &two = at[(n + 1) % at.size()], &a = one[1] < two[1] ? one : two, &b = one[1] < two[1] ? two : one;
+            if (b[1] < top || a[1] > bottom) continue;
+            const float tall = b[1] - a[1];
+            for (float y : {std::max(a[1], top), std::min(b[1], bottom)}) {
+                const float x = tall > 1e-3f ? a[0] + (b[0] - a[0]) * (y - a[1]) / tall : a[0];
+                left = std::min(left, x), right = std::max(right, x);
             }
+            if (tall <= 1e-3f) left = std::min(left, b[0]), right = std::max(right, b[0]);
+        }
         const int from = (int)std::clamp(std::floor((left - edge) / kCell), 0.0f, columns), to = (int)std::clamp(std::ceil((right + edge) / kCell), 0.0f, columns);
         for (int x = from; x < to; x++) grid.at[row][x / 32] |= 1u << (x % 32), any = true;
     }
     return any;
+}
+
+void add_cells(Grid& grid, const moving::Cast& cast, const float along[3], const scene_camera::View& v, uint32_t w, uint32_t h, float edge) {
+    for (const moving::Piece& part : cast) {
+        Points points;
+        points.add(part.box, along, part.fall);
+        add_cells(grid, points, v, w, h, edge);
+    }
 }
 
 std::vector<VkRect2D> areas_of(const Grid& grid, uint32_t w, uint32_t h) {
@@ -172,24 +206,26 @@ void plan_box(Shading& s, int m) {
     float low[2] = {1e9f, 1e9f}, high[2] = {-1e9f, -1e9f};
     for (size_t n = 0; n < s.now.bodies[m].size(); n++) {
         if (!s.seen[m][n]) continue;
-        Points points;
-        points.add(s.now.bodies[m][n], none, 0);
-        std::array<float, 4> rect{1e9f, 1e9f, -1e9f, -1e9f};
-        for (auto& p : points.at) {
-            float c[4];
-            for (int r = 0; r < 4; r++) {
-                const float* row = s.now.clip[m][r];
-                c[r] = row[0] * p[0] + row[1] * p[1] + row[2] * p[2] + row[3];
+        for (const moving::Piece& part : s.now.bodies[m][n]) {
+            Points points;
+            points.add(part.box, none, 0);
+            std::array<float, 4> rect{1e9f, 1e9f, -1e9f, -1e9f};
+            for (auto& p : points.at) {
+                float c[4];
+                for (int r = 0; r < 4; r++) {
+                    const float* row = s.now.clip[m][r];
+                    c[r] = row[0] * p[0] + row[1] * p[1] + row[2] * p[2] + row[3];
+                }
+                if (c[3] < 1e-3f) {
+                    rect = {0, 0, size, size};
+                    break;
+                }
+                const float at[2] = {(0.5f + 0.5f * c[0] / c[3]) * size, (0.5f - 0.5f * c[1] / c[3]) * size};
+                for (int i = 0; i < 2; i++) rect[i] = std::min(rect[i], at[i] - 4), rect[2 + i] = std::max(rect[2 + i], at[i] + 4);
             }
-            if (c[3] < 1e-3f) {
-                rect = {0, 0, size, size};
-                break;
-            }
-            const float at[2] = {(0.5f + 0.5f * c[0] / c[3]) * size, (0.5f - 0.5f * c[1] / c[3]) * size};
-            for (int i = 0; i < 2; i++) rect[i] = std::min(rect[i], at[i] - 4), rect[2 + i] = std::max(rect[2 + i], at[i] + 4);
+            for (int i = 0; i < 2; i++) low[i] = std::min(low[i], rect[i]), high[i] = std::max(high[i], rect[2 + i]);
+            rects.push_back(rect);
         }
-        for (int i = 0; i < 2; i++) low[i] = std::min(low[i], rect[i]), high[i] = std::max(high[i], rect[2 + i]);
-        rects.push_back(rect);
     }
     const VkRect2D r = rect_from(low, high, (uint32_t)size, (uint32_t)size);
     s.box[m][0] = r.offset.x, s.box[m][1] = r.offset.y, s.box[m][2] = r.offset.x + (int)r.extent.width, s.box[m][3] = r.offset.y + (int)r.extent.height;
@@ -225,11 +261,9 @@ bool plan(Shading& s, const scene_camera::View& v, const Grid& kept) {
     if (s.now.spots.size() > RP_SPOTS) s.now.spots.resize(RP_SPOTS);
     for (int m = 0; m < 2; m++) {
         if (!s.now.casters[m]) continue;
-        for (const moving::Box& b : s.now.bodies[m]) {
-            Points points;
-            points.add(b, s.now.sun, kFall);
+        for (const moving::Cast& c : s.now.bodies[m]) {
             Grid own;
-            add_cells(own, points, v, w, h, edge);
+            add_cells(own, c, s.now.sun, v, w, h, edge);
             s.seen[m].push_back(join(need, own, kept));
         }
         plan_box(s, m);

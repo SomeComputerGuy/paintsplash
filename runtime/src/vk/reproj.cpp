@@ -1055,11 +1055,7 @@ void lit(Surface* picture, Surface* light, Surface* normals) {
     const uint32_t w = picture->img.width, h = picture->img.height;
     if (!fits(w, h)) return;
     S.kept = Grid{};
-    for (const moving::Box& b : moving::may_cast(along)) {
-        Points points;
-        points.add(b, along, kFall);
-        add_cells(S.kept, points, view, w, h, 32 * std::max(1.0f, (float)h / 720.0f));
-    }
+    for (const moving::Cast& c : moving::may_cast(along)) add_cells(S.kept, c, along, view, w, h, 32 * std::max(1.0f, (float)h / 720.0f));
     S.litAreas = areas_of(S.kept, w, h);
     if (S.litAreas.empty()) return;
     const ProfName name("shadow parts");

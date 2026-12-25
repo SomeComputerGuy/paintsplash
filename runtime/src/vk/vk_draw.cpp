@@ -4853,6 +4853,7 @@ struct Thing {
     VkViewport view{};
     float away = 0, place[3] = {}, goes[2][3] = {};
     Box body{{1e9f, 1e9f, 1e9f}, {-1e9f, -1e9f, -1e9f}};
+    std::vector<Box> parts;
     bool known[2] = {false, false};
     bool slow = false, solid = false, figure = false, bones = false;
     Block block[LATTE_NUM_MAX_UNIFORM_BUFFERS];
@@ -5200,12 +5201,14 @@ void scene_done(uint32_t depth, bool uncleared) {
 
 using Uploads = std::unordered_map<uint32_t, Upload>;
 
-static bool boneless(const Thing& t) {
+static uint32_t bones_of(const Thing& t) {
     uint32_t bones = 1;
     const uint8_t *end = t.slot + t.blocks, *at = std::find(t.slot, end, kShape);
     if (at != end && t.block[at - t.slot].size >= kMatrix + sizeof bones) std::memcpy(&bones, g_now.bytes.data() + t.block[at - t.slot].at + kMatrix, sizeof bones);
-    return !bones;
+    return bones;
 }
+
+static bool boneless(const Thing& t) { return !bones_of(t); }
 
 static void bind_poses(Thing& t, int ways, const bool moves[2], std::vector<uint8_t> (&other)[2][2], Uploads& uploads) {
     const VkDeviceSize align = std::max<VkDeviceSize>(R.props.limits.minUniformBufferOffsetAlignment, 16);
@@ -5267,6 +5270,90 @@ static void grow(Box& body, const uint8_t* bytes, uint32_t matrices, const Box& 
             body.low[r] = std::min(body.low[r], middle - half), body.high[r] = std::max(body.high[r], middle + half);
         }
     }
+}
+
+struct Grip {
+    uint16_t bone;
+    Box box;
+};
+using Part = std::vector<Grip>;
+constexpr float kWhole = 12;
+
+static bool split_mesh(const Thing& t, uint32_t bones, uint32_t matrices, std::vector<Part>& out) {
+    using Latte::E_HWFMT;
+    if (t.prim != 4 || t.instances != 1 || t.vertexBuffers != 1 || !bones || bones > 8) return false;
+    const auto& v = t.vertices[0];
+    const LatteParsedFetchShaderAttribute *place = nullptr, *grips[2] = {}, *weights[2] = {};
+    for (auto& g : t.fs->bufferGroups)
+        for (int j = 0; j < g.attribCount; j++) {
+            const auto& a = g.attrib[j];
+            if (a.semanticId == 0) place = &a;
+            const bool four = a.format == E_HWFMT::HWFMT_8_8_8_8 && a.endianSwap == LatteConst::VertexFetchEndianMode::SWAP_NONE && !a.isSigned && a.ds[0] == 0 && a.ds[1] == 1 && a.ds[2] == 2 && a.ds[3] == 3 && a.offset + 4 <= v.stride;
+            if (four && a.nfa == 1 && (a.semanticId == 3 || a.semanticId == 4)) grips[a.semanticId - 3] = &a;
+            if (four && a.nfa == 0 && (a.semanticId == 5 || a.semanticId == 6)) weights[a.semanticId - 5] = &a;
+        }
+    if (!place || place->offset || v.stride < 12 || place->format != E_HWFMT::HWFMT_32_32_32_FLOAT || place->endianSwap != LatteConst::VertexFetchEndianMode::SWAP_U32) return false;
+    for (uint32_t k = 0; k * 4 < bones; k++)
+        if (!grips[k] || (bones > 1 && !weights[k])) return false;
+    std::vector<uint32_t> index;
+    VkPrimitiveTopology type;
+    if (!build_indices(t.prim, t.count, t.indexType, t.indexAddr, index, type) || type != VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST) return false;
+    std::vector<std::vector<int>> at(matrices);
+    std::vector<int> part(matrices, -1);
+    for (size_t n = 0; n + 3 <= index.size(); n += 3) {
+        int to = -1;
+        for (int corner = 0; corner < 3; corner++) {
+            const uint32_t vertex = index[n + corner] + t.baseVertex;
+            if ((uint64_t)(vertex + 1ull) * v.stride > v.size) return false;
+            const uint32_t from = v.addr + vertex * v.stride;
+            float p[3];
+            for (int c = 0; c < 3; c++) {
+                p[c] = gx2::bitsf(ld32(from + 4 * c));
+                if (!std::isfinite(p[c]) || std::abs(p[c]) > 1e4f) return false;
+            }
+            for (uint32_t k = 0; k < bones; k++) {
+                if (bones > 1 && !*mem::ptr(from + weights[k / 4]->offset + k % 4)) continue;
+                const uint32_t bone = *mem::ptr(from + grips[k / 4]->offset + k % 4);
+                if (bone >= matrices) return false;
+                if (to < 0) {
+                    if (part[bone] < 0) part[bone] = (int)out.size(), out.emplace_back();
+                    to = part[bone];
+                }
+                Part& own = out[to];
+                auto g = std::find_if(own.begin(), own.end(), [&](const Grip& g) { return g.bone == bone; });
+                if (g == own.end()) g = own.insert(own.end(), Grip{(uint16_t)bone, {{p[0], p[1], p[2]}, {p[0], p[1], p[2]}}});
+                for (int c = 0; c < 3; c++) g->box.low[c] = std::min(g->box.low[c], p[c]), g->box.high[c] = std::max(g->box.high[c], p[c]);
+            }
+        }
+    }
+    return !out.empty();
+}
+
+static const std::vector<Part>& parts_of(const Thing& t, uint32_t matrices) {
+    struct Split {
+        std::vector<Part> parts;
+        uint64_t gen = 0;
+    };
+    static std::unordered_map<uint64_t, Split> known;
+    if (known.size() > 1024) known.clear();
+    const uint32_t bones = bones_of(t);
+    const auto [it, fresh] = known.emplace(t.mesh * 31 + bones * 1024 + matrices, Split{});
+    Split& s = it->second;
+    if (!fresh && (!g_track_writes || !t.vertexBuffers || memw::unchanged_since(t.vertices[0].addr, t.vertices[0].size, s.gen))) return s.parts;
+    s.parts.clear();
+    s.gen = memw::now();
+    if (!split_mesh(t, bones, matrices, s.parts)) s.parts.clear();
+    return s.parts;
+}
+
+static bool large(const Box& b) { return std::max({b.high[0] - b.low[0], b.high[1] - b.low[1], b.high[2] - b.low[2]}) > kWhole; }
+
+static Box part_at(const Part& part, std::initializer_list<const uint8_t*> poses) {
+    Box b{{1e9f, 1e9f, 1e9f}, {-1e9f, -1e9f, -1e9f}};
+    for (const uint8_t* pose : poses)
+        for (const Grip& g : part)
+            if (pose) grow(b, pose + g.bone * kMatrix, 1, g.box);
+    return b;
 }
 
 static Found collect(std::vector<Thing>& things, size_t many, uint32_t depth, std::vector<Thing*>& found, Uploads& uploads, uint64_t frame, const float eye[3], float pixel, int ways) {
@@ -5336,6 +5423,15 @@ static Found collect(std::vector<Thing>& things, size_t many, uint32_t depth, st
         grow(t.body, g_now.bytes.data() + own.at, matrices, box);
         for (int way = 0; way < ways; way++)
             if (moves[way]) grow(t.body, other[way][root].data(), matrices, box);
+        t.parts.assign(1, t.body);
+        if (&things != &g_things && t.bones && matrices > 1 && large(t.body)) {
+            std::vector<Box> parts;
+            for (const Part& part : parts_of(t, matrices)) {
+                const Box b = part_at(part, {g_now.bytes.data() + own.at, moves[AHEAD] ? other[AHEAD][root].data() : nullptr, moves[BACK] ? other[BACK][root].data() : nullptr});
+                if (b.low[0] <= b.high[0]) parts.push_back(b);
+            }
+            if (!parts.empty()) t.parts.swap(parts);
+        }
         for (int way = 0; way < 2; way++) {
             t.known[way] = way < ways && known[way];
             Matrix to = at;
@@ -5362,7 +5458,36 @@ bool lit(Surface* const* colors, Surface* made[3]) {
     return true;
 }
 
-constexpr float kLongest = 15;
+constexpr float kFall = 14, kDeepest = 200;
+
+static std::vector<Box> g_ground;
+
+static void find_ground() {
+    g_ground.clear();
+    for (const Thing& t : g_things) {
+        const uint8_t *end = t.slot + t.blocks, *at = std::find(t.slot, end, kBones);
+        if (at == end || boneless(t)) at = std::find(t.slot, end, kShape);
+        if (t.figure || at == end) continue;
+        const Block& b = t.block[at - t.slot];
+        const uint32_t matrices = *at == kBones ? b.size / kMatrix : 1;
+        Box body{{1e9f, 1e9f, 1e9f}, {-1e9f, -1e9f, -1e9f}};
+        if (matrices <= 4) grow(body, g_now.bytes.data() + b.at, matrices, box_of(t));
+        if (body.low[0] <= body.high[0]) g_ground.push_back(body);
+    }
+    std::sort(g_ground.begin(), g_ground.end(), [](const Box& a, const Box& b) { return a.low[1] < b.low[1]; });
+}
+
+static float fall_of(const Box& b, const float way[3]) {
+    if (way[1] > -0.1f) return kFall;
+    for (const Box& g : g_ground) {
+        if (g.low[1] >= b.low[1]) break;
+        const float from = std::max(0.0f, (g.high[1] - b.low[1]) / way[1]), to = (g.low[1] - b.high[1]) / way[1];
+        bool under = from < kDeepest;
+        for (int i = 0; i < 3 && under; i += 2) under = g.low[i] <= b.high[i] + std::max(way[i] * from, way[i] * to) && g.high[i] >= b.low[i] + std::min(way[i] * from, way[i] * to);
+        if (under) return std::clamp(to, kFall, kDeepest);
+    }
+    return std::max(kFall, (b.low[1] - b.high[1]) / way[1]);
+}
 
 constexpr uint64_t kRest = 60;
 
@@ -5374,11 +5499,12 @@ static bool at_rest(uint32_t addr, bool moves) {
     return it == last.end() || R.frame - it->second > kRest;
 }
 
-std::vector<Box> may_cast(float along[3]) {
-    std::vector<Box> out;
+std::vector<Cast> may_cast(float along[3]) {
+    std::vector<Cast> out;
     const bool sun = g_sun.frame == R.frame;
     for (int i = 0; i < 3; i++) along[i] = sun ? g_sun.way[i] : 0;
     if (g_now.frame != R.frame || g_before.frame + 1 != R.frame) return out;
+    find_ground();
     for (auto* list : {&g_casters[0], &g_casters[1], &g_things})
         for (const Thing& t : *list) {
             if (sun == (list == &g_things)) continue;
@@ -5396,8 +5522,20 @@ std::vector<Box> may_cast(float along[3]) {
             Box body{{1e9f, 1e9f, 1e9f}, {-1e9f, -1e9f, -1e9f}};
             grow(body, now, matrices, box_of(t));
             if (body.low[0] > body.high[0]) continue;
-            for (int i = 0; i < 3; i++) body.low[i] -= 1.5f * step + 1, body.high[i] += 1.5f * step + 1;
-            out.push_back(body);
+            Cast cast;
+            auto add = [&](Box b, float step) {
+                for (int i = 0; i < 3; i++) b.low[i] -= 1.5f * step + 1, b.high[i] += 1.5f * step + 1;
+                cast.push_back({b, fall_of(b, along)});
+            };
+            if (bones && matrices > 1 && large(body))
+                for (const Part& part : parts_of(t, matrices)) {
+                    const Box b = part_at(part, {now});
+                    float step = 0;
+                    for (const Grip& g : part) step = std::max(step, reach(now + g.bone * kMatrix, was + g.bone * kMatrix, 1, g.box));
+                    if (b.low[0] <= b.high[0]) add(b, std::min(step, kFar));
+                }
+            if (cast.empty()) add(body, step);
+            out.push_back(cast);
         }
     return out;
 }
@@ -5458,9 +5596,12 @@ Shades shades(uint64_t frame, const float eye[3], float pixel, int ways) {
         std::memcpy(s.clip[m], all, sizeof all);
         Uploads uploads;
         collect(list, list.size(), list[0].depth, g_cast[m], uploads, frame, eye, pixel, ways);
-        std::erase_if(g_cast[m], [&](const Thing* t) { return left_alone(*t) || (m ? t->away + kLongest < s.reach[0] : t->away * 0.85f - kLongest > s.reach[0]); });
+        std::erase_if(g_cast[m], [&](const Thing* t) { return left_alone(*t) || (m ? t->away + fall_of(t->body, s.sun) + 1 < s.reach[0] : t->away * 0.85f - fall_of(t->body, s.sun) - 1 > s.reach[0]); });
         s.casters[m] = (uint32_t)g_cast[m].size();
-        for (const Thing* t : g_cast[m]) s.bodies[m].push_back(t->body);
+        for (const Thing* t : g_cast[m]) {
+            Cast& cast = s.bodies[m].emplace_back();
+            for (const Box& b : t->parts) cast.push_back({b, fall_of(b, s.sun)});
+        }
     }
     for (const Contact& c : g_contacts) {
         const uint32_t addr = twin(g_before, g_now, kContact, {c.addr, kContactSize, c.at});
