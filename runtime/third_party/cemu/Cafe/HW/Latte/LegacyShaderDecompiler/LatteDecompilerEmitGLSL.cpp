@@ -3224,9 +3224,9 @@ void _emitExportCode(LatteDecompilerShaderContext* shaderContext, LatteDecompile
 			uint32 vsSemanticId = _getVertexShaderOutParamSemanticId(shaderContext->contextRegisters, paramIndex);
 			if (vsSemanticId != 0xFF)
 			{
-				src->addFmt("passParameterSem{} = ", vsSemanticId);
+				src->addFmt("passParameterSem{} = paintsplash_bounded(", vsSemanticId);
 				_emitExportGPRReadCode(shaderContext, cfInstruction, LATTE_DECOMPILER_DTYPE_FLOAT, 0);
-				src->add(";" _CRLF);
+				src->add(");" _CRLF);
 			}
 			else
 			{
@@ -3789,6 +3789,8 @@ void LatteDecompiler_emitGLSLHelperFunctions(LatteDecompilerShaderContext* shade
 	// PAINTSPLASH: NaN -> 0 and infinity -> +-65000 in the pixel colour outputs (finiteColorOutputs)
 	if (shaderContext->options->finiteColorOutputs && shaderContext->shaderType == LatteConst::ShaderType::Pixel)
 		fCStr_shaderSource->add("vec4 paintsplash_finite(vec4 v){ v = mix(v, sign(v) * 65000.0, isinf(v)); return mix(v, vec4(0.0), isnan(v)); }" _CRLF);
+	if (shaderContext->shaderType == LatteConst::ShaderType::Vertex)
+		fCStr_shaderSource->add("vec4 paintsplash_bounded(vec4 v){ return clamp(mix(v, vec4(0.0), isnan(v)), -4294967296.0, 4294967296.0); }" _CRLF);
 	// mul non-ieee way (0*NaN/INF => 0.0)
 	if (shaderContext->options->strictMul)
 	{
