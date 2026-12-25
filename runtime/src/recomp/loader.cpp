@@ -30,6 +30,7 @@
 #include <fstream>
 #include <mutex>
 #include <set>
+#include <sstream>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -209,6 +210,31 @@ std::string manifest_path(const std::string& dir, const std::string& key) {
     return dir + "/set_" + hex(h, 20);
 }
 
+std::string functions_path(const std::string& manifest) { return manifest + ".functions"; }
+
+bool read_functions(const std::string& path, const std::string& key, Program& prog) {
+    const std::string all = read_file(path), end = "\n---\n" + key;
+    if (!all.ends_with(end)) return false;
+    std::istringstream in(all.substr(0, all.size() - end.size()));
+    size_t imports = 0, entries = 0;
+    in >> std::hex >> prog.sha256 >> prog.entry >> imports >> entries;
+    for (uint32_t slot; imports && in >> slot; imports--) {
+        Import& im = prog.imports[slot];
+        in >> im.lib >> im.name >> im.function >> im.dataAddr;
+    }
+    for (uint32_t at; entries && in >> at; entries--) prog.entries.push_back(at);
+    return true;
+}
+
+void write_functions(const std::string& path, const std::string& key, const Program& prog) {
+    std::ostringstream out;
+    out << std::hex << prog.sha256 << ' ' << prog.entry << ' ' << prog.imports.size() << ' ' << prog.entries.size();
+    for (auto& [slot, im] : prog.imports) out << '\n' << slot << ' ' << im.lib << ' ' << im.name << ' ' << im.function << ' ' << im.dataAddr;
+    for (uint32_t at : prog.entries) out << '\n' << at;
+    out << "\n---\n" << key;
+    if (!write_file(path + ".tmp", out.str()) || rename((path + ".tmp").c_str(), path.c_str()) != 0) unlink((path + ".tmp").c_str());
+}
+
 // the object files of `key` ("" key or a missing / foreign manifest: none)
 bool manifest_objects(const std::string& dir, const std::string& key, std::vector<std::string>& out) {
     if (key.empty()) return false;
@@ -227,10 +253,11 @@ bool manifest_objects(const std::string& dir, const std::string& key, std::vecto
 
 void keep_only(const std::string& dir, const std::string& path, const std::vector<std::string>& objects) {
     std::set<std::string> keep(objects.begin(), objects.end());
+    keep.insert({path.substr(dir.size() + 1), functions_path(path).substr(dir.size() + 1)});
     if (DIR* d = opendir(dir.c_str())) {
         while (dirent* e = readdir(d)) {
             std::string n = e->d_name;
-            if ((n.rfind("set_", 0) == 0 && dir + "/" + n != path) || (n.rfind("m_", 0) == 0 && !keep.count(n))) unlink((dir + "/" + n).c_str());
+            if ((n.starts_with("set_") || n.starts_with("m_")) && !keep.count(n)) unlink((dir + "/" + n).c_str());
         }
         closedir(d);
     }
@@ -357,7 +384,9 @@ bool load_game_code(const std::string& rpxPath, const std::string& dir, std::str
     auto t0 = std::chrono::steady_clock::now();
     auto ms = [&] { return (long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count(); };
     static Program prog;  // the tables point into it
-    if (!prog.load(rpxPath, err)) return false;
+    const std::string key = code_cache_key(rpxPath), kept = functions_path(manifest_path(dir, key));
+    const bool known = read_functions(kept, key, prog);
+    if (!known && !prog.load(rpxPath, err)) return false;
     if (!gameid::select(prog.sha256, prog.entry)) {
         err = rpxPath + " is not a supported game version";
         return false;
@@ -434,7 +463,6 @@ bool load_game_code(const std::string& rpxPath, const std::string& dir, std::str
 #endif
 
     std::vector<std::string> objectFiles;
-    const std::string key = code_cache_key(rpxPath);
     if (!manifest_objects(dir, key, objectFiles)) {
         err = "no compiled code for this game and mod packs in " + dir;
         return false;
@@ -522,6 +550,7 @@ bool load_game_code(const std::string& rpxPath, const std::string& dir, std::str
     g_recomp_imports = imports.data();
     g_recomp_import_count = (unsigned)imports.size();
     g_recomp_entry_point = prog.entry;
+    if (!known) write_functions(kept, key, prog);
     prog.forget_code();
     platform::trim_heap();
     log_msg("[recomp] loaded %zu objects: %zu functions, %zu imports (%zu unimplemented); analysis %ld ms, total %ld ms", objects,
