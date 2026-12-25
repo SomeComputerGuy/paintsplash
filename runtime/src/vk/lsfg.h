@@ -39,7 +39,7 @@ uint32_t input();
 // the images to present in order: the generated frames (none for the first frame after a resize
 // or without `generate`), then the input. They stay unchanged until record() was called
 // twice more.
-std::vector<const Image*> record(VkCommandBuffer cmd, bool generate);
+std::vector<const Image*> record(VkCommandBuffer cmd, bool generate, const float* time);
 VkImageView view_of(const Image* img);
 void destroy();
 // the GPU is idle: release everything (pipelines too); load() can be called again

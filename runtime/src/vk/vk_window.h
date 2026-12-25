@@ -80,6 +80,7 @@ void set_drc_unseen(bool unseen);
 void set_drc_back(uint32_t rgb);
 int drc_ready();
 void set_game_drawn(bool drawn);
+void set_game_step(int sixtieths);
 bool game_shown();
 bool drc_spread();
 uint64_t frames_submitted();

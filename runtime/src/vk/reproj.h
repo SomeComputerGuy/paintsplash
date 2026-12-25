@@ -27,6 +27,7 @@ struct Shown {
     VkFormat format;
     float upscale;
     int steps;
+    float time[3];
     std::function<void(const bool (&wanted)[3], VkImageView (&to)[3])> take;
     std::function<void(VkCommandBuffer cmd, VkRenderPass pass)> over;
 };

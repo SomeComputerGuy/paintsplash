@@ -263,7 +263,7 @@ struct Pass {
 };
 
 constexpr uint32_t kSlots = 3;  // frames kept: copies and features
-constexpr uint32_t kMaxLevels = 7, kMaxOut = 3;
+constexpr uint32_t kMaxLevels = 7, kMaxOut = 3, kUboFrames = 8;
 constexpr VkDeviceSize kUboStride = 256;
 
 struct Net {
@@ -485,11 +485,11 @@ LevelDims dims(uint32_t i) {
     return d;
 }
 
-void write_uniforms() {
+void write_uniforms(const float* time) {
     // [frame index (0: per-frame passes, k: k-th generated frame)][level]
     VmaAllocationInfo info{};
     vmaGetAllocationInfo(R.vma, g.uboAlloc, &info);
-    auto* base = (uint8_t*)info.pMappedData;
+    auto* base = (uint8_t*)info.pMappedData + g.frame % kUboFrames * (kMaxOut + 1) * kMaxLevels * kUboStride;
     for (uint32_t k = 0; k < kMaxOut + 1; k++)
         for (uint32_t l = 0; l < kMaxLevels; l++) {
             struct {
@@ -499,7 +499,7 @@ void write_uniforms() {
             u.firstIter = l == g.levels - 1;
             u.firstIterS = l == 2;
             u.resolutionInvScale = 1.0f / g.fs;
-            u.timestamp = k ? (float)k / g_cfg.multiplier : 0.0f;
+            u.timestamp = k && k < (uint32_t)g_cfg.multiplier ? 1 + time[k - 1] : 0.0f;
             u.uiThreshold = g_cfg.uiThreshold;
             memcpy(base + (k * kMaxLevels + l) * kUboStride, &u, sizeof u);
         }
@@ -660,7 +660,7 @@ void run(VkCommandBuffer cmd, const std::vector<Pass>& passes, std::vector<const
         const Pipe& pp = g_pipes[p.shader];
         if (pp.pipe != bound) vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pp.pipe);
         bound = pp.pipe;
-        uint32_t off = (uint32_t)((p.frameIndex * kMaxLevels + p.level) * kUboStride);
+        uint32_t off = (uint32_t)(((g.frame % kUboFrames * (kMaxOut + 1) + p.frameIndex) * kMaxLevels + p.level) * kUboStride);
         // a dynamic offset only for shaders with a uniform buffer (an extra one is invalid usage)
         vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pp.layout, 0, 1, &p.set, pp.dynamic ? 1 : 0, &off);
         vkCmdDispatch(cmd, p.gx, p.gy, 1);
@@ -795,14 +795,13 @@ bool resize(uint32_t w, uint32_t h) {
     }
 
     VkBufferCreateInfo bi{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
-    bi.size = (kMaxOut + 1) * kMaxLevels * kUboStride;
+    bi.size = kUboFrames * (kMaxOut + 1) * kMaxLevels * kUboStride;
     bi.usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;
     VmaAllocationCreateInfo ai{};
     ai.usage = VMA_MEMORY_USAGE_AUTO;
     ai.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT;
     ai.requiredFlags = VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
     VK_CHECK(vmaCreateBuffer(R.vma, &bi, &ai, &g.ubo, &g.uboAlloc, nullptr));
-    write_uniforms();
 
     VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 4096},
                                     {VK_DESCRIPTOR_TYPE_SAMPLER, 8192},
@@ -830,7 +829,7 @@ bool resize(uint32_t w, uint32_t h) {
     return true;
 }
 
-std::vector<const Image*> record(VkCommandBuffer cmd, bool generate) {
+std::vector<const Image*> record(VkCommandBuffer cmd, bool generate, const float* time) {
     if (g.fresh) {
         std::vector<VkImageMemoryBarrier> bs;
         auto isInput = [](const Tex* t) { return std::find(std::begin(g.frames), std::end(g.frames), t) != std::end(g.frames); };
@@ -882,6 +881,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, bool generate) {
         vkCmdResetQueryPool(cmd, g.queries, 2 * s, 2);
         vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, g.queries, 2 * s);
     }
+    write_uniforms(time);
     std::vector<const Tex*> written, read;
     generate = generate && g.frame > 0;
     const std::vector<Pass>& passes = generate ? g.genPasses[s][par] : g.framePasses[s];

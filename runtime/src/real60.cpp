@@ -6,6 +6,7 @@
 #include <cstring>
 #include <string>
 #include <unordered_map>
+#include <utility>
 
 #include "release.h"
 #include "runtime.h"
@@ -281,7 +282,7 @@ constexpr uint8_t kLoopedBefore = 2;
 bool g_on = false, g_inside = false, g_one_picture = false;
 int g_nested = 0;
 uint32_t g_ticks = 0;
-int g_step = 1, g_rounds = 0;
+int g_step = 1, g_rounds = 0, g_taken = 2;
 uint32_t g_picture = 0, g_rise_picture = 0;
 uint32_t g_pressed = 0, g_released = 0, g_pad_picture = 0;
 double g_rise = 0;
@@ -301,6 +302,8 @@ double part(double share) {
 }
 float factor() { return 2.0f * std::max(g_rounds, 1) / g_step; }
 }
+
+int take_step() { return std::exchange(g_taken, 2 / pictures(1)); }
 
 int whole_steps(float ticks, int limit) {
     static float rest = 0;
@@ -323,6 +326,7 @@ HLE(paintsplash, Real60Step) {
     const int limit = (int)ld32(c->r[29] + kLimit), step = whole_steps((float)c->f[12].ps0 - 0.1f, limit);
     g_on = on();
     g_step = step > limit + kLater ? 2 : std::clamp(step, 1, limit);
+    g_taken = g_step;
     g_rounds = (int)((g_ticks + g_step) / 2 - g_ticks / 2);
     g_ticks += g_step;
     g_picture++;

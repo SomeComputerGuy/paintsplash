@@ -1316,7 +1316,7 @@ void record(VkCommandBuffer cmd, const Shown& to) {
     Screen& pic = *to.picture;
     const float* const picRect = to.rect;
     const uint32_t w = to.size.width, h = to.size.height;
-    const int made = std::clamp(to.steps, 2, S.multiplier) - 1, realAt = real_slot(made + 1);
+    const int made = std::clamp(to.steps, 2, S.multiplier) - 1;
 
     Cam now;
     Motion ahead, back;
@@ -1330,10 +1330,7 @@ void record(VkCommandBuffer cmd, const Shown& to) {
         ahead = motion(now, next, now);
         back = motion(before, now, now);
     }
-    auto time_of = [&](int k) {
-        const int slot = k < realAt ? k : k + 1;
-        return (float)(slot - realAt) / (float)(made + 1);
-    };
+    auto time_of = [&](int k) { return to.time[k]; };
     const uint32_t picAddr = &pic == &R.tv ? S.tvAddr : S.drcAddr;
     const bool scene = S.sceneFrame + 1 == R.frame && S.scene.image && S.depth.image && pic.img.image;
     const moving::Found found = scene && S.sceneAddr == picAddr && (ahead.known || back.known) ? moving::gather(S.sceneFrame, now.view.eye, 2 * now.view.tanY / (float)S.scene.height, time_of(0) < 0 ? 2 : 1) : moving::Found{};
@@ -1410,6 +1407,7 @@ void record(VkCommandBuffer cmd, const Shown& to) {
     VkImageView window[3] = {};
     to.take(wanted, window);
     for (int k = 0; k < made; k++) wanted[k] = window[k] != VK_NULL_HANDLE;
+    if (std::count(wanted, wanted + made, true) == 0) return;
     const int timer = time_begin(cmd, made);
 
     // sampled images: layouts the renderer tracks (recorded into this command buffer before the pass)
