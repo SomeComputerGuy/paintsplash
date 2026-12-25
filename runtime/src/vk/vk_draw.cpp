@@ -5544,7 +5544,7 @@ static Found collect(std::vector<Thing>& things, size_t many, uint32_t depth, st
                 if (ways > BACK) std::memcpy(other[BACK][which].data(), was, b.size);
                 std::memcpy(other[AHEAD][which].data(), next, b.size);
                 const bool stale = !std::memcmp(other[AHEAD][which].data(), was, matrices * kMatrix);
-                for (int way = 0; way < ways; way++) step[way] = way == AHEAD && stale ? (std::memcmp(was, now, matrices * kMatrix) ? UNKNOWN : SAME) : step_of(now, other[way][which].data(), matrices, kFar, t.figure && !which ? eye : nullptr);
+                for (int way = 0; way < ways; way++) step[way] = way == AHEAD && stale ? (std::memcmp(was, now, matrices * kMatrix) ? UNKNOWN : SAME) : step_of(now, other[way][which].data(), way == AHEAD ? was : next, matrices, kFar, t.figure && !which ? eye : nullptr);
                 if (!which) {
                     last.at = b.at, last.from = (uint32_t)(was - g_before.bytes.data()), last.size = b.size, last.flat = t.figure;
                     std::copy_n(step, 2, last.step);

@@ -108,9 +108,11 @@ inline bool edge_on(const Matrix& a, const float eye[3]) {
     return std::abs(along) < 0.2f * a.length(2) * std::sqrt(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]);
 }
 
-inline Step step_of(const uint8_t* now, uint8_t* other, uint32_t matrices, float far, const float* flatFrom) {
-    bool about[3] = {}, held = false, moves = false;
-    float size[3] = {1, 1, 1}, foot[3] = {};
+inline bool redrawn(const Matrix& a, const Matrix& b) { return a.length(0) < 0.8f * b.length(0) || b.length(0) < 0.8f * a.length(0); }
+
+inline Step step_of(const uint8_t* now, uint8_t* other, const uint8_t* past, uint32_t matrices, float far, const float* flatFrom) {
+    bool about[3] = {}, held = false, anew = false, moves = false;
+    float size[3] = {1, 1, 1}, foot[3] = {}, go[3] = {};
     for (uint32_t k = 0; k < matrices; k++) {
         Matrix a, b;
         std::memcpy(&a, now + k * kMatrix, kMatrix);
@@ -132,7 +134,8 @@ inline Step step_of(const uint8_t* now, uint8_t* other, uint32_t matrices, float
             about[0] = about[2] = flatFrom && cosines < 0;
             for (int c = 0; c < 3; c++) held = held || a.length(c) < 0.4f * b.length(c) || b.length(c) < 0.4f * a.length(c) || (about[c] ? a.dot(b, c) > 0 : a.dot(b, c) < 0);
             if (held && !flatFrom) return UNKNOWN;
-            held = held || (flatFrom && !same && edge_on(a, flatFrom));
+            anew = flatFrom && redrawn(a, b);
+            held = held || anew || (flatFrom && !same && edge_on(a, flatFrom));
             for (int c = 0; c < 3 && flatFrom && !held; c++) size[c] = b.length(c) > 1e-4f ? a.length(c) / b.length(c) : 1;
             float up = 0, off = 0;
             for (int i = 0; i < 3; i++) {
@@ -145,8 +148,17 @@ inline Step step_of(const uint8_t* now, uint8_t* other, uint32_t matrices, float
             }
             const bool other = std::abs(size[0] - 1) > 1e-3f || std::abs(size[1] - 1) > 1e-3f;
             for (int i = 0; i < 3 && other && off < 0.1f; i++) foot[i] = -way[i];
+            if (anew) {
+                Matrix c;
+                std::memcpy(&c, past, kMatrix);
+                const float went[3] = {a.m[3] - c.m[3], a.m[7] - c.m[7], a.m[11] - c.m[11]};
+                const bool like = !redrawn(a, c) && went[0] * went[0] + went[1] * went[1] + went[2] * went[2] <= far * far;
+                float side = 0;
+                for (int i = 0; i < 3; i++) side += ((like ? went[i] : 0) - way[i] - foot[i]) * a.m[4 * i] / (a.length(0) * a.length(0));
+                for (int i = 0; i < 3; i++) go[i] = way[i] + foot[i] + side * a.m[4 * i];
+            }
         }
-        if (same) continue;
+        if (same && !anew) continue;
         bool apart = false;
         for (int c = 0; c < 3 && k && !flatFrom; c++) apart = apart || a.length(c) < 0.4f * b.length(c) || b.length(c) < 0.4f * a.length(c) || a.dot(b, c) < 0;
         if (apart) {
@@ -155,7 +167,7 @@ inline Step step_of(const uint8_t* now, uint8_t* other, uint32_t matrices, float
         }
         for (int i = 0; i < 12; i++)
             if (i % 4 < 3) b.m[i] = held ? a.m[i] : b.m[i] * (about[i % 4] ? -size[i % 4] : size[i % 4]);
-            else if (flatFrom) b.m[i] += foot[i / 4];
+            else if (flatFrom) b.m[i] = anew ? a.m[i] + go[i / 4] : b.m[i] + foot[i / 4];
         bool still = flatFrom != nullptr;
         for (int i = 0; i < 12; i++) still = still && std::abs(b.m[i] - a.m[i]) < 0.005f;
         moves = moves || !still;
