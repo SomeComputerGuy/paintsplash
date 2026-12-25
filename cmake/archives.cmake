@@ -1,6 +1,6 @@
 # liblzma for 7z archives (LZMA/LZMA2) in the mod pack import: library only
-FetchContent_Declare(xz URL https://github.com/tukaani-project/xz/archive/refs/tags/v5.8.1.tar.gz
-                     URL_HASH SHA256=bdbc23fbf9098843357e71e49685724fda2c320c29cb1b25fd90505f14bb0b3d)
+FetchContent_Declare(xz URL https://github.com/tukaani-project/xz/archive/refs/tags/v5.8.5.tar.gz
+                     URL_HASH SHA256=bb8cd43164df8cc54ed3359a66a78e8805a1fed0d40c7bac04ba89fac837c4f1)
 foreach(opt XZ_NLS XZ_DOC XZ_TOOL_XZ XZ_TOOL_XZDEC XZ_TOOL_LZMADEC XZ_TOOL_LZMAINFO XZ_TOOL_SCRIPTS XZ_DOXYGEN)
   set(${opt} OFF CACHE BOOL "" FORCE)
 endforeach()
