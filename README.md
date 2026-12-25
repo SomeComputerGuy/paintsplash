@@ -327,7 +327,7 @@ A ticked box means the feature is done. See [What works](#what-works) for what h
 - [ ] Card upgrades, on by default: with a full deck, a better version of a basic card replaces the weaker one, and the card shop takes the weaker one in trade (tested on a computer only)
 - [ ] Cemu graphic packs (in the app, untested)
 - [ ] Native code mods (mod SDK)
-- [ ] Cheats: 9999 coins, painted cards (in the app, untested)
+- [ ] Cheats, off by default, switchable at any moment: 9999 coins, free card shop, unlimited paint, bigger Hammer Scraps, unlimited HP, hearts and Mushroom cards that heal fully, painted cards, never lose cards, no chance visits by Kamek (tested on a computer only)
 
 ### Menu
 
