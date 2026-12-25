@@ -1677,9 +1677,10 @@ namespace
 			return it != of.end() && other.id && other.bounded() && std::find(it->second.begin(), it->second.end(), other.id) != it->second.end();
 		}
 
-		Range multiplied(LatteDecompilerALUInstruction& inst, const Range* s, bool zeroWins)
+		Range multiplied(LatteDecompilerALUInstruction& inst, const Range* s, bool writtenZero = false)
 		{
-			if (zeroWins)
+			const bool strict = multipliesStrictly(inst);
+			if (strict)
 				for (int i = 0; i < 2; i++)
 					if (!inst.sourceOperand[i].neg && rooted(roots, s[i], s[1 - i]))
 					{
@@ -1687,7 +1688,7 @@ namespace
 						inst.srcMayBeNonFinite &= ~3;
 						return {-2.0, 2.0};
 					}
-			return _product(s[0], s[1], sameValue(inst, s[0], s[1]), zeroWins);
+			return _product(s[0], s[1], sameValue(inst, s[0], s[1]), strict || writtenZero);
 		}
 
 		Range result(LatteDecompilerALUInstruction& inst, const Range* s)
@@ -1710,14 +1711,14 @@ namespace
 				case ALU_OP3_INST_CMOVGE_INT: return named(_joined(s[1], s[2]));
 				default: return _any();
 				}
-				const Range r = _sum(multiplied(inst, s, inst.opcode != ALU_OP3_INST_MULADD_IEEE), s[2]);
+				const Range r = _sum(multiplied(inst, s), s[2]);
 				return _made(r.lo * k, r.hi * k, r.nan);
 			}
 			switch (inst.opcode)
 			{
 			case ALU_OP2_INST_ADD: return _sum(s[0], s[1]);
-			case ALU_OP2_INST_MUL: return multiplied(inst, s, true);
-			case ALU_OP2_INST_MUL_IEEE: return multiplied(inst, s, false);
+			case ALU_OP2_INST_MUL: return multiplied(inst, s, GPU7_ALU_SRC_IS_CONST_0F(inst.sourceOperand[0].sel) || GPU7_ALU_SRC_IS_CONST_0F(inst.sourceOperand[1].sel));
+			case ALU_OP2_INST_MUL_IEEE: return multiplied(inst, s);
 			case ALU_OP2_INST_MAX:
 			case ALU_OP2_INST_MAX_DX10: return _larger(s[0], s[1], false);
 			case ALU_OP2_INST_MIN:
