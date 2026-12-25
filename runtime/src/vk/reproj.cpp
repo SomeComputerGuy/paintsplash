@@ -218,7 +218,7 @@ void main() {
   if (w > 1 && sum.a > 0.0) break;
   if (w >= 0 && w < 4) {
    weight = 0.0;
-   for (float k = 2.0; k < 42.0; k *= 1.3) {
+   for (float k = 2.0; k < 120.0; k *= k < 42.0 ? 1.3 : 1.7) {
     at = uv + k * hop * way * px;
     if (any(lessThan(at, vec2(0.0))) || any(greaterThan(at, vec2(1.0)))) break;
     if (textureLod(idImg, at, 0.0).g > 0.0) continue;
