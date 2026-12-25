@@ -596,6 +596,8 @@
     <string name="opt_cheats">Activar trucos</string>
     <string name="opt_cheat_coins">9999 monedas</string>
     <string name="opt_cheat_coins_hint">Tus monedas se quedan en 9999.</string>
+    <string name="opt_cheat_paint">Pintura ilimitada</string>
+    <string name="opt_cheat_paint_hint">Tu pintura siempre está al máximo.</string>
     <string name="opt_cheat_cards">Cartas pintadas</string>
     <string name="opt_cheat_cards_hint">Todas tus cartas están pintadas por completo.</string>
     <string name="opt_cheat_things">También los objetos reales</string>

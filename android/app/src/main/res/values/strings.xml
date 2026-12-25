@@ -583,6 +583,8 @@
     <string name="opt_cheats">Enable cheats</string>
     <string name="opt_cheat_coins">9999 coins</string>
     <string name="opt_cheat_coins_hint">Your coins stay at 9999.</string>
+    <string name="opt_cheat_paint">Unlimited paint</string>
+    <string name="opt_cheat_paint_hint">Your paint always stays full.</string>
     <string name="opt_cheat_cards">Painted cards</string>
     <string name="opt_cheat_cards_hint">All your cards are fully painted.</string>
     <string name="opt_cheat_things">Real thing cards too</string>

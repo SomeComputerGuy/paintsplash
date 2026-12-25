@@ -615,7 +615,7 @@ void init(const std::string& gameDir) {
     builtin("patch_menu_turn.asm", drc_turn::kPatch, "Game Menu over the cover");
     builtin("patch_builder.asm", kCsBuilderAsm, "waiting model builder");
     builtin("patch_battle_camera.asm", kCsBattleCameraAsm, "battle camera waits for Mario");
-    builtin("patch_cheats.asm", cheats::patch().c_str(), "coins kept by the cheat");
+    builtin("patch_cheats.asm", cheats::patch().c_str(), "coins and paint kept by the cheats");
     builtin("patch_unused_cards.asm", unused_cards::patch().c_str(), "unused cards");
     if (g_patch.writes.empty()) return;
     g_patch.caveLo = kCodeCave;

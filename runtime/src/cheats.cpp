@@ -17,9 +17,10 @@ constexpr uint32_t kCoins = 252, kCollected = 1032, kPouchSize = 2520;
 constexpr uint32_t kMostCoins = 9999, kMostCollected = 10000;
 constexpr uint32_t kCards = 280, kCardPlaces = 99, kItems = 184, kItemNumber = 80, kMostItems = 4096;
 constexpr uint32_t kItemPaint = 24, kItemPaintSize = 8;
+constexpr uint32_t kPaint = 260, kMostPaint = 276, kColours = 3;
 constexpr std::string_view kPainted = "_100", kCard = "PNL_", kReplica = "PNL_SMPL_";
 const release::Data kPouch{0x100B5F54}, kField{0x100B5EEC};
-std::atomic<bool> g_on{false}, g_coins{false}, g_cards{false}, g_things{false};
+std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_things{false};
 struct Thing {
     uint32_t real, replica, painted;
 };
@@ -28,6 +29,7 @@ std::vector<Thing> g_real_things;
 uint32_t g_painted_from = 0;
 
 bool coins() { return g_on.load(std::memory_order_relaxed) && g_coins.load(std::memory_order_relaxed); }
+bool paint() { return g_on.load(std::memory_order_relaxed) && g_paint.load(std::memory_order_relaxed); }
 bool cards() { return g_on.load(std::memory_order_relaxed) && g_cards.load(std::memory_order_relaxed); }
 bool things() { return cards() && g_things.load(std::memory_order_relaxed); }
 
@@ -80,14 +82,19 @@ void paint_things(bool on) {
     }
 }
 
-void paint(uint32_t card) {
+void fill(uint32_t pouch) {
+    const uint32_t most = ld32(pouch + kMostPaint);
+    for (uint32_t colour = 0; colour < kColours; colour++) raise(pouch + kPaint + colour * 4, most);
+}
+
+void colour_in(uint32_t card) {
     for (uint32_t end = card + kCardPlaces * 2; card < end; card += 2)
         if (const uint32_t number = ld16(card); number < g_painted.size() && g_painted[number]) st16(card, g_painted[number]);
 }
 }
 
 std::string patch() {
-    char text[512];
+    char text[1024];
     snprintf(text, sizeof text, R"ASM([CheatCode]
 moduleMatches = 0x7467d6cf, 0xca6b9a52
 .origin = codecave
@@ -103,14 +110,36 @@ bl import.paintsplash.CoinsKept
 mtlr r9
 stw r8, 0xFC(r3)
 b 0x%08X
+_PaintChanged:
+mflr r9
+bl import.paintsplash.PaintKept
+mtlr r9
+blr
+_PaintShown:
+mflr r9
+bl import.paintsplash.PaintFree
+mtlr r9
+stwu r1, -0x20(r1)
+b 0x%08X
+_PaintUsed:
+mflr r9
+bl import.paintsplash.PaintFree
+mtlr r9
+mflr r0
+b 0x%08X
 0x%08X = b _CoinsAdded
 0x%08X = b _CoinsSet
-)ASM", release::code(0x02212230), release::code(0x02212294), release::code(0x0221222C), release::code(0x02212290));
+0x%08X = b _PaintChanged
+0x%08X = b _PaintShown
+0x%08X = b _PaintUsed
+)ASM", release::code(0x02212230), release::code(0x02212294), release::code(0x02181270), release::code(0x021814D0), release::code(0x0221222C), release::code(0x02212290),
+             release::code(0x02212320), release::code(0x0218126C), release::code(0x021814CC));
     return text;
 }
 
 void enable(bool on) { g_on = on; }
 void keep_coins(bool on) { g_coins = on; }
+void keep_paint(bool on) { g_paint = on; }
 void paint_cards(bool on) { g_cards = on; }
 void paint_real_things(bool on) { g_things = on; }
 bool paints_cards() { return cards(); }
@@ -123,13 +152,23 @@ void on_swap() {
         raise(pouch + kCoins, kMostCoins);
         raise(pouch + kCollected, kMostCollected);
     }
+    if (paint() && state & (kPlaying | kBattle | kWorldMap)) fill(pouch);
     if (state & (kReady | kWorldMap) && !(state & (kMenu | kBattle | kCutout)) && painted_numbers()) {
-        if (cards()) paint(pouch + kCards);
+        if (cards()) colour_in(pouch + kCards);
         paint_things(things());
     }
 }
 
 HLE(paintsplash, CoinsKept) {
     if (coins()) c->r[8] = c->r[11] = kMostCoins;
+}
+
+HLE(paintsplash, PaintKept) {
+    if (paint()) fill(c->r[3]);
+}
+
+HLE(paintsplash, PaintFree) {
+    if (paint())
+        for (int colour = 1; colour <= 3; colour++) c->f[colour].ps0 = c->f[colour].ps1 = 0;
 }
 }

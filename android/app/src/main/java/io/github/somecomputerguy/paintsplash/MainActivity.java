@@ -1349,6 +1349,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         SafeStart.option("auto_state", prefs.getInt("auto_state", 0));
         SafeStart.option("cheats", prefs.getBoolean("cheats", false) ? 1 : 0);
         SafeStart.option("cheat_coins", prefs.getBoolean("cheat_coins", false) ? 1 : 0);
+        SafeStart.option("cheat_paint", prefs.getBoolean("cheat_paint", false) ? 1 : 0);
         SafeStart.option("cheat_cards", prefs.getBoolean("cheat_cards", false) ? 1 : 0);
         SafeStart.option("cheat_things", prefs.getBoolean("cheat_things", false) ? 1 : 0);
         SafeStart.option("detailed_log", prefs.getBoolean("detailed_log", false) ? 1 : 0);

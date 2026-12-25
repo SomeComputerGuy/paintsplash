@@ -596,6 +596,8 @@
     <string name="opt_cheats">Attiva i trucchi</string>
     <string name="opt_cheat_coins">9999 monete</string>
     <string name="opt_cheat_coins_hint">Le tue monete restano a 9999.</string>
+    <string name="opt_cheat_paint">Colore illimitato</string>
+    <string name="opt_cheat_paint_hint">Il tuo colore resta sempre al massimo.</string>
     <string name="opt_cheat_cards">Carte colorate</string>
     <string name="opt_cheat_cards_hint">Tutte le tue carte sono colorate completamente.</string>
     <string name="opt_cheat_things">Anche gli oggetti veri</string>

@@ -583,6 +583,8 @@
     <string name="opt_cheats">Включить читы</string>
     <string name="opt_cheat_coins">9999 монет</string>
     <string name="opt_cheat_coins_hint">У вас всегда остаётся 9999 монет.</string>
+    <string name="opt_cheat_paint">Бесконечная краска</string>
+    <string name="opt_cheat_paint_hint">Краска всегда на максимуме.</string>
     <string name="opt_cheat_cards">Раскрашенные карты</string>
     <string name="opt_cheat_cards_hint">Все ваши карты полностью раскрашены.</string>
     <string name="opt_cheat_things">И карты настоящих вещей</string>
