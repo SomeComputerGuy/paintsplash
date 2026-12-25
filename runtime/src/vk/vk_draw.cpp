@@ -7,6 +7,7 @@ extern "C" uint64_t g_draw_state_gen;    // gx2_core.cpp: bumped by any non-data
 // Draw calls on Vulkan: shader translation (Cemu decompiler, GLSL -> SPIR-V), pipelines, resource
 // binding and primitive submission. Binding conventions are those of
 // the Vulkan GLSL the decompiler emits (one descriptor set per stage, as in Cemu's Vulkan renderer).
+#include "../on_cores.h"
 #include "../packs.h"
 #include "../title_texts.h"
 #include "area_sample.h"
@@ -4144,6 +4145,35 @@ static size_t heap_used() {
 #endif
 }
 
+struct CacheRecord {
+    long at = 0;
+    uint32_t hdr[3] = {};
+    std::vector<uint8_t> packed, raw;
+    bool whole = false;
+};
+
+static std::vector<CacheRecord> cache_records(FILE* f) {
+    std::vector<CacheRecord> records;
+    while (records.size() < 1024) {
+        CacheRecord r;
+        r.at = ftell(f);
+        if (fread(r.hdr, sizeof r.hdr, 1, f) != 1 || r.hdr[1] > kMaxCacheRecBytes || r.hdr[2] > kMaxCacheRecBytes) break;
+        r.packed.resize(r.hdr[2]);
+        if (fread(r.packed.data(), 1, r.hdr[2], f) != r.hdr[2]) break;
+        records.push_back(std::move(r));
+    }
+    std::atomic<size_t> next{0};
+    on_cores([&] {
+        for (size_t i; (i = next++) < records.size();) {
+            CacheRecord& r = records[i];
+            r.raw.resize(r.hdr[1]);
+            uLongf size = r.hdr[1];
+            r.whole = uncompress(r.raw.data(), &size, r.packed.data(), r.hdr[2]) == Z_OK && size == r.hdr[1];
+        }
+    });
+    return records;
+}
+
 static void cache_load() {
     struct Done { ~Done() { g_cache_state = 2; } } done;  // on every way out
     g_cache_state = 1;
@@ -4175,14 +4205,13 @@ static void cache_load() {
         static std::vector<uint32_t> regs(0x10000);
         g_cache_replaying = true;
         g_defer_compiles = true;
-        uint32_t hdr[3];
         long good = 0;
-        for (long recAt = 0; good = recAt, fread(hdr, sizeof hdr, 1, f) == 1; recAt = ftell(f)) {
-            if (hdr[1] > kMaxCacheRecBytes || hdr[2] > kMaxCacheRecBytes) break;
-            std::vector<uint8_t> comp(hdr[2]), raw(hdr[1]);
-            if (fread(comp.data(), 1, hdr[2], f) != hdr[2]) break;
-            uLongf rsize = hdr[1];
-            if (uncompress(raw.data(), &rsize, comp.data(), hdr[2]) != Z_OK || rsize != hdr[1]) break;
+        std::vector<CacheRecord> records;
+        for (size_t place = 0;; place++) {
+            good = (long)fileBytes;
+            if (place == records.size()) records = cache_records(f), place = 0;
+            if (records.empty() || !records[place].whole) break;
+            const auto& [recAt, hdr, packed, raw, whole] = records[place];
             const uint8_t* p = raw.data();
             const uint8_t* end = p + raw.size();
             const uint32_t recBytes = (uint32_t)sizeof hdr + hdr[2];

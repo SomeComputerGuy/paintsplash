@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 #pragma once
 #include "full_state_header.h"
+#include "on_cores.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -23,12 +24,6 @@ inline constexpr uint32_t kStreamBlock = 65536;
 inline constexpr uint64_t kMaxStateBytes = 2ull << 30;
 inline bool full_state_version_supported(uint32_t version) {
     return version == kStreamVersion;
-}
-template <class F> void on_cores(F&& work) {
-    std::vector<std::thread> pool;
-    for (unsigned t = std::clamp(std::thread::hardware_concurrency(), 1u, 8u); t > 1; t--) pool.emplace_back(std::ref(work));
-    work();
-    for (std::thread& t : pool) t.join();
 }
 inline constexpr uint32_t kBlockRun = 16;
 struct Piece { const void* data; size_t size; };

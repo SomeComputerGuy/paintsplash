@@ -12,6 +12,7 @@
 #include <unistd.h>
 #include <zlib.h>
 
+#include "../on_cores.h"
 #include "runtime.h"
 #include "../platform.h"
 #include "vk_background_checkpoint.h"
@@ -87,15 +88,24 @@ bool parse(const std::vector<uint8_t>& file, uint64_t fingerprint, std::vector<L
         if (bytes > kMaxBytes) return false;
         const size_t padded = (size_t(packed) + 3) & ~size_t(3);
         if (padded > file.size() - pos) return false;
-        std::vector<uint32_t> code;
-        code.resize(size_t(words));
-        uLongf length = uLongf(words) * 4;
-        if (uncompress(reinterpret_cast<Bytef*>(code.data()), &length, file.data() + pos, uLong(packed)) != Z_OK ||
-            length != uLongf(words) * 4 || !spirv_valid(code))
-            return false;
-        modules.push_back({pos, uint32_t(packed), uint32_t(words), words_digest(code.data(), code.size())});
+        modules.push_back({pos, uint32_t(packed), uint32_t(words), 0});
         pos += padded;
     }
+    std::atomic<size_t> next{0};
+    std::atomic<bool> good{true};
+    on_cores([&] {
+        for (size_t i; good && (i = next++) < modules.size();) {
+            Loc& m = modules[i];
+            std::vector<uint32_t> code(m.words);
+            uLongf length = uLongf(m.words) * 4;
+            if (uncompress(reinterpret_cast<Bytef*>(code.data()), &length, file.data() + m.offset, uLong(m.packed)) != Z_OK ||
+                length != uLongf(m.words) * 4 || !spirv_valid(code))
+                good = false;
+            else
+                m.digest = words_digest(code.data(), code.size());
+        }
+    });
+    if (!good) return false;
     records.reserve(size_t(count));
     std::unordered_set<uint64_t> seenKeys;
     bytes += size_t(count) * kRecordBytes;
