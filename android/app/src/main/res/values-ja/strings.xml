@@ -602,6 +602,8 @@
     <string name="opt_cheat_things_hint">レモンやせんぷうきなど、本物のモノのカードにも色がぬられます。</string>
     <string name="opt_cheat_kamek">カメックを出さない</string>
     <string name="opt_cheat_kamek_hint">カメックがバトルに乱入して、カードにいたずらすることがなくなります。ストーリーには登場します。</string>
+    <string name="opt_cheat_strike">先制攻撃で必ず勝つ</string>
+    <string name="opt_cheat_strike_hint">先にジャンプやハンマーを当てると、どんなに強い敵でもすぐに倒せます。ボスやストーリーのバトルは、そのままです。</string>
     <string name="opt_cheat_hearts">ハートで全回復</string>
     <string name="opt_cheat_hearts_hint">ハートを取ると、HPが最大まで回復します。</string>
     <string name="opt_cheat_mushrooms">キノコで全回復</string>

@@ -28,12 +28,15 @@ const release::Data kAlign{0x10092A74}, kPriceText{0x10090B44}, kPriceLabel{0x10
 const release::Code kSetText{0x02633A30};
 constexpr uint32_t kHp = 244, kMostHp = 248, kUnitMostHp = 484, kUnitHp = 492, kUnits = 132, kFirstUnit = 24, kAttackAmount = 4716, kAttackScript = 256;
 constexpr std::string_view kMushroom = "btl/player/as_btl_kinoko";
-const release::Data kBattles{0x100B5F40};
+const release::Data kBattles{0x100B5F40}, kPeopleList{0x100B5F00};
 const release::Data kRating{0x100B34A0}, kRatingIsSet{0x100B34A8};
 constexpr uint32_t kExcellent = 7;
 constexpr uint32_t kGuardForbidden = 45, kAttackKind = 4468, kFrog = 10478, kTail = 10481, kHelmet = 10475;
 const release::Code kGuards{0x02120DF8}, kStartGuard{0x02120558}, kStartFrog{0x02120054}, kStartTail{0x0212019C}, kStartHelmet{0x02120298}, kSuitWorks{0x021C0C38};
-std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_no_kamek{false}, g_things{false}, g_shop{false}, g_fill_by_hearts{false}, g_fill_by_mushrooms{false}, g_keep_hp{false}, g_keep{false}, g_attacks{false}, g_blocks{false};
+constexpr uint32_t kEnemyKind = 2424, kEnemyBattle = 2436, kEnemyTouched = 2636, kEnemyBeaten = 2732, kEnemyStruck = 2764, kEnemyStampLevel = 2876, kEnemyHammerLevel = 2880, kEnemyActions = 2904, kEnemyRoams = 3101, kEnemyKamek = 3932;
+constexpr uint32_t kSearches = 2, kKindTouched = 40, kKindBeaten = 44, kKindStruck = 72, kKindStampLevel = 88, kKindHammerLevel = 90;
+constexpr std::string_view kEventBattle = "_EVT", kCrowd = "_LEGION";
+std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_no_kamek{false}, g_strike{false}, g_things{false}, g_shop{false}, g_fill_by_hearts{false}, g_fill_by_mushrooms{false}, g_keep_hp{false}, g_keep{false}, g_attacks{false}, g_blocks{false};
 std::atomic<int> g_scraps{1};
 struct Thing {
     uint32_t real, replica, painted;
@@ -160,6 +163,37 @@ release::Code best_guard(Cpu* c, uint32_t attack, uint32_t unit, uint32_t part) 
     return ld8(unit + kHelmet) && from_above ? kStartHelmet : kStartGuard;
 }
 
+std::string name_at(uint32_t at) { return ld32(at) ? mem::read_cstr(ld32(at)) : std::string(); }
+
+bool waits(uint32_t enemy) { return !ld8(enemy + kEnemyRoams) && !(ld32(enemy + kEnemyActions) & kSearches) && !ld32(enemy + kEnemyKamek); }
+
+bool waits_for_script(uint32_t enemy) {
+    if (waits(enemy)) return true;
+    const std::string battle = name_at(enemy + kEnemyBattle);
+    const uint32_t people = ld32(kPeopleList), list = people ? ld32(people + 12) : 0, count = list ? ld32(people + 16) : 0;
+    for (uint32_t i = 0; !battle.empty() && i < count; ++i) {
+        const uint32_t entry = ld32(list + 4 * i), other = entry ? ld32(entry) : 0;
+        if (other && ld32(other + kEnemyKind) && waits(other) && name_at(other + kEnemyBattle) == battle) return true;
+    }
+    return false;
+}
+
+bool ordinary(uint32_t enemy) {
+    const uint32_t kind = ld32(enemy + kEnemyKind);
+    if (!kind) return false;
+    const bool level = std::max((int16_t)ld16(kind + kKindStampLevel), (int16_t)ld16(kind + kKindHammerLevel)) >= 0;
+    if (level && std::max((int32_t)ld32(enemy + kEnemyStampLevel), (int32_t)ld32(enemy + kEnemyHammerLevel)) < 0) return false;
+    if (name_at(enemy + kEnemyStruck) != name_at(kind + kKindStruck)) return true;
+    if (name_at(enemy + kEnemyBattle).find(kEventBattle) != std::string::npos) return false;
+    const bool scripted = name_at(enemy + kEnemyBeaten) != name_at(kind + kKindBeaten) || name_at(enemy + kEnemyTouched) != name_at(kind + kKindTouched);
+    const int kamek = (int32_t)ld32(enemy + kEnemyKamek);
+    return kamek > 0 ? level || !scripted : !kamek && !scripted && (level || name_at(kind).ends_with(kCrowd)) && !waits_for_script(enemy);
+}
+
+int strike_level(uint32_t enemy, uint32_t level) {
+    return g_on.load(std::memory_order_relaxed) && g_strike.load(std::memory_order_relaxed) && ordinary(enemy) ? 0 : (int)ld32(enemy + level);
+}
+
 void hurt(uint32_t unit, double hp) { stf32(unit + kUnitHp, unlimited() && unit == mario() ? ldf32(unit + kUnitMostHp) : hp); }
 }
 
@@ -224,12 +258,15 @@ b 0x%08X
 0x%08X = bla import.paintsplash.MarioDrained
 0x%08X = bla import.paintsplash.GuardJudged
 0x%08X = bl _ScrapsPicked
+0x%08X = bla import.paintsplash.JumpStrikes
+0x%08X = bla import.paintsplash.HammerStrikes
 )ASM", release::code(0x02212230), release::code(0x02212294), release::code(0x02181270), release::code(0x021814D0), release::code(0x022CB468), release::code(0x02211048), release::code(0x0221222C), release::code(0x02212290),
              release::code(0x02212320), release::code(0x0218126C), release::code(0x021814CC), release::code(0x022CB464),
              release::code(0x02621F7C), release::code(0x0261F3DC), release::code(0x0262332C), release::code(0x026233D0),
              release::code(0x022C4DF0), release::code(0x022C7354),
              release::code(0x0213D0E8),
-             release::code(0x0231F770), release::code(0x0213DD40), release::code(0x02144274), release::code(0x0213C458), release::code(0x022C7374));
+             release::code(0x0231F770), release::code(0x0213DD40), release::code(0x02144274), release::code(0x0213C458), release::code(0x022C7374),
+             release::code(0x022EB604), release::code(0x022EB640));
     return text;
 }
 
@@ -250,6 +287,7 @@ void paint_real_things(bool on) { g_things = on; }
 bool paints_cards() { return cards(); }
 bool keeps_cards() { return g_on.load(std::memory_order_relaxed) && g_keep.load(std::memory_order_relaxed); }
 void keep_kamek_away(bool on) { g_no_kamek = on; }
+void win_first_strikes(bool on) { g_strike = on; }
 
 void on_swap() {
     using namespace game_state;
@@ -284,6 +322,9 @@ HLE(paintsplash, PaintFree) {
 HLE(paintsplash, KamekComes) {
     if (g_on.load(std::memory_order_relaxed) && g_no_kamek.load(std::memory_order_relaxed)) c->r[3] = 0;
 }
+
+HLE(paintsplash, JumpStrikes) { c->r[11] = strike_level(c->r[29], kEnemyStampLevel); }
+HLE(paintsplash, HammerStrikes) { c->r[6] = strike_level(c->r[29], kEnemyHammerLevel); }
 
 HLE(paintsplash, ShopRuns) {
     const uint32_t shop_task = c->r[31] = c->r[3];

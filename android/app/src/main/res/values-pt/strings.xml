@@ -599,6 +599,8 @@
     <string name="opt_cheat_things_hint">As cartas de objetos reais, como o limão ou a ventoinha, também ficam pintadas.</string>
     <string name="opt_cheat_kamek">Desativar o Kamek</string>
     <string name="opt_cheat_kamek_hint">O Kamek já não aparece nos combates para enfeitiçar as tuas cartas. Na história continua a aparecer.</string>
+    <string name="opt_cheat_strike">O primeiro golpe ganha sempre</string>
+    <string name="opt_cheat_strike_hint">Se saltares sobre um inimigo ou lhe acertares com o martelo primeiro, ele é logo derrotado, por mais forte que seja. Os combates com chefes e da história mantêm-se.</string>
     <string name="opt_cheat_hearts">Corações curam tudo</string>
     <string name="opt_cheat_hearts_hint">Cada coração que apanhas enche os teus PV ao máximo.</string>
     <string name="opt_cheat_mushrooms">Cogumelos curam tudo</string>

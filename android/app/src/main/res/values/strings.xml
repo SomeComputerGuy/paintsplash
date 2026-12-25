@@ -595,6 +595,8 @@
     <string name="opt_cheat_things_hint">The cards of real things, like the lemon or the fan, are painted as well.</string>
     <string name="opt_cheat_kamek">Disable Kamek</string>
     <string name="opt_cheat_kamek_hint">Kamek no longer bursts into battles to play tricks with your cards. He stays in the story.</string>
+    <string name="opt_cheat_strike">First strike always wins</string>
+    <string name="opt_cheat_strike_hint">Jump on an enemy or hit it with the hammer first and it is beaten at once, no matter how strong it is. Boss and story battles stay battles.</string>
     <string name="opt_cheat_hearts">Hearts heal fully</string>
     <string name="opt_cheat_hearts_hint">Every heart you pick up fills your HP to the maximum.</string>
     <string name="opt_cheat_mushrooms">Mushrooms heal fully</string>

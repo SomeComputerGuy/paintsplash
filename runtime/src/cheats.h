@@ -17,6 +17,7 @@ void fill_by_mushrooms(bool on);
 void keep_hp(bool on);
 bool paints_cards();
 void keep_kamek_away(bool on);
+void win_first_strikes(bool on);
 void keep_cards(bool on);
 bool keeps_cards();
 void perfect_attacks(bool on);
