@@ -151,11 +151,10 @@ inline Step step_of(const uint8_t* now, uint8_t* other, const uint8_t* past, uin
             if (anew) {
                 Matrix c;
                 std::memcpy(&c, past, kMatrix);
-                const float went[3] = {a.m[3] - c.m[3], a.m[7] - c.m[7], a.m[11] - c.m[11]};
-                const bool like = !redrawn(a, c) && went[0] * went[0] + went[1] * went[1] + went[2] * went[2] <= far * far;
-                float side = 0;
-                for (int i = 0; i < 3; i++) side += ((like ? went[i] : 0) - way[i] - foot[i]) * a.m[4 * i] / (a.length(0) * a.length(0));
-                for (int i = 0; i < 3; i++) go[i] = way[i] + foot[i] + side * a.m[4 * i];
+                float last = 0, next = 0, feet = 0;
+                for (int i = 0; i < 3; i++) last += (a.m[4 * i + 3] - c.m[4 * i + 3]) * a.m[4 * i], next += way[i] * a.m[4 * i], feet += foot[i] * a.m[4 * i];
+                const float side = std::clamp(redrawn(a, c) ? 0 : last, std::min(next, 0.0f), std::max(next, 0.0f)) - next - feet;
+                for (int i = 0; i < 3; i++) go[i] = way[i] + foot[i] + side * a.m[4 * i] / a.dot(a, 0);
             }
         }
         if (same && !anew) continue;
