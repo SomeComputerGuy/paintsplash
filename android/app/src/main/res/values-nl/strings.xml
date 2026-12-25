@@ -116,7 +116,7 @@
     <string name="opt_level_map_hint_tv">Toont tijdens het spelen een kaart van het level op de tv. Uit: het logo van het spel.</string>
     <string name="opt_level_map_all">Alles op de kaart tonen</string>
     <string name="opt_level_map_all_hint">Toont ook plekken en voorwerpen die je nog niet hebt gevonden. Uit: ze blijven verborgen.</string>
-    <string name="opt_map_fps">Kaartbeelden per seconde</string>
+    <string name="opt_map_fps">Framerate van de kaart</string>
     <string name="opt_map_fps_hint">60 beweegt vloeiender. 30 bespaart stroom.</string>
     <string name="opt_dyn_res">Dynamische resolutie</string>
     <string name="opt_dyn_res_hint">Verlaagt de renderresolutie, tot 540p, als het spel zijn framerate niet haalt, en verhoogt die weer als het kan. Het GamePad-beeld verandert niet.</string>

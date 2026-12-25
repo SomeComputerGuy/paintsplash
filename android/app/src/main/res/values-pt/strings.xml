@@ -116,7 +116,7 @@
     <string name="opt_level_map_hint_tv">Mostra um mapa do nível na TV enquanto jogas. Desligado: o logótipo do jogo.</string>
     <string name="opt_level_map_all">Mostrar tudo no mapa</string>
     <string name="opt_level_map_all_hint">Mostra também zonas e objetos que ainda não encontraste. Desligado: ficam escondidos.</string>
-    <string name="opt_map_fps">Imagens do mapa por segundo</string>
+    <string name="opt_map_fps">Taxa de fotogramas do mapa</string>
     <string name="opt_map_fps_hint">60 é mais fluido. 30 poupa bateria.</string>
     <string name="opt_dyn_res">Resolução dinâmica</string>
     <string name="opt_dyn_res_hint">Baixa a resolução de renderização, até 540p, quando o jogo não consegue manter a taxa de fotogramas e volta a subi-la quando consegue. Não altera a imagem do GamePad.</string>
