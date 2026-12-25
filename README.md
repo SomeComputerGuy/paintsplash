@@ -155,6 +155,8 @@ Near only and Off are less work for weaker devices.
 - Devices with 3 GB of memory, such as the NVIDIA Shield TV Pro: Android can end the game shortly
   after you press Home. Save in the game first, or turn on "Continue where I left off" under
   Settings > Saves.
+- On such devices, loading a save state after playing for a while can also end the game. Save in the
+  game first.
 - Native 60 is new: not every place in the game has been checked with it.
 - Interpolated 60 and 120: when the device cannot keep up, shadows, dust and water move less smoothly for a while.
 - Interpolated 60 and 120: on devices with less than 4.5 GB of memory, such as the Shield TV Pro, dust, water, fog
@@ -318,7 +320,7 @@ A ticked box means the feature is done. See [What works](#what-works) for what h
 
 - [x] Native 30
 - [ ] Native 60, off by default: the game itself draws 60 pictures a second (new, not checked everywhere)
-- [x] Interpolated 60 or 120: the camera, Mario, other characters, shadows, dust, water and see-through things move smoothly
+- [x] Interpolated 60 or 120: the camera, Mario, other characters, shadows, dust, water and see-through things move smoothly (dust, water and see-through things only with 4.5 GB of memory or more)
 - [x] Lossless frame generation with your own `Lossless.dll`
 
 ### GPU drivers (Android)
