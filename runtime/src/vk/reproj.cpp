@@ -164,7 +164,7 @@ bool dim(vec2 q, int k, int tile) {
  vec2 base = textureLod(baseImg, q, 0.0).rg;
  vec3 deep = 1.0 - textureLod(deepImg, q, 0.0).rgb;
  was = (1.0 - deep * base.r) * mix(1.0, spot.a, base.g);
- float then = lit[k] > lit.a ? base.r * (1.0 - lit[k]) / (1.0 - lit.a) : 1.0 - (1.0 - base.r) * lit[k] / max(lit.a, 0.001);
+ float then = lit[k] == lit.a ? base.r : lit[k] > lit.a ? base.r * (1.0 - lit[k]) / (1.0 - lit.a) : 1.0 - (1.0 - base.r) * lit[k] / max(lit.a, 0.001);
  will = (1.0 - deep * then) * mix(1.0, spot[k], base.g);
  return true;
 }
