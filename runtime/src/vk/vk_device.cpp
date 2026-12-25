@@ -476,6 +476,11 @@ std::chrono::steady_clock::time_point wait_record_submitted(uint64_t id) {
     return g_record_submitted_at[id % 128];
 }
 
+void wait_record_finished(uint64_t id) {
+    std::unique_lock<std::mutex> lk(g_record_mutex);
+    g_record_cv.wait(lk, [=] { return g_record_finished_id >= id; });
+}
+
 void wait_record_idle(bool drain = true) {
     uint64_t id, presentId;
     {
@@ -2762,6 +2767,7 @@ void fg_present_paced(const FgJob& job) {
 }
 
 void fg_show_drawn(const FgJob& job) {
+    static uint64_t before = 0;
     if (job.paced) fg_read_shown();
     for (const FgShot& shot : job.shots) {
         const int64_t handed = ns_of(wait_record_submitted(shot.picture.submitId));
@@ -2771,6 +2777,7 @@ void fg_show_drawn(const FgJob& job) {
             fg_present_by(shot.picture.own, false, shot.desired, std::max(shot.desired, ns_of(shot.at)), {shot.real, shot.near, handed});
             continue;
         }
+        wait_record_finished(std::exchange(before, shot.picture.submitId));
         {
             std::lock_guard<std::mutex> wl(g_window_mutex);
             if (!g_sc.sc || g_sc.life != shot.picture.life) continue;
