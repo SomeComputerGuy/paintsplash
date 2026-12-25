@@ -38,7 +38,7 @@ moduleMatches = 0xca6b9a52
 
 namespace {
 using Clock = std::chrono::steady_clock;
-const release::Data kPlayers{0x100B5EF0}, kField{0x100B5EEC}, kRoom{0x100B5EF8}, kTalk{0x100B5F7C}, kSoundOrders{0x10169804}, kGraphics{0x100B5EC8};
+const release::Data kPlayers{0x100B5EF0}, kField{0x100B5EEC}, kTalk{0x100B5F7C}, kSoundOrders{0x10169804}, kGraphics{0x100B5EC8};
 const release::Code kWindow{0x025E4910}, kWindowObject{0x025E4604}, kChoosing{0x025E52F0}, kCopiesPicture{0x0236BBAC};
 constexpr uint32_t kFieldPlaying = 0x0B, kHolds = 0xC58, kHeld = 8, kLetGo = 0x10, kWindows = 24, kCalls = 160, kWaitsForA = 76;
 constexpr uint32_t kOrdersUsed = 0x38, kOrdersLeft = 4;
@@ -78,7 +78,7 @@ bool mario_held() {
 }
 
 bool talk_waits(Cpu* c) {
-    static const uint32_t handle = mem::runtime_alloc(16, 4);
+    static const uint32_t handle = mem::host_alloc(16, 4);
     const uint32_t talk = ld32(kTalk), slot = ok(talk) ? ld32(talk + kWindows) : 0;
     if (!ok(slot) || !ld32(slot + 4)) return false;
     guest_call(c, kWindow, {handle, talk, 0});
@@ -154,7 +154,7 @@ void read(input::PadState& pad) {
 }
 
 static void after_step(Cpu* c) {
-    const uint32_t state = game_state::now();
+    const uint32_t state = game_state::read();
     const bool asked = g_asked.exchange(false), plays = field_plays();
     const bool elsewhere = settings_button::scene() != 'D' || state & (game_state::kTitle | game_state::kBattle | game_state::kMenu | game_state::kCutout);
     const bool held = plays && !elsewhere && mario_held();
