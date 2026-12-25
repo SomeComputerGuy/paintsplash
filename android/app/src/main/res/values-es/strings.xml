@@ -36,11 +36,11 @@
     <string name="opt_bloom">Intensidad del bloom</string>
     <string name="opt_bloom_hint">Resplandor alrededor de las zonas brillantes. 100% coincide con el juego original.</string>
     <string name="opt_depth_of_field">Profundidad de campo</string>
-    <string name="opt_depth_of_field_hint">Desenfoca el fondo en algunas escenas, como en el juego original. Desactivado: todo queda nítido.</string>
+    <string name="opt_depth_of_field_hint">Desenfoca el fondo en algunas escenas, como en el juego original. No: todo queda nítido.</string>
     <string name="opt_shadows">Sombras</string>
     <string name="opt_shadows_all">Todas</string>
     <string name="opt_shadows_near">Solo cercanas</string>
-    <string name="opt_shadows_hint">Solo cercanas: ninguna lejos de la cámara. Desactivado: ninguna sombra. Ambas dan menos trabajo a dispositivos menos potentes.</string>
+    <string name="opt_shadows_hint">Solo cercanas: ninguna lejos de la cámara. No: ninguna sombra. Ambas dan menos trabajo a dispositivos menos potentes.</string>
     <string name="opt_aspect">Relación de aspecto</string>
     <string name="opt_aspect_hint">16:9 mantiene la forma con bandas. Estirar llena la pantalla. Llenar corta los bordes. No cambia la imagen del GamePad.</string>
     <string name="opt_aspect_hint_tv">16:9 mantiene la forma con bandas. Estirar llena el televisor. Llenar corta los bordes. No cambia la imagen del GamePad.</string>
@@ -116,14 +116,14 @@
     <string name="opt_drc_shape_hint">Ajustar: imagen del GamePad en 16:9 con bandas. Estirar: llena la pantalla. Ampliar: llena el resto con arte del juego. El mapa del nivel necesita Ampliar.</string>
     <string name="opt_drc_shape_hint_plain">Ajustar: imagen del GamePad en 16:9 con bandas. Estirar: llena la pantalla.</string>
     <string name="opt_cut_top">Recortes en la pantalla superior</string>
-    <string name="opt_cut_top_hint">Al recortar, la imagen en la que dibujas está en la pantalla superior a resolución completa. Desactivado: sigue en la pantalla inferior.</string>
+    <string name="opt_cut_top_hint">Al recortar, la imagen en la que dibujas está en la pantalla superior a resolución completa. No: sigue en la pantalla inferior.</string>
     <string name="opt_cut_top_pad">Recortes en la imagen del televisor</string>
     <string name="opt_cut_top_hint_pad">Al recortar, la imagen en la que dibujas ocupa el lugar de la del televisor, a resolución completa. No: sigue en el lugar de la del GamePad.</string>
     <string name="opt_level_map">Mapa del nivel</string>
-    <string name="opt_level_map_hint">Muestra un mapa del nivel en la pantalla inferior mientras juegas. Desactivado: el logotipo del juego.</string>
+    <string name="opt_level_map_hint">Muestra un mapa del nivel en la pantalla inferior mientras juegas. No: el logotipo del juego.</string>
     <string name="opt_level_map_hint_pad">Muestra un mapa del nivel en la imagen del GamePad mientras juegas. No: el logotipo del juego.</string>
     <string name="opt_level_map_all">Mostrar todo en el mapa</string>
-    <string name="opt_level_map_all_hint">Muestra también zonas y objetos que aún no has encontrado. Desactivado: siguen ocultos.</string>
+    <string name="opt_level_map_all_hint">Muestra también zonas y objetos que aún no has encontrado. No: siguen ocultos.</string>
     <string name="opt_map_fps">Tasa de fotogramas del mapa</string>
     <string name="opt_map_fps_hint">60 se mueve con más fluidez. 30 ahorra batería.</string>
     <string name="opt_dyn_res">Resolución dinámica</string>
@@ -182,7 +182,7 @@
     <string name="opt_page_touch">Disposición de los controles en pantalla</string>
     <string name="opt_page_touch_hint">Mover, cambiar de tamaño u ocultar botones; stick izquierdo</string>
     <string name="opt_face_down">Boca abajo = pausa</string>
-    <string name="opt_face_down_hint">Si dejas el dispositivo boca abajo, el juego se pausa y la pantalla se apaga. Levántalo para seguir. No hace nada mientras haya una tele u otra pantalla conectada.</string>
+    <string name="opt_face_down_hint">Si dejas el dispositivo boca abajo, el juego se pausa y la pantalla se apaga. Levántalo para seguir. No hace nada mientras haya un televisor u otra pantalla conectados.</string>
     <string name="opt_page_controller">Configurar botones</string>
     <string name="opt_page_controller_hint">Mira y prueba qué hace cada botón, o cámbialo</string>
     <string name="opt_easy_buttons">Botones fáciles</string>
@@ -190,7 +190,7 @@
     <string name="opt_page_res">Resolución</string>
     <string name="opt_page_res_hint">Resolución de renderizado, resolución dinámica</string>
     <string name="opt_edge_smoothing">Suavizado de bordes</string>
-    <string name="opt_edge_smoothing_hint">El juego original suaviza un poco la imagen para ocultar los dientes de sierra. Desactivado: más nítido; mejor en alta resolución.</string>
+    <string name="opt_edge_smoothing_hint">El juego original suaviza un poco la imagen para ocultar los dientes de sierra. No: más nítido; mejor en alta resolución.</string>
     <string name="opt_page_quality">Calidad de imagen</string>
     <string name="opt_page_quality_hint">Suavizado de bordes, profundidad de campo, bloom, sombras, filtrado de texturas</string>
     <string name="opt_page_screen">Pantallas</string>
@@ -537,7 +537,7 @@
     <string name="edit_layout_flexible">Diseño flexible: los sticks aparecen donde apoyas los pulgares</string>
 
     <!-- Android TV (MainActivity.isTv): the setup with the remote, files without a file chooser -->
-    <string name="tv_setup_text">En una TV se juega con un mando (Bluetooth o USB); el mando a distancia funciona en los menús.\n\nPon tu .wua en una unidad USB o cópialo en esta carpeta de la TV (por ejemplo con adb push):\n%1$s</string>
+    <string name="tv_setup_text">En un televisor se juega con un mando (Bluetooth o USB); el mando a distancia funciona en los menús.\n\nPon tu .wua en una unidad USB o cópialo en esta carpeta del televisor (por ejemplo con adb push):\n%1$s</string>
     <string name="tv_import_button">Usar los archivos de la carpeta de la app</string>
     <string name="tv_import_title">Archivos de la carpeta de la app</string>
     <string name="tv_import_empty">La carpeta está vacía. Copia un archivo Cemu (.wua) de tu juego en:\n%1$s\n\nPor ejemplo desde un ordenador: adb push MiJuego.wua %1$s/</string>
@@ -705,9 +705,9 @@
     <string name="folder_newer">%1$s (más reciente)</string>
     <string name="folder_newer_files">%1$s\nEran más recientes que los elegidos</string>
     <string name="folder_not_saved">No se pudo guardar el cambio. Comprueba el espacio libre.</string>
-    <string name="folder_in_app">Dentro de la aplicación</string>
+    <string name="folder_in_app">Dentro de la app</string>
     <string name="folder_settings_info">La app lee este archivo en cada inicio y guarda en él cada cambio. Algunos ajustes propios de este dispositivo se quedan en la app.</string>
-    <string name="folder_settings_back">Tus ajustes se quedan como están y vuelven a guardarse dentro de la aplicación.\n\nEste archivo se queda donde está, pero ya no se usa:\n%1$s</string>
+    <string name="folder_settings_back">Tus ajustes se quedan como están y vuelven a guardarse dentro de la app.\n\nEste archivo se queda donde está, pero ya no se usa:\n%1$s</string>
     <string name="folder_allow_title">Android tiene que permitirlo</string>
     <string name="folder_allow_text">Para guardar archivos en una carpeta tuya, Paint Splash necesita acceso a todos los archivos. Actívalo en los ajustes de Android, que se abren ahora, y vuelve.\n\nPaint Splash solo usa las carpetas que elijas aquí. Si no lo permites, todo se queda como está.</string>
     <string name="files_allow_text">Para mostrar los archivos de este dispositivo y de las unidades USB, Paint Splash necesita acceso a todos los archivos. Actívalo en los ajustes de Android, que se abren ahora, y vuelve.\n\nSin él solo se puede usar la carpeta de la app.</string>
@@ -716,7 +716,7 @@
     <string name="folder_no_access_page">Este dispositivo no tiene una página de ajustes para permitirlo. Se sigue usando la carpeta estándar.</string>
     <string name="folder_missing_allow">Android ya no deja que Paint Splash use tus carpetas. No se ha perdido nada: vuelve a permitir el acceso a todos los archivos.</string>
     <string name="folder_not_local">Este lugar no se puede usar. Elige una carpeta de este dispositivo o de una tarjeta de memoria.</string>
-    <string name="folder_uninstall">Android borra esto al desinstalar la aplicación.</string>
+    <string name="folder_uninstall">Android borra esto al desinstalar la app.</string>
     <string name="folder_settings_bad">Este archivo de ajustes no se puede leer. No ha cambiado nada.</string>
     <string name="folder_wrong_game">Esto no es Paper Mario: Color Splash para Wii U, o no es una versión que Paint Splash pueda ejecutar.</string>
     <string name="folder_not_deleted">No se pudieron borrar algunos archivos. Inténtalo de nuevo.</string>

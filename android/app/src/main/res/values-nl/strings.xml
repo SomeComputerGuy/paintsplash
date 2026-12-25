@@ -641,7 +641,7 @@
     <string name="opt_cheat_block_hint">Elke aanval die je kunt afweren wordt afgeweerd, zonder dat je iets indrukt.</string>
     <string name="opt_group_third_party">Mods van anderen</string>
     <string name="opt_reset_settings">Alle instellingen herstellen</string>
-    <string name="opt_reset_settings_hint">Zet alle instellingen terug naar de standaard en start de app opnieuw. Je opgeslagen spel, opgeslagen standen, gamebestanden en mods blijven.</string>
+    <string name="opt_reset_settings_hint">Zet alle instellingen terug naar de standaard en start de app opnieuw. Je opgeslagen spel, save states, gamebestanden en mods blijven.</string>
     <string name="reset_settings_title">Alle instellingen herstellen?</string>
     <string name="reset_settings_text">Alle instellingen gaan terug naar de standaard, ook besturing, graphics en schermen, en de app start opnieuw. Je opgeslagen spel, save states, gamebestanden en mods blijven. Niet-opgeslagen voortgang gaat verloren.</string>
     <string name="reset_settings_go">Herstellen</string>

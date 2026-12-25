@@ -17,9 +17,9 @@
     <string name="pc_fullscreen_mac">Opción+Retorno</string>
     <string name="pc_two_windows">Segunda ventana para el GamePad</string>
     <string name="pc_two_windows_hint">La imagen del televisor y la del GamePad tienen cada una su ventana. %1$s hace lo mismo.</string>
-    <string name="pc_level_map_hint">Muestra un mapa del nivel en la ventana del GamePad mientras juegas. Desactivado: la imagen del GamePad del juego.</string>
+    <string name="pc_level_map_hint">Muestra un mapa del nivel en la ventana del GamePad mientras juegas. No: la imagen del GamePad del juego.</string>
     <string name="pc_cut_top">Recortes en la ventana del juego</string>
-    <string name="pc_cut_top_hint">Al recortar, la imagen sobre la que dibujas está en la ventana del juego. Desactivado: se queda en la ventana del GamePad.</string>
+    <string name="pc_cut_top_hint">Al recortar, la imagen sobre la que dibujas está en la ventana del juego. No: se queda en la ventana del GamePad.</string>
     <string name="pc_page_advanced_hint">Corrección de espera de CPU, registro, caché de shaders</string>
     <string name="opt_page_advanced_hint">VSync, corrección de espera de CPU, registro, caché de shaders</string>
     <string name="pc_rumble_hint">En el último mando que has usado</string>
@@ -37,7 +37,7 @@
     <string name="opt_reset_settings_hint">Devuelve todos los ajustes a sus valores predeterminados y reinicia Paint Splash. Se conservan tus partidas, estados guardados, archivos del juego y mods.</string>
     <string name="reset_settings_text">Todos los ajustes vuelven a sus valores predeterminados, incluidos los controles, los gráficos y las ventanas, y Paint Splash se reinicia. Se conservan tus partidas, estados guardados, archivos del juego y mods. Se pierde el progreso no guardado.</string>
     <string name="opt_resolution_hint">Automático se ajusta a la ventana. Más alto es más nítido y más exigente.</string>
-    <string name="opt_shadows_hint">Solo cercanas: ninguna lejos de la cámara. Desactivado: ninguna sombra. Ambas dan menos trabajo a ordenadores menos potentes.</string>
+    <string name="opt_shadows_hint">Solo cercanas: ninguna lejos de la cámara. No: ninguna sombra. Ambas dan menos trabajo a ordenadores menos potentes.</string>
     <string name="opt_vsync_hint">Corrige los tirones fuertes en algunos ordenadores, con algo más de retraso en los controles. La generación de fotogramas siempre lo usa.</string>
     <string name="pc_vsync_off_hint">No: menos retraso en los controles, pero la imagen puede cortarse. La generación de fotogramas siempre usa VSync.</string>
     <string name="state_no_memory">%1$s: no guardado, falta memoria libre. Cierra otros programas e inténtalo de nuevo.</string>

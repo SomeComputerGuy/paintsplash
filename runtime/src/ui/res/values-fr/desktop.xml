@@ -17,13 +17,13 @@
     <string name="pc_fullscreen_mac">Option+Retour</string>
     <string name="pc_two_windows">Deuxième fenêtre pour le GamePad</string>
     <string name="pc_two_windows_hint">L\'image du téléviseur et celle du GamePad ont chacune leur fenêtre. %1$s fait la même chose.</string>
-    <string name="pc_level_map_hint">Affiche une carte du niveau dans la fenêtre du GamePad pendant que vous jouez. Désactivé : l\'image du GamePad du jeu.</string>
+    <string name="pc_level_map_hint">Affiche une carte du niveau dans la fenêtre du GamePad pendant que vous jouez. Non : l\'image du GamePad du jeu.</string>
     <string name="pc_cut_top">Découpage dans la fenêtre du jeu</string>
-    <string name="pc_cut_top_hint">Pendant un découpage, l\'image sur laquelle vous dessinez est dans la fenêtre du jeu. Désactivé : elle reste dans la fenêtre du GamePad.</string>
+    <string name="pc_cut_top_hint">Pendant un découpage, l\'image sur laquelle vous dessinez est dans la fenêtre du jeu. Non : elle reste dans la fenêtre du GamePad.</string>
     <string name="pc_page_advanced_hint">Correctif d\'attente CPU, journal, cache des shaders</string>
     <string name="opt_page_advanced_hint">VSync, correctif d\'attente CPU, journal, cache des shaders</string>
     <string name="pc_rumble_hint">Sur la dernière manette utilisée</string>
-    <string name="pc_controller_note">Maintenez Start pour ouvrir les paramètres. Appuyez sur Select pour le menu du jeu.</string>
+    <string name="pc_controller_note">Maintenez Start pour ouvrir les réglages. Appuyez sur Select pour le menu du jeu.</string>
     <string name="pc_keyboard">Clavier</string>
     <string name="pc_starting">Le jeu démarre...</string>
     <string name="pc_slow_graphics">Paint Splash ne peut pas utiliser votre carte graphique. Seul un rendu logiciel lent a été trouvé (%1$s).\n\nInstallez ou mettez à jour le pilote de votre carte graphique. S\'il est à jour, vérifiez que votre compte utilisateur peut utiliser la carte graphique, puis relancez Paint Splash.</string>
@@ -37,7 +37,7 @@
     <string name="opt_reset_settings_hint">Remet tous les réglages par défaut et redémarre Paint Splash. Vos sauvegardes, états de sauvegarde, fichiers du jeu et mods sont conservés.</string>
     <string name="reset_settings_text">Tous les réglages reviennent par défaut, y compris les commandes, les graphismes et les fenêtres, et Paint Splash redémarre. Vos sauvegardes, états de sauvegarde, fichiers du jeu et mods sont conservés. La progression non sauvegardée est perdue.</string>
     <string name="opt_resolution_hint">Automatique s\'adapte à la fenêtre. Plus haut est plus net et plus exigeant.</string>
-    <string name="opt_shadows_hint">Proches : aucune loin de la caméra. Désactivé : aucune ombre. Les deux demandent moins de travail aux ordinateurs modestes.</string>
+    <string name="opt_shadows_hint">Proches : aucune loin de la caméra. Non : aucune ombre. Les deux demandent moins de travail aux ordinateurs modestes.</string>
     <string name="opt_vsync_hint">Corrige les fortes saccades sur certains ordinateurs, avec un peu plus de retard des commandes. La génération d\'images l\'utilise toujours.</string>
     <string name="pc_vsync_off_hint">Non : moins de retard des commandes, mais l\'image peut se déchirer. La génération d\'images utilise toujours VSync.</string>
     <string name="state_no_memory">%1$s : non enregistré, mémoire libre insuffisante. Fermez d\'autres programmes et réessayez.</string>
@@ -47,7 +47,7 @@
     <string name="pc_menu_tag">Menu</string>
     <string name="pc_keys">Touches</string>
     <string name="pc_keys_hint">Quelle touche correspond à quel bouton de la Wii U</string>
-    <string name="pc_keys_note">Choisissez un bouton de la Wii U, puis appuyez sur la touche voulue. Si elle est déjà utilisée, les deux sont échangées : chaque bouton garde ainsi une touche. Échap ouvre toujours les paramètres, %1$s la deuxième fenêtre, %2$s le plein écran. Dans les paramètres, les flèches, Entrée et Échap marchent toujours, ainsi que les touches choisies ici.</string>
+    <string name="pc_keys_note">Choisissez un bouton de la Wii U, puis appuyez sur la touche voulue. Si elle est déjà utilisée, les deux sont échangées : chaque bouton garde ainsi une touche. Échap ouvre toujours les réglages, %1$s la deuxième fenêtre, %2$s le plein écran. Dans les réglages, les flèches, Entrée et Échap marchent toujours, ainsi que les touches choisies ici.</string>
     <string name="pc_keys_press">Appuyez sur la touche pour %1$s (actuellement : %2$s).\n\nÉchap ou Annuler ne change rien.</string>
     <string name="pc_drop_file">Le sélecteur de fichiers n\'a pas pu s\'ouvrir. Déposez plutôt le fichier sur cette fenêtre.</string>
     <string name="pc_not_deleted">Certains fichiers n\'ont pas pu être supprimés. Réessayez.</string>

@@ -13,7 +13,7 @@
     <string name="fg_quality">Qualidade</string>
     <string name="opt_fg_network_hint">Qualidade fica mais fluida e é mais exigente</string>
     <string name="gpu_driver_about">Em dispositivos com GPU Adreno, o jogo pode usar um driver gráfico diferente do do sistema. Um driver Turnip vem incluído na aplicação e é usado por predefinição em GPUs Adreno. Aqui podes mudar para o driver do sistema ou instalar o teu próprio pacote de driver: um .zip no formato AdrenoTools, como usam outros emuladores. Um driver novo aplica-se depois de reiniciar. Se o jogo não arrancar com ele, o arranque seguinte volta ao driver do sistema.</string>
-    <string name="gpu_driver_bundled">incluído na app</string>
+    <string name="gpu_driver_bundled">incluído na aplicação</string>
     <string name="gpu_driver_fell_back">%1$s não funcionou, por isso corre o driver do sistema. O arranque seguinte tenta de novo com %1$s.</string>
     <string name="gpu_driver_install">Instalar pacote de driver</string>
     <string name="gpu_driver_install_hint">Um .zip de driver no formato AdrenoTools</string>
@@ -71,9 +71,9 @@
     <string name="cs_offer_later">Mais tarde</string>
     <string name="cs_offer_yes">Configurar</string>
     <string name="cs_profile_title">Perfil do dispositivo</string>
-    <string name="cs_profile_text">Este dispositivo é um AYN Thor. Usar o perfil AYN Thor? Aplica as definições de gráficos, fotogramas e ecrãs feitas para ele (Expandir no ecrã inferior, 60 fps interpolado). Pode mudar depois em Gráficos > Perfil.</string>
+    <string name="cs_profile_text">Este dispositivo é um AYN Thor. Usar o perfil AYN Thor? Aplica as definições de gráficos, fotogramas e ecrãs feitas para ele (Expandir no ecrã inferior, 60 fps interpolado). Podes mudar depois em Gráficos > Perfil.</string>
     <string name="cs_profile_use">Usar AYN Thor</string>
-    <string name="cs_profile_keep">Manter minhas configurações</string>
+    <string name="cs_profile_keep">Manter as minhas definições</string>
     <string name="cs_face_text">Como devem funcionar os quatro botões da direita?\n\nPor posição: como no GamePad da Wii U. O de baixo é o B da Wii U, o da direita o A.\n\nPor letras: o A do teu comando é o A do jogo, B é B, X é X e Y é Y.</string>
     <string name="cs_face_letters">Por letras</string>
     <string name="cs_face_position">Por posição</string>
@@ -112,7 +112,7 @@
     <string name="opt_drc_shape_hint">Ajustar mantém a imagem do GamePad em 16:9 com barras. Esticar preenche o ecrã todo. Expandir preenche o resto do ecrã com imagens do jogo. O mapa do nível precisa de Expandir.</string>
     <string name="opt_drc_shape_hint_plain">Ajustar mantém a imagem do GamePad em 16:9 com barras. Esticar preenche o ecrã todo.</string>
     <string name="opt_cut_top">Recortes no ecrã superior</string>
-    <string name="opt_cut_top_hint">Durante um recorte, a imagem em que desenha está no ecrã superior em resolução total. Desativado: fica no ecrã inferior.</string>
+    <string name="opt_cut_top_hint">Durante um recorte, a imagem em que desenhas está no ecrã superior em resolução total. Desligado: fica no ecrã inferior.</string>
     <string name="opt_cut_top_pad">Recortes na imagem da TV</string>
     <string name="opt_cut_top_hint_pad">Durante um recorte, a imagem em que desenhas fica no lugar da imagem da TV, em resolução total. Desligado: fica no lugar da imagem do GamePad.</string>
     <string name="opt_level_map">Mapa do nível</string>
@@ -124,7 +124,7 @@
     <string name="opt_map_fps_hint">60 é mais fluido. 30 poupa bateria.</string>
     <string name="opt_dyn_res">Resolução dinâmica</string>
     <string name="opt_dyn_res_hint">Baixa a resolução de renderização, até 540p, quando o jogo não consegue manter a taxa de fotogramas e volta a subi-la quando consegue. Não altera a imagem do GamePad.</string>
-    <string name="opt_dyn_res_none">Não funciona com este controlador gráfico</string>
+    <string name="opt_dyn_res_none">Não funciona com este driver gráfico</string>
     <string name="opt_export">Fazer cópia de segurança</string>
     <string name="opt_export_hint">Copia o jogo guardado, os estados guardados e as definições para um ficheiro</string>
     <string name="opt_fg_choose_dll">Selecionar Lossless.dll</string>
@@ -144,7 +144,7 @@
     <string name="opt_import_aside">O teu jogo guardado de antes da reposição</string>
     <string name="opt_interp">Taxa de fotogramas</string>
     <string name="opt_language">Língua do jogo</string>
-    <string name="opt_language_hint">O idioma da tua cópia do jogo, para o jogo e a app; aplica-se após reiniciar</string>
+    <string name="opt_language_hint">O idioma da tua cópia do jogo, para o jogo e a aplicação; aplica-se após reiniciar</string>
     <string name="opt_last_slot">Última sessão</string>
     <string name="opt_single">Modo de ecrã único</string>
     <string name="opt_single_hint">O jogo todo numa só imagem, como o modo sem TV do jogo. O outro ecrã não é usado. Durante o jogo, muda quando o Mario puder andar.</string>
@@ -236,11 +236,11 @@
     <string name="opt_perf_move">Mover a sobreposição</string>
     <string name="opt_perf_move_hint">Fecha o menu: arrasta a sobreposição com um dedo, toca noutro ponto quando acabares</string>
     <string name="opt_perf_screen">Ecrã da sobreposição</string>
-    <string name="opt_perf_screen_hint">Em cima: uma linha que pode mover. Em baixo: até 3 linhas na barra preta acima ou abaixo da imagem do GamePad.</string>
+    <string name="opt_perf_screen_hint">Em cima: uma linha que podes mover. Em baixo: até 3 linhas na barra preta acima ou abaixo da imagem do GamePad.</string>
     <string name="opt_perf_screen_hint_pad">Imagem da TV: uma linha que podes mover. Imagem do GamePad: até 3 linhas na barra preta acima ou abaixo.</string>
     <string name="opt_perf_reset">Repor a posição dela</string>
     <string name="opt_profile">Perfil</string>
-    <string name="opt_profile_hint">Aplica de uma vez as definições de gráficos, taxa de fotogramas e ecrãs feitas para um dispositivo. Mudar uma delas passa a Personalizada. Voltar a Personalizada repõe as suas definições.</string>
+    <string name="opt_profile_hint">Aplica de uma vez as definições de gráficos, taxa de fotogramas e ecrãs feitas para um dispositivo. Mudar uma delas passa a Personalizado. Voltar a Personalizado repõe as tuas definições.</string>
     <string name="opt_quit">Sair</string>
     <string name="opt_record_thread">Renderização multithread</string>
     <string name="opt_record_thread_hint">Divide o trabalho de desenho com um segundo núcleo da CPU. Mais rápido na maioria dos dispositivos, mais lento em poucos.</string>
@@ -306,7 +306,7 @@
     <string name="packs_no_texture_sizes">tamanhos e formatos de texturas</string>
     <string name="packs_versions">Feito para: %s (não esta versão do jogo)</string>
     <string name="perf_show">Mostrar a sobreposição</string>
-    <string name="preset_custom">Personalizada</string>
+    <string name="preset_custom">Personalizado</string>
     <string name="state_overwrite">Substituir o estado guardado %1$d?</string>
     <string name="state_saving">A guardar o estado...</string>
     <string name="state_saved">Estado guardado</string>
@@ -463,7 +463,7 @@
     <string name="packs_error">Não funciona: %s</string>
     <string name="packs_nothing">Nada que esta aplicação possa usar</string>
     <string name="packs_restart_ask">As mudanças nos pacotes de mods aplicam-se após reiniciar. Reiniciar o jogo agora? O progresso desde a última gravação perde-se.</string>
-    <string name="language_restart">O jogo e a app usam o novo idioma após reiniciar. O progresso não guardado perde-se.</string>
+    <string name="language_restart">O jogo e a aplicação usam o novo idioma após reiniciar. O progresso não guardado perde-se.</string>
     <string name="cache_loading">A carregar a cache de shaders...</string>
     <string name="cache_loading_detail">%1$,d shaders carregados</string>
     <string name="record_thread_restart">A definição aplica-se depois de reiniciar. O progresso não guardado perde-se.</string>
@@ -488,14 +488,14 @@
     <string name="gpu_driver_failed">O jogo não arrancou com o driver da GPU %1$s, por isso corre outra vez no driver do sistema. Podes escolher o driver outra vez em Gráficos › Avançado › Driver da GPU.</string>
     <string name="crash_title">O jogo fechou inesperadamente</string>
     <string name="crash_text_report">Foi guardado um registo de falha: partilhe-o ou relate a falha no GitHub.</string>
-    <string name="crash_text">«Modo seguro» arranca o jogo original sem os nossos acréscimos; as suas definições voltam no arranque seguinte.</string>
-    <string name="crash_info">Foi guardado um registo de falha. Se relatar o problema (por exemplo como issue no GitHub), anexa-o. Mostra onde o jogo falhou, a versão da aplicação, a versão do jogo, o modelo do dispositivo e as definições em uso. Não contém dados pessoais. «Modo seguro» arranca desta vez o jogo original, sem os nossos acréscimos, como a geração de fotogramas, uma resolução mais alta, o mapa do nível e os pacotes de mods. As suas definições voltam no arranque seguinte. Se um pacote de mods mudar o código do jogo, um arranque em «Modo seguro» e o arranque normal seguinte demoram cada um um pouco mais.</string>
+    <string name="crash_text">«Modo seguro» arranca o jogo original sem os nossos acréscimos; as tuas definições voltam no arranque seguinte.</string>
+    <string name="crash_info">Foi guardado um registo de falha. Se relatares o problema (por exemplo como issue no GitHub), anexa-o. Mostra onde o jogo falhou, a versão da aplicação, a versão do jogo, o modelo do dispositivo e as definições em uso. Não contém dados pessoais. «Modo seguro» arranca desta vez o jogo original, sem os nossos acréscimos, como a geração de fotogramas, uma resolução mais alta, o mapa do nível e os pacotes de mods. As tuas definições voltam no arranque seguinte. Se um pacote de mods mudar o código do jogo, um arranque em «Modo seguro» e o arranque normal seguinte demoram cada um um pouco mais.</string>
     <string name="crash_save">Guardar registo de falha</string>
     <string name="crash_share">Partilhar registo</string>
     <string name="crash_github">Relatar no GitHub</string>
     <string name="crash_github_text">Abre uma nova issue no GitHub e copia o relatório completo para a área de transferência.</string>
-    <string name="crash_github_info">Isto abre no navegador uma nova issue do Paint Splash no GitHub, com o título e um breve resumo já preenchidos. O relatório completo mostrado abaixo é copiado para a área de transferência: no GitHub, mantenha premida a caixa de texto por baixo do resumo e escolha Colar. Nada é enviado até publicar a issue lá.\n\nO relatório não contém dados pessoais: nem ID do dispositivo, nem nomes ou contas, nem caminhos de pastas, nem jogos guardados. Para anexar também o ficheiro de registo, escolha depois “Partilhar registo de falha” e anexe o ficheiro à issue.</string>
-    <string name="crash_github_paste">O relatório completo da falha está na área de transferência. Mantenha premida esta caixa de texto por baixo desta linha e escolha Colar. Se puder, anexe também o ficheiro de registo da falha: na aplicação, “Partilhar registo de falha”.</string>
+    <string name="crash_github_info">Isto abre no navegador uma nova issue do Paint Splash no GitHub, com o título e um breve resumo já preenchidos. O relatório completo mostrado abaixo é copiado para a área de transferência: no GitHub, mantém premida a caixa de texto por baixo do resumo e escolhe Colar. Nada é enviado até publicares a issue lá.\n\nO relatório não contém dados pessoais: nem ID do dispositivo, nem nomes ou contas, nem caminhos de pastas, nem jogos guardados. Para anexar também o ficheiro de registo, escolhe depois “Partilhar registo de falha” e anexa o ficheiro à issue.</string>
+    <string name="crash_github_paste">O relatório completo da falha está na área de transferência. Mantém premida a caixa de texto por baixo desta linha e escolhe Colar. Se puderes, anexa também o ficheiro de registo da falha: na aplicação, “Partilhar registo de falha”.</string>
     <string name="crash_github_send">Enviar</string>
     <string name="crash_github_collecting">A juntar o registo...</string>
     <string name="crash_github_no_browser">Não foi encontrado nenhum navegador para abrir o GitHub. O relatório está na área de transferência.</string>
@@ -508,8 +508,8 @@
     <string name="game_log_saves_text">Com o interruptor ligado, os ficheiros de gravação também são adicionados: o teu progresso tal como foi guardado pela última vez no jogo.</string>
     <string name="game_log_saves">Incluir ficheiros guardados</string>
     <string name="game_log_share_button">Partilhar</string>
-    <string name="game_log_github_info">Isto abre no navegador uma nova issue do Paint Splash no GitHub, com o título e um breve resumo já preenchidos, para um problema que não foi uma falha. O registo do jogo desta sessão mostrado abaixo é copiado para a área de transferência: no GitHub, mantenha premida a caixa de texto por baixo do resumo, escolha Colar e descreva o que aconteceu. Nada é enviado até publicar a issue lá.\n\nO registo não contém dados pessoais: nem ID do dispositivo, nem nomes ou contas, nem caminhos de pastas, nem jogos guardados.</string>
-    <string name="game_log_github_paste">O registo do jogo está na área de transferência. Mantenha premida a caixa de texto por baixo desta linha e escolha Colar. Descreva também o que aconteceu e o que esperava.</string>
+    <string name="game_log_github_info">Isto abre no navegador uma nova issue do Paint Splash no GitHub, com o título e um breve resumo já preenchidos, para um problema que não foi uma falha. O registo do jogo desta sessão mostrado abaixo é copiado para a área de transferência: no GitHub, mantém premida a caixa de texto por baixo do resumo, escolhe Colar e descreve o que aconteceu. Nada é enviado até publicares a issue lá.\n\nO registo não contém dados pessoais: nem ID do dispositivo, nem nomes ou contas, nem caminhos de pastas, nem jogos guardados.</string>
+    <string name="game_log_github_paste">O registo do jogo está na área de transferência. Mantém premida a caixa de texto por baixo desta linha e escolhe Colar. Descreve também o que aconteceu e o que esperavas.</string>
     <string name="crash_start_game">Jogar</string>
     <string name="crash_safe_mode">Modo seguro</string>
     <string name="crash_reset">Repor imagem</string>
@@ -539,7 +539,7 @@
     <string name="opt_remove_game">Remover ficheiros do jogo</string>
     <string name="opt_remove_game_hint">Liberta o armazenamento usado pelos ficheiros do jogo. O teu jogo guardado fica e podes configurar o jogo de novo.</string>
     <string name="remove_game_title">Remover ficheiros do jogo</string>
-    <string name="remove_game_text">Isto apaga os ficheiros do jogo e tudo o que foi feito a partir deles: o jogo extraído, o código do jogo preparado, os teus estados e as imagens, a letra e os sons de menu tirados do jogo.\n\nFicam: o teu jogo guardado, as cópias de segurança, as definições, os registos de falhas, os controladores de GPU, os pacotes de mods e a cache de shaders.\n\nO jogo para e abre-se o ecrã de configuração, onde podes configurar o jogo de novo.</string>
+    <string name="remove_game_text">Isto apaga os ficheiros do jogo e tudo o que foi feito a partir deles: o jogo extraído, o código do jogo preparado, os teus estados e as imagens, a letra e os sons de menu tirados do jogo.\n\nFicam: o teu jogo guardado, as cópias de segurança, as definições, os registos de falhas, os drivers de GPU, os pacotes de mods e a cache de shaders.\n\nO jogo para e abre-se o ecrã de configuração, onde podes configurar o jogo de novo.</string>
     <string name="remove_game_go">Remover</string>
     <string name="remove_game_done">Os ficheiros do jogo foram removidos. Configura o jogo de novo para jogar. O teu jogo guardado continua lá.</string>
     <string name="remove_progress">%1$d de %2$d ficheiros</string>
@@ -556,7 +556,7 @@
     <string name="opt_safe_restart">Reiniciar em modo seguro</string>
     <string name="opt_safe_restart_hint">Arranca desta vez o jogo original: resolução original, 30 fps, sem mods, sem batotas e sem os nossos outros acréscimos. As tuas definições voltam no arranque seguinte.</string>
     <string name="opt_normal_restart">Reiniciar normalmente</string>
-    <string name="opt_normal_restart_hint">O modo seguro está ativo. Arranca o jogo de novo com as definições próprias.</string>
+    <string name="opt_normal_restart_hint">O modo seguro está ativo. Arranca o jogo de novo com as tuas definições.</string>
     <string name="safe_restart_text">O progresso não guardado perde-se.</string>
     <string name="check_running">A verificar os ficheiros do jogo...</string>
     <string name="check_ok">Os %1$d ficheiros do jogo estão todos presentes e intactos.</string>
@@ -590,7 +590,7 @@
     <string name="opt_rumble_test">Testar vibração</string>
     <string name="quit_confirm">Sair do jogo agora?</string>
     <string name="opt_text_size">Tamanho do texto</string>
-    <string name="opt_text_size_hint">Tamanho dos textos da app, não dos do jogo. O menu muda logo; as outras páginas, no próximo arranque.</string>
+    <string name="opt_text_size_hint">Tamanho dos textos da aplicação, não dos do jogo. O menu muda logo; as outras páginas, no próximo arranque.</string>
     <string name="opt_orientation">Orientação do ecrã</string>
     <string name="opt_orientation_hint">Automática vira a imagem quando viras o dispositivo ao contrário.</string>
     <string-array name="orientation_modes">
@@ -618,7 +618,7 @@
     <string name="opt_cheat_scraps">Martelos EXP</string>
     <string name="opt_cheat_scraps_hint">Cada martelo EXP conta estas vezes, e o máximo de tinta sobe mais depressa.</string>
     <string name="opt_cheat_cards">Cartas pintadas</string>
-    <string name="opt_cheat_cards_hint">Todas as suas cartas ficam totalmente pintadas.</string>
+    <string name="opt_cheat_cards_hint">Todas as tuas cartas ficam totalmente pintadas.</string>
     <string name="opt_cheat_things">Também os objetos reais</string>
     <string name="opt_cheat_things_hint">As cartas de objetos reais, como o limão ou a ventoinha, também ficam pintadas.</string>
     <string name="opt_cheat_kamek">Desativar o Kamek</string>
@@ -641,7 +641,7 @@
     <string name="opt_cheat_block_hint">Todos os ataques que podem ser bloqueados são bloqueados, sem premires nada.</string>
     <string name="opt_group_third_party">Mods de outras pessoas</string>
     <string name="opt_reset_settings">Repor todas as definições</string>
-    <string name="opt_reset_settings_hint">Repõe todas as definições para o padrão e reinicia a app. Os teus jogos guardados, estados guardados, ficheiros do jogo e mods ficam.</string>
+    <string name="opt_reset_settings_hint">Repõe todas as definições para o padrão e reinicia a aplicação. Os teus jogos guardados, estados guardados, ficheiros do jogo e mods ficam.</string>
     <string name="reset_settings_title">Repor todas as definições?</string>
     <string name="reset_settings_text">Todas as definições voltam ao padrão, incluindo controlos, gráficos e ecrãs, e a aplicação reinicia. Os teus jogos guardados, estados guardados, ficheiros do jogo e mods ficam. O progresso não guardado perde-se.</string>
     <string name="reset_settings_go">Repor</string>

@@ -11,7 +11,7 @@
     <string name="pc_wua_bad">Este arquivo está danificado ou incompleto. Cria-o ou copia-o de novo e depois escolhe-o aqui.</string>
     <string name="pc_extract_info">O teu jogo está a ser copiado para este computador para o Paint Splash. Só é preciso fazer isto uma vez.\n\nEntretanto, podes usar outros programas. Se fechares esta janela, da próxima vez continua onde ficou.</string>
     <string name="pc_running">O Paint Splash já está a ser executado.</string>
-    <string name="pc_no_vulkan">Não foi encontrado nenhum controlador gráfico com Vulkan. Instala ou atualiza o controlador da tua placa gráfica e inicia o Paint Splash de novo.</string>
+    <string name="pc_no_vulkan">Não foi encontrado nenhum driver gráfico com Vulkan. Instala ou atualiza o driver da tua placa gráfica e inicia o Paint Splash de novo.</string>
     <string name="pc_no_code">Não foi possível ler o programa do jogo.</string>
     <string name="pc_fullscreen">Ecrã inteiro</string>
     <string name="pc_fullscreen_mac">Opção+Return</string>
@@ -26,7 +26,7 @@
     <string name="pc_controller_note">Mantém Start premido para abrir as definições. Prime Select para o menu do jogo.</string>
     <string name="pc_keyboard">Teclado</string>
     <string name="pc_starting">O jogo está a iniciar...</string>
-    <string name="pc_slow_graphics">O Paint Splash não consegue usar a tua placa gráfica. Só foram encontrados gráficos por software, que são lentos (%1$s).\n\nInstala ou atualiza o controlador da tua placa gráfica. Se estiver atualizado, verifica se a tua conta de utilizador pode usar a placa gráfica e inicia o Paint Splash de novo.</string>
+    <string name="pc_slow_graphics">O Paint Splash não consegue usar a tua placa gráfica. Só foram encontrados gráficos por software, que são lentos (%1$s).\n\nInstala ou atualiza o driver da tua placa gráfica. Se estiver atualizado, verifica se a tua conta de utilizador pode usar a placa gráfica e inicia o Paint Splash de novo.</string>
     <string name="compile_info">O jogo está a ser preparado para o teu computador. Pode demorar vários minutos, e algumas versões novas do Paint Splash obrigam a repetir.\n\nEntretanto, podes usar outros programas. Se for interrompido, continua onde ficou.</string>
     <string name="setup_welcome">Bem-vindo!\n\nO Paint Splash não contém ficheiros do jogo. Joga a tua própria cópia de Paper Mario: Color Splash para Wii U (versão americana, europeia ou japonesa).\n\nEscolhe um arquivo Cemu do teu jogo (.wua).\n\nO Paint Splash extrai então os ficheiros do jogo e prepara o código do jogo para este computador. Isso acontece uma vez e demora, dependendo do processador.</string>
     <string name="language_restart">O jogo e o Paint Splash usam o novo idioma após reiniciar. O progresso não guardado perde-se.</string>
@@ -59,7 +59,7 @@
     <string name="pc_manual">O manual abre no teu navegador web. Se não abrir, abre lá este endereço enquanto o Paint Splash está a funcionar:\n\n%1$s</string>
     <string name="manual_missing">Não é possível abrir o manual: falta na tua cópia do jogo ou este computador não tem navegador web.</string>
     <string name="perf_settings">Definições (resolução, efeitos)</string>
-    <string name="pc_crash_text">Foi guardado um registo de falha. Se relatar o problema no GitHub, anexe-o:\n%1$s\n\n«Modo seguro» arranca o jogo original sem os nossos acréscimos; as suas definições voltam no arranque seguinte.</string>
+    <string name="pc_crash_text">Foi guardado um registo de falha. Se relatares o problema no GitHub, anexa-o:\n%1$s\n\n«Modo seguro» arranca o jogo original sem os nossos acréscimos; as tuas definições voltam no arranque seguinte.</string>
     <string name="portable_on">Modo portátil: tudo é guardado na pasta “portable” ao lado do programa.\n%1$s</string>
     <string name="portable_read_only">O Paint Splash não consegue escrever na sua pasta portátil:\n%1$s\n\nPermite a escrita na pasta ou muda-lhe o nome para usar as pastas padrão.</string>
     <string name="portable_hidden">Uma pasta “portable” ao lado do PaintSplash não é usada? Sai, move só o PaintSplash para outra pasta no Finder, põe “portable” ao lado dele e volta a abri-lo.</string>

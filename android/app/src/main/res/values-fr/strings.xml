@@ -16,7 +16,7 @@
     <string name="fg_quality">Qualité</string>
     <string name="opt_fg_network_hint">Qualité est plus fluide et plus exigeant</string>
     <string name="gpu_driver_about">Sur les appareils avec un GPU Adreno, le jeu peut utiliser un autre pilote graphique que celui du système. Un pilote Turnip est fourni avec l\'application et utilisé par défaut sur les GPU Adreno. Ici, vous pouvez passer au pilote du système ou installer votre propre paquet de pilote : un .zip au format AdrenoTools, comme en utilisent d\'autres émulateurs. Un nouveau pilote s\'applique après un redémarrage. Si le jeu ne démarre pas avec lui, le démarrage suivant revient au pilote du système.</string>
-    <string name="gpu_driver_bundled">inclus dans l\'appli</string>
+    <string name="gpu_driver_bundled">inclus dans l\'application</string>
     <string name="gpu_driver_fell_back">%1$s n\'a pas fonctionné, le pilote du système est donc utilisé. Le prochain démarrage réessaiera avec %1$s.</string>
     <string name="gpu_driver_install">Installer un paquet de pilote</string>
     <string name="gpu_driver_install_hint">Un .zip de pilote au format AdrenoTools</string>
@@ -36,11 +36,11 @@
     <string name="opt_bloom">Intensité du bloom</string>
     <string name="opt_bloom_hint">Lueur autour des zones claires. 100% correspond au jeu original.</string>
     <string name="opt_depth_of_field">Profondeur de champ</string>
-    <string name="opt_depth_of_field_hint">Rend le fond flou dans certaines scènes, comme dans le jeu original. Désactivé : tout reste net.</string>
+    <string name="opt_depth_of_field_hint">Rend le fond flou dans certaines scènes, comme dans le jeu original. Non : tout reste net.</string>
     <string name="opt_shadows">Ombres</string>
     <string name="opt_shadows_all">Toutes</string>
     <string name="opt_shadows_near">Proches</string>
-    <string name="opt_shadows_hint">Proches : aucune loin de la caméra. Désactivé : aucune ombre. Les deux demandent moins de travail aux appareils modestes.</string>
+    <string name="opt_shadows_hint">Proches : aucune loin de la caméra. Non : aucune ombre. Les deux demandent moins de travail aux appareils modestes.</string>
     <string name="opt_aspect">Format d\'image</string>
     <string name="opt_aspect_hint">16:9 garde la forme avec des bandes. Étirer remplit l\'écran. Remplir coupe les bords. Ne change pas l\'image du GamePad.</string>
     <string name="opt_aspect_hint_tv">16:9 garde la forme avec des bandes. Étirer remplit le téléviseur. Remplir coupe les bords. Ne change pas l\'image du GamePad.</string>
@@ -116,14 +116,14 @@
     <string name="opt_drc_shape_hint">Ajuster : image du GamePad en 16:9 avec bandes. Étirer : remplit l\'écran. Étendre : remplit le reste avec l\'art du jeu. La carte du niveau a besoin d\'Étendre.</string>
     <string name="opt_drc_shape_hint_plain">Ajuster : image du GamePad en 16:9 avec bandes. Étirer : remplit l\'écran.</string>
     <string name="opt_cut_top">Découpages sur l\'écran du haut</string>
-    <string name="opt_cut_top_hint">Pendant un découpage, l\'image sur laquelle vous dessinez est sur l\'écran du haut en pleine résolution. Désactivé : elle reste sur l\'écran du bas.</string>
+    <string name="opt_cut_top_hint">Pendant un découpage, l\'image sur laquelle vous dessinez est sur l\'écran du haut en pleine résolution. Non : elle reste sur l\'écran du bas.</string>
     <string name="opt_cut_top_pad">Découpages dans l\'image du téléviseur</string>
     <string name="opt_cut_top_hint_pad">Pendant un découpage, l\'image sur laquelle vous dessinez prend la place de celle du téléviseur, en pleine résolution. Non : elle reste à la place de celle du GamePad.</string>
     <string name="opt_level_map">Carte du niveau</string>
-    <string name="opt_level_map_hint">Affiche une carte du niveau sur l\'écran du bas pendant que vous jouez. Désactivé : le logo du jeu.</string>
+    <string name="opt_level_map_hint">Affiche une carte du niveau sur l\'écran du bas pendant que vous jouez. Non : le logo du jeu.</string>
     <string name="opt_level_map_hint_pad">Affiche une carte du niveau dans l\'image du GamePad pendant que vous jouez. Non : le logo du jeu.</string>
     <string name="opt_level_map_all">Tout afficher sur la carte</string>
-    <string name="opt_level_map_all_hint">Affiche aussi les zones et les objets pas encore trouvés. Désactivé : ils restent cachés.</string>
+    <string name="opt_level_map_all_hint">Affiche aussi les zones et les objets pas encore trouvés. Non : ils restent cachés.</string>
     <string name="opt_map_fps">Fréquence d\'images de la carte</string>
     <string name="opt_map_fps_hint">60 est plus fluide. 30 économise la batterie.</string>
     <string name="opt_dyn_res">Résolution dynamique</string>
@@ -172,7 +172,7 @@
     <string name="opt_unused_cards">Garder les cartes inutilisées</string>
     <string name="opt_unused_cards_hint">Les cartes de combat choisies mais non utilisées reviennent dans votre jeu de cartes, avec leur peinture.</string>
     <string name="opt_card_upgrades">Cartes améliorées</string>
-    <string name="opt_card_upgrades_hint">Quand ton jeu de cartes est plein, une meilleure version d\'une carte remplace la plus faible que tu as.</string>
+    <string name="opt_card_upgrades_hint">Quand votre jeu de cartes est plein, une meilleure version d\'une carte remplace la plus faible que vous avez.</string>
     <string name="opt_cs_task_perf">Correctif d\'attente CPU</string>
     <string name="opt_cs_task_perf_hint">Empêche le jeu de gaspiller du temps processeur pendant qu\'il attend. Pris en compte après un redémarrage.</string>
     <string name="cs_task_perf_ask">Avec ce changement, vos états ne pourront plus être chargés après un redémarrage. Revenez en arrière et ils se chargeront à nouveau. Votre sauvegarde fonctionne dans les deux cas.</string>
@@ -182,15 +182,15 @@
     <string name="opt_page_touch">Disposition des commandes à l\'écran</string>
     <string name="opt_page_touch_hint">Déplacer, redimensionner ou masquer des boutons ; stick gauche</string>
     <string name="opt_face_down">Face contre table = pause</string>
-    <string name="opt_face_down_hint">Quand l\'appareil est posé écran vers le bas, le jeu se met en pause et l\'écran s\'éteint. Soulevez-le pour continuer. Sans effet tant qu\'une télé ou un autre écran est connecté.</string>
+    <string name="opt_face_down_hint">Quand l\'appareil est posé écran vers le bas, le jeu se met en pause et l\'écran s\'éteint. Soulevez-le pour continuer. Sans effet tant qu\'un téléviseur ou un autre écran est connecté.</string>
     <string name="opt_page_controller">Configurer les boutons</string>
     <string name="opt_page_controller_hint">Voir et essayer ce que fait chaque bouton, ou le changer</string>
     <string name="opt_easy_buttons">Boutons simplifiés</string>
-    <string name="opt_easy_buttons_hint">%1$s ouvre les paramètres ; %2$s quitte un niveau terminé ou, sur la carte du monde, ouvre le menu du jeu. Dans un niveau, croix bas ouvre le menu du jeu et croix haut le ferme.</string>
+    <string name="opt_easy_buttons_hint">%1$s ouvre les réglages ; %2$s quitte un niveau terminé ou, sur la carte du monde, ouvre le menu du jeu. Dans un niveau, croix bas ouvre le menu du jeu et croix haut le ferme.</string>
     <string name="opt_page_res">Résolution</string>
     <string name="opt_page_res_hint">Résolution de rendu, résolution dynamique</string>
     <string name="opt_edge_smoothing">Lissage des contours</string>
-    <string name="opt_edge_smoothing_hint">Le jeu original adoucit un peu l\'image pour cacher les bords crénelés. Désactivé : plus net ; idéal en haute résolution.</string>
+    <string name="opt_edge_smoothing_hint">Le jeu original adoucit un peu l\'image pour cacher les bords crénelés. Non : plus net ; idéal en haute résolution.</string>
     <string name="opt_page_quality">Qualité d\'image</string>
     <string name="opt_page_quality_hint">Lissage des contours, profondeur de champ, bloom, ombres, filtrage des textures</string>
     <string name="opt_page_screen">Écrans</string>
@@ -201,9 +201,9 @@
     <string name="opt_page_advanced_hint">VSync, rendu multithread, correctif d\'attente CPU, journal, cache des shaders</string>
     <string name="opt_page_advanced_hint_driver">Pilote GPU, VSync, rendu multithread, correctif d\'attente CPU, journal, cache des shaders</string>
     <string name="opt_onscreen">Commandes à l\'écran</string>
-    <string name="opt_onscreen_hint">Masquer jusqu\'au toucher : cachées avec une manette, de retour au toucher. Jamais : ouvrez les paramètres avec le geste Retour ou en maintenant Start.</string>
-    <string name="opt_onscreen_hint_easy">Masquer jusqu\'au toucher : cachées avec une manette, de retour au toucher. Jamais : ouvrez les paramètres avec le geste Retour ou avec Start.</string>
-    <string name="plus_hint">Maintenez + pour ouvrir les paramètres.</string>
+    <string name="opt_onscreen_hint">Jusqu\'au toucher : cachées avec une manette, de retour au toucher. Jamais : ouvrez les réglages avec le geste Retour ou en maintenant Start.</string>
+    <string name="opt_onscreen_hint_easy">Jusqu\'au toucher : cachées avec une manette, de retour au toucher. Jamais : ouvrez les réglages avec le geste Retour ou avec Start.</string>
+    <string name="plus_hint">Maintenez + pour ouvrir les réglages.</string>
     <string name="opt_onscreen_size">Taille des commandes à l\'écran</string>
     <string name="opt_onscreen_size_hint">Taille des boutons tactiles sur cet écran</string>
     <string name="opt_menu_place">Bouton de menu</string>
@@ -228,7 +228,7 @@
         <item>Bandes</item>
         <item>Papier</item>
     </string-array>
-    <string name="menu_button_settings">Paramètres</string>
+    <string name="menu_button_settings">Réglages</string>
     <string name="menu_button_back">Retour au jeu</string>
     <string name="drc_open_menu">Menu du jeu</string>
     <string name="opt_packs">Packs de mods</string>
@@ -258,7 +258,7 @@
     <string name="opt_shaders">Supprimer le cache des shaders</string>
     <string name="opt_shaders_hint">Redémarre le jeu. Les scènes chargent plus lentement et peuvent saccader jusqu\'à ce que le cache soit reconstruit.</string>
     <string name="opt_stick_follows">Le stick gauche suit le pouce</string>
-    <string name="opt_stick_follows_hint">Le stick gauche suit quand votre pouce glisse au-delà de son bord. Désactivé : il reste en place.</string>
+    <string name="opt_stick_follows_hint">Le stick gauche suit quand votre pouce glisse au-delà de son bord. Non : il reste en place.</string>
     <string name="opt_slot">État %1$d</string>
     <string name="opt_slot_empty">Vide</string>
     <string name="opt_slot_incompatible">%1$s · d\'une autre version de l\'application, ne peut pas être chargé</string>
@@ -271,7 +271,7 @@
     <string name="packs_details">Détails</string>
     <string name="packs_order">Ordre de chargement</string>
     <string name="packs_order_note">Les packs se chargent de haut en bas. Quand deux packs changent la même chose, celui du bas l\'emporte. Faites glisser les taches de peinture au bout de la ligne, à droite, pour déplacer un pack. À la manette, prenez-le avec A et déplacez-le vers le haut ou le bas.</string>
-    <string name="packs_order_moving">Déplacement : haut / bas, appuie à nouveau pour le poser</string>
+    <string name="packs_order_moving">Déplacement : haut / bas, appuyez à nouveau pour le poser</string>
     <string name="packs_order_over">Par-dessus %1$s</string>
     <plurals name="packs_order_files">
         <item quantity="one">%1$s : %2$d fichier</item>
@@ -508,7 +508,7 @@
     <string name="game_log_share">Partager les journaux du jeu</string>
     <string name="game_log_subject">Journal du jeu Paint Splash</string>
     <string name="game_log_failed">Impossible de collecter le journal du jeu.</string>
-    <string name="game_log_text">Rassemble le journal de l\'app pour cette session, avec ce qu\'il faut pour reproduire un problème : version de l\'app et du jeu, appareil, GPU et pilote, et les réglages. Il ne contient que les lignes de cette app, rien d\'autres apps et rien de personnel : ni noms ni comptes, ni chemins de dossiers, liens, adresses e-mail, adresses réseau ou Bluetooth, ni identifiants d\'appareil.</string>
+    <string name="game_log_text">Rassemble le journal de l\'application pour cette session, avec ce qu\'il faut pour reproduire un problème : version de l\'application et du jeu, appareil, GPU et pilote, et les réglages. Il ne contient que les lignes de cette app, rien d\'autres apps et rien de personnel : ni noms ni comptes, ni chemins de dossiers, liens, adresses e-mail, adresses réseau ou Bluetooth, ni identifiants d\'appareil.</string>
     <string name="game_log_where">Le fichier .zip va ensuite où vous choisissez dans le menu de partage.</string>
     <string name="game_log_saves_text">Avec l\'interrupteur activé, les fichiers de sauvegarde sont ajoutés aussi : votre progression telle que sauvegardée en dernier dans le jeu.</string>
     <string name="game_log_saves">Joindre les sauvegardes</string>
@@ -537,9 +537,9 @@
     <string name="edit_layout_flexible">Disposition flexible : les sticks apparaissent là où se posent les pouces</string>
 
     <!-- Android TV (MainActivity.isTv): the setup with the remote, files without a file chooser -->
-    <string name="tv_setup_text">Sur une TV, on joue avec une manette (Bluetooth ou USB) ; la télécommande fonctionne dans les menus.\n\nMettez votre .wua sur une clé ou un disque USB, ou copiez-le dans ce dossier de la TV (par exemple avec adb push) :\n%1$s</string>
-    <string name="tv_import_button">Utiliser les fichiers du dossier de l\'app</string>
-    <string name="tv_import_title">Fichiers du dossier de l\'app</string>
+    <string name="tv_setup_text">Sur un téléviseur, on joue avec une manette (Bluetooth ou USB) ; la télécommande fonctionne dans les menus.\n\nMettez votre .wua sur une clé ou un disque USB, ou copiez-le dans ce dossier du téléviseur (par exemple avec adb push) :\n%1$s</string>
+    <string name="tv_import_button">Utiliser les fichiers du dossier de l\'application</string>
+    <string name="tv_import_title">Fichiers du dossier de l\'application</string>
     <string name="tv_import_empty">Le dossier est vide. Copiez une archive Cemu (.wua) de votre jeu dans :\n%1$s\n\nPar exemple depuis un ordinateur : adb push MonJeu.wua %1$s/</string>
     <string name="receiver_close">Fermer</string>
     <string name="opt_delete_save">Supprimer la partie</string>
@@ -599,7 +599,7 @@
     <string name="opt_rumble_test">Tester les vibrations</string>
     <string name="quit_confirm">Quitter le jeu maintenant ?</string>
     <string name="opt_text_size">Taille du texte</string>
-    <string name="opt_text_size_hint">Taille des textes de l\'appli, pas de ceux du jeu. Le menu change tout de suite, les autres pages au prochain démarrage.</string>
+    <string name="opt_text_size_hint">Taille des textes de l\'application, pas de ceux du jeu. Le menu change tout de suite, les autres pages au prochain démarrage.</string>
     <string name="opt_orientation">Orientation de l\'écran</string>
     <string name="opt_orientation_hint">Automatique retourne l\'image quand vous retournez l\'appareil.</string>
     <string-array name="orientation_modes">
@@ -650,7 +650,7 @@
     <string name="opt_cheat_block_hint">Chaque attaque qui peut être parée est parée, sans appuyer sur rien.</string>
     <string name="opt_group_third_party">Mods créés par d\'autres</string>
     <string name="opt_reset_settings">Réinitialiser tous les réglages</string>
-    <string name="opt_reset_settings_hint">Remet tous les réglages par défaut et redémarre l\'appli. Vos sauvegardes, états de sauvegarde, fichiers du jeu et mods sont conservés.</string>
+    <string name="opt_reset_settings_hint">Remet tous les réglages par défaut et redémarre l\'application. Vos sauvegardes, états de sauvegarde, fichiers du jeu et mods sont conservés.</string>
     <string name="reset_settings_title">Réinitialiser tous les réglages ?</string>
     <string name="reset_settings_text">Tous les réglages reviennent par défaut, y compris les commandes, les graphismes et les écrans, et l\'application redémarre. Vos sauvegardes, états de sauvegarde, fichiers du jeu et mods sont conservés. La progression non sauvegardée est perdue.</string>
     <string name="reset_settings_go">Réinitialiser</string>
@@ -710,7 +710,7 @@
     <string name="folder_settings_back">Vos réglages restent tels quels et sont de nouveau gardés dans l\'application.\n\nCe fichier reste où il est, mais n\'est plus utilisé :\n%1$s</string>
     <string name="folder_allow_title">Android doit l\'autoriser</string>
     <string name="folder_allow_text">Pour garder des fichiers dans votre propre dossier, Paint Splash a besoin de l\'accès à tous les fichiers. Activez-le dans les réglages d\'Android, qui vont s\'ouvrir, puis revenez.\n\nPaint Splash n\'utilise que les dossiers choisis ici. Sans autorisation, rien ne change.</string>
-    <string name="files_allow_text">Pour montrer les fichiers de cet appareil et des supports USB, Paint Splash a besoin de l\'accès à tous les fichiers. Activez-le dans les réglages d\'Android, qui vont s\'ouvrir, puis revenez.\n\nSinon, seul le dossier de l\'app est utilisable.</string>
+    <string name="files_allow_text">Pour montrer les fichiers de cet appareil et des supports USB, Paint Splash a besoin de l\'accès à tous les fichiers. Activez-le dans les réglages d\'Android, qui vont s\'ouvrir, puis revenez.\n\nSinon, seul le dossier de l\'application est utilisable.</string>
     <string name="folder_allow">Autoriser</string>
     <string name="folder_not_allowed">L\'accès n\'a pas été autorisé. Rien n\'a changé.</string>
     <string name="folder_no_access_page">Cet appareil n\'a pas de page de réglages pour l\'autoriser. Le dossier standard reste utilisé.</string>

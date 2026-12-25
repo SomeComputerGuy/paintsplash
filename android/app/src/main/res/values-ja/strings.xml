@@ -704,12 +704,12 @@
     <string name="folder_settings_back">設定は今のままで、またアプリの中に保存されます。\n\nこのファイルはそのまま残りますが、もう使われません：\n%1$s</string>
     <string name="folder_allow_title">Androidの許可が必要です</string>
     <string name="folder_allow_text">自分のフォルダにファイルを置くには、すべてのファイルへのアクセスが必要です。次に開くAndroidの設定でオンにして、戻ってきてください。\n\nPaint Splashが使うのは、ここで選んだフォルダだけです。許可しなければ、何も変わりません。</string>
-    <string name="files_allow_text">この機器やUSBメモリのファイルを表示するには、すべてのファイルへのアクセスが必要です。次に開くAndroidの設定でオンにして、戻ってきてください。\n\n許可しない場合は、アプリのフォルダだけが使えます。</string>
+    <string name="files_allow_text">この端末やUSBメモリのファイルを表示するには、すべてのファイルへのアクセスが必要です。次に開くAndroidの設定でオンにして、戻ってきてください。\n\n許可しない場合は、アプリのフォルダだけが使えます。</string>
     <string name="folder_allow">許可する</string>
     <string name="folder_not_allowed">アクセスは許可されませんでした。何も変わっていません。</string>
-    <string name="folder_no_access_page">この機器には許可するための設定ページがありません。標準のフォルダを使い続けます。</string>
+    <string name="folder_no_access_page">この端末には許可するための設定ページがありません。標準のフォルダを使い続けます。</string>
     <string name="folder_missing_allow">Androidが、Paint Splashにあなたのフォルダを使わせなくなりました。何も失われていません。すべてのファイルへのアクセスをもう一度許可してください。</string>
-    <string name="folder_not_local">この場所は使えません。この機器かメモリーカードのフォルダを選んでください。</string>
+    <string name="folder_not_local">この場所は使えません。この端末かメモリーカードのフォルダを選んでください。</string>
     <string name="folder_uninstall">アプリをアンインストールすると、Androidがこれを削除します。</string>
     <string name="folder_settings_bad">この設定ファイルは読み込めません。何も変わっていません。</string>
     <string name="folder_wrong_game">Wii U用「ペーパーマリオ カラースプラッシュ」ではないか、Paint Splashで遊べないバージョンです。</string>

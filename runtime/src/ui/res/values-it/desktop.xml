@@ -17,9 +17,9 @@
     <string name="pc_fullscreen_mac">Opzione+Invio</string>
     <string name="pc_two_windows">Seconda finestra per il GamePad</string>
     <string name="pc_two_windows_hint">L\'immagine della TV e quella del GamePad hanno ciascuna una finestra. %1$s fa lo stesso.</string>
-    <string name="pc_level_map_hint">Mostra una mappa del livello nella finestra del GamePad mentre giochi. Disattivato: l\'immagine del GamePad del gioco.</string>
+    <string name="pc_level_map_hint">Mostra una mappa del livello nella finestra del GamePad mentre giochi. No: l\'immagine del GamePad del gioco.</string>
     <string name="pc_cut_top">Ritagli nella finestra del gioco</string>
-    <string name="pc_cut_top_hint">Durante un ritaglio, l\'immagine su cui disegni è nella finestra del gioco. Disattivato: resta nella finestra del GamePad.</string>
+    <string name="pc_cut_top_hint">Durante un ritaglio, l\'immagine su cui disegni è nella finestra del gioco. No: resta nella finestra del GamePad.</string>
     <string name="pc_page_advanced_hint">Correzione attesa CPU, registro, cache degli shader</string>
     <string name="opt_page_advanced_hint">VSync, correzione attesa CPU, registro, cache degli shader</string>
     <string name="pc_rumble_hint">Sull\'ultimo controller usato</string>
@@ -34,10 +34,10 @@
     <string name="opt_language_hint">La lingua della tua copia del gioco, per il gioco e Paint Splash; vale dopo un riavvio</string>
     <string name="opt_group_text">Lingua</string>
     <string name="opt_leave_state_hint">Memorizza dove sei quando chiudi Paint Splash e la volta dopo riparte da lì. Se il gioco ha salvato dopo, parte come al solito.</string>
-    <string name="opt_reset_settings_hint">Riporta tutte le impostazioni ai valori predefiniti e riavvia Paint Splash. Salvataggi, stati salvati, file del gioco e mod restano.</string>
+    <string name="opt_reset_settings_hint">Riporta tutte le impostazioni ai valori predefiniti e riavvia Paint Splash. Salvataggi, stati, file del gioco e mod restano.</string>
     <string name="reset_settings_text">Tutte le impostazioni tornano ai valori predefiniti, compresi comandi, grafica e finestre, e Paint Splash si riavvia. Salvataggi, stati, file del gioco e mod restano. I progressi non salvati vanno persi.</string>
     <string name="opt_resolution_hint">Automatico si adatta alla finestra. Più alto è più nitido e più impegnativo.</string>
-    <string name="opt_shadows_hint">Solo vicine: nessuna lontano dalla telecamera. Disattivato: nessuna ombra. Entrambe danno meno lavoro ai computer meno potenti.</string>
+    <string name="opt_shadows_hint">Solo vicine: nessuna lontano dalla telecamera. No: nessuna ombra. Entrambe danno meno lavoro ai computer meno potenti.</string>
     <string name="opt_vsync_hint">Corregge gli scatti forti su alcuni computer, con un po\' più di ritardo dei comandi. La generazione di fotogrammi lo usa sempre.</string>
     <string name="pc_vsync_off_hint">No: meno ritardo dei comandi, ma l\'immagine può spezzarsi. La generazione di fotogrammi usa sempre il VSync.</string>
     <string name="state_no_memory">%1$s: non salvato, memoria libera insufficiente. Chiudi altri programmi e riprova.</string>

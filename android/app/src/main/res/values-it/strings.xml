@@ -36,11 +36,11 @@
     <string name="opt_bloom">Intensità del bloom</string>
     <string name="opt_bloom_hint">Bagliore attorno alle zone luminose. 100% corrisponde al gioco originale.</string>
     <string name="opt_depth_of_field">Profondità di campo</string>
-    <string name="opt_depth_of_field_hint">Sfoca lo sfondo in alcune scene, come nel gioco originale. Disattivato: tutto resta nitido.</string>
+    <string name="opt_depth_of_field_hint">Sfoca lo sfondo in alcune scene, come nel gioco originale. No: tutto resta nitido.</string>
     <string name="opt_shadows">Ombre</string>
     <string name="opt_shadows_all">Tutte</string>
     <string name="opt_shadows_near">Solo vicine</string>
-    <string name="opt_shadows_hint">Solo vicine: nessuna lontano dalla telecamera. Disattivato: nessuna ombra. Entrambe danno meno lavoro ai dispositivi meno potenti.</string>
+    <string name="opt_shadows_hint">Solo vicine: nessuna lontano dalla telecamera. No: nessuna ombra. Entrambe danno meno lavoro ai dispositivi meno potenti.</string>
     <string name="opt_aspect">Proporzioni</string>
     <string name="opt_aspect_hint">16:9 mantiene la forma con bande. Allunga riempie lo schermo. Riempi taglia i bordi. Non cambia l\'immagine del GamePad.</string>
     <string name="opt_aspect_hint_tv">16:9 mantiene la forma con bande. Allunga riempie la TV. Riempi taglia i bordi. Non cambia l\'immagine del GamePad.</string>
@@ -100,14 +100,14 @@
     <string name="opt_controls_edit_hint">Sposta, ridimensiona e nascondi i tasti; regola l\'opacità</string>
     <string name="opt_controls_style">Stile dei comandi su schermo</string>
     <string name="opt_controls_style_hint">Flessibile: uno stick compare dove appoggi il pollice. La metà sinistra muove, la destra gira la telecamera.</string>
-    <string name="opt_tv_role">Questo dispositivo con un televisore</string>
-    <string name="opt_tv_role_hint">GamePad: il gioco sul televisore, l\'immagine del GamePad qui. Gioca qui: l\'immagine del GamePad sul televisore. Da parte: tutto sul televisore, questo schermo scuro.</string>
+    <string name="opt_tv_role">Questo dispositivo con una TV</string>
+    <string name="opt_tv_role_hint">GamePad: il gioco sulla TV, l\'immagine del GamePad qui. Gioca qui: l\'immagine del GamePad sulla TV. Da parte: tutto sulla TV, questo schermo scuro.</string>
     <string-array name="tv_roles">
         <item>GamePad</item>
         <item>Gioca qui</item>
         <item>Da parte</item>
     </string-array>
-    <string name="dark_text">Il gioco è sul televisore.</string>
+    <string name="dark_text">Il gioco è sulla TV.</string>
     <string name="dark_use">Usa come GamePad</string>
     <string name="pad_lost_title">Controller scollegato</string>
     <string name="pad_lost_text">Riaccendilo per continuare a giocare.</string>
@@ -116,18 +116,18 @@
     <string name="opt_drc_shape_hint">Adatta: immagine del GamePad in 16:9 con bande. Allunga: riempie lo schermo. Estendi: riempie il resto con grafica del gioco. La mappa del livello richiede Estendi.</string>
     <string name="opt_drc_shape_hint_plain">Adatta: immagine del GamePad in 16:9 con bande. Allunga: riempie lo schermo.</string>
     <string name="opt_cut_top">Ritagli sullo schermo superiore</string>
-    <string name="opt_cut_top_hint">Durante un ritaglio, l\'immagine su cui disegni è sullo schermo superiore a piena risoluzione. Disattivato: resta sullo schermo inferiore.</string>
+    <string name="opt_cut_top_hint">Durante un ritaglio, l\'immagine su cui disegni è sullo schermo superiore a piena risoluzione. No: resta sullo schermo inferiore.</string>
     <string name="opt_cut_top_pad">Ritagli nell\'immagine della TV</string>
     <string name="opt_cut_top_hint_pad">Durante un ritaglio, l\'immagine su cui disegni prende il posto di quella della TV, a piena risoluzione. No: resta al posto di quella del GamePad.</string>
     <string name="opt_level_map">Mappa del livello</string>
-    <string name="opt_level_map_hint">Mostra una mappa del livello sullo schermo inferiore mentre giochi. Disattivato: il logo del gioco.</string>
+    <string name="opt_level_map_hint">Mostra una mappa del livello sullo schermo inferiore mentre giochi. No: il logo del gioco.</string>
     <string name="opt_level_map_hint_pad">Mostra una mappa del livello nell\'immagine del GamePad mentre giochi. No: il logo del gioco.</string>
     <string name="opt_level_map_all">Mostra tutto sulla mappa</string>
-    <string name="opt_level_map_all_hint">Mostra anche zone e oggetti che non hai ancora trovato. Disattivato: restano nascosti.</string>
+    <string name="opt_level_map_all_hint">Mostra anche zone e oggetti che non hai ancora trovato. No: restano nascosti.</string>
     <string name="opt_map_fps">Frequenza dei fotogrammi della mappa</string>
     <string name="opt_map_fps_hint">60 è più fluido. 30 risparmia energia.</string>
     <string name="opt_dyn_res">Risoluzione dinamica</string>
-    <string name="opt_dyn_res_hint">Abbassa la risoluzione di rendering, fino a 540p, quando il gioco non tiene il suo frame rate e la rialza quando può. Non cambia l\'immagine del GamePad.</string>
+    <string name="opt_dyn_res_hint">Abbassa la risoluzione di rendering, fino a 540p, quando il gioco non mantiene la frequenza dei fotogrammi, e la rialza quando può. Non cambia l\'immagine del GamePad.</string>
     <string name="opt_dyn_res_none">Non funziona con questo driver grafico</string>
     <string name="opt_export">Backup</string>
     <string name="opt_export_hint">Copia salvataggio, stati e impostazioni in un unico file</string>
@@ -190,7 +190,7 @@
     <string name="opt_page_res">Risoluzione</string>
     <string name="opt_page_res_hint">Risoluzione di rendering, risoluzione dinamica</string>
     <string name="opt_edge_smoothing">Bordi più morbidi</string>
-    <string name="opt_edge_smoothing_hint">Il gioco originale ammorbidisce un po\' l\'immagine per nascondere i bordi seghettati. Disattivato: più nitido; ideale ad alta risoluzione.</string>
+    <string name="opt_edge_smoothing_hint">Il gioco originale ammorbidisce un po\' l\'immagine per nascondere i bordi seghettati. No: più nitido; ideale ad alta risoluzione.</string>
     <string name="opt_page_quality">Qualità dell\'immagine</string>
     <string name="opt_page_quality_hint">Bordi, profondità di campo, bloom, ombre, filtro delle texture</string>
     <string name="opt_page_screen">Schermi</string>
@@ -240,7 +240,7 @@
     <string name="opt_perf_move">Sposta l\'overlay</string>
     <string name="opt_perf_move_hint">Chiude il menu: trascina l\'overlay con un dito, poi tocca altrove</string>
     <string name="opt_perf_screen">Schermo dell\'overlay</string>
-    <string name="opt_perf_screen_hint">In alto: una riga spostabile. In basso: fino a 3 righe nella banda nera sopra o sotto l\'immagine del GamePad.</string>
+    <string name="opt_perf_screen_hint">Sopra: una riga spostabile. Sotto: fino a 3 righe nella banda nera sopra o sotto l\'immagine del GamePad.</string>
     <string name="opt_perf_screen_hint_pad">Immagine della TV: una riga spostabile. Immagine del GamePad: fino a 3 righe nella banda nera sopra o sotto.</string>
     <string name="opt_perf_reset">Ripristina la sua posizione</string>
     <string name="opt_profile">Profilo</string>
@@ -534,7 +534,7 @@
     <string name="edit_opacity_one">Opacità: solo il comando selezionato (tocca uno spazio vuoto per tutti)</string>
     <string name="edit_opacity_all">Opacità: tutti i comandi (tocca un comando per solo quello)</string>
     <string name="edit_layout_classic">Layout classico</string>
-    <string name="edit_layout_flexible">Layout flessibile: le levette compaiono dove appoggi i pollici</string>
+    <string name="edit_layout_flexible">Layout flessibile: gli stick compaiono dove appoggi i pollici</string>
 
     <!-- Android TV (MainActivity.isTv): the setup with the remote, files without a file chooser -->
     <string name="tv_setup_text">Su una TV si gioca con un controller (Bluetooth o USB); il telecomando funziona nei menu.\n\nMetti il tuo .wua su un\'unità USB o copialo in questa cartella della TV (ad esempio con adb push):\n%1$s</string>
@@ -650,7 +650,7 @@
     <string name="opt_cheat_block_hint">Ogni attacco che si può parare viene parato, senza premere nulla.</string>
     <string name="opt_group_third_party">Mod di altri</string>
     <string name="opt_reset_settings">Ripristina tutte le impostazioni</string>
-    <string name="opt_reset_settings_hint">Riporta tutte le impostazioni ai valori predefiniti e riavvia l\'app. Salvataggi, stati salvati, file del gioco e mod restano.</string>
+    <string name="opt_reset_settings_hint">Riporta tutte le impostazioni ai valori predefiniti e riavvia l\'app. Salvataggi, stati, file del gioco e mod restano.</string>
     <string name="reset_settings_title">Ripristinare tutte le impostazioni?</string>
     <string name="reset_settings_text">Tutte le impostazioni tornano ai valori predefiniti, compresi comandi, grafica e schermi, e l\'app si riavvia. Salvataggi, stati, file del gioco e mod restano. I progressi non salvati vanno persi.</string>
     <string name="reset_settings_go">Ripristina</string>

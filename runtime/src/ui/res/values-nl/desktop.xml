@@ -34,7 +34,7 @@
     <string name="opt_language_hint">De taal van jouw exemplaar van het spel, voor het spel en Paint Splash; geldt na een herstart</string>
     <string name="opt_group_text">Taal</string>
     <string name="opt_leave_state_hint">Onthoudt waar je bent als je Paint Splash sluit en begint daar de volgende keer. Heeft het spel daarna nog opgeslagen, dan start het zoals altijd.</string>
-    <string name="opt_reset_settings_hint">Zet alle instellingen terug naar de standaard en start Paint Splash opnieuw. Je opgeslagen spel, opgeslagen standen, gamebestanden en mods blijven.</string>
+    <string name="opt_reset_settings_hint">Zet alle instellingen terug naar de standaard en start Paint Splash opnieuw. Je opgeslagen spel, save states, gamebestanden en mods blijven.</string>
     <string name="reset_settings_text">Alle instellingen gaan terug naar de standaard, ook besturing, graphics en vensters, en Paint Splash start opnieuw. Je opgeslagen spel, save states, gamebestanden en mods blijven. Niet-opgeslagen voortgang gaat verloren.</string>
     <string name="opt_resolution_hint">Automatisch past bij het venster. Hoger is scherper en zwaarder.</string>
     <string name="opt_shadows_hint">Alleen dichtbij: geen ver van de camera. Uit: helemaal geen. Beide zijn minder werk voor tragere computers.</string>

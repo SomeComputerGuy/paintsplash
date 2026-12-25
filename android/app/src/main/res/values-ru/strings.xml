@@ -3,8 +3,8 @@
      Corrections and more translations are welcome. -->
 <resources>
     <!-- options menu -->
-    <string name="controls_classic">Классика</string>
-    <string name="controls_flexible">Гибкие</string>
+    <string name="controls_classic">Классический</string>
+    <string name="controls_flexible">Гибкий</string>
     <string name="drc_shape_fit">Вписать</string>
     <string name="drc_shape_stretch">Растянуть</string>
     <string name="drc_shape_extend">Расширить</string>
@@ -45,8 +45,8 @@
     <string name="opt_aspect_hint">16:9 сохраняет форму, с полосами. Растянуть заполняет экран. Заполнить обрезает края. Изображение GamePad не меняется.</string>
     <string name="opt_aspect_hint_tv">16:9 сохраняет форму, с полосами. Растянуть заполняет телевизор. Заполнить обрезает края. Изображение GamePad не меняется.</string>
     <string name="opt_auto_slot">Автосохранение %1$d</string>
-    <string name="opt_auto_state">Автосохранение состояния</string>
-    <string name="opt_auto_state_hint">Создаёт сохранение состояния через промежутки времени во время игры. Два автослота используются по очереди.</string>
+    <string name="opt_auto_state">Автосохранение в слот</string>
+    <string name="opt_auto_state_hint">Сохраняет состояние игры в слот через промежутки времени. Два автослота используются по очереди.</string>
     <string name="opt_back">Назад</string>
     <string name="opt_buttons">Кнопки геймпада</string>
     <string name="opt_buttons_custom">Свои</string>
@@ -101,7 +101,7 @@
     <string name="opt_controls_style">Стиль кнопок на экране</string>
     <string name="opt_controls_style_hint">Гибкий: стик появляется там, где коснулся палец. Левая половина — движение, правая поворачивает камеру.</string>
     <string name="opt_tv_role">Это устройство с телевизором</string>
-    <string name="opt_tv_role_hint">GamePad: игра на телевизоре, картинка GamePad здесь. Играть здесь: картинка GamePad на телевизоре. Отложено: всё на телевизоре, этот экран тёмный.</string>
+    <string name="opt_tv_role_hint">GamePad: игра на телевизоре, изображение GamePad здесь. Играть здесь: изображение GamePad на телевизоре. Отложено: всё на телевизоре, этот экран тёмный.</string>
     <string-array name="tv_roles">
         <item>GamePad</item>
         <item>Играть здесь</item>
@@ -116,7 +116,7 @@
     <string name="opt_drc_shape_hint">Вписать: изображение GamePad 16:9 с полосами. Растянуть: на весь экран. Расширить: остальное заполняет графика игры. Для карты уровня нужно «Расширить».</string>
     <string name="opt_drc_shape_hint_plain">Вписать: изображение GamePad 16:9 с полосами. Растянуть: на весь экран.</string>
     <string name="opt_cut_top">Вырезание на верхнем экране</string>
-    <string name="opt_cut_top_hint">Во время вырезания картинка, на которой вы рисуете, показана на верхнем экране в полном разрешении. Выкл.: она остаётся на нижнем экране.</string>
+    <string name="opt_cut_top_hint">Во время вырезания изображение, на котором вы рисуете, показано на верхнем экране в полном разрешении. Выкл.: оно остаётся на нижнем экране.</string>
     <string name="opt_cut_top_pad">Вырезание на изображении телевизора</string>
     <string name="opt_cut_top_hint_pad">Во время вырезания изображение, на котором вы рисуете, показано на месте изображения телевизора в полном разрешении. Выкл.: оно остаётся на месте изображения GamePad.</string>
     <string name="opt_level_map">Карта уровня</string>
@@ -151,7 +151,7 @@
     <string name="opt_language_hint">Язык вашей копии игры, для игры и приложения; применяется после перезапуска</string>
     <string name="opt_last_slot">Последний сеанс</string>
     <string name="opt_single">Режим одного экрана</string>
-    <string name="opt_single_hint">Вся игра на одной картинке, как «Только GamePad» в игре. Второй экран не используется. Во время игры меняется, когда Марио может ходить.</string>
+    <string name="opt_single_hint">Вся игра в одном изображении, как «Только GamePad» в игре. Второй экран не используется. Во время игры меняется, когда Марио может ходить.</string>
     <string name="opt_both">Оба экрана сразу</string>
     <string name="opt_both_hint">Сверху экран телевизора, под ним экран GamePad. Во время игры меняется, когда Марио может ходить.</string>
     <string name="opt_group_scene">Сцена</string>
@@ -190,8 +190,8 @@
     <string name="opt_page_res">Разрешение</string>
     <string name="opt_page_res_hint">Разрешение рендера, динамическое разрешение</string>
     <string name="opt_edge_smoothing">Сглаживание краёв</string>
-    <string name="opt_edge_smoothing_hint">Оригинальная игра слегка смягчает картинку, чтобы скрыть «лесенку» на краях. Выкл.: чётче; лучше при высоком разрешении.</string>
-    <string name="opt_page_quality">Качество картинки</string>
+    <string name="opt_edge_smoothing_hint">Оригинальная игра слегка смягчает изображение, чтобы скрыть «лесенку» на краях. Выкл.: чётче; лучше при высоком разрешении.</string>
+    <string name="opt_page_quality">Качество изображения</string>
     <string name="opt_page_quality_hint">Сглаживание краёв, глубина резкости, свечение, тени, фильтрация текстур</string>
     <string name="opt_page_screen">Экраны</string>
     <string name="opt_page_advanced">Дополнительно</string>
@@ -201,8 +201,8 @@
     <string name="opt_page_advanced_hint">VSync, многопоточная отрисовка, исправление ожидания CPU, журнал, кэш шейдеров</string>
     <string name="opt_page_advanced_hint_driver">Драйвер GPU, VSync, многопоточная отрисовка, исправление ожидания CPU, журнал, кэш шейдеров</string>
     <string name="opt_onscreen">Кнопки на экране</string>
-    <string name="opt_onscreen_hint">До касания: скрыты, пока вы играете на контроллере, и возвращаются при касании экрана. Никогда: настройки открываются жестом «Назад» или удержанием Start.</string>
-    <string name="opt_onscreen_hint_easy">До касания: скрыты, пока вы играете на контроллере, и возвращаются при касании экрана. Никогда: настройки открываются жестом «Назад» или кнопкой Start.</string>
+    <string name="opt_onscreen_hint">До касания: скрыты, пока вы играете на геймпаде, и возвращаются при касании экрана. Никогда: настройки открываются жестом «Назад» или удержанием Start.</string>
+    <string name="opt_onscreen_hint_easy">До касания: скрыты, пока вы играете на геймпаде, и возвращаются при касании экрана. Никогда: настройки открываются жестом «Назад» или кнопкой Start.</string>
     <string name="plus_hint">Удерживайте +, чтобы открыть настройки.</string>
     <string name="opt_onscreen_size">Размер кнопок на экране</string>
     <string name="opt_onscreen_size_hint">Размер сенсорных кнопок на этом экране</string>
@@ -240,7 +240,7 @@
     <string name="opt_perf_move">Двигать оверлей</string>
     <string name="opt_perf_move_hint">Закрывает меню: тащите оверлей пальцем; коснитесь в другом месте, когда закончите</string>
     <string name="opt_perf_screen">Экран оверлея</string>
-    <string name="opt_perf_screen_hint">Верхний: одна строка, можно двигать. Нижний: в свободной чёрной полосе над или под изображением GamePad на нижнем экране, до 3 строк.</string>
+    <string name="opt_perf_screen_hint">Верхний: одна строка, можно двигать. Нижний: до 3 строк в чёрной полосе над или под изображением GamePad.</string>
     <string name="opt_perf_screen_hint_pad">Изображение телевизора: одна строка, можно двигать. Изображение GamePad: до 3 строк в чёрной полосе над или под ним.</string>
     <string name="opt_perf_reset">Сбросить его положение</string>
     <string name="opt_profile">Профиль</string>
@@ -249,7 +249,7 @@
     <string name="opt_record_thread">Многопоточная отрисовка</string>
     <string name="opt_record_thread_hint">Делит работу отрисовки со вторым ядром CPU. Быстрее на большинстве устройств, медленнее на некоторых.</string>
     <string name="opt_vsync">VSync</string>
-    <string name="opt_vsync_hint">Устраняет сильные рывки на некоторых устройствах, немного увеличивая задержку ввода. Генерация кадров всегда её использует.</string>
+    <string name="opt_vsync_hint">Устраняет сильные рывки на некоторых устройствах, немного увеличивая задержку ввода. Генерация кадров всегда использует VSync.</string>
     <string name="opt_resolution">Разрешение рендера</string>
     <string name="opt_rumble">Вибрация</string>
     <string name="opt_rumble_hint">На геймпаде или на этом устройстве, когда играете касанием или геймпад не умеет вибрировать</string>
@@ -259,7 +259,7 @@
     <string name="opt_shaders_hint">Перезапускает игру. Пока кэш не соберётся заново, сцены грузятся дольше и могут подтормаживать.</string>
     <string name="opt_stick_follows">Левый стик следует за пальцем</string>
     <string name="opt_stick_follows_hint">Левый стик сдвигается, когда палец уходит за его край. Выкл.: стик остаётся на месте.</string>
-    <string name="opt_slot">Сохранение %1$d</string>
+    <string name="opt_slot">Слот %1$d</string>
     <string name="opt_slot_empty">Пусто</string>
     <string name="opt_slot_incompatible">%1$s · из другой версии приложения, загрузить нельзя</string>
     <string name="opt_slot_packs">%1$s · сделано с другими пакетами модов или другой настройкой ожидания CPU, сейчас загрузить нельзя</string>
@@ -297,7 +297,7 @@
     <string name="packs_versions">Сделано для: %s (не эта версия игры)</string>
     <string name="perf_show">Показывать оверлей</string>
     <string name="preset_custom">Свои</string>
-    <string name="state_overwrite">Заменить сохранение %1$d?</string>
+    <string name="state_overwrite">Заменить слот %1$d?</string>
     <string name="state_saving">Сохранение состояния...</string>
     <string name="state_saved">Состояние сохранено</string>
     <string name="state_loaded">%1$s: загружено</string>
@@ -406,17 +406,17 @@
     <string name="backup_import_states">Сохранения: слот %1$s</string>
     <string name="backup_import_go">Восстановить</string>
     <string name="backup_importing">Восстановление...</string>
-    <string name="backup_imported_states">Сохранения состояния восстановлены.</string>
-    <string name="backup_states_other_edition">Некоторые сохранения состояния сделаны в другом издании или версии игры и не восстановлены.</string>
-    <string name="backup_states_older_app">Некоторые сохранения состояния сделаны в более старой версии приложения, их нельзя загрузить, и они не восстановлены.</string>
-    <string name="backup_states_newer_app">Некоторые сохранения состояния сделаны в более новой версии приложения и не восстановлены.</string>
-    <string name="backup_states_damaged">Некоторые файлы сохранений состояния повреждены и не восстановлены.</string>
+    <string name="backup_imported_states">Слоты сохранений восстановлены.</string>
+    <string name="backup_states_other_edition">Некоторые слоты сохранений сделаны в другом издании или версии игры и не восстановлены.</string>
+    <string name="backup_states_older_app">Некоторые слоты сохранений сделаны в более старой версии приложения, их нельзя загрузить, и они не восстановлены.</string>
+    <string name="backup_states_newer_app">Некоторые слоты сохранений сделаны в более новой версии приложения и не восстановлены.</string>
+    <string name="backup_states_damaged">Некоторые файлы слотов повреждены и не восстановлены.</string>
     <string name="backup_imported_save">Сохранение игры восстановлено. Прежнее осталось в разделе «Восстановить».</string>
     <string name="backup_imported_settings">Настройки восстановлены.</string>
     <string name="backup_restarts">Игра сейчас перезапустится.</string>
     <string name="backup_failed">Не удалось: %1$s</string>
     <string name="backup_damaged">файл копии неполный или повреждён. Ничего не изменено.</string>
-    <string name="backup_unreadable">не удалось прочитать сохранение игры или сохранения состояния. Копия не создана.</string>
+    <string name="backup_unreadable">не удалось прочитать сохранение игры или слоты сохранений. Копия не создана.</string>
     <string name="backup_name_save">сохранение</string>
     <string name="backup_name_states">слоты</string>
     <string name="backup_name_settings">настройки</string>
@@ -506,7 +506,7 @@
     <string name="crash_reset">Сбросить графику</string>
     <string name="crash_reset_text">«Сбросить графику» насовсем возвращает разрешение и частоту кадров к начальным. Сохранение и остальные настройки останутся.</string>
     <string name="crash_subject">Журнал сбоя Paint Splash</string>
-    <string name="clear_shaders_text">Игра перезапустится без кэша шейдеров, как при первом запуске: первый вход в каждую сцену идёт дольше и может подтормаживать. Сохранения игры, сохранения состояния и настройки остаются. Несохранённый прогресс теряется.</string>
+    <string name="clear_shaders_text">Игра перезапустится без кэша шейдеров, как при первом запуске: первый вход в каждую сцену идёт дольше и может подтормаживать. Сохранения игры, слоты сохранений и настройки остаются. Несохранённый прогресс теряется.</string>
     <string name="clear_shaders_restart">Удалить и перезапустить</string>
     <!-- touch controls: the on-screen layout editor (ControlsView), button labels -->
     <string name="edit_size_minus">Размер −</string>
@@ -529,7 +529,7 @@
     <string name="tv_import_empty">Папка пуста. Скопируйте архив Cemu (.wua) вашей игры в:\n%1$s\n\nНапример с компьютера: adb push MyGame.wua %1$s/</string>
     <string name="receiver_close">Закрыть</string>
     <string name="opt_delete_save">Удалить сохранение</string>
-    <string name="opt_delete_save_hint">Удаляет сохранение игры (ваш прогресс). Сохранения состояния, настройки и файлы игры остаются.</string>
+    <string name="opt_delete_save_hint">Удаляет сохранение игры (ваш прогресс). Слоты сохранений, настройки и файлы игры остаются.</string>
     <string name="opt_remove_game">Удалить файлы игры</string>
     <string name="opt_remove_game_hint">Освобождает место, занятое файлами игры. Сохранение игры остаётся, игру можно настроить снова.</string>
     <string name="remove_game_title">Удалить файлы игры</string>
@@ -569,7 +569,7 @@
     <string name="check_continue">Всё равно продолжить</string>
     <string name="check_choose">Выберите архив .wua ещё раз. Текущая копия останется, пока новая не будет полной.</string>
     <string name="delete_save_title">Удалить сохранение</string>
-    <string name="delete_save_text">Будет удалено сохранение игры (ваш прогресс), а также все сохранения, оставленные при восстановлениях. Это нельзя отменить: если сохранение может понадобиться позже, сначала сделайте резервную копию.\n\nОстаются: сохранения состояния, резервные копии, настройки и файлы игры.\n\nИгра перезапустится без сохранения.</string>
+    <string name="delete_save_text">Будет удалено сохранение игры (ваш прогресс), а также все сохранения, оставленные при восстановлениях. Это нельзя отменить: если сохранение может понадобиться позже, сначала сделайте резервную копию.\n\nОстаются: слоты сохранений, резервные копии, настройки и файлы игры.\n\nИгра перезапустится без сохранения.</string>
     <string name="delete_save_go">Удалить</string>
     <string name="delete_save_done">Сохранение игры удалено.</string>
     <string name="opt_low_latency_audio">Звук с малой задержкой</string>
@@ -637,7 +637,7 @@
     <string name="opt_cheat_block_hint">Каждая атака, которую можно блокировать, блокируется, нажимать ничего не нужно.</string>
     <string name="opt_group_third_party">Моды других авторов</string>
     <string name="opt_reset_settings">Сбросить все настройки</string>
-    <string name="opt_reset_settings_hint">Возвращает все настройки к значениям по умолчанию и перезапускает приложение. Сохранения, состояния, файлы игры и моды остаются.</string>
+    <string name="opt_reset_settings_hint">Возвращает все настройки к значениям по умолчанию и перезапускает приложение. Сохранения игры, слоты сохранений, файлы игры и моды остаются.</string>
     <string name="reset_settings_title">Сбросить все настройки?</string>
     <string name="reset_settings_text">Все настройки, включая управление, графику и экраны, вернутся к значениям по умолчанию, и приложение перезапустится. Сохранения игры, слоты сохранений, файлы игры и моды останутся. Несохранённый прогресс теряется.</string>
     <string name="reset_settings_go">Сбросить</string>

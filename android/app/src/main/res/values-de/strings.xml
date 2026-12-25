@@ -201,8 +201,8 @@
     <string name="opt_page_advanced_hint">VSync, Multithread-Rendering, Fix für CPU-Warten, Protokoll, Shader-Cache</string>
     <string name="opt_page_advanced_hint_driver">GPU-Treiber, VSync, Multithread-Rendering, Fix für CPU-Warten, Protokoll, Shader-Cache</string>
     <string name="opt_onscreen">Bildschirm-Steuerung</string>
-    <string name="opt_onscreen_hint">Bis zur Berührung ausblenden: aus bei Controller-Nutzung, zurück bei Berührung. Nie: Die Einstellungen öffnen sich mit der Zurück-Geste oder langem Druck auf Start.</string>
-    <string name="opt_onscreen_hint_easy">Bis zur Berührung ausblenden: aus bei Controller-Nutzung, zurück bei Berührung. Nie: Die Einstellungen öffnen sich mit der Zurück-Geste oder mit Start.</string>
+    <string name="opt_onscreen_hint">Bis Antippen aus: aus bei Controller-Nutzung, zurück bei Berührung. Nie: Die Einstellungen öffnen sich mit der Zurück-Geste oder langem Druck auf Start.</string>
+    <string name="opt_onscreen_hint_easy">Bis Antippen aus: aus bei Controller-Nutzung, zurück bei Berührung. Nie: Die Einstellungen öffnen sich mit der Zurück-Geste oder mit Start.</string>
     <string name="plus_hint">Halte + für die Einstellungen.</string>
     <string name="opt_onscreen_size">Größe der Bildschirm-Steuerung</string>
     <string name="opt_onscreen_size_hint">Größe der Touch-Tasten auf diesem Bildschirm</string>
@@ -650,7 +650,7 @@
     <string name="opt_cheat_block_hint">Jeder Angriff, den man blocken kann, wird geblockt, ohne dass du etwas drückst.</string>
     <string name="opt_group_third_party">Mods von anderen</string>
     <string name="opt_reset_settings">Alle Einstellungen zurücksetzen</string>
-    <string name="opt_reset_settings_hint">Setzt alle Einstellungen auf den Standard zurück und startet die App neu. Spielstände, Speicherzustände, Spieldateien und Mods bleiben.</string>
+    <string name="opt_reset_settings_hint">Setzt alle Einstellungen auf den Standard zurück und startet die App neu. Spielstände, Speicherstände, Spieldateien und Mods bleiben.</string>
     <string name="reset_settings_title">Alle Einstellungen zurücksetzen?</string>
     <string name="reset_settings_text">Alle Einstellungen gehen auf den Standard zurück, auch Steuerung, Grafik und Bildschirme, und die App startet neu. Spielstände, Speicherstände, Spieldateien und Mods bleiben. Ungespeicherter Fortschritt geht verloren.</string>
     <string name="reset_settings_go">Zurücksetzen</string>

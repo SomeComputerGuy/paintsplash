@@ -34,7 +34,7 @@
     <string name="opt_language_hint">Die Sprache deiner Spielkopie, für das Spiel und Paint Splash; gilt nach einem Neustart</string>
     <string name="opt_group_text">Sprache</string>
     <string name="opt_leave_state_hint">Merkt sich beim Schließen von Paint Splash, wo du bist, und startet beim nächsten Mal dort. Hat das Spiel danach noch gespeichert, startet es wie gewohnt.</string>
-    <string name="opt_reset_settings_hint">Setzt alle Einstellungen auf den Standard zurück und startet Paint Splash neu. Spielstände, Speicherzustände, Spieldateien und Mods bleiben.</string>
+    <string name="opt_reset_settings_hint">Setzt alle Einstellungen auf den Standard zurück und startet Paint Splash neu. Spielstände, Speicherstände, Spieldateien und Mods bleiben.</string>
     <string name="reset_settings_text">Alle Einstellungen gehen auf den Standard zurück, auch Steuerung, Grafik und Fenster, und Paint Splash startet neu. Spielstände, Speicherstände, Spieldateien und Mods bleiben. Ungespeicherter Fortschritt geht verloren.</string>
     <string name="opt_resolution_hint">Automatisch passt zum Fenster. Höher ist schärfer und anspruchsvoller.</string>
     <string name="opt_shadows_hint">Nur nahe: keine weit weg von der Kamera. Aus: gar keine. Beides ist weniger Arbeit für langsamere Computer.</string>
