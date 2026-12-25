@@ -1468,6 +1468,7 @@ namespace
 		Range reg[128][4];
 		Range pv[4], ps;
 		uint32 ids = 0;
+		std::unordered_map<uint32, std::vector<uint32>> squares, roots;
 		std::unordered_set<uint32> sizes;
 		std::unordered_map<uint32, Range> truncated;
 		struct ZeroSign
@@ -1508,7 +1509,7 @@ namespace
 				if ((!s[0].hasZero() && !s[1].hasZero()) || sameValue(inst, s[0], s[1]))
 					return 0;
 				const uint32 from = zeroOf(s[0].zero, s[1].zero);
-				if (((before ^ inst.srcMayBeNonFinite) & 3) == 0 || !multipliesStrictly(inst))
+				if (inst.srcCapped || ((before ^ inst.srcMayBeNonFinite) & 3) == 0 || !multipliesStrictly(inst))
 					return from;
 				zeroSigns.push_back({&inst, before, {from, 0}});
 				return (uint32)zeroSigns.size() - 1;
@@ -1671,6 +1672,25 @@ namespace
 			return r.id ? r : named(r);
 		}
 
+		static bool rooted(const std::unordered_map<uint32, std::vector<uint32>>& of, const Range& root, const Range& other)
+		{
+			auto it = root.id ? of.find(root.id) : of.end();
+			return it != of.end() && other.id && other.bounded() && std::find(it->second.begin(), it->second.end(), other.id) != it->second.end();
+		}
+
+		Range multiplied(LatteDecompilerALUInstruction& inst, const Range* s, bool zeroWins)
+		{
+			if (zeroWins)
+				for (int i = 0; i < 2; i++)
+					if (!inst.sourceOperand[i].neg && rooted(roots, s[i], s[1 - i]))
+					{
+						inst.srcCapped = 1 << i;
+						inst.srcMayBeNonFinite &= ~3;
+						return {-2.0, 2.0};
+					}
+			return _product(s[0], s[1], sameValue(inst, s[0], s[1]), zeroWins);
+		}
+
 		Range result(LatteDecompilerALUInstruction& inst, const Range* s)
 		{
 			if (inst.isOP3)
@@ -1691,14 +1711,14 @@ namespace
 				case ALU_OP3_INST_CMOVGE_INT: return named(_joined(s[1], s[2]));
 				default: return _any();
 				}
-				const Range r = _sum(_product(s[0], s[1], sameValue(inst, s[0], s[1]), inst.opcode != ALU_OP3_INST_MULADD_IEEE), s[2]);
+				const Range r = _sum(multiplied(inst, s, inst.opcode != ALU_OP3_INST_MULADD_IEEE), s[2]);
 				return _made(r.lo * k, r.hi * k, r.nan);
 			}
 			switch (inst.opcode)
 			{
 			case ALU_OP2_INST_ADD: return _sum(s[0], s[1]);
-			case ALU_OP2_INST_MUL: return _product(s[0], s[1], sameValue(inst, s[0], s[1]), true);
-			case ALU_OP2_INST_MUL_IEEE: return _product(s[0], s[1], sameValue(inst, s[0], s[1]), false);
+			case ALU_OP2_INST_MUL: return multiplied(inst, s, true);
+			case ALU_OP2_INST_MUL_IEEE: return multiplied(inst, s, false);
 			case ALU_OP2_INST_MAX:
 			case ALU_OP2_INST_MAX_DX10: return _larger(s[0], s[1], false);
 			case ALU_OP2_INST_MIN:
@@ -1724,9 +1744,16 @@ namespace
 					return _made(1.0 / s[0].hi, 1.0 / s[0].lo);
 				return {-kInf, kInf};
 			case ALU_OP2_INST_RECIPSQRT_IEEE:
+			{
 				if (s[0].nan || s[0].lo < 0.0)
 					return _any();
-				return s[0].lo > 1e-30 ? _made(1.0 / std::sqrt(s[0].hi), 1.0 / std::sqrt(s[0].lo)) : Range{-kInf, kInf};
+				auto it = s[0].id ? squares.find(s[0].id) : squares.end();
+				const bool square = it != squares.end();
+				Range r = named(s[0].lo > 1e-30 ? _made(1.0 / std::sqrt(s[0].hi), 1.0 / std::sqrt(s[0].lo)) : Range{square ? 0.0 : -kInf, kInf});
+				if (square && !inst.omod && !inst.destClamp)
+					roots[r.id] = it->second;
+				return r;
+			}
 			case ALU_OP2_INST_SETE:
 			case ALU_OP2_INST_SETGT:
 			case ALU_OP2_INST_SETGE:
@@ -1759,7 +1786,8 @@ namespace
 			struct Write { uint32 gpr, elem; bool rel; Range r; };
 			std::vector<Write> writes;
 			Range newPv[4] = {pv[0], pv[1], pv[2], pv[3]}, newPs = ps, dot, cube;
-			bool haveDot = false;
+			std::vector<uint32> squared;
+			bool isSquare = true, haveDot = false;
 			bool zeroIsPositive = false;
 			uint32 zero = 0;
 			LatteDecompilerALUInstruction* firstDot = nullptr;
@@ -1779,12 +1807,23 @@ namespace
 				if (!haveDot)
 					firstDot = i;
 				haveDot = true;
-				dot = _sum(dot, _product(a, b, sameValue(*i, a, b), false));
+				const bool square = sameValue(*i, a, b);
+				dot = _sum(dot, _product(a, b, square, false));
 				zero = zeroOf(zero, zeroOf(a.zero, b.zero));
 				zeroIsPositive |= sameValue(*i, a, b);
+				if (square)
+					squared.push_back(a.id);
+				else if (!(a.lo == 0.0 && a.hi == 0.0) && !(b.lo == 0.0 && b.hi == 0.0))
+					isSquare = false;
 			}
 			if (haveDot)
+			{
+				if (firstDot->omod || firstDot->destClamp || !dot.bounded())
+					isSquare = false;
 				dot = finished(*firstDot, {dot.lo, dot.hi, dot.nan});
+				if (isSquare)
+					squares[dot.id] = squared;
+			}
 			for (auto* i = first; i < end; i++)
 			{
 				if (!i->isOP3 && i->opcode == ALU_OP2_INST_NOP)
@@ -1792,6 +1831,7 @@ namespace
 				Range s[3];
 				const uint8 before = i->srcMayBeNonFinite;
 				i->srcMayBeNonFinite = 0;
+				i->srcCapped = 0;
 				for (int k = 0; k < (i->isOP3 ? 3 : 2); k++)
 				{
 					s[k] = i->sourceOperand[k].sel == (uint32)GPU7_ALU_SRC_UNUSED ? Range{} : source(*i, k);
@@ -1808,7 +1848,7 @@ namespace
 					r = result(*i, s);
 					if (!i->isOP3 && i->opcode == ALU_OP2_INST_MOV && (i->sourceOperand[0].abs || i->sourceOperand[0].neg || i->omod || i->destClamp))
 						r.id = 0;
-					else if (!i->isOP3 && i->opcode == ALU_OP2_INST_FLT_TO_INT)
+					else if (!i->isOP3 && (i->opcode == ALU_OP2_INST_RECIPSQRT_IEEE || i->opcode == ALU_OP2_INST_FLT_TO_INT))
 						;
 					else if (i->isOP3 || i->opcode != ALU_OP2_INST_MOV)
 						r.id = 0;

@@ -35,6 +35,7 @@ struct LatteDecompilerALUInstruction
 	uint8 aluUnit{}; // 0-3 -> ALU.x/y/u/w (PV), 4 -> Trans unit (PS)
 	uint8 indexInGroup{}; // index of instruction within instruction group
 	bool isLastInstructionOfGroup{};
+	uint8 srcCapped{};
 	uint8 srcMayBeNonFinite{7}; // PAINTSPLASH: per source operand, may be infinite or NaN (LatteDecompiler_analyzeFiniteness)
 };
 

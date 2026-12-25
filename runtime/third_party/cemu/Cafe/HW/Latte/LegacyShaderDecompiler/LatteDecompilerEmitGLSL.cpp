@@ -1076,9 +1076,17 @@ static void _emitStrictMul(LatteDecompilerShaderContext* shaderContext, LatteDec
 	StringBuf* src = shaderContext->shaderSource;
 	if (nf == 0)
 	{
-		_emitOperandInputCode(shaderContext, aluInstruction, 0, LATTE_DECOMPILER_DTYPE_FLOAT);
-		src->add(" * ");
-		_emitOperandInputCode(shaderContext, aluInstruction, 1, LATTE_DECOMPILER_DTYPE_FLOAT);
+		for (int i = 0; i < 2; i++)
+		{
+			if (i)
+				src->add(" * ");
+			const bool capped = aluInstruction->srcCapped & (1 << i);
+			if (capped)
+				src->add("min(");
+			_emitOperandInputCode(shaderContext, aluInstruction, i, LATTE_DECOMPILER_DTYPE_FLOAT);
+			if (capped)
+				src->add(", 1.8446744e19)");
+		}
 		return;
 	}
 	const int first = nf == 2 ? 1 : 0;
