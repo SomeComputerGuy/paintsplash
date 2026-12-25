@@ -40,8 +40,12 @@ const Code kSites[] = {
     {0x02244A04, "bla import.paintsplash.Real60Smooth_13_12_8_13"}, {0x02244A08, "bla import.paintsplash.Real60Smooth_11_10_8_11"},
     {0x02244ABC, "bla import.paintsplash.Real60Smooth_13_12_8_13"}, {0x02244AC0, "bla import.paintsplash.Real60Smooth_11_10_8_11"},
     {0x0229E580, "bla import.paintsplash.Real60Add_30_8_9"}, {0x0229E5AC, "bla import.paintsplash.Real60Sub_30_8_11"},
+    {0x022A7DDC, "bla import.paintsplash.Real60Slow_9_10"},
     {0x022A8248, "bla import.paintsplash.Real60Damp"}, {0x022A8334, "bla import.paintsplash.Real60Smooth_1_12_30_9"},
     {0x022A8338, "bla import.paintsplash.Real60Smooth_10_13_30_10"}, {0x022ABC48, "bla import.paintsplash.Real60Up_12_12"},
+    {0x022A8ED4, "bla import.paintsplash.Real60Way_10_11_0"},
+    {0x022AD9E4, "bla import.paintsplash.Real60Wind"},
+    {0x022AF468, "bla import.paintsplash.Real60Down_10_10"}, {0x022AF4CC, "bla import.paintsplash.Real60Add_13_13_0"},
     {0x022C1F4C, "bla import.paintsplash.Real60Up_11_11"},
     {0x022C1FF4, "bla import.paintsplash.Real60Up_10_10"}, {0x022C4640, "bla import.paintsplash.Real60Down_12_12"},
     {0x02311154, "bla import.paintsplash.Real60Add_1_1_12"}, {0x023111C0, "bla import.paintsplash.Real60Add_1_1_11"},
@@ -432,6 +436,15 @@ HLE(paintsplash, Real60Looped) {
     c->r[3] = looped == 1 || (looped == kLoopedBefore && g_inside);
 }
 
+HLE(paintsplash, Real60Slow_9_10) {
+    c->f[9].ps0 = c->f[9].ps1 = (float)(c->f[9].ps0 * (1 - (1 - c->f[10].ps0) * std::min(each(), 1.0f)));
+}
+HLE(paintsplash, Real60Way_10_11_0) {
+    c->f[10].ps0 = c->f[10].ps1 = (float)((c->f[11].ps0 * c->f[11].ps0 + c->f[0].ps0) / (each() * each()));
+}
+HLE(paintsplash, Real60Wind) {
+    c->f[10].ps0 = c->f[10].ps1 = (float)(c->f[11].ps0 >= 0 ? c->f[10].ps0 * each() : c->f[0].ps0);
+}
 HLE(paintsplash, Real60Damp) { c->f[31].ps0 = c->f[31].ps1 = (float)(c->f[31].ps0 * (1 - part(1 - c->f[0].ps0))); }
 
 HLE(paintsplash, Real60Rise) {
