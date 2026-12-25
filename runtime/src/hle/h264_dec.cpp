@@ -131,9 +131,9 @@ struct SessionGuard {
     std::unique_lock<std::recursive_mutex> lock;
     explicit SessionGuard(SessionPtr s) : session(std::move(s)) {
         if (!session) return;
-        while (!session->mutex.try_lock()) {
+        if (!session->mutex.try_lock()) {
             BlockingScope b;
-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            session->mutex.lock();
         }
         lock = std::unique_lock<std::recursive_mutex>(session->mutex, std::adopt_lock);
     }
