@@ -16,6 +16,6 @@ FetchContent_Declare(glslang URL https://github.com/KhronosGroup/glslang/archive
 FetchContent_Declare(vma URL https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator/archive/refs/tags/v3.5.0.tar.gz
                      URL_HASH SHA256=c5f3db848fca9cb9726b41f256cc3007773321fa92a86d1e0902e66474e8a9e3 SOURCE_SUBDIR none)
 # volk: Vulkan entry points loaded at run time, from the system's libvulkan or (libadrenotools)
-# one that loads a GPU driver the user installed; tag matching the NDK's Vulkan headers
-FetchContent_Declare(volk URL https://github.com/zeux/volk/archive/refs/tags/vulkan-sdk-1.4.335.0.tar.gz
-                     URL_HASH SHA256=ca2beb1ab9bf272895bc0152ef29b437d178d837bae4a76d0022b7bbafb3c483 SOURCE_SUBDIR none)
+# one that loads a GPU driver the user installed; same version as the Vulkan headers in desktop.cmake
+FetchContent_Declare(volk URL https://github.com/zeux/volk/archive/refs/tags/vulkan-sdk-1.4.370.0.tar.gz
+                     URL_HASH SHA256=95a1baa6c87a59da748f16a8aa96e44e6b2a5ae37d5e4969d6a00f39a0024292 SOURCE_SUBDIR none)

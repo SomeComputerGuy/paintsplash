@@ -7,8 +7,8 @@ if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS OLDEST_CLANG)
   message(FATAL_ERROR "clang ${OLDEST_CLANG} or newer is needed: older ones break functions that return a value with preserve_most (threads.cpp, ppc_entry)")
 endif()
 include(cmake/vulkan_parts.cmake NO_POLICY_SCOPE)
-FetchContent_Declare(vulkan_headers URL https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/vulkan-sdk-1.4.335.0.tar.gz
-                     URL_HASH SHA256=269e95cc5138ea0a0d52fcb0ee19102add2560fedf5a43b1b5c17780c2775764 SOURCE_SUBDIR none)
+FetchContent_Declare(vulkan_headers URL https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/vulkan-sdk-1.4.370.0.tar.gz
+                     URL_HASH SHA256=e5c30210ffe513138552c12f5e3cc98224c9982df6ed93a4b7c76e7a8524ac1e SOURCE_SUBDIR none)
 FetchContent_MakeAvailable(glslang vma volk vulkan_headers)
 option(PAINTSPLASH_SYSTEM_SDL "use the system's SDL3 instead of building it" OFF)
 if(PAINTSPLASH_SYSTEM_SDL)
