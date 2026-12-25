@@ -1254,15 +1254,6 @@ static bool open_device() {
         return custom_driver_failed("finding a graphics queue that can present", "no suitable queue");
     }
     if (!R.pd) fatal("no Vulkan device with a graphics queue that can present");
-    { uint32_t qn = 0; vkGetPhysicalDeviceQueueFamilyProperties(R.pd, &qn, nullptr);
-      std::vector<VkQueueFamilyProperties> qf2(qn); vkGetPhysicalDeviceQueueFamilyProperties(R.pd, &qn, qf2.data());
-      std::vector<VkBool32> present(qn, VK_TRUE);
-      if (probeSurface) for (uint32_t i = 0; i < qn; i++) vkGetPhysicalDeviceSurfaceSupportKHR(R.pd, i, probeSurface, &present[i]);
-      R.secondaryQueueFamily = UINT32_MAX;
-      if (qf2[R.queueFamily].queueCount >= 2) R.secondaryQueueFamily = R.queueFamily;
-      if (!present[R.queueFamily]) R.secondaryQueueFamily = UINT32_MAX;
-      else if (R.secondaryQueueFamily == UINT32_MAX) for (uint32_t i = 0; i < qn; i++)
-          if (i != R.queueFamily && qf2[i].queueCount && (qf2[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) && present[i]) { R.secondaryQueueFamily = i; break; } }
     if (probeSurface) vkDestroySurfaceKHR(R.instance, probeSurface, nullptr);
     if (drcProbeSurface) vkDestroySurfaceKHR(R.instance, drcProbeSurface, nullptr);
     LOG("[vk] using: %s, queue family %u", R.props.deviceName, R.queueFamily);
@@ -1351,19 +1342,14 @@ static bool open_device() {
     }
     if (g_present_wait) devExts.insert(devExts.end(), {VK_KHR_PRESENT_ID_EXTENSION_NAME, VK_KHR_PRESENT_WAIT_EXTENSION_NAME});
 
-    float prio[2] = {1.0f, 0.5f};
-    VkDeviceQueueCreateInfo qis[2]{{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO}, {VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO}};
-    qis[0].queueFamilyIndex = R.queueFamily; uint32_t queueInfoCount = 1;
-    qis[0].queueCount = R.secondaryQueueFamily == R.queueFamily && R.secondaryQueueFamily != UINT32_MAX ? 2 : 1;
-    qis[0].pQueuePriorities = prio;
-    if (R.secondaryQueueFamily != UINT32_MAX && R.secondaryQueueFamily != R.queueFamily) {
-        qis[1].queueFamilyIndex = R.secondaryQueueFamily;
-        qis[1].queueCount = 1;
-        qis[1].pQueuePriorities = &prio[1];
-        queueInfoCount = 2;
-    }
+    const float prio = 1;
+    VkDeviceQueueCreateInfo qi{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO};
+    qi.queueFamilyIndex = R.queueFamily;
+    qi.queueCount = 1;
+    qi.pQueuePriorities = &prio;
     VkDeviceCreateInfo di{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};
-    di.queueCreateInfoCount = queueInfoCount; di.pQueueCreateInfos = qis;
+    di.queueCreateInfoCount = 1;
+    di.pQueueCreateInfos = &qi;
     di.enabledExtensionCount = (uint32_t)devExts.size();
     di.ppEnabledExtensionNames = devExts.data();
     di.pEnabledFeatures = &en;

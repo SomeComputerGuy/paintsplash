@@ -169,7 +169,6 @@ struct Renderer {
     VkDevice device = VK_NULL_HANDLE;
     VkQueue queue = VK_NULL_HANDLE;
     uint32_t queueFamily = 0;
-    uint32_t secondaryQueueFamily = UINT32_MAX;
     VmaAllocator vma = nullptr;
     VkPhysicalDeviceProperties props{};
     std::string driverInfo;  // the running driver's name and version
