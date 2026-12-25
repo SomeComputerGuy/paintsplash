@@ -26,7 +26,7 @@ void find_figure() {
  behind = id.g > 0.0 || (id.r == 0.0 && textureGather(idImg, uv - 0.5 * px, 1) + textureGather(idImg, uv + 0.5 * px, 1) != vec4(0.0));
 }
 vec4 place() {
- float n = behind ? abs(textureLod(nearImg, uv, 0.0).r) : sun.lens.x + sun.lens.y * texelFetch(depthImg, here, 0).r;
+ float n = behind ? textureLod(nearImg, uv, 0.0).r : sun.lens.x + sun.lens.y * texelFetch(depthImg, here, 0).r;
  return vec4(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 1.0, n) / max(n, 1e-6);
 }
 vec3 normal() { return behind ? vec3(0.0, 1.0, 0.0) : texelFetch(normalImg, here, 0).rgb - 1.0; }
