@@ -174,7 +174,7 @@ Have one of these, or another Android device? Tell us how it went!
 
 **After updating:**
 - Your game, your save and your settings are still there.
-- The first start can take a little longer while the parts of the game code that changed are prepared again.
+- If the new version changes the game code, the first start prepares the whole game again. This can take as long as the first time.
 - Save states from an older version may not load.
 - Android won't let you go back to an older version without uninstalling.
   - Uninstalling can delete your save, so keep the backup.
