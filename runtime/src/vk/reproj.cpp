@@ -285,11 +285,6 @@ layout(location=0) out vec4 result;
 layout(push_constant) uniform P { vec4 x; vec4 y; vec4 z; vec4 rect; vec4 inside; vec4 which; vec4 size; } p;
 bool tint = p.which.w > 7.5, srgb = mod(p.which.w, 8.0) > 3.5;
 float how = mod(p.which.w, 4.0);
-vec3 seen_from(vec2 q) { return vec3(p.x.x, p.y.x, p.z.x) * q.x + (vec3(p.x.y, p.y.y, p.z.y) * q.y + vec3(p.x.z, p.y.z, p.z.z)); }
-vec2 moved(vec2 q, vec3 from, float w) {
- vec3 g = vec3(p.x.w, p.y.w, p.z.w) * w + from;
- return g.z > -1e-3 ? q : g.xy / g.z;
-}
 ivec2 held = ivec2(-1), nearLast = textureSize(nearImg, 0) - 1;
 float kept = 0.0;
 float near(vec2 q) {
@@ -305,24 +300,16 @@ vec2 source(vec2 to) {
  tileAt = clamp(ivec2(to * p.size.xy), ivec2(0), ivec2(p.size.xy) - 1) >> 4;
  tileHeld = texelFetch(tileImg, tileAt, 0).rg;
  if (p.which.y > 0.5) return to;
- float was = tileHeld.r, w;
- vec2 q = to + to - moved(to, seen_from(to), was);
- w = near(q);
- q += to - moved(q, seen_from(q), w);
+ vec3 r = vec3(p.x.x, p.y.x, p.z.x) * to.x + (vec3(p.x.y, p.y.y, p.z.y) * to.y + vec3(p.x.z, p.y.z, p.z.z));
+ vec2 far = r.xy / r.z, way = far * p.z.w - vec2(p.x.w, p.y.w);
+ float most = p.z.w < 0.0 ? 0.999 / -p.z.w : 1e9, was = tileHeld.r, w = near(was < most ? far + was * way : to);
  was = w;
- w = near(q);
- vec2 next = q + to - moved(q, seen_from(q), w);
+ w = near(was < most ? far + was * way : to);
  was = w;
- w = near(next);
- vec3 from = seen_from(next);
- vec2 a = moved(next, from, w);
- if (w == was) return next + to - a;
- vec2 b = moved(next, from, was), gap = abs(a - b) * p.size.xy;
- if (max(gap.x, gap.y) > 0.7) {
-  next += to - (w > was ? a : b);
-  return next;
- }
- return next + to - a;
+ w = near(was < most ? far + was * way : to);
+ vec2 gap = abs(w - was) * abs(way) * p.size.xy;
+ if (max(gap.x, gap.y) > 0.7) w = max(w, was);
+ return w < most ? far + w * way : to;
 }
 )glsl"
 
@@ -1357,6 +1344,17 @@ Input in_between(VkCommandBuffer cmd, const Input& scene, float time) {
     return {S.then.view, R.linearClamp, read};
 }
 
+void back_from(const float on[3][4], float to[][4]) {
+    float all = 0;
+    for (int i = 0; i < 3; i++)
+        for (int j = 0; j < 3; j++) to[j][i] = on[(i + 1) % 3][(j + 1) % 3] * on[(i + 2) % 3][(j + 2) % 3] - on[(i + 1) % 3][(j + 2) % 3] * on[(i + 2) % 3][(j + 1) % 3];
+    for (int j = 0; j < 3; j++) all += on[0][j] * to[j][0];
+    for (int i = 0; i < 3; i++) {
+        for (int j = 0; j < 3; j++) to[i][j] /= all;
+        to[i][3] = to[i][0] * on[0][3] + to[i][1] * on[1][3] + to[i][2] * on[2][3];
+    }
+}
+
 std::vector<const Image*> record(VkCommandBuffer cmd, Screen& pic, const float picRect[4], const VkRect2D& window, float upscale, bool generate, int steps) {
     std::vector<const Image*> out;
     if (!S.w) return out;
@@ -1590,7 +1588,9 @@ std::vector<const Image*> record(VkCommandBuffer cmd, Screen& pic, const float p
         for (int i = 0; i < 3; i++) over[i] = m[0][(i + 1) % 3] * m[1][(i + 2) % 3] - m[0][(i + 2) % 3] * m[1][(i + 1) % 3];
         float from[3][4];
         for (int i = 0; i < 3; i++) from[i][0] = 2 * m[0][i] * tanX, from[i][1] = -2 * m[1][i] * tanY, from[i][2] = m[1][i] * tanY - m[0][i] * tanX - over[i], from[i][3] = -(m[0][i] * go[0] + m[1][i] * go[1] + over[i] * go[2]);
-        for (int c = 0; c < 4; c++) drawn.v[0][c] = 0.5f * (from[2][c] - from[0][c] / tanX), drawn.v[1][c] = 0.5f * (from[2][c] + from[1][c] / tanY), drawn.v[2][c] = from[2][c];
+        float on[3][4];
+        for (int c = 0; c < 4; c++) on[0][c] = 0.5f * (from[2][c] - from[0][c] / tanX), on[1][c] = 0.5f * (from[2][c] + from[1][c] / tanY), on[2][c] = from[2][c];
+        back_from(on, drawn.v);
         const float seen[4] = {1 / picRect[2], 1 / picRect[3], -picRect[0] / picRect[2], -picRect[1] / picRect[3]}, points[4] = {(float)tw, (float)th, 1 / (float)tw, 1 / (float)th};
         std::copy_n(seen, 4, drawn.v[3]);
         std::copy_n(open.v[4], 4, drawn.v[4]);
