@@ -12,17 +12,19 @@ layout(set=0,binding=5) uniform sampler2D sceneImg;
 layout(set=0,binding=6) uniform sampler2D lightImg;
 layout(set=0,binding=7) uniform sampler2D bareImg;
 layout(set=0,binding=8) uniform sampler2D spotImg;
+layout(set=0,binding=9) uniform sampler2D tileImg;
 struct Spot { vec4 at[12]; vec4 middle[4]; vec4 how[4]; };
 layout(set=0,binding=13) uniform Sun { vec4 clip[8]; vec4 world[3]; vec4 lens; vec4 dark; vec4 way; vec4 box[2]; vec4 cell[4]; vec4 atlas; uvec4 kept[80]; uvec4 held[16]; Spot spots[32]; } sun;
 layout(push_constant) uniform P { vec4 what; } p;
 layout(location=0) in vec2 uv;
-layout(location=0) out vec4 result;
-layout(location=1) out vec4 more;
 ivec2 here = ivec2(gl_FragCoord.xy);
-vec2 id = texelFetch(idImg, here, 0).rg;
-vec2 px = 1.0 / vec2(textureSize(idImg, 0));
-bool beside = textureGather(idImg, uv - 0.5 * px, 1) + textureGather(idImg, uv + 0.5 * px, 1) != vec4(0.0);
-bool behind = id.g > 0.0 || (beside && id.r == 0.0), mover = id.r > 0.0 && !behind;
+bool behind = false;
+bool moves() { return !behind && texelFetch(idImg, here, 0).r > 0.0; }
+void find_figure() {
+ if ((int(texelFetch(tileImg, here >> 4, 0).g) & 1) == 0) return;
+ vec2 id = texelFetch(idImg, here, 0).rg, px = 1.0 / vec2(textureSize(idImg, 0));
+ behind = id.g > 0.0 || (id.r == 0.0 && textureGather(idImg, uv - 0.5 * px, 1) + textureGather(idImg, uv + 0.5 * px, 1) != vec4(0.0));
+}
 vec4 place() {
  float n = behind ? abs(textureLod(nearImg, uv, 0.0).r) : sun.lens.x + sun.lens.y * texelFetch(depthImg, here, 0).r;
  return vec4(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 1.0, n) / max(n, 1e-6);
@@ -35,7 +37,7 @@ layout(set=1,binding=0) uniform sampler2D mapImg;
 layout(push_constant) uniform P { vec4 r0; vec4 r1; vec4 t; vec4 rect; vec4 view; vec4 how; } p;
 void main() {
  float slope = fwidth(gl_FragCoord.z);
- if (p.how.w < 0.5 && texelFetch(mapImg, ivec2(gl_FragCoord.xy - p.rect.xy), 0).r > gl_FragCoord.z + 2e-5 + 1.5 * slope) discard;
+ if (texelFetch(mapImg, ivec2(gl_FragCoord.xy - p.rect.xy), 0).r > gl_FragCoord.z + 2e-5 + 1.5 * slope) discard;
 }
 )glsl";
 
@@ -53,11 +55,12 @@ void main() {
  float d = a.x * c.y - a.y * c.x, sum = 0.0;
  float near = abs(d) < 1e-6 ? 1.0 : 2e-5 + 1.5 * (abs(a.z * c.y - c.z * a.y) + abs(c.z * a.x - a.z * c.x)) / abs(d);
  for (int k = 0; k < 4; k++) sum += texelFetch(mapImg, clamp(b + ivec2(k & 1, k >> 1), ivec2(0), hi), 0).r < at.z + near ? s[k] : 0.0;
- if (p.how.w < 0.5 && sum < 0.5) discard;
+ if (sum < 0.5) discard;
 }
 )glsl";
 
 const char* kCover = RP_SUN R"glsl(
+layout(location=0) out vec4 result;
 bool held(int m, vec2 at) {
  vec4 box = sun.box[m];
  if (any(lessThan(at, box.xy)) || any(greaterThanEqual(at, box.zw))) return false;
@@ -80,6 +83,7 @@ float under(int m, int k, vec3 at, float slope) {
  return 1.0 - 0.25 * sum;
 }
 void main() {
+ find_figure();
  vec4 at = place();
  vec3 q[2];
  float slope[2];
@@ -90,10 +94,10 @@ void main() {
   float d = a.x * b.y - a.y * b.x;
   slope[m] = abs(d) < 1e-12 ? 0.01 : min((abs(a.z * b.y - b.z * a.y) + abs(b.z * a.x - a.z * b.x)) / abs(d) / 512.0, 0.01);
  }
- result = more = vec4(1.0);
- if (mover || at.z >= sun.lens.w) return;
+ result = vec4(1.0);
+ if (at.z >= sun.lens.w) return;
  int m = at.z < sun.lens.z ? 0 : 1;
- if (!held(m, q[m].xy * (m == 0 ? sun.atlas.z : sun.atlas.w))) return;
+ if (!held(m, q[m].xy * (m == 0 ? sun.atlas.z : sun.atlas.w)) || moves()) return;
  vec4 c;
  for (int k = 0; k < 4; k++) c[k] = under(m, k, q[m], (m == 0 ? 0.2 : 0.6) * slope[m]);
  if (c == vec4(0.0)) return;
@@ -103,6 +107,8 @@ void main() {
 )glsl";
 
 const char* kDeep = RP_SUN R"glsl(
+layout(location=0) out vec4 result;
+layout(location=1) out vec4 more;
 float veil(ivec2 at) {
  vec3 was = texelFetch(bareImg, at, 0).rgb, now = texelFetch(sceneImg, at, 0).rgb;
  float k = dot(was, now) / max(dot(was, was), 1e-5), big = max(max(was.r, was.g), was.b) + 0.05;
@@ -114,7 +120,9 @@ float covered(ivec2 at) { return at == clamp(at, ivec2(p.what.xy), ivec2(p.what.
 void main() {
  result = vec4(1.0);
  more = vec4(0.0);
- if (mover || (all(greaterThan(texelFetch(coverImg, here, 0), vec4(0.98))) && all(greaterThan(texelFetch(spotImg, here, 0), vec4(0.99))))) return;
+ if (all(greaterThan(texelFetch(coverImg, here, 0), vec4(0.98))) && (sun.atlas.x == 0.0 || all(greaterThan(texelFetch(spotImg, here, 0), vec4(0.99))))) return;
+ find_figure();
+ if (moves()) return;
  float c = covered(here), over = behind ? 0.0 : veil(here);
  if (over > 0.5) return;
  vec3 dark = sun.dark.rgb, own = texelFetch(lightImg, here, 0).rgb;
@@ -173,12 +181,14 @@ void main() {
 )glsl";
 
 const char* kSpot = RP_SUN R"glsl(
+layout(location=1) out vec4 more;
 void main() {
- if (mover) discard;
+ find_figure();
+ if (moves()) discard;
  vec4 at = place();
  Spot s = sun.spots[int(p.what.x)];
  vec3 there = vec3(dot(sun.world[0], at), dot(sun.world[1], at), dot(sun.world[2], at)), n = normal();
- result = more = vec4(1.0);
+ more = vec4(1.0);
  for (int k = 0; k < 4; k++) {
   if (sun.cell[k].x < -1e5) continue;
   vec3 q = vec3(dot(s.at[3 * k], at), dot(s.at[3 * k + 1], at), dot(s.at[3 * k + 2], at));

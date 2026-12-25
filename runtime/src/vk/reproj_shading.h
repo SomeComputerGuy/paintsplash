@@ -13,7 +13,7 @@ struct Shading {
     moving::Shades now;
     std::vector<uint8_t> seen[2];
     std::vector<VkRect2D> areas, spots;
-    Grid kept;
+    Grid kept, cells[2];
     VkRect2D all{};
     float time[4] = {};
     bool shown[4] = {}, on = false;
@@ -256,7 +256,6 @@ bool join(Grid& need, const Grid& more, const Grid& kept) {
 bool plan(Shading& s, const scene_camera::View& v, const Grid& kept) {
     const uint32_t w = S.scene.width, h = S.scene.height;
     const float edge = 6 * std::max(1.0f, (float)h / 720.0f);
-    Grid need;
     s.kept = kept;
     if (s.now.spots.size() > RP_SPOTS) s.now.spots.resize(RP_SPOTS);
     for (int m = 0; m < 2; m++) {
@@ -264,7 +263,7 @@ bool plan(Shading& s, const scene_camera::View& v, const Grid& kept) {
         for (const moving::Cast& c : s.now.bodies[m]) {
             Grid own;
             add_cells(own, c, s.now.sun, v, w, h, edge);
-            s.seen[m].push_back(join(need, own, kept));
+            s.seen[m].push_back(join(s.cells[0], own, kept));
         }
         plan_box(s, m);
     }
@@ -273,10 +272,12 @@ bool plan(Shading& s, const scene_camera::View& v, const Grid& kept) {
         for (auto& pose : spot) points.add(pose);
         Grid own;
         add_cells(own, points, v, w, h, edge);
-        if (!join(need, own, kept)) return true;
+        if (!join(s.cells[1], own, kept)) return true;
         s.spots.push_back(area_of(points, v, w, h, 1));
         return false;
     });
+    Grid need = s.cells[0];
+    join(need, s.cells[1], kept);
     s.areas = areas_of(need, w, h);
     for (const VkRect2D& r : s.areas) s.all = s.all.extent.width ? both_of(s.all, r) : r;
     int x = 0, y = 0;
@@ -321,7 +322,7 @@ Upload block_of(const Shading& s, const scene_camera::View& v) {
     std::copy_n(s.now.sun, 3, b.way);
     std::memcpy(b.kept, s.kept.at, sizeof b.kept);
     std::memcpy(b.held, s.held, sizeof b.held);
-    b.atlas[0] = 1.0f / (float)std::max(S.maps.width, 1u), b.atlas[1] = 1.0f / (float)std::max(S.maps.height, 1u);
+    b.atlas[0] = (float)s.spots.size();
     for (int k = 0; k < 4; k++) {
         for (int c = 0; c < 4; c++) b.cell[k][c] = s.shown[k] ? (float)s.at[k][c / 2][c % 2] : -1e6f;
         for (size_t n = 0; n < s.now.spots.size() && s.shown[k]; n++) {
@@ -373,7 +374,8 @@ VkRenderPass shade_pass(uint32_t colors, const VkFormat* formats) {
 }
 
 void release_pair(Pair& p) {
-    if (p.fb) vkDestroyFramebuffer(R.device, p.fb, nullptr);
+    for (VkFramebuffer fb : {p.fb, p.first})
+        if (fb) vkDestroyFramebuffer(R.device, fb, nullptr);
     for (int i = 0; i < 2; i++) {
         if (p.view[i]) vkDestroyImageView(R.device, p.view[i], nullptr);
         if (p.img[i].image) vmaDestroyImage(R.vma, p.img[i].image, p.img[i].alloc);
@@ -381,7 +383,7 @@ void release_pair(Pair& p) {
     p = Pair{};
 }
 
-bool ensure_pair(Pair& p, uint32_t w, uint32_t h, const VkFormat* formats, bool depth, VkRenderPass pass) {
+bool ensure_pair(Pair& p, uint32_t w, uint32_t h, const VkFormat* formats, bool depth, VkRenderPass pass, VkRenderPass alone = VK_NULL_HANDLE) {
     if (p.fb && p.width == w && p.height == h) return true;
     if (p.img[0].image) on_complete([old = p]() mutable { release_pair(old); });
     p = Pair{};
@@ -398,6 +400,11 @@ bool ensure_pair(Pair& p, uint32_t w, uint32_t h, const VkFormat* formats, bool 
     fi.pAttachments = p.view;
     fi.width = w, fi.height = h, fi.layers = 1;
     VK_CHECK(vkCreateFramebuffer(R.device, &fi, nullptr, &p.fb));
+    if (alone) {
+        fi.renderPass = alone;
+        fi.attachmentCount = 1;
+        VK_CHECK(vkCreateFramebuffer(R.device, &fi, nullptr, &p.first));
+    }
     p.width = w, p.height = h;
     return true;
 }
@@ -405,13 +412,13 @@ bool ensure_pair(Pair& p, uint32_t w, uint32_t h, const VkFormat* formats, bool 
 bool ensure_shading(const Shading& s, uint32_t w, uint32_t h) {
     auto whole = [](uint32_t n) { return std::max((n + 255) / 256 * 256, 256u); };
     if (s.w && !ensure_pair(S.maps, std::max(S.maps.width, whole(s.w)), std::max(S.maps.height, whole(s.h)), &kOrderFormat, true, S.castPass)) return false;
-    return ensure_pair(S.lit, w, h, kLitFormats, false, S.litPass) && ensure_pair(S.deep, w, h, kDeepFormats, false, S.deepPass);
+    return ensure_pair(S.lit, w, h, kLitFormats, false, S.litPass, S.coverPass) && ensure_pair(S.deep, w, h, kDeepFormats, false, S.deepPass);
 }
 
-void begin_in(VkCommandBuffer cmd, VkRenderPass pass, const Pair& to, const VkRect2D& area, const VkClearValue clear[2]) {
+void begin_in(VkCommandBuffer cmd, VkRenderPass pass, VkFramebuffer fb, const Pair& to, const VkRect2D& area, const VkClearValue clear[2]) {
     VkRenderPassBeginInfo bi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
     bi.renderPass = pass;
-    bi.framebuffer = to.fb;
+    bi.framebuffer = fb;
     bi.renderArea = area;
     bi.clearValueCount = 2;
     bi.pClearValues = clear;
@@ -420,14 +427,14 @@ void begin_in(VkCommandBuffer cmd, VkRenderPass pass, const Pair& to, const VkRe
     vkCmdSetViewport(cmd, 0, 1, &vp);
 }
 
-void draw_shading(VkCommandBuffer cmd, const Shading& s, const scene_camera::View& v, const Input (&maps)[2], const Input& depth, const Input& ids, const Input& nearer, const Input& scene, const Input& light, const Input& bare, const Input& normals) {
+void draw_shading(VkCommandBuffer cmd, const Shading& s, const scene_camera::View& v, const Input (&maps)[2], const Input& depth, const Input& ids, const Input& nearer, const Input& scene, const Input& light, const Input& bare, const Input& normals, const Input& tiles) {
     const ProfName name("shadows");
     const Upload block = block_of(s, v);
     VkClearValue clear[2]{};
     const Input atlas = s.w ? Input{S.maps.view[0], S.nearest, VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL} : depth;
     if (s.w) {
         clear[0].depthStencil.depth = 1;
-        begin_in(cmd, S.castPass, S.maps, {{0, 0}, {s.w, s.h}}, clear);
+        begin_in(cmd, S.castPass, S.maps.fb, S.maps, {{0, 0}, {s.w, s.h}}, clear);
         for (int m = 0; m < 2; m++) {
             if (!s.now.casters[m]) continue;
             const VkDescriptorSet set = inputs({maps[m]});
@@ -437,13 +444,14 @@ void draw_shading(VkCommandBuffer cmd, const Shading& s, const scene_camera::Vie
         vkCmdEndRenderPass(cmd);
     }
     Push p{};
-    const VkDescriptorSet cast = inputs({depth, ids, nearer, normals, depth, depth, depth, atlas}, &block, sizeof(Shadows));
+    const VkDescriptorSet cast = inputs({depth, ids, nearer, normals, depth, depth, depth, atlas, depth, tiles}, &block, sizeof(Shadows));
     for (VkClearValue& c : clear) c.color = {{1, 1, 1, 1}};
-    begin_in(cmd, S.litPass, S.lit, s.all, clear);
+    const VkRenderPass litPass = s.spots.empty() ? S.coverPass : S.litPass;
+    begin_in(cmd, litPass, s.spots.empty() ? S.lit.first : S.lit.fb, S.lit, s.all, clear);
     if (s.w)
-        for (const VkRect2D& r : s.areas) {
+        for (const VkRect2D& r : areas_of(s.cells[0], S.lit.width, S.lit.height)) {
             vkCmdSetScissor(cmd, 0, 1, &r);
-            cover(cmd, cast, {pipeline_for(kCover, S.litPass), &p});
+            cover(cmd, cast, {pipeline_for(kCover, litPass), &p});
         }
     for (size_t n = 0; n < s.spots.size(); n++) {
         const VkRect2D r = shared_of(s.spots[n], s.all);
@@ -453,11 +461,11 @@ void draw_shading(VkCommandBuffer cmd, const Shading& s, const scene_camera::Vie
         cover(cmd, cast, {pipeline_for(kSpot, S.litPass), &p});
     }
     vkCmdEndRenderPass(cmd);
-    const Input lit{S.lit.view[0], S.nearest, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}, spots{S.lit.view[1], S.nearest, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
-    const VkDescriptorSet deep = inputs({depth, ids, nearer, normals, lit, scene, light, bare, spots}, &block, sizeof(Shadows));
+    const Input lit{S.lit.view[0], S.nearest, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}, spots{S.lit.view[!s.spots.empty()], S.nearest, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    const VkDescriptorSet deep = inputs({depth, ids, nearer, normals, lit, scene, light, bare, spots, tiles}, &block, sizeof(Shadows));
     clear[1].color = {{0, 0, 0, 0}};
     p = {{{(float)s.all.offset.x, (float)s.all.offset.y, (float)(s.all.offset.x + (int)s.all.extent.width - 1), (float)(s.all.offset.y + (int)s.all.extent.height - 1)}}};
-    begin_in(cmd, S.deepPass, S.deep, s.all, clear);
+    begin_in(cmd, S.deepPass, S.deep.fb, S.deep, s.all, clear);
     for (const VkRect2D& r : s.areas) {
         vkCmdSetScissor(cmd, 0, 1, &r);
         cover(cmd, deep, {pipeline_for(kDeep, S.deepPass), &p});

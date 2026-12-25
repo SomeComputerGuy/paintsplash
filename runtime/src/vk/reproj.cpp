@@ -106,12 +106,14 @@ void main() {
 
 const char* kTilesAround = R"glsl(#version 450
 layout(set=0,binding=0) uniform sampler2D tileImg;
+layout(set=0,binding=13) uniform Cells { uvec4 of[160]; } cells;
 layout(location=0) out vec4 result;
+bool in_cells(int n, ivec2 at) { return (cells.of[80 * n + at.y][at.x >> 5] >> (at.x & 31) & 1u) != 0u; }
 void main() {
  ivec2 hi = textureSize(tileImg, 0) - 1, c = ivec2(gl_FragCoord.xy);
  vec2 w = vec2(0.0);
  for (int k = 0; k < 9; k++) w = max(w, texelFetch(tileImg, clamp(c + ivec2(k % 3 - 1, k / 3 - 1), ivec2(0), hi), 0).rg);
- result = vec4(w, 0.0, 1.0);
+ result = vec4(w.x, (w.y > 0.0 ? 1.0 : 0.0) + (in_cells(0, c >> 1) ? 2.0 : 0.0) + (in_cells(1, c >> 1) ? 4.0 : 0.0), 0.0, 1.0);
 }
 )glsl";
 
@@ -142,10 +144,12 @@ bool beside_figure(ivec2 c, float own) {
 
 #define RP_DIM R"glsl(
 vec3 will = vec3(1.0), was = vec3(1.0);
-bool dim(vec2 q, int k) {
+bool spots = false;
+bool dim(vec2 q, int k, int tile) {
  will = was = vec3(1.0);
- if (!shaded || q != clamp(q, p.inside.xy, p.inside.zw)) return false;
- vec4 lit = textureLod(coverImg, q, 0.0), spot = textureLod(spotImg, q, 0.0);
+ if (!shaded || (tile & 6) == 0 || q != clamp(q, p.inside.xy, p.inside.zw)) return false;
+ spots = (tile & 4) != 0;
+ vec4 lit = (tile & 2) != 0 ? textureLod(coverImg, q, 0.0) : vec4(1.0), spot = spots ? textureLod(spotImg, q, 0.0) : vec4(1.0);
  if (lit == vec4(1.0) && spot == vec4(1.0)) return false;
  vec2 base = textureLod(baseImg, q, 0.0).rg;
  vec3 deep = 1.0 - textureLod(deepImg, q, 0.0).rgb;
@@ -159,7 +163,7 @@ vec3 as_beside(vec3 c, vec2 q, float spot) {
  vec3 most = vec3(0.0);
  for (int k = 0; k < 4; k++) {
   vec2 b = q + (k < 2 ? vec2(float(2 * k - 1), 0.0) : vec2(0.0, float(2 * k - 5))) * hop;
-  if (textureLod(coverImg, b, 0.0).a > 0.99 && textureLod(idImg, b, 0.0).g == 0.0) most = max(most, textureLod(sceneImg, b, 0.0).rgb * spot / max(textureLod(spotImg, b, 0.0).a, 0.05));
+  if (textureLod(coverImg, b, 0.0).a > 0.99 && textureLod(idImg, b, 0.0).g == 0.0) most = max(most, textureLod(sceneImg, b, 0.0).rgb * spot / (spots ? max(textureLod(spotImg, b, 0.0).a, 0.05) : 1.0));
  }
  return most == vec3(0.0) ? c : min(c, most);
 }
@@ -178,10 +182,11 @@ layout(location=0) in vec2 uv;
 layout(location=0) out vec4 result;
 layout(push_constant) uniform P { vec4 v[4]; vec4 inside; } p;
 )glsl" RP_DIM R"glsl(
-float light = shaded ? texelFetch(baseImg, ivec2(uv * vec2(textureSize(baseImg, 0))), 0).g : 0.0;
+int tile = int(texelFetch(tileImg, ivec2(gl_FragCoord.xy) / 8, 0).g);
+float light = 0.0;
 vec4 plain(vec2 q) {
  vec4 c = textureLod(sceneImg, q, 0.0);
- if (light > 0.0 && dim(q, 3)) c.rgb = as_beside(c.rgb / mix(vec3(1.0), max(was, vec3(0.05)), light), q, 1.0);
+ if (light > 0.0 && dim(q, 3, int(texelFetch(tileImg, ivec2(clamp(q, vec2(0.0), vec2(0.999999)) * vec2(textureSize(sceneImg, 0))) >> 4, 0).g))) c.rgb = as_beside(c.rgb / mix(vec3(1.0), max(was, vec3(0.05)), light), q, 1.0);
  return c;
 }
 vec2 px = 1.0 / vec2(textureSize(sceneImg, 0));
@@ -191,8 +196,9 @@ bool near_one(vec2 q) {
  return ids != vec4(0.0);
 }
 void main() {
- result = plain(uv);
- if (texelFetch(tileImg, ivec2(gl_FragCoord.xy) / 8, 0).g == 0.0 || !near_one(uv)) return;
+ if (tile == 0) discard;
+ if (shaded && (tile & 6) != 0) light = texelFetch(baseImg, ivec2(uv * vec2(textureSize(baseImg, 0))), 0).g;
+ if ((tile & 1) == 0 || !near_one(uv)) { result = plain(uv); return; }
  bool figure = textureLod(nearImg, uv, 0.0).r < 0.0;
  vec4 open = vec4(0.0);
  for (int k = 0; k < 4 && !figure; k++) {
@@ -223,7 +229,7 @@ void main() {
    break;
   }
  }
- if (sum.a > 0.0) result = vec4(sum.rgb / sum.a, 1.0);
+ result = sum.a > 0.0 ? vec4(sum.rgb / sum.a, 1.0) : plain(uv);
 }
 )glsl"
 
@@ -332,14 +338,15 @@ vec3 scene(vec2 tv) {
  float w;
  vec2 q = source(tv, w);
  ivec2 c = clamp(ivec2(q * p.size.xy), ivec2(0), ivec2(p.size.xy) - 1);
- bool found = texelFetch(tileImg, c >> 4, 0).g > 0.0;
+ int tile = int(texelFetch(tileImg, c >> 4, 0).g);
+ bool found = (tile & 1) != 0;
  if (found && (texelFetch(idImg, c, 0).g > 0.0 || beside_figure(c, 0.0))) {
-  dim(q, which);
+  dim(q, which, tile);
   return enc(textureLod(freeImg, q, 0.0).rgb * will, srgb);
  }
  bool edge = found && any(greaterThan(textureGather(idImg, q, 1), vec4(0.0)));
  vec3 at = edge ? texelFetch(sceneImg, c, 0).rgb : seen(q);
- if (dim(edge ? (vec2(c) + 0.5) * p.size.zw : q, which)) {
+ if (dim(edge ? (vec2(c) + 0.5) * p.size.zw : q, which, tile)) {
   vec3 by = will / max(was, vec3(0.05)), off = abs(by - 1.0);
   at *= by;
   float far = smoothstep(0.1, 0.35, max(max(off.r, off.g), off.b));
@@ -347,7 +354,7 @@ vec3 scene(vec2 tv) {
   if (far > 0.0 && found)
    for (int k = 0; k < 4; k++) ids += textureGather(idImg, q + (vec2(k & 1, k >> 1) * 4.0 - 2.0) * p.size.zw, 1);
   if (far > 0.0 && ids == vec4(0.0)) at = mix(at, look(freeImg, q, vec4(textureSize(freeImg, 0), 1.0 / vec2(textureSize(freeImg, 0))), how) * will, far);
-  if (any(greaterThan(by, vec3(1.02)))) at = as_beside(at, q, textureLod(spotImg, q, 0.0)[which]);
+  if (any(greaterThan(by, vec3(1.02)))) at = as_beside(at, q, spots ? textureLod(spotImg, q, 0.0)[which] : 1.0);
  }
  return enc(at, srgb);
 }
@@ -567,7 +574,7 @@ struct Grid {
 struct Pair {
     Image img[2];
     VkImageView view[2] = {};
-    VkFramebuffer fb = VK_NULL_HANDLE;
+    VkFramebuffer fb = VK_NULL_HANDLE, first = VK_NULL_HANDLE;
     uint32_t width = 0, height = 0;
 };
 
@@ -614,7 +621,7 @@ struct State {
     uint64_t litFrame = ~0ull;
     std::vector<VkRect2D> litAreas;
     Grid kept;
-    VkRenderPass castPass = VK_NULL_HANDLE, litPass = VK_NULL_HANDLE, deepPass = VK_NULL_HANDLE;
+    VkRenderPass castPass = VK_NULL_HANDLE, litPass = VK_NULL_HANDLE, coverPass = VK_NULL_HANDLE, deepPass = VK_NULL_HANDLE;
     Image order;
     VkImageView orderView = VK_NULL_HANDLE;
     uint64_t generated = 0, withCoverage = 0, skipped[SKIPS] = {};
@@ -712,6 +719,7 @@ void make_pass() {
     S.movingPass = create_pass(VK_FORMAT_R8G8B8A8_UNORM, true, false, true);
     S.castPass = shade_pass(0, &kOrderFormat);
     S.litPass = shade_pass(2, kLitFormats);
+    S.coverPass = shade_pass(1, kLitFormats);
     S.deepPass = shade_pass(2, kDeepFormats);
     VkDescriptorSetLayoutBinding b[kInputs + 1];
     for (uint32_t i = 0; i < kInputs; i++) b[i] = {i, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
@@ -764,9 +772,9 @@ VkPipeline create_pipeline(const char* src, VkRenderPass pass, uint32_t outputs 
     VkPipelineMultisampleStateCreateInfo ms{VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
     ms.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
     VkPipelineColorBlendAttachmentState blend[8]{};
-    blend[0].colorWriteMask = 15;
-    if (src == kSpot) blend[0] = {VK_TRUE, VK_BLEND_FACTOR_DST_COLOR, VK_BLEND_FACTOR_ZERO, VK_BLEND_OP_ADD, VK_BLEND_FACTOR_DST_ALPHA, VK_BLEND_FACTOR_ZERO, VK_BLEND_OP_ADD, 15};
-    blend[1] = blend[0];
+    blend[0].colorWriteMask = blend[1].colorWriteMask = 15;
+    if (src == kCover) blend[1].colorWriteMask = 0;
+    if (src == kSpot) blend[0].colorWriteMask = 0, blend[1] = {VK_TRUE, VK_BLEND_FACTOR_DST_COLOR, VK_BLEND_FACTOR_ZERO, VK_BLEND_OP_ADD, VK_BLEND_FACTOR_DST_ALPHA, VK_BLEND_FACTOR_ZERO, VK_BLEND_OP_ADD, 15};
     VkPipelineDepthStencilStateCreateInfo zs{VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
     VkPipelineColorBlendStateCreateInfo bs{VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
     bs.attachmentCount = pass == S.litPass || pass == S.deepPass ? 2 : outputs;
@@ -1322,7 +1330,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, Screen& pic, const float p
     Shading shade;
     if (found.count) {
         shade.now = moving::shades(S.sceneFrame, now.view.eye, 2 * now.view.tanY / (float)S.scene.height, time_of(0) < 0 ? 2 : 1);
-        shade.on = shade.now.any() && S.litFrame == S.sceneFrame && S.light.width == S.scene.width && S.light.height == S.scene.height && S.normals.width == S.scene.width && S.normals.height == S.scene.height && S.bare.width == S.scene.width && S.bare.height == S.scene.height;
+        shade.on = R.features.independentBlend && shade.now.any() && S.litFrame == S.sceneFrame && S.light.width == S.scene.width && S.light.height == S.scene.height && S.normals.width == S.scene.width && S.normals.height == S.scene.height && S.bare.width == S.scene.width && S.bare.height == S.scene.height;
     }
     ahead.on |= ahead.known && (found.ahead || mixed.ahead);
     back.on |= back.known && (found.back || mixed.back);
@@ -1354,7 +1362,7 @@ std::vector<const Image*> record(VkCommandBuffer cmd, Screen& pic, const float p
     const VkPipeline nearPipe = pipeline_for(kNear, S.nearPass), nearFree = pipeline_for(kNearFree, S.nearPass), tilePipe = pipeline_for(kTiles, S.nearPass), aroundPipe = pipeline_for(kTilesAround, S.nearPass),
                      freePipe = pipeline_for(kFree, S.scenePass), genPipe = pipeline_for(kGen, S.pass), genMoving = pipeline_for(kGenBehind, S.movingPass),
                      maskPipe = cov ? VK_NULL_HANDLE : pipeline_for(kHudMask, S.pass);
-    for (auto [src, pass] : {std::pair{kCover, S.litPass}, {kSpot, S.litPass}, {kDeep, S.deepPass}, {kFreeShaded, S.scenePass}, {kGenBehindShaded, S.movingPass}})
+    for (auto [src, pass] : {std::pair{kCover, S.litPass}, {kCover, S.coverPass}, {kSpot, S.litPass}, {kDeep, S.deepPass}, {kFreeShaded, S.scenePass}, {kGenBehindShaded, S.movingPass}})
         shade.on = pipeline_for(src, pass) && shade.on;
     if (!nearPipe || !nearFree || !tilePipe || !aroundPipe || !freePipe || !genPipe || !genMoving || (!cov && !maskPipe)) return out;
     if (!ensure_target(S.nearer, nw, nh, VK_FORMAT_R16G16_SFLOAT, S.nearPass) || !ensure_target(S.tiles, bw, bh, VK_FORMAT_R16G16_SFLOAT, S.nearPass) ||
@@ -1440,20 +1448,21 @@ std::vector<const Image*> record(VkCommandBuffer cmd, Screen& pic, const float p
         std::copy_n(in, 4, open.v[4]);
     }
     const Input other = shade.on ? Input{S.lit.view[0], R.linearClamp, read} : sceneIn;
-    const Input shadeIn[4] = {other, shade.on ? Input{S.lit.view[1], R.linearClamp, read} : sceneIn, shade.on ? Input{S.deep.view[0], R.linearClamp, read} : sceneIn, shade.on ? Input{S.deep.view[1], R.linearClamp, read} : sceneIn};
+    const Input shadeIn[4] = {other, shade.on ? Input{S.lit.view[!shade.spots.empty()], R.linearClamp, read} : sceneIn, shade.on ? Input{S.deep.view[0], R.linearClamp, read} : sceneIn, shade.on ? Input{S.deep.view[1], R.linearClamp, read} : sceneIn};
     if (found.count) {
         const ProfName name("figures");
         begin(cmd, S.idPass, S.ids.fb, tw, th);
         moving::draw_ids(cmd, inputs({depthIn}), tw, th);
         vkCmdEndRenderPass(cmd);
         run_pass(cmd, "distance", S.nearPass, S.nearer, {depthIn, idIn}, {nearFree, &lens});
-        if (shade.on) draw_shading(cmd, shade, now.view, mapIn, depthIn, idIn, nearIn, sceneIn, lightIn, bareIn, normalIn);
     } else {
         run_pass(cmd, "distance", S.nearPass, S.nearer, {depthIn}, {nearPipe, &lens});
     }
     run_pass(cmd, "tiles", S.nearPass, S.tiles, {nearIn}, {tilePipe, &lens});
-    run_pass(cmd, "tiles", S.nearPass, S.tilesAround, {{S.tiles.view, S.nearest, read}}, {aroundPipe, &lens});
+    const Upload cells = shade.on ? upload(shade.cells, sizeof(Grid[2]), 256) : upload(std::array<Grid, 2>{}.data(), sizeof(Grid[2]), 256);
+    run_pass(cmd, "tiles", S.nearPass, S.tilesAround, {{S.tiles.view, S.nearest, read}}, {aroundPipe, &lens}, &cells, sizeof(Grid[2]));
     const Input aroundIn{S.tilesAround.view, S.nearest, read};
+    if (shade.on) draw_shading(cmd, shade, now.view, mapIn, depthIn, idIn, nearIn, sceneIn, lightIn, bareIn, normalIn, aroundIn);
     if (found.count) run_pass(cmd, "behind figures", S.scenePass, S.free, {sceneIn, idIn, nearIn, aroundIn, sceneIn, sceneIn, sceneIn, sceneIn, shadeIn[0], shadeIn[1], shadeIn[2], shadeIn[3]}, {shade.on ? pipeline_for(kFreeShaded, S.scenePass) : freePipe, &open});
     const float size = picRect[2] * (float)S.w / (float)tw;
     const float how = size > 1.05f ? upscale : size > 0.95f ? 0.0f : 2.0f;

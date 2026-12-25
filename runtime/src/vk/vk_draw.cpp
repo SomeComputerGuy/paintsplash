@@ -4839,7 +4839,7 @@ struct Maker {
     VkDescriptorSetLayout set = VK_NULL_HANDLE;
     VkPipelineLayout layout = VK_NULL_HANDLE;
     VkPipeline idPipe = VK_NULL_HANDLE, picturePipe = VK_NULL_HANDLE;
-    bool cast = false;
+    bool cast = false, solid = false;
     bool wanted = false;
 };
 
@@ -4924,9 +4924,9 @@ VkShaderModule compiled(const std::string& src, bool vertex) {
 }
 
 VkPipeline make(Maker& k, const std::string& vertex, const char* fragment, VkRenderPass pass, bool ordered, bool layered) {
-    VkShaderModule mods[2] = {compiled(vertex, true), compiled(fragment, false)};
+    VkShaderModule mods[2] = {compiled(vertex, true), k.solid ? VK_NULL_HANDLE : compiled(fragment, false)};
     VkPipeline pipe = VK_NULL_HANDLE;
-    if (mods[0] && mods[1]) {
+    if (mods[0] && (mods[1] || k.solid)) {
         PipelineDesc& d = k.desc;
         for (int i = 0; i < 2; i++) d.stages[i] = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, i ? VK_SHADER_STAGE_FRAGMENT_BIT : VK_SHADER_STAGE_VERTEX_BIT, mods[i], "main", nullptr};
         describe_vertex_input(d);
@@ -4943,7 +4943,7 @@ VkPipeline make(Maker& k, const std::string& vertex, const char* fragment, VkRen
         d.dyn[1] = VK_DYNAMIC_STATE_SCISSOR;
         d.dy.dynamicStateCount = 2;
         d.dy.pDynamicStates = d.dyn;
-        d.pi.stageCount = 2;
+        d.pi.stageCount = k.solid ? 1 : 2;
         d.pi.pStages = d.stages;
         d.pi.pVertexInputState = &d.vi;
         d.pi.pInputAssemblyState = &d.ia;
@@ -4955,7 +4955,7 @@ VkPipeline make(Maker& k, const std::string& vertex, const char* fragment, VkRen
         d.pi.pDynamicState = &d.dy;
         d.pi.layout = k.layout;
         d.pi.renderPass = pass;
-        const uint64_t ids[2] = {hash_bytes(vertex.data(), vertex.size()), (uint64_t)ordered + 2 * (ordered != layered)};
+        const uint64_t ids[2] = {hash_bytes(vertex.data(), vertex.size()), (uint64_t)ordered + 2 * (ordered != layered) + 4 * k.solid};
         const uint64_t journalId = compile_journal::pipeline_id(ids, 2);
         if (!compile_journal::left_out(compile_journal::kPipeline, journalId)) {
             compile_journal::Scope journal(compile_journal::kPipeline, journalId);
@@ -5009,9 +5009,9 @@ bool may_make(bool first, bool cast) {
     return true;
 }
 
-Maker* maker_for(const uint32_t* regs, const Prepared& P, uint32_t prim, VkPrimitiveTopology topology, bool figure, bool cast) {
+Maker* maker_for(const uint32_t* regs, const Prepared& P, uint32_t prim, VkPrimitiveTopology topology, bool figure, bool cast, bool solid) {
     const uint32_t sides = figure ? 0 : regs[REGADDR::PA_SU_SC_MODE_CNTL] & 7;
-    const uint64_t key = ((hash_bytes(&P.vs->mod, sizeof P.vs->mod) ^ (uint64_t)(uintptr_t)P.fs) * 31 + topology) * 16 + sides + 8 * cast;
+    const uint64_t key = ((hash_bytes(&P.vs->mod, sizeof P.vs->mod) ^ (uint64_t)(uintptr_t)P.fs) * 31 + topology) * 32 + sides + 8 * cast + 16 * solid;
     Maker*& known = g_makers[key];
     if (!known) {
         known = new Maker();
@@ -5030,6 +5030,7 @@ Maker* maker_for(const uint32_t* regs, const Prepared& P, uint32_t prim, VkPrimi
     }
     k->vs = P.vs;
     k->cast = cast;
+    k->solid = solid;
     std::vector<VkDescriptorSetLayoutBinding> b;
     auto add = [&](int at, bool twice) {
         if (at < 0) return;
@@ -5158,8 +5159,9 @@ void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_t count
         t.vertices[t.vertexBuffers++] = {slot, addr, size, (regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + slot * 7 + 2] >> 11) & 0xFFFF};
     }
     const Box& box = box_of(t);
+    t.solid = map >= 0 && !P.ps->dec->textureUnitListCount;
     t.figure = std::count(t.slot, t.slot + t.blocks, kBones) && box.high[2] - box.low[2] < 1e-3f;
-    t.maker = maker_for(regs, P, prim, topology, t.figure, map >= 0);
+    t.maker = maker_for(regs, P, prim, topology, t.figure, map >= 0, t.solid);
     if (!t.maker || t.maker->state.load(std::memory_order_acquire) == CS_FAILED) return;
     for (uint32_t k = 0; k < t.blocks; k++) {
         Block& b = t.block[k];
@@ -5175,7 +5177,6 @@ void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_t count
     t.depth = P.depth->addr;
     t.view = view;
     if (map >= 0) {
-        t.solid = !P.ps->dec->textureUnitListCount;
         g_sun.map[map] = P.colors[0];
         const uint32_t camera = regs[mmSQ_VTX_UNIFORM_BLOCK_START + kCamera * 7];
         g_sun.camera[map] = floats_at(camera, kCameraSize) ? keep_shared(camera, kCameraSize) + 1 : 0;
@@ -5676,7 +5677,6 @@ void draw_casters(VkCommandBuffer cmd, VkDescriptorSet inputs, int map, Way way,
         const Thing* t = g_cast[map][n];
         VkViewport view = t->view;
         push.v[4][0] = view.x, push.v[4][1] = view.y, push.v[4][2] = view.width, push.v[4][3] = view.height;
-        push.v[5][3] = t->solid ? 1 : 0;
         view.x += (float)to[0], view.y += (float)to[1];
         vkCmdSetViewport(cmd, 0, 1, &view);
         draw_one(cmd, inputs, push, *t, time == 0 ? t->maker->idPipe : t->maker->picturePipe, way);
