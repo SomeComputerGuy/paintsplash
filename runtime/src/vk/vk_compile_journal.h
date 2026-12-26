@@ -31,4 +31,4 @@ inline uint64_t pipeline_id(const uint64_t* modules, size_t count) {
 }
 }
 
-extern "C" void paintsplash_compile_journal_on_crash();
+extern "C" int paintsplash_compile_journal_on_crash(char* out, size_t size);

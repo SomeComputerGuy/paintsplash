@@ -24,6 +24,7 @@
 #include "packs.h"
 #ifdef __ANDROID__
 #include <android/log.h>
+#include <android/set_abort_message.h>
 #endif
 
 bool g_trace_hle = getenv("PAINTSPLASH_TRACE_HLE") != nullptr;
@@ -148,6 +149,9 @@ void log_ring_write(int fd, void (*out)(int, const char*, size_t)) {
     exception_report::record(message);
     LOG("FATAL: %s", message);
     log_flush();
+#ifdef __ANDROID__
+    android_set_abort_message(message);
+#endif
     abort();
 }
 

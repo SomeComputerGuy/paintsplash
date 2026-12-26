@@ -111,11 +111,12 @@ void end() {
 
 }
 
-extern "C" void paintsplash_compile_journal_on_crash() {
+extern "C" int paintsplash_compile_journal_on_crash(char* out, size_t size) {
     using namespace gfx::compile_journal;
     const int fd = g_fd.load(std::memory_order_relaxed);
-    if (fd < 0 || t_slot < 0 || t_slot >= kSlots || !t_entry.type) return;
+    if (fd < 0 || t_slot < 0 || t_slot >= kSlots || !t_entry.type) return 0;
     Entry e = t_entry;
     e.crashed = 1;
     put_slot(fd, e, t_slot);
+    return snprintf(out, size, "  while the GPU driver made %s %016llx\n", name(e.type), (unsigned long long)e.id);
 }
