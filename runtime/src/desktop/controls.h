@@ -38,6 +38,7 @@ bool letters_differ(const Pad& pad);
 bool is_sony(const Pad& pad);
 ButtonMap buttons(const Pad& pad);
 void keep(const Pad& pad, const ButtonMap& map);
+bool known(const Pad& pad);
 bool asked(const Pad& pad);
 void set_asked(const Pad& pad);
 bool selects(const ButtonMap& map, int code);

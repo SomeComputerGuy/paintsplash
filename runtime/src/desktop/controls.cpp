@@ -113,6 +113,8 @@ ButtonMap buttons(const Pad& pad) {
 
 void keep(const Pad& pad, const ButtonMap& map) { write(pad.key.empty() ? kAnyPad : kAnyPad + ("@" + pad.key), map); }
 
+bool known(const Pad& pad) { return pad.face[1] == SDL_GAMEPAD_BUTTON_LABEL_A || !options::word(kAnyPad + ("@" + pad.key)).empty(); }
+
 bool asked(const Pad& pad) { return options::number("pad_asked@" + pad.key, 0) != 0; }
 void set_asked(const Pad& pad) { options::set("pad_asked@" + pad.key, 1); }
 

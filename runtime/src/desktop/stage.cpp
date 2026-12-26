@@ -230,9 +230,11 @@ int Stage::event(const SDL_Event& e) {
         case SDL_GAMEPAD_BUTTON_DPAD_DOWN: move(0, 1); break;
         case SDL_GAMEPAD_BUTTON_START: return press();
         default: {
-            const controls::ButtonMap map = controls::buttons(controls::describe(SDL_GetGamepadFromID(e.gbutton.which)));
-            if (controls::selects(map, e.gbutton.button)) return press();
-            if (controls::goes_back(map, e.gbutton.button)) return kBack;
+            const controls::Pad pad = controls::describe(SDL_GetGamepadFromID(e.gbutton.which));
+            const controls::ButtonMap map = controls::buttons(pad);
+            const bool back = controls::goes_back(map, e.gbutton.button);
+            if (controls::selects(map, e.gbutton.button) || back && !controls::known(pad)) return press();
+            if (back) return kBack;
             break;
         }
         }
