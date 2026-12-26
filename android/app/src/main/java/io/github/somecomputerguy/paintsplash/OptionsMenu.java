@@ -1538,6 +1538,14 @@ final class OptionsMenu extends Dialog {
         group(R.string.opt_group_files);
         submenu(R.string.opt_check_files, R.string.opt_check_files_hint, "", () -> GameCheck.ask(a, null));
         pageRow(R.string.folders_title, R.string.folders_hint, "", foldersPage);
+        if (BuildConfig.UPDATES) {
+            group(R.string.opt_group_updates);
+            toggle(R.string.opt_auto_update, R.string.opt_auto_update_hint, a.prefs.getBoolean(Updater.AUTO, false),
+                    on -> a.prefs.edit().putBoolean(Updater.AUTO, on).apply());
+            submenu(a.getString(R.string.opt_check_updates), a.getString(R.string.opt_check_updates_hint, Updater.OWN), "", a.updater::ask);
+            toggle(R.string.opt_update_pre, R.string.opt_update_pre_hint, a.prefs.getBoolean(Updater.PRE, false),
+                    on -> a.prefs.edit().putBoolean(Updater.PRE, on).apply());
+        }
         group(R.string.opt_group_trouble);
         if (MainActivity.safeStart) submenu(R.string.opt_normal_restart, R.string.opt_normal_restart_hint, "", a::askSwitchSafe);
         else submenu(R.string.opt_safe_restart, R.string.opt_safe_restart_hint, "", a::askSwitchSafe);
