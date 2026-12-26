@@ -106,3 +106,8 @@ jobs:
           path: out/*
           if-no-files-found: error
           compression-level: 0
+
+      - name: Replacing the running program
+        run: |
+          ninja -C build/linux update_test
+          build/linux/update_test "build/update test"
