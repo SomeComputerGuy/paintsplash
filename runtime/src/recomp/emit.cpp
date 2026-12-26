@@ -594,6 +594,31 @@ std::vector<uint32_t> inline_copies(const Program& prog, const Hooks& hooks, con
     return copies;
 }
 
+// ops.bc carries the name of the compiler that made it, and the places of its inline assembler count from behind that
+// name. Both are in every part: the same compiler built elsewhere takes the releases' name, or it makes every part again.
+static void name_as_released(llvm::Module& ops) {
+    constexpr llvm::StringLiteral kBuild = "Android (16134705", kReleased = "Android (16134705, +pgo, +bolt, +lto, +mlgo, ", kRest = "based on ";
+    llvm::NamedMDNode* ident = ops.getNamedMetadata("llvm.ident");
+    if (!ident || ident->getNumOperands() == 0) return;
+    const llvm::StringRef name = llvm::cast<llvm::MDString>(ident->getOperand(0)->getOperand(0))->getString();
+    const size_t rest = name.find(kRest);
+    if (!name.starts_with(kBuild) || rest == name.npos || rest == kReleased.size()) return;
+    llvm::LLVMContext& ctx = ops.getContext();
+    ident->setOperand(0, llvm::MDNode::get(ctx, llvm::MDString::get(ctx, (kReleased + name.substr(rest)).str())));
+    for (llvm::Function& f : ops)
+        for (llvm::BasicBlock& b : f)
+            for (llvm::Instruction& i : b) {
+                llvm::MDNode* at = i.getMetadata("srcloc");
+                if (!at) continue;
+                llvm::SmallVector<llvm::Metadata*> moved;
+                for (const llvm::MDOperand& o : at->operands()) {
+                    auto* c = llvm::mdconst::extract<llvm::ConstantInt>(o);
+                    moved.push_back(llvm::ConstantAsMetadata::get(llvm::ConstantInt::get(c->getType(), c->getZExtValue() + kReleased.size() - rest)));
+                }
+                i.setMetadata("srcloc", llvm::MDNode::get(ctx, moved));
+            }
+}
+
 std::unique_ptr<llvm::Module> emit_module(llvm::LLVMContext& ctx, const Program& prog, const Hooks& hooks,
                                           const std::vector<uint32_t>& functions, const std::string& opsBitcode,
                                           const std::string& name, EmitStats& stats, std::string& err) {
@@ -605,6 +630,7 @@ std::unique_ptr<llvm::Module> emit_module(llvm::LLVMContext& ctx, const Program&
     }
     std::unique_ptr<llvm::Module> m = std::move(*ops);
     m->setModuleIdentifier(name);
+    name_as_released(*m);
     // the ops are inlined into every module; keep them out of the symbol table
     for (llvm::Function& f : *m) {
         if (f.isDeclaration() || !f.getName().starts_with("ppcop_")) continue;
