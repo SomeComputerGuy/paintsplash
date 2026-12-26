@@ -324,6 +324,8 @@ Surface* sampled_texture(const uint32_t* texWords, bool isDepthSampler, uint32_t
 void write_back_linear();  // GX2DrawDone: render results the CPU reads, to guest memory
 void shader_cache_flush();
 void upload_surface(Surface* s);
+uint64_t content_hash(const uint8_t* p, size_t n);
+std::vector<uint8_t> stored_blocks(const Surface* s, uint32_t addr);
 LetterSheet* letter_sheet(const Surface* s, const std::vector<uint8_t>& data, bool blocks);
 Image* sharp_letters(LetterSheet* sheet);
 // a private image like `like` (render targets the game doesn't know about)

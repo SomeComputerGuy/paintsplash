@@ -26,7 +26,7 @@
 
 namespace gfx {
 
-static uint64_t content_hash(const uint8_t* p, size_t n) {
+uint64_t content_hash(const uint8_t* p, size_t n) {
     const size_t step = n > (1 << 16) ? 64 : 8;
     uint64_t a = 0x243F6A8885A308D3ull, b = 0x13198A2E03707344ull, c = 0xA4093822299F31D0ull, d = 0x082EFA98EC4E6C89ull;
     auto lane = [](uint64_t& h, const uint8_t* q) {
@@ -1528,6 +1528,20 @@ static void decode_level(Surface* s, uint32_t level, const texture_levels::Level
             }
         }
     }
+}
+
+std::vector<uint8_t> stored_blocks(const Surface* s, uint32_t addr) {
+    Surface like;
+    like.width = s->width;
+    like.height = s->height;
+    like.format = s->format;
+    like.dim = s->dim;
+    like.tileMode = s->tileMode;
+    like.fmt = s->fmt;
+    std::vector<uint8_t> out;
+    uint32_t w, h, slices;
+    decode_level(&like, 0, {addr, s->swizzle}, out, w, h, slices, true);
+    return out;
 }
 
 // samples 256 words spread over the base level
