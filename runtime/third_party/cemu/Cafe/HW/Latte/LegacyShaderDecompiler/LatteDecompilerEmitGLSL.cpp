@@ -3291,10 +3291,25 @@ void _emitExportCode(LatteDecompilerShaderContext* shaderContext, LatteDecompile
 				}
 				// pixel color output
 				src->addFmt("passPixelColor{} = ", pixelColorOutputIndex);
-				if (shaderContext->options->finiteColorOutputs && !(cfInstruction->exportFinite & (1 << i)))
+				uint32 unknown = 0;
+				for (uint32 f = 0; f < 4; f++)
+					if (shaderContext->options->finiteColorOutputs && cfInstruction->exportComponentSel[f] < 4 && !((cfInstruction->exportFinite >> (4 * i + f)) & 1))
+						unknown |= 1 << f;
+				if (unknown)
 					src->add("paintsplash_finite(");
 				_emitExportGPRReadCode(shaderContext, cfInstruction, LATTE_DECOMPILER_DTYPE_FLOAT, i);
-				if (shaderContext->options->finiteColorOutputs && !(cfInstruction->exportFinite & (1 << i)))
+				const char* sep = ", ";
+				for (uint32 f = 0; f < 4; f++)
+				{
+					if (!((unknown >> f) & 1))
+						continue;
+					src->add(sep);
+					src->add("abs(");
+					_emitRegisterAccessCode(shaderContext, cfInstruction->exportSourceGPR + i, cfInstruction->exportComponentSel[f], -1, -1, -1, LATTE_DECOMPILER_DTYPE_FLOAT);
+					src->add(")");
+					sep = " + ";
+				}
+				if (unknown)
 					src->add(")");
 				src->add(";" _CRLF);
 
@@ -3794,9 +3809,10 @@ void LatteDecompiler_emitGLSLHelperFunctions(LatteDecompilerShaderContext* shade
 		"	return floatBitsToInt(0.0);\r\n"
 		"return floatBitsToInt(clamp(intBitsToFloat(v), 0.0, 1.0));\r\n"
 	"}\r\n");
-	// PAINTSPLASH: NaN -> 0 and infinity -> +-65000 in the pixel colour outputs (finiteColorOutputs)
+	// PAINTSPLASH: NaN -> 0 and infinity -> +-65000 in the pixel colour outputs (finiteColorOutputs).
+	// size: the sum of the parts' sizes, infinite or NaN whenever one of them is
 	if (shaderContext->options->finiteColorOutputs && shaderContext->shaderType == LatteConst::ShaderType::Pixel)
-		fCStr_shaderSource->add("vec4 paintsplash_finite(vec4 v){ v = mix(v, sign(v) * 65000.0, isinf(v)); return mix(v, vec4(0.0), isnan(v)); }" _CRLF);
+		fCStr_shaderSource->add("vec4 paintsplash_finite(vec4 v, float size){ [[dont_flatten]] if (floatBitsToUint(size) < 0x7F800000u) return v; v = mix(v, sign(v) * 65000.0, isinf(v)); return mix(v, vec4(0.0), isnan(v)); }" _CRLF);
 	if (shaderContext->shaderType == LatteConst::ShaderType::Vertex)
 		fCStr_shaderSource->add("vec4 paintsplash_bounded(vec4 v){ uvec4 m = floatBitsToUint(v) & 0x7FFFFFFFu; return uintBitsToFloat(((floatBitsToUint(v) & 0x80000000u) | min(m, uvec4(0x4F800000u))) * uvec4(lessThanEqual(m, uvec4(0x7F800000u)))); }" _CRLF);
 	// mul non-ieee way (0*NaN/INF => 0.0)
@@ -3899,6 +3915,8 @@ void LatteDecompiler_emitGLSLShader(LatteDecompilerShaderContext* shaderContext,
 	src->add("#version 430" _CRLF); // 430 is required for shader storage (Vulkan alternative TF path)
 	src->add("#extension GL_ARB_texture_gather : enable" _CRLF);
 	src->add("#extension GL_ARB_separate_shader_objects : enable" _CRLF);
+	if (shader->shaderType == LatteConst::ShaderType::Pixel)
+		src->add("#extension GL_EXT_control_flow_attributes : enable" _CRLF);
 
 	if (shaderContext->analyzer.hasStreamoutWrite || shaderContext->options->usesGeometryShader )
 		src->add("#extension GL_ARB_enhanced_layouts : enable" _CRLF);

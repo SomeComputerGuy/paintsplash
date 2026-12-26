@@ -91,7 +91,7 @@ struct LatteDecompilerCFInstruction
 	uint32 exportType{};
 	uint8  exportComponentSel[4]{};
 	uint32 exportBurstCount{};
-	uint8 exportFinite{};
+	uint32 exportFinite{};
 	// for mem write
 	uint32 memWriteArraySize{};
 	uint8 memWriteCompMask{};

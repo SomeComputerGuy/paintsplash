@@ -2031,15 +2031,19 @@ namespace
 					cf.exportFinite = 0;
 					for (uint32 b = 0; b <= cf.exportBurstCount && b < 8; b++)
 					{
-						bool finite = true;
+						uint32 finite = 0, assuming = 0;
 						for (int f = 0; f < 4; f++)
-							if (cf.exportComponentSel[f] < 4 && (cf.exportSourceGPR + b >= 128 || !reg[cf.exportSourceGPR + b][cf.exportComponentSel[f]].bounded()))
-								finite = false;
-						if (!finite)
-							continue;
-						cf.exportFinite |= 1 << b;
+						{
+							const uint32 from = cf.exportComponentSel[f];
+							const Range e = from >= 4 ? Range{} : cf.exportSourceGPR + b < 128 ? reg[cf.exportSourceGPR + b][from] : _any();
+							finite |= (uint32)e.bounded() << f;
+							assuming |= (uint32)(e.assumed != 0) << f;
+						}
+						if (finite != 15)
+							finite &= ~assuming;
+						cf.exportFinite |= finite << (4 * b);
 						for (int f = 0; f < 4; f++)
-							if (cf.exportComponentSel[f] < 4)
+							if (((finite & assuming) >> f) & 1)
 								check(reg[cf.exportSourceGPR + b][cf.exportComponentSel[f]].assumed);
 					}
 					continue;
