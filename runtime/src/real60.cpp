@@ -41,7 +41,7 @@ const Code kSites[] = {
     {0x021A8A94, "bla import.paintsplash.Real60Add_8_10_13"}, {0x021BDEC4, "bla import.paintsplash.Real60Add_0_0_24"},
     {0x02244A04, "bla import.paintsplash.Real60Smooth_13_12_8_13"}, {0x02244A08, "bla import.paintsplash.Real60Smooth_11_10_8_11"},
     {0x02244ABC, "bla import.paintsplash.Real60Smooth_13_12_8_13"}, {0x02244AC0, "bla import.paintsplash.Real60Smooth_11_10_8_11"},
-    {0x0229E580, "bla import.paintsplash.Real60Add_30_8_9"}, {0x0229E5AC, "bla import.paintsplash.Real60Sub_30_8_11"},
+    {0x0223A1D4, "bla import.paintsplash.Real60Up_12_12"}, {0x0229E580, "bla import.paintsplash.Real60Add_30_8_9"}, {0x0229E5AC, "bla import.paintsplash.Real60Sub_30_8_11"},
     {0x022A7DDC, "bla import.paintsplash.Real60Slow_9_10"},
     {0x022A8248, "bla import.paintsplash.Real60Damp"}, {0x022A8334, "bla import.paintsplash.Real60Smooth_1_12_30_9"},
     {0x022A8338, "bla import.paintsplash.Real60Smooth_10_13_30_10"}, {0x022ABC48, "bla import.paintsplash.Real60Up_12_12"},
