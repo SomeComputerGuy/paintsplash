@@ -498,7 +498,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             importAgain();
             return;
         }
-        if (Native.needsCompile(gameDir(), codeDir().getAbsolutePath())) {
+        boolean prepares = Native.needsCompile(gameDir(), codeDir().getAbsolutePath());
+        String[] before = codeDir().list((d, n) -> n.startsWith("set_"));
+        if (!prepared && (!prepares || before != null && before.length > 0)) {
+            if (!ControllerSetup.active && offerAfterCrash()) return;
+            if (updater.atStart(getIntent().getBooleanExtra(RestartActivity.EXTRA_RESTARTED, false))) return;
+        }
+        if (prepares) {
             runCompile();
             return;
         }
@@ -514,18 +520,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 restartApp(false, null, safeStart);
             }
             return;
-        }
-        // the last run ended unexpectedly: offer its log before the game starts (a game that closes
-        // again right after loading leaves no time to share it later)
-        if (!crashOffered) {
-            crashOffered = true;
-            boolean inFront = CrashLogs.recordExit(this, prefs, FrontMark.take(this));
-            if (CrashLogs.offerNew(this, prefs, inFront, this::checkAndStart, safeStart ? null : this::startSafe, this::startWithPictureReset)) return;
-        }
-        // the GPU driver lost the device last time (it hung): offer another driver before the game starts
-        if (!gpuLostOffered) {
-            gpuLostOffered = true;
-            if (offerGpuDriverAfterLoss(this::checkAndStart)) return;
         }
         File base = baseDir();
         java.util.concurrent.Future<SetupArt.Look> art = SetupArt.kept(this);
@@ -567,6 +561,64 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (failedDriver != null)
             new GameDialog(this).title(R.string.opt_gpu_driver).message(getString(R.string.gpu_driver_failed, failedDriver))
                     .button(R.string.opt_ok, null).show();
+    }
+
+    private boolean offerAfterCrash() {
+        // the last run ended unexpectedly: offer its log before the game starts (a game that closes
+        // again right after loading leaves no time to share it later)
+        if (!crashOffered) {
+            crashOffered = true;
+            boolean inFront = CrashLogs.recordExit(this, prefs, FrontMark.take(this));
+            if (CrashLogs.offerNew(this, prefs, inFront, this::checkAndStart, safeStart ? null : this::startSafe, this::startWithPictureReset)) return true;
+        }
+        // the GPU driver lost the device last time (it hung): offer another driver before the game starts
+        if (!gpuLostOffered) {
+            gpuLostOffered = true;
+            if (offerGpuDriverAfterLoss(this::checkAndStart)) return true;
+        }
+        return false;
+    }
+
+    final Updater updater = new Updater(this);
+
+    boolean gameStarted() { return started; }
+
+    void showPage(java.util.function.Consumer<java.util.function.Consumer<View>> page) {
+        setupMusic(null);
+        page.accept(this::setContentView);
+        SetupArt.awaited(getWindow().getDecorView());
+    }
+
+    void showLooking(java.util.function.Consumer<View> show) {
+        pageBefore = screenRoot instanceof SetupPage p ? p : null;
+        LoadingPage page = loadingPage(SetupArt.look());
+        page.begin();
+        screenRoot = page.view;
+        show.accept(page.view);
+    }
+
+    void showQuestion(String text, int left, Runnable no, int right, Runnable yes, Runnable notes, java.util.function.Consumer<View> show) {
+        SetupArt.Look look = SetupArt.look();
+        TextView go;
+        if (look != null) {
+            GameUi.OutlinedText back = GameUi.barButton(this, getString(left), v -> no.run()), main = GameUi.barButton(this, getString(right), v -> yes.run());
+            GameUi.gamePill(back, GameIcons.BACK, GameIcons.BACK_DOWN, 0xFF1E1E1E);
+            workCancel = back;
+            go = main;
+            show.accept(setupPage(notes == null ? SetupPage.message(this, look, text, back, main)
+                    : SetupPage.message(this, look, text, GameUi.barButton(this, getString(R.string.update_notes), v -> notes.run()), back, main)));
+        } else {
+            LinearLayout box = new LinearLayout(this);
+            box.setOrientation(LinearLayout.VERTICAL);
+            TextView t = cardText();
+            t.setText(text);
+            box.addView(t);
+            if (notes != null) box.addView(cardButton(getText(R.string.update_notes), v -> notes.run(), false));
+            box.addView(workCancel = cardButton(getText(left), v -> no.run(), false));
+            box.addView(go = cardButton(getText(right), v -> yes.run()));
+            show.accept(bannerScreen(box));
+        }
+        if (tv || controllerConnected()) focusWhenLaidOut(go);
     }
 
     private boolean startWaits, recreateWaits;
@@ -2448,6 +2500,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         markFront();
         backToGame();
         if (prepared) checkAndStart();
+        updater.resumed();
+        WorkService.Work.takeFinished(this);
         watchFaceDown();
     }
 
@@ -3154,15 +3208,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void setupArtReady() {
         boolean fade = !SetupArt.soon();
         if (drcDisplay != null) drcDisplay.setupArt(fade);
-        if (started || WorkService.Work.running() == 0 || workCancel == null || !workCancel.isAttachedToWindow()) return;
+        boolean work = WorkService.Work.running() != 0;
+        if (started || !work && updater.page == null || work && (workCancel == null || !workCancel.isAttachedToWindow())) return;
         android.view.ViewGroup window = findViewById(android.R.id.content);
         View before = window.getChildAt(0);
-        boolean stop = workCancel.isFocused(), setup = workSetup != null && workSetup.isFocused();
-        showWorkScreen(WorkService.Work.running(), !fade ? this::setContentView : page -> {
+        boolean stop = work && workCancel.isFocused(), setup = work && workSetup != null && workSetup.isFocused();
+        java.util.function.Consumer<View> show = !fade ? this::setContentView : page -> {
             window.addView(page);
             page.requestApplyInsets();
             SetupArt.fadeIn(page, () -> window.removeView(before));
-        });
+        };
+        if (work) showWorkScreen(WorkService.Work.running(), show);
+        else updater.page.accept(show);
         if (stop || setup) workCancel.post((stop ? workCancel : workSetup)::requestFocus);
         for (android.app.Dialog d : openDialogs) if (d instanceof GameDialog) ((GameDialog) d).lookArrived(fade);
     }
@@ -3170,12 +3227,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void showWorkScreen(int kind) { showWorkScreen(kind, this::setContentView); }
 
     private void showWorkScreen(int kind, java.util.function.Consumer<View> show) {
-        boolean extract = kind == WorkService.Work.EXTRACT, copy = kind == WorkService.Work.COPY;
+        boolean extract = kind == WorkService.Work.EXTRACT, copy = kind == WorkService.Work.COPY, update = kind == WorkService.Work.UPDATE;
         SetupArt.Look look = SetupArt.look();
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         TextView t = cardText();
-        t.setText(extract ? R.string.extract_running : copy ? R.string.folder_copying : R.string.compile_running);
+        t.setText(update ? updater.runningTitle() : getString(extract ? R.string.extract_running : copy ? R.string.folder_copying : R.string.compile_running));
         TextView detail = look == null ? cardText() : SetupPage.text(this);
         PaintProgressBar bar = new PaintProgressBar(this);
         bar.setMax(1000);
@@ -3183,28 +3240,41 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             WorkService.Work.markCancelled();
             if (extract) Native.extractCancel();
             else if (copy) Native.folderStop();
+            else if (update) Updater.stop(this);
             else Native.compileCancel();
             showStopping();
         };
-        GameUi.OutlinedText cancel = GameUi.barButton(this, getString(android.R.string.cancel), v -> askStopWork(kind, stop));
+        GameUi.OutlinedText cancel = GameUi.barButton(this, getString(update ? R.string.update_play : android.R.string.cancel), v -> {
+            if (update) stop.run();
+            else askStopWork(kind, stop);
+        });
         workCancel = cancel;
         GameUi.OutlinedText pad = GameUi.barButton(this, getString(R.string.cs_title), v -> startControllerSetup(null));
         pad.setFocusedByDefault(true);
-        pad.setVisibility(!copy && !WorkService.Work.stopping() && controllerConnected() ? View.VISIBLE : View.GONE);
-        workSetup = copy ? null : pad;
+        pad.setVisibility(!copy && !update && !WorkService.Work.stopping() && controllerConnected() ? View.VISIBLE : View.GONE);
+        workSetup = copy || update ? null : pad;
         View screen;
         if (look == null) {
             box.addView(statusLine(t, detail));
+            if (update) {
+                TextView more = cardText();
+                more.setText(updater.runningText());
+                box.addView(more);
+            }
             GameUi.redButton(cancel);
             GameUi.artButton(pad, false);
             screen = bannerScreen(box, workFooter(bar, pad, cancel));
         } else {
             screen = setupPage(SetupPage.work(this, look, t.getText().toString(), detail, bar, pad, cancel));
+            if (update) {
+                cancel.getLayoutParams().width = GameUi.px(this, 280);
+                cancel.setPadding(GameUi.px(this, 18), 0, GameUi.px(this, 18), 0);
+            }
             if (tv) cancel.post((pad.getVisibility() == View.VISIBLE ? pad : cancel)::requestFocus);
         }
         if (WorkService.Work.stopping()) showStopping();
         setupMusic(look == null ? null : screen);
-        show.accept(withInfo(screen, () -> showInfo(extract ? R.string.extract_info : copy ? R.string.folder_copy_info : R.string.compile_info), false));
+        show.accept(withInfo(screen, () -> showInfo(extract ? R.string.extract_info : copy ? R.string.folder_copy_info : update ? R.string.update_info : R.string.compile_info), false));
         SetupArt.awaited(getWindow().getDecorView());
         screen.post(this::offerWorkSetup);
         final View myRoot = screenRoot;
@@ -3213,9 +3283,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             @Override
             public void run() {
                 if (WorkService.Work.running() != kind || screenRoot != myRoot) return;
-                long[] p = extract ? Native.extractProgress() : copy ? Native.folderProgress() : Native.compileProgress();
+                long[] p = extract ? Native.extractProgress() : copy ? Native.folderProgress() : update ? Updater.progress() : Native.compileProgress();
                 long s = WorkService.Work.elapsedSeconds();
-                if (p[1] > 0) {
+                if (update) {
+                    bar.setProgress((int) (p[0] * 1000 / p[1]));
+                    boolean on = Updater.canStop() && !WorkService.Work.stopping();
+                    cancel.setEnabled(on);
+                    cancel.setAlpha(on ? 1f : 0.5f);
+                    detail.setText((Updater.installing() ? getString(R.string.update_installing) : getString(R.string.extract_detail_short, p[0] >> 20, (p[1] + (1 << 20) - 1) >> 20))
+                            + (look == null ? "" : "\n\n" + updater.runningText()));
+                } else if (p[1] > 0) {
                     bar.setProgress((int) (p[0] * 1000 / p[1]));
                     detail.setText(getString(R.string.work_detail, WorkService.percent(p), s / 60, s % 60));
                 } else if (!extract && !copy) {  // (the first seconds, before the recompiler knows its parts: no "0 of 0")
@@ -3265,6 +3342,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             folderPage.copied(err);
             return;
         }
+        if (kind == WorkService.Work.UPDATE) {
+            updater.finished(err, cancelled);
+            return;
+        }
         if (kind == WorkService.Work.EXTRACT) {
             if (cancelled) err = null;
             if (err == null) GameCheck.afterSetup(this, this::checkAndStart);  // checks the extracted executable against this build
@@ -3308,7 +3389,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     String spaceText(long need, long free) {
         Log.w(TAG, "[space] " + need / 1048576 + " MB needed, " + free / 1048576 + " MB free");
-        return getString(R.string.space_text, need / 1048576, free / 1048576, Math.max(1, (need - free + 1048575) / 1048576));
+        long needs = (need + 1048575) / 1048576, has = free / 1048576;
+        return getString(R.string.space_text, needs, has, Math.max(1, needs - has));
     }
 
     private String compileSpaceText() {
@@ -3937,6 +4019,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         if (request == PICK_FOLDER || request == ALLOW_FOLDERS) {
             folderPage.back(request == PICK_FOLDER, result == RESULT_OK && data != null ? data.getData() : null);
+            return;
+        }
+        if (request == Updater.ALLOW || request == Updater.INSTALL) {
+            updater.back(request, result);
             return;
         }
         if (request == PICK_DRIVER) {

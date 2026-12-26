@@ -49,6 +49,7 @@ android {
             abiFilters appAbi
         }
         buildConfigField 'boolean', 'PUBLIC_RELEASE', publicRelease.toString()
+        buildConfigField 'boolean', 'UPDATES', (publicRelease && project.hasProperty('paintsplashVersionName')).toString()
         externalNativeBuild {
             cmake {
                 targets 'paintsplash'

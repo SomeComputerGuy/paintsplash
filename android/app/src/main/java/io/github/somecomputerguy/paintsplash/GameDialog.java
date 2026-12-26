@@ -116,6 +116,8 @@ final class GameDialog extends Dialog {
     private final java.util.Set<Integer> red = new java.util.HashSet<>();
     private final java.util.Set<Integer> cancels = new java.util.HashSet<>(), closes = new java.util.HashSet<>();
 
+    GameDialog dismisses() { closes.add(buttons.size() - 1); return this; }
+
     GameDialog destructive() { red.add(buttons.size() - 1); return this; }
 
     private int primaryIndex() { return primary >= 0 ? primary : buttons.size() - 1; }

@@ -96,15 +96,16 @@ final class FolderPage {
         if (!openAccess(MainActivity.ALLOW_FOLDERS)) tell(R.string.folder_no_access_page);
     }
 
-    boolean openAccess(int request) {
-        for (Intent i : new Intent[] {new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.fromParts("package", a.getPackageName(), null)),
-                new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)})
+    boolean openAccess(int request) { return openAccess(request, Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION); }
+
+    boolean openAccess(int request, String own, String all) {
+        for (Intent i : new Intent[] {new Intent(own, Uri.fromParts("package", a.getPackageName(), null)), new Intent(all)})
             try {
                 if (MainActivity.stub(a, i)) continue;
                 a.startActivityForResult(i, request);
                 return true;
             } catch (android.content.ActivityNotFoundException | SecurityException e) {
-                Log.w("paintsplash", "all files access: " + e);
+                Log.w("paintsplash", own + ": " + e);
             }
         return false;
     }
