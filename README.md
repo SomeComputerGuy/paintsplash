@@ -161,13 +161,28 @@ Have one of these, or another Android device? Tell us how it went!
 **Playing from a USB drive:**
 - Make an empty folder called `portable` next to the program.
 - Everything is kept in there from then on (what you already have isn't moved for you).
-- When you update, move the folder next to the new program.
+- When you update by hand, move the folder next to the new program.
 - **Mac tip:** if macOS ignores it, move `PaintSplash.app` on its own to another folder in Finder, put `portable` next to it and start it again.
 
 </details>
 
 <details>
 <summary><b>Updating later</b></summary>
+
+**Automatic updates**
+
+At the first start, Paint Splash asks whether it should check for updates at every start. If you say yes, it checks GitHub for this project's newest release and installs it before the game starts. It asks first if the game has to be prepared again afterwards or, on Android, if the download would use mobile data. You can change this under **Settings > Game > Updates**. There you can also check for updates yourself and include pre-releases.
+
+- **What goes online:** the app goes online only for updates. It sends nothing about you or your game. Like any visit to a website, GitHub sees your IP address.
+- **Android:** allow Paint Splash once to install apps. When it asks for this, choose **Open settings** and turn on the switch for Paint Splash.
+  - On Android 11 or older, Android also asks you to confirm each update.
+- **Windows, Linux and macOS:** Paint Splash replaces its own files and starts again. Your game, saves and settings stay where they are.
+  - The folder, app or AppImage keeps its name, so an old version number in that name says nothing about the version inside. **Settings > Game > Updates** shows the version you have.
+  - If Paint Splash can't write to its own folder, it tells you and offers to open the download page instead.
+  - On a Mac, move the app to another folder (for example Applications) once, or it can't update itself.
+  - On Linux, updates need the system library libcurl, which almost every system has.
+
+**Updating by hand**
 
 1. Save inside the game, then back up under **Settings > Saves > Back up**.
 2. Install the new version over the old one (or on a computer, just start the new one).
