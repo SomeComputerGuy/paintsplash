@@ -289,7 +289,7 @@ final class GameFont {
     static synchronized boolean covers(String s) { return pick(font, s) != null; }
 
     static String sign(String mark) {
-        String s = mark.equals("+") ? "\uE045" : mark.equals("−") ? "\uE046" : mark;
+        String s = mark.equals("+") ? "\uE045" : mark.equals("−") ? "\uE046" : mark.equals("R") ? "\uE084" : mark;
         return covers(s) ? s : mark;
     }
 

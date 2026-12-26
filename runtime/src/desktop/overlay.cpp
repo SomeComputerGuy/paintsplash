@@ -49,13 +49,14 @@ public:
         window_ = nullptr;
         words_.clear();
     }
+    explicit Bubble(ui::Face face) : face_(face) {}
     void show(SDL_Window* over, const std::string& words, float share, float at) {
         int w = 0, h = 0;
         SDL_GetWindowSizeInPixels(over, &w, &h);
         const float density = SDL_GetWindowPixelDensity(over);
         if (w <= 0 || h <= 0 || density <= 0 || (words == words_ && over == over_ && w == w_ && h == h_)) return;
         const std::u32string text = ui::wide(words);
-        const ui::Font& font = ui::font(ui::kPlain, text);
+        const ui::Font& font = ui::font(face_, text);
         float size = (float)std::min(w, h) * share;
         size *= std::min(1.0f, (float)w * 0.97f / (font.width(text, size) + size));
         const int wide = (int)std::ceil((font.width(text, size) + size) / density), high = (int)std::ceil(size * 1.5f / density);
@@ -84,6 +85,7 @@ public:
     }
 
 private:
+    const ui::Face face_;
     SDL_Window *window_ = nullptr, *over_ = nullptr;
     SDL_Renderer* renderer_ = nullptr;
     std::unique_ptr<SdlPainter> painter_;
@@ -92,7 +94,7 @@ private:
     int w_ = 0, h_ = 0;
 };
 
-Bubble g_figures, g_hint;
+Bubble g_figures(ui::kPlain), g_hint(ui::kText);
 Uint64 g_from = 0, g_next = 0;
 float g_frames = -1, g_since = 0;
 
@@ -229,7 +231,7 @@ std::vector<Row> page_rows() {
 
 std::string fast_button() {
     constexpr int kR = 5;
-    return pad::used_last() ? controls::short_mark(pad::last(), pad::map_of(pad::last().id).code[kR]) : controls::key_name(controls::keys().code[kR]);
+    return pad::used_last() ? ui::has_game_fonts() ? "\uE084" : "R" : controls::key_name(controls::keys().code[kR]);
 }
 
 }  // namespace
