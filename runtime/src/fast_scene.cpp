@@ -22,6 +22,12 @@ moduleMatches = 0x7467d6cf
 0x02571950 = bla import.paintsplash.SceneAsksPad
 0x02571C70 = bla import.paintsplash.SceneAsksPad
 0x02571CC8 = bla import.paintsplash.SceneWaitsPad
+0x0253FD64 = bla import.paintsplash.SceneOpensMenu
+0x0253FDF0 = bla import.paintsplash.SceneOpensMenu
+0x0254F438 = bla import.paintsplash.SceneOpensMenu
+0x02582B68 = bla import.paintsplash.SceneOpensMenu
+0x0258D884 = bla import.paintsplash.SceneOpensMenu
+0x0258D6A4 = bla import.paintsplash.SceneShops
 0x023848E0 = bla import.paintsplash.SceneDraws
 0x02384B34 = bla import.paintsplash.SceneShows
 [ColorSplashEUv0]
@@ -32,6 +38,12 @@ moduleMatches = 0xca6b9a52
 0x02571A2C = bla import.paintsplash.SceneAsksPad
 0x02571D4C = bla import.paintsplash.SceneAsksPad
 0x02571DA4 = bla import.paintsplash.SceneWaitsPad
+0x0253FE40 = bla import.paintsplash.SceneOpensMenu
+0x0253FECC = bla import.paintsplash.SceneOpensMenu
+0x0254F514 = bla import.paintsplash.SceneOpensMenu
+0x02582C44 = bla import.paintsplash.SceneOpensMenu
+0x0258D960 = bla import.paintsplash.SceneOpensMenu
+0x0258D780 = bla import.paintsplash.SceneShops
 0x023849BC = bla import.paintsplash.SceneDraws
 0x02384C10 = bla import.paintsplash.SceneShows
 )ASM";
@@ -44,7 +56,7 @@ constexpr uint32_t kFieldPlaying = 0x0B, kHolds = 0xC58, kHeld = 8, kLetGo = 0x1
 constexpr uint32_t kOrdersUsed = 0x38, kOrdersLeft = 4;
 constexpr auto kOrdersWait = std::chrono::milliseconds(50);
 constexpr int64_t kSoundPicture = 33'367, kSoundFrame = 3'000, kSoundMost = 100'000;
-constexpr uint32_t kBlankPictures = 248, kNoSwap = 309, kCameras = 84, kNextCamera = 368, kPasses = 424, kDraws = 28, kCopiesTo = 60;
+constexpr uint32_t kBlankPictures = 248, kNoSwap = 309, kCameras = 84, kNextCamera = 368, kPasses = 424, kDraws = 28, kCopiesTo = 60, kFirstCall = 104;
 constexpr auto kEach = std::chrono::milliseconds(50);
 constexpr int kUnseenLeast = 4, kAskedSteps = 4;
 constexpr auto kGap = std::chrono::milliseconds(500), kHintAfter = std::chrono::milliseconds(2000), kHintUntil = std::chrono::milliseconds(5000), kFilmHold = std::chrono::milliseconds(500);
@@ -189,5 +201,15 @@ HLE(paintsplash, SceneAsksPad) {
 HLE(paintsplash, SceneWaitsPad) {
     g_asked = kAskedSteps;
     c->r[31] = c->r[3];
+}
+
+HLE(paintsplash, SceneOpensMenu) {
+    g_asked = kAskedSteps;
+    c->r[0] = c->r[8] = c->r[12] = ld32(c->r[3] + kFirstCall);
+}
+
+HLE(paintsplash, SceneShops) {
+    g_asked = kAskedSteps;
+    c->r[31] = 1;
 }
 }
