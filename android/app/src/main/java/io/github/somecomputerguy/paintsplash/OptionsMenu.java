@@ -1334,6 +1334,11 @@ final class OptionsMenu extends Dialog {
         group(R.string.opt_group_picture);
         String[] profiles = {a.getString(R.string.preset_custom), a.getString(R.string.profile_ayn_thor), a.getString(R.string.profile_shield_pro), a.getString(R.string.profile_pixel_pro), a.getString(R.string.profile_pixel), a.getString(R.string.profile_orange_pi)};
         choice(R.string.opt_profile, R.string.opt_profile_hint, profiles, Profiles.current(a.prefs), i -> Profiles.apply(a, i));
+        pageRow(R.string.opt_page_res, outputHere() ? R.string.opt_page_res_hint_output : R.string.opt_page_res_hint,
+                a.resolutionLabel(MainActivity.RES_SCALES[indexOf(MainActivity.RES_SCALES, a.prefs.getString("res_scale", "auto"), 0)], 720), this::resolutionPage);
+        if (a.aspectMatters())
+            choice(a.onePicture() ? R.string.opt_aspect : a.padOnSecond() ? R.string.opt_aspect_top : R.string.opt_aspect_tv, a.aspectOnTv() ? R.string.opt_aspect_hint_tv : R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes),
+                    a.prefs.getInt("tv_aspect", 0), a::setTvAspect);
         int[] rates = frameRates();
         int rate = frameRate(rates);
         String[] rateNames = new String[rates.length];
@@ -1353,12 +1358,7 @@ final class OptionsMenu extends Dialog {
         indentNext = true;
         pageRow(R.string.fg_title, !a.hasFrameGenDll() ? R.string.fg_not_installed
                 : a.frameGenDllTested() ? R.string.fg_dll_tested_hint : R.string.fg_dll_untested_hint, a.frameGenLabel(), this::frameGenPage);
-        pageRow(R.string.opt_page_res, outputHere() ? R.string.opt_page_res_hint_output : R.string.opt_page_res_hint,
-                a.resolutionLabel(MainActivity.RES_SCALES[indexOf(MainActivity.RES_SCALES, a.prefs.getString("res_scale", "auto"), 0)], 720), this::resolutionPage);
         pageRow(R.string.opt_page_quality, R.string.opt_page_quality_hint, "", this::qualityPage);
-        if (a.aspectMatters())
-            choice(a.onePicture() ? R.string.opt_aspect : a.padOnSecond() ? R.string.opt_aspect_top : R.string.opt_aspect_tv, a.aspectOnTv() ? R.string.opt_aspect_hint_tv : R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes),
-                    a.prefs.getInt("tv_aspect", 0), a::setTvAspect);
         pageRow(R.string.opt_perf, R.string.opt_perf_hint, a.getString(a.prefs.getBoolean("perf_hud", false) ? R.string.opt_on : R.string.opt_off),
                 this::perfPage);
         screens();
