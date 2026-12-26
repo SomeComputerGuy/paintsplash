@@ -2082,6 +2082,93 @@ namespace
 	};
 }
 
+// The alpha test stands where its value is final, when no later read needs the neighbour points and at least one texture read follows
+static void _placeAlphaTest(LatteDecompilerShaderContext* ctx)
+{
+	const auto control = ctx->contextRegistersNew->SX_ALPHA_TEST_CONTROL;
+	const auto func = control.get_ALPHA_FUNC();
+	if (!control.get_ALPHA_TEST_ENABLE() || func == Latte::E_COMPAREFUNC::NEVER || func == Latte::E_COMPAREFUNC::ALWAYS)
+		return;
+	auto& cfs = ctx->cfInstructions;
+	size_t at = cfs.size();
+	uint32 gpr = 0, chan = 0;
+	bool masked = false;
+	for (size_t n = 0; n < cfs.size(); n++)
+	{
+		auto& cf = cfs[n];
+		if (cf.activeStackDepth == 0 && (cf.type == GPU7_CF_INST_ELSE || cf.type == GPU7_CF_INST_ALU_ELSE_AFTER))
+			masked = true;
+		for (auto& i : cf.instructionsALU)
+		{
+			if (i.destRel)
+				return;
+			if (i.updateExecuteMask && cf.type != GPU7_CF_INST_ALU_PUSH_BEFORE && cf.activeStackDepth == 0)
+				masked = true;
+		}
+		if ((cf.type != GPU7_CF_INST_EXPORT && cf.type != GPU7_CF_INST_EXPORT_DONE) || cf.exportType != 0 || cf.exportArrayBase >= 8)
+			continue;
+		for (uint32 b = 0; b <= cf.exportBurstCount; b++)
+			if (LatteDecompiler_getColorOutputIndexFromExportIndex(ctx, cf.exportArrayBase + b) == 0)
+			{
+				if (at != cfs.size() || cf.exportComponentSel[3] >= 4)
+					return;
+				at = n;
+				gpr = cf.exportSourceGPR + b;
+				chan = cf.exportComponentSel[3];
+			}
+	}
+	if (at == cfs.size())
+		return;
+	bool reads = false;
+	for (size_t n = at; n-- > 0;)
+	{
+		auto& cf = cfs[n];
+		bool final = false;
+		uint32 g = gpr, c = chan;
+		for (auto& t : cf.instructionsTEX)
+			if ((uint32)t.dstGpr == g && t.dstSel[c] != 7)
+				final = true;
+			else if (t.opcode != GPU7_TEX_INST_SAMPLE_L && t.opcode != GPU7_TEX_INST_SAMPLE_LZ && t.opcode != GPU7_TEX_INST_SAMPLE_C_L && t.opcode != GPU7_TEX_INST_SAMPLE_C_LZ &&
+				t.opcode != GPU7_TEX_INST_LD && t.opcode != GPU7_TEX_INST_FETCH4 && t.opcode != GPU7_TEX_INST_GET_TEXTURE_RESINFO && t.opcode != GPU7_TEX_INST_SET_CUBEMAP_INDEX)
+				final = true;
+		auto& a = cf.instructionsALU;
+		for (size_t end = a.size(); end > 0 && !final;)
+		{
+			size_t begin = end - 1;
+			while (begin > 0 && a[begin - 1].instructionGroupIndex == a[end - 1].instructionGroupIndex)
+				begin--;
+			const LatteDecompilerALUInstruction* write = nullptr;
+			for (size_t i = begin; i < end; i++)
+				if ((a[i].isOP3 || a[i].writeMask) && a[i].destGpr == g && a[i].destElem == c)
+				{
+					final |= write != nullptr;
+					write = &a[i];
+				}
+			if (write)
+			{
+				const auto& s = write->sourceOperand[0];
+				if (write->isOP3 || write->opcode != ALU_OP2_INST_MOV || write->omod || write->destClamp || s.sel >= 128 || s.rel || s.abs || s.neg || cf.type != GPU7_CF_INST_ALU || cf.activeStackDepth || masked)
+					final = true;
+				g = s.sel;
+				c = s.chan;
+			}
+			end = begin;
+		}
+		if (final || n == 0)
+		{
+			if (!reads)
+				return;
+			cf.alphaTestGpr = gpr;
+			cf.alphaTestChan = chan;
+			cfs[at].alphaTestDone = true;
+			return;
+		}
+		reads |= !cf.instructionsTEX.empty();
+		gpr = g;
+		chan = c;
+	}
+}
+
 void LatteDecompiler_analyzeFiniteness(LatteDecompilerShaderContext* shaderContext)
 {
 	for (auto& cf : shaderContext->cfInstructions)
@@ -2096,5 +2183,6 @@ void LatteDecompiler_analyzeFiniteness(LatteDecompilerShaderContext* shaderConte
 		auto f = std::make_unique<Finiteness>();
 		f->ctx = shaderContext;
 		f->run();
+		_placeAlphaTest(shaderContext);
 	}
 }

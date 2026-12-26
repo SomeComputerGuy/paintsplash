@@ -92,6 +92,9 @@ struct LatteDecompilerCFInstruction
 	uint8  exportComponentSel[4]{};
 	uint32 exportBurstCount{};
 	uint32 exportFinite{};
+	bool alphaTestDone{}; // PAINTSPLASH: this export's alpha test already stands after an earlier clause
+	sint32 alphaTestGpr{-1}; // the alpha test stands after this clause and reads this register
+	uint8 alphaTestChan{};
 	// for mem write
 	uint32 memWriteArraySize{};
 	uint8 memWriteCompMask{};

@@ -3181,6 +3181,36 @@ void _emitExportGPRReadCode(LatteDecompilerShaderContext* shaderContext, LatteDe
 		cemu_assert_unimplemented();
 }
 
+static void _emitAlphaTestEnd(LatteDecompilerShaderContext* shaderContext)
+{
+	StringBuf* src = shaderContext->shaderSource;
+	switch( shaderContext->contextRegistersNew->SX_ALPHA_TEST_CONTROL.get_ALPHA_FUNC() )
+	{
+	case Latte::E_COMPAREFUNC::LESS:
+		src->add("<");
+		break;
+	case Latte::E_COMPAREFUNC::EQUAL:
+		src->add("==");
+		break;
+	case Latte::E_COMPAREFUNC::LEQUAL:
+		src->add("<=");
+		break;
+	case Latte::E_COMPAREFUNC::GREATER:
+		src->add(">");
+		break;
+	case Latte::E_COMPAREFUNC::NOTEQUAL:
+		src->add("!=");
+		break;
+	case Latte::E_COMPAREFUNC::GEQUAL:
+		src->add(">=");
+		break;
+	default:
+		break;
+	}
+	src->add(" uf_alphaTestRef");
+	src->add(") == false) discard;" _CRLF);
+}
+
 void _emitExportCode(LatteDecompilerShaderContext* shaderContext, LatteDecompilerCFInstruction* cfInstruction)
 {
 	StringBuf* src = shaderContext->shaderSource;
@@ -3259,35 +3289,12 @@ void _emitExportCode(LatteDecompilerShaderContext* shaderContext, LatteDecompile
 					// never pass alpha test
 					src->add("discard;" _CRLF);
 				}
-				else if( pixelColorOutputIndex == 0 && alphaTestEnable && alphaTestFunc != Latte::E_COMPAREFUNC::ALWAYS)
+				else if( pixelColorOutputIndex == 0 && alphaTestEnable && alphaTestFunc != Latte::E_COMPAREFUNC::ALWAYS && !cfInstruction->alphaTestDone)
 				{
 					src->add("if( ((");
 					_emitExportGPRReadCode(shaderContext, cfInstruction, LATTE_DECOMPILER_DTYPE_FLOAT, i);
 					src->add(").a ");
-
-					switch( alphaTestFunc )
-					{
-					case Latte::E_COMPAREFUNC::LESS:
-						src->add("<");
-						break;
-					case Latte::E_COMPAREFUNC::EQUAL:
-						src->add("==");
-						break;
-					case Latte::E_COMPAREFUNC::LEQUAL:
-						src->add("<=");
-						break;
-					case Latte::E_COMPAREFUNC::GREATER:
-						src->add(">");
-						break;
-					case Latte::E_COMPAREFUNC::NOTEQUAL:
-						src->add("!=");
-						break;
-					case Latte::E_COMPAREFUNC::GEQUAL:
-						src->add(">=");
-						break;
-					}
-					src->add(" uf_alphaTestRef");
-					src->add(") == false) discard;" _CRLF);
+					_emitAlphaTestEnd(shaderContext);
 				}
 				// pixel color output
 				src->addFmt("passPixelColor{} = ", pixelColorOutputIndex);
@@ -4172,7 +4179,15 @@ void LatteDecompiler_emitGLSLShader(LatteDecompilerShaderContext* shaderContext,
 		}
 	}
 	for(auto& cfInstruction : shaderContext->cfInstructions)
+	{
 		LatteDecompiler_emitClauseCode(shaderContext, &cfInstruction, false);
+		if (cfInstruction.alphaTestGpr >= 0)
+		{
+			const bool isInt = shaderContext->typeTracker.defaultDataType == LATTE_DECOMPILER_DTYPE_SIGNED_INT;
+			src->addFmt("if( ({}{}.{}{} ", isInt ? "intBitsToFloat(" : "", _getRegisterVarName(shaderContext, cfInstruction.alphaTestGpr), _getElementStrByIndex(cfInstruction.alphaTestChan), isInt ? ")" : "");
+			_emitAlphaTestEnd(shaderContext);
+		}
+	}
 	if (shaderContext->predResultCount > 0)
 	{
 		std::string head(src->c_str(), predResultDeclEnd);
