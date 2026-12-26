@@ -2112,7 +2112,7 @@ static std::unordered_map<Module*, CovModule> g_cov_modules;  // module VK_NULL_
 
 void hud_coverage_begin(Surface* tv) {
     g_cov_frame = ~0ull;
-    if (!tv || !hud_coverage_on() || !tv->img.image) return;
+    if (!tv || scene_unseen() || !hud_coverage_on() || !tv->img.image) return;
     if (!g_cov.img.image || g_cov.img.width != tv->img.width || g_cov.img.height != tv->img.height) {
         if (g_cov.img.image) retire_image(g_cov.img);
         g_cov.img = Image{};

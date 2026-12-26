@@ -722,6 +722,10 @@ void prepare_read(Image& img, VkPipelineStageFlags stages) {
 static std::vector<KeptImage*> g_kept;
 
 void keep_later(KeptImage& k, Image& from, const char* name, std::vector<VkRect2D> areas) {
+    if (scene_unseen()) {
+        k.at = nullptr;
+        return;
+    }
     if (from.pendingClear.on) prepare(from, Use::SAMPLED);
     if (from.aspect == VK_IMAGE_ASPECT_COLOR_BIT) end_pass();
     from.unreadCopy = {};
@@ -2144,7 +2148,7 @@ constexpr uint32_t kMainWindow = 1, kDrcWindow = 2;
 std::atomic<uint32_t> g_unshown{0};
 std::atomic<int> g_show_tries{0};
 
-bool g_off_tv_drawn = false, g_off_tv_layout = false, g_page_drawn = false;
+bool g_off_tv_drawn = false, g_off_tv_layout = false, g_page_drawn = false, g_scene_covered = false;
 uint64_t g_tv_from = 0, g_pad_from = 0;
 bool g_pad_left_out = false, g_pad_old = false;
 
@@ -3525,6 +3529,7 @@ void set_backdrop_tv(bool on) { g_backdrop_tv = on; }
 void set_off_tv_drawn(bool offTv) { g_off_tv_drawn = offTv; }
 bool off_tv_drawn() { return g_off_tv_drawn; }
 void set_page_drawn(bool page) { g_page_drawn = page; }
+void set_scene_covered(bool covered) { g_scene_covered = covered; }
 
 void set_layout(ScreenRect tv, ScreenRect drc, bool drcVisible, bool offTv) {
     {
@@ -3739,6 +3744,8 @@ static bool tv_shown_now() {
     return !R.tv.img.image || g_tv_rect.w >= 0 || backdrop_tv(g_tv_rect, g_drc_visible) ||
            (g_sc_drc.window && (g_drc_window_tv.load(std::memory_order_relaxed) || g_drc_entry.load(std::memory_order_relaxed)));
 }
+
+bool scene_unseen() { return g_scene_covered && !g_tv_shown_last.load(std::memory_order_relaxed); }
 
 static bool hidden_tv_on() {
     static const char* e = getenv("PAINTSPLASH_VK_SKIP_HIDDEN_TV");
