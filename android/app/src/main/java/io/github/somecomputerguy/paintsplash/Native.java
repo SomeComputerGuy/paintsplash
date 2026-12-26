@@ -129,6 +129,12 @@ final class Native {
     static native int[] saveStateResult();
     static native void applyFrameGen(boolean on, String dll, boolean quality, float flowScale, int multiplier, boolean uiDetection);
     static native float[] perfStats();
+    static native String[] updateAddresses();
+    static native boolean updateAllowed(String url);
+    static native String updateTag(String page);
+    static native boolean updateNewer(String version, String than);
+    static native byte[] updateFind(byte[] json, String own, boolean pre);
+    static native long updateAgainAt(long now, long retryAfter, long remaining, long reset);
 
     @SuppressWarnings("unused")
     static void rumble(byte[] pattern, int bits) {
