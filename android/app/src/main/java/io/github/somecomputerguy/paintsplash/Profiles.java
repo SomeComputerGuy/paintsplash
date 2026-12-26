@@ -8,7 +8,7 @@ final class Profiles {
     private Profiles() {}
 
     static final String KEY = "profile", OWN = "profile_custom", OWN_120 = "profile_custom_120", OWN_60 = "profile_custom_60", CHANGED = "profile_changed", NEW_LOOK = "new_look";
-    static final int CUSTOM = 0, AYN_THOR = 1, SHIELD_PRO = 2, PIXEL_PRO = 3, PIXEL_BASE = 4, COUNT = 5;
+    static final int CUSTOM = 0, AYN_THOR = 1, SHIELD_PRO = 2, PIXEL_PRO = 3, PIXEL_BASE = 4, ORANGE_PI = 5, COUNT = 6;
 
     static final Object[][] THOR = {
             {"output_res", 0}, {"res_scale", "1.5"}, {"res_scale_drc", "auto"}, {"dyn_res_min", 0},
@@ -35,6 +35,12 @@ final class Profiles {
             {"output_res", 0}, {"res_scale", "1.5"}, {"res_scale_drc", "auto"}, {"dyn_res_min", 0},
             {"edge_smoothing", false}, {"depth_of_field", true}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", true},
             {FrameRate.KEY_120, true}, {"fps_generated", true}, {"fg_enabled", false},
+    };
+
+    static final Object[][] ORANGE = {
+            {"output_res", 720}, {"res_scale", "1"}, {"res_scale_drc", "1"}, {"dyn_res_min", 0},
+            {"edge_smoothing", true}, {"depth_of_field", true}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", false},
+            {"fps_generated", false}, {"fg_enabled", false}, {"tv_aspect", 0},
     };
 
     static Object fallback(String key, java.util.function.ToIntFunction<String> live) {
@@ -81,6 +87,7 @@ final class Profiles {
             case SHIELD_PRO: return SHIELD;
             case PIXEL_PRO: return PRO;
             case PIXEL_BASE: return PIXEL;
+            case ORANGE_PI: return ORANGE;
             default: return new Object[0][];
         }
     }
