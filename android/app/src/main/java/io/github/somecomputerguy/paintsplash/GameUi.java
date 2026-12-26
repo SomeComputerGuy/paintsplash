@@ -1177,7 +1177,7 @@ final class GameUi {
         @Override
         public void draw(Canvas canvas) {
             RectF b = new RectF(getBounds());
-            float size = Math.min(b.height(), b.width() / 3) * CURSOR_SIZE, out = size * CURSOR_SWING * cursorOut(android.os.SystemClock.uptimeMillis() / 1000f);
+            float size = (b.width() < 2 * b.height() ? 0.7f * b.height() : Math.min(b.height(), b.width() / 3)) * CURSOR_SIZE, out = size * CURSOR_SWING * cursorOut(android.os.SystemClock.uptimeMillis() / 1000f);
             for (int i = 0; i < 4; i++) {
                 android.graphics.Bitmap tex = GameIcons.get(GameIcons.CURSOR[i]);
                 if (tex == null) continue;

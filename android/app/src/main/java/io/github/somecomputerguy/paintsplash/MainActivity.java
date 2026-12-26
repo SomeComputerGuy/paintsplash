@@ -1082,7 +1082,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         info.setFocusable(true);
         info.setContentDescription(getString(label));
         info.setImageTintMode(android.graphics.PorterDuff.Mode.MULTIPLY);
-        info.setImageTintList(GameUi.pressTint());
+        info.setImageTintList(new android.content.res.ColorStateList(new int[][] {{android.R.attr.state_pressed}, {}}, new int[] {0xFF9A9A9A, 0xFFFFFFFF}));
+        if (screen instanceof SetupPage) GameUi.corners(info);
+        else {
+            android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
+            ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            ring.setStroke(GameUi.px(this, 4), GameUi.YELLOW);
+            info.setForeground(GameUi.states(new android.graphics.drawable.ColorDrawable(0), ring));
+        }
         info.setOnClickListener(v -> tap.run());
         android.widget.FrameLayout.LayoutParams ilp = new android.widget.FrameLayout.LayoutParams(infoSize(), infoSize(),
                 Gravity.TOP | (left ? Gravity.LEFT : Gravity.RIGHT));

@@ -79,9 +79,10 @@ void bar(Canvas& c, Rect to, float done) {
 SetupView::Icon SetupView::icon(int target) const { return target < (int)buttons_ || target - buttons_ >= icons_.size() ? None : icons_[target - buttons_]; }
 
 void SetupView::corner(Canvas& c, Icon icon, Rect to, const SetupPage& p, const GameArt* art) {
-    constexpr Color kDown = 0xFF9A9A9A, kChosen = 0xFFB4B4B4;
+    constexpr Color kDown = 0xFF9A9A9A;
     const int target = (int)at_.size();
-    const Color tint = target != focus ? kWhite : target == pressed ? kDown : kChosen;
+    const Color tint = target == focus && target == pressed ? kDown : kWhite;
+    if (!art && target == focus) c.round(to.inset(-to.w * 0.08f, -to.h * 0.08f), to.h, 0xFFFFD84A);
     if (!art) fitted(c, picture(icon == About ? "setup_help.png" : "setup_info.png"), to, 1, tint);
     else if (icon == Music) {
         fitted(c, art->get(p.music_on ? "Manual.01" : "Manual.02"), to, 1, tint);
@@ -106,6 +107,10 @@ void SetupView::draw(Canvas& c, const SetupPage& p, const SetupLook* look, float
         scene(c, p, *look, d, seconds, music ? left : Rect{}, info ? right : Rect{});
         if (music) corner(c, Music, left, p, look->art.get());
         if (info) corner(c, Info, right, p, look->art.get());
+        if (focus >= 0 && focus < (int)at_.size() && at_[focus].w > 0) {
+            const Rect& at = at_[focus];
+            cursor(c, *look->art, at.inset(-8 * d, -5 * d), std::min(at.h, std::max(at.w / 3, at.w < 2 * at.h ? at.h * 0.7f : 0.0f)) * kCursorSize);
+        }
     } else {
         banner(c, p, d);
         if (!p.info.empty()) corner(c, Info, p.about ? left : right, p, nullptr);
