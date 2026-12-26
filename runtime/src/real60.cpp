@@ -89,7 +89,8 @@ const Code kSites[] = {
     {0x025FAEB0, "bla import.paintsplash.Real60Add_13_9_30"}, {0x025FAF08, "bla import.paintsplash.Real60Add_11_10_30"},
     {0x025FAF60, "bla import.paintsplash.Real60Add_3_11_30"}, {0x025FB38C, "bla import.paintsplash.Real60Add_9_12_29"},
     {0x025FB7B8, "bla import.paintsplash.Real60Add_8_13_30"}, {0x02602BCC, "bla import.paintsplash.Real60Add_0_8_31"},
-    {0x02602C20, "bla import.paintsplash.Real60Add_8_12_31"}, {0x026048CC, "bla import.paintsplash.Real60DownTest_10_10"},
+    {0x02602C20, "bla import.paintsplash.Real60Add_8_12_31"}, {0x02602C94, "bla import.paintsplash.Real60Up_7_7"},
+    {0x026048CC, "bla import.paintsplash.Real60DownTest_10_10"},
     {0x02605900, "bla import.paintsplash.Real60Add_12_0_12"}, {0x026069CC, "bla import.paintsplash.Real60Down_10_5"},
     {0x02606A1C, "bla import.paintsplash.Real60Add_12_10_0"}, {0x026086CC, "bla import.paintsplash.Real60DownTest_11_11"},
     {0x0260A3F8, "bla import.paintsplash.Real60Add_10_0_31"}, {0x0260A458, "bla import.paintsplash.Real60Add_11_10_31"},
@@ -609,6 +610,7 @@ REAL60_COUNT(Up, 0, 9)
 REAL60_COUNT(Up, 4, 4)
 REAL60_COUNT(Up, 5, 5)
 REAL60_COUNT(Up, 6, 6)
+REAL60_COUNT(Up, 7, 7)
 REAL60_COUNT(Up, 10, 10)
 REAL60_COUNT(Up, 11, 11)
 REAL60_COUNT(Up, 12, 12)
