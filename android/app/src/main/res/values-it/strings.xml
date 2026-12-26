@@ -156,6 +156,7 @@
     <string name="opt_both_hint">In alto lo schermo della TV, sotto quello del GamePad. Durante il gioco, cambia quando Mario può camminare.</string>
     <string name="fast_scene_hint">Tieni premuto %1$s per l\'avanti veloce</string>
     <string name="fast_scene_on">Avanti veloce</string>
+    <string name="film_hint">Tieni premuto %1$s per saltare</string>
     <string name="opt_group_level">Livello</string>
     <string name="opt_world_map">Vai alla mappa del mondo</string>
     <string name="opt_world_map_hint">Esci da questo livello; il gioco prima chiede conferma. Premere %1$s fa lo stesso.</string>

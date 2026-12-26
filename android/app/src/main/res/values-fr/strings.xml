@@ -156,6 +156,7 @@
     <string name="opt_both_hint">L\'écran du téléviseur en haut, celui du GamePad en dessous. En cours de partie, le changement attend que Mario puisse marcher.</string>
     <string name="fast_scene_hint">Maintenez %1$s pour l\'avance rapide</string>
     <string name="fast_scene_on">Avance rapide</string>
+    <string name="film_hint">Maintenez %1$s pour passer</string>
     <string name="opt_group_level">Niveau</string>
     <string name="opt_world_map">Retour à la carte du monde</string>
     <string name="opt_world_map_hint">Quitte ce niveau ; le jeu demande d\'abord. Le bouton %1$s fait la même chose.</string>

@@ -156,6 +156,7 @@
     <string name="opt_both_hint">上にテレビの画面、下にGamePadの画面を表示します。ゲーム中は、マリオが歩けるときに切り替わります。</string>
     <string name="fast_scene_hint">%1$sを押している間は早送り</string>
     <string name="fast_scene_on">早送り中</string>
+    <string name="film_hint">%1$sを長押しでスキップ</string>
     <string name="opt_group_level">コース</string>
     <string name="opt_world_map">ワールドマップへもどる</string>
     <string name="opt_world_map_hint">このコースを出ます。先にゲームが確認します。%1$sを押しても同じです。</string>

@@ -156,6 +156,7 @@
     <string name="opt_both_hint">Oben der TV-Bildschirm, darunter der GamePad-Bildschirm. Im laufenden Spiel erst, wenn Mario gehen kann.</string>
     <string name="fast_scene_hint">%1$s halten zum Vorspulen</string>
     <string name="fast_scene_on">Vorspulen</string>
+    <string name="film_hint">%1$s halten zum Überspringen</string>
     <string name="opt_group_level">Level</string>
     <string name="opt_world_map">Zurück zur Weltkarte</string>
     <string name="opt_world_map_hint">Verlässt dieses Level; das Spiel fragt vorher. Mit %1$s geht es auch.</string>

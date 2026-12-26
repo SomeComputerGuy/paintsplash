@@ -109,7 +109,7 @@ void on_swap() {
     if (settings_button::scene() == 'C') s |= kWorldMap;
     if (settings_button::scene() == 'F') s |= kFilm;
     if (fast_scene::runs()) s |= kFastScene;
-    else if (fast_scene::hints()) s |= kFastHint;
+    else if (s & kFilm ? fast_scene::film_hints() : fast_scene::hints()) s |= kFastHint;
     uint32_t before = g_now.exchange(s, std::memory_order_relaxed);
     if (auto changed = g_listener.load(std::memory_order_relaxed); changed && reported(s) != reported(before)) changed(s);
     static const bool log = getenv("PAINTSPLASH_TRACE_GAME_STATE") != nullptr;

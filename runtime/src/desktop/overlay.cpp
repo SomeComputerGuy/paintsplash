@@ -254,7 +254,7 @@ void tick(SDL_Window* game) {
     else if (game_state::now() & game_state::kFastScene) {
         if (!options::number("fast_scene_used", 0)) options::set("fast_scene_used", 1);
         g_hint.show(game, text("fast_scene_on"), kHint, kHintAt);
-    } else if (game_state::now() & game_state::kFastHint && !options::number("fast_scene_used", 0)) g_hint.show(game, text("fast_scene_hint", {fast_button()}), kHint, kHintAt);
+    } else if (game_state::now() & game_state::kFastHint && !options::number("fast_scene_used", 0)) g_hint.show(game, text(game_state::now() & game_state::kFilm ? "film_hint" : "fast_scene_hint", {fast_button()}), kHint, kHintAt);
     else g_hint.hide();
     if (!options::number("perf_hud", 0)) return g_figures.hide();
     if (now < g_next) return;

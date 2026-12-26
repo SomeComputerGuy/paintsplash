@@ -66,7 +66,7 @@ std::atomic<Clock::time_point> g_pressed{};
 std::atomic<int64_t> g_sound{0};
 std::atomic<int> g_asked{0};
 uint64_t g_pictures = 0;
-Clock::time_point g_since, g_shown, g_ran, g_scene, g_scene_from;
+Clock::time_point g_since, g_shown, g_ran, g_scene, g_scene_from, g_film, g_film_from;
 bool g_unseen = false;
 int g_unseen_steps = 0;
 
@@ -151,8 +151,16 @@ bool hints() {
     return now - g_scene < kGap && now - since > kHintAfter && now - since < kHintUntil;
 }
 
+bool film_hints() {
+    const auto now = Clock::now(), since = g_film_from;
+    return !g_held && now - g_film < kGap && now - since > kHintAfter && now - since < kHintUntil;
+}
+
 bool ends_film() {
-    if (!g_down || g_stopped || Clock::now() - g_pressed.load() < kFilmHold) return false;
+    const auto now = Clock::now();
+    if (now - g_film > kGap) g_film_from = now;
+    g_film = now;
+    if (!g_down || g_stopped || now - g_pressed.load() < kFilmHold) return false;
     g_held = true;
     return true;
 }

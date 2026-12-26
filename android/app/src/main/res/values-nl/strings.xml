@@ -152,6 +152,7 @@
     <string name="opt_both_hint">Boven het tv-scherm, daaronder het scherm van de GamePad. Tijdens het spelen verandert het zodra Mario kan lopen.</string>
     <string name="fast_scene_hint">Houd %1$s ingedrukt om vooruit te spoelen</string>
     <string name="fast_scene_on">Vooruitspoelen</string>
+    <string name="film_hint">Houd %1$s ingedrukt om over te slaan</string>
     <string name="opt_group_level">Level</string>
     <string name="opt_world_map">Terug naar de wereldkaart</string>
     <string name="opt_world_map_hint">Verlaat dit level; het spel vraagt het eerst. Op %1$s drukken doet hetzelfde.</string>

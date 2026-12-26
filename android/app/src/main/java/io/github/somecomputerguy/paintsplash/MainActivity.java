@@ -4232,7 +4232,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         fastShown = now;
         if (now == Native.STATE_FAST) prefs.edit().putBoolean("fast_scene_used", true).apply();
         String button = lastInput == KEYS ? "E" : lastInput != PAD && controls.rShown() || controllerConnected() ? GameFont.sign("R") : null;
-        fastHint.show(pictureFrame(), now == Native.STATE_FAST ? getString(R.string.fast_scene_on) : now == 0 || button == null ? null : getString(R.string.fast_scene_hint, button));
+        fastHint.show(pictureFrame(), now == Native.STATE_FAST ? getString(R.string.fast_scene_on) : now == 0 || button == null ? null : getString((Native.gameState & Native.STATE_FILM) != 0 ? R.string.film_hint : R.string.fast_scene_hint, button));
     }
 
     private FrameLayout pictureFrame() {

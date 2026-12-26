@@ -156,6 +156,7 @@
     <string name="opt_both_hint">Сверху экран телевизора, под ним экран GamePad. Во время игры меняется, когда Марио может ходить.</string>
     <string name="fast_scene_hint">Удерживайте %1$s для перемотки</string>
     <string name="fast_scene_on">Перемотка</string>
+    <string name="film_hint">Удерживайте %1$s, чтобы пропустить</string>
     <string name="opt_group_level">Уровень</string>
     <string name="opt_world_map">Выйти на карту мира</string>
     <string name="opt_world_map_hint">Выход из этого уровня; игра сначала спросит. Кнопка %1$s делает то же самое.</string>

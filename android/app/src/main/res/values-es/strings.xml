@@ -156,6 +156,7 @@
     <string name="opt_both_hint">Arriba, la pantalla del televisor; debajo, la del GamePad. Durante la partida, cambia cuando Mario puede andar.</string>
     <string name="fast_scene_hint">Mantén %1$s para el avance rápido</string>
     <string name="fast_scene_on">Avance rápido</string>
+    <string name="film_hint">Mantén %1$s para saltar</string>
     <string name="opt_group_level">Nivel</string>
     <string name="opt_world_map">Ir al mapa del mundo</string>
     <string name="opt_world_map_hint">Sales de este nivel; el juego pregunta antes. También puedes pulsar %1$s.</string>
