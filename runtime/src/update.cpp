@@ -16,13 +16,13 @@ namespace {
 
 struct Value {
     enum Kind { Null, True, False, Number, Text, List, Object } kind = Null;
-    std::string text;
-    std::vector<std::pair<std::string, Value>> all;
+    std::string text, name;
+    std::vector<Value> all;
 
     const Value& operator[](const char* key) const {
         static const Value none;
-        for (const auto& [k, v] : all)
-            if (kind == Object && k == key) return v;
+        for (const Value& v : all)
+            if (kind == Object && v.name == key) return v;
         return none;
     }
 };
@@ -120,8 +120,8 @@ private:
             if (take(close)) return true;
             do {
                 v.all.emplace_back();
-                if (c == '{' && (!string(v.all.back().first) || !take(':'))) return false;
-                if (!value(v.all.back().second, depth + 1)) return false;
+                if (c == '{' && (!string(v.all.back().name) || !take(':'))) return false;
+                if (!value(v.all.back(), depth + 1)) return false;
             } while (take(','));
             return take(close);
         }
@@ -224,7 +224,7 @@ std::string plain(const std::string& notes) {
 
 bool file_of(const Value& r, const Package& package, Release& out) {
     const std::string name = package.name + "-" + r["tag_name"].text + package.ending;
-    for (const auto& [_, f] : r["assets"].all) {
+    for (const Value& f : r["assets"].all) {
         if (f["name"].text != name || f["state"].text != "uploaded") continue;
         const std::string digest = f["digest"].text;
         out.url = f["browser_download_url"].text;
@@ -269,11 +269,11 @@ Found find(const std::string& json, const std::string& own, const Package& packa
         Value one = std::move(all);
         all = Value();
         all.kind = Value::List;
-        all.all.emplace_back("", std::move(one));
+        all.all.push_back(std::move(one));
     }
     std::string without;
     release = Release();
-    for (const auto& [_, r] : all.all) {
+    for (const Value& r : all.all) {
         const std::string version = without_v(r["tag_name"].text);
         if (r["draft"].kind != Value::False || r["prerelease"].kind == Value::Null || (!pre && r["prerelease"].kind != Value::False)) continue;
         if (!newer(version, own)) continue;

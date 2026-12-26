@@ -344,10 +344,11 @@ std::wstring quoted(const std::string& argument) {
     return out + L"\"";
 }
 
+std::string g_program;
+
 HANDLE start(const std::vector<std::string>& arguments, std::vector<HANDLE> handles, HANDLE job, pid_t* process) {
-    wchar_t exe[32768];
-    GetModuleFileNameW(nullptr, exe, 32768);
-    std::wstring line = L"\"" + std::wstring(exe) + L"\"";
+    const std::wstring exe = wide((g_program.empty() ? platform::program_file() : g_program).c_str());
+    std::wstring line = L"\"" + exe + L"\"";
     for (const std::string& a : arguments) line += L" " + quoted(a);
     STARTUPINFOEXW info{};
     info.StartupInfo.cb = sizeof info;
@@ -366,7 +367,7 @@ HANDLE start(const std::vector<std::string>& arguments, std::vector<HANDLE> hand
     InitializeProcThreadAttributeList(info.lpAttributeList, 1, 0, &size);
     if (copies) UpdateProcThreadAttribute(info.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, handles.data(), copies * sizeof(HANDLE), nullptr, nullptr);
     PROCESS_INFORMATION made{};
-    const BOOL ok = CreateProcessW(exe, line.data(), nullptr, nullptr, copies != 0, EXTENDED_STARTUPINFO_PRESENT | CREATE_SUSPENDED | CREATE_NO_WINDOW, nullptr, nullptr, &info.StartupInfo, &made);
+    const BOOL ok = CreateProcessW(exe.c_str(), line.data(), nullptr, nullptr, copies != 0, EXTENDED_STARTUPINFO_PRESENT | CREATE_SUSPENDED | CREATE_NO_WINDOW, nullptr, nullptr, &info.StartupInfo, &made);
     DeleteProcThreadAttributeList(info.lpAttributeList);
     for (HANDLE h : {info.StartupInfo.hStdInput, info.StartupInfo.hStdOutput, info.StartupInfo.hStdError})
         if (h) CloseHandle(h);
@@ -384,6 +385,14 @@ HANDLE start(const std::vector<std::string>& arguments, std::vector<HANDLE> hand
     return made.hProcess;
 }
 }  // namespace
+
+std::string platform::program_file() {
+    wchar_t own[32768];
+    const DWORD n = GetModuleFileNameW(nullptr, own, 32768);
+    return n && n < 32768 ? narrow(own).c_str() : "";
+}
+
+void platform::use_program(const std::string& file) { g_program = file; }
 
 pid_t waitpid(pid_t process, int* status, int flags) {
     const HANDLE h = child(process);
@@ -695,9 +704,8 @@ bool lock_file(const std::string& path, bool must) {
     return true;
 }
 
-void unlock_file() {
-    for (const auto& [path, file] : g_locks) CloseHandle(file);
-    g_locks.clear();
+void unlock_file(const std::string& path) {
+    std::erase_if(g_locks, [&](const auto& lock) { return (path.empty() || lock.first == path) && (CloseHandle(lock.second), true); });
 }
 
 void* share_memory(size_t size, std::string& name) {

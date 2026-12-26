@@ -19,7 +19,7 @@ function(windows_program target)
                       "-Wl,--wrap=_ZNSt3__14__fs10filesystem8__renameERKNS1_4pathES4_PNS_10error_codeE"
                       "-Wl,--wrap=_ZNSt3__126__libcpp_condvar_timedwaitEPPvS1_P8timespec"
                       "-Wl,--wrap=_ZNSt3__111this_thread9sleep_forERKNS_6chrono8durationIxNS_5ratioILx1ELx1000000000EEEEE")
-  target_link_libraries(${target} PRIVATE ${LLVM_MINGW}/${WINDOWS_ARCH}-w64-mingw32/lib/binmode.o avrt psapi ws2_32 ntdll winpthread)
+  target_link_libraries(${target} PRIVATE ${LLVM_MINGW}/${WINDOWS_ARCH}-w64-mingw32/lib/binmode.o avrt psapi winhttp ws2_32 ntdll winpthread)
 endfunction()
 
 function(paintsplash_windows target)
