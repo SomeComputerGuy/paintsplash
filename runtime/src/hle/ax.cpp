@@ -29,7 +29,7 @@ namespace {
 constexpr int kMaxVoices = 96;
 constexpr int kSamples = 96;       // per frame at 32 kHz
 constexpr int kSamples48 = 144;    // per frame at 48 kHz
-constexpr int kTvChannels = 6, kDrcChannels = 4, kBuses = 4, kAuxBuses = 3;
+constexpr int kTvChannels = 6, kBuses = 4, kAuxBuses = 3;
 constexpr auto kFramePeriod = std::chrono::microseconds(3000);
 
 // AXVPB (guest) offsets
@@ -113,8 +113,6 @@ uint32_t g_aux_drc_cb[2][kAuxBuses] = {};
 uint32_t g_aux_drc_user[2][kAuxBuses] = {};
 uint32_t g_aux_rmt_cb[4][kAuxBuses] = {};
 uint32_t g_aux_rmt_user[4][kAuxBuses] = {};
-uint32_t g_drc_aux_buf[2][kAuxBuses] = {};
-uint32_t g_drc_aux_ptrs = 0, g_drc_aux_info = 0;
 
 // ------------------------------------------------------------------ offsets
 uint32_t base_units(uint16_t fmt, uint32_t samples_ptr) {
@@ -337,7 +335,6 @@ struct GuestBuffers {
     uint32_t aux[2][kAuxBuses];  // per aux frame and bus: 6 channels x 96 int32
     uint32_t aux_ptrs = 0, aux_info = 0;
     uint32_t tv48 = 0, tv_ptrs = 0, tv_param = 0;     // 6 channels x 144 int32
-    uint32_t drc48 = 0, drc_ptrs = 0, drc_param = 0;  // 8 channels x 144 int32
 } G;
 int g_aux_frame = 0, g_silent = 0;
 constexpr int kEchoFrames = 1500;
@@ -354,22 +351,14 @@ void init_buffers() {
     G.tv48 = mem::runtime_alloc(4 * kTvChannels * kSamples48, 64);
     G.tv_ptrs = mem::runtime_alloc(4 * kTvChannels, 32);
     G.tv_param = mem::runtime_alloc(0x10, 32);
-    G.drc48 = mem::runtime_alloc(4 * kDrcChannels * 2 * kSamples48, 64);
-    G.drc_ptrs = mem::runtime_alloc(4 * kDrcChannels * 2, 32);
-    G.drc_param = mem::runtime_alloc(0x10, 32);
-    for (auto& bufs : g_drc_aux_buf)
-        for (auto& b : bufs) { b = mem::runtime_alloc(4 * kDrcChannels * kSamples, 64); memset(mem::ptr(b), 0, 4 * kDrcChannels * kSamples); }
-    g_drc_aux_ptrs = mem::runtime_alloc(4 * kDrcChannels, 32);
-    g_drc_aux_info = mem::runtime_alloc(8, 32);
 }
 
 // aux effects run one frame behind: process the buffers stored last frame
 void run_aux_callbacks(Cpu* c) {
     if (g_silent > kEchoFrames) return;
-    uint32_t tv_cb[kAuxBuses], tv_user[kAuxBuses], drc_cb[2][kAuxBuses], drc_user[2][kAuxBuses];
+    uint32_t tv_cb[kAuxBuses], tv_user[kAuxBuses];
     { std::lock_guard<std::mutex> lk(g_ax_mutex);
-      memcpy(tv_cb, g_aux_cb, sizeof tv_cb); memcpy(tv_user, g_aux_user, sizeof tv_user);
-      memcpy(drc_cb, g_aux_drc_cb, sizeof drc_cb); memcpy(drc_user, g_aux_drc_user, sizeof drc_user); }
+      memcpy(tv_cb, g_aux_cb, sizeof tv_cb); memcpy(tv_user, g_aux_user, sizeof tv_user); }
     int out = 1 - g_aux_frame;
     for (int b = 0; b < kAuxBuses; b++) {
         uint32_t buf = G.aux[out][b];
@@ -382,13 +371,6 @@ void run_aux_callbacks(Cpu* c) {
         st32(G.aux_info + 4, kSamples);
         guest_call(c, tv_cb[b], {G.aux_ptrs, tv_user[b], G.aux_info});
     }
-    for (int idx = 0; idx < 2; idx++)
-        for (int b = 0; b < kAuxBuses; b++) {
-            if (!drc_cb[idx][b] || !g_drc_aux_buf[idx][b]) continue;
-            for (int ch = 0; ch < kDrcChannels; ch++) st32(g_drc_aux_ptrs + 4 * ch, g_drc_aux_buf[idx][b] + 4 * ch * kSamples);
-            st32(g_drc_aux_info, kDrcChannels); st32(g_drc_aux_info + 4, kSamples);
-            guest_call(c, drc_cb[idx][b], {g_drc_aux_ptrs, drc_user[idx][b], g_drc_aux_info});
-        }
 }
 
 void store_aux_input() {
@@ -456,9 +438,6 @@ void output_frame(Cpu* c) {
         }
     }
     call_final_mix(c, 0, G.tv_param, G.tv_ptrs, G.tv48, kTvChannels, 1, n);
-    // DRC: not output; the game still gets its callback with silence
-    memset(mem::ptr(G.drc48), 0, 4 * kDrcChannels * 2 * n);
-    call_final_mix(c, 1, G.drc_param, G.drc_ptrs, G.drc48, kDrcChannels, 2, n);
 
     // stereo out at 48 kHz (TV mode is stereo: front left/right)
     int16_t pcm[kSamples48 * 2];
