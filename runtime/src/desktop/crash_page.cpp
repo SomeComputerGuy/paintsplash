@@ -5,6 +5,7 @@
 #include "../build_info.h"
 #include "../ui/texts.h"
 #include "options.h"
+#include "profiles.h"
 
 namespace desktop {
 namespace {
@@ -50,7 +51,7 @@ AfterCrash ask_after_crash(Stage& stage, const windows::Options& options, const 
         if (chosen == 0) return AfterCrash::Start;
         if (chosen == 1) return AfterCrash::Safe;
         if (chosen == 2) {
-            for (const char* name : {"res_scale", "res_scale_drc", "dyn_res", "frame_rate", "fg_quality", "fg_flow"}) options::forget(name);
+            profiles::reset_picture();
             options::set(kFailed, "");
             return AfterCrash::Reset;
         }

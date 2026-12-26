@@ -50,6 +50,7 @@
 #include "overlay.h"
 #include "places.h"
 #include "pointer.h"
+#include "profiles.h"
 #include "stage.h"
 #include "updater.h"
 
@@ -315,6 +316,7 @@ int run(int argc, char** argv) {
     if (!places::lock()) return say(stage, a.windows, ui::text("pc_running"));
     if (!places::change(stage, a.windows)) leave();
     options::load(places::all().at(Kind::Settings).string());
+    profiles::first_start();
     if (getenv(kSafeMode)) options::plain();
     if (options::number("forget_shaders", 0)) {
         fs::remove_all(cache / "shaders", e);
