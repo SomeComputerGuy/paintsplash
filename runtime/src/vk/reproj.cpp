@@ -67,31 +67,32 @@ const char* kNearFree = R"glsl(#version 450
 )glsl" RP_ONCE R"glsl(
 layout(set=0,binding=0) uniform sampler2D depthImg;
 layout(set=0,binding=1) uniform sampler2D idImg;
-float at(ivec2 c) {
- ivec2 hi = textureSize(depthImg, 0) - 1;
- float w = 0.0;
- for (int k = 0; k < 4; k++) {
-  ivec2 t = min(2 * c + ivec2(k & 1, k >> 1), hi);
-  if (texelFetch(idImg, t, 0).g == 0.0) w = max(w, per(texelFetch(depthImg, t, 0).r));
- }
- return w;
+// the marks are 0, half or 1: exact with half the precision too, and that saves registers on Adreno
+mediump vec4 ids_at(ivec2 corner) { return textureGather(idImg, vec2(corner) / vec2(textureSize(idImg, 0)), 1); }
+// single reads: no gather on the depth picture (see RP_HALF)
+vec4 depths_at(ivec2 c) {
+ ivec2 b = min(2 * c + 1, textureSize(depthImg, 0) - 1);
+ c *= 2;
+ return vec4(texelFetch(depthImg, ivec2(c.x, b.y), 0).r, texelFetch(depthImg, b, 0).r, texelFetch(depthImg, ivec2(b.x, c.y), 0).r, texelFetch(depthImg, c, 0).r);
+}
+float most_of(vec4 v) { return max(max(v.x, v.y), max(v.z, v.w)); }
+float open_at(mediump vec4 ids, vec4 d) {
+ d = mix(d, vec4(2.0), greaterThan(ids, vec4(0.0)));
+ float first = min(min(d.x, d.y), min(d.z, d.w));
+ return first > 1.5 ? 0.0 : per(first);
 }
 void main() {
- ivec2 c = ivec2(gl_FragCoord.xy), sz = (textureSize(depthImg, 0) + 1) / 2, hi = textureSize(depthImg, 0) - 1;
- vec4 ids = vec4(0.0);
- for (int k = 0; k < 4; k++) ids = max(ids, textureGather(idImg, vec2(2 * c + 2 * ivec2(k & 1, k >> 1)) / vec2(textureSize(idImg, 0)), 1));
- float most = max(max(ids.x, ids.y), max(ids.z, ids.w)), own = 1.0, w = 0.0;
- for (int k = 0; k < 4; k++) {
-  ivec2 t = min(2 * c + ivec2(k & 1, k >> 1), hi);
-  float n = per(texelFetch(depthImg, t, 0).r);
-  own = min(own, n);
-  if (most == 0.0 || texelFetch(idImg, t, 0).g == 0.0) w = max(w, n);
- }
+ ivec2 c = ivec2(gl_FragCoord.xy), sz = (textureSize(depthImg, 0) + 1) / 2;
+ mediump vec4 a = ids_at(2 * c), b = ids_at(2 * c + ivec2(2, 0)), e = ids_at(2 * c + ivec2(0, 2)), f = ids_at(2 * c + 2);
+ vec4 d = depths_at(c);
+ float most = most_of(max(max(a, b), max(e, f))), own = min(per(most_of(d)), 1.0), w = open_at(vec4(e.z, f.w, b.x, a.y), d);
  bool open = w > 0.0;
  for (int k = 1, hop = 1; w == 0.0 && k < 16; k++) {
   ivec2 l = c - ivec2(hop, 0), r = c + ivec2(hop, 0);
-  float a = l.x >= 0 ? at(l) : 0.0, b = r.x < sz.x ? at(r) : 0.0;
-  w = a > 0.0 && b > 0.0 ? min(a, b) : max(a, b);
+  a = l.x >= 0 ? ids_at(2 * l + 1) : vec4(1.0);
+  b = r.x < sz.x ? ids_at(2 * r + 1) : vec4(1.0);
+  float left = any(equal(a, vec4(0.0))) ? open_at(a, depths_at(l)) : 0.0, right = any(equal(b, vec4(0.0))) ? open_at(b, depths_at(r)) : 0.0;
+  w = left > 0.0 && right > 0.0 ? min(left, right) : max(left, right);
   hop += max(1, hop / 3);
  }
  w = open ? w : w > 0.0 ? min(w, own * 0.99) : own * 0.99;
