@@ -1,10 +1,10 @@
 #include "update.h"
 
+#include <llvm/Support/JSON.h>
+
 #include <algorithm>
 #include <cctype>
-#include <cstdlib>
 #include <utility>
-#include <vector>
 
 namespace update {
 
@@ -14,125 +14,9 @@ const char* const kAll = "https://api.github.com/repos/SomeComputerGuy/paintspla
 
 namespace {
 
-struct Value {
-    enum Kind { Null, True, False, Number, Text, List, Object } kind = Null;
-    std::string text, name;
-    std::vector<Value> all;
+using llvm::json::Array, llvm::json::Object;
 
-    const Value& operator[](const char* key) const {
-        static const Value none;
-        for (const Value& v : all)
-            if (kind == Object && v.name == key) return v;
-        return none;
-    }
-};
-
-class Json {
-public:
-    explicit Json(const std::string& s) : p_(s.data()), end_(p_ + s.size()) {}
-
-    bool read(Value& v) {
-        if (!value(v, 0)) return false;
-        blank();
-        return p_ == end_;
-    }
-
-private:
-    const char *p_, *end_;
-
-    void blank() {
-        while (p_ < end_ && (*p_ == ' ' || *p_ == '\n' || *p_ == '\r' || *p_ == '\t')) p_++;
-    }
-
-    bool take(char c) {
-        blank();
-        if (p_ == end_ || *p_ != c) return false;
-        p_++;
-        return true;
-    }
-
-    bool word(const char* w) {
-        const std::string s = w;
-        if ((size_t)(end_ - p_) < s.size() || std::string(p_, s.size()) != s) return false;
-        p_ += s.size();
-        return true;
-    }
-
-    bool hex(unsigned& u) {
-        if (end_ - p_ < 4) return false;
-        u = 0;
-        for (int i = 0; i < 4; i++, p_++) {
-            if (!isxdigit((unsigned char)*p_)) return false;
-            u = u * 16 + (unsigned)(isdigit((unsigned char)*p_) ? *p_ - '0' : tolower(*p_) - 'a' + 10);
-        }
-        return true;
-    }
-
-    static void utf8(std::string& s, unsigned u) {
-        if (u < 0x80) {
-            s += (char)u;
-            return;
-        }
-        const int more = u < 0x800 ? 1 : u < 0x10000 ? 2 : 3;
-        static const unsigned first[] = {0, 0xC0, 0xE0, 0xF0};
-        s += (char)(first[more] | u >> 6 * more);
-        for (int i = more - 1; i >= 0; i--) s += (char)(0x80 | (u >> 6 * i & 0x3F));
-    }
-
-    bool string(std::string& s) {
-        if (!take('"')) return false;
-        while (p_ < end_ && *p_ != '"') {
-            if (*p_ != '\\') {
-                s += *p_++;
-                continue;
-            }
-            if (++p_ == end_) return false;
-            const char c = *p_++;
-            static const std::string from = "\"\\/bfnrt", to = "\"\\/\b\f\n\r\t";
-            const size_t at = from.find(c);
-            if (at != std::string::npos) {
-                s += to[at];
-                continue;
-            }
-            unsigned u, low;
-            if (c != 'u' || !hex(u)) return false;
-            if (u >= 0xD800 && u < 0xDC00) {
-                if (!word("\\u") || !hex(low) || low < 0xDC00 || low > 0xDFFF) return false;
-                u = 0x10000 + ((u - 0xD800) << 10) + (low - 0xDC00);
-            }
-            utf8(s, u);
-        }
-        return p_ < end_ && *p_++ == '"';
-    }
-
-    bool value(Value& v, int depth) {
-        blank();
-        if (p_ == end_ || depth > 32) return false;
-        const char c = *p_;
-        if (c == '"') {
-            v.kind = Value::Text;
-            return string(v.text);
-        }
-        if (c == '{' || c == '[') {
-            const char close = c == '{' ? '}' : ']';
-            v.kind = c == '{' ? Value::Object : Value::List;
-            p_++;
-            if (take(close)) return true;
-            do {
-                v.all.emplace_back();
-                if (c == '{' && (!string(v.all.back().name) || !take(':'))) return false;
-                if (!value(v.all.back(), depth + 1)) return false;
-            } while (take(','));
-            return take(close);
-        }
-        if (c == 't') return v.kind = Value::True, word("true");
-        if (c == 'f') return v.kind = Value::False, word("false");
-        if (c == 'n') return word("null");
-        v.kind = Value::Number;
-        while (p_ < end_ && (isdigit((unsigned char)*p_) || std::string("+-.eE").find(*p_) != std::string::npos)) v.text += *p_++;
-        return !v.text.empty();
-    }
-};
+std::string word(const Object& o, const char* key) { return o.getString(key).value_or("").str(); }
 
 bool number(const std::string& s, size_t& at, unsigned long& n) {
     const size_t from = at;
@@ -213,13 +97,15 @@ std::string plain(const std::string& notes) {
     return out;
 }
 
-bool file_of(const Value& r, const Package& package, Release& out) {
-    const std::string name = package.name + "-" + r["tag_name"].text + package.ending;
-    for (const Value& f : r["assets"].all) {
-        if (f["name"].text != name || f["state"].text != "uploaded") continue;
-        const std::string digest = f["digest"].text;
-        out.url = f["browser_download_url"].text;
-        out.size = strtoull(f["size"].text.c_str(), nullptr, 10);
+bool file_of(const Object& r, const Package& package, Release& out) {
+    const std::string name = package.name + "-" + word(r, "tag_name") + package.ending;
+    const Array* files = r.getArray("assets");
+    for (size_t i = 0; files && i < files->size(); i++) {
+        const Object* f = (*files)[i].getAsObject();
+        if (!f || word(*f, "name") != name || word(*f, "state") != "uploaded") continue;
+        const std::string digest = word(*f, "digest");
+        out.url = word(*f, "browser_download_url");
+        out.size = (uint64_t)f->getInteger("size").value_or(0);
         if (digest.size() != 71 || digest.compare(0, 7, "sha256:") || !allowed(out.url) || !out.size || out.size > kMost) return false;
         out.sha256 = digest.substr(7);
         return std::all_of(out.sha256.begin(), out.sha256.end(), [](unsigned char c) { return isdigit(c) || (c >= 'a' && c <= 'f'); });
@@ -254,29 +140,27 @@ bool newer(const std::string& version, const std::string& than) {
 }
 
 Found find(const std::string& json, const std::string& own, const Package& package, bool pre, Release& release) {
-    Value all;
-    if (!Json(json).read(all) || (all.kind != Value::List && all.kind != Value::Object)) return Found::Unreadable;
-    if (all.kind == Value::Object) {
-        Value one = std::move(all);
-        all = Value();
-        all.kind = Value::List;
-        all.all.push_back(std::move(one));
-    }
+    llvm::Expected<llvm::json::Value> answer = llvm::json::parse(json);
+    if (!answer) return llvm::consumeError(answer.takeError()), Found::Unreadable;
+    Array one, *all = answer->getAsArray();
+    if (Object* o = answer->getAsObject()) one.push_back(std::move(*o)), all = &one;
+    if (!all) return Found::Unreadable;
     std::string without;
     release = Release();
-    for (const Value& r : all.all) {
-        const std::string version = without_v(r["tag_name"].text);
-        if (r["draft"].kind != Value::False || r["prerelease"].kind == Value::Null || (!pre && r["prerelease"].kind != Value::False)) continue;
+    for (const llvm::json::Value& v : *all) {
+        const Object* r = v.getAsObject();
+        if (!r || r->getBoolean("draft") != false || !r->getBoolean("prerelease") || (!pre && *r->getBoolean("prerelease"))) continue;
+        const std::string version = without_v(word(*r, "tag_name")), notes = word(*r, "body");
         if (!newer(version, own)) continue;
         Release candidate;
-        if (!file_of(r, package, candidate)) {
+        if (!file_of(*r, package, candidate)) {
             if (without.empty() || newer(version, without)) without = version;
             continue;
         }
         if (!release.version.empty() && !newer(version, release.version)) continue;
         candidate.version = version;
-        candidate.prepares = r["body"].text.find("<!-- " + package.name + " code " + package.code + " -->") == std::string::npos;
-        candidate.notes = plain(news(r["body"].text));
+        candidate.prepares = notes.find("<!-- " + package.name + " code " + package.code + " -->") == std::string::npos;
+        candidate.notes = plain(news(notes));
         release = candidate;
     }
     if (!release.version.empty()) return Found::Newer;

@@ -22,7 +22,7 @@ llvm_map_components_to_libnames(PAINTSPLASH_LLVM_LIBS ${PAINTSPLASH_LLVM_COMPONE
 target_sources(paintsplash PRIVATE runtime/src/recomp/emit.cpp runtime/src/recomp/locals.cpp runtime/src/recomp/compile.cpp
                             runtime/src/recomp/codegen.cpp runtime/src/recomp/build_code.cpp ${CMAKE_BINARY_DIR}/recomp_data.S)
 set_source_files_properties(runtime/src/recomp/emit.cpp runtime/src/recomp/locals.cpp runtime/src/recomp/compile.cpp
-                            runtime/src/recomp/codegen.cpp PROPERTIES
+                            runtime/src/recomp/codegen.cpp runtime/src/update.cpp PROPERTIES
                             INCLUDE_DIRECTORIES "${LLVM_INCLUDE_DIRS}")
 target_compile_definitions(paintsplash PRIVATE PAINTSPLASH_RELEASE_MAPS=1 ${RECOMP_TARGET_DEFINE})
 target_link_libraries(paintsplash PRIVATE ${PAINTSPLASH_LLVM_LIBS})
