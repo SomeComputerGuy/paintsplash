@@ -3790,12 +3790,11 @@ void LatteDecompiler_emitGLSLHelperFunctions(LatteDecompilerShaderContext* shade
 			"vec3 redcCUBEReverse(vec2 st, int faceId)\r\n"
 			"{\r\n"
 			"vec2 tc = (st - vec2(1.5)) * 2.0;\r\n"
-			"if (faceId == 0) return vec3(1.0, -tc.y, -tc.x);\r\n"
-			"if (faceId == 1) return vec3(-1.0, -tc.y, tc.x);\r\n"
-			"if (faceId == 2) return vec3(tc.x, 1.0, tc.y);\r\n"
-			"if (faceId == 3) return vec3(tc.x, -1.0, -tc.y);\r\n"
-			"if (faceId == 4) return vec3(tc.x, -tc.y, 1.0);\r\n"
-			"return vec3(-tc.x, -tc.y, -1.0);\r\n"
+			// 0: (1, -y, -x), 1: (-1, -y, x), 2: (x, 1, y), 3: (x, -1, -y), 4: (x, -y, 1), 5: (-x, -y, -1)
+			"bool onX = faceId == 0 || faceId == 1, onY = faceId == 2 || faceId == 3;\r\n"
+			"return vec3(mix(mix(-tc.x, tc.x, onY || faceId == 4), mix(-1.0, 1.0, faceId == 0), onX),\r\n"
+			"mix(-tc.y, mix(-1.0, 1.0, faceId == 2), onY),\r\n"
+			"mix(mix(mix(-1.0, 1.0, faceId == 4), mix(-tc.y, tc.y, faceId == 2), onY), mix(tc.x, -tc.x, faceId == 0), onX));\r\n"
 			"}\r\n");
 	}
 
