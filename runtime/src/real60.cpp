@@ -271,7 +271,8 @@ b 0x%08X
 }
 
 namespace {
-const release::Data kTimer{0x100B5F30}, kPad{0x100B5EDC}, kRoom{0x100B5EF8};
+const release::Data kTimer{0x100B5F30}, kPad{0x100B5EDC}, kRoom{0x100B5EF8}, kBattle{0x100B5F40}, kBattleUi{0x100B5F44};
+constexpr uint32_t kTurnBattle = 12, kTurnStep = 16, kTurnChooses = 3, kChosenCard = 1728;
 constexpr uint32_t kRoomState = 8, kRoomFills = 1, kRoomWaits = 2;
 constexpr uint32_t kSteps[] = {40, 52, 88, 136, 184};
 constexpr uint32_t kLimit = 216;
@@ -373,6 +374,12 @@ bool starting(uint32_t function, uint32_t object) {
     at->second = g_picture;
     return !before;
 }
+
+bool card_waits(uint32_t turn) {
+    if (turn < mem::kMem2Start || turn >= mem::kMem2End || ld32(turn + kTurnBattle) != ld32(kBattle) || ld32(turn + kTurnStep) != kTurnChooses) return false;
+    const uint32_t ui = ld32(kBattleUi);
+    return ui && (int32_t)ld32(ui + kChosenCard) >= 0;
+}
 }
 
 HLE(paintsplash, Real60ScriptsBegin) {
@@ -382,7 +389,7 @@ HLE(paintsplash, Real60ScriptsBegin) {
 
 HLE(paintsplash, Real60RoundBegin) {
     const bool first = g_on && starting(c->lr, arg(c, 0));
-    begin(c, g_rounds || first);
+    begin(c, g_rounds || first || card_waits(arg(c, 0)));
 }
 
 HLE(paintsplash, Real60ScriptsEnd) {
