@@ -202,6 +202,7 @@
     <string name="opt_onscreen_hint">Bis Antippen aus: aus bei Controller-Nutzung, zurück bei Berührung. Nie: Die Einstellungen öffnen sich mit der Zurück-Geste oder langem Druck auf Start.</string>
     <string name="opt_onscreen_hint_easy">Bis Antippen aus: aus bei Controller-Nutzung, zurück bei Berührung. Nie: Die Einstellungen öffnen sich mit der Zurück-Geste oder mit Start.</string>
     <string name="plus_hint">Halte + für die Einstellungen.</string>
+    <string name="plus_hint_easy">Drücke + für die Einstellungen.</string>
     <string name="opt_onscreen_size">Größe der Bildschirm-Steuerung</string>
     <string name="opt_onscreen_size_hint">Größe der Touch-Tasten auf diesem Bildschirm</string>
     <string name="opt_menu_place">Menütaste</string>

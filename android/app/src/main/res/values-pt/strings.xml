@@ -198,6 +198,7 @@
     <string name="opt_onscreen_hint">Até tocar: escondidos enquanto usas um comando, voltam quando tocas no ecrã. Nunca: abre as definições com o gesto de retroceder ou mantendo Start premido.</string>
     <string name="opt_onscreen_hint_easy">Até tocar: escondidos enquanto usas um comando, voltam quando tocas no ecrã. Nunca: abre as definições com o gesto de retroceder ou com Start.</string>
     <string name="plus_hint">Mantém + premido para abrir as definições.</string>
+    <string name="plus_hint_easy">Prime + para abrir as definições.</string>
     <string name="opt_onscreen_size">Tamanho dos controlos no ecrã</string>
     <string name="opt_onscreen_size_hint">Tamanho dos botões táteis neste ecrã</string>
     <string name="opt_menu_place">Botão de menu</string>

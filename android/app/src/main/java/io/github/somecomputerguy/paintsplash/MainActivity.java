@@ -1868,7 +1868,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (minus && !minusHeld) controls.post(this::selectTapped);
         minusHeld = minus;
         boolean plus = (b & Native.PLUS) != 0;
-        if (plus != plusHeld) startButton(plus, 0, Native.PLUS);
+        if (plus && !plusHeld && (controls.buttons() & Native.PLUS) != 0 && easyButtons() && !Native.canLeaveLevel()) controls.post(this::openSettings);
+        else if (plus != plusHeld) startButton(plus, 0, Native.PLUS);
         plusHeld = plus;
         // − is this app's (selectTapped): never sent
         b = (b & ~Native.PLUS | pad) & ~Native.MINUS;
@@ -4174,7 +4175,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (prefs.getBoolean("plus_hint", false) || !resumed || micHint.shown() || topDialog() != null || !gameShown
                 || controls == null || !controls.plusShown() || !(surface.getParent() instanceof FrameLayout)) return;
         prefs.edit().putBoolean("plus_hint", true).apply();
-        plusHint.show((FrameLayout) surface.getParent(), getString(R.string.plus_hint));
+        plusHint.show((FrameLayout) surface.getParent(), getString(easyButtons() ? R.string.plus_hint_easy : R.string.plus_hint));
         keyHandler.postDelayed(() -> plusHint.show(null, null), 8000);
     }
 

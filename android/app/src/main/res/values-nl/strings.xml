@@ -198,6 +198,7 @@
     <string name="opt_onscreen_hint">Tot aanraken: verborgen zolang je een controller gebruikt, terug als je het scherm aanraakt. Nooit: open de instellingen met het teruggebaar of door Start ingedrukt te houden.</string>
     <string name="opt_onscreen_hint_easy">Tot aanraken: verborgen zolang je een controller gebruikt, terug als je het scherm aanraakt. Nooit: open de instellingen met het teruggebaar of met Start.</string>
     <string name="plus_hint">Houd + ingedrukt voor de instellingen.</string>
+    <string name="plus_hint_easy">Druk op + voor de instellingen.</string>
     <string name="opt_onscreen_size">Grootte van besturing op scherm</string>
     <string name="opt_onscreen_size_hint">Grootte van de aanraakknoppen op dit scherm</string>
     <string name="opt_menu_place">Menuknop</string>

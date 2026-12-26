@@ -202,6 +202,7 @@
     <string name="opt_onscreen_hint">Jusqu\'au toucher : cachées avec une manette, de retour au toucher. Jamais : ouvrez les réglages avec le geste Retour ou en maintenant Start.</string>
     <string name="opt_onscreen_hint_easy">Jusqu\'au toucher : cachées avec une manette, de retour au toucher. Jamais : ouvrez les réglages avec le geste Retour ou avec Start.</string>
     <string name="plus_hint">Maintenez + pour ouvrir les réglages.</string>
+    <string name="plus_hint_easy">Appuyez sur + pour ouvrir les réglages.</string>
     <string name="opt_onscreen_size">Taille des commandes à l\'écran</string>
     <string name="opt_onscreen_size_hint">Taille des boutons tactiles sur cet écran</string>
     <string name="opt_menu_place">Bouton de menu</string>

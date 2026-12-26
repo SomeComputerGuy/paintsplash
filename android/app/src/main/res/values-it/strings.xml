@@ -202,6 +202,7 @@
     <string name="opt_onscreen_hint">Fino al tocco: nascosti mentre usi un controller, tornano quando tocchi lo schermo. Mai: apri le impostazioni con il gesto Indietro o tenendo premuto Start.</string>
     <string name="opt_onscreen_hint_easy">Fino al tocco: nascosti mentre usi un controller, tornano quando tocchi lo schermo. Mai: apri le impostazioni con il gesto Indietro o con Start.</string>
     <string name="plus_hint">Tieni premuto + per aprire le impostazioni.</string>
+    <string name="plus_hint_easy">Premi + per aprire le impostazioni.</string>
     <string name="opt_onscreen_size">Dimensione dei comandi su schermo</string>
     <string name="opt_onscreen_size_hint">Dimensione dei tasti touch su questo schermo</string>
     <string name="opt_menu_place">Tasto menu</string>

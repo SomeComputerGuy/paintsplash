@@ -202,6 +202,7 @@
     <string name="opt_onscreen_hint">До касания: скрыты, пока вы играете на геймпаде, и возвращаются при касании экрана. Никогда: настройки открываются жестом «Назад» или удержанием Start.</string>
     <string name="opt_onscreen_hint_easy">До касания: скрыты, пока вы играете на геймпаде, и возвращаются при касании экрана. Никогда: настройки открываются жестом «Назад» или кнопкой Start.</string>
     <string name="plus_hint">Удерживайте +, чтобы открыть настройки.</string>
+    <string name="plus_hint_easy">Нажмите +, чтобы открыть настройки.</string>
     <string name="opt_onscreen_size">Размер кнопок на экране</string>
     <string name="opt_onscreen_size_hint">Размер сенсорных кнопок на этом экране</string>
     <string name="opt_menu_place">Кнопка меню</string>

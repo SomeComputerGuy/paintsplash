@@ -205,6 +205,7 @@
     <string name="opt_onscreen_hint">Hide until touched: hidden while a controller is used, back on touch. Never: open the settings with the Back gesture or by holding Start.</string>
     <string name="opt_onscreen_hint_easy">Hide until touched: hidden while a controller is used, back on touch. Never: open the settings with the Back gesture or with Start.</string>
     <string name="plus_hint">Hold + for the settings.</string>
+    <string name="plus_hint_easy">Press + for the settings.</string>
     <string name="opt_onscreen_size">On-screen controls size</string>
     <string name="opt_onscreen_size_hint">Size of the touch buttons on this screen</string>
     <string name="opt_menu_place">Menu button</string>

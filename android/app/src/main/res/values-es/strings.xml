@@ -202,6 +202,7 @@
     <string name="opt_onscreen_hint">Hasta tocar: ocultos mientras usas un mando, vuelven al tocar la pantalla. Nunca: abre los ajustes con el gesto de volver o manteniendo pulsado Start.</string>
     <string name="opt_onscreen_hint_easy">Hasta tocar: ocultos mientras usas un mando, vuelven al tocar la pantalla. Nunca: abre los ajustes con el gesto de volver o con Start.</string>
     <string name="plus_hint">Mantén pulsado + para abrir los ajustes.</string>
+    <string name="plus_hint_easy">Pulsa + para abrir los ajustes.</string>
     <string name="opt_onscreen_size">Tamaño de los controles en pantalla</string>
     <string name="opt_onscreen_size_hint">Tamaño de los botones táctiles en esta pantalla</string>
     <string name="opt_menu_place">Botón de menú</string>

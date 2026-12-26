@@ -202,6 +202,7 @@
     <string name="opt_onscreen_hint">「タッチで表示」はコントローラー使用中に隠れ、タッチで戻ります。「表示しない」のときは、戻るジェスチャーかStartの長押しで設定を開きます。</string>
     <string name="opt_onscreen_hint_easy">「タッチで表示」はコントローラー使用中に隠れ、タッチで戻ります。「表示しない」のときは、戻るジェスチャーかStartで設定を開きます。</string>
     <string name="plus_hint">＋を長押しすると設定が開きます。</string>
+    <string name="plus_hint_easy">＋を押すと設定が開きます。</string>
     <string name="opt_onscreen_size">タッチボタンの大きさ</string>
     <string name="opt_onscreen_size_hint">この画面に表示するタッチボタンの大きさです。</string>
     <string name="opt_menu_place">メニューボタン</string>
