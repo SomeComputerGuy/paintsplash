@@ -7,6 +7,7 @@
 #include "drc_fade.h"
 #include "game_state.h"
 #include "input.h"
+#include "level_entry.h"
 #include "real60.h"
 #include "release.h"
 #include "runtime.h"
@@ -132,7 +133,7 @@ void after_step(Cpu* c) {
     const bool fast = g_held && !g_stopped && !elsewhere && !asked && (scene || (on() && !plays));
     if (now - g_scene > kGap) g_scene_from = now;
     if (scene) g_scene = now;
-    if (drc_fade::next() || elsewhere || asked) g_scene_from = now - g_scene_from < kHintAfter ? now : Clock::time_point{};
+    if (drc_fade::next() || level_entry::next().level || elsewhere || asked) g_scene_from = now - g_scene_from < kHintAfter ? now : Clock::time_point{};
     g_between = !plays;
     run(fast);
     g_press = fast && !g_press && talk_waits(c);
@@ -148,7 +149,7 @@ bool runs() { return g_held && Clock::now() - g_ran < kGap; }
 
 bool hints() {
     const auto now = Clock::now(), since = g_scene_from;
-    return now - g_scene < kGap && now - since > kHintAfter && now - since < kHintUntil;
+    return now - g_scene < kGap && g_scene - since > kHintAfter && now - since < kHintUntil;
 }
 
 bool film_hints() {
