@@ -373,6 +373,7 @@ static void push_ready_build(WaitingBuild&& build) { push_job(std::move(build.fn
 
 // ---------------------------------------------------------------- fetch shaders
 static std::unordered_map<uint64_t, LatteFetchShader*> g_fetch;
+static HotCache<LatteFetchShader*, 256> g_fetch_hot;
 
 struct WideVertices {
     struct Byte { uint32_t from; uint8_t from_byte[4], fixed[4]; };
@@ -486,10 +487,12 @@ static LatteFetchShader* get_fetch_shader(const uint32_t* regs, uint64_t* keyOut
     // strides are part of the pipeline's vertex input state
     for (uint32_t b = 0; b < 16; b++) h = (h ^ strides[b]) * 1099511628211ull;
     *keyOut = h;
-    auto it = g_fetch.find(h);
     LatteFetchShader* fs;
-    if (it != g_fetch.end()) {
+    if (LatteFetchShader** hot = g_fetch_hot.find(h)) {
+        fs = *hot;
+    } else if (auto it = g_fetch.find(h); it != g_fetch.end()) {
         fs = it->second;
+        g_fetch_hot.put(h, fs);
     } else {
         fs = ours ? gx2::build_fetch_shader(prog)
                   : LatteShaderRecompiler_createFetchShader(h, (uint32*)regs, (uint32*)mem::ptr(prog), size);
@@ -2597,6 +2600,7 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
 
 // ---------------------------------------------------------------- samplers and textures
 static std::unordered_map<uint64_t, VkSampler> g_samplers;
+static HotCache<VkSampler, 64> g_samplers_hot;
 
 static VkSamplerAddressMode address_mode(uint32_t c) {
     switch (c) {
@@ -2636,8 +2640,11 @@ static VkSampler get_sampler(const uint32_t* w, bool allowAniso = false, bool in
         const int32_t f[5] = {pack->anisotropy, pack->hasLodBias, pack->hasRelativeLodBias, pack->lodBias, pack->relativeLodBias};
         h = hash_bytes(f, sizeof f, h);
     }
-    auto it = g_samplers.find(h);
-    if (it != g_samplers.end()) return it->second;
+    if (VkSampler* hot = g_samplers_hot.find(h)) return *hot;
+    if (auto it = g_samplers.find(h); it != g_samplers.end()) {
+        g_samplers_hot.put(h, it->second);
+        return it->second;
+    }
     VkSamplerCreateInfo d{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
     d.addressModeU = address_mode((uint32_t)w0.get_CLAMP_X());
     d.addressModeV = address_mode((uint32_t)w0.get_CLAMP_Y());
