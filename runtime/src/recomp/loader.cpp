@@ -26,6 +26,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <mutex>
 #include <set>
@@ -253,9 +254,32 @@ bool manifest_objects(const std::string& dir, const std::string& key, std::vecto
     return !out.empty();
 }
 
+bool room_for_two(const std::string& dir) {
+    std::error_code none;
+    const uint64_t room = std::filesystem::space(dir, none).available;
+    return !none && room >= 1ull << 30;
+}
+
 void keep_only(const std::string& dir, const std::string& path, const std::vector<std::string>& objects) {
     std::set<std::string> keep(objects.begin(), objects.end());
-    keep.insert({path.substr(dir.size() + 1), functions_path(path).substr(dir.size() + 1)});
+    const std::string own = path.substr(dir.size() + 1);
+    keep.insert({own, functions_path(own)});
+    // the set before this one stays too: going back to it (the version before, a mod off again) makes nothing
+    std::string before;
+    time_t made = 0;
+    struct stat st;
+    if (DIR* d = objects.empty() || !room_for_two(dir) ? nullptr : opendir(dir.c_str())) {
+        while (dirent* e = readdir(d)) {
+            const std::string n = e->d_name;
+            if (n.starts_with("set_") && n.find('.') == n.npos && n != own && stat((dir + "/" + n).c_str(), &st) == 0 && st.st_mtime >= made) before = n, made = st.st_mtime;
+        }
+        closedir(d);
+    }
+    if (!before.empty()) {
+        keep.insert({before, functions_path(before)});
+        std::istringstream in(read_file(dir + "/" + before));
+        for (std::string n; std::getline(in, n) && n != "---";) keep.insert(n);
+    }
     if (DIR* d = opendir(dir.c_str())) {
         while (dirent* e = readdir(d)) {
             std::string n = e->d_name;
