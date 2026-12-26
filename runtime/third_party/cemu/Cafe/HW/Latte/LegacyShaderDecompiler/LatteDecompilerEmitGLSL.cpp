@@ -1080,7 +1080,7 @@ static void _emitStrictMul(LatteDecompilerShaderContext* shaderContext, LatteDec
 		{
 			if (i)
 				src->add(" * ");
-			const bool capped = aluInstruction->srcCapped & (1 << i);
+			const bool capped = aluInstruction->srcCappedRoot & (1 << i);
 			if (capped)
 				src->add("min(");
 			_emitOperandInputCode(shaderContext, aluInstruction, i, LATTE_DECOMPILER_DTYPE_FLOAT);

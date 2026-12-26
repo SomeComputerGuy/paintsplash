@@ -3,6 +3,7 @@
 #include <bitset>
 #include "Cafe/HW/Latte/Renderer/RendererShader.h"
 #include <boost/container/static_vector.hpp>
+#include "Cafe/HW/Latte/LegacyShaderDecompiler/PaintsplashValueRanges.h"
 
 namespace LatteDecompiler
 {
@@ -226,8 +227,6 @@ struct LatteDecompilerShader
 	// keys in shader state cache
 	std::vector<uint64> m_shaderStateCacheKeys;
 };
-
-bool LatteDecompiler_isFixedPointTexture(const uint32* words);
 
 struct LatteDecompilerOutputUniformOffsets
 {
