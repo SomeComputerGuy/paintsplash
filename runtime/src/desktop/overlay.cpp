@@ -1,5 +1,8 @@
 #include "overlay.h"
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
 #include <unistd.h>
 
 #include <atomic>
@@ -65,8 +68,8 @@ public:
             hide();
             window_ = SDL_CreatePopupWindow(over, x, y, wide, high, SDL_WINDOW_TOOLTIP | SDL_WINDOW_TRANSPARENT | SDL_WINDOW_HIGH_PIXEL_DENSITY | kGraphics);
             renderer_ = window_ ? windows::renderer(window_) : nullptr;
-            if (!renderer_) return hide();
-            painter_ = std::make_unique<SdlPainter>(renderer_, true);
+            if (renderer_) painter_ = std::make_unique<SdlPainter>(renderer_, true);
+            else hide();
         } else {
             SDL_SetWindowSize(window_, wide, high);
             SDL_SetWindowPosition(window_, x, y);
@@ -76,6 +79,7 @@ public:
         over_ = over;
         w_ = w;
         h_ = h;
+        if (!renderer_) return;
         int pw = 0, ph = 0;
         SDL_GetRenderOutputSize(renderer_, &pw, &ph);
         canvas_.begin((float)pw, (float)ph);
@@ -243,6 +247,11 @@ Row row() {
 }
 
 void tick(SDL_Window* game) {
+#ifdef _WIN32
+    // Wine: Direct3D for a note and the game's Vulkan wait for each other for good
+    static const bool wine = GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "wine_get_version") != nullptr;
+    if (wine) return;
+#endif
     const Uint64 now = SDL_GetTicks();
     if (!g_from) {
         g_from = now + kGameFirst;
