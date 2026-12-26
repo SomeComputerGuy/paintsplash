@@ -727,7 +727,6 @@
     <string name="update_no_file">Paint Splash %1$s is out, but the download for this device is not ready yet. Try again later.</string>
     <string name="update_new_title">Paint Splash %1$s is available</string>
     <string name="update_new_text">You have %1$s. Download: %2$d MB.</string>
-    <string name="update_whole">The whole game has to be prepared again after this update. This can take several minutes.</string>
     <string name="update_maybe_whole">The game may have to be prepared again after this update. This can take several minutes.</string>
     <string name="update_mobile">The download may use your mobile data.</string>
     <string name="update_states">Your save states may not work after this update. Your game save stays.</string>

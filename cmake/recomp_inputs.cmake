@@ -3,7 +3,7 @@ set(RECOMP_VERSION_FILES runtime/src/game_functions.h runtime/src/gameid.cpp run
     runtime/src/recomp/emit.h runtime/src/recomp/fences.h runtime/src/recomp/locals.cpp runtime/src/recomp/locals.h runtime/src/recomp/ops.c
     runtime/src/recomp/program.cpp runtime/src/recomp/program.h runtime/src/rpx_inflate.h runtime/src/release.cpp
     runtime/src/release.h runtime/include/ppc.h runtime/include/ppc_nan.h runtime/include/recomp_table.h
-    runtime/src/recomp/target.h)
+    runtime/src/recomp/target.h tools/recomp/release_cs_eur.txt)
 set(RECOMP_CODEGEN_FILES runtime/src/recomp/codegen.cpp runtime/src/recomp/codegen.h runtime/src/recomp/locals.cpp
     runtime/src/recomp/locals.h runtime/src/recomp/target.h runtime/include/ppc.h runtime/include/ppc_nan.h)
 if(PAINTSPLASH_RECOMP_TARGET STREQUAL "x86_64")

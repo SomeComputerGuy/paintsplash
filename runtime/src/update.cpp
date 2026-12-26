@@ -177,15 +177,6 @@ int compare_pre(const std::string& a, const std::string& b) {
 
 std::string without_v(const std::string& tag) { return !tag.empty() && tag[0] == 'v' ? tag.substr(1) : ""; }
 
-Prepares prepares(const std::string& notes, const Package& package) {
-    const std::string mark = "<!-- " + package.name + " code ";
-    const size_t at = notes.find(mark);
-    if (at == std::string::npos) return Prepares::Unknown;
-    const size_t from = at + mark.size(), to = notes.find(" -->", from);
-    if (to == std::string::npos) return Prepares::Unknown;
-    return notes.substr(from, to - from) == package.code ? Prepares::No : Prepares::Whole;
-}
-
 std::string news(const std::string& notes) {
     for (size_t at = 0; at < notes.size();) {
         const size_t end = std::min(notes.find('\n', at), notes.size()), word = notes.find_first_not_of("#* ", at);
@@ -284,7 +275,7 @@ Found find(const std::string& json, const std::string& own, const Package& packa
         }
         if (!release.version.empty() && !newer(version, release.version)) continue;
         candidate.version = version;
-        candidate.prepares = prepares(r["body"].text, package);
+        candidate.prepares = r["body"].text.find("<!-- " + package.name + " code " + package.code + " -->") == std::string::npos;
         candidate.notes = plain(news(r["body"].text));
         release = candidate;
     }

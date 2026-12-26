@@ -14,12 +14,11 @@ struct Package {
 };
 
 enum class Found { Nothing, Newer, NoFile, Unreadable };
-enum class Prepares { No, Whole, Unknown };
 
 struct Release {
     std::string version, url, sha256, notes;
     uint64_t size = 0;
-    Prepares prepares = Prepares::Unknown;
+    bool prepares = true;
 };
 
 bool allowed(const std::string& url);

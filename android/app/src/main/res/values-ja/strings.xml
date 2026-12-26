@@ -732,7 +732,6 @@
     <string name="update_no_file">Paint Splash %1$sが公開されていますが、この端末用のダウンロードはまだ準備中です。あとでもう一度試してください。</string>
     <string name="update_new_title">Paint Splash %1$sを利用できます</string>
     <string name="update_new_text">今のバージョンは%1$sです。ダウンロード: %2$d MB</string>
-    <string name="update_whole">このアップデートの後、ゲーム全体をもう一度準備します。数分かかることがあります。</string>
     <string name="update_maybe_whole">このアップデートの後、ゲームの再準備が必要になることがあります。数分かかることがあります。</string>
     <string name="update_mobile">ダウンロードにモバイルデータ通信を使うことがあります。</string>
     <string name="update_states">このアップデートの後、今の途中セーブは使えなくなることがあります。ゲームのセーブデータは残ります。</string>

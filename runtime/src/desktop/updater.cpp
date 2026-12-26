@@ -74,7 +74,7 @@ update::Package package() {
 }
 
 void keep(const update::Release& r, bool go) {
-    folders::write_whole(g_note, (go ? "go\n" : "found\n") + r.version + "\n" + r.url + "\n" + std::to_string(r.size) + "\n" + r.sha256 + "\n" + std::to_string((int)r.prepares) + "\n" + r.notes);
+    folders::write_whole(g_note, (go ? "go\n" : "found\n") + r.version + "\n" + r.url + "\n" + std::to_string(r.size) + "\n" + r.sha256 + "\n" + std::to_string(r.prepares) + "\n" + r.notes);
 }
 
 bool kept(update::Release& r, bool& go) {
@@ -83,7 +83,7 @@ bool kept(update::Release& r, bool& go) {
     if (!std::getline(in, state) || !std::getline(in, r.version) || !std::getline(in, r.url) || !std::getline(in, size) || !std::getline(in, r.sha256) || !std::getline(in, prepares)) return false;
     r.notes.assign(std::istreambuf_iterator<char>(in), {});
     r.size = strtoull(size.c_str(), nullptr, 10);
-    r.prepares = (update::Prepares)std::clamp(atoi(prepares.c_str()), 0, 2);
+    r.prepares = prepares != "0";
     go = state == "go";
     const update::Package own = package();
     return r.size && r.url.ends_with("/" + own.name + "-v" + r.version + own.ending) && update::newer(r.version, build::version());
@@ -314,7 +314,7 @@ bool can_install() { return !g_program.file.empty() && !places::from_hidden_copy
 std::string title(const update::Release& r) { return text("update_new_title", {r.version}); }
 
 std::string about(const update::Release& r) {
-    return text("update_new_text", {build::version(), megabytes(r.size)}) + (r.prepares == update::Prepares::Whole ? "\n\n" + text("update_whole") : r.prepares == update::Prepares::Unknown ? "\n\n" + text("update_maybe_whole") : "") +
+    return text("update_new_text", {build::version(), megabytes(r.size)}) + (r.prepares ? "\n\n" + text("update_maybe_whole") : "") +
            "\n\n" + (can_install() ? text("update_states") : text("pc_update_folder", {places::shown(g_program.file.parent_path()), kPage}));
 }
 
@@ -351,7 +351,7 @@ Next at_start(Stage& stage, const windows::Options& options, const std::string& 
         options::set(kFailed, r.version);
         return after(ask(stage, title(r) + "\n\n" + about(r), "cs_offer_later", nullptr, &r));
     }
-    if (!go && r.prepares != update::Prepares::No) {
+    if (!go && r.prepares) {
         const Answer answer = ask(stage, title(r) + "\n\n" + about(r), "cs_offer_later", "update_go", &r);
         if (answer != Answer::Right) return after(answer);
     }

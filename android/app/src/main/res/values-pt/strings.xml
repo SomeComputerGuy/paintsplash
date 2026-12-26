@@ -729,7 +729,6 @@
     <string name="update_no_file">O Paint Splash %1$s já saiu, mas a transferência para este dispositivo ainda não está pronta. Tenta mais tarde.</string>
     <string name="update_new_title">O Paint Splash %1$s está disponível</string>
     <string name="update_new_text">Tens a versão %1$s. Transferência: %2$d MB.</string>
-    <string name="update_whole">Depois desta atualização, todo o jogo tem de ser preparado de novo. Pode demorar vários minutos.</string>
     <string name="update_maybe_whole">Depois desta atualização, o jogo pode ter de ser preparado de novo. Pode demorar vários minutos.</string>
     <string name="update_mobile">A transferência pode usar os teus dados móveis.</string>
     <string name="update_states">Os teus estados guardados podem deixar de funcionar depois desta atualização. A gravação do jogo mantém-se.</string>

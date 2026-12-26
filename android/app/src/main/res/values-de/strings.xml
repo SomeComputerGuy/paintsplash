@@ -738,7 +738,6 @@
     <string name="update_no_file">Paint Splash %1$s ist erschienen, aber der Download für dieses Gerät ist noch nicht bereit. Versuche es später noch einmal.</string>
     <string name="update_new_title">Paint Splash %1$s ist verfügbar</string>
     <string name="update_new_text">Du hast Version %1$s. Download: %2$d MB.</string>
-    <string name="update_whole">Nach diesem Update muss das ganze Spiel neu vorbereitet werden. Das kann einige Minuten dauern.</string>
     <string name="update_maybe_whole">Nach diesem Update muss das Spiel vielleicht neu vorbereitet werden. Das kann einige Minuten dauern.</string>
     <string name="update_mobile">Der Download kann deine mobilen Daten nutzen.</string>
     <string name="update_states">Deine Speicherstände funktionieren nach diesem Update vielleicht nicht mehr. Dein Spielstand bleibt.</string>

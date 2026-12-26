@@ -30,7 +30,7 @@ final class Updater {
     static final int ALLOW = 17, INSTALL = 18;
     static final String OWN = BuildConfig.VERSION_NAME;
     private static final String PAGE = "https://github.com/SomeComputerGuy/paintsplash/releases", STATUS = BuildConfig.APPLICATION_ID + ".UPDATE_STATUS";
-    private static final int NEWER = 1, NO_FILE = 2, WHOLE = 1, UNKNOWN = 2;
+    private static final int NEWER = 1, NO_FILE = 2;
     private static final int START_MS = 2000, QUIET_S = 30, ANSWERED_S = 10, STOP_S = 10;
     private static final long SPARE = 50L << 20;
 
@@ -38,7 +38,8 @@ final class Updater {
         final String[] all;
         final String version, url, sha256, notes;
         final long size;
-        final int state, prepares;
+        final int state;
+        final boolean prepares;
         boolean mobile;
 
         Release(String[] f) {
@@ -48,7 +49,7 @@ final class Updater {
             url = f.length > 6 ? f[2] : "";
             size = f.length > 6 ? Long.parseLong(f[3]) : 0;
             sha256 = f.length > 6 ? f[4] : "";
-            prepares = f.length > 6 ? Integer.parseInt(f[5]) : UNKNOWN;
+            prepares = f.length <= 6 || !f[5].equals("0");
             notes = f.length > 6 ? f[6] : "";
         }
 
@@ -218,13 +219,13 @@ final class Updater {
 
     private String about(Release r) {
         return a.getString(R.string.update_new_text, OWN, r.mb())
-                + (r.prepares == WHOLE ? "\n\n" + a.getString(R.string.update_whole) : r.prepares == UNKNOWN ? "\n\n" + a.getString(R.string.update_maybe_whole) : "")
-                + (r.mobile ? (r.prepares == 0 ? "\n\n" : "\n") + a.getString(R.string.update_mobile) : "") + "\n\n" + a.getString(R.string.update_states);
+                + (r.prepares ? "\n\n" + a.getString(R.string.update_maybe_whole) : "")
+                + (r.mobile ? (r.prepares ? "\n" : "\n\n") + a.getString(R.string.update_mobile) : "") + "\n\n" + a.getString(R.string.update_states);
     }
 
     private void found(Release r) {
         now = r;
-        if (r.prepares == 0 && !r.mobile) begin(r);
+        if (!r.prepares && !r.mobile) begin(r);
         else ask(a.getString(R.string.update_new_title, r.version), about(r), R.string.cs_offer_later, this::later, R.string.update_go, () -> begin(r), true);
     }
 

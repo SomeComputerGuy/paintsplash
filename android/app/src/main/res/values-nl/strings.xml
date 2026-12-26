@@ -729,7 +729,6 @@
     <string name="update_no_file">Paint Splash %1$s is uit, maar de download voor dit apparaat is nog niet klaar. Probeer het later opnieuw.</string>
     <string name="update_new_title">Paint Splash %1$s is beschikbaar</string>
     <string name="update_new_text">Je hebt versie %1$s. Download: %2$d MB.</string>
-    <string name="update_whole">Na deze update moet het hele spel opnieuw worden klaargemaakt. Dat kan enkele minuten duren.</string>
     <string name="update_maybe_whole">Na deze update moet het spel misschien opnieuw worden klaargemaakt. Dat kan enkele minuten duren.</string>
     <string name="update_mobile">De download kan je mobiele data gebruiken.</string>
     <string name="update_states">Je save states werken na deze update misschien niet meer. Je save in het spel blijft bewaard.</string>

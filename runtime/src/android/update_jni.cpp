@@ -43,7 +43,7 @@ JNI_FN(jbyteArray, updateFind)(JNIEnv* env, jclass, jbyteArray json, jstring own
     update::Release r;
     const update::Found found = update::find(in, text(env, own), {kName, ".apk", recomp::code_mark()}, pre, r);
     const std::string out = std::to_string((int)found) + "\n" + r.version + "\n" + r.url + "\n" + std::to_string(r.size) + "\n" + r.sha256 + "\n" +
-                            std::to_string((int)r.prepares) + "\n" + r.notes;
+                            std::to_string(r.prepares) + "\n" + r.notes;
     jbyteArray a = env->NewByteArray((jsize)out.size());
     env->SetByteArrayRegion(a, 0, (jsize)out.size(), (const jbyte*)out.data());
     return a;

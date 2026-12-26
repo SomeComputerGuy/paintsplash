@@ -725,7 +725,6 @@
     <string name="update_no_file">Вышла версия Paint Splash %1$s, но загрузка для этого устройства ещё не готова. Попробуйте позже.</string>
     <string name="update_new_title">Доступна версия Paint Splash %1$s</string>
     <string name="update_new_text">У вас версия %1$s. Загрузка: %2$d МБ.</string>
-    <string name="update_whole">После этого обновления всю игру нужно будет подготовить заново. Это может занять несколько минут.</string>
     <string name="update_maybe_whole">После этого обновления игру, возможно, придётся подготовить заново. Это может занять несколько минут.</string>
     <string name="update_mobile">Для загрузки может использоваться мобильный интернет.</string>
     <string name="update_states">Сохранения в слотах могут не работать после этого обновления. Сохранение самой игры останется.</string>
