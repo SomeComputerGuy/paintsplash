@@ -1819,7 +1819,7 @@ struct PassFormats {  // only uint32 members: hashed as raw bytes
 // clears instead of loading; render passes that differ only in that stay compatible)
 constexpr uint32_t kClearDepth = 1u << 8, kClearStencil = 1u << 9;
 constexpr uint32_t kUnstored = 1u << 10;
-constexpr uint32_t kDepthAsWas = 1u << 24, kDepthRead = 1u << 25;
+constexpr uint32_t kDepthAsWas = 1u << 24, kDepthRead = 1u << 25, kTwinAnew = 1u << 26;
 static VkRenderPass get_render_pass(const PassFormats& pf, uint32_t clears = 0) {
     static std::unordered_map<uint64_t, VkRenderPass> cache;
     uint64_t h = hash_bytes(&pf, sizeof pf, hash_bytes(&clears, sizeof clears));
@@ -1835,7 +1835,7 @@ static VkRenderPass get_render_pass(const PassFormats& pf, uint32_t clears = 0) 
         VkAttachmentDescription a{};
         a.format = (VkFormat)pf.color[i];
         a.samples = VK_SAMPLE_COUNT_1_BIT;
-        a.loadOp = clears & (1u << i) ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
+        a.loadOp = clears & (1u << i) ? VK_ATTACHMENT_LOAD_OP_CLEAR : clears & kTwinAnew && i ? VK_ATTACHMENT_LOAD_OP_DONT_CARE : VK_ATTACHMENT_LOAD_OP_LOAD;
         a.storeOp = clears & (kUnstored << i) ? VK_ATTACHMENT_STORE_OP_DONT_CARE : VK_ATTACHMENT_STORE_OP_STORE;
         a.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
         a.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
@@ -1942,6 +1942,7 @@ struct PipelineState {
 // Kept in intTargets' unused bits, so PipelineState (and the shader cache's pipeline recipes, which
 // hold it as it is) keeps its size: a larger one made every cached recipe unreadable.
 static uint32_t hud_cov_slot(const PipelineState& st) { return st.intTargets >> 28; }
+constexpr uint32_t kTwinSlot = 8;
 static void set_hud_cov_slot(PipelineState& st, uint32_t slot) { st.intTargets = (st.intTargets & 0x0FFFFFFFu) | (slot << 28); }
 
 struct Pipeline {
@@ -2108,7 +2109,7 @@ static Surface* g_cov_target = nullptr;
 static uint64_t g_cov_frame = ~0ull;
 static bool g_cov_valid = false;
 struct CovModule { VkShaderModule module; uint32_t location; };
-static std::unordered_map<Module*, CovModule> g_cov_modules;  // module VK_NULL_HANDLE: no variant
+static std::unordered_map<Module*, CovModule> g_cov_modules[2];  // module VK_NULL_HANDLE: no variant
 
 void hud_coverage_begin(Surface* tv) {
     g_cov_frame = ~0ull;
@@ -2151,15 +2152,27 @@ void hud_coverage_end(Surface* picture) {
 }
 Image* hud_coverage(uint64_t frame) { return g_cov_frame == frame && g_cov_valid && g_cov.img.image ? &g_cov.img : nullptr; }
 
-static CovModule coverage_module(Module* m) {
+static Surface* twin_target(const Surface* of) {
+    Surface& t = g_twin.target;
+    if (!interchangeable(t.img, of->img)) {
+        const Image& i = of->img;
+        if (t.img.image) retire_image(std::exchange(t.img, Image{}));
+        if (i.layers != 1 || i.mips != 1 || !create_image(t.img, i.type, i.viewType, i.format, i.width, i.height, 1, 1, 1, i.usage, false, false, false)) return nullptr;
+        t.fmt = of->fmt;
+        t.gpuWritten = true;
+    }
+    return &t;
+}
+
+static CovModule coverage_module(Module* m, bool twin = false) {
     if (!m || m->state.load(std::memory_order_acquire) != CS_READY || !m->hash) return {VK_NULL_HANDLE, 0};
-    auto it = g_cov_modules.find(m);
-    if (it != g_cov_modules.end()) return it->second;
+    auto it = g_cov_modules[twin].find(m);
+    if (it != g_cov_modules[twin].end()) return it->second;
     std::vector<uint32_t> spirv;
     if (!spirv_cache_read(m->hash, spirv)) spirv.clear();
     VkShaderModule vm = VK_NULL_HANDLE;
     uint32_t location = 0;
-    if (!spirv.empty() && hud_coverage::add_output(spirv, location)) {
+    if (!spirv.empty() && hud_coverage::add_output(spirv, location, twin)) {
         VkShaderModuleCreateInfo ci{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
         ci.codeSize = spirv.size() * 4;
         ci.pCode = spirv.data();
@@ -2173,7 +2186,7 @@ static CovModule coverage_module(Module* m) {
     }
     static int failures = 0;
     if (!vm && failures++ < 8) LOG("[framegen] HUD shader %016llx: no coverage variant", (unsigned long long)m->hash);
-    g_cov_modules[m] = {vm, location};
+    g_cov_modules[twin][m] = {vm, location};
     return {vm, location};
 }
 
@@ -2328,7 +2341,7 @@ static void add_vertex_input(PipelineDesc& d, const uint32_t* regs, const Shader
 }
 
 static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, LatteFetchShader* fs, uint64_t fsKey, const PipelineState& st) {
-    if (hud_cov_slot(st) && !coverage_module(ps->mod).module) return nullptr;  // (never a pipeline without its module)
+    if (hud_cov_slot(st) && !coverage_module(ps->mod, hud_cov_slot(st) & kTwinSlot).module) return nullptr;  // (never a pipeline without its module)
     // depth clamp emulated (depth_clamp_variant): the variant pair, once compiled; else as before
     Module* vm = vs->mod;
     Module* pm = ps->mod;
@@ -2383,7 +2396,7 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     auto d = std::make_shared<PipelineDesc>();
     d->stages[0] = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_VERTEX_BIT, early ? VK_NULL_HANDLE : vm->module, "main", nullptr};
     d->stages[1] = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_FRAGMENT_BIT,
-                    hud_cov_slot(st) ? coverage_module(pm).module : early ? VK_NULL_HANDLE : pm->module, "main", nullptr};
+                    hud_cov_slot(st) ? coverage_module(pm, hud_cov_slot(st) & kTwinSlot).module : early ? VK_NULL_HANDLE : pm->module, "main", nullptr};
     if (gsMod) d->stages[2] = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_GEOMETRY_BIT, gsMod, "main", nullptr};
     add_vertex_input(*d, regs, vs, fs);
     log_vertex_layout(*d, std::any_of(fs->bufferGroups.begin(), fs->bufferGroups.end(), [](auto& g) { return g.wide; }));
@@ -2459,7 +2472,7 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     // without independent blending every attachment must use the same state
     if (!R.features.independentBlend && firstUsed >= 0)
         for (uint32_t i = 0; i < colorCount; i++) d->blend[i] = d->blend[firstUsed];
-    if (hud_cov_slot(st) && hud_cov_slot(st) < 8) d->blend[hud_cov_slot(st)] = coverage_blend(d->blend[0]);
+    if (const uint32_t slot = hud_cov_slot(st)) d->blend[slot % kTwinSlot] = slot & kTwinSlot ? d->blend[0] : coverage_blend(d->blend[0]);
     {
         const uint32_t rop = (st.colorControl >> 16) & 0xFF;
         if (rop != 0xCC) {
@@ -3520,7 +3533,10 @@ static bool ensure_pass(Surface* const* colors, const uint32_t* colorSlices, Sur
         }
     }
     for (int i = 0; i < 8; i++)
-        if (colors[i]) prepare(colors[i]->img, Use::COLOR);
+        if (colors[i]) {
+            prepare(colors[i]->img, Use::COLOR);
+            if (colors[i] == &g_twin.target) clears |= kTwinAnew;
+        }
     if (depthRead) clears |= kDepthRead;
     if (depth) prepare(depth->img, depthRead ? Use::DEPTH_READ : Use::DEPTH);
     VkImageView views[9];
@@ -6446,6 +6462,16 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
                       replaced_targets(regs, false, vs, ps, fs, indexType, indexAddr, baseVertex, colors, targetMask, w, h, k, ky, false) == 0x101;
     if (everywhere && !cf && !cb && (prim == 0x13 ? count == 4 : prim == 0x11 && (count == 3 || count == 4)))
         replaced = replaced_targets(regs, prim == 0x11, vs, ps, fs, indexType, indexAddr, baseVertex, colors, targetMask, w, h, k, ky);
+    uint32_t twinSlot = 0;
+    if ((replaced & 1) && mask == 1 && ps->effect == game_effects::EDGE_SMOOTHING && g_twin.asked == &colors[0]->img && !scene_unseen() && ps->mod &&
+        colors[0]->fmt.kind == FormatInfo::FLOAT && std::none_of(colors + 1, colors + 8, [](const Surface* c) { return c != nullptr; }))
+        if (const CovModule m = coverage_module(ps->mod, true); m.module)
+            if (Surface* const t = twin_target(colors[0])) {
+                twinSlot = m.location;
+                colors[twinSlot] = t;
+                colorSlices[twinSlot] = 0;
+                replaced |= 0x100u << twinSlot;
+            }
     if (replaced == 0x101 && mask == 1 && !g_tv_page.redrawing && tv_page_unseen(colors[0])) {
         hold(g_tv_page, regs, prim, count, indexType, indexAddr, baseVertex, instances);
         g_tv_page_target = colors[0];
@@ -6495,9 +6521,16 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     uint32_t clipRaw = regs[REGADDR::PA_CL_CLIP_CNTL];
     memcpy(&clipCntl, &clipRaw, 4);
     st.depthClamp = clipCntl.get_ZCLIP_FAR_DISABLE() ? 1 : 0;
-    set_hud_cov_slot(st, hudCov ? covSlot : 0);
+    set_hud_cov_slot(st, twinSlot ? twinSlot | kTwinSlot : hudCov ? covSlot : 0);
 
     Pipeline* pipe = get_pipeline(regs, vs, ps, fs, fsKey, st);
+    if (!pipe && twinSlot) {
+        colors[twinSlot] = nullptr;
+        replaced &= ~(0x100u << twinSlot);
+        set_hud_cov_slot(st, 0);
+        st.pass.color[std::exchange(twinSlot, 0)] = 0;
+        pipe = get_pipeline(regs, vs, ps, fs, fsKey, st);
+    }
     if (!pipe && hudCov) {  // its coverage variant is still compiling: drawn as usual, the frame generated the old way
         hudCov = false;
         g_cov_valid = false;
@@ -6554,6 +6587,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         if (c.unread.commands == R.cmdSerial) rec::drop_copy(c.unread.at);
     g_copy_swaps.clear();
     if (depth && (st.depthControl & 5)) depth->img.contents = 0;
+    if (twinSlot) g_twin.of = &colors[0]->img, g_twin.asked = nullptr;
     P.fs = fs;
     P.vs = vs;
     P.ps = ps;

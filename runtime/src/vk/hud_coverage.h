@@ -14,7 +14,7 @@ namespace hud_coverage {
 
 // false (words untouched) when the shader isn't one with a float vec4 output 0 and a free output;
 // `location`: where the coverage goes
-inline bool add_output(std::vector<uint32_t>& words, uint32_t& location) {
+inline bool add_output(std::vector<uint32_t>& words, uint32_t& location, bool twin = false) {
     enum : uint32_t {
         OpEntryPoint = 15, OpDecorate = 71, OpTypeFloat = 22, OpTypeVector = 23, OpTypePointer = 32, OpConstant = 43,
         OpVariable = 59, OpFunction = 54, OpFunctionEnd = 56, OpReturn = 253, OpLoad = 61, OpStore = 62,
@@ -92,9 +92,11 @@ inline bool add_output(std::vector<uint32_t>& words, uint32_t& location) {
         if (inMain && i.op == OpReturn) {
             const uint32_t l = bound++, a = bound++, c = bound++;
             out.insert(out.end(), {(4u << 16) | OpLoad, vec4T, l, out0});
-            out.insert(out.end(), {(5u << 16) | OpCompositeExtract, floatT, a, l, 3u});
-            out.insert(out.end(), {(7u << 16) | OpCompositeConstruct, vec4T, c, one, one, one, a});
-            out.insert(out.end(), {(3u << 16) | OpStore, cov, c});
+            if (!twin) {
+                out.insert(out.end(), {(5u << 16) | OpCompositeExtract, floatT, a, l, 3u});
+                out.insert(out.end(), {(7u << 16) | OpCompositeConstruct, vec4T, c, one, one, one, a});
+            }
+            out.insert(out.end(), {(3u << 16) | OpStore, cov, twin ? l : c});
         }
         out.insert(out.end(), words.begin() + i.at, words.begin() + i.at + i.n);
         if (&i == dec0) out.insert(out.end(), {(4u << 16) | OpDecorate, cov, DecLocation, location});

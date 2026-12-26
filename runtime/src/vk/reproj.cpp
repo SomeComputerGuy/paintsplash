@@ -1517,6 +1517,8 @@ void destroy() {
     for (Target* t : {&S.hudMask, &S.nearer, &S.tiles, &S.tilesAround, &S.ids, &S.free, &S.again, &S.then}) release_target(*t);
     for (Pair* p : {&S.maps, &S.lit, &S.deep}) release_pair(*p);
     for (KeptImage* kept : {&S.scene, &S.depth, &S.light, &S.normals, &S.bare}) forget(*kept);
+    g_twin.of = g_twin.asked = nullptr;
+    if (g_twin.target.img.image) retire_image(std::exchange(g_twin.target.img, Image{}));
     between::drop();
 }
 

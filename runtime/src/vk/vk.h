@@ -243,6 +243,11 @@ struct DepthCopy {
     bool waits = false, usedOtherwise = false, made = false;
 };
 extern DepthCopy g_depth_copy;
+struct PictureTwin {
+    Surface target;
+    const Image *of = nullptr, *asked = nullptr;
+};
+extern PictureTwin g_twin;
 bool leave_depth_copy(Surface* from, Surface* to);
 void make_depth_copy();
 void forget_depth_copy();

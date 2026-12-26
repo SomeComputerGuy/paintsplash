@@ -749,7 +749,10 @@ void forget_image(const Image& old) {
         if (k->at && (!k->at->image || k->at->image == old.image)) k->at = nullptr;
 }
 
+PictureTwin g_twin;
+
 void swap_images(Image& a, Image& b) {
+    if (g_twin.of == &a || g_twin.of == &b) g_twin.of = nullptr;
     std::swap(a, b);
     for (KeptImage* k : g_kept) k->at = k->at == &a ? &b : k->at == &b ? &a : k->at;
 }
@@ -765,6 +768,8 @@ static Image* same_elsewhere(const Image& img) {
 
 void before_write(Image& img, bool replaced) {
     if (replaced && g_depth_copy.waits && &img == &g_depth_copy.from->img) make_depth_copy();
+    Image* const twin = g_twin.of == &img ? &g_twin.target.img : nullptr;
+    if (twin) g_twin.of = nullptr;
     std::vector<KeptImage*> waiting;
     for (KeptImage* k : g_kept) {
         if (k->at != &img) continue;
@@ -777,15 +782,24 @@ void before_write(Image& img, bool replaced) {
         for (KeptImage* k : waiting) k->at = same;
         return;
     }
+    if (!replaced && img.aspect == VK_IMAGE_ASPECT_COLOR_BIT && std::any_of(waiting.begin(), waiting.end(), [](const KeptImage* k) { return k->areas.empty(); })) g_twin.asked = &img;
+    if (twin) {
+        for (KeptImage* k : waiting) {
+            if (k->own.image) retire_image(std::exchange(k->own, Image{}));
+            k->at = twin;
+        }
+        return;
+    }
     end_pass();
     std::stable_partition(waiting.begin(), waiting.end(), [](const KeptImage* k) { return k->areas.empty(); });
     KeptImage* whole = nullptr;
     for (KeptImage* k : waiting) {
         if (whole) {
-            k->at = &whole->own;
+            k->at = whole->at;
             continue;
         }
-        if (!interchangeable(k->own, img)) {
+        Image& own = k->areas.empty() && !k->own.image && !g_twin.of && &img != &g_twin.target.img && interchangeable(g_twin.target.img, img) ? g_twin.target.img : k->own;
+        if (!interchangeable(own, img)) {
             if (k->own.image) retire_image(std::exchange(k->own, Image{}));
             if (!create_image(k->own, img.type, img.viewType, img.format, img.width, img.height, img.depth, img.layers, img.mips, img.usage, img.cube, img.aspect != VK_IMAGE_ASPECT_COLOR_BIT, (img.aspect & VK_IMAGE_ASPECT_STENCIL_BIT) != 0)) {
                 k->own = Image{};
@@ -793,19 +807,19 @@ void before_write(Image& img, bool replaced) {
                 continue;
             }
         }
-        before_write(k->own, true);
-        if (replaced && interchangeable(k->own, img)) {
-            std::swap(k->own, img);
-            k->own.lastPass = img.lastPass = {};
+        before_write(own, true);
+        if (replaced && interchangeable(own, img)) {
+            std::swap(own, img);
+            own.lastPass = img.lastPass = {};
             img.unreadCopy = {};
-            k->at = &k->own;
+            k->at = &own;
             whole = k;
             continue;
         }
         if (k->areas.empty()) whole = k;
         const ProfName name(k->name);
         prepare(img, Use::COPY_SRC);
-        prepare(k->own, Use::COPY_DST);
+        prepare(own, Use::COPY_DST);
         std::vector<VkImageCopy> parts;
         for (const VkRect2D& a : whole ? std::vector<VkRect2D>{{{0, 0}, {img.width, img.height}}} : k->areas) {
             VkImageCopy& c = parts.emplace_back();
@@ -813,8 +827,8 @@ void before_write(Image& img, bool replaced) {
             c.srcOffset = c.dstOffset = {a.offset.x, a.offset.y, 0};
             c.extent = {a.extent.width, a.extent.height, 1};
         }
-        vkCmdCopyImage(command_buffer(), img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, k->own.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, (uint32_t)parts.size(), parts.data());
-        k->at = &k->own;
+        vkCmdCopyImage(command_buffer(), img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, own.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, (uint32_t)parts.size(), parts.data());
+        k->at = &own;
     }
 }
 
