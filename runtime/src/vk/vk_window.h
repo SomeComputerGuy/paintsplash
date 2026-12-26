@@ -49,6 +49,7 @@ void set_resolution_scale(float scale);
 void set_drc_resolution_scale(float scale);
 void set_tv_physical(uint32_t w, uint32_t h);
 void set_drc_physical(uint32_t w, uint32_t h);
+void tv_physical(uint32_t& w, uint32_t& h);
 uint32_t drc_physical();
 // dynamic resolution's lowest scale, 0 = off (vk_dynres.cpp)
 void set_dynamic_resolution_min(float min);
@@ -66,10 +67,11 @@ void request_frame_generation(bool on, const char* dll, bool quality, float flow
 void request_builtin_frame_generation(int multiplier);
 bool builtin_frame_generation();
 
-// how the TV picture fills its area: 0 original aspect ratio (bars), 1 stretched, 2 filled (cut)
+// how the TV picture fills its area: 0 original aspect ratio (bars), 1 stretched, 2 filled (cut), 3 more of the scene above and below, up to 16:10
 void set_tv_aspect(int mode);
 int tv_aspect();
 int picture_shape();  // the same for the one picture of a single screen, 0 while there are two
+float tv_taller();  // height of the picture to draw over that of 16:9
 void set_drc_shape(int shape);
 void set_drc_spread(float aspect, bool whole);
 void set_cut(uint32_t parts, float missingLeft, float missingRight, float white);

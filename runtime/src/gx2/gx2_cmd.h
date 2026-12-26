@@ -78,6 +78,7 @@ void come_back();
 void drain_render();
 void sync_render();
 void title_picture(uint32_t colorBuffer, uint32_t kind, const float view[3]);
+void set_viewport(float x, float y, float w, float h, float n, float f);
 
 // the live register file used for execution
 uint32_t* regs();

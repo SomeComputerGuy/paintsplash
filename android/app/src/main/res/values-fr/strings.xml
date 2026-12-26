@@ -44,8 +44,8 @@
     <string name="opt_aspect">Format d\'image</string>
     <string name="opt_aspect_top">Format de l\'écran du haut</string>
     <string name="opt_aspect_tv">Format de l\'image du téléviseur</string>
-    <string name="opt_aspect_hint">16:9 garde la forme avec des bandes. Étirer remplit l\'écran. Remplir coupe les bords.</string>
-    <string name="opt_aspect_hint_tv">16:9 garde la forme avec des bandes. Étirer remplit le téléviseur. Remplir coupe les bords.</string>
+    <string name="opt_aspect_hint">16:9 garde la forme avec des bandes. 16:10 montre plus de la scène en haut et en bas sur les écrans plus hauts que le 16:9. Étirer remplit l\'écran. Remplir coupe les bords.</string>
+    <string name="opt_aspect_hint_tv">16:9 garde la forme avec des bandes. 16:10 montre plus de la scène en haut et en bas sur les écrans plus hauts que le 16:9. Étirer remplit le téléviseur. Remplir coupe les bords.</string>
     <string name="opt_auto_slot">Sauvegarde auto %1$d</string>
     <string name="opt_auto_state">État de sauvegarde automatique</string>
     <string name="opt_auto_state_hint">Crée un état de sauvegarde à intervalles pendant que vous jouez. Les deux emplacements auto servent à tour de rôle.</string>
@@ -324,6 +324,7 @@
     <string name="state_not_loaded">%1$s : chargement impossible</string>
     <string-array name="aspect_modes">
         <item>16:9</item>
+        <item>16:10</item>
         <item>Étirer</item>
         <item>Remplir</item>
     </string-array>

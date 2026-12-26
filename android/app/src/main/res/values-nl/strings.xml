@@ -41,8 +41,8 @@
     <string name="opt_aspect">Beeldverhouding</string>
     <string name="opt_aspect_top">Beeldverhouding van het bovenste scherm</string>
     <string name="opt_aspect_tv">Beeldverhouding van het tv-beeld</string>
-    <string name="opt_aspect_hint">16:9 houdt de vorm, met balken. Uitrekken vult het scherm. Vullen snijdt de randen af.</string>
-    <string name="opt_aspect_hint_tv">16:9 houdt de vorm, met balken. Uitrekken vult de tv. Vullen snijdt de randen af.</string>
+    <string name="opt_aspect_hint">16:9 houdt de vorm, met balken. 16:10 toont op schermen die hoger zijn dan 16:9 boven en onder meer van de scène. Uitrekken vult het scherm. Vullen snijdt de randen af.</string>
+    <string name="opt_aspect_hint_tv">16:9 houdt de vorm, met balken. 16:10 toont op schermen die hoger zijn dan 16:9 boven en onder meer van de scène. Uitrekken vult de tv. Vullen snijdt de randen af.</string>
     <string name="opt_auto_slot">Automatisch opslaan %1$d</string>
     <string name="opt_auto_state">Automatische save state</string>
     <string name="opt_auto_state_hint">Maakt tijdens het spelen met tussenpozen een save state. De twee automatische slots wisselen elkaar af.</string>
@@ -320,6 +320,7 @@
     <string name="state_not_loaded">%1$s: kon niet worden geladen</string>
     <string-array name="aspect_modes">
         <item>16:9</item>
+        <item>16:10</item>
         <item>Uitrekken</item>
         <item>Vullen</item>
     </string-array>

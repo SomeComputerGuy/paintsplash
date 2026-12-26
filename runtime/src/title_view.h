@@ -36,6 +36,7 @@ inline View whole_rows(const View& v) {
 }
 
 void put_back(Cpu* c);
+void before_save();
 void on_swap();
 bool blank(char scene);
 bool drawn(char scene);
@@ -45,4 +46,6 @@ float lift();
 float icon_up();
 int state();
 bool unseen();
+float taller();
+bool cut_in_picture(uint32_t camera);  // Off-TV Play: the camera draws into a taller TV picture
 }

@@ -41,8 +41,8 @@
     <string name="opt_aspect">Proporção</string>
     <string name="opt_aspect_top">Proporção do ecrã superior</string>
     <string name="opt_aspect_tv">Proporção da imagem da TV</string>
-    <string name="opt_aspect_hint">16:9 mantém a forma com barras. Esticar preenche o ecrã. Encher corta as bordas.</string>
-    <string name="opt_aspect_hint_tv">16:9 mantém a forma com barras. Esticar preenche a TV. Encher corta as bordas.</string>
+    <string name="opt_aspect_hint">16:9 mantém a forma com barras. 16:10 mostra mais da cena em cima e em baixo em ecrãs mais altos do que 16:9. Esticar preenche o ecrã. Encher corta as bordas.</string>
+    <string name="opt_aspect_hint_tv">16:9 mantém a forma com barras. 16:10 mostra mais da cena em cima e em baixo em ecrãs mais altos do que 16:9. Esticar preenche a TV. Encher corta as bordas.</string>
     <string name="opt_auto_slot">Guardar automaticamente %1$d</string>
     <string name="opt_auto_state">Estado guardado automaticamente</string>
     <string name="opt_auto_state_hint">Cria um estado guardado de tempos a tempos enquanto jogas. As duas ranhuras automáticas alternam-se.</string>
@@ -320,6 +320,7 @@
     <string name="state_not_loaded">%1$s: não foi possível carregar</string>
     <string-array name="aspect_modes">
         <item>16:9</item>
+        <item>16:10</item>
         <item>Esticar</item>
         <item>Encher</item>
     </string-array>

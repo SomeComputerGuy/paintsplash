@@ -95,6 +95,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private final android.os.Handler frontHandler = new android.os.Handler(android.os.Looper.getMainLooper());
 
     private static final float TV_ASPECT = 16f / 9f, DRC_ASPECT = 854f / 480f;
+    static final int TV_TALLER = 3;
+    static final int[] TV_ASPECTS = {0, TV_TALLER, 1, 2};
 
     SharedPreferences prefs;
     // held here: SharedPreferences keeps its listeners only weakly
@@ -2877,7 +2879,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     void setTvAspect(int i) {
-        i = MenuRules.pick(i, 3, 0);
+        i = MenuRules.pick(i, 4, 0);
         prefs.edit().putInt("tv_aspect", i).apply();
         updateLayout();
     }
@@ -3019,7 +3021,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         android.view.Display.Mode m = (there ? second : !gamePad && gameOnTv() ? tvOutput.display() : getWindowManager().getDefaultDisplay()).getMode();
         int w = Math.max(m.getPhysicalWidth(), m.getPhysicalHeight()), h = Math.min(m.getPhysicalWidth(), m.getPhysicalHeight());
         if (gamePad && pictures != null && pictures.padOn == Pictures.BELOW) return h - Pictures.gameLines(w, h);
-        boolean whole = gamePad ? there && drcShape() == DrcShape.STRETCH : prefs.getInt("tv_aspect", 0) != 0;
+        int aspect = gamePad ? 0 : prefs.getInt("tv_aspect", 0);
+        if (aspect == TV_TALLER) return Math.min(h, w * 10 / 16);
+        boolean whole = gamePad ? there && drcShape() == DrcShape.STRETCH : aspect != 0;
         return whole ? h : Math.min(h, w * 9 / 16);
     }
 

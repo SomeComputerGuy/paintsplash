@@ -138,14 +138,14 @@ static void set_rasterizer_clip(bool raster, bool zclip) {
 
 HLE(gx2, GX2SetRasterizerClipControl) { set_rasterizer_clip(arg(c, 0) & 1, arg(c, 1) & 1); }
 
-HLE(gx2, GX2SetViewport) {
-    float x = fa(c, 0), y = fa(c, 1), w = fa(c, 2), h = fa(c, 3), n = fa(c, 4), f = fa(c, 5);
+void gx2::set_viewport(float x, float y, float w, float h, float n, float f) {
     // XSCALE, XOFFSET, YSCALE, YOFFSET, ZSCALE, ZOFFSET: one command
-    uint32 v[6] = {gx2::fbits(w * 0.5f), gx2::fbits(x + w * 0.5f), gx2::fbits(h * -0.5f),
-                   gx2::fbits(y + h * 0.5f), gx2::fbits((f - n) * 0.5f), gx2::fbits((n + f) * 0.5f)};
+    uint32 v[6] = {fbits(w * 0.5f), fbits(x + w * 0.5f), fbits(h * -0.5f), fbits(y + h * 0.5f), fbits((f - n) * 0.5f), fbits((n + f) * 0.5f)};
     static_assert(REGADDR::PA_CL_VPORT_ZOFFSET == REGADDR::PA_CL_VPORT_XSCALE + 5);
-    gx2::set_regs(REGADDR::PA_CL_VPORT_XSCALE, v, 6);
+    set_regs(REGADDR::PA_CL_VPORT_XSCALE, v, 6);
 }
+
+HLE(gx2, GX2SetViewport) { gx2::set_viewport(fa(c, 0), fa(c, 1), fa(c, 2), fa(c, 3), fa(c, 4), fa(c, 5)); }
 
 HLE(gx2, GX2SetScissor) {
     uint32 x = arg(c, 0), y = arg(c, 1), w = arg(c, 2), h = arg(c, 3);

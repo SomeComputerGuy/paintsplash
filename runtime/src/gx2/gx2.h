@@ -40,7 +40,8 @@ void title_picture_load();
 void title_picture(uint32_t colorBuffer, uint32_t kind, const float shape[3]);
 void title_show();
 void draw_corners();
-void set_tv_shape(float wide, float up, float down);
+void set_tv_shape(float wide, float up, float down, bool lasting);
+bool tv_shape_lasts();
 void tv_shape(float& wide, float& up, float& down);
 void swap();                     // present the TV scan buffer
 void show_again();

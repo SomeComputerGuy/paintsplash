@@ -45,8 +45,8 @@
     <string name="opt_aspect">Aspect ratio</string>
     <string name="opt_aspect_top">Top screen aspect ratio</string>
     <string name="opt_aspect_tv">TV picture aspect ratio</string>
-    <string name="opt_aspect_hint">16:9 keeps the shape with bars. Stretch fills the screen. Fill cuts off the edges.</string>
-    <string name="opt_aspect_hint_tv">16:9 keeps the shape with bars. Stretch fills the TV. Fill cuts off the edges.</string>
+    <string name="opt_aspect_hint">16:9 keeps the shape with bars. 16:10 shows more of the scene above and below on screens taller than 16:9. Stretch fills the screen. Fill cuts off the edges.</string>
+    <string name="opt_aspect_hint_tv">16:9 keeps the shape with bars. 16:10 shows more of the scene above and below on screens taller than 16:9. Stretch fills the TV. Fill cuts off the edges.</string>
     <string name="opt_auto_slot">Auto save %1$d</string>
     <string name="opt_auto_state">Auto save state</string>
     <string name="opt_auto_state_hint">Makes a save state at intervals while you play. The two auto save slots take turns.</string>
@@ -314,6 +314,7 @@
     <string name="state_not_loaded">%1$s: couldn\'t be loaded</string>
     <string-array name="aspect_modes">
         <item>16:9</item>
+        <item>16:10</item>
         <item>Stretch</item>
         <item>Fill</item>
     </string-array>

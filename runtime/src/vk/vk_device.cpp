@@ -2018,8 +2018,14 @@ uint64_t show_drawn(Swapchain& sc, uint32_t image, uint64_t submission, std::ato
 
 // letterboxed rect for an image of aspect `a` in the given pixel rect, in 0..1 units of a window of `ext`
 // how the TV picture fills its rect (the app's setting): 0 keeps its aspect ratio with bars,
-// 1 stretches it over the rect, 2 fills the rect keeping the aspect ratio (the overflow is cut)
+// 1 stretches it over the rect, 2 fills the rect keeping the aspect ratio (the overflow is cut), 3 is a taller picture (tv_taller)
+constexpr int kTaller = 3;
 std::atomic<int> g_tv_aspect{0};
+std::atomic<float> g_tv_shown_tall{0};
+int tv_fit_mode() {
+    const int mode = g_tv_aspect.load(std::memory_order_relaxed);
+    return mode == kTaller ? 0 : mode;
+}
 std::atomic<int> g_drc_shape{0};
 std::atomic<float> g_drc_spread_aspect{0};
 std::atomic<bool> g_drc_spread_whole{false};
@@ -2183,7 +2189,7 @@ bool keep_last_picture() {
 std::atomic<bool> g_only_picture{false};  // set with the layout, read by the render thread and the app without the window lock
 int only_picture_mode() {
     if (!g_only_picture.load(std::memory_order_relaxed) || g_backdrop_tv.load(std::memory_order_relaxed)) return 0;
-    const int mode = g_tv_aspect.load(std::memory_order_relaxed);
+    const int mode = tv_fit_mode();
     using namespace game_state;
     return mode == 2 && (now() & (kMenu | kChoosing | kLooking | kCardsLeaving | kCutout)) ? 0 : mode;
 }
@@ -2254,7 +2260,7 @@ bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* 
     VkCommandBuffer cmd = command_buffer();
     VkClearValue clear{};
     clear.color = {{0, 0, 0, 1}};
-    const int tvMode = g_tv_aspect.load(std::memory_order_relaxed);
+    const int tvMode = tv_fit_mode();
     const bool backdrop = backdrop_tv(g_tv_rect, g_drc_visible);
     const bool cut = cut_on_top(g_tv_rect, g_drc_visible), drcVisible = g_drc_visible || cut;
     const ScreenRect drcRect = cut ? g_tv_rect : g_drc_rect;
@@ -3364,7 +3370,7 @@ bool present_frame_fg() {
     }
     const bool backdrop = backdrop_tv(tvRect, drcVisible);
     const bool secondDrawn = backdrop ? (bool)R.tv.img.image : (drcVisible && (bool)R.drc.img.image);
-    const int tvMode = g_tv_aspect.load(std::memory_order_relaxed);
+    const int tvMode = tv_fit_mode();
     const bool hideTv = tvRect.w >= 0 && R.tv.img.image && secondDrawn && !(cut && cut_slides()) &&
         trim_covers({quad_pixels(R.drc, drcRect, {w, h}, 0, false)},
                     quad_pixels(R.tv, tvRect, {w, h}, tvMode, true));
@@ -3549,9 +3555,16 @@ void request_builtin_frame_generation(int multiplier) {
 }
 bool builtin_frame_generation() { return rp::enabled(); }
 
-void set_tv_aspect(int mode) { g_tv_aspect = std::clamp(mode, 0, 2); }
+void set_tv_aspect(int mode) { g_tv_aspect = std::clamp(mode, 0, kTaller); }
 int tv_aspect() { return g_tv_aspect.load(); }
 int picture_shape() { return only_picture_mode(); }
+float tv_taller() {
+    if (g_tv_aspect.load(std::memory_order_relaxed) != kTaller) return 1;
+    uint32_t w, h;
+    tv_physical(w, h);
+    const float shown = g_tv_shown_tall.load(std::memory_order_relaxed), tall = shown > 0 ? shown : w ? (float)h / (float)w : 0;
+    return std::clamp(tall * 16 / 9, 1.0f, 10.0f / 9);
+}
 void set_drc_shape(int shape) { g_drc_shape = std::clamp(shape, 0, 2); }
 int drc_shape() { return g_drc_shape.load(); }
 
@@ -3568,6 +3581,7 @@ void set_layout(ScreenRect tv, ScreenRect drc, bool drcVisible, bool offTv) {
         auto same = [](const ScreenRect& a, const ScreenRect& b) { return a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h; };
         if (same(tv, g_tv_rect) && same(drc, g_drc_rect) && drcVisible == g_drc_visible && offTv == g_off_tv_layout) return;
         g_tv_rect = tv;
+        if (const ScreenRect& shown = offTv && drcVisible ? drc : tv; shown.w >= 0) g_tv_shown_tall = shown.w > 0 ? shown.h / shown.w : 0;
         g_drc_rect = drc;
         g_drc_visible = drcVisible;
         g_off_tv_layout = offTv;
@@ -3813,20 +3827,23 @@ static void record_scan_copy(Surface* s, uint32_t target) {
     DrcMarks* const marks = target & 1 ? nullptr : g_drc_marks.load(std::memory_order_acquire);
     scr.fill = std::exchange(scr.fillNext, false);
     scr.dark = std::exchange(scr.darkNext, 0.0f);
+    // the GamePad keeps 16:9: of a taller TV picture it gets the middle, except in Off-TV Play
+    const uint32_t middle = !(target & 1) && tv_shape_lasts() ? (uint32_t)std::lround((float)s->img.height / s->ay) : s->img.height;
+    const uint32_t rows = g_off_tv_drawn ? s->img.height : middle;
     if (!(target & 1)) {
-        g_drc_picture_aspect.store((float)s->img.width / (float)s->img.height, std::memory_order_relaxed);
+        g_drc_picture_aspect.store((float)s->img.width / (float)middle, std::memory_order_relaxed);
         g_pad_old = pad_left_out(s);
         if (g_pad_old) return;
     }
     const ProfName name(target & 1 ? "TV" : "GamePad");
     const VkImageUsageFlags usage = s->img.usage | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-    if (!scr.img.image || scr.img.width != s->img.width || scr.img.height != s->img.height || scr.img.format != s->img.format || scr.img.usage != usage) {
+    if (!scr.img.image || scr.img.width != s->img.width || scr.img.height != rows || scr.img.format != s->img.format || scr.img.usage != usage) {
         if (scr.img.image) retire_image(scr.img);
         scr.img = Image{};
         scr.viewed = VK_NULL_HANDLE;
-        if (!create_image(scr.img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, s->img.format, s->img.width, s->img.height, 1, 1, 1, usage, false, false, false)) return;
+        if (!create_image(scr.img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, s->img.format, s->img.width, rows, 1, 1, 1, usage, false, false, false)) return;
     }
-    if (!marks && copy_whole(s->img, scr.img)) {
+    if (!marks && rows == s->img.height && copy_whole(s->img, scr.img)) {
         if (!(target & 1)) g_shown_copy = {s, R.frame};
         return;
     }
@@ -3835,10 +3852,11 @@ static void record_scan_copy(Surface* s, uint32_t target) {
     VkImageCopy c{};
     c.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
     c.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-    c.extent = {s->img.width, s->img.height, 1};
+    c.srcOffset.y = (int32_t)(s->img.height - rows) / 2;
+    c.extent = {s->img.width, rows, 1};
     vkCmdCopyImage(command_buffer(), s->img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, scr.img.image,
                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &c);
-    if (marks) marks->draw(scr.img, scr.srgb);
+    if (marks) marks->draw(scr.img, scr.srgb, (float)middle / (float)rows);
 }
 
 void copy_to_scan(uint32_t cb, uint32_t target) {

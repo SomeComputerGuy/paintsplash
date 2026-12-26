@@ -512,7 +512,7 @@ static void execute_one(Op op, const uint32* p, uint32 n) {
     case OP_EXPAND_COLOR: case OP_EXPAND_DEPTH: break;  // MSAA/HiZ decompression: nothing to do on the host
     case OP_DRC_BLACK: gfx::drc_fill_next(0); break;
     case OP_TITLE_SHOW: gfx::title_show(); break;
-    case OP_TITLE_SHAPE: gfx::set_tv_shape(bitsf(p[0]), bitsf(p[1]), bitsf(p[2])); gfx::draw_corners(); break;
+    case OP_TITLE_SHAPE: gfx::set_tv_shape(bitsf(p[0]), bitsf(p[1]), bitsf(p[2]), p[3]); gfx::draw_corners(); break;
     case OP_TITLE_PICTURE: {
         const uint32* q = p + kColorBufferWords;
         const float shape[3] = {bitsf(q[1]), bitsf(q[2]), bitsf(q[3])};
@@ -1006,6 +1006,7 @@ HLE(gx2, GX2SwapScanBuffers) {
     mem_on_swap();
     drc_screen::on_swap();
     level::on_swap();
+    const float taller = title_view::taller();  // of the picture just drawn
     title_view::on_swap();
     drc_fade::on_swap(settings_button::scene());
     level_entry::on_swap(c);
@@ -1015,7 +1016,7 @@ HLE(gx2, GX2SwapScanBuffers) {
     cheats::on_swap();
     one_picture::on_swap();
 #ifdef ENABLE_VULKAN
-    if (scene_camera::View v; gfx::rp::enabled() && scene_camera::read(v)) emit_host(OP_FRAMEGEN_CAMERA, &v, sizeof v / 4);
+    if (scene_camera::View v; gfx::rp::enabled() && scene_camera::read(v)) v.tanY *= taller, emit_host(OP_FRAMEGEN_CAMERA, &v, sizeof v / 4);
     const uint32_t size = gfx::drc_physical();
     const level_entry::State& entry = level_entry::next();
     const bool shown = entry.level && gfx::drc_shape() == 2 && drc_turn::cover() == drc_turn::kWhole && level_entry::fits((float)(size >> 16), (float)(size & 0xFFFF));

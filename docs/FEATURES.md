@@ -30,6 +30,7 @@
 
 - Resolution from 0.5x to 4x, separate for each screen
 - Dynamic resolution
+- 16:10: fills 16:10 displays such as the Steam Deck and many tablets, with more of the scene above and below
 - Edge smoothing
 - Shadows: All, Near only or Off
 - Depth of field on or off

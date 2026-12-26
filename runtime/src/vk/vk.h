@@ -154,7 +154,7 @@ void set_page(DrcPage* page);
 
 struct DrcMarks {
     virtual ~DrcMarks() = default;
-    virtual void draw(Image& picture, bool linear) = 0;
+    virtual void draw(Image& picture, bool linear, float page) = 0;  // page: share of the height the GamePad page has in it
 };
 void set_drc_marks(DrcMarks* marks);
 

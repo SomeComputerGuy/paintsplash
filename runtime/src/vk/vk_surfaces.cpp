@@ -132,6 +132,11 @@ static uint32_t pack_phys(uint32_t w, uint32_t h) { return (w && w < 65536 && h 
 void set_tv_physical(uint32_t w, uint32_t h) { g_tv_phys = pack_phys(w, h); }
 
 void set_drc_physical(uint32_t w, uint32_t h) { g_drc_phys = pack_phys(w, h); }
+void tv_physical(uint32_t& w, uint32_t& h) {
+    const uint32_t v = g_tv_phys;
+    w = v >> 16;
+    h = v & 0xFFFF;
+}
 uint32_t drc_physical() { return g_drc_phys.load(std::memory_order_relaxed); }
 
 void drc_physical(uint32_t& w, uint32_t& h) {
@@ -188,7 +193,7 @@ static bool screen_shaped(const Surface* s) {
 
 static float tv_base_scale() {
     return resscale::effective(g_tv_mode.load(std::memory_order_relaxed), 1280, 720,
-                                 g_tv_phys_snap >> 16, g_tv_phys_snap & 0xFFFF, tv_aspect() == 0);
+                                 g_tv_phys_snap >> 16, g_tv_phys_snap & 0xFFFF, tv_aspect() == 0 || tv_aspect() == 3);
 }
 static bool drc_shaped(uint32_t width, uint32_t height) {
     for (uint32_t w = 854, h = 480; w >= 32; w >>= 1, h >>= 1)
@@ -206,8 +211,12 @@ bool target_is_tv(uint32_t w, uint32_t h) { return tv_shaped(w, h) && !is_drc_86
 static float g_shape_up_last = 1.0f;
 static float g_shape_wide = 1.0f, g_shape_up = 1.0f, g_shape_down = 1.0f;
 static uint64_t g_shape_frame = 0;
-static bool g_shape_spares = false;
-void set_tv_shape(float wide, float up, float down) {
+static bool g_preComplete = false;
+static bool g_shape_spares = false, g_shape_lasts = false, g_shape_lasted = false;
+bool tv_shape_lasts() { return g_shape_lasts; }
+void set_tv_shape(float wide, float up, float down, bool lasting) {
+    g_shape_lasts = lasting;
+    g_shape_lasted |= lasting;
     if (wide != 1.0f || up + down != 2.0f) g_shape_frame = R.frame, g_shape_up_last = up;
     g_shape_wide = wide;
     g_shape_up = up;
@@ -238,7 +247,6 @@ static size_t g_preDoneSurfaces = 0;
 static int g_preDoneLevel = -1, g_preDoneLowest = -1;
 static float g_preDoneBase = 0;
 static void release_spares(Surface* s);
-static bool g_preComplete = false;
 
 static void drop_derived(Surface*& c) {
     if (!c) return;
@@ -339,6 +347,7 @@ Surface* rescaled(Surface* s) {
     forget_depth_copy();
     before_write(s->img);
     if (s->ax != 1.0f || s->ay != 1.0f || ax != 1.0f || ay != 1.0f) {
+        if (g_shape_lasted && (s->ax != ax || s->ay != ay)) g_preComplete = false;
         end_pass();
         if (ax == 1.0f && ay == 1.0f ? to_flat(s, want) : take_shape_spare(s, want, ax, ay)) return s;
         release_shape_spare(s);
@@ -402,7 +411,7 @@ Surface* rescaled(Surface* s) {
         vkCmdBlitImage(command_buffer(), old.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, s->img.image,
                        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &b, linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST);
     }
-    if (dynamic_resolution_on() && isTv && gpu_timestamps() && oldAx == 1.0f && oldAy == 1.0f) {
+    if (dynamic_resolution_on() && isTv && gpu_timestamps() && oldAx == ax && oldAy == ay) {
         s->dynresSpares.insert(s->dynresSpares.begin(), {old, oldScale, oldAx, oldAy});
         while (s->dynresSpares.size() > (size_t)kDynresPerFrame) {
             retire_image(s->dynresSpares.back().img);
@@ -463,8 +472,10 @@ static void dynres_precreate() {
     int made = 0, dropped = 0;
     for (auto& [addr, sp] : R.surfaces) {
         Surface* s = sp.get();
+        float ax = 1.0f, ay = 1.0f;
+        if (g_shape_lasts) target_shape(s, ax, ay);
         if (!s->img.image || !s->gpuWritten || !s->fmt.renderable || s->mips > 1 ||
-            s->img.type != VK_IMAGE_TYPE_2D || !screen_shaped(s) || s->ax != 1.0f || s->ay != 1.0f ||
+            s->img.type != VK_IMAGE_TYPE_2D || !screen_shaped(s) || s->ax != ax || s->ay != ay ||
             resscale::match(s->width, s->height, s->format, s->tileMode, s->slices, s->isDepth, s->fmt.depth) != resscale::Which::Tv)
             continue;
         for (size_t i = s->dynresSpares.size(); i > 0; i--) {

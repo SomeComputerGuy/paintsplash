@@ -6283,7 +6283,7 @@ void draw_tv_page(uint32_t addr) {
 static bool tall_picture() {
     float wide, up, down;
     tv_shape(wide, up, down);
-    return wide != 1.0f || up + down != 2.0f;
+    return (wide != 1.0f || up + down != 2.0f) && !tv_shape_lasts();
 }
 
 void draw_corners() {

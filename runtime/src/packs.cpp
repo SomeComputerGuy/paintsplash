@@ -325,15 +325,31 @@ blr
 const char* kCsTitleViewAsm = R"ASM([ColorSplashUSv0]
 moduleMatches = 0x7467d6cf
 0x023BE0B8 = bla import.paintsplash.TitleCameras
+0x023BD6B8 = bla import.paintsplash.OnePictureCameras
 0x023BE210 = bla import.paintsplash.TitleDraw
 0x023BE458 = bla import.paintsplash.TitleTop
 0x023BE4A8 = bla import.paintsplash.TitleView
+0x0238D1A8 = bla import.paintsplash.SheetPlace
+0x02630E0C = bla import.paintsplash.LayoutPlace
+0x026311D8 = bla import.paintsplash.LayoutPartPlace
+0x022FBA3C = bla import.paintsplash.CutLineBegin
+0x022FBA64 = bla import.paintsplash.CutLineEnd
+0x02304CD4 = bla import.paintsplash.CutSheet
+0x022F181C = bla import.paintsplash.CutSheetFit
 [ColorSplashEUv0]
 moduleMatches = 0xca6b9a52
 0x023BE194 = bla import.paintsplash.TitleCameras
+0x023BD794 = bla import.paintsplash.OnePictureCameras
 0x023BE2EC = bla import.paintsplash.TitleDraw
 0x023BE534 = bla import.paintsplash.TitleTop
 0x023BE584 = bla import.paintsplash.TitleView
+0x0238D284 = bla import.paintsplash.SheetPlace
+0x02630EE8 = bla import.paintsplash.LayoutPlace
+0x026312B4 = bla import.paintsplash.LayoutPartPlace
+0x022FBB18 = bla import.paintsplash.CutLineBegin
+0x022FBB40 = bla import.paintsplash.CutLineEnd
+0x02304DB0 = bla import.paintsplash.CutSheet
+0x022F18F8 = bla import.paintsplash.CutSheetFit
 )ASM";
 const char* kCsBuilderAsm = R"ASM([BuilderCode]
 moduleMatches = 0xca6b9a52, 0x7467d6cf
@@ -631,6 +647,9 @@ void init(const std::string& gameDir) {
     builtin("patch_cheats.asm", cheats::patch().c_str(), "coins, paint and Hammer Scraps of the cheats");
     builtin("patch_unused_cards.asm", unused_cards::patch().c_str(), "unused cards");
     if (g_patch.writes.empty()) return;
+    std::set<uint32_t> written;
+    for (const auto& w : g_patch.writes)
+        if (!written.insert(w.addr).second) LOG("[packs] two patches change %08X, only the later one works", w.addr);
     g_patch.caveLo = kCodeCave;
     g_patch.caveHi = cave;
     g_caveEnd = (drc_shapes::reserve(cave) + 0xFFFF) & ~0xFFFFu;

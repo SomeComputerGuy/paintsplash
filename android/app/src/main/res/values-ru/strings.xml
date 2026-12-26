@@ -44,8 +44,8 @@
     <string name="opt_aspect">Соотношение сторон</string>
     <string name="opt_aspect_top">Соотношение сторон верхнего экрана</string>
     <string name="opt_aspect_tv">Соотношение сторон изображения телевизора</string>
-    <string name="opt_aspect_hint">16:9 сохраняет форму, с полосами. Растянуть заполняет экран. Заполнить обрезает края.</string>
-    <string name="opt_aspect_hint_tv">16:9 сохраняет форму, с полосами. Растянуть заполняет телевизор. Заполнить обрезает края.</string>
+    <string name="opt_aspect_hint">16:9 сохраняет форму, с полосами. 16:10 увеличивает обзор сверху и снизу на экранах выше, чем 16:9. Растянуть заполняет экран. Заполнить обрезает края.</string>
+    <string name="opt_aspect_hint_tv">16:9 сохраняет форму, с полосами. 16:10 увеличивает обзор сверху и снизу на экранах выше, чем 16:9. Растянуть заполняет телевизор. Заполнить обрезает края.</string>
     <string name="opt_auto_slot">Автосохранение %1$d</string>
     <string name="opt_auto_state">Автосохранение в слот</string>
     <string name="opt_auto_state_hint">Сохраняет состояние игры в слот через промежутки времени. Два автослота используются по очереди.</string>
@@ -310,6 +310,7 @@
     <string name="state_not_loaded">%1$s: не удалось загрузить</string>
     <string-array name="aspect_modes">
         <item>16:9</item>
+        <item>16:10</item>
         <item>Растянуть</item>
         <item>Заполнить</item>
     </string-array>

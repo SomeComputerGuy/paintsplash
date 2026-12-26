@@ -28,9 +28,10 @@ float g_next_lift = 0, g_next_icon = 0;
 int g_next_state = 0;
 constexpr uint32_t kPictureUp = 7;
 bool g_title = false, g_opening = false, g_begun = false, g_skipped = false, g_unseen = false, g_tall = false;
-View g_view, g_drawn;
+View g_view, g_drawn, g_taller;
 int g_live = 0, g_expected = 0;
 constexpr int kSettled = 90;
+constexpr uint32_t kProjection = 0xAC;
 const int g_forced = getenv("PAINTSPLASH_TITLE_ONCE") ? atoi(getenv("PAINTSPLASH_TITLE_ONCE")) != 0 : -1;
 std::atomic<bool> g_once{true};
 
@@ -44,9 +45,35 @@ std::vector<uint32_t> cameras(uint32_t pipeline, uint32_t target) {
     return out;
 }
 
-bool boot(uint32_t cam) {
-    uint32_t name = ld32(cam + 0x17C);
-    return ok(name) && !strcmp((const char*)ppc_ptr(name), "boot_tv");
+const char* name_of(uint32_t cam) {
+    const uint32_t name = ld32(cam + 0x17C);
+    return ok(name) ? (const char*)ppc_ptr(name) : "";
+}
+
+bool boot(uint32_t cam) { return !strcmp(name_of(cam), "boot_tv"); }
+
+std::vector<uint32_t> models(uint32_t scene) {
+    std::vector<uint32_t> out;
+    for (uint32_t m = ok(scene) ? ld32(scene + 0x3C) : 0; ok(m) && out.size() < 256; m = ld32(m + 4)) out.push_back(m);
+    return out;
+}
+
+const char* model_name(uint32_t model) {
+    const uint32_t name = ld32(model + 0xC);
+    return ok(name) ? (const char*)ppc_ptr(name) : "";
+}
+
+// how much of the scene a camera takes in when the picture is taller: a fade still covers all of it, its circle and its pages keep their form
+View taller_view(uint32_t cam) {
+    if (!strcmp(name_of(cam), "paperyze_camera_tv_eft")) return {1 / g_taller.up, 1, 1};  // one of its effects covers just the 16:9 picture
+    if (!strstr(name_of(cam), "fade") && !strstr(name_of(cam), "Fade")) return g_taller;
+    View v;
+    for (uint32_t m : models(ld32(cam + 0x184))) {
+        const std::string name = model_name(m);
+        if (name.starts_with("FadeBtl") || name.starts_with("FadeGameOver") || name.ends_with("_Bg")) return {1 / g_taller.up, 1, 1};
+        if (name.starts_with("FadeCircle")) v = g_taller;
+    }
+    return v;
 }
 
 bool map_ready() {
@@ -202,8 +229,8 @@ void widen(uint32_t p, const View& v) {
     st8(p + 0x50, 0);
 }
 
-void shape(const View& v) {
-    gx2::emit(gx2::OP_TITLE_SHAPE, {f32_as_u32(v.wide), f32_as_u32(v.up), f32_as_u32(v.down)});
+void shape(const View& v, bool lasting = false) {
+    gx2::emit(gx2::OP_TITLE_SHAPE, {f32_as_u32(v.wide), f32_as_u32(v.up), f32_as_u32(v.down), lasting});
     g_tall = v.on();
 }
 
@@ -237,7 +264,7 @@ void draw(Cpu* c, const std::vector<uint32_t>& cams, uint32_t target, const View
     for (uint32_t cam : cams) {
         const uint32_t p = ld32(cam + 0x160), matrices = ld32(cam + 0x1A4);
         if (drawn && ld8(p + 0x28)) continue;
-        projections.emplace_back(p, 0xAC);
+        projections.emplace_back(p, kProjection);
         rest.emplace_back(cam, 0x1C4);
         for (uint32_t m : {ld32(p + 0x34), ld32(p + 0x38)}) rest.emplace_back(m, 0x40);
         rest.emplace_back(matrices, 0x1B0);
@@ -286,15 +313,50 @@ void draw(Cpu* c, const std::vector<uint32_t>& cams, uint32_t target, const View
 std::vector<Saved> g_kept;
 
 void restore(Cpu* c) {
-    gx2::sync_render();
+    if (!g_taller.on()) gx2::sync_render();
     for (const Saved& s : g_kept) s.restore();
-    project(c, g_kept[0].at);
-    g_kept[0].restore();
+    for (const Saved& s : g_kept)
+        if (s.bytes.size() == kProjection) {
+            project(c, s.at);
+            s.restore();
+        }
     g_kept.clear();
+}
+
+std::vector<uint32_t> g_flat;
+uint32_t g_one_picture = 0;
+
+// a whole page's shade in the corners of the 16:9 picture would end in a hard line
+void hide_corners(uint32_t scene) {
+    for (uint32_t m : models(scene)) {
+        const uint32_t count = ld16(m + 0x44), shapes = ld32(m + 0x4C), seen = ld32(m + 0x80);
+        if (!strstr(model_name(m), "LayoutDrc") || !ok(shapes) || !ok(seen)) continue;
+        for (uint32_t i = 0; i < count; i++) {
+            const uint32_t shape = ld32(shapes + i * 0x34), at = ok(shape) ? shape + 4 + ld32(shape + 4) : 0;
+            const char* name = ok(at) ? (const char*)ppc_ptr(at) : "";
+            if (strncmp(name, "SdwL0", 5) && strncmp(name, "SdwL1", 5) && strncmp(name, "SdwR0", 5) && strncmp(name, "SdwR1", 5)) continue;
+            g_kept.emplace_back(seen + i, 1);
+            st8(seen + i, 0);
+        }
+    }
+}
+
+void taller(Cpu* c, const std::vector<uint32_t>& cams) {
+    g_flat.clear();
+    for (uint32_t cam : cams) {
+        const uint32_t p = ld32(cam + 0x160);
+        const View v = taller_view(cam);
+        if (v.wide == 1 && v.up == 1) continue;
+        if (v.on() && !ld8(p + 0x28)) g_flat.push_back(ld32(cam + 0x184));
+        g_kept.emplace_back(p, kProjection);
+        widen(p, v);
+        project(c, p);
+    }
 }
 
 void begin(Cpu* c, uint32_t pipeline, uint32_t tv) {
     if (!g_kept.empty()) return;
+    if (g_taller.on()) return taller(c, cameras(pipeline, tv));
     if (!once() || g_live < kSettled || gfx::drc_shape() != 2 || gfx::drc_asleep() || gfx::rp::enabled() || !map_ready()) return;
     const std::vector<uint32_t> cams = cameras(pipeline, tv);
     uint32_t w = 0, h = 0;
@@ -305,7 +367,7 @@ void begin(Cpu* c, uint32_t pipeline, uint32_t tv) {
     if (!v.on() || scene(v).wide < v.wide || !deep(cams[0]) || std::count_if(cams.begin(), cams.end(), deep) != 1) return;
     gx2::sync_render();
     const uint32_t p = ld32(cams[0] + 0x160);
-    g_kept.emplace_back(p, 0xAC);
+    g_kept.emplace_back(p, kProjection);
     widen(p, v);
     project(c, p);
     for (uint32_t flat : cams)
@@ -317,13 +379,24 @@ void begin(Cpu* c, uint32_t pipeline, uint32_t tv) {
     g_expected = 3;
 }
 
+// Off-TV Play draws the cameras of both pictures into the TV's
+void begin_one(Cpu* c, uint32_t pipeline) {
+    if (!g_kept.empty()) return;
+    std::vector<uint32_t> cams = cameras(pipeline, ld32(pipeline + 0x34));
+    const std::vector<uint32_t> pad = cameras(pipeline, ld32(pipeline + 0x38));
+    cams.insert(cams.end(), pad.begin(), pad.end());
+    g_one_picture = ld32(pipeline + 0x34);
+    taller(c, cams);
+    for (uint32_t scene : g_flat) hide_corners(scene);
+}
+
 void shape_scene() {
-    if (!g_kept.empty()) shape(g_view);
+    if (!g_kept.empty() && !g_taller.on()) shape(g_view);
 }
 
 void top(Cpu* c, uint32_t pipeline, uint32_t tv) {
     if (!g_kept.empty()) restore(c);
-    if (!g_expected) return;
+    if (!g_expected || g_taller.on()) return;
     gx2::sync_render();
     gfx::tv_shape(g_drawn.wide, g_drawn.up, g_drawn.down);
     if (!g_drawn.on()) return;
@@ -340,7 +413,7 @@ void show(Cpu* c, uint32_t pipeline, uint32_t tv) {
     const bool whole = drawn.on();
     if (std::none_of(cams.begin(), cams.end(), boot)) return;
     g_begun = true;
-    if (gfx::drc_shape() != 2) return;
+    if (gfx::drc_shape() != 2 || g_taller.on()) return;
     g_title = true;
     const uint32_t kind = !map_ready() ? title_picture::kOpening : g_opening ? title_picture::kFirst : title_picture::kLive;
     uint32_t w = 0, h = 0;
@@ -362,10 +435,33 @@ void show(Cpu* c, uint32_t pipeline, uint32_t tv) {
     g_next_icon = (v.up - 1) / 2;
     g_next_state = 2;
 }
+
+uint32_t g_help = 0;
+
+// the GamePad drawn on the sheet of the help page keeps its shape when the sheet is taller
+void keep_drawing(float up) {
+    if (!ok(g_help) || strcmp(model_name(g_help), "Manual")) return;
+    const uint32_t shapes = ld32(g_help + 0x4C), material = ld32(g_help + 0x50) + ld16(ld32(shapes) + 0xE) * 0x3C;
+    const uint32_t block = ld32(material + 0x14), copies = ld8(material + 7), size = ld32(material + 0x18);
+    for (uint32_t i = 0; ok(block) && i < copies; i++) {
+        uint8_t* const texture = ppc_ptr(block + i * size);
+        float scale, shift;
+        memcpy(&scale, texture + 0x0C, 4);
+        memcpy(&shift, texture + 0x14, 4);
+        if (scale == up) continue;
+        shift += (scale - up) / 2;
+        memcpy(texture + 0x0C, &up, 4);
+        memcpy(texture + 0x14, &shift, 4);
+    }
+}
 }
 
 void put_back(Cpu* c) {
     if (!g_kept.empty()) restore(c);
+}
+
+void before_save() {
+    if (g_taller.on()) keep_drawing(1);
 }
 
 void on_swap() {
@@ -390,7 +486,11 @@ void on_swap() {
         g_expected--;
     }
     g_drawn = {};
-    if (g_tall) shape({});
+    const float tall = gfx::tv_taller();
+    const View taller = whole_rows({1, tall, tall});
+    if (g_taller.on() && !taller.on()) keep_drawing(1);
+    if (g_tall || taller.up != g_taller.up) shape(g_taller = taller, taller.on());
+    g_tall = false;
     g_next_lift = 0;
     g_next_icon = 0;
     g_next_state = 0;
@@ -417,6 +517,127 @@ float lift() { return g_lift; }
 float icon_up() { return g_icon; }
 int state() { return g_state; }
 bool unseen() { return g_unseen; }
+float taller() { return g_taller.up; }
+
+bool flat(uint32_t layout) {
+    return std::find(g_flat.begin(), g_flat.end(), ld32(layout + 4)) != g_flat.end();
+}
+
+bool cut_in_picture(uint32_t cam) { return cam && ld32(cam + 0x180) == g_one_picture; }
+
+// a part that waits outside the 16:9 picture waits outside the taller one
+bool place(uint32_t matrix, float middle = 0) {
+    constexpr float kEdge = 380, kOut = 400;
+    const float y = ldf32(matrix + 0x1C), seen = y + middle, away = std::clamp((std::abs(seen) - kEdge) / (kOut - kEdge), 0.0f, 1.0f);
+    if (away > 0) stf32(matrix + 0x1C, y + std::copysign(away * (g_taller.up - 1) * 360, seen));
+    return away > 0;
+}
+
+uint32_t g_root = 0;
+
+void place_root(uint32_t model, uint32_t matrix) {
+    const bool moved = place(matrix, strcmp(model_name(model), "BtnMenuDrc") ? 0 : -326);
+    g_root = moved ? 0 : ld32(model + 0x48);
+}
+
+// the blue paper strips of a battle and the sheet under its cards reach the edge of the picture and keep their inner edge
+void strip(uint32_t part, uint32_t matrix) {
+    struct Strip { const char* name; float inner, height; };
+    constexpr Strip kStrips[] = {{"TvTapeU", -22, 79}, {"TvTapeD", 44, 104}, {"PnlSpace", 233, 482}};
+    for (const Strip& s : kStrips) {
+        if (strcmp(model_name(part), s.name)) continue;
+        const float more = (g_taller.up - 1) * 360 / s.height;
+        for (uint32_t at = 0x10; at < 0x1C; at += 4) stf32(matrix + at, ldf32(matrix + at) * (1 + more));
+        stf32(matrix + 0x1C, ldf32(matrix + 0x1C) - more * s.inner);
+    }
+}
+
+// the sheets of the Game Menu, shadows included, are as tall as the picture
+void lengthen(uint32_t model) {
+    constexpr const char* kSheets[] = {"StatusBg", "PanelLayoutDRC", "ItemBg", "Manual"};
+    if (std::none_of(std::begin(kSheets), std::end(kSheets), [&](const char* n) { return !strcmp(model_name(model), n); })) return;
+    const uint32_t count = ld16(model + 0x44), shapes = ld32(model + 0x4C), buffer = ld8(model + 0x86) * 0x100;
+    const bool help = !strcmp(model_name(model), "Manual");
+    if (help) g_help = model;
+    if (!flat(model + 4)) {
+        if (help) keep_drawing(1);
+        return;
+    }
+    float x = 0, y = 0, middle = 0, up = 1;
+    for (uint32_t i = 0; i < count; i++) {
+        const uint32_t shape = ld32(shapes + i * 0x34);
+        const char* name = (const char*)ppc_ptr(shape + 4 + ld32(shape + 4));
+        if (i && !strstr(name, "__MtSdw0") && !strstr(name, "__MtBgSdw")) continue;
+        float m[8];
+        uint8_t* const block = ppc_ptr(ld32(shapes + i * 0x34 + 0x30) + buffer);
+        memcpy(m, block, sizeof m);
+        if (!i) {
+            const float size = std::hypot(m[1], m[5]);
+            if (size == 0) return;
+            x = m[1] / size, y = m[5] / size, middle = m[3] * x + m[7] * y;
+            // the game keeps the sheet's upper edge at that of the picture, whatever its size
+            up = (g_taller.up * (middle + 360 * size) - middle) / (360 * size);
+            if (help) keep_drawing(up);
+        }
+        for (int k = 0; k < 4; k++) {
+            const float more = (m[k] * x + m[4 + k] * y - (k == 3 ? middle : 0)) * (up - 1);
+            m[k] += x * more;
+            m[4 + k] += y * more;
+        }
+        memcpy(block, m, sizeof m);
+    }
+}
+
+void place_part(uint32_t part, uint32_t matrix) {
+    if (g_root && ld32(ld32(part + 0xC) + 0x74) == g_root) place(matrix);
+    strip(ld32(part + 0x10), matrix);
+}
+}
+
+// the hooks below do only what the game does unless the picture is taller
+
+// the line of a cutout is drawn in points of the 16:9 picture
+HLE(paintsplash, CutLineBegin) {
+    const uint32_t line = c->r[3] = c->r[31];
+    if (title_view::taller() == 1) return;
+    const uint32_t size = ld32(line + 0x28);
+    if (!size || !title_view::cut_in_picture(c->r[30])) return;
+    const float w = ldf32(size + 0xB0), h = ldf32(size + 0xB4), part = h / title_view::taller();
+    gx2::set_viewport(0, (h - part) / 2, w, part, 0, 1);
+}
+
+HLE(paintsplash, CutLineEnd) {
+    const uint32_t line = c->r[3] = c->r[31];
+    if (title_view::taller() == 1) return;
+    const uint32_t size = ld32(line + 0x28);
+    if (size && title_view::cut_in_picture(c->r[30])) gx2::set_viewport(0, 0, ldf32(size + 0xB0), ldf32(size + 0xB4), 0, 1);
+}
+
+// the sheets with the picture of the scene are as tall as that picture
+static void cut_sheet(uint32_t part, float size) {
+    stf32(part + 0x238, size);
+    if (title_view::taller() == 1) return;
+    static const release::Data kCutout{0x100B5F20};
+    const uint32_t cutout = ld32(kCutout);
+    if (title_view::ok(cutout) && (part == ld32(cutout + 0x50) || part == ld32(cutout + 0x54) || part == ld32(cutout + 0x58))) stf32(part + 0x238, size * title_view::taller());
+}
+
+HLE(paintsplash, CutSheet) { cut_sheet(c->r[31], (float)c->f[0].ps0); }
+HLE(paintsplash, CutSheetFit) { cut_sheet(c->r[30], (float)c->f[9].ps0); }
+
+HLE(paintsplash, SheetPlace) {
+    c->r[4] = ld8(c->r[31] + 0x86);
+    if (title_view::taller() > 1) title_view::lengthen(c->r[31]);
+}
+
+HLE(paintsplash, LayoutPlace) {
+    c->r[8] = ld32(c->r[3] + 0x74);
+    if (title_view::taller() > 1 && title_view::flat(c->r[29])) title_view::place_root(c->r[3], c->r[1] + 0x40);
+}
+
+HLE(paintsplash, LayoutPartPlace) {
+    c->r[7] = 3;
+    if (title_view::taller() > 1 && title_view::flat(c->r[29])) title_view::place_part(c->r[30], c->r[1] + 0x10);
 }
 
 HLE(paintsplash, TitleDraw) {
@@ -430,6 +651,12 @@ HLE(paintsplash, TitleCameras) {
     const uint32_t tv = ld32(c->r[30] + 0x34);
     if (tv) title_view::begin(c, c->r[30], tv);
     c->r[8] = tv;
+}
+
+HLE(paintsplash, OnePictureCameras) {
+    const uint32_t pipeline = c->r[29], mode = ld32(pipeline + 0x60);
+    if (title_view::taller() > 1 && mode == 2) title_view::begin_one(c, pipeline);
+    c->r[0] = mode;
 }
 
 HLE(paintsplash, TitleTop) {

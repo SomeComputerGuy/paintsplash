@@ -44,8 +44,8 @@
     <string name="opt_aspect">Seitenverhältnis</string>
     <string name="opt_aspect_top">Seitenverhältnis des oberen Bildschirms</string>
     <string name="opt_aspect_tv">Seitenverhältnis des TV-Bilds</string>
-    <string name="opt_aspect_hint">16:9 behält die Form, mit Balken. Strecken füllt den Bildschirm. Füllen schneidet die Ränder ab.</string>
-    <string name="opt_aspect_hint_tv">16:9 behält die Form, mit Balken. Strecken füllt den Fernseher. Füllen schneidet die Ränder ab.</string>
+    <string name="opt_aspect_hint">16:9 behält die Form, mit Balken. 16:10 zeigt auf Bildschirmen, die höher als 16:9 sind, oben und unten mehr von der Szene. Strecken füllt den Bildschirm. Füllen schneidet die Ränder ab.</string>
+    <string name="opt_aspect_hint_tv">16:9 behält die Form, mit Balken. 16:10 zeigt auf Bildschirmen, die höher als 16:9 sind, oben und unten mehr von der Szene. Strecken füllt den Fernseher. Füllen schneidet die Ränder ab.</string>
     <string name="opt_auto_slot">Autospeicher %1$d</string>
     <string name="opt_auto_state">Automatischer Speicherstand</string>
     <string name="opt_auto_state_hint">Legt beim Spielen in Abständen einen Speicherstand an. Die zwei Auto-Plätze wechseln sich ab.</string>
@@ -324,6 +324,7 @@
     <string name="state_not_loaded">%1$s: konnte nicht geladen werden</string>
     <string-array name="aspect_modes">
         <item>16:9</item>
+        <item>16:10</item>
         <item>Strecken</item>
         <item>Füllen</item>
     </string-array>
