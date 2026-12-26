@@ -292,14 +292,9 @@ layout(location=0) out vec4 result;
 layout(push_constant) uniform P { vec4 x; vec4 y; vec4 z; vec4 rect; vec4 inside; vec4 which; vec4 size; } p;
 bool enlarged = p.which.w > 15.5, tint = mod(p.which.w, 16.0) > 7.5, srgb = mod(p.which.w, 8.0) > 3.5;
 float how = mod(p.which.w, 4.0);
-ivec2 held = ivec2(-1), nearLast = textureSize(nearImg, 0) - 1;
-float kept = 0.0;
-float near(vec2 q) {
- ivec2 c = clamp(ivec2(q * vec2(nearLast + 1)), ivec2(0), nearLast);
- if (c != held) kept = texelFetch(nearImg, c, 0).r;
- held = c;
- return kept;
-}
+vec2 nearSize = floor((p.size.xy + 1.0) * 0.5);
+ivec2 nearLast = ivec2(nearSize) - 1;
+float near(vec2 q) { return texelFetch(nearImg, clamp(ivec2(q * nearSize), ivec2(0), nearLast), 0).r; }
 ivec2 tileAt = ivec2(0);
 vec2 tileHeld = vec2(0.0);
 int marks(ivec2 c) { return int((c >> 4) == tileAt ? tileHeld.g : texelFetch(tileImg, c >> 4, 0).g); }
