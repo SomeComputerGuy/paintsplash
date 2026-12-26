@@ -80,6 +80,7 @@ extern "C" { uint64_t g_shader_state_gen = 1; }
 extern "C" { uint64_t g_draw_state_gen = 1; }
 
 static bool shader_irrelevant(uint32 reg) {
+    if (reg == mmSQ_PGM_START_FS) return true;  // the draw fast path compares it itself
     if (reg >= mmSQ_ALU_CONSTANT0_0 && reg < mmSQ_ALU_CONSTANT0_0 + 0x1000) return true;
     for (uint32 base : {(uint32)mmSQ_VTX_UNIFORM_BLOCK_START, (uint32)mmSQ_PS_UNIFORM_BLOCK_START, (uint32)mmSQ_GS_UNIFORM_BLOCK_START})
         if (reg >= base && reg < base + 7 * 16) return true;

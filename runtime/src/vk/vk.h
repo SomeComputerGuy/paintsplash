@@ -260,6 +260,7 @@ struct KeptImage {
     std::vector<VkRect2D> areas;
     const char* name = "";
 };
+extern uint64_t g_keeps;  // calls of keep_later
 void keep_later(KeptImage& k, Image& from, const char* name, std::vector<VkRect2D> areas = {});
 Image* kept_in(KeptImage& k, uint64_t frame);
 void forget(KeptImage& k);

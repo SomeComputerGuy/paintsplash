@@ -2951,6 +2951,7 @@ struct StageTextures {
     Image* sampled[LATTE_NUM_MAX_TEX_UNITS];   // by binding: the image to prepare for sampling (prepare_sampled)
     Surface* surf[LATTE_NUM_MAX_TEX_UNITS];    // ... and the surface it belongs to (note_pass_reads)
     int count = 0;
+    bool ownTarget = false;                    // the draw reads what it draws into (a copy made for each such draw)
 };
 
 static bool pass_prefetch_on() {
@@ -3068,6 +3069,7 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
     uint32_t samplerBase = vertex ? SAMPLER_BASE_INDEX_VERTEX : SAMPLER_BASE_INDEX_PIXEL;
     for (int u = 0; u < LATTE_NUM_MAX_TEX_UNITS; u++) out.unitScale[u] = out.unitScaleY[u] = 1.0f, out.unitW[u] = out.unitH[u] = 0;
     out.count = rm.getTextureCount();
+    out.ownTarget = false;
     for (sint32 i = 0; i < rm.getTextureCount(); i++) {
         out.view[i] = VK_NULL_HANDLE;
         out.sampler[i] = VK_NULL_HANDLE;
@@ -3107,6 +3109,7 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
                 attached = true;
                 kept |= !((replaced >> c) & 1);
             }
+            out.ownTarget |= attached;
             if (attached) s = feedback_copy(s, !kept);
             else
                 for (int c = 0; c < 8; c++)
@@ -4840,14 +4843,15 @@ struct Prepared {
     float targetScaleY = 1.0f, ky = 1.0f;   // y (the image sizes are rounded)
     StageTextures vtex, ptex;
     Pipeline* pipe = nullptr;
+    bool anyMesh = false;  // holds for another mesh with the same vertex layout, too
 };
 static Prepared g_prep;
 static struct PrepKey {
     uint64_t gen, frame, writeSeq;
     size_t surfaces;
-    uint64_t pass;
-    uint32_t prim;
-    bool valid;
+    uint64_t pass, kept;
+    uint32_t prim, layout;
+    bool occlusion, valid;
 } g_prep_key{};
 static void prep_invalidate() { g_prep_key.valid = false; }
 // ---- pipelines freed: the least recently used, unused for minAge frames, until at most `keep` remain;
@@ -6264,6 +6268,15 @@ void draw_corners() {
     if (tall_picture()) g_corners.frame = ~0ull;
 }
 
+// the game gives nearly every mesh its own copy of the vertex layout program
+static bool same_layout(const uint32_t* regs) {
+    if (regs[mmSQ_PGM_START_FS] == g_prep_key.layout) return true;
+    uint64_t key;
+    if (!g_prep.anyMesh || get_fetch_shader(regs, &key) != g_prep.fs) return false;
+    g_prep_key.layout = regs[mmSQ_PGM_START_FS];
+    return true;
+}
+
 void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexType, uint32_t indexAddr, uint32_t baseVertex,
           uint32_t instances) {
     static bool cacheLoaded = (cache_load(), true);
@@ -6280,12 +6293,13 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     if (gx2::special_state(8) || gx2::special_state(5)) return;
     if (regs[REGADDR::PA_CL_CLIP_CNTL] & (1 << 22)) { g_skip[SK_RASTER_KILL]++; return; }  // rasterization disabled
     // fast path: nothing but data registers (uniform constants, uniform block and vertex buffer
-    // addresses) changed since the previous draw, which is in the same render pass, and no surface was
+    // addresses, the place of an equal vertex layout program) changed since the previous draw, which is in the same render pass, and no surface was
     // created, written or invalidated since: everything resolved for it still holds (runs of draws of
     // the same object with different matrices: grass, trees, crowds)
     if (g_prep_key.valid && g_prep_key.gen == g_draw_state_gen && g_prep_key.prim == prim &&
         g_prep_key.frame == R.frame && g_prep_key.writeSeq == write_seq() && g_prep_key.surfaces == R.surfaces.size() &&
-        g_prep_key.pass == g_pass_serial && R.pass != VK_NULL_HANDLE) {
+        g_prep_key.pass == g_pass_serial && R.pass != VK_NULL_HANDLE && g_prep_key.kept == g_keeps &&
+        g_prep_key.occlusion == g_occlusion_asked && same_layout(regs)) {
         DrawIndices indices;
         if (!draw_indices(prim, count, indexType, indexAddr, indices)) { g_skip[SK_PRIM]++; return; }
         if (checked_uniforms_hold(g_prep.ps->dec, regs)) {
@@ -6457,7 +6471,8 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     StageTextures& vtex = P.vtex;
     StageTextures& ptex = P.ptex;
     uint32_t replaced = 0;
-    const bool everywhere = instances == 1 && !hudCov && !sx && !sy && ex == w && ey == h && (!depth || borrowedDepth || !(depthControl & 3));
+    const bool untested = !hudCov && !sx && !sy && ex == w && ey == h && (!depth || borrowedDepth || !(depthControl & 3));
+    const bool everywhere = instances == 1 && untested;
     const bool page = everywhere && prim == 4 && count == 6 && mask == 1 && colors[0] && shown_copy_waits(colors[0]) &&
                       replaced_targets(regs, false, vs, ps, fs, indexType, indexAddr, baseVertex, colors, targetMask, w, h, k, ky, false) == 0x101;
     if (everywhere && !cf && !cb && (prim == 0x13 ? count == 4 : prim == 0x11 && (count == 3 || count == 4)))
@@ -6603,8 +6618,9 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     P.sx = sx; P.sy = sy; P.ex = ex; P.ey = ey;
     P.pipe = pipe;
     P.depthControl = st.depthControl;
+    P.anyMesh = !untested && ps->effect == game_effects::NONE && !vtex.ownTarget && !ptex.ownTarget && !between::looks_at_mesh(regs, depth);
     // state after ensure_pass: it may have begun the render pass and marked targets written
-    g_prep_key = {g_draw_state_gen, R.frame, write_seq(), R.surfaces.size(), g_pass_serial, prim, true};
+    g_prep_key = {g_draw_state_gen, R.frame, write_seq(), R.surfaces.size(), g_pass_serial, g_keeps, prim, regs[mmSQ_PGM_START_FS], g_occlusion_asked, true};
     g_slow_draws++;
     // a new command buffer since the indices were uploaded (render pass changes): upload them again
     if (indices.n && R.cmdSerial != indicesSerial) draw_indices(prim, count, indexType, indexAddr, indices);

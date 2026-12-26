@@ -390,6 +390,10 @@ static void close() {
     on_complete([frame = R.frame, sum = g_pixels, drawn = std::move(drawn)] { saw(frame, *sum, drawn); });
 }
 
+static bool looks_at_mesh(const uint32_t* regs, const Surface* depth) {
+    return rp::enabled() && depth && depth->addr == R.mainDepthAddr && (g_opened == R.frame || (regs[REGADDR::CB_COLOR_CONTROL] >> 8 & 1));
+}
+
 static void watch(const uint32_t* regs, const Shader* vs, const Shader* ps, Surface* const* colors, Surface* depth, uint32_t depthControl, StageTextures& ptex, const LatteFetchShader* fs, uint32_t indexAddr, uint32_t count) {
     if (!rp::enabled() || low_memory() || !rp::affordable()) return;
     const bool main = depth && depth->addr == R.mainDepthAddr;

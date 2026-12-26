@@ -721,7 +721,9 @@ void prepare_read(Image& img, VkPipelineStageFlags stages) {
 
 static std::vector<KeptImage*> g_kept;
 
+uint64_t g_keeps = 0;
 void keep_later(KeptImage& k, Image& from, const char* name, std::vector<VkRect2D> areas) {
+    g_keeps++;
     if (scene_unseen()) {
         k.at = nullptr;
         return;
