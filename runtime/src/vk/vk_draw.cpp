@@ -6267,6 +6267,40 @@ void draw_corners() {
     if (tall_picture()) g_corners.frame = ~0ull;
 }
 
+// PAINTSPLASH_CHECK_DRAWS: what a shortcut answers is worked out in full as well and compared
+const bool g_check_draws = getenv("PAINTSPLASH_CHECK_DRAWS") != nullptr;
+static uint64_t g_checked, g_check_wrong;
+void check_same(const char* what, bool same) {
+    if (!same && g_check_wrong++ < 200) LOG("[check] frame %llu draw %llu: %s differs", (unsigned long long)R.frame, (unsigned long long)R.drawCount, what);
+    if (++g_checked % 5000000 == 0) LOG("[check] %llu answers compared, %llu wrong", (unsigned long long)g_checked, (unsigned long long)g_check_wrong);
+}
+struct DrawCheck {
+    Prepared was;
+    bool finished = false;
+    DrawCheck() : was(g_prep) {}
+    ~DrawCheck() {
+        check_same("drawn at all", finished);
+    }
+    void finish(const Prepared& now, bool same_pass) {
+        finished = true;
+        auto test = [](const char* what, const auto& a, const auto& b) { check_same(what, a == b); };
+        test("the pass", same_pass, true);
+        test("vertex layout", was.fs, now.fs); test("vertex program", was.vs, now.vs); test("pixel program", was.ps, now.ps); test("pipeline", was.pipe, now.pipe);
+        for (int i = 0; i < 8; i++) test("a target", was.colors[i], now.colors[i]);
+        test("depth", was.depth, now.depth); test("depth slice", was.depthSlice, now.depthSlice); test("depth control", was.depthControl, now.depthControl);
+        test("the size", std::array{was.w, was.h, was.sx, was.sy, was.ex, was.ey}, std::array{now.w, now.h, now.sx, now.sy, now.ex, now.ey});
+        test("the scale", std::array{was.targetScale, was.targetScaleY, was.k, was.ky}, std::array{now.targetScale, now.targetScaleY, now.k, now.ky});
+        for (int stage = 0; stage < 2; stage++) {
+            const StageTextures &a = stage ? was.ptex : was.vtex, &b = stage ? now.ptex : now.vtex;
+            test("texture count", a.count, b.count);
+            for (int i = 0; i < b.count; i++) {
+                test("a view", a.view[i], b.view[i]); test("a sampler", a.sampler[i], b.sampler[i]); test("an image", a.sampled[i], b.sampled[i]); test("a surface", a.surf[i], b.surf[i]);
+            }
+            for (int u = 0; u < LATTE_NUM_MAX_TEX_UNITS; u++) test("a unit's size", std::array{a.unitScale[u], a.unitScaleY[u], (float)a.unitW[u], (float)a.unitH[u]}, std::array{b.unitScale[u], b.unitScaleY[u], (float)b.unitW[u], (float)b.unitH[u]});
+        }
+    }
+};
+
 // the game gives nearly every mesh its own copy of the vertex layout program
 static bool same_layout(const uint32_t* regs) {
     if (regs[mmSQ_PGM_START_FS] == g_prep_key.layout) return true;
@@ -6295,6 +6329,8 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     // addresses, the place of an equal vertex layout program) changed since the previous draw, which is in the same render pass, and no surface was
     // created, written or invalidated since: everything resolved for it still holds (runs of draws of
     // the same object with different matrices: grass, trees, crowds)
+    std::optional<DrawCheck> check;
+    const uint64_t passBefore = g_pass_serial;
     if (g_prep_key.valid && g_prep_key.gen == g_draw_state_gen && g_prep_key.prim == prim &&
         g_prep_key.frame == R.frame && g_prep_key.writeSeq == write_seq() && g_prep_key.surfaces == R.surfaces.size() &&
         g_prep_key.pass == g_pass_serial && R.pass != VK_NULL_HANDLE && g_prep_key.kept == g_keeps &&
@@ -6302,9 +6338,12 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         DrawIndices indices;
         if (!draw_indices(prim, count, indexType, indexAddr, indices)) { g_skip[SK_PRIM]++; return; }
         if (checked_uniforms_hold(g_prep.ps->dec, regs)) {
-            g_fast_draws++;
-            record_draw(regs, g_prep, prim, count, indexType, indexAddr, baseVertex, instances, indices);
-            return;
+            if (!g_check_draws) {
+                g_fast_draws++;
+                record_draw(regs, g_prep, prim, count, indexType, indexAddr, baseVertex, instances, indices);
+                return;
+            }
+            check.emplace();
         }
     }
     g_prep_key.valid = false;
@@ -6621,6 +6660,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     // state after ensure_pass: it may have begun the render pass and marked targets written
     g_prep_key = {g_draw_state_gen, R.frame, write_seq(), R.surfaces.size(), g_pass_serial, g_keeps, prim, regs[mmSQ_PGM_START_FS], g_occlusion_asked, true};
     g_slow_draws++;
+    if (check) check->finish(P, passBefore == g_pass_serial || between::looks_at_mesh(regs, depth));  // (a shortcut leaves out the notes for see-through things, which may end the pass)
     // a new command buffer since the indices were uploaded (render pass changes): upload them again
     if (indices.n && R.cmdSerial != indicesSerial) draw_indices(prim, count, indexType, indexAddr, indices);
     for (int i = 0; i < 8; i++)

@@ -664,6 +664,7 @@ template <typename Describe>
 static Surface* target_of(TargetLookup& last, const uint32_t (&w)[6], Describe describe) {
     if (last.s && last.surfaces == R.surfaces.size() && !last.s->evicted && !memcmp(last.w, w, sizeof w)) {
         take_cpu_writes(last.s);
+        if (g_check_draws) check_same("the target looked up", find_or_create_surface(describe(), true) == last.s);
         return rescaled(last.s);
     }
     last.s = find_or_create_surface(describe(), true);
@@ -986,6 +987,12 @@ Surface* sampled_texture(const uint32_t* w, bool isDepthSampler, uint32_t maxLev
         (tl.writeSeq == g_write_seq || (!tl.aliased && tl.s && !tl.s->evicted && tl.s->gpuWritten == tl.rendered)) &&
         memcmp(tl.w, w, sizeof tl.w) == 0) {
         Surface* s = check_texture(tl.s);
+        if (g_check_draws) {
+            tl.used = false;
+            Surface* const again = sampled_texture(w, isDepthSampler, maxLevels);
+            check_same("the texture looked up", tl.s == s);
+            return again;
+        }
         if (s && s->gpuWritten && tl.d.dim == (uint32_t)Latte::E_DIM::DIM_3D) return with_volume(s, tl.d);
         if (s && s->gpuWritten && tl.d.mips > 1 && !isDepthSampler) return with_mip_chain(s, tl.d, maxLevels);
         return s;

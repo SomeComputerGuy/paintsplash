@@ -260,6 +260,8 @@ struct KeptImage {
     std::vector<VkRect2D> areas;
     const char* name = "";
 };
+extern const bool g_check_draws;  // PAINTSPLASH_CHECK_DRAWS
+void check_same(const char* what, bool same);
 extern uint64_t g_keeps;  // calls of keep_later
 void keep_later(KeptImage& k, Image& from, const char* name, std::vector<VkRect2D> areas = {});
 Image* kept_in(KeptImage& k, uint64_t frame);
