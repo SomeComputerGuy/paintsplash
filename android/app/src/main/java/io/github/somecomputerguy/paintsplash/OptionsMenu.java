@@ -1330,7 +1330,7 @@ final class OptionsMenu extends Dialog {
 
     private void graphics() {
         group(R.string.opt_group_picture);
-        String[] profiles = {a.getString(R.string.preset_custom), a.getString(R.string.profile_ayn_thor), a.getString(R.string.profile_shield_pro), a.getString(R.string.profile_pixel_11_pro)};
+        String[] profiles = {a.getString(R.string.preset_custom), a.getString(R.string.profile_ayn_thor), a.getString(R.string.profile_shield_pro), a.getString(R.string.profile_pixel_pro)};
         choice(R.string.opt_profile, R.string.opt_profile_hint, profiles, Profiles.current(a.prefs), i -> Profiles.apply(a, i));
         int[] rates = frameRates();
         int rate = frameRate(rates);
