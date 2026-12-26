@@ -19,7 +19,7 @@
 #include <vector>
 #include <zstd.h>
 namespace ss {
-inline constexpr uint32_t kStreamVersion = 5;
+inline constexpr uint32_t kStreamVersion = 6;
 inline constexpr uint32_t kStreamBlock = 65536;
 inline constexpr uint64_t kMaxStateBytes = 2ull << 30;
 inline bool full_state_version_supported(uint32_t version) {
