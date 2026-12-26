@@ -126,9 +126,15 @@ final class InputMapper {
         if (code != KeyEvent.KEYCODE_BUTTON_A && code != KeyEvent.KEYCODE_BUTTON_B) return e;
         InputMapper m = saved(p, e.getDevice());
         int select = m.map[0] == KeyEvent.KEYCODE_BUTTON_A ? KeyEvent.KEYCODE_BUTTON_A : KeyEvent.KEYCODE_BUTTON_B;
-        if (code != select && !back) return null;
-        return new KeyEvent(e.getDownTime(), e.getEventTime(), e.getAction(), code == select ? KeyEvent.KEYCODE_DPAD_CENTER : KeyEvent.KEYCODE_BACK,
+        boolean selects = code == select || !MainActivity.instance.gameStarted() && unknown(p, e.getDevice());
+        if (!selects && !back) return null;
+        return new KeyEvent(e.getDownTime(), e.getEventTime(), e.getAction(), selects ? KeyEvent.KEYCODE_DPAD_CENTER : KeyEvent.KEYCODE_BACK,
                 e.getRepeatCount(), e.getMetaState(), e.getDeviceId(), e.getScanCode(), e.getFlags(), e.getSource());
+    }
+
+    /** a controller nobody has set up yet, whose letters may not be the Wii U's: its player may press either button to select */
+    static boolean unknown(android.content.SharedPreferences p, InputDevice d) {
+        return isController(d) && !isNintendo(d) && !odinThor(d) && !p.contains("pad_map@" + d.getDescriptor());
     }
 
     static int menuBack(InputDevice d) { return menuSelect(d) == KeyEvent.KEYCODE_BUTTON_A ? KeyEvent.KEYCODE_BUTTON_B : KeyEvent.KEYCODE_BUTTON_A; }

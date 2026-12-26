@@ -618,7 +618,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             box.addView(go = cardButton(getText(right), v -> yes.run()));
             show.accept(bannerScreen(box));
         }
+        questionMain = go;
         if (tv || controllerConnected()) focusWhenLaidOut(go);
+        go.post(this::offerWorkSetup);
     }
 
     private boolean startWaits, recreateWaits;
@@ -1597,6 +1599,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         public void onInputDeviceAdded(int id) {
             padThere = controllerConnected();
             if (padThere && padLost != null) padLost.dismiss();
+            if (padThere && questionStands()) questionMain.requestFocusFromTouch();
             showWorkSetup();
         }
 
@@ -2219,7 +2222,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (manual != null) return manual.key(e) || super.dispatchKeyEvent(e);
         if (!started) {  // the start page: a controller's A / B as in the menus; its back button does nothing (it left the app)
             boolean work = workCancel != null && workCancel.isAttachedToWindow() && workCancel.isEnabled();
-            if (work && e.getAction() == KeyEvent.ACTION_DOWN && InputMapper.isController(e.getDevice())) inputSource(e.getDevice());
+            if (work && e.getAction() == KeyEvent.ACTION_DOWN && InputMapper.isController(e.getDevice())) {
+                inputSource(e.getDevice());
+                if (questionStands()) offerWorkSetup();
+                if (ControllerSetup.active) return true;
+            }
             KeyEvent k = prefs == null ? e : InputMapper.pageKey(prefs, e, work);
             if (work && k != null && k.getKeyCode() == KeyEvent.KEYCODE_BACK) {
                 if (k.getAction() == KeyEvent.ACTION_UP && workBackDown) workCancel.performClick();
@@ -2610,7 +2617,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private static final java.util.Set<String> setupOffered = new java.util.HashSet<>();
 
     private void maybeOfferSetup(InputDevice d) {
-        if (!started && !workGoesOn() || ControllerSetup.active || !hasWindowFocus()) return;
+        if (!started && !workGoesOn() && !questionStands() || ControllerSetup.active || !hasWindowFocus()) return;
         String k = d.getDescriptor();
         if (prefs.getBoolean("pad_asked@" + k, false) || !setupOffered.add(k)) return;
         new ControllerSetup(this, d, null).offer();
@@ -2622,9 +2629,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return !started && workSetup != null && workSetup.isAttachedToWindow() && WorkService.Work.running() != 0 && !WorkService.Work.stopping();
     }
 
+    private View questionMain;
+
+    private boolean questionStands() { return !started && updater.page != null && workCancel != null && workCancel.isAttachedToWindow(); }
+
     private void showWorkSetup() {
-        if (workSetup == null) return;
-        boolean show = workGoesOn() && controllerConnected(), was = workSetup.getVisibility() == View.VISIBLE;
+        boolean show = workGoesOn() && controllerConnected(), was = workSetup != null && workSetup.getVisibility() == View.VISIBLE;
         if (show != was) {
             boolean focused = workSetup.isFocused();
             workSetup.setVisibility(show ? View.VISIBLE : View.GONE);
@@ -2635,7 +2645,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void offerWorkSetup() {
-        InputDevice d = !workGoesOn() || notificationsPending || notificationsOpen || topDialog() != null ? null : lastController != null ? lastController : firstController();
+        InputDevice d = !workGoesOn() && !questionStands() || notificationsPending || notificationsOpen || topDialog() != null ? null : lastController != null ? lastController : firstController();
         if (d != null) maybeOfferSetup(d);
     }
 

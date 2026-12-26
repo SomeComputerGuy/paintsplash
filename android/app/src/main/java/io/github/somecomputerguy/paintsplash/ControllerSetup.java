@@ -20,7 +20,7 @@ final class ControllerSetup {
     private final MainActivity a;
     private final InputDevice dev;
     private final Runnable done;  // after the last step or a cancel (may be null)
-    private final boolean sony, asks;
+    private final boolean sony, asks, unknown;
     private boolean advancing;  // a step closes for the next one, not a cancel
 
     ControllerSetup(MainActivity a, InputDevice dev, Runnable done) {
@@ -28,6 +28,7 @@ final class ControllerSetup {
         this.dev = dev;
         this.done = done;
         sony = InputMapper.isSony(dev);
+        unknown = InputMapper.unknown(a.prefs, dev);
         asks = !sony && !InputMapper.isNintendo(dev) && !InputMapper.odinThor(dev);
     }
 
@@ -36,7 +37,7 @@ final class ControllerSetup {
     /** "Set it up?" for a controller used for the first time (Later: asked again when the app next starts) */
     void offer() {
         begin();
-        step(new GameDialog(a).title(R.string.cs_offer_title).message(s(R.string.cs_offer_text, dev.getName()))
+        step(dialog().eitherSelects(unknown).title(R.string.cs_offer_title).message(s(R.string.cs_offer_text, dev.getName()))
                 .button(R.string.cs_offer_never, this::asked)
                 .button(R.string.cs_offer_later, null)
                 .button(R.string.cs_offer_yes, then(() -> { asked(); layout(); })));
@@ -82,7 +83,7 @@ final class ControllerSetup {
             tryIt();
             return;
         }
-        step(dialog().title(R.string.cs_title).message(dev.getName() + "\n\n" + s(R.string.cs_face_text))
+        step(dialog().eitherSelects(unknown).title(R.string.cs_title).message(dev.getName() + "\n\n" + s(R.string.cs_face_text))
                 .button(R.string.cs_face_letters, then(() -> choose(true)))
                 .button(R.string.cs_face_position, then(() -> choose(false))));
     }
