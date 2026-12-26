@@ -171,16 +171,16 @@ Have one of these, or another Android device? Tell us how it went!
 
 **Automatic updates**
 
-At the first start, Paint Splash asks whether it should check for updates at every start. If you say yes, it checks GitHub for this project's newest release and installs it before the game starts. It asks first if the game has to be prepared again afterwards or, on Android, if the download would use mobile data. You can change this under **Settings > Game > Updates**. There you can also check for updates yourself and include pre-releases.
+The first time you open Paint Splash, it asks whether to check for updates each time it starts. If you say yes, it checks GitHub for the latest Paint Splash release and installs it before the game launches. It asks before installing if the update requires preparing the game again, or on Android, if the download would use mobile data. You can change this under **Settings > Game > Updates**. There you can also check for updates yourself or turn on **Include pre-releases** to get test versions.
 
-- **What goes online:** the app goes online only for updates. It sends nothing about you or your game. Like any visit to a website, GitHub sees your IP address.
-- **Android:** allow Paint Splash once to install apps. When it asks for this, choose **Open settings** and turn on the switch for Paint Splash.
+- **Internet use:** The app only connects to the internet for updates. It does not send any information about you or your game. Like any visit to a website, GitHub sees your IP address.
+- **Android:** You need to give Paint Splash permission to install apps once. When it asks for this, choose **Open settings** and turn on the switch for Paint Splash.
   - On Android 11 or older, Android also asks you to confirm each update.
-- **Windows, Linux and macOS:** Paint Splash replaces its own files and starts again. Your game, saves and settings stay where they are.
-  - The folder, app or AppImage keeps its name, so an old version number in that name says nothing about the version inside. **Settings > Game > Updates** shows the version you have.
-  - If Paint Splash can't write to its own folder, it tells you and offers to open the download page instead.
-  - On a Mac, move the app to another folder (for example Applications) once, or it can't update itself.
-  - On Linux, updates need the system library libcurl, which almost every system has.
+- **Windows, Linux, and macOS:** Paint Splash replaces its own files and restarts. Your game, saves and settings stay where they are.
+  - The folder, app, or AppImage keeps its original name, so an old version number in the name may not match the version inside. **Settings > Game > Updates** shows the version you have.
+  - If Paint Splash can't change files in its own folder, it tells you and offers to open the download page instead.
+  - On a Mac, move the app to another folder (such as Applications) at least once, or it won't be able to update itself.
+  - On Linux, updates require the libcurl library, which is already installed on almost all systems.
 
 **Updating by hand**
 
