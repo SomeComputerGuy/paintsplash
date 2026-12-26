@@ -434,7 +434,7 @@ vec4 own(vec2 at, out float others) {
  return sum;
 }
 bvec4 mine(vec2 at) { return lessThan(abs(textureGather(idImg, at, 0) - p.how.y), vec4(p.how.w < 0.75 && textureLod(nearImg, at, 0.0).g > 0.75 ? 0.0 : 0.002)); }
-vec4 whole_at(vec2 at) { return all(mine(at)) ? vec4(textureLod(sceneImg, at, 0.0).rgb, 1.0) : vec4(0.0); }
+bool whole(vec2 at, vec4 ids) { return all(lessThan(abs(ids - p.how.y), vec4(0.002))) && !(p.how.w < 0.75 && textureLod(nearImg, at, 0.0).g > 0.75); }
 void main() {
  vec2 tv = (gl_FragCoord.xy / p.size.xy - p.rect.xy) / p.rect.zw;
  float cov = any(lessThan(tv, vec2(0.0))) || any(greaterThan(tv, vec2(1.0))) ? 1.0 : textureLod(covImg, tv, 0.0).r;
@@ -451,13 +451,14 @@ void main() {
  } else if (abs(id.r - p.how.y) > 0.002) {
   float still = textureLod(nearImg, there, 0.0).r, other = 1.0 / stay.w + (z - textureLod(depthImg, there, 0.0).r) / p.how.z;
   if (still * (stay.w - 0.25) > 1.0 && still < 0.985 * other) discard;
-  bool deep = max(id.g, p.how.w) < 0.75;
-  for (int k = 0; k < 4 && deep; k++) {
-   vec2 q = there + (vec2(k & 1, k >> 1) * 3.0 - 1.5) / vec2(textureSize(idImg, 0));
-   vec2 i = textureLod(idImg, q, 0.0).rg;
-   deep = i.r > 0.0 && i.g < 0.75 && abs(i.r - p.how.y) > 0.002 && textureLod(depthImg, q, 0.0).r < z - 5e-5;
+  if (id.g < 0.75 && p.how.w < 0.1) {
+   vec2 step = 1.5 / vec2(textureSize(idImg, 0));
+   vec4 x = there.x + vec4(-step.x, step.x, -step.x, step.x), y = there.y + vec4(-step.y, -step.y, step.y, step.y);
+   vec2 a = textureLod(idImg, vec2(x.x, y.x), 0.0).rg, b = textureLod(idImg, vec2(x.y, y.y), 0.0).rg, c = textureLod(idImg, vec2(x.z, y.z), 0.0).rg, d = textureLod(idImg, vec2(x.w, y.w), 0.0).rg;
+   vec4 i = vec4(a.r, b.r, c.r, d.r);
+   if (all(greaterThan(i, vec4(0.0))) && all(lessThan(vec4(a.g, b.g, c.g, d.g), vec4(0.75))) && all(greaterThan(abs(i - p.how.y), vec4(0.002))) &&
+       all(lessThan(vec4(textureLod(depthImg, vec2(x.x, y.x), 0.0).r, textureLod(depthImg, vec2(x.y, y.y), 0.0).r, textureLod(depthImg, vec2(x.z, y.z), 0.0).r, textureLod(depthImg, vec2(x.w, y.w), 0.0).r), vec4(z - 5e-5)))) discard;
   }
-  if (deep && p.how.w < 0.1) discard;
  }
  if (thin) at = there;
  float others = 0.0, none;
@@ -475,21 +476,28 @@ void main() {
   }
  }
  if (others > 0.0 && sum.a < 0.99 && !thin) {
-  vec2 hop = max(1.0, float(textureSize(sceneImg, 0).y) / 720.0) / vec2(textureSize(sceneImg, 0));
-  vec4 first = vec4(0.0);
-  for (int k = 0; k < 2 && sum.a < 0.99; k++) {
-   vec2 way = k > 0 ? vec2(hop.x, 0.0) : vec2(0.0, hop.y);
-   vec4 a = vec4(0.0), b = vec4(0.0);
-   for (float r = 2.0; r < 40.0 && min(a.a, b.a) == 0.0; r *= 1.6) {
-    if (a.a == 0.0) a = whole_at(at - way * r);
-    if (b.a == 0.0) b = whole_at(at + way * r);
-   }
-   if (first.a == 0.0) first = a.a > 0.0 ? a : b;
-   if (min(a.a, b.a) > 0.0) sum += vec4((a.rgb + b.rgb) * 0.5, 1.0) * (1.0 - sum.a);
+  vec2 hop = max(1.0, float(textureSize(sceneImg, 0).y) / 720.0) / vec2(textureSize(sceneImg, 0)), x = vec2(hop.x, 0.0), y = vec2(0.0, hop.y);
+  vec4 found = vec4(0.0);
+  for (float r = 2.0; r < 40.0 && min(found.x, found.y) == 0.0; r *= 1.6) {
+   vec4 a, b, c, d;
+   if (found.x == 0.0) a = textureGather(idImg, at - y * r, 0);
+   if (found.y == 0.0) b = textureGather(idImg, at + y * r, 0);
+   if (found.z == 0.0) c = textureGather(idImg, at - x * r, 0);
+   if (found.w == 0.0) d = textureGather(idImg, at + x * r, 0);
+   if (found.x == 0.0 && whole(at - y * r, a)) found.x = r;
+   if (found.y == 0.0 && whole(at + y * r, b)) found.y = r;
+   if (found.z == 0.0 && whole(at - x * r, c)) found.z = r;
+   if (found.w == 0.0 && whole(at + x * r, d)) found.w = r;
   }
-  if (p.how.w < 0.75) {
+  bool upright = min(found.x, found.y) > 0.0;
+  vec2 way = upright ? y : x, f = upright ? found.xy : found.zw;
+  if (min(f.x, f.y) > 0.0) {
+   sum += vec4((textureLod(sceneImg, at - way * f.x, 0.0).rgb + textureLod(sceneImg, at + way * f.y, 0.0).rgb) * 0.5, 1.0) * (1.0 - sum.a);
+  } else if (p.how.w < 0.75) {
+   vec2 one = found.x > 0.0 ? at - y * found.x : found.y > 0.0 ? at + y * found.y : found.z > 0.0 ? at - x * found.z : at + x * found.w;
+   bool some = found != vec4(0.0);
    sum += own(there, none) * (1.0 - min(sum.a, 1.0));
-   sum += first * (1.0 - min(sum.a, 1.0));
+   if (some && sum.a < 1.0) sum += vec4(textureLod(sceneImg, one, 0.0).rgb, 1.0) * (1.0 - min(sum.a, 1.0));
   }
  }
  if (!clean && sum.a < 0.004) discard;
