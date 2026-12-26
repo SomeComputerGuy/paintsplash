@@ -166,10 +166,11 @@ VkDescriptorSet alloc_descriptor_set(VkDescriptorSetLayout layout) {
             } else {
                 VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 8192},
                                                 {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 8192},
+                                                {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 8192},
                                                 {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 2048}};
                 VkDescriptorPoolCreateInfo pi{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
                 pi.maxSets = 2048;
-                pi.poolSizeCount = 3;
+                pi.poolSizeCount = 4;
                 pi.pPoolSizes = sizes;
                 VK_CHECK(vkCreateDescriptorPool(R.device, &pi, nullptr, &g_pool_cur));
             }
