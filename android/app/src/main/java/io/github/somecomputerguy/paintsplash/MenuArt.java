@@ -434,8 +434,11 @@ final class MenuArt {
         boolean likeTop = back != null && GameFont.covers(caps);
         if (mix < 1 || !likeTop) {
             RectF at = drawPlate(canvas, box, look, down, art);
-            if (mix < 1) drawLabel(canvas, at, text, Math.round(alpha * (1 - mix)), art, label);
-            if (mix > 0 && !likeTop) drawLabel(canvas, at, other, Math.round(alpha * mix), art, label);
+            Bitmap plate = down ? look.buttonDown : look.button;
+            Rect seen = GameUi.opaque(plate);
+            float middle = at.top + (seen.top + seen.bottom) / 2f * at.height() / plate.getHeight();
+            if (mix < 1) drawLabel(canvas, at, middle, text, Math.round(alpha * (1 - mix)), art, label);
+            if (mix > 0 && !likeTop) drawLabel(canvas, at, middle, other, Math.round(alpha * mix), art, label);
         }
         if (likeTop) drawBack(canvas, box, back, caps, Math.round(alpha * mix), art);
         art.setAlpha(alpha);
@@ -461,13 +464,13 @@ final class MenuArt {
         return at;
     }
 
-    private static void drawLabel(Canvas canvas, RectF at, String text, int alpha, Paint art, Paint label) {
+    private static void drawLabel(Canvas canvas, RectF at, float middle, String text, int alpha, Paint art, Paint label) {
         GameFont.Font f = usable(GameFont.get(GameFont.POP), text);
         float th = at.height() * 0.42f;
         if (f != null) {
             int[] tb = GameFont.box(f, text, 0);
             float s = th / f.cellH, tw = (tb[0] - tb[2]) * s;
-            float x = at.centerX() - tw / 2 - tb[2] * s, y = at.centerY() - th / 2;
+            float x = at.centerX() - tw / 2 - tb[2] * s, y = middle - (f.top + f.end) / 2f * s;
             int was = art.getAlpha();
             art.setAlpha(alpha);
             GameFont.draw(canvas, GameFont.label(f, text, LABEL, LABEL, 0, s), x, y, art);
@@ -478,7 +481,7 @@ final class MenuArt {
         label.setAlpha(alpha);
         label.setTextSize(th * 0.8f);
         label.setTextAlign(Paint.Align.CENTER);
-        canvas.drawText(text, at.centerX(), at.centerY() - (label.descent() + label.ascent()) / 2, label);
+        canvas.drawText(text, at.centerX(), middle + th * 0.28f, label);
     }
 
     static boolean hasButton(Art a) { return a != null && a.button != null && a.buttonDown != null && a.buttonShadow != null; }
