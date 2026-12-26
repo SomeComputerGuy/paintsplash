@@ -316,6 +316,7 @@ final class OptionsMenu extends Dialog {
         w.setWindowAnimations(0);
         w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         w.getAttributes().layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        w.setDecorFitsSystemWindows(false);  // the page keeps clear of the camera hole itself
 
         root = new FrameLayout(getContext());
         root.setBackgroundColor(SLATE);
@@ -830,7 +831,7 @@ final class OptionsMenu extends Dialog {
         parent.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (r - l <= 0 || b - t <= 0) return;
             float fx = (r - l) / (float) win.width(), fy = (b - t) / (float) win.height();
-            otherShape = Math.abs(fx - fy) > 0.01f;
+            otherShape = Math.abs(fx - fy) > 0.01f && !win.equals(a.getWindowManager().getCurrentWindowMetrics().getBounds());
             if (otherShape) v.post(this::fitShape);
             boolean same = Math.abs(fx - 1) < 0.01f && Math.abs(fy - 1) < 0.01f || Math.abs(fx - fy) > 0.01f;
             float sx = same ? 1 : fx, sy = same ? 1 : fy;
