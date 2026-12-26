@@ -4452,6 +4452,7 @@ static void cache_load() {
                             fwrite(buf.data(), 1, k.bytes, o) != k.bytes) { ok = false; break; }
                         newBytes += k.bytes;
                     }
+                    ok = ok && fflush(o) == 0 && fsync(fileno(o)) == 0;
                     ok = fclose(o) == 0 && ok;
                 }
                 fclose(f);
