@@ -71,11 +71,13 @@ jobs:
       - name: Program
         run: |
           cmake -S . -B build/macos -G Ninja -DCMAKE_BUILD_TYPE=Release -DPAINTSPLASH_DESKTOP=ON \
-            -DGLSLC="$GLSLC" -DPAINTSPLASH_OPS_CLANG="$OPS_CLANG" "-DPAINTSPLASH_VERSION=${VERSION#v}"
+            -DGLSLC="$GLSLC" -DPAINTSPLASH_OPS_CLANG="$OPS_CLANG" "-DPAINTSPLASH_VERSION=${VERSION#v}" -DPAINTSPLASH_UPDATES=${{ (inputs.tag || startsWith(github.ref, 'refs/tags/v')) && 'ON' || 'OFF' }}
           ninja -C build/macos -k 0 paintsplash
 
       - name: Package and legal check
-        run: tools/macos/package.sh build/macos out "$VERSION"
+        run: |
+          tools/macos/package.sh build/macos out "$VERSION"
+          sh tools/release/code_mark.sh build/macos paintsplash-macos-arm64 > out/paintsplash-macos-arm64.code
 
       - uses: actions/upload-artifact@v7
         with:
@@ -85,7 +87,10 @@ jobs:
           compression-level: 0
 
       - name: Tests without game files
-        run: python3 tools/macos/test.py out/*.zip
+        run: |
+          ninja -C build/macos update_test
+          build/macos/update_test "$RUNNER_TEMP/update test"
+          python3 tools/macos/test.py out/*.zip
 
       - id: passed
         run: echo "passed=yes" >> "$GITHUB_OUTPUT"
@@ -130,5 +135,9 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           MAC="paintsplash-macos-arm64-$VERSION.zip"; ls -la "$MAC"
-          until gh release view "$VERSION" --json tagName > /dev/null; do sleep 60; done
+          grep -q '^<!-- paintsplash-macos-arm64 code [0-9a-f]\{64\} -->$' paintsplash-macos-arm64.code
+          until [ "$(gh release view "$VERSION" --json isDraft -q .isDraft)" = false ]; do sleep 60; done
+          gh release view "$VERSION" --json body -q .body > body.txt
+          { sed '/^<!-- paintsplash-macos-arm64 code .* -->/d' body.txt; cat paintsplash-macos-arm64.code; } > notes.txt
+          gh release edit "$VERSION" --notes-file notes.txt
           gh release upload "$VERSION" "$MAC" --clobber

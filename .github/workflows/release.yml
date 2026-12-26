@@ -144,5 +144,6 @@ jobs:
           gh release view "$TAG" > /dev/null || gh release create "$TAG" --draft --verify-tag --title "Paint Splash $TAG" $PRE --notes "$NOTES"
           gh release upload "$TAG" "$APK" "$X64" "$APPIMAGE" "$TAR" "$ARM" "$ARMTAR" "$ZIP" "$ARMZIP" --clobber
           gh release view "$TAG" --json body -q .body > body.txt
-          { sed '/^<!-- paintsplash-.* code .* -->/d' body.txt; echo; cat paintsplash-*.code; } > notes.txt
+          cut -d' ' -f1-3 paintsplash-*.code > ours.txt
+          { grep -vFf ours.txt body.txt || true; echo; cat paintsplash-*.code; } > notes.txt
           gh release edit "$TAG" --draft=false --notes-file notes.txt

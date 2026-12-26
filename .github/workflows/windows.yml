@@ -101,7 +101,7 @@ jobs:
       - name: Program
         run: |
           cmake -S . -B build/windows -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$ROOT/cmake/mingw.cmake" \
-            -DPAINTSPLASH_LLVM_DIR="$ROOT/build/llvm-windows/install" -DGLSLC="$GLSLC" "-DPAINTSPLASH_VERSION=${VERSION#v}"
+            -DPAINTSPLASH_LLVM_DIR="$ROOT/build/llvm-windows/install" -DGLSLC="$GLSLC" "-DPAINTSPLASH_VERSION=${VERSION#v}" -DPAINTSPLASH_UPDATES=${{ startsWith(github.ref, 'refs/tags/v') && 'ON' || 'OFF' }}
           ninja -C build/windows paintsplash
 
       - name: Package and legal check
@@ -120,6 +120,11 @@ jobs:
         run: |
           ninja -C build/windows windows_test
           build/windows/windows_test.exe build/windows-test
+
+      - name: Replacing the running program
+        run: |
+          ninja -C build/windows update_test
+          build/windows/update_test.exe "build/update test"
 
       - name: The program starts
         shell: pwsh

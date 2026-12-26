@@ -32,5 +32,5 @@ codesign --verify --deep --strict "$APP"
 python3 "$SRC/tools/release/guard.py" --abi macos-arm64 "$WORK/app"
 if otool -L "$IN/MacOS/paintsplash" "$IN"/Frameworks/*.dylib | grep '^	' | grep -vE '^	(@rpath/|/usr/lib/|/System/Library/)'; then echo "a library from the build machine is needed" >&2; exit 1; fi
 rm -f "$OUT/$NAME.zip"
-ditto -c -k --keepParent "$APP" "$OUT/$NAME.zip"
+ditto -c -k --norsrc --noextattr --keepParent "$APP" "$OUT/$NAME.zip"
 python3 "$SRC/tools/release/guard.py" --abi macos-arm64 "$OUT/$NAME.zip"
