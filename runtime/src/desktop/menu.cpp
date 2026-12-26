@@ -36,6 +36,7 @@
 #include "mods_menu.h"
 #include "options.h"
 #include "overlay.h"
+#include "profiles.h"
 #include "rows.h"
 
 
@@ -52,7 +53,6 @@ constexpr int kFrame = 33, kStick = 20000, kRest = 8000, kPictureWidth = 336;
 constexpr Uint64 kRepeatAfter = 400, kRepeatEvery = 110, kPictureLater = 1500;
 constexpr int kMinutes[] = {0, 2, 5, 10}, kBloom[] = {0, 25, 50, 75, 100}, kShadows[] = {0, 1, 2}, kScales[] = {0, 50, 75, 100, 150, 200, 300, 400};
 constexpr int kBoosts = 15, kModsTab = 4;
-constexpr float kSlowDisplay = 45;
 struct Language {
     const char *code, *name;
 };
@@ -249,17 +249,18 @@ std::vector<Row> graphics() {
     for (const Rate& r : kRates) {
         const bool dll = r.value % kNative > kLossless;
         if (dll && !lossless::there()) continue;
-        if (r.value == 1 ? hz < kSlowDisplay : r.value && r.base * r.times > hz * 1.1f) continue;
+        if (r.value == 1 ? hz < lossless::kSlowDisplay : r.value && r.base * r.times > hz * 1.1f) continue;
         rates.push_back(r.value);
         names.push_back(text(r.name, {std::to_string(r.base * r.times), std::to_string(r.times), std::to_string(r.base)}));
     }
-    const auto at = std::find(rates.begin(), rates.end(), options::number("frame_rate", 0));
+    const auto at = std::find(rates.begin(), rates.end(), lossless::chosen());
     Row rate{.kind = Row::Choice, .label = text("opt_interp"), .hint = text("opt_interp_hint"), .values = names, .at = at == rates.end() ? 0 : (int)(at - rates.begin()),
              .act = [rates](int i) { options::set("frame_rate", rates[i]); }};
     static const int kAspects[] = {0, 1, 2};
     Row two = refilling(toggle("pc_two_windows", "pc_two_windows_hint", "two_windows", windows::count() == 2));
     two.hint = text("pc_two_windows_hint", {second_window_key()});
-    std::vector<Row> rows = {heading("opt_group_picture"), rate, lossless::row(), page("opt_page_res", text("opt_page_res_hint"), resolutions), page("opt_page_quality", text("opt_page_quality_hint"), quality),
+    const Row profile{.kind = Row::Choice, .label = text("opt_profile"), .hint = text("opt_profile_hint"), .values = profiles::names(), .at = profiles::chosen(), .act = profiles::choose};
+    std::vector<Row> rows = {heading("opt_group_picture"), profile, rate, lossless::row(), page("opt_page_res", text("opt_page_res_hint"), resolutions), page("opt_page_quality", text("opt_page_quality_hint"), quality),
             choice("opt_aspect", "opt_aspect_hint", "tv_aspect", kAspects, ui::text_list("aspect_modes"), 0),
             overlay::row(), heading("opt_page_screen"),
             {.kind = Row::Toggle, .label = text("pc_fullscreen"), .hint = fullscreen_key(), .values = on_off(), .at = windows::fullscreen(), .act = [](int on) { windows::set_fullscreen(on); }},

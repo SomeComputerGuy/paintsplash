@@ -24,6 +24,7 @@
 #include "../vk/vk_window.h"
 #include "desktop.h"
 #include "level_page.h"
+#include "lossless.h"
 #include "options.h"
 #include "pointer.h"
 
@@ -504,7 +505,10 @@ bool event(const SDL_Event& e) {
 }
 
 void tick() {
-    if (const float hz = refresh_rate(); gfx::native_window::g_display_rate.exchange(hz) != hz) LOG("[window] the display shows %.2f pictures a second", hz);
+    if (const float hz = refresh_rate(); gfx::native_window::g_display_rate.exchange(hz) != hz) {
+        LOG("[window] the display shows %.2f pictures a second", hz);
+        if (options::number("frame_rate", 0)) lossless::apply();
+    }
     const Uint64 now = SDL_GetTicks();
     if (g_resized && now - g_resized >= kSizeSettles) {
         g_resized = 0;

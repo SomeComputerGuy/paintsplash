@@ -25,7 +25,6 @@ const std::vector<SDL_DialogFileFilter> kDll = {{"Lossless.dll", "dll"}, {"*", "
 fs::path g_dll;
 bool g_tested = false;
 
-int chosen() { return options::number("frame_rate", 0); }
 int rate() { return chosen() % kNative; }
 bool on() { return rate() > kRate && there(); }
 
@@ -100,6 +99,13 @@ void use(const std::string& data) {
 bool there() {
     std::error_code e;
     return fs::is_regular_file(g_dll, e);
+}
+
+int chosen() {
+    const int wanted = options::number("frame_rate", 0);
+    if (wanted != 1 && wanted != 4) return wanted;
+    const float hz = windows::refresh_rate();
+    return hz < kSlowDisplay ? 0 : hz * 1.1f < 120 ? 1 : wanted;
 }
 
 bool generated() { return on() || (rate() > 0 && rate() < kRate); }

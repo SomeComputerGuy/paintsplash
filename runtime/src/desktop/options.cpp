@@ -3,7 +3,6 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
-#include <map>
 
 #include "../audio_out.h"
 #include "../cheats.h"
@@ -20,6 +19,7 @@
 #include "desktop.h"
 #include "lossless.h"
 #include "menu_audio.h"
+#include "profiles.h"
 
 namespace desktop::options {
 namespace {
@@ -98,13 +98,17 @@ void replace(const std::string& file) {
     load(file);
     g_file = own;
     std::erase_if(g_values, [](const auto& v) { return v.first.starts_with("start_") || v.first == "forget_shaders"; });
+    g_values.try_emplace("profile", "0");
     save();
 }
 
 void clear() {
     g_values.clear();
     save();
+    profiles::first_start();
 }
+
+bool empty() { return g_values.empty(); }
 
 int number(const std::string& name, int otherwise) {
     if (const auto it = g_plain.find(name); it != g_plain.end()) return it->second;
@@ -122,13 +126,20 @@ void set(const std::string& name, const std::string& value) {
     g_values[name] = value;
     save();
     apply(name);
+    profiles::changed(name, atoi(value.c_str()));
+}
+
+void change(const std::map<std::string, std::string>& values) {
+    for (const auto& [name, value] : values) {
+        g_plain.erase(name);
+        if (value.empty()) g_values.erase(name);
+        else g_values[name] = value;
+    }
+    save();
+    for (const auto& [name, value] : values) apply(name);
 }
 
 void set(const std::string& name, int value) { set(name, std::to_string(value)); }
-
-void forget(const std::string& name) {
-    if (g_values.erase(name)) save();
-}
 
 void apply_all() {
     for (const char* name : {"res_scale", "res_scale_drc", "dyn_res", "edge_smoothing", "depth_of_field", "bloom_strength", "shadows", "aniso", "vsync",
