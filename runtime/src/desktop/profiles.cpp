@@ -61,7 +61,7 @@ void choose(int profile) {
         to[kOwnKept] = "1";
         for (const auto& [name, value] : own_names()) to[own(name)] = options::word(name);
     }
-    if (profile == kCustom && kept)
+    if (kept && (profile == kCustom || chosen() != kCustom))
         for (const auto& [name, value] : own_names()) to[name] = options::word(own(name));
     take(to, profile);
     options::change(to);
@@ -70,7 +70,7 @@ void choose(int profile) {
 void first_start() {
     const int device = this_device();
     if (device == kCustom || !options::empty()) return;
-    std::map<std::string, std::string> to;
+    std::map<std::string, std::string> to = {{kOwnKept, "1"}};
     take(to, device);
     options::change(to);
 }
