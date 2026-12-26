@@ -15,7 +15,7 @@
     <string name="pc_no_code">Не удалось прочитать программу игры.</string>
     <string name="pc_fullscreen">Полноэкранный режим</string>
     <string name="pc_fullscreen_mac">Option+Return</string>
-    <string name="pc_fullscreen_tip">Нажмите %1$s для полноэкранного режима</string>
+    <string name="pc_fullscreen_tip">Нажмите %1$s для перехода в полноэкранный режим</string>
     <string name="pc_two_windows">Второе окно для GamePad</string>
     <string name="pc_two_windows_hint">Изображение телевизора и изображение GamePad показываются в отдельных окнах. %1$s делает то же самое.</string>
     <string name="pc_level_map_hint">Во время игры показывает карту уровня в окне GamePad. Выкл.: изображение GamePad из игры.</string>

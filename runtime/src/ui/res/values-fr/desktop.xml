@@ -15,7 +15,7 @@
     <string name="pc_no_code">Impossible de lire le programme du jeu.</string>
     <string name="pc_fullscreen">Plein écran</string>
     <string name="pc_fullscreen_mac">Option+Retour</string>
-    <string name="pc_fullscreen_tip">Appuyez sur %1$s pour le plein écran</string>
+    <string name="pc_fullscreen_tip">Appuyez sur %1$s pour passer en plein écran</string>
     <string name="pc_two_windows">Deuxième fenêtre pour le GamePad</string>
     <string name="pc_two_windows_hint">L\'image du téléviseur et celle du GamePad ont chacune leur fenêtre. %1$s fait la même chose.</string>
     <string name="pc_level_map_hint">Affiche une carte du niveau dans la fenêtre du GamePad pendant que vous jouez. Non : l\'image du GamePad du jeu.</string>
