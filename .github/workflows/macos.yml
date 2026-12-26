@@ -130,9 +130,5 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           MAC="paintsplash-macos-arm64-$VERSION.zip"; ls -la "$MAC"
-          until gh release view "$VERSION" --json body -q .body > notes.txt; do sleep 60; done
+          until gh release view "$VERSION" --json tagName > /dev/null; do sleep 60; done
           gh release upload "$VERSION" "$MAC" --clobber
-          if ! grep -qF "$MAC" notes.txt; then
-            printf '\n%s\n' "Mac (Apple silicon, macOS 13.3 or newer): $MAC, built from commit ${GITHUB_SHA::8}. The game has not been played on a Mac yet. The first time, macOS refuses to open the app: choose Done, then Open Anyway in System Settings, Privacy & Security." >> notes.txt
-            gh release edit "$VERSION" --notes-file notes.txt
-          fi
