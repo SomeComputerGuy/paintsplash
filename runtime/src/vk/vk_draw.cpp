@@ -547,6 +547,7 @@ struct Shader {
     // wants depth clamp, the shader also gets this variant
     bool clampWanted = false;
     Module* clampMod = nullptr;
+    Module* lateMod = nullptr;                // stencil after discard on Arm's driver (late_stencil_variant)
     uint64_t srcHash = 0;
     struct SplitAttr {
         uint32_t semantic;
@@ -678,8 +679,9 @@ static void start_module(Module* m) {
     m->pending = std::string();
 }
 
-static Module* module_for(std::string src, uint64_t key, bool vertex, bool defer);
+static Module* module_for(std::string src, uint64_t key, bool vertex, bool defer, bool optional = false);
 static bool depth_clamp_variant(const std::string& src, bool vertex, std::string& out);
+static bool late_stencil_variant(const std::string& src, std::string& out);
 
 static bool split_attributes(const Shader* sh, std::string& src) {
     for (auto& sa : sh->splitAttrs) {
@@ -722,13 +724,16 @@ static void compile_shader(Shader* sh, bool defer = false) {
     std::string clampSrc;
     if (sh->clampWanted && !R.features.depthClamp && depth_clamp_variant(src, sh->vertex, clampSrc))
         sh->clampMod = module_for(std::move(clampSrc), sh->key, sh->vertex, defer);
+    std::string lateSrc;
+    if (!sh->vertex && sh->discards && R.driverID == VK_DRIVER_ID_ARM_PROPRIETARY && late_stencil_variant(src, lateSrc))
+        sh->lateMod = module_for(std::move(lateSrc), sh->key, false, true, true);
     sh->mod = module_for(std::move(src), sh->key, sh->vertex, defer);
 }
 
 // the module of a translation: shared by identical sources; compiled now, or with defer only created
-// (the cache replay) and compiled on first use
+// (the cache replay) and compiled on first use. optional: most are never drawn, so it is not made ahead
 static size_t g_modules_new;
-static Module* module_for(std::string src, uint64_t key, bool vertex, bool defer) {
+static Module* module_for(std::string src, uint64_t key, bool vertex, bool defer, bool optional) {
     uint64_t hash = hash_bytes(src.data(), src.size(), vertex ? 0x5653ull : 0x5053ull) ^ src.size();
     auto it = g_modules.find(hash);
     if (it != g_modules.end()) {
@@ -740,12 +745,12 @@ static Module* module_for(std::string src, uint64_t key, bool vertex, bool defer
     m->hash = hash;
     g_modules[hash] = m;
     if (defer) {
-        g_modules_new += !spirv_cache_known(hash);
+        if (!optional) g_modules_new += !spirv_cache_known(hash);
         m->state = CS_DEFERRED;
         m->pending = std::move(src);
         m->key = key;
         m->vertex = vertex;
-        g_deferred_modules.push_back(m);
+        if (!optional) g_deferred_modules.push_back(m);
         return m;
     }
     compile_module(m, hash, key, vertex, std::move(src));
@@ -768,6 +773,17 @@ static bool depth_clamp_variant(const std::string& src, bool vertex, std::string
     if (eol == std::string::npos) return false;
     out = src;
     out.insert(eol, "; if (gl_Position.w > 0.0) gl_Position.z = max(gl_Position.z, 0.0)");
+    return true;
+}
+
+// Arm's driver writes the stencil before the shader discards when the draw has no depth test, so a mask
+// cut out by a texture becomes a full rectangle (PPSSPP: Mali-G78 driver r38, Mali-G57 driver r54). A shader
+// that writes its own depth is tested after it ran. The depth itself is not used: the test is off.
+static bool late_stencil_variant(const std::string& src, std::string& out) {
+    const size_t main = src.find("void main()"), open = main == std::string::npos ? main : src.find('{', main);
+    if (open == std::string::npos) return false;
+    out = src;
+    out.insert(open + 1, "\ngl_FragDepth = gl_FragCoord.z;");
     return true;
 }
 
@@ -1644,6 +1660,7 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
             a->state.store(twin->state.load());
             a->clampWanted = twin->clampWanted;
             a->clampMod = twin->clampMod;
+            a->lateMod = twin->lateMod;
             a->gatherUnits = twin->gatherUnits;
             a->discards = twin->discards;
             a->fromPack = twin->fromPack;
@@ -1945,6 +1962,11 @@ struct PipelineState {
 // Kept in intTargets' unused bits, so PipelineState (and the shader cache's pipeline recipes, which
 // hold it as it is) keeps its size: a larger one made every cached recipe unreadable.
 static uint32_t hud_cov_slot(const PipelineState& st) { return st.intTargets >> 28; }
+static Module* pixel_module(const Shader* ps, const PipelineState& st) {
+    const bool writesStencil = (st.depthControl & (0x3Fu << 11)) || ((st.depthControl & 0x80u) && (st.depthControl & (0x3Fu << 23)));  // fail and pass operations, front and back
+    const bool stencilOnly = st.pass.depth && st.pass.stencil && (st.depthControl & 3) == 1 && writesStencil;  // stencil test on, depth test off
+    return stencilOnly && ps->lateMod && ps->lateMod->state != CS_FAILED ? ps->lateMod : ps->mod;
+}
 constexpr uint32_t kTwinSlot = 8;
 static void set_hud_cov_slot(PipelineState& st, uint32_t slot) { st.intTargets = (st.intTargets & 0x0FFFFFFFu) | (slot << 28); }
 
@@ -2344,10 +2366,15 @@ static void add_vertex_input(PipelineDesc& d, const uint32_t* regs, const Shader
 }
 
 static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, LatteFetchShader* fs, uint64_t fsKey, const PipelineState& st) {
-    if (hud_cov_slot(st) && !coverage_module(ps->mod, hud_cov_slot(st) & kTwinSlot).module) return nullptr;  // (never a pipeline without its module)
+    Module* pm = pixel_module(ps, st);
+    if (pm != ps->mod) {
+        start_module(pm);
+        if (unfinished(pm)) needed_now(pm->ahead, pm);
+        if (hud_cov_slot(st)) wait_compiled(pm->state);
+    }
+    if (hud_cov_slot(st) && !coverage_module(pm, hud_cov_slot(st) & kTwinSlot).module) return nullptr;  // (never a pipeline without its module)
     // depth clamp emulated (depth_clamp_variant): the variant pair, once compiled; else as before
     Module* vm = vs->mod;
-    Module* pm = ps->mod;
     if (st.depthClamp && !R.features.depthClamp && vs->clampMod) {
         start_module(vs->clampMod);
         if (vs->clampMod->state != CS_FAILED) {
@@ -4083,7 +4110,7 @@ static uint64_t recipe_hash(const uint32_t* regs, Shader* vs, Shader* ps, uint64
 }
 static uint64_t cached_content(PipelineRecipe r, const Shader* vs, const Shader* ps) {
     r.vsKey = (r.st.depthClamp && !R.features.depthClamp && vs->clampMod ? vs->clampMod : vs->mod)->hash;
-    r.psKey = ps->mod->hash;
+    r.psKey = pixel_module(ps, r.st)->hash;
     return recipe_hash(r);
 }
 static uint64_t cached_content(const uint32_t* regs, Shader* vs, Shader* ps, uint64_t fsKey, const PipelineState& st) {
