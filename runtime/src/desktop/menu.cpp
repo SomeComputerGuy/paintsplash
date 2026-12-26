@@ -262,7 +262,7 @@ std::vector<Row> graphics() {
     two.hint = text("pc_two_windows_hint", {second_window_key()});
     const Row profile{.kind = Row::Choice, .label = text("opt_profile"), .hint = text("opt_profile_hint"), .values = profiles::names(), .at = profiles::chosen(), .act = profiles::choose};
     std::vector<Row> rows = {heading("opt_group_picture"), profile, rate, lossless::row(), page("opt_page_res", text("opt_page_res_hint"), resolutions), page("opt_page_quality", text("opt_page_quality_hint"), quality),
-            choice("opt_aspect", "opt_aspect_hint", "tv_aspect", kAspects, ui::text_list("aspect_modes"), 0),
+            choice(options::number("two_windows", windows::count() == 2) ? "opt_aspect_tv" : "opt_aspect", "opt_aspect_hint", "tv_aspect", kAspects, ui::text_list("aspect_modes"), 0),
             overlay::row(), heading("opt_page_screen"),
             {.kind = Row::Toggle, .label = text("pc_fullscreen"), .hint = fullscreen_key(), .values = on_off(), .at = windows::fullscreen(), .act = [](int on) { windows::set_fullscreen(on); }},
             two};

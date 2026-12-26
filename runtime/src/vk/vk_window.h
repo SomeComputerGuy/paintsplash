@@ -69,6 +69,7 @@ bool builtin_frame_generation();
 // how the TV picture fills its area: 0 original aspect ratio (bars), 1 stretched, 2 filled (cut)
 void set_tv_aspect(int mode);
 int tv_aspect();
+int picture_shape();  // the same for the one picture of a single screen, 0 while there are two
 void set_drc_shape(int shape);
 void set_drc_spread(float aspect, bool whole);
 void set_cut(uint32_t parts, float missingLeft, float missingRight, float white);

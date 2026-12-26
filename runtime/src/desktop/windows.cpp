@@ -215,10 +215,10 @@ ANativeWindow* window_of(SDL_WindowID id) {
     return nullptr;
 }
 
-bool point_in(const ANativeWindow& w, float a, float x, float y, float& u, float& v) {
+bool point_in(const ANativeWindow& w, float a, float x, float y, float& u, float& v, int shape = 0) {
     const float density = SDL_GetWindowPixelDensity(w.sdl), W = w.width, H = w.height;
     if (W <= 0 || H <= 0 || a <= 0) return false;
-    const float width = std::min(W, H * a), height = width / a;
+    const float width = shape == 1 ? W : shape == 2 ? std::max(W, H * a) : std::min(W, H * a), height = shape == 1 ? H : width / a;
     u = (x * density - (W - width) / 2) / width;
     v = (y * density - (H - height) / 2) / height;
     const bool inside = u >= 0 && u <= 1 && v >= 0 && v <= 1;
@@ -244,7 +244,7 @@ void mouse(SDL_WindowID id, float x, float y, int down) {
         const bool on_page = point_in(*w, 16 / 9.0f, x, y, u, v);
         if ((on_page || down <= 0) && level_page::touch(u, v, down)) return;
     }
-    const bool inside = point_in(*w, gfx::drc_picture_aspect(), x, y, u, v);
+    const bool inside = point_in(*w, gfx::drc_picture_aspect(), x, y, u, v, w == &g_game ? gfx::picture_shape() : 0);
     if (down > 0 && inside) g_touching = w->sdl;
     if (g_touching != w->sdl) return;
     if (down == 0) g_touching = nullptr;

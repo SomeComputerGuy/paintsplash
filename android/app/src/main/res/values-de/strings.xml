@@ -42,8 +42,10 @@
     <string name="opt_shadows_near">Nur nahe</string>
     <string name="opt_shadows_hint">Nur nahe: keine weit weg von der Kamera. Aus: gar keine. Beides ist weniger Arbeit für schwächere Geräte.</string>
     <string name="opt_aspect">Seitenverhältnis</string>
-    <string name="opt_aspect_hint">16:9 behält die Form, mit Balken. Strecken füllt den Bildschirm. Füllen schneidet die Ränder ab. Das GamePad-Bild ändert sich nicht.</string>
-    <string name="opt_aspect_hint_tv">16:9 behält die Form, mit Balken. Strecken füllt den Fernseher. Füllen schneidet die Ränder ab. Das GamePad-Bild ändert sich nicht.</string>
+    <string name="opt_aspect_top">Seitenverhältnis des oberen Bildschirms</string>
+    <string name="opt_aspect_tv">Seitenverhältnis des TV-Bilds</string>
+    <string name="opt_aspect_hint">16:9 behält die Form, mit Balken. Strecken füllt den Bildschirm. Füllen schneidet die Ränder ab.</string>
+    <string name="opt_aspect_hint_tv">16:9 behält die Form, mit Balken. Strecken füllt den Fernseher. Füllen schneidet die Ränder ab.</string>
     <string name="opt_auto_slot">Autospeicher %1$d</string>
     <string name="opt_auto_state">Automatischer Speicherstand</string>
     <string name="opt_auto_state_hint">Legt beim Spielen in Abständen einen Speicherstand an. Die zwei Auto-Plätze wechseln sich ab.</string>

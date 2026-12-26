@@ -831,10 +831,12 @@ final class ControlsView extends SeeThroughView {
     }
 
     static void fitPicture(RectF out) {
+        int shape = Native.getOption("picture_shape");
+        if (shape == 1) return;
         float pa = Native.drcPictureAspect();
         if (!(pa > 0.1f)) pa = 16f / 9f;
         float pw = out.width(), ph = out.height();
-        if (pw / ph > pa) out.inset((pw - ph * pa) / 2, 0);
+        if (pw / ph > pa == (shape == 0)) out.inset((pw - ph * pa) / 2, 0);
         else out.inset(0, (ph - pw / pa) / 2);
     }
 

@@ -39,8 +39,10 @@
     <string name="opt_shadows_near">Só próximas</string>
     <string name="opt_shadows_hint">Só próximas: nenhuma longe da câmara. Desligado: nenhuma sombra. Ambas dão menos trabalho a dispositivos mais fracos.</string>
     <string name="opt_aspect">Proporção</string>
-    <string name="opt_aspect_hint">16:9 mantém a forma com barras. Esticar preenche o ecrã. Encher corta as bordas. Não altera a imagem do GamePad.</string>
-    <string name="opt_aspect_hint_tv">16:9 mantém a forma com barras. Esticar preenche a TV. Encher corta as bordas. Não altera a imagem do GamePad.</string>
+    <string name="opt_aspect_top">Proporção do ecrã superior</string>
+    <string name="opt_aspect_tv">Proporção da imagem da TV</string>
+    <string name="opt_aspect_hint">16:9 mantém a forma com barras. Esticar preenche o ecrã. Encher corta as bordas.</string>
+    <string name="opt_aspect_hint_tv">16:9 mantém a forma com barras. Esticar preenche a TV. Encher corta as bordas.</string>
     <string name="opt_auto_slot">Guardar automaticamente %1$d</string>
     <string name="opt_auto_state">Estado guardado automaticamente</string>
     <string name="opt_auto_state_hint">Cria um estado guardado de tempos a tempos enquanto jogas. As duas ranhuras automáticas alternam-se.</string>

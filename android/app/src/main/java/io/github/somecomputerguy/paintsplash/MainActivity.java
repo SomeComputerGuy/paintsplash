@@ -1395,7 +1395,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         SafeStart.option("shadows", shadows());
         SafeStart.option("aniso", prefs.getBoolean("aniso", Native.getOption("aniso") != 0) ? 1 : 0);
         Native.setOption("vsync", prefs.getBoolean("vsync", false) ? 1 : 0);
-        SafeStart.option("tv_aspect", prefs.getInt("tv_aspect", 0));
+        sendAspect();
         Native.setOption(FrameRate.KEY_60, native60() ? 1 : 0);
         Native.setOption("one_picture", drcDisplay != null && wantedPictures().one() ? 1 : 0);
         Native.setOption("drc_shape", drcShape());
@@ -1719,6 +1719,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void windowChanged() {
         if (drcDisplay != null && !isDestroyed() && split != below()) updateDrcDisplay();
+        if (openMenu != null) openMenu.displaysChanged();
     }
 
     boolean singleMode() { return drcDisplay != null && wantedPictures().one(); }
@@ -1774,6 +1775,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         int w = m != null ? m.getPhysicalWidth() : r.width(), h = m != null ? m.getPhysicalHeight() : r.height();
         return !Pictures.wide(w, wantedPictures().padOn == Pictures.BELOW ? Pictures.gameLines(w, h) : h);
     }
+
+    // without the row in the settings the choice changes nothing: it may have been made on the other side of a foldable
+    private void sendAspect() { SafeStart.option("tv_aspect", tvOutput == null || aspectMatters() ? prefs.getInt("tv_aspect", 0) : 0); }
+
+    boolean onePicture() { return wantedPictures().one(); }
 
     String displaysNow() {
         return wantedPictures() + ", now " + pictures + ", second " + (secondDisplay() != null) + ", TV " + (tvDisplay() != null) + ", both " + bothOffered() + ", aspect " + aspectMatters();
@@ -1873,6 +1879,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         preferDisplayMode();
         oneDisplay = checkOneDisplay();
         if (surfaceW == 0 || surfaceH == 0 || controls == null) return;
+        sendAspect();
         boolean down = tvShows() && putDown();
         int shown = down ? Pictures.ONE : ownShows();
         float W = down ? tvOutput.width() : surfaceW, H = down ? tvOutput.height() : surfaceH;
@@ -1890,7 +1897,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (drc != null && shown != Pictures.GAME && (!tvShows() || down)) Native.setDrcPhysical(down ? (int) W : output(surfaceW), down ? (int) H : output(surfaceH));
         if (down && drc != null) drc = new RectF(drc.left * surfaceW / W, drc.top * surfaceH / H, drc.right * surfaceW / W, drc.bottom * surfaceH / H);
         padShown |= cut;
-        controls.setDrcRect(cut ? fit(full, DRC_ASPECT) : drc == null ? null : fit(drc, DRC_ASPECT));
+        controls.setDrcRect(cut ? fit(full, DRC_ASPECT) : drc == null ? null : Native.getOption("picture_shape") != 0 ? drc : fit(drc, DRC_ASPECT));
         controls.setTvRect(dark || cut || tv.right < 0 ? null : fit(tv, TV_ASPECT));
         controls.setPerfHud(SafeStart.used("perf_hud", prefs.getBoolean("perf_hud", false)));
         controls.setPerfItems(prefs.getInt("perf_items", PerfLine.ALL));
@@ -2872,7 +2879,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void setTvAspect(int i) {
         i = MenuRules.pick(i, 3, 0);
         prefs.edit().putInt("tv_aspect", i).apply();
-        SafeStart.option("tv_aspect", i);
         updateLayout();
     }
 

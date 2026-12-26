@@ -42,8 +42,10 @@
     <string name="opt_shadows_near">近くのみ</string>
     <string name="opt_shadows_hint">近くのみ：カメラから遠い影を表示しません。オフ：影を表示しません。どちらも負荷が軽くなります。</string>
     <string name="opt_aspect">画面比率</string>
-    <string name="opt_aspect_hint">「16:9」は黒帯付き、「引き伸ばし」は画面いっぱい、「ズーム」は端を切って表示します。GamePad画面は変わりません。</string>
-    <string name="opt_aspect_hint_tv">「16:9」は黒帯付き、「引き伸ばし」はテレビいっぱい、「ズーム」は端を切って表示します。GamePad画面は変わりません。</string>
+    <string name="opt_aspect_top">上画面の比率</string>
+    <string name="opt_aspect_tv">テレビの画面比率</string>
+    <string name="opt_aspect_hint">「16:9」は黒帯付き、「引き伸ばし」は画面いっぱい、「ズーム」は端を切って表示します。</string>
+    <string name="opt_aspect_hint_tv">「16:9」は黒帯付き、「引き伸ばし」はテレビいっぱい、「ズーム」は端を切って表示します。</string>
     <string name="opt_auto_slot">オートセーブ %1$d</string>
     <string name="opt_auto_state">自動途中セーブ</string>
     <string name="opt_auto_state_hint">プレイ中、一定時間ごとに自動で途中セーブします。2つのオート枠を交互に使います。</string>

@@ -2178,6 +2178,16 @@ bool keep_last_picture() {
     return false;
 }
 
+// With one picture the game draws it as the GamePad's: the setting for the TV picture shapes that one too.
+// Fill never cuts a page that is there to be touched: its buttons are at the edges.
+std::atomic<bool> g_only_picture{false};  // set with the layout, read by the render thread and the app without the window lock
+int only_picture_mode() {
+    if (!g_only_picture.load(std::memory_order_relaxed) || g_backdrop_tv.load(std::memory_order_relaxed)) return 0;
+    const int mode = g_tv_aspect.load(std::memory_order_relaxed);
+    using namespace game_state;
+    return mode == 2 && (now() & (kMenu | kChoosing | kLooking | kCardsLeaving | kCutout)) ? 0 : mode;
+}
+
 std::atomic<DrcPage*> g_page{nullptr};
 DrcPage* page_over_game() {
     DrcPage* const page = g_page.load(std::memory_order_acquire);
@@ -2225,7 +2235,7 @@ bool take_window_picture(WindowPicture& to, uint64_t waitNs) {
 
 struct Composed {
     ScreenRect first, second;
-    int tvMode = 0;
+    int tvMode = 0, secondMode = 0;
     bool tv = false, hidden = false, second_drawn = false, cut = false, backdrop = false;
 };
 
@@ -2250,7 +2260,8 @@ bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* 
     const ScreenRect drcRect = cut ? g_tv_rect : g_drc_rect;
     const bool secondDrawn = backdrop ? (bool)R.tv.img.image : (drcVisible && (bool)R.drc.img.image);
     Screen& secondScr = backdrop ? R.tv : R.drc;
-    TrimRect secondPx = secondDrawn ? quad_pixels(secondScr, drcRect, g_sc.extent, 0, false) : TrimRect{};
+    const int secondMode = only_picture_mode();
+    TrimRect secondPx = secondDrawn ? quad_pixels(secondScr, drcRect, g_sc.extent, secondMode, false) : TrimRect{};
     const bool tvDrawn = g_tv_rect.w >= 0 && R.tv.img.image && !(cut && !cut_slides() && trim_covers({secondPx}, quad_pixels(R.tv, g_tv_rect, g_sc.extent, tvMode, true)));
     TrimRect tvPx = tvDrawn ? quad_pixels(R.tv, g_tv_rect, g_sc.extent, tvMode, false) : TrimRect{};
     const bool hideTv = !cut && tvDrawn && secondDrawn && trim_covers({secondPx}, quad_pixels(R.tv, g_tv_rect, g_sc.extent, tvMode, true));
@@ -2274,13 +2285,13 @@ bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* 
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
         if (tvDrawn && !hideTv) draw_screen(cmd, R.tv, g_tv_rect, g_sc.extent, tvMode);
         if (backdrop) draw_screen(cmd, R.tv, g_drc_rect, g_sc.extent);
-        else if (drcVisible) draw_screen(cmd, R.drc, drcRect, g_sc.extent, 0, 0, false, cut ? g_cut_missing : std::array<float, 2>{});
+        else if (drcVisible) draw_screen(cmd, R.drc, drcRect, g_sc.extent, secondMode, 0, false, cut ? g_cut_missing : std::array<float, 2>{});
         if (hideTv) draw_screen(cmd, R.tv, g_tv_rect, g_sc.extent, tvMode);
     }
     vkCmdEndRenderPass(cmd);
     on_complete([free = to.free] { g_acquire_free.push_back(free); });
     to.submitId = submit({to.free}, {g_sc.renderDone[idx]});
-    if (composed) *composed = {g_tv_rect, drcRect, tvMode, tvDrawn, hideTv, secondDrawn, cut, backdrop};
+    if (composed) *composed = {g_tv_rect, drcRect, tvMode, secondMode, tvDrawn, hideTv, secondDrawn, cut, backdrop};
     return true;
 }
 
@@ -3216,7 +3227,7 @@ bool present_frame_between() {
         const int slot = k < realAt ? k : k + 1;
         to.time[k] = planned && at[slot] != FgPacer::kDrop ? time[slot] : (float)(slot - realAt) / (float)steps;
     }
-    if (generate) fit(padOnly ? on.second : on.first, (float)to.picture->img.width / std::max(1u, to.picture->img.height), to.rect, size, padOnly ? 0 : on.tvMode);
+    if (generate) fit(padOnly ? on.second : on.first, (float)to.picture->img.width / std::max(1u, to.picture->img.height), to.rect, size, padOnly ? on.secondMode : on.tvMode);
     to.take = [&](const bool (&wanted)[3], VkImageView (&views)[3]) {
         wl = window_for_drawing();
         for (int k = 0; k + 1 < steps; k++) {
@@ -3338,11 +3349,13 @@ bool present_frame_fg() {
 
     ScreenRect tvRect, drcRect;
     bool drcVisible;
+    int secondMode;
     {
         const std::unique_lock<std::mutex> wl = window_for_drawing();
         tvRect = g_tv_rect;
         drcRect = g_drc_rect;
         drcVisible = g_drc_visible;
+        secondMode = only_picture_mode();
     }
     const bool cut = cut_on_top(tvRect, drcVisible);
     if (cut) {
@@ -3357,7 +3370,7 @@ bool present_frame_fg() {
                     quad_pixels(R.tv, tvRect, {w, h}, tvMode, true));
     std::vector<TrimRect> drawnPx;
     if (tvRect.w >= 0 && R.tv.img.image && !(hideTv && cut)) drawnPx.push_back(quad_pixels(R.tv, tvRect, {w, h}, tvMode, false));
-    if (secondDrawn) drawnPx.push_back(quad_pixels(backdrop ? R.tv : R.drc, drcRect, {w, h}, 0, false));
+    if (secondDrawn) drawnPx.push_back(quad_pixels(backdrop ? R.tv : R.drc, drcRect, {w, h}, secondMode, false));
     const bool covered = g_comp.pipeline && trim_covers(drawnPx, {0, 0, (int)w, (int)h});
     if (R.tv.img.image) prepare(R.tv.img, Use::SAMPLED);
     if (R.drc.img.image) prepare(R.drc.img, Use::SAMPLED);
@@ -3383,7 +3396,7 @@ bool present_frame_fg() {
     if (g_comp.pipeline) {
         if (tvRect.w >= 0 && !hideTv) draw_screen(cmd, R.tv, tvRect, {w, h}, tvMode);
         if (backdrop) draw_screen(cmd, R.tv, drcRect, {w, h});
-        else if (drcVisible) draw_screen(cmd, R.drc, drcRect, {w, h}, 0, 0, false, cut ? g_cut_missing : std::array<float, 2>{});
+        else if (drcVisible) draw_screen(cmd, R.drc, drcRect, {w, h}, secondMode, 0, false, cut ? g_cut_missing : std::array<float, 2>{});
         if (hideTv && !cut) draw_screen(cmd, R.tv, tvRect, {w, h}, tvMode);
     }
     vkCmdEndRenderPass(cmd);
@@ -3538,6 +3551,7 @@ bool builtin_frame_generation() { return rp::enabled(); }
 
 void set_tv_aspect(int mode) { g_tv_aspect = std::clamp(mode, 0, 2); }
 int tv_aspect() { return g_tv_aspect.load(); }
+int picture_shape() { return only_picture_mode(); }
 void set_drc_shape(int shape) { g_drc_shape = std::clamp(shape, 0, 2); }
 int drc_shape() { return g_drc_shape.load(); }
 
@@ -3557,6 +3571,7 @@ void set_layout(ScreenRect tv, ScreenRect drc, bool drcVisible, bool offTv) {
         g_drc_rect = drc;
         g_drc_visible = drcVisible;
         g_off_tv_layout = offTv;
+        g_only_picture = offTv && drcVisible && tv.w < 0;
         if (!g_sc.window) return;
     }
     show_soon(kMainWindow);

@@ -153,7 +153,7 @@ void latch_resolution_scale() {
         g_drc_mode = v;
     g_tv_phys_snap = g_tv_phys.load(std::memory_order_relaxed);
     g_drc_phys_snap = g_drc_phys.load(std::memory_order_relaxed);
-    g_drc_letterboxed_snap = drc_shape() != 1 && !R.drc.fill && !drc_spread();
+    g_drc_letterboxed_snap = drc_shape() != 1 && !R.drc.fill && !drc_spread() && picture_shape() == 0;
     v = tv_base_scale();
     if (v != g_res_setting) {
         g_res_setting = v;
