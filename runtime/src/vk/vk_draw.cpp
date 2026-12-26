@@ -1839,7 +1839,8 @@ struct PassFormats {  // only uint32 members: hashed as raw bytes
 // clears instead of loading; render passes that differ only in that stay compatible)
 constexpr uint32_t kClearDepth = 1u << 8, kClearStencil = 1u << 9;
 constexpr uint32_t kUnstored = 1u << 10;
-constexpr uint32_t kDepthAsWas = 1u << 24, kDepthRead = 1u << 25, kTwinAnew = 1u << 26;
+constexpr uint32_t kAnew = 1u << 19;
+constexpr uint32_t kDepthAsWas = 1u << 27, kDepthRead = 1u << 28;
 static VkRenderPass get_render_pass(const PassFormats& pf, uint32_t clears = 0) {
     static std::unordered_map<uint64_t, VkRenderPass> cache;
     uint64_t h = hash_bytes(&pf, sizeof pf, hash_bytes(&clears, sizeof clears));
@@ -1855,7 +1856,7 @@ static VkRenderPass get_render_pass(const PassFormats& pf, uint32_t clears = 0) 
         VkAttachmentDescription a{};
         a.format = (VkFormat)pf.color[i];
         a.samples = VK_SAMPLE_COUNT_1_BIT;
-        a.loadOp = clears & (1u << i) ? VK_ATTACHMENT_LOAD_OP_CLEAR : clears & kTwinAnew && i ? VK_ATTACHMENT_LOAD_OP_DONT_CARE : VK_ATTACHMENT_LOAD_OP_LOAD;
+        a.loadOp = clears & (1u << i) ? VK_ATTACHMENT_LOAD_OP_CLEAR : clears & (kAnew << i) ? VK_ATTACHMENT_LOAD_OP_DONT_CARE : VK_ATTACHMENT_LOAD_OP_LOAD;
         a.storeOp = clears & (kUnstored << i) ? VK_ATTACHMENT_STORE_OP_DONT_CARE : VK_ATTACHMENT_STORE_OP_STORE;
         a.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
         a.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
@@ -3539,7 +3540,7 @@ static void bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint3
 static uint64_t g_pass_serial = 0;  // render passes begun by draws (the fast path stays within one)
 
 static bool ensure_pass(Surface* const* colors, const uint32_t* colorSlices, Surface* depth, uint32_t depthSlice, uint32_t w,
-                        uint32_t h, const PassFormats& pf, bool depthRead, bool depthWritten) {
+                        uint32_t h, const PassFormats& pf, bool depthRead, bool depthWritten, uint32_t anew) {
     if (depth && depthWritten) {
         before_write(depth->img);
         if (depth == g_depth_copy.from) g_depth_copy.made = false;
@@ -3555,7 +3556,7 @@ static bool ensure_pass(Surface* const* colors, const uint32_t* colorSlices, Sur
     prefetch_pass_reads(colors, depth, w, h);
     // clears the game asked for that wait for this pass (Image::pendingClear) become its load ops
     VkClearValue clearValues[9] = {};
-    uint32_t clears = 0;
+    uint32_t clears = anew * kAnew;
     {
         uint32_t k = 0;
         VkImageAspectFlags aspects;
@@ -3570,10 +3571,7 @@ static bool ensure_pass(Surface* const* colors, const uint32_t* colorSlices, Sur
         }
     }
     for (int i = 0; i < 8; i++)
-        if (colors[i]) {
-            prepare(colors[i]->img, Use::COLOR);
-            if (colors[i] == &g_twin.target) clears |= kTwinAnew;
-        }
+        if (colors[i]) prepare(colors[i]->img, Use::COLOR);
     if (depthRead) clears |= kDepthRead;
     if (depth) prepare(depth->img, depthRead ? Use::DEPTH_READ : Use::DEPTH);
     VkImageView views[9];
@@ -6662,7 +6660,10 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     }
     for (int i = 0; i < 8; i++)
         if ((replaced >> (8 + i)) & 1) before_write(colors[i]->img, true), first_use(colors[i]->img, true);
-    if (!ensure_pass(colors, colorSlices, depth, depthSlice, w, h, st.pass, depthRead, depthWritten)) { g_skip[SK_PASS]++; return; }
+    // a pipeline still being made may fail, and its draw is then left out; a pack's program may cover less
+    const bool whole = pipe->status.load(std::memory_order_acquire) == CS_READY && !vs->fromPack && !ps->fromPack;
+    const uint32_t anew = whole ? (replaced | replaced >> 8) & 0xFF : 0;
+    if (!ensure_pass(colors, colorSlices, depth, depthSlice, w, h, st.pass, depthRead, depthWritten, anew)) { g_skip[SK_PASS]++; return; }
     g_feedback_swaps.clear();
     for (const CopySwap& c : g_copy_swaps)
         if (c.unread.commands == R.cmdSerial) rec::drop_copy(c.unread.at);
