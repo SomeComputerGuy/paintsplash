@@ -8,7 +8,7 @@ final class Profiles {
     private Profiles() {}
 
     static final String KEY = "profile", OWN = "profile_custom", OWN_120 = "profile_custom_120", OWN_60 = "profile_custom_60", CHANGED = "profile_changed", NEW_LOOK = "new_look";
-    static final int CUSTOM = 0, AYN_THOR = 1, SHIELD_PRO = 2, PIXEL_PRO = 3, COUNT = 4;
+    static final int CUSTOM = 0, AYN_THOR = 1, SHIELD_PRO = 2, PIXEL_PRO = 3, PIXEL_BASE = 4, COUNT = 5;
 
     static final Object[][] THOR = {
             {"output_res", 0}, {"res_scale", "1.5"}, {"res_scale_drc", "auto"}, {"dyn_res_min", 0},
@@ -25,10 +25,16 @@ final class Profiles {
             {"fps_generated", true}, {"fg_enabled", false},
     };
 
-    static final Object[][] PIXEL = {
+    static final Object[][] PRO = {
             {"output_res", 0}, {"res_scale", "2"}, {"res_scale_drc", "auto"}, {"dyn_res_min", 0},
             {"edge_smoothing", false}, {"depth_of_field", true}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", true},
             {"fps_generated", true}, {"fg_enabled", false},
+    };
+
+    static final Object[][] PIXEL = {
+            {"output_res", 0}, {"res_scale", "1.5"}, {"res_scale_drc", "auto"}, {"dyn_res_min", 0},
+            {"edge_smoothing", false}, {"depth_of_field", true}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", true},
+            {FrameRate.KEY_120, true}, {"fps_generated", true}, {"fg_enabled", false},
     };
 
     static Object fallback(String key, java.util.function.ToIntFunction<String> live) {
@@ -69,7 +75,20 @@ final class Profiles {
         return out.toArray(new Object[0][]);
     }
 
-    static Object[][] values(int profile) { return profile == AYN_THOR ? THOR : profile == SHIELD_PRO ? SHIELD : profile == PIXEL_PRO ? PIXEL : new Object[0][]; }
+    static Object[][] values(int profile) {
+        switch (profile) {
+            case AYN_THOR: return THOR;
+            case SHIELD_PRO: return SHIELD;
+            case PIXEL_PRO: return PRO;
+            case PIXEL_BASE: return PIXEL;
+            default: return new Object[0][];
+        }
+    }
+
+    static boolean fast(int profile) {
+        for (Object[] kv : values(profile)) if (kv[0].equals(FrameRate.KEY_120)) return (Boolean) kv[1];
+        return false;
+    }
 
     static boolean thor(String manufacturer, String model) {
         return "AYN".equalsIgnoreCase(manufacturer) && model != null && model.toLowerCase(java.util.Locale.ROOT).contains("thor");
@@ -78,7 +97,8 @@ final class Profiles {
     static int made(String manufacturer, String model, String device) {
         if (thor(manufacturer, model)) return AYN_THOR;
         if ("NVIDIA".equalsIgnoreCase(manufacturer) && "mdarcy".equals(device)) return SHIELD_PRO;
-        return "Google".equalsIgnoreCase(manufacturer) && model != null && model.matches("Pixel 1[01] Pro( XL| Fold)?") ? PIXEL_PRO : CUSTOM;
+        if (!"Google".equalsIgnoreCase(manufacturer) || model == null) return CUSTOM;
+        return model.matches("Pixel 1[01] Pro( XL| Fold)?") ? PIXEL_PRO : model.matches("Pixel 1[01]") ? PIXEL_BASE : CUSTOM;
     }
 
     static int thisDevice() { return made(android.os.Build.MANUFACTURER, android.os.Build.MODEL, android.os.Build.DEVICE); }
@@ -91,9 +111,9 @@ final class Profiles {
     static int current(SharedPreferences p) { return current(p.getAll(), thisDevice()); }
 
     static int afterChange(int profile, String key, Object value) {
-        if (profile != CUSTOM && (FrameRate.KEY_120.equals(key) || FrameRate.KEY_60.equals(key)) && Boolean.TRUE.equals(value)) return CUSTOM;
         for (Object[] kv : values(profile))
             if (kv[0].equals(key)) return kv[1].equals(value) ? profile : CUSTOM;
+        if ((FrameRate.KEY_120.equals(key) || FrameRate.KEY_60.equals(key)) && Boolean.TRUE.equals(value)) return CUSTOM;
         return profile;
     }
 
@@ -151,7 +171,7 @@ final class Profiles {
         if (profile != CUSTOM && current(a.prefs) == CUSTOM && !(a.prefs.getBoolean(CHANGED, false) && a.prefs.contains(OWN)))
             e.putString(OWN, pack(a.prefs.getAll(), Native::getOption)).putBoolean(OWN_120, a.prefs.getBoolean(FrameRate.KEY_120, false))
                     .putBoolean(OWN_60, a.prefs.getBoolean(FrameRate.KEY_60, false));
-        if (profile != CUSTOM) e.putBoolean(FrameRate.KEY_120, false);
+        if (profile != CUSTOM) e.putBoolean(FrameRate.KEY_120, fast(profile));
         else if (a.prefs.contains(OWN)) e.putBoolean(FrameRate.KEY_120, a.prefs.getBoolean(OWN_120, false));
         final boolean native60 = profile == CUSTOM && a.prefs.getBoolean(a.prefs.contains(OWN) ? OWN_60 : FrameRate.KEY_60, false);
         e.apply();
@@ -165,6 +185,7 @@ final class Profiles {
                 case "dyn_res_min": a.setDynRes((Integer) v > 0); break;
                 case "bloom_strength": a.setBloom((Integer) v); break;
                 case "shadows": a.setShadows((Integer) v); break;
+                case FrameRate.KEY_120: break;
                 case "fps_generated": a.setFpsGenerated((Boolean) v); break;
                 case "fg_enabled":
                     if ((Boolean) v && a.hasFrameGenDll()) a.enableFrameGen(null);

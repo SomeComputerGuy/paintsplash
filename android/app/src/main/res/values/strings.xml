@@ -81,7 +81,8 @@
     <string name="cs_profile_keep">Keep my settings</string>
     <string name="profile_ayn_thor" translatable="false">AYN Thor</string>
     <string name="profile_shield_pro" translatable="false">Shield TV Pro</string>
-    <string name="profile_pixel_pro" translatable="false">Pixel 10 Pro, 11 Pro</string>
+    <string name="profile_pixel_pro" translatable="false">Pixel 10/11 Pro</string>
+    <string name="profile_pixel" translatable="false">Pixel 10/11</string>
     <string name="cs_face_text">How should the four buttons on the right work?\n\nBy position: as on the Wii U GamePad. The bottom one is the Wii U\'s B, the right one A.\n\nBy letters: your controller\'s A is the game\'s A, B is B, X is X and Y is Y.</string>
     <string name="cs_face_letters">By letters</string>
     <string name="cs_face_position">By position</string>
