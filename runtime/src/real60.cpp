@@ -78,6 +78,7 @@ const Code kSites[] = {
     {0x02424518, "bla import.paintsplash.Real60Add_12_7_31"}, {0x024245B8, "bla import.paintsplash.Real60Add_0_8_31"},
     {0x02424610, "bla import.paintsplash.Real60Add_13_10_31"}, {0x02424668, "bla import.paintsplash.Real60Add_7_12_31"},
     {0x024246C0, "bla import.paintsplash.Real60Add_12_7_31"}, {0x02424718, "bla import.paintsplash.Real60Add_3_9_31"},
+    {0x02425C70, "bla import.paintsplash.Real60Touches"},
     {0x02429D2C, "bla import.paintsplash.Real60Up_11_11"}, {0x0242ABF4, "bla import.paintsplash.Real60Add_3_13_31"},
     {0x0242C1E4, "bla import.paintsplash.Real60DownTest_8_8"}, {0x02430694, "bla import.paintsplash.Real60Up_5_5"},
     {0x02430D50, "bla import.paintsplash.Real60Add_10_10_7"}, {0x02430D54, "bla import.paintsplash.Real60Add_6_8_13"},
@@ -278,6 +279,7 @@ constexpr uint32_t kSteps[] = {40, 52, 88, 136, 184};
 constexpr uint32_t kLimit = 216;
 constexpr int kLater = 10;
 constexpr uint32_t kPressed = 28, kReleased = 32;
+constexpr uint32_t kTouches = 280;
 constexpr uint32_t kLooped = 86;
 constexpr uint8_t kLoopedBefore = 2;
 
@@ -440,6 +442,11 @@ uint32_t before(uint32_t buttons) { return g_inside && g_pad_picture + 1 == g_pi
 
 HLE(paintsplash, Real60Pressed) { c->r[3] = ld32(c->r[12] + kPressed) | before(g_pressed); }
 HLE(paintsplash, Real60Released) { c->r[3] = ld32(c->r[12] + kReleased) | before(g_released); }
+
+HLE(paintsplash, Real60Touches) {
+    const uint32_t kept = ld32(c->r[31] + kTouches);
+    c->r[0] = each() == 0.5f ? std::max(kept, 2u) - 2 : kept;
+}
 
 HLE(paintsplash, Real60LoopedOver) {
     const uint32_t at = c->r[31] + kLooped;
