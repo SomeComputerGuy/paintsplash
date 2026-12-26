@@ -35,7 +35,7 @@
 - Depth of field on or off
 - Bloom strength
 - Performance overlay
-- Profiles for the AYN Thor and Shield TV Pro
+- Profiles for the AYN Thor, Shield TV Pro, Pixel 10/11 and Pixel 10/11 Pro
 - Turnip driver for Adreno, or your own driver package
 
 ## Frame rate

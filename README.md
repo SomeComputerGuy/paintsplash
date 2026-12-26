@@ -311,6 +311,8 @@ See the [full list](docs/FEATURES.md) for every feature.
 | --- | --- |
 | **AYN Thor** | 1080p, Interpolated 60, level map on the bottom screen |
 | **Shield TV Pro (2019)** | 720p, Interpolated 60 |
+| **Pixel 10/11** | 1080p, Interpolated 120 |
+| **Pixel 10/11 Pro** (including XL and Fold) | 1440p, Interpolated 60 |
 
 **Known problems with Interpolated 60 and 120**
 
