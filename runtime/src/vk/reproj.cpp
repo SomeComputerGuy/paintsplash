@@ -296,21 +296,29 @@ bool enlarged = p.flags.w > 0.5, tint = p.flags.z > 0.5, srgb = p.flags.y > 0.5;
 float how = p.flags.x;
 vec2 nearSize = floor((p.size.xy + 1.0) * 0.5);
 ivec2 nearLast = ivec2(nearSize) - 1;
-float near(vec2 q) { return texelFetch(nearImg, clamp(ivec2(q * nearSize), ivec2(0), nearLast), 0).r; }
+ivec2 cell(vec2 q) { return clamp(ivec2(q * nearSize), ivec2(0), nearLast); }
 ivec2 tileAt = ivec2(0);
 vec2 tileHeld = vec2(0.0);
 int marks(ivec2 c) { return int((c >> 4) == tileAt ? tileHeld.g : texelFetch(tileImg, c >> 4, 0).g); }
 vec2 source(vec2 to) {
- tileAt = clamp(ivec2(to * p.size.xy), ivec2(0), ivec2(p.size.xy) - 1) >> 4;
- tileHeld = texelFetch(tileImg, tileAt, 0).rg;
  if (p.which.y > 0.5) return to;
  vec3 r = vec3(p.x.x, p.y.x, p.z.x) * to.x + (vec3(p.x.y, p.y.y, p.z.y) * to.y + vec3(p.x.z, p.y.z, p.z.z));
  vec2 far = r.xy / r.z, way = far * p.z.w - vec2(p.x.w, p.y.w);
- float most = p.which.w, was = tileHeld.r, w = near(was < most ? far + was * way : to);
+ float most = p.which.w, w = tileHeld.r;
+ vec2 q = w < most ? far + w * way : to;
+ ivec2 at = cell(q);
+ w = texelFetch(nearImg, at, 0).r;
+ q = w < most ? far + w * way : to;
+ ivec2 next = cell(q);
+ if (next == at) return q;
+ at = next;
+ float was = w;
+ w = texelFetch(nearImg, at, 0).r;
+ q = w < most ? far + w * way : to;
+ next = cell(q);
+ if (next == at) return q;
  was = w;
- w = near(was < most ? far + was * way : to);
- was = w;
- w = near(was < most ? far + was * way : to);
+ w = texelFetch(nearImg, next, 0).r;
  vec2 gap = abs(w - was) * abs(way) * p.size.xy;
  if (max(gap.x, gap.y) > 0.7) w = max(w, was);
  return w < most ? far + w * way : to;
@@ -322,6 +330,8 @@ void main() {
  vec2 tv = uv * p.rect.xy + p.rect.zw;
  result = vec4(0.0, 0.0, 0.0, 1.0);
  if (tv != clamp(tv, 0.0, 1.0)) return;
+ tileAt = clamp(ivec2(tv * p.size.xy), ivec2(0), ivec2(p.size.xy) - 1) >> 4;
+ tileHeld = texelFetch(tileImg, tileAt, 0).rg;
  float cov = textureLod(covImg, tv, 0.0).r;
  if (cov > 0.996) { result.rgb = shown(tv, enlarged, srgb); return; }
  vec3 c = scene(tv);
