@@ -147,8 +147,9 @@ bool beside_figure(ivec2 c, float own) {
  if (texelFetch(nearImg, c / 2, 0).g < 0.75) return false;
  ivec2 hi = textureSize(idImg, 0) - 1;
  float d = texelFetch(depthImg, c, 0).r;
- for (int k = 0; k < 9; k++) {
-  ivec2 n = clamp(c + ivec2(k % 3, k / 3) - 1, ivec2(0), hi);
+ for (int k = 0; k < 8; k++) {
+  int j = k < 4 ? k : k + 1;
+  ivec2 n = clamp(c + ivec2(j % 3, j / 3) - 1, ivec2(0), hi);
   vec2 id = texelFetch(idImg, n, 0).rg;
   if (id.g > 0.75 && abs(id.r - own) > 0.002 && texelFetch(depthImg, n, 0).r < d) return true;
  }
