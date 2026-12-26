@@ -290,9 +290,9 @@ layout(set=0,binding=3) uniform sampler2D nearImg;
 layout(set=0,binding=4) uniform sampler2D tileImg;
 layout(location=0) in vec2 uv;
 layout(location=0) out vec4 result;
-layout(push_constant) uniform P { vec4 x; vec4 y; vec4 z; vec4 rect; vec4 inside; vec4 which; vec4 size; } p;
-bool enlarged = p.which.w > 15.5, tint = mod(p.which.w, 16.0) > 7.5, srgb = mod(p.which.w, 8.0) > 3.5;
-float how = mod(p.which.w, 4.0);
+layout(push_constant) uniform P { vec4 x; vec4 y; vec4 z; vec4 rect; vec4 inside; vec4 which; vec4 size; vec4 flags; } p;
+bool enlarged = p.flags.w > 0.5, tint = p.flags.z > 0.5, srgb = p.flags.y > 0.5;
+float how = p.flags.x;
 vec2 nearSize = floor((p.size.xy + 1.0) * 0.5);
 ivec2 nearLast = ivec2(nearSize) - 1;
 float near(vec2 q) { return texelFetch(nearImg, clamp(ivec2(q * nearSize), ivec2(0), nearLast), 0).r; }
@@ -305,7 +305,7 @@ vec2 source(vec2 to) {
  if (p.which.y > 0.5) return to;
  vec3 r = vec3(p.x.x, p.y.x, p.z.x) * to.x + (vec3(p.x.y, p.y.y, p.z.y) * to.y + vec3(p.x.z, p.y.z, p.z.z));
  vec2 far = r.xy / r.z, way = far * p.z.w - vec2(p.x.w, p.y.w);
- float most = p.z.w < 0.0 ? 0.999 / -p.z.w : 1e9, was = tileHeld.r, w = near(was < most ? far + was * way : to);
+ float most = p.which.w, was = tileHeld.r, w = near(was < most ? far + was * way : to);
  was = w;
  w = near(was < most ? far + was * way : to);
  was = w;
@@ -1471,7 +1471,8 @@ void record(VkCommandBuffer cmd, const Shown& to) {
         std::copy_n(open.v[4], 4, drawn.v[4]);
         std::copy_n(points, 4, drawn.v[6]);
         const bool still = m[0][0] == 1 && m[0][1] == 0 && m[0][2] == 0 && m[1][0] == 0 && m[1][1] == 1 && m[1][2] == 0 && go[0] == 0 && go[1] == 0 && go[2] == 0;
-        drawn.v[5][0] = (float)k, drawn.v[5][1] = still, drawn.v[5][2] = still && same, drawn.v[5][3] = p.v[2][3];
+        drawn.v[5][0] = (float)k, drawn.v[5][1] = still, drawn.v[5][2] = still && same, drawn.v[5][3] = drawn.v[2][3] < 0 ? 0.999f / -drawn.v[2][3] : 1e9f;
+        drawn.v[7][0] = how, drawn.v[7][1] = pic.srgb, drawn.v[7][2] = tint, drawn.v[7][3] = enlarged;
         const ProfName name("picture in between");
         const VkRenderPass pass = found.count ? S.movingPass : S.pass;
         const VkImageView views[2] = {window[k], S.orderView};
