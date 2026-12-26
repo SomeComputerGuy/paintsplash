@@ -73,7 +73,7 @@ final class UpdateLoad {
     }
 
     static String[] check(String own, boolean pre, long notBefore) throws IOException {
-        if (!pre && !Native.updateNewer(newest(), own)) return new String[] {"0"};
+        if (!pre && !Native.updateNewer(newest(), own)) return new String[] {"0", "", "", "0", "", "0", ""};
         long now = System.currentTimeMillis() / 1000;
         if (now < notBefore && notBefore <= now + 3600) throw new Limited(notBefore);
         HttpsURLConnection c = follow(Native.updateAddresses()[pre ? ALL : LATEST]);

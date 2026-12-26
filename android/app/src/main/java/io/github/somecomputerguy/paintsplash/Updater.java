@@ -40,17 +40,16 @@ final class Updater {
         final long size;
         final int state;
         final boolean prepares;
-        boolean mobile;
 
         Release(String[] f) {
             all = f;
             state = Integer.parseInt(f[0]);
-            version = f.length > 1 ? f[1] : "";
-            url = f.length > 6 ? f[2] : "";
-            size = f.length > 6 ? Long.parseLong(f[3]) : 0;
-            sha256 = f.length > 6 ? f[4] : "";
-            prepares = f.length <= 6 || !f[5].equals("0");
-            notes = f.length > 6 ? f[6] : "";
+            version = f[1];
+            url = f[2];
+            size = Long.parseLong(f[3]);
+            sha256 = f[4];
+            prepares = !f[5].equals("0");
+            notes = f[6];
         }
 
         long mb() { return (size + (1 << 20) - 1) >> 20; }
@@ -124,22 +123,22 @@ final class Updater {
         }
         looked = true;
         boolean auto = a.prefs.getBoolean(AUTO, false);
+        Release kept = null;
         try {
-            String[] kept = new String(Files.readAllBytes(note(a).toPath()), StandardCharsets.UTF_8).split("\n", 2);
-            Release r = new Release(kept[1].split("\n", 7));
-            boolean go = kept[0].equals("go");
-            if ((go || auto && !r.version.equals(a.prefs.getString(FAILED, ""))) && Native.updateNewer(r.version, OWN)) {
-                if (go) {
-                    SetupArt.show(a);
-                    begin(r);
-                } else if (!restarted) look(a.prefs.getBoolean(PRE, false) || !r.version.contains("-") ? r : null);
-                return go || !restarted;
+            String[] n = new String(Files.readAllBytes(note(a).toPath()), StandardCharsets.UTF_8).split("\n", 2);
+            Release r = new Release(n[1].split("\n", 7));
+            boolean newer = Native.updateNewer(r.version, OWN);
+            if (newer && n[0].equals("go")) {
+                SetupArt.show(a);
+                begin(r);
+                return true;
             }
+            if (newer && auto && !skipped(r) && (a.prefs.getBoolean(PRE, false) || !r.version.contains("-"))) kept = r;
         } catch (IOException | RuntimeException none) {
         }
-        forget(a);
+        if (kept == null) forget(a);
         if (restarted || !auto) return false;
-        look(null);
+        look(kept);
         return true;
     }
 
@@ -172,45 +171,41 @@ final class Updater {
         boolean pre = prefs.getBoolean(PRE, false);
         boolean[] over = {false};
         Runnable late = () -> {
-            if (over[0]) return;
             over[0] = true;
-            if (!gone()) start();
+            if (!gone()) found(online() ? kept : null);
         };
         main.postDelayed(late, START_MS);
         new Thread(() -> {
             Release r = null;
             try {
-                if (kept != null) kept.mobile = mobile(app);
-                r = kept != null ? kept : check(app, prefs, pre);
+                r = check(prefs, pre);
+            } catch (UpdateLoad.Limited e) {
+                r = online() ? kept : null;
             } catch (IOException | RuntimeException e) {
                 Log.i("paintsplash", "update: " + e);
             }
-            Release found = r != null && r.state == NEWER && !r.version.equals(prefs.getString(FAILED, "")) ? r : null;
+            Release seen = r, found = r != null && r.state == NEWER && !skipped(r) ? r : null;
             main.post(() -> {
                 if (over[0]) {
-                    if (found != null) keep(app, found, false);
+                    if (kept == null && found != null) keep(app, found, false);
                     return;
                 }
-                over[0] = true;
                 main.removeCallbacks(late);
-                if (gone()) return;
-                if (found == null) start();
-                else found(found);
+                if (seen != null && seen.state == 0) forget(app);
+                if (!gone()) found(found);
             });
         }, "update").start();
     }
 
-    private static boolean mobile(Context c) throws IOException {
-        ConnectivityManager m = c.getSystemService(ConnectivityManager.class);
-        if (m.getActiveNetwork() == null) throw new IOException("offline");
-        return m.isActiveNetworkMetered();
-    }
+    private boolean skipped(Release r) { return r.version.equals(a.prefs.getString(FAILED, "")); }
 
-    private static Release check(Context c, android.content.SharedPreferences prefs, boolean pre) throws IOException {
+    private boolean online() { return a.getSystemService(ConnectivityManager.class).getActiveNetwork() != null; }
+
+    private boolean mobile() { return a.getSystemService(ConnectivityManager.class).isActiveNetworkMetered(); }
+
+    private static Release check(android.content.SharedPreferences prefs, boolean pre) throws IOException {
         try {
-            Release r = new Release(UpdateLoad.check(OWN, pre, prefs.getLong(WAIT, 0)));
-            if (r.state == NEWER) r.mobile = mobile(c);
-            return r;
+            return new Release(UpdateLoad.check(OWN, pre, prefs.getLong(WAIT, 0)));
         } catch (UpdateLoad.Limited e) {
             prefs.edit().putLong(WAIT, e.again).apply();
             throw e;
@@ -220,12 +215,13 @@ final class Updater {
     private String about(Release r) {
         return a.getString(R.string.update_new_text, OWN, r.mb())
                 + (r.prepares ? "\n\n" + a.getString(R.string.update_maybe_whole) : "")
-                + (r.mobile ? (r.prepares ? "\n" : "\n\n") + a.getString(R.string.update_mobile) : "") + "\n\n" + a.getString(R.string.update_states);
+                + (mobile() ? (r.prepares ? "\n" : "\n\n") + a.getString(R.string.update_mobile) : "") + "\n\n" + a.getString(R.string.update_states);
     }
 
     private void found(Release r) {
         now = r;
-        if (!r.prepares && !r.mobile) begin(r);
+        if (r == null) start();
+        else if (!r.prepares && !mobile()) begin(r);
         else ask(a.getString(R.string.update_new_title, r.version), about(r), R.string.cs_offer_later, this::later, R.string.update_go, () -> begin(r), true);
     }
 
@@ -438,7 +434,7 @@ final class Updater {
             Release r = null;
             String problem = null;
             try {
-                r = check(a.getApplicationContext(), prefs, prefs.getBoolean(PRE, false));
+                r = check(prefs, prefs.getBoolean(PRE, false));
             } catch (UpdateLoad.Limited e) {
                 problem = a.getString(R.string.update_limited, Math.max(1, (e.again - System.currentTimeMillis() / 1000 + 59) / 60));
             } catch (IOException | RuntimeException e) {
