@@ -319,6 +319,7 @@ final class OptionsMenu extends Dialog {
 
         root = new FrameLayout(getContext());
         root.setBackgroundColor(SLATE);
+        root.addView(Fingers.rest(getContext()), new FrameLayout.LayoutParams(-1, -1));
         LinearLayout panel = new LinearLayout(getContext());
         panel.setOrientation(LinearLayout.VERTICAL);
         sheet = new View(getContext());
@@ -409,7 +410,7 @@ final class OptionsMenu extends Dialog {
             if (anchor != null) scroll.scrollBy(0, anchor.getTop() - anchorTop);
             anchor = null;
         });
-        scroll.addView(rows, new FrameLayout.LayoutParams(-1, -2));
+        scroll.addView(Fingers.over(rows), new FrameLayout.LayoutParams(-1, -2));
         scroll.setVerticalFadingEdgeEnabled(false);
         GameUi.themeScroll(scroll);
         body.addView(scroll, new LinearLayout.LayoutParams(0, -1, 1));

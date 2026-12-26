@@ -386,6 +386,7 @@ final class GameDialog extends Dialog {
         Context c = getContext();
         boolean bare = message == null && content == null && toggles.isEmpty();
         FrameLayout root = new FrameLayout(c);
+        root.addView(Fingers.rest(c), new FrameLayout.LayoutParams(-1, -1));
         int screenW = c.getResources().getDisplayMetrics().widthPixels, screenH = c.getResources().getDisplayMetrics().heightPixels;
         int maxW = Math.min(screenW - px(64), px(760));
         LinearLayout card = new LinearLayout(c);
