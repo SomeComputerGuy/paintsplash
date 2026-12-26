@@ -5,6 +5,7 @@
 
 #include <fcntl.h>
 #include <poll.h>
+#include <signal.h>
 #include <sys/file.h>
 #include <sys/mman.h>
 #include <sys/wait.h>
@@ -60,6 +61,29 @@ namespace platform {
 static void drop_inherited_big_cores();
 #endif
 
+#ifdef __ANDROID__
+// Android's own signal stack has 16 KB; unwinding a crash report needs more than 40
+struct CrashStack {
+    static constexpr size_t kSize = 128 << 10;
+    void* memory = MAP_FAILED;
+    void use() {
+        if (memory != MAP_FAILED) return;
+        memory = mmap(nullptr, kSize, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+        if (memory == MAP_FAILED) return;
+        const stack_t s{.ss_sp = memory, .ss_flags = 0, .ss_size = kSize};
+        if (sigaltstack(&s, &before) == 0) return;
+        munmap(memory, kSize);
+        memory = MAP_FAILED;
+    }
+    ~CrashStack() {
+        if (memory == MAP_FAILED) return;
+        sigaltstack(&before, nullptr);
+        munmap(memory, kSize);
+    }
+    stack_t before{};
+};
+#endif
+
 void set_thread_name(const char* name) {
 #ifdef __APPLE__
     pthread_setname_np(name);
@@ -70,6 +94,8 @@ void set_thread_name(const char* name) {
 #endif
 #ifdef __ANDROID__
     drop_inherited_big_cores();  // every thread names itself first thing
+    static thread_local CrashStack crash_stack;
+    crash_stack.use();
 #endif
 }
 

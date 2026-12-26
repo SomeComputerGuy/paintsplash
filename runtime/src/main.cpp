@@ -146,7 +146,7 @@ void crash_log_details() {
     }
 }
 
-extern "C" void paintsplash_compile_journal_on_crash() __attribute__((weak));
+extern "C" int paintsplash_compile_journal_on_crash(char* out, size_t size) __attribute__((weak));
 
 static void crash_report(int sig, void* address, uintptr_t pc);
 
@@ -178,8 +178,9 @@ static void crash_handler(int sig, siginfo_t* si, void* uctx) {
     crash_report(sig, si->si_addr, pc);
 #ifdef __ANDROID__
     // hand the fault to the previous handler (debuggerd writes its tombstone): returning re-executes
-    // the faulting instruction
+    // the faulting instruction; abort() would remove that handler first, so it gets the signal now
     sigaction(sig, &g_prev_action[sig], nullptr);
+    if (sig == SIGABRT) tgkill(getpid(), gettid(), sig);
     return;
 #else
     _exit(128 + sig);
@@ -190,7 +191,8 @@ static void crash_handler(int sig, siginfo_t* si, void* uctx) {
 static void crash_report(int sig, void* address, uintptr_t pc) {
     log_crash_flush();
     // a crash while compiling a shader or pipeline: noted so the next start leaves it out
-    if (paintsplash_compile_journal_on_crash) paintsplash_compile_journal_on_crash();
+    char compiling[128];
+    const int compiled = paintsplash_compile_journal_on_crash ? paintsplash_compile_journal_on_crash(compiling, sizeof compiling) : 0;
     uintptr_t a = (uintptr_t)address;
     uintptr_t base = (uintptr_t)PPC_MEM_BASE;
     crash_log_open();
@@ -211,6 +213,7 @@ static void crash_report(int sig, void* address, uintptr_t pc) {
         crash_write(pn, k);
         crash_write("\n", 1);
     }
+    crash_write(compiling, compiled);
     // the faulting instruction and the module holding it (a GPU driver, a Vulkan layer, the game code)
     char where[384];
     if (pc) {
@@ -265,9 +268,9 @@ static void crash_report(int sig, void* address, uintptr_t pc) {
         }
         crash_write("\n", 1);
     }
+    exception_report::note(g_crash_fd, crash_ring_out);
     crash_write("  host backtrace:\n", 18);
     platform::print_backtrace(g_crash_fd);
-    exception_report::note(g_crash_fd, crash_ring_out);
     crash_write("\n--- last log lines ---\n", 24);
     log_ring_write(g_crash_fd, crash_ring_out);
     crash_log_close();
@@ -287,11 +290,13 @@ static void install_crash_handler() {
 #ifdef _WIN32
     platform::on_fault(crash_report);
 #else
+#ifndef __ANDROID__
     static char altstack[1 << 16];
     stack_t ss{};
     ss.ss_sp = altstack;
     ss.ss_size = sizeof altstack;
     sigaltstack(&ss, nullptr);
+#endif
     struct sigaction sa{};
     sa.sa_sigaction = crash_handler;
     sa.sa_flags = SA_SIGINFO | SA_ONSTACK;
