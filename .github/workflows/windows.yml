@@ -105,7 +105,9 @@ jobs:
           ninja -C build/windows paintsplash
 
       - name: Package and legal check
-        run: sh tools/windows/package.sh build/windows out "$VERSION"
+        run: |
+          sh tools/windows/package.sh build/windows out "$VERSION"
+          sh tools/release/code_mark.sh build/windows paintsplash-windows-${{ matrix.arch }} > out/paintsplash-windows-${{ matrix.arch }}.code
 
       - uses: actions/upload-artifact@v7
         with:

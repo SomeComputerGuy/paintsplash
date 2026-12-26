@@ -100,12 +100,16 @@ jobs:
       - name: File name
         env:
           APK: ${{ matrix.file }}-${{ github.ref_name }}.apk
-        run: cp "$(ls android/app/build/outputs/apk/release/*.apk)" "$APK"
+        run: |
+          cp "$(ls android/app/build/outputs/apk/release/*.apk)" "$APK"
+          sh tools/release/code_mark.sh build/android-cxx ${{ matrix.file }} > ${{ matrix.file }}.code
 
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.file }}-android-${{ github.ref_name }}
-          path: ${{ matrix.file }}-${{ github.ref_name }}.apk
+          path: |
+            ${{ matrix.file }}-${{ github.ref_name }}.apk
+            ${{ matrix.file }}.code
           if-no-files-found: error
           compression-level: 0
 
@@ -135,4 +139,10 @@ jobs:
           Linux (x86_64, Ubuntu 22.04 or newer and others of that age): $APPIMAGE. Make it executable and start it. $TAR holds the same program as a folder. For Linux on a 64-bit ARM processor: $ARM or $ARMTAR.
 
           Windows 10 or 11 (64 bit): $ZIP. Unpack the folder and start PaintSplash.exe. $ARMZIP is only for Windows 11 PCs with an ARM processor (Snapdragon) and has not been tested on a real device yet."
-          PRE=""; case "$TAG" in *-*) PRE="--prerelease";; esac; gh release create "$TAG" "$APK" "$X64" "$APPIMAGE" "$TAR" "$ARM" "$ARMTAR" "$ZIP" "$ARMZIP" --title "Paint Splash $TAG" $PRE --notes "$NOTES" || gh release upload "$TAG" "$APK" "$X64" "$APPIMAGE" "$TAR" "$ARM" "$ARMTAR" "$ZIP" "$ARMZIP" --clobber
+          [ "$(cat paintsplash-*.code | wc -l)" -eq 6 ] || { echo "a code mark is missing"; exit 1; }
+          PRE=""; case "$TAG" in *-*) PRE="--prerelease";; esac
+          gh release view "$TAG" > /dev/null || gh release create "$TAG" --draft --verify-tag --title "Paint Splash $TAG" $PRE --notes "$NOTES"
+          gh release upload "$TAG" "$APK" "$X64" "$APPIMAGE" "$TAR" "$ARM" "$ARMTAR" "$ZIP" "$ARMZIP" --clobber
+          gh release view "$TAG" --json body -q .body > body.txt
+          { sed '/^<!-- paintsplash-.* code .* -->/d' body.txt; echo; cat paintsplash-*.code; } > notes.txt
+          gh release edit "$TAG" --draft=false --notes-file notes.txt

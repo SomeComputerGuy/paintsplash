@@ -96,7 +96,9 @@ jobs:
           ninja -C build/linux paintsplash
 
       - name: Package and legal check
-        run: tools/linux/package.sh build/linux out "$VERSION"
+        run: |
+          tools/linux/package.sh build/linux out "$VERSION"
+          sh tools/release/code_mark.sh build/linux paintsplash-linux-${{ matrix.cpu }} > out/paintsplash-linux-${{ matrix.cpu }}.code
 
       - uses: actions/upload-artifact@v7
         with:
