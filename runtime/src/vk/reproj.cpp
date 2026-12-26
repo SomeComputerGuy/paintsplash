@@ -266,17 +266,18 @@ const char* kFreeShaded = RP_SHADED RP_FREE;
 #define RP_LOOK R"glsl(
 vec3 look(sampler2D img, vec2 q, vec4 size, float how) {
  if (how > 1.5) return textureLod(img, q, 0.0).rgb;
- vec2 at = q * size.xy - 0.5, tc = floor(at), f = at - tc, r = 1.0 - f;
- vec2 w0 = -0.5 * f * r * r, w3 = -0.5 * r * f * f, w12 = 1.0 - w0 - w3, m = f * (0.5 + f * (2.0 - 1.5 * f)) / w12;
+ vec2 at = q * size.xy - 0.5, tc = floor(at), f = at - tc, r = 1.0 - f, h = f * r;
+ vec2 w12 = 1.0 + 0.5 * h, w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w1 = w12 - w2;
  vec2 mid = (tc + 1.0) * size.zw;
  vec4 red = textureGather(img, mid, 0), green = textureGather(img, mid, 1), blue = textureGather(img, mid, 2);
  vec3 low = vec3(min(min(red.x, red.y), min(red.z, red.w)), min(min(green.x, green.y), min(green.z, green.w)), min(min(blue.x, blue.y), min(blue.z, blue.w)));
  vec3 high = vec3(max(max(red.x, red.y), max(red.z, red.w)), max(max(green.x, green.y), max(green.z, green.w)), max(max(blue.x, blue.y), max(blue.z, blue.w)));
- vec2 t0 = (tc - 0.5) * size.zw, t3 = (tc + 2.5) * size.zw, t12 = (tc + 0.5 + m) * size.zw, g = 4.0 * f * r;
- float sharp = how > 0.0 ? how : max(g.x, g.y), all = (1.0 + sharp) / (w12.x + w12.y - w12.x * w12.y);
- vec4 k = vec4(vec2(1.0 - m.x, m.x) * m.y, vec2(m.x, 1.0 - m.x) * (1.0 - m.y)) * (w12.x * w12.y * all) - vec4(vec2(r.x, f.x) * f.y, vec2(f.x, r.x) * r.y) * sharp;
- vec3 c = textureLod(img, vec2(t12.x, t0.y), 0.0).rgb * (w12.x * w0.y * all) + textureLod(img, vec2(t12.x, t3.y), 0.0).rgb * (w12.x * w3.y * all) +
-          textureLod(img, vec2(t0.x, t12.y), 0.0).rgb * (w0.x * w12.y * all) + textureLod(img, vec2(t3.x, t12.y), 0.0).rgb * (w3.x * w12.y * all) + vec3(dot(red, k), dot(green, k), dot(blue, k));
+ vec2 t0 = (tc - 0.5) * size.zw, t3 = (tc + 2.5) * size.zw, t12 = (tc + 0.5 + w2 / w12) * size.zw;
+ float sharp = how > 0.0 ? how : 4.0 * max(h.x, h.y), all = (1.0 + sharp) / (1.0 - 0.25 * h.x * h.y);
+ vec2 e = f * sharp, b = w2 * all, a = w1 * all, o = -0.5 * all * h * w12.yx, d = r * sharp;
+ vec4 k = vec4(w1.x * b.y - r.x * e.y, w2.x * b.y - f.x * e.y, w2.x * a.y - f.x * d.y, w1.x * a.y - r.x * d.y);
+ vec4 n = vec4(o.y * r.y, o.y * f.y, o.x * r.x, o.x * f.x);
+ vec3 c = textureLod(img, vec2(t12.x, t0.y), 0.0).rgb * n.x + textureLod(img, vec2(t12.x, t3.y), 0.0).rgb * n.y + textureLod(img, vec2(t0.x, t12.y), 0.0).rgb * n.z + textureLod(img, vec2(t3.x, t12.y), 0.0).rgb * n.w + vec3(dot(red, k), dot(green, k), dot(blue, k));
  return clamp(c, low, high);
 }
 )glsl"
