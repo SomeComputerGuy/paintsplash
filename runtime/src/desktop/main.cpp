@@ -11,6 +11,7 @@
 #include <signal.h>
 #endif
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -50,6 +51,7 @@
 #include "places.h"
 #include "pointer.h"
 #include "stage.h"
+#include "updater.h"
 
 bool fs_save_busy(std::chrono::steady_clock::time_point now);
 #ifdef __APPLE__
@@ -204,6 +206,13 @@ bool has_desktop_files() {
 }
 #endif
 
+bool has_game_code(const fs::path& folder) {
+    std::error_code e;
+    for (fs::directory_iterator it(folder, e), end; !e && it != end; it.increment(e))
+        if (it->path().filename().string().starts_with("set_")) return true;
+    return false;
+}
+
 ui::SetupPage starting() {
     constexpr uint64_t kLoads = 1;
     uint64_t now[4];
@@ -299,6 +308,7 @@ int run(int argc, char** argv) {
     for (const char* own : {"game-extracting", "game-before-extract", "game-looking", "restoring", "save-restored"}) closed.push_back(data / own);
     places::load(data, closed);
     if (!places::lock()) return say(stage, a.windows, ui::text("pc_running"));
+    updater::use(data.string());
     backup::use(data.string());
     const bool restored = backup::finish();
     if (!places::reachable(stage, a.windows)) leave();
@@ -353,11 +363,8 @@ int run(int argc, char** argv) {
     const gameid::Build* build = build_of(game);
     const std::string release = release_of(*build, game);
     const char* now = getenv("PAINTSPLASH_RELEASE");
-    if (!now || release != now) {
-        environment(release);
-        platform::unlock_file();
-        if (!stage.is_open()) return platform::start_again(again.data(), nullptr);
-        stage.hand_over(prepared(game, code.generic_string()) ? starting() : preparing());
+    const auto start_in_place = [&](const ui::SetupPage& page) {
+        stage.hand_over(page);
         const windows::Options place = stage.place(a.windows);
         std::string size = std::to_string(place.width) + "x" + std::to_string(place.height), at = std::to_string(place.x) + "," + std::to_string(place.y);
         std::string words[] = {"--size", size, "--at", at, "--fullscreen"};
@@ -371,6 +378,12 @@ int run(int argc, char** argv) {
             SDL_PumpEvents();
             SDL_Delay(16);
         });
+    };
+    if (!now || release != now) {
+        environment(release);
+        platform::unlock_file();
+        if (!stage.is_open()) return platform::start_again(again.data(), nullptr);
+        return start_in_place(prepared(game, code.generic_string()) ? starting() : preparing());
     }
     use_texts(offered(release), getenv("PAINTSPLASH_LANGUAGE"));
     config::game_dir = game;
@@ -378,21 +391,34 @@ int run(int argc, char** argv) {
     setenv("PAINTSPLASH_STATE_DIR", places::all().at(Kind::States).generic_string().c_str(), 1);
     config::cache_dir = (cache / "shaders").generic_string();
     config::code_dir = code.generic_string();
+    if (!a.game.empty()) std::replace_if(again.begin(), again.end(), [&](const char* s) { return s && a.game == s; }, game.data());
     fs::current_path(state, e);
 
-    const auto start_new = [&] {
+    const auto forget_start = [] {
         log_flush();
         unsetenv("PAINTSPLASH_RELEASE");
         unsetenv("PAINTSPLASH_LANGUAGE");
         platform::unlock_file();
+    };
+    const auto start_new = [&] {
+        forget_start();
         return platform::start_again(again.data(), nullptr);
     };
+    const auto updated = [&] {
+        const updater::Next next = updater::at_start(stage, a.windows, game);
+        if (next == updater::Next::Quit) leave();
+        if (next == updater::Next::Restart) forget_start();
+        return next == updater::Next::Restart;
+    };
+    const bool new_player = !has_game_code(code);
+    if (!new_player && updated()) return start_in_place(starting());
     const Prepared prepared = prepare(stage, a.windows, config::game_dir, config::code_dir);
     if (prepared == Prepared::Quit) leave();
     if (prepared == Prepared::Remove) {
         places::later("remove_game");
         return start_new();
     }
+    if (new_player && updated()) return start_in_place(starting());
     lossless::use(data.string());
     mods::use((data / "packs").generic_string(), game);
     if (!windows::open(stage.place(a.windows))) return fail(std::string("cannot open a window: ") + SDL_GetError());
@@ -445,7 +471,10 @@ int run(int argc, char** argv) {
         }
         if (windows::shown()) {
             if (covered) stage.again();
-            else windows::look_for_cover();
+            else {
+                windows::look_for_cover();
+                updater::clean_up();
+            }
             continue;
         }
         if (gfx::game_shown()) {

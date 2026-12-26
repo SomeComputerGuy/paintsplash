@@ -292,7 +292,7 @@ int Stage::frame(const ui::SetupPage& page, int wait) {
             dialog_.reset();
             told_ = false;
             if (result >= 0) result = kNothing;
-        } else if (result == kBack) result = kNothing;
+        } else if (result == kBack) result = page.back >= 0 ? page.back : kNothing;
         else if (result >= (int)page.buttons.size()) result = icon(view_.icon(result));
     }
     draw();
@@ -361,16 +361,19 @@ Stage::Work Stage::work(ui::SetupPage page, const Job& job) {
     Work result = Work::Done;
     page.info = job.info;
     quiet_ = false;
-    page.buttons = {{ui::text("opt_cancel"), Button::Red}};
+    page.buttons = {{job.stop.empty() ? ui::text("opt_cancel") : job.stop, Button::Red}};
+    if (job.stop_title.empty()) page.back = 0;
     while (!finished) {
         const int seconds = (int)((SDL_GetTicks() - start) / 1000);
         page.done = job.progress();
-        page.detail = ui::text("work_detail", {std::to_string((int)(page.done * 100)), std::to_string(seconds / 60), std::to_string(seconds % 60)});
+        page.detail = job.detail ? job.detail() : ui::text("work_detail", {std::to_string((int)(page.done * 100)), std::to_string(seconds / 60), std::to_string(seconds % 60)});
+        if (job.fixed) page.stopping = result != Work::Done || job.fixed();
         const bool asking = dialog_ && !told_;
         const int pressed = frame(page, kFrame);
         if (result != Work::Done || pressed == kNothing || pressed == kDropped) continue;
         if (asking) dialog_.reset();
-        if (pressed == kClosed || (asking && pressed == 1)) {
+        const bool at_once = pressed == 0 && job.stop_title.empty() && !page.stopping;
+        if (pressed == kClosed || (asking && pressed == 1) || at_once) {
             result = pressed == kClosed ? Work::Closed : Work::Cancelled;
             dialog_.reset();
             told_ = false;

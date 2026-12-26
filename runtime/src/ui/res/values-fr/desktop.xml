@@ -67,4 +67,10 @@
     <string name="folder_open">Ouvrir le dossier</string>
     <string name="folder_no_chooser">Le sélecteur de dossiers de votre système n\'a pas pu s\'ouvrir.</string>
     <string name="folder_not_opened">Le dossier n\'a pas pu s\'ouvrir. Ouvrez-le dans votre gestionnaire de fichiers.</string>
+    <string name="update_no_file">Paint Splash %1$s est sorti, mais le téléchargement pour cet ordinateur n\'est pas encore prêt. Réessayez plus tard.</string>
+    <string name="update_info">La nouvelle version vient de la page du projet sur GitHub. Avant de l\'installer, Paint Splash vérifie que le fichier est complet et correspond à celui publié sur cette page.</string>
+    <string name="pc_update_folder">Cette copie de Paint Splash ne peut pas remplacer ses propres fichiers ici :\n%1$s\n\nVous pouvez télécharger la nouvelle version sur GitHub :\n%2$s</string>
+    <string name="pc_update_page">Vous pouvez télécharger la nouvelle version sur GitHub :\n%1$s</string>
+    <string name="pc_update_open">Ouvrir la page</string>
+    <string name="pc_update_curl">Pour rechercher des mises à jour, Paint Splash a besoin de la bibliothèque système libcurl, qui est introuvable. Installez-la ou téléchargez les nouvelles versions sur GitHub :\n%1$s</string>
 </resources>

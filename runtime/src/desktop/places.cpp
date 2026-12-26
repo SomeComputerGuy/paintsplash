@@ -27,13 +27,16 @@ constexpr Kind kWritten[] = {Kind::Save, Kind::States, Kind::Settings};
 
 fs::path g_data;
 
-fs::path beside_program() {
+fs::path program_folder() {
     const char* base = SDL_GetBasePath();
-    fs::path at = fs::path(base ? base : ".");
-    if (!at.has_filename()) at = at.parent_path();
+    const fs::path at = fs::path(base ? base : ".");
+    return at.has_filename() ? at : at.parent_path();
+}
+
+fs::path beside_program() {
+    const fs::path at = program_folder();
 #ifdef __linux__
-    const char *image = getenv("APPIMAGE"), *mount = getenv("APPDIR");
-    if (image && mount && *mount && folders::inside(at, mount)) return fs::path(image).parent_path();
+    if (const fs::path image = app_image(); !image.empty()) return image.parent_path();
 #elif defined(__APPLE__)
     if (const fs::path bundle = at.parent_path().parent_path(); bundle.extension() == ".app") return bundle.parent_path();
 #endif
@@ -57,6 +60,11 @@ std::string megabytes(uint64_t bytes) { return std::to_string((bytes + kMegabyte
 folders::Places& all() {
     static folders::Places places;
     return places;
+}
+
+fs::path app_image() {
+    const char *image = getenv("APPIMAGE"), *mount = getenv("APPDIR");
+    return image && mount && *mount && folders::inside(program_folder(), mount) ? fs::path(image) : fs::path();
 }
 
 const fs::path& portable() {

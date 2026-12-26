@@ -67,4 +67,10 @@
     <string name="folder_open">Map openen</string>
     <string name="folder_no_chooser">De mapkiezer van je systeem kon niet worden geopend.</string>
     <string name="folder_not_opened">De map kon niet worden geopend. Open hem in je bestandsbeheer.</string>
+    <string name="update_no_file">Paint Splash %1$s is uit, maar de download voor deze computer is nog niet klaar. Probeer het later opnieuw.</string>
+    <string name="update_info">De nieuwe versie komt van de GitHub-pagina van het project. Voor het installeren controleert Paint Splash of het bestand compleet is en hetzelfde is als het bestand dat daar staat.</string>
+    <string name="pc_update_folder">Deze kopie van Paint Splash kan zijn eigen bestanden hier niet vervangen:\n%1$s\n\nJe kunt de nieuwe versie downloaden van GitHub:\n%2$s</string>
+    <string name="pc_update_page">Je kunt de nieuwe versie downloaden van GitHub:\n%1$s</string>
+    <string name="pc_update_open">Pagina openen</string>
+    <string name="pc_update_curl">Om naar updates te zoeken heeft Paint Splash de systeembibliotheek libcurl nodig, en die is niet gevonden. Installeer die of download nieuwe versies van GitHub:\n%1$s</string>
 </resources>

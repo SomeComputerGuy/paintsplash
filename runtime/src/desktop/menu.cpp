@@ -37,6 +37,7 @@
 #include "options.h"
 #include "overlay.h"
 #include "rows.h"
+#include "update_menu.h"
 
 
 namespace desktop::menu {
@@ -349,10 +350,13 @@ std::vector<Row> game() {
     for (int i = 1; i <= kBoosts; i++) boosts.push_back(text("opt_audio_boost_db", {std::to_string(i)}));
     Row boost{.kind = Row::Choice, .label = text("opt_audio_boost"), .hint = text("opt_audio_boost_hint"), .values = boosts,
               .at = std::clamp(options::number("audio_boost_db", 0), 0, kBoosts), .act = [](int i) { options::set("audio_boost_db", i); }, .wrap = false};
-    return {heading("opt_group_sound"), volume("music_volume", "opt_music_volume", "opt_music_volume_hint"),
+    std::vector<Row> rows = {heading("opt_group_sound"), volume("music_volume", "opt_music_volume", "opt_music_volume_hint"),
             volume("effects_volume", "opt_effects_volume", "opt_effects_volume_hint"), boost, heading("opt_group_text"), language, heading("opt_group_files"),
             {.kind = Row::Open, .label = text("opt_check_files"), .hint = text("opt_check_files_hint"), .act = [](int) { start_check(); }}, folders_menu::row(), heading("opt_group_trouble"), safe_mode(), reset_settings(), heading("opt_group_delete"),
             files_menu::remove_game()};
+    const std::vector<Row> updates = update_menu::rows();
+    rows.insert(std::find_if(rows.begin(), rows.end(), [](const Row& r) { return r.label == text("opt_group_trouble"); }), updates.begin(), updates.end());
+    return rows;
 }
 
 void leave_menu() {
@@ -593,6 +597,7 @@ Wish tick() {
     show_check();
     controls_menu::tick();
     files_menu::tick();
+    update_menu::tick();
     if (g_view.bare && !g_view.asking()) g_leaving = true;
     if (g_pictures_open && std::all_of(g_pictures.begin(), g_pictures.end(), [](const auto& p) { return p.second.wait_for(std::chrono::seconds(0)) == std::future_status::ready; })) {
         g_pictures_open = false;
@@ -622,6 +627,7 @@ void close(bool back_to_game) {
     g_saving = 0;
     controls_menu::reset();
     files_menu::reset();
+    update_menu::reset();
     g_dropped.clear();
     g_window = nullptr;
     if (!g_view.bare) menu_audio::play(ui::Sound::Close);

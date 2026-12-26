@@ -12,7 +12,7 @@ namespace {
 constexpr float kImageW = 1920, kImageH = 1080, kTitleL = 514, kTitleT = 56, kTitleR = 1610, kTitleB = 287, kFreeL = 460, kFreeR = 1440, kMargin = 0.04f;
 constexpr float kReferenceW = 832, kReferenceH = 468, kSp = 0.85f;
 constexpr float kCard = 560, kEdge = 12, kGap = 8, kRowGap = 10, kButton = 52, kCancel = 46, kLeastCancel = 130, kLeastCard = 360, kCardArt = kReferenceH / 1080, kSmallest = 0.6f, kBar = 380;
-constexpr float kPadX = 24, kPadY = 16, kStrip = 46, kStripPad = 40, kPaperText = 17, kStopWide = 190, kStop = 48, kIcon = 100 / 1080.0f * kReferenceH, kGlide = 0.25f;
+constexpr float kPadX = 24, kPadY = 16, kStrip = 46, kStripPad = 40, kPaperText = 17, kStopWide = 190, kStopPad = 36, kStop = 48, kIcon = 100 / 1080.0f * kReferenceH, kGlide = 0.25f;
 constexpr Color kInk = 0xFF2E3D47, kPaperInk = 0xFF2B2E24, kProblem = 0xFFB3261E;
 
 struct Banner {
@@ -191,6 +191,8 @@ void SetupView::scene(Canvas& c, const SetupPage& p, const SetupLook& look, floa
         tall += kStrip * d;
         if (p.done >= 0) tall += 6 * d + line_tall + 2 * d + bar_tall;
         if (n) tall += (2 + kStop) * d;
+        if (!p.words.empty()) words = fit(p.words, kText, text, inner, c.height() * 0.8f - tall - 14 * d);
+        if (!words.empty()) tall += (float)words.size() * line_tall + 14 * d;
     } else if (!p.empty()) {
         std::vector<float> texts, pads;
         for (const Button& b : p.buttons) {
@@ -240,10 +242,17 @@ void SetupView::scene(Canvas& c, const SetupPage& p, const SetupLook& look, floa
         draw_meter(c, art, {in.cx() - bar_wide / 2, y, bar_wide, bar_tall}, level_);
         y += bar_tall;
     }
+    if (!words.empty()) y += 6 * d;
+    for (const std::u32string& l : words) {
+        line(c, l, kText, {in.x, y, in.w, line_tall}, text, kPaperInk, 0.5f);
+        y += line_tall;
+    }
+    if (!words.empty()) y += 8 * d;
     if (!n) return;
-    const Rect stop{in.cx() - kStopWide * d / 2, y + 2 * d, kStopWide * d, kStop * d};
+    const float stop_cell = kStop * d * 0.62f, stop_wide = std::clamp(width_of(p.buttons[0].text, kTitle, stop_cell / font(kTitle, wide(p.buttons[0].text)).height(1)) + kStopPad * d, std::min(inner, kStopWide * d), inner);
+    const Rect stop{in.cx() - stop_wide / 2, y + 2 * d, stop_wide, kStop * d};
     if (!p.stopping) at_[0] = stop;
-    game_button(c, art, p.buttons[0], false, stop, kStop * d * 0.62f, focus == 0 && !p.stopping, focus == 0 && pressed == 0, p.stopping ? 0.5f : 1);
+    game_button(c, art, p.buttons[0], false, stop, stop_cell, focus == 0 && !p.stopping, focus == 0 && pressed == 0, p.stopping ? 0.5f : 1);
 }
 
 }  // namespace ui

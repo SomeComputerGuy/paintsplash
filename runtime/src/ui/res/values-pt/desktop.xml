@@ -67,4 +67,10 @@
     <string name="folder_open">Abrir pasta</string>
     <string name="folder_no_chooser">Não foi possível abrir o seletor de pastas do sistema.</string>
     <string name="folder_not_opened">Não foi possível abrir a pasta. Abre-a no teu gestor de ficheiros.</string>
+    <string name="update_no_file">O Paint Splash %1$s já saiu, mas a transferência para este computador ainda não está pronta. Tenta mais tarde.</string>
+    <string name="update_info">A nova versão vem da página do projeto no GitHub. Antes de a instalar, o Paint Splash verifica se o ficheiro está completo e é igual ao que lá foi publicado.</string>
+    <string name="pc_update_folder">Esta cópia do Paint Splash não consegue substituir os seus próprios ficheiros aqui:\n%1$s\n\nPodes transferir a nova versão do GitHub:\n%2$s</string>
+    <string name="pc_update_page">Podes transferir a nova versão do GitHub:\n%1$s</string>
+    <string name="pc_update_open">Abrir página</string>
+    <string name="pc_update_curl">Para procurar atualizações, o Paint Splash precisa da biblioteca de sistema libcurl, que não foi encontrada. Instala-a ou transfere as novas versões do GitHub:\n%1$s</string>
 </resources>

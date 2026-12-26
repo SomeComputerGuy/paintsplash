@@ -661,9 +661,15 @@ int start_again(char** argv, const std::function<void(bool)>& wait) {
     for (char** a = argv + 1; *a; a++) arguments.push_back(*a);
     log_line("[start] starting again");
     if (!wait) {
-        const HANDLE h = start(arguments, {}, nullptr, nullptr);
-        if (h) CloseHandle(h);
-        return h ? 0 : 1;
+        // the program before this one keeps its window until the event is set or this process ends
+        const char* shown = getenv(kShownEvent);
+        const HANDLE event = shown ? (HANDLE)(uintptr_t)strtoull(shown, nullptr, 10) : nullptr;
+        const HANDLE process = start(arguments, event ? std::vector<HANDLE>{event} : std::vector<HANDLE>{}, nullptr, nullptr);
+        if (!process) return 1;
+        const HANDLE both[] = {event, process};
+        if (event) WaitForMultipleObjects(2, both, FALSE, INFINITE);
+        CloseHandle(process);
+        return 0;
     }
     SECURITY_ATTRIBUTES inherit{sizeof inherit, nullptr, TRUE};
     const HANDLE event = CreateEventW(&inherit, TRUE, FALSE, nullptr);

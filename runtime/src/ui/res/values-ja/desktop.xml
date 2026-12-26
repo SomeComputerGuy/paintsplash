@@ -67,4 +67,10 @@
     <string name="folder_open">フォルダを開く</string>
     <string name="folder_no_chooser">システムのフォルダ選択を開けませんでした。</string>
     <string name="folder_not_opened">フォルダを開けませんでした。ファイルマネージャーで開いてください。</string>
+    <string name="update_no_file">Paint Splash %1$sが公開されていますが、このパソコン用のダウンロードはまだ準備中です。あとでもう一度試してください。</string>
+    <string name="update_info">新しいバージョンはGitHubのプロジェクトのページから届きます。インストールの前に、ファイルが完全で、公開されているものと同じかを確認します。</string>
+    <string name="pc_update_folder">この場所ではPaint Splashのファイルを入れかえることができません:\n%1$s\n\n新しいバージョンはGitHubからダウンロードできます:\n%2$s</string>
+    <string name="pc_update_page">新しいバージョンはGitHubからダウンロードできます:\n%1$s</string>
+    <string name="pc_update_open">ページを開く</string>
+    <string name="pc_update_curl">アップデートを確認するには、システムのライブラリlibcurlが必要ですが、見つかりませんでした。インストールするか、新しいバージョンをGitHubからダウンロードしてください:\n%1$s</string>
 </resources>

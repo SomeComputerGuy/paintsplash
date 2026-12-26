@@ -33,6 +33,9 @@ public:
         std::string info, stop_title, stop_text;
         std::function<float()> progress;
         std::function<void()> work, cancel;
+        std::string stop;
+        std::function<std::string()> detail;
+        std::function<bool()> fixed;
     };
     Work work(ui::SetupPage page, const Job& job);
     bool pass(const SDL_Event& e);

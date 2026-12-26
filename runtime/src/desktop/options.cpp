@@ -95,9 +95,14 @@ void load(const std::string& file) {
 
 void replace(const std::string& file) {
     const std::string own = g_file;
+    const auto before = g_values;
     load(file);
     g_file = own;
     std::erase_if(g_values, [](const auto& v) { return v.first.starts_with("start_") || v.first == "forget_shaders"; });
+    for (const char* name : {"auto_update", "update_wait", "update_failed"}) {
+        g_values.erase(name);
+        if (const auto it = before.find(name); it != before.end()) g_values.insert(*it);
+    }
     save();
 }
 

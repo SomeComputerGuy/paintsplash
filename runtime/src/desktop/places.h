@@ -10,6 +10,7 @@ namespace desktop::places {
 folders::Places& all();
 const std::filesystem::path& portable();
 bool from_hidden_copy();
+std::filesystem::path app_image();
 std::string shown(const std::filesystem::path& path);
 std::string label(folders::Kind kind);
 std::string day(int64_t time);
