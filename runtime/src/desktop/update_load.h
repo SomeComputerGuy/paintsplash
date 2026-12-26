@@ -8,9 +8,8 @@
 
 namespace desktop::update_load {
 
-enum class Seen { Nothing, Newer, NoFile, Limited, Unreachable };
 struct Check {
-    Seen seen = Seen::Unreachable;
+    update::Found seen = update::Found::Unreadable;
     int64_t again = 0;
     update::Release release;
 };

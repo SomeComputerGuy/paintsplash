@@ -145,9 +145,5 @@ final class UpdateLoad {
         }
     }
 
-    private static String hex(MessageDigest d) {
-        StringBuilder s = new StringBuilder();
-        for (byte v : d.digest()) s.append(Character.forDigit(v >> 4 & 15, 16)).append(Character.forDigit(v & 15, 16));
-        return s.toString();
-    }
+    private static String hex(MessageDigest d) { return String.format(java.util.Locale.ROOT, "%064x", new java.math.BigInteger(1, d.digest())); }
 }

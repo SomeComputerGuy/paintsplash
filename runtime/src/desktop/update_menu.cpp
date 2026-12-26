@@ -14,7 +14,7 @@ namespace {
 
 using namespace menu;
 using ui::Button;
-using update_load::Seen;
+using update::Found;
 
 std::unique_ptr<updater::Search> g_search;
 
@@ -63,11 +63,11 @@ void tick() {
     g_search.reset();
     g_view.dismiss();
     switch (found.seen) {
-    case Seen::Newer: return offer(found.release);
-    case Seen::Nothing: return tell_now(text("update_newest", {build::version()}), "opt_check_updates");
-    case Seen::NoFile: return tell_now(text("update_no_file", {found.release.version}), "opt_check_updates");
-    case Seen::Limited: return tell_now(text("update_limited", {std::to_string(std::max<int64_t>(1, (found.again - time(nullptr) + 59) / 60))}), "opt_check_updates");
-    case Seen::Unreachable: return tell_now(text("update_offline"), "opt_check_updates");
+    case Found::Newer: return offer(found.release);
+    case Found::Nothing: return tell_now(text("update_newest", {build::version()}), "opt_check_updates");
+    case Found::NoFile: return tell_now(text("update_no_file", {found.release.version}), "opt_check_updates");
+    case Found::Limited: return tell_now(text("update_limited", {std::to_string(std::max<int64_t>(1, (found.again - time(nullptr) + 59) / 60))}), "opt_check_updates");
+    case Found::Unreadable: return tell_now(text("update_offline"), "opt_check_updates");
     }
 }
 

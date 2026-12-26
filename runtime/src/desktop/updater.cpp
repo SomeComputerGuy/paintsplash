@@ -26,7 +26,7 @@ namespace fs = std::filesystem;
 using ui::Button;
 using ui::text;
 using update_install::Kind;
-using update_load::Seen;
+using update::Found;
 
 constexpr const char *kWait = "update_wait", *kFailed = "update_failed", *kLooked = "PAINTSPLASH_LOOKED";
 constexpr Uint64 kQuick = 700, kLongest = 2000;
@@ -243,8 +243,8 @@ bool look(Stage& stage, const windows::Options& options, const std::string& game
     }
     if (!search.finished()) return search.go_on_alone(), false;
     const update_load::Check now = search.result();
-    if (now.seen != Seen::Limited || found.release.version.empty()) found = now;
-    else found.seen = Seen::Newer;
+    if (now.seen != Found::Limited || found.release.version.empty()) found = now;
+    else found.seen = Found::Newer;
     return true;
 }
 
@@ -263,7 +263,7 @@ Search::Search(bool pre) : shared_(std::make_shared<Shared>()) {
         s->check = update_load::check(build::version(), package, pre, wait, s->stop);
         const std::lock_guard lock(s->mutex);
         s->finished = true;
-        if (s->alone && s->check.seen == Seen::Newer && s->check.release.version != failed) keep(s->check.release, false);
+        if (s->alone && s->check.seen == Found::Newer && s->check.release.version != failed) keep(s->check.release, false);
     }).detach();
 }
 
@@ -277,12 +277,12 @@ bool Search::finished() const { return shared_->finished; }
 void Search::go_on_alone() {
     const std::lock_guard lock(shared_->mutex);
     shared_->alone = true;
-    if (shared_->finished && shared_->check.seen == Seen::Newer) keep(shared_->check.release, false);
+    if (shared_->finished && shared_->check.seen == Found::Newer) keep(shared_->check.release, false);
 }
 
 update_load::Check Search::result() {
     const std::lock_guard lock(shared_->mutex);
-    if (shared_->check.seen == Seen::Limited) options::set(kWait, std::to_string(shared_->check.again));
+    if (shared_->check.seen == Found::Limited) options::set(kWait, std::to_string(shared_->check.again));
     return shared_->check;
 }
 
@@ -342,8 +342,8 @@ Next at_start(Stage& stage, const windows::Options& options, const std::string& 
         bool closed = false;
         const bool answered = look(stage, options, game, found, closed);
         if (closed) return Next::Quit;
-        if (answered && found.seen == Seen::Nothing) return later();
-        if (answered ? found.seen != Seen::Newer || found.release.version == failed : !usable) return Next::Play;
+        if (answered && found.seen == Found::Nothing) return later();
+        if (answered ? found.seen != Found::Newer || found.release.version == failed : !usable) return Next::Play;
     }
     const update::Release& r = found.release;
     if (!open(stage, options, game)) return Next::Play;

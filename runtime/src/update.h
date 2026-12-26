@@ -13,7 +13,7 @@ struct Package {
     std::string name, ending, code;
 };
 
-enum class Found { Nothing, Newer, NoFile, Unreadable };
+enum class Found { Nothing, Newer, NoFile, Unreadable, Limited };
 
 struct Release {
     std::string version, url, sha256, notes;
