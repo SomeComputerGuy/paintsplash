@@ -47,9 +47,10 @@ constexpr int64_t kSoundPicture = 33'367, kSoundFrame = 3'000, kSoundMost = 100'
 constexpr uint32_t kBlankPictures = 248, kNoSwap = 309, kCameras = 84, kNextCamera = 368, kPasses = 424, kDraws = 28, kCopiesTo = 60;
 constexpr auto kEach = std::chrono::milliseconds(50);
 constexpr int kUnseenLeast = 4, kAskedSteps = 4;
-constexpr auto kGap = std::chrono::milliseconds(500), kHintAfter = std::chrono::milliseconds(2000), kHintUntil = std::chrono::milliseconds(5000);
+constexpr auto kGap = std::chrono::milliseconds(500), kHintAfter = std::chrono::milliseconds(2000), kHintUntil = std::chrono::milliseconds(5000), kFilmHold = std::chrono::milliseconds(500);
 
-std::atomic<bool> g_offered{false}, g_press{false}, g_held{false};
+std::atomic<bool> g_offered{false}, g_press{false}, g_held{false}, g_down{false};
+std::atomic<Clock::time_point> g_pressed{};
 std::atomic<int64_t> g_sound{0};
 std::atomic<int> g_asked{0};
 uint64_t g_pictures = 0;
@@ -138,10 +139,18 @@ bool hints() {
     return now - g_scene < kGap && now - since > kHintAfter && now - since < kHintUntil;
 }
 
+bool ends_film() {
+    if (!g_down || g_stopped || Clock::now() - g_pressed.load() < kFilmHold) return false;
+    g_held = true;
+    return true;
+}
+
 void stop() { g_stopped = true; }
 
 void read(input::PadState& pad) {
     const bool down = pad.buttons & input::kR;
+    if (!g_down) g_pressed = Clock::now();
+    g_down = down;
     g_held = down && (g_held || g_offered);
     if (!down) g_stopped = false;
     if (g_held) pad.buttons &= ~input::kR;

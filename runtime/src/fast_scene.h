@@ -13,6 +13,7 @@ inline bool on() { return g_on.load(std::memory_order_relaxed) && !g_stopped.loa
 inline bool hurries() { return on() && !g_between.load(std::memory_order_relaxed); }
 bool runs();
 bool hints();
+bool ends_film();
 void stop();
 void read(input::PadState& pad);
 void on_swap(Cpu* c);

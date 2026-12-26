@@ -208,7 +208,7 @@ void apply_envelope(Voice& v, float* s) {
     if (v.ve_vol == 0x8000 && v.ve_delta == 0) return;
     float vol = v.ve_vol / 32768.0f, d = v.ve_delta / 32768.0f;
     for (int i = 0; i < kSamples; i++) {
-        vol += d;
+        vol = std::max(vol + d, 0.0f);
         s[i] *= vol;
     }
     if (v.ve_delta) v.ve_vol = (uint16_t)std::clamp<int32_t>((int32_t)v.ve_vol + v.ve_delta * kSamples, 0, 0xFFFF);
