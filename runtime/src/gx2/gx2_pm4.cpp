@@ -76,7 +76,7 @@ struct Pm4Decoder {
         }
     }
 
-    void set_generic(uint32 base, const uint32_t* data, uint32 nWords) {
+    void set_generic(uint32 base, const uint32_t* data, uint32 nWords, const uint32_t* end = nullptr) {
         if (!nWords) return;
         uint32 count = nWords - 1;
         uint64_t first64 = (uint64_t)base + data[0];
@@ -92,6 +92,13 @@ struct Pm4Decoder {
         if (base == LATTE_REG_BASE_CONTEXT && count && first <= mmSQ_VTX_SEMANTIC_CLEAR && first + count > mmSQ_VTX_SEMANTIC_CLEAR) {
             uint32 clear[32];
             for (uint32 i = 0; i < 32; i++) clear[i] = 0xFF;
+            // the game sets them again in the next packet: written once, as both leave them, or every
+            // vertex shader set again would count as a change
+            const uint32_t* next = data + nWords;
+            if (end - next >= 2 && next[0] >> 30 == 3 && (next[0] >> 8 & 0xFF) == 0x69 && base + next[1] == mmSQ_VTX_SEMANTIC_0) {
+                const uint32 n = next[0] >> 16 & 0x3FFF;
+                if (n <= 32 && end - next >= 2 + (ptrdiff_t)n) std::copy_n(next + 2, n, clear);
+            }
             apply_regs_exec(mmSQ_VTX_SEMANTIC_0, clear, 32);
         }
     }
@@ -138,7 +145,7 @@ struct Pm4Decoder {
             if (fr.i + 1 + nWords > fr.count) { LOG("[gx2] PM4 packet %02X truncated at %u of %u words, display list ends", it, fr.i, fr.count); stack.pop_back(); continue; }
             const uint32_t* data = fw + fr.i + 1;
             switch (it) {
-            case 0x69: case 0x74: set_generic(LATTE_REG_BASE_CONTEXT, data, nWords); break;
+            case 0x69: case 0x74: set_generic(LATTE_REG_BASE_CONTEXT, data, nWords, fw + fr.count); break;
             case 0x6D: set_generic(LATTE_REG_BASE_RESOURCE, data, nWords); break;
             case 0x6A: set_generic(LATTE_REG_BASE_ALU_CONST, data, nWords); break;
             case 0x6E: set_generic(LATTE_REG_BASE_SAMPLER, data, nWords); break;
