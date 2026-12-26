@@ -15,6 +15,7 @@
     <string name="pc_no_code">ゲームのプログラムを読み込めませんでした。</string>
     <string name="pc_fullscreen">全画面表示</string>
     <string name="pc_fullscreen_mac">Option+Return</string>
+    <string name="pc_fullscreen_tip">%1$sで全画面表示</string>
     <string name="pc_two_windows">GamePad用の2つ目のウィンドウ</string>
     <string name="pc_two_windows_hint">テレビ画面とGamePad画面を別々のウィンドウに表示します。%1$sでも切り替えられます。</string>
     <string name="pc_level_map_hint">プレイ中、GamePadのウィンドウにコースのマップを表示します。オフ：ゲームのGamePad画面。</string>

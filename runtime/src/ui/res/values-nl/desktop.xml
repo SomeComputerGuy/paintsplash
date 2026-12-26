@@ -15,6 +15,7 @@
     <string name="pc_no_code">Het programma van het spel kon niet worden gelezen.</string>
     <string name="pc_fullscreen">Volledig scherm</string>
     <string name="pc_fullscreen_mac">Option+Return</string>
+    <string name="pc_fullscreen_tip">Druk op %1$s voor volledig scherm</string>
     <string name="pc_two_windows">Tweede venster voor de GamePad</string>
     <string name="pc_two_windows_hint">Het tv-beeld en het GamePad-beeld krijgen elk een eigen venster. %1$s doet hetzelfde.</string>
     <string name="pc_level_map_hint">Toont tijdens het spelen een kaart van het level in het GamePad-venster. Uit: het GamePad-beeld van het spel.</string>
