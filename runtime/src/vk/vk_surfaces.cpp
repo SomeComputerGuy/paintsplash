@@ -8,6 +8,7 @@
 #include "Cafe/HW/Latte/ISA/LatteReg.h"
 #include "Cafe/HW/Latte/ISA/RegDefines.h"
 #include "Cafe/HW/Latte/LatteAddrLib/LatteAddrLib.h"
+#include "game_state.h"
 #include "gx2/gx2.h"
 #include "gx2_texture_regs.h"
 #include "surface_key.h"
@@ -1101,7 +1102,8 @@ static uint32_t guest_bytes(const Surface* s, uint32_t tileMode) {
     return (uint32_t)info.surfSize;
 }
 
-static void free_overwritten_targets() {
+static void free_overwritten_targets(bool all) {
+    constexpr uint32_t kPadHeight = 480;
     std::vector<Surface*> written, drop;
     for (auto& [a, sp] : R.surfaces)
         if (sp->gpuWritten && sp->img.image) written.push_back(sp.get());
@@ -1121,6 +1123,7 @@ static void free_overwritten_targets() {
     };
     for (auto& [a, sp] : R.surfaces) {
         Surface* s = sp.get();
+        if (!all && s->height != kPadHeight) continue;
         if (!s->gpuWritten || !s->img.image || !s->fmt.renderable || s->mips != 1 || s->img.layers != 1 || tv_copy_waits(s)) continue;
         if (R.frame - last_use(s) > 300 && overwritten(s)) drop.push_back(s);
     }
@@ -1194,7 +1197,8 @@ void make_redrawn() {
 void evict_unused_textures(bool all) {
     if (!all) {
         mem_log();
-        if (low_memory() && R.frame % 300 == 0) free_overwritten_targets();
+        // with one display the pictures of the GamePad's size are only used while the game starts
+        if (const bool one = game_state::now() & game_state::kOffTv; (low_memory() || one) && R.frame % 300 == 0) free_overwritten_targets(low_memory());
     }
     static const uint64_t idle = getenv("PAINTSPLASH_TEXTURE_IDLE_FRAMES") ? strtoull(getenv("PAINTSPLASH_TEXTURE_IDLE_FRAMES"), nullptr, 10) : 7200;
     static const uint64_t budget = texture_budget();

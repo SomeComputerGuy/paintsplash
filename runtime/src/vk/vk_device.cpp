@@ -3740,7 +3740,13 @@ static uint64_t g_pending_tv_seq = 0;
 static uint64_t g_pending_tv_frame = 0;
 static std::atomic<bool> g_tv_shown_last{true};
 
+// with one display the GamePad's picture is the picture, and nothing shows the TV's
+static bool tv_never_shown() {
+    return (game_state::now() & game_state::kOffTv) && g_tv_rect.w < 0 && !g_backdrop_tv.load(std::memory_order_relaxed) && !g_sc_drc.window;
+}
+
 static bool tv_shown_now() {
+    if (tv_never_shown()) return false;
     return !R.tv.img.image || g_tv_rect.w >= 0 || backdrop_tv(g_tv_rect, g_drc_visible) ||
            (g_sc_drc.window && (g_drc_window_tv.load(std::memory_order_relaxed) || g_drc_entry.load(std::memory_order_relaxed)));
 }
@@ -3857,9 +3863,17 @@ static void take_pending_tv(bool force) {
 }
 
 static void take_shown_tv() {
+    static uint64_t needed = 0;
     {
         const std::unique_lock<std::mutex> wl = window_for_drawing();
         g_tv_shown_last.store(tv_shown_now(), std::memory_order_relaxed);
+        if (!tv_never_shown()) needed = R.frame;
+    }
+    if (R.tv.img.image && R.frame > needed + 300) {
+        if (R.tv.view) on_complete([old = std::exchange(R.tv.view, VK_NULL_HANDLE)] { vkDestroyImageView(R.device, old, nullptr); });
+        retire_image(R.tv.img);
+        R.tv.img = Image{};
+        R.tv.viewed = VK_NULL_HANDLE;
     }
     take_pending_tv(false);
 }
