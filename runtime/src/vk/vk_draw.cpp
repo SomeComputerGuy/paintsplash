@@ -342,8 +342,11 @@ void push_job(std::function<void()> fn, const void* what, bool urgent, bool inOr
         g_workers.start(compile_threads());
         if (g_slow_pipelines.on()) more_workers();
     });
+    // make_changed_pipelines: the game waits for all of these jobs alike, so both groups of workers get
+    // them: every fourth job goes to the background workers, the others to the ones at normal priority.
+    constexpr unsigned kEveryNthToBackground = 4;
     static std::atomic<unsigned> made{0};
-    if (g_making_changed) urgent = made++ % 4 != 0;
+    if (g_making_changed) urgent = made++ % kEveryNthToBackground != 0;
     else if (urgent) {
         auto queued = std::chrono::steady_clock::now();
         g_game_waiting++;
@@ -1220,7 +1223,6 @@ constexpr uint64_t kAnyInputs = 0x414E59494E505554ull;
 static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetchShader* fs, uint64_t fsKey,
                                    const PsLink& link = PsLink{}, bool anyInputs = false);
 
-// vs: for a pixel shader, the draw's vertex shader (its inputs are linked to that one's outputs)
 static bool fixed_point_textures_hold(const uint32_t* regs, const Shader* ps) {
     for (uint32_t units = ps->dec->fixedPointTextures; units; units &= units - 1)
         if (!LatteDecompiler_isFixedPointTexture(&regs[REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS + std::countr_zero(units) * 7])) return false;
@@ -1253,6 +1255,7 @@ static bool inputs_hold(const uint32_t* regs, const Shader* vs, const Shader* ps
 }
 
 static const bool g_use_key_digest = !getenv("PAINTSPLASH_KEY_DIGEST") || atoi(getenv("PAINTSPLASH_KEY_DIGEST")) != 0;
+// vs: for a pixel shader, the draw's vertex shader (its inputs are linked to that one's outputs)
 static Shader* get_shader(const uint32_t* regs, bool vertex, LatteFetchShader* fs, uint64_t fsKey, const Shader* vs = nullptr) {
     const uint32_t start = vertex ? mmSQ_PGM_START_VS : mmSQ_PGM_START_PS;
     const uint32_t addr = regs[start], size = regs[start + 1];
