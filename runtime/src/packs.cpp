@@ -36,6 +36,7 @@
 #include "recomp/program.h"
 #include "runtime.h"
 #include "sound_volume.h"
+#include "under_page.h"
 #include "unused_cards.h"
 #include "paintsplash/gpack.h"
 
@@ -624,6 +625,7 @@ void init(const std::string& gameDir) {
     builtin("patch_real60.asm", real60::patch().c_str(), "60 steps a second");
     builtin("patch_cut_top.asm", cut_top::kPatch, "cutouts on the top display");
     builtin("patch_menu_turn.asm", drc_turn::kPatch, "Game Menu over the cover");
+    builtin("patch_under_page.asm", under_page::kPatch, "nothing drawn under a whole page");
     builtin("patch_builder.asm", kCsBuilderAsm, "waiting model builder");
     builtin("patch_battle_camera.asm", kCsBattleCameraAsm, "battle camera waits for Mario");
     builtin("patch_cheats.asm", cheats::patch().c_str(), "coins, paint and Hammer Scraps of the cheats");
