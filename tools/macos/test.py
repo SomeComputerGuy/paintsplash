@@ -71,6 +71,13 @@ class Run:
         print("---- output\n" + re.sub(r"(?m)^.*(test game: (alive|second) |device extensions:).*\n", "", self.text())[-9000:] + "\n----", flush=True)
 
 
+def make_home(work, name):
+    data = work + "/" + name + ("/Library/Application Support/PaintSplash" if MAC else "/data/paintsplash")
+    os.makedirs(data)
+    with open(data + "/settings", "w") as f:
+        f.write("auto_update=0\n")  # a release would stop at the question about updates
+
+
 def make_game(folder, *words):
     return subprocess.run([sys.executable, os.path.join(HERE, "test_game.py"), folder, *words], check=True, capture_output=True, text=True).stdout.splitlines()
 
@@ -150,8 +157,8 @@ def states(program, work):
 
 def main(given):
     work = os.path.realpath(tempfile.mkdtemp())
-    os.makedirs(work + "/home")
-    os.makedirs(work + "/home2")
+    make_home(work, "home")
+    make_home(work, "home2")
     program = os.path.abspath(given)
     if given.endswith(".zip"):
         subprocess.run(["ditto", "-x", "-k", given, work + "/app"], check=True)
