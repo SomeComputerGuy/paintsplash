@@ -651,6 +651,27 @@ Surface* adopt_newer_alias(Surface* s) {
 // CB_COLORn_BASE holds the full guest address; CB_COLORn_TILE/FRAG hold width/height (our convention).
 constexpr uint32_t kDim2D = 1, kDim2DArray = 5;
 
+// The target the same registers gave last time: which one it is depends only on them and on the
+// surfaces there are, of which none is ever removed; an evicted one may be passed over.
+struct TargetLookup {
+    uint32_t w[6];
+    size_t surfaces = 0;
+    Surface* s = nullptr;
+};
+static TargetLookup g_target_lookups[9];
+
+template <typename Describe>
+static Surface* target_of(TargetLookup& last, const uint32_t (&w)[6], Describe describe) {
+    if (last.s && last.surfaces == R.surfaces.size() && !last.s->evicted && !memcmp(last.w, w, sizeof w)) {
+        take_cpu_writes(last.s);
+        return rescaled(last.s);
+    }
+    last.s = find_or_create_surface(describe(), true);
+    last.surfaces = R.surfaces.size();
+    memcpy(last.w, w, sizeof w);
+    return rescaled(last.s);
+}
+
 Surface* color_target(const uint32_t* regs, int i, uint32_t* slice, bool adopt) {
     uint32_t base = regs[mmCB_COLOR0_BASE + i];
     if (!base) return nullptr;
@@ -662,17 +683,18 @@ Surface* color_target(const uint32_t* regs, int i, uint32_t* slice, bool adopt) 
     uint32_t slices = std::max<uint32_t>(regs[mmCB_COLOR0_TILE + i] >> 16, 1);
     if (slice) *slice = slices > 1 ? std::min<uint32_t>(regs[mmCB_COLOR0_VIEW + i] & 0x7FF, slices - 1) : 0;
     static const uint32_t numberBits[8] = {0, 0x200, 0, 0, 0x100, 0x300, 0x400, 0x800};
-    SurfaceDesc d;
-    d.addr = base;
-    d.width = w ? w : pitch;
-    d.height = h ? h : height;
-    d.pitch = pitch;
-    d.format = ((info >> 2) & 0x3F) | numberBits[(info >> 12) & 7];
-    d.tileMode = (info >> 8) & 0xF;
-    d.slices = slices;
-    d.dim = slices > 1 ? kDim2DArray : kDim2D;
-    Surface* s = find_or_create_surface(d, true);
-    s = rescaled(s);
+    Surface* s = target_of(g_target_lookups[i], {base, size, info, w, h, slices}, [&] {
+        SurfaceDesc d;
+        d.addr = base;
+        d.width = w ? w : pitch;
+        d.height = h ? h : height;
+        d.pitch = pitch;
+        d.format = ((info >> 2) & 0x3F) | numberBits[(info >> 12) & 7];
+        d.tileMode = (info >> 8) & 0xF;
+        d.slices = slices;
+        d.dim = slices > 1 ? kDim2DArray : kDim2D;
+        return d;
+    });
     return adopt ? adopt_newer_alias(s) : s;
 }
 
@@ -686,16 +708,18 @@ Surface* depth_target(const uint32_t* regs, uint32_t* slice) {
     uint32_t height = (((size >> 10) & 0xFFFFF) + 1) * 64 / pitch;
     uint32_t wh = regs[mmDB_HTILE_DATA_BASE];  // our convention: width << 16 | height
     static const uint32_t fmts[8] = {0, 0x005, 0, 0x011, 0, 0x811, 0x80E, 0x81C};
-    SurfaceDesc d;
-    d.addr = base;
-    d.width = wh ? (wh >> 16) : pitch;
-    d.height = wh ? (wh & 0xFFFF) : height;
-    d.pitch = pitch;
-    d.format = fmts[info & 7];
-    d.isDepth = true;
-    d.slices = slices;
-    d.dim = slices > 1 ? kDim2DArray : kDim2D;
-    return rescaled(find_or_create_surface(d, true));
+    return target_of(g_target_lookups[8], {base, size, info, wh, slices}, [&] {
+        SurfaceDesc d;
+        d.addr = base;
+        d.width = wh ? (wh >> 16) : pitch;
+        d.height = wh ? (wh & 0xFFFF) : height;
+        d.pitch = pitch;
+        d.format = fmts[info & 7];
+        d.isDepth = true;
+        d.slices = slices;
+        d.dim = slices > 1 ? kDim2DArray : kDim2D;
+        return d;
+    });
 }
 
 Surface* surface_from_color_buffer(uint32_t addr, uint32_t* firstSlice, uint32_t* numSlices) {
