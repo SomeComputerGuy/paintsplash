@@ -249,6 +249,7 @@ void tick(SDL_Window* game) {
         g_next = g_from + 2 * kEvery;
     }
     if (now < g_from) return;
+    if (game_state::now() & game_state::kFilm && options::number("fast_scene_used", 0)) options::set("fast_scene_used", 0);
     if (g_listening) g_hint.show(game, text("mic_hold"), kHint, kHintAt);
     else if (game_state::now() & game_state::kFastScene) {
         if (!options::number("fast_scene_used", 0)) options::set("fast_scene_used", 1);

@@ -4226,6 +4226,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private int fastShown;
 
     private void showFastScene() {
+        if ((Native.gameState & Native.STATE_FILM) != 0 && prefs.getBoolean("fast_scene_used", false)) prefs.edit().remove("fast_scene_used").apply();
         int now = Native.gameState & (Native.STATE_FAST | (prefs.getBoolean("fast_scene_used", false) ? 0 : Native.STATE_FAST_HINT));
         if (now == fastShown || surface == null || !(surface.getParent() instanceof FrameLayout)) return;
         fastShown = now;
