@@ -3707,7 +3707,7 @@ struct Arena {
 Arena A;
 struct Kept { uint32_t off, cls, n; uint64_t gen; uint32_t prim, indexType; VkPrimitiveTopology type; uint64_t used; uint32_t elem = 4; };
 struct Seen { uint64_t gen, frame; uint8_t drops; };
-std::unordered_map<uint64_t, Kept> kept;
+FlatTable<Kept> kept;
 std::unordered_map<uint64_t, Seen> seen;
 uint64_t lastSweep = 0;
 const bool g_on = [] { const char* e = getenv("PAINTSPLASH_KEEP_INDICES"); return !e || atoi(e) != 0; }();
@@ -3812,19 +3812,16 @@ static bool draw_indices(uint32_t prim, uint32_t count, uint32_t indexType, uint
     if (cacheable && g_on) {
         if (R.frame - lastSweep >= 256) {  // unused for ~20 s: freed; old candidates forgotten
             lastSweep = R.frame;
-            for (auto it = kept.begin(); it != kept.end();)
-                if (R.frame - it->second.used > 600) {
-                    release(it->second);
-                    it = kept.erase(it);
-                } else {
-                    ++it;
-                }
+            kept.erase_if([](uint64_t, const Kept& k) {
+                const bool old = R.frame - k.used > 600;
+                if (old) release(k);
+                return old;
+            });
             for (auto it = seen.begin(); it != seen.end();)
                 it = R.frame - it->second.frame > 600 && it->second.drops < 2 ? seen.erase(it) : std::next(it);
         }
-        auto k = kept.find(key);
-        if (k != kept.end() && k->second.prim == prim && k->second.indexType == indexType) {
-            Kept& e = k->second;
+        if (Kept* k = kept.find(key); k && k->prim == prim && k->indexType == indexType) {
+            Kept& e = *k;
             bool same = memw::unchanged_since(indexAddr, bytes, e.gen);
             if (same && e.used != R.frame && ((indexAddr >> 6) + R.frame) % 16 == 0) {  // compared now and then, as kept vertices
                 const uint64_t gen = memw::now();
@@ -3849,7 +3846,7 @@ static bool draw_indices(uint32_t prim, uint32_t count, uint32_t indexType, uint
                 return true;
             }
             release(e);  // rewritten: converted per submission again until it proves stable
-            kept.erase(k);
+            kept.erase(key);
             Seen& sn = seen[key];
             sn = {memw::now(), R.frame, (uint8_t)std::min(255, sn.drops + 1)};
         }
@@ -3879,9 +3876,9 @@ static bool draw_indices(uint32_t prim, uint32_t count, uint32_t indexType, uint
             seen[key] = {gen, R.frame, 0};
         } else if (sn->second.drops < 2 && memw::unchanged_since(indexAddr, bytes, sn->second.gen)) {
             uint32_t off, cls;
-            if (auto old = kept.find(key); old != kept.end()) {  // (kept for another primitive type)
-                release(old->second);
-                kept.erase(old);
+            if (const Kept* old = kept.find(key)) {  // (kept for another primitive type)
+                release(*old);
+                kept.erase(key);
             }
             if (alloc(rawBytes, off, cls)) {
                 memcpy(at(off), raw, rawBytes);
@@ -4695,7 +4692,7 @@ static const bool g_keep_vertices = g_track_writes && (!getenv("PAINTSPLASH_KEEP
 namespace keepvtx {
 struct Kept { VkBuffer buf; VmaAllocation alloc; uint8_t* ptr; uint64_t gen, used; };
 struct Seen { uint64_t gen, frame; uint8_t drops; };
-std::unordered_map<uint64_t, Kept> kept;
+FlatTable<Kept> kept;
 std::unordered_map<uint64_t, Seen> seen;
 void drop(const Kept& k) {  // (the caller updates the counts)
     VkBuffer b = k.buf;
@@ -4713,42 +4710,38 @@ static Upload kept_vertex_buffer(uint32_t addr, uint32_t size, bool& handled) {
     constexpr uint64_t kMaxBytes = 96ull << 20;
     if (R.frame - lastSweep >= 256) {  // unused for ~20 s: freed; old candidates forgotten
         lastSweep = R.frame;
-        for (auto it = kept.begin(); it != kept.end();) {
-            if (R.frame - it->second.used > 600) {
-                g_keep_bytes -= (uint32_t)it->first;
-                g_keep_count--;
-                drop(it->second);
-                it = kept.erase(it);
-            } else {
-                ++it;
-            }
-        }
+        kept.erase_if([](uint64_t key, const Kept& k) {
+            if (R.frame - k.used <= 600) return false;
+            g_keep_bytes -= (uint32_t)key;
+            g_keep_count--;
+            drop(k);
+            return true;
+        });
         for (auto it = seen.begin(); it != seen.end();)
             it = R.frame - it->second.frame > 600 && it->second.drops < 2 ? seen.erase(it) : std::next(it);
     }
     const uint64_t key = (uint64_t)addr << 32 | size;
-    auto k = kept.find(key);
-    if (k != kept.end()) {
-        bool same = memw::unchanged_since(addr, size, k->second.gen);
-        if (same && R.uploadCached && k->second.used != R.frame && ((addr >> 6) + R.frame) % 16 == 0) {
+    if (Kept* k = kept.find(key)) {
+        bool same = memw::unchanged_since(addr, size, k->gen);
+        if (same && R.uploadCached && k->used != R.frame && ((addr >> 6) + R.frame) % 16 == 0) {
             const uint64_t gen = memw::now();
-            if (memcmp(k->second.ptr, mem::ptr(addr), size) != 0) {
+            if (memcmp(k->ptr, mem::ptr(addr), size) != 0) {
                 g_stale_reuses++;
                 same = false;
             } else {
-                k->second.gen = gen;
+                k->gen = gen;
             }
         }
         if (same) {
-            k->second.used = R.frame;
+            k->used = R.frame;
             g_keep_reused += size;
             handled = true;
-            return Upload{k->second.buf, 0, k->second.ptr};
+            return Upload{k->buf, 0, k->ptr};
         }
-        drop(k->second);  // rewritten: transient copies again until it proves stable
+        drop(*k);  // rewritten: transient copies again until it proves stable
         g_keep_bytes -= size;
         g_keep_count--;
-        kept.erase(k);
+        kept.erase(key);
         Seen& s = seen[key];
         s = {memw::now(), R.frame, (uint8_t)std::min(255, s.drops + 1)};
         return {};
@@ -4891,8 +4884,7 @@ void trim_memory() { g_trim = true; }
 
 void give_back_made_again() {
     evict_unused_textures(true);
-    for (auto& [key, k] : keepvtx::kept) keepvtx::drop(k);
-    keepvtx::kept.clear();
+    keepvtx::kept.erase_if([](uint64_t, const keepvtx::Kept& k) { keepvtx::drop(k); return true; });
     g_keep_bytes = g_keep_count = 0;
 }
 

@@ -38,6 +38,25 @@ public:
             if (s.key == key) return s.value;
         }
     }
+    void erase(uint64_t key) {
+        size_t hole = mix(key) & mask_;
+        if (slots_.empty()) return;
+        while (slots_[hole].epoch == epoch_ && slots_[hole].key != key) hole = (hole + 1) & mask_;
+        if (slots_[hole].epoch != epoch_) return;
+        for (size_t i = (hole + 1) & mask_; slots_[i].epoch == epoch_; i = (i + 1) & mask_)
+            if (((i - mix(slots_[i].key)) & mask_) >= ((i - hole) & mask_)) slots_[hole] = slots_[i], hole = i;
+        slots_[hole].epoch = 0;
+        used_--;
+    }
+    template <typename Gone>
+    void erase_if(Gone gone) {
+        std::vector<Slot> old;
+        old.swap(slots_);
+        slots_.resize(old.size());
+        used_ = 0;
+        for (auto& s : old)
+            if (s.epoch == epoch_ && !gone(s.key, s.value)) (*this)[s.key] = s.value;
+    }
     void clear() {
         used_ = 0;
         if (++epoch_ == 0) {  // wrapped: old slots could look current
