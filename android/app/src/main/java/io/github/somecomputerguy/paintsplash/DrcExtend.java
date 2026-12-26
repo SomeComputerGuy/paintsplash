@@ -331,7 +331,7 @@ final class DrcExtend {
         some.removeIf(f -> f.row != PEEKER);
         if (some.isEmpty()) return null;
         MenuLineup.Figure[] two = pair(some);
-        for (MenuLineup.Figure f : two) if (!MenuLineup.images(dir, f, all.indexOf(f))) return null;
+        for (MenuLineup.Figure f : two) if (!MenuLineup.images(dir, f, true)) return null;
         return two;
     }
 

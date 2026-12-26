@@ -222,39 +222,12 @@ final class SetupArt {
     }
 
     static MenuLineup.Lineup figures(File dir) throws IOException {
-        MenuLineup.Lineup all = MenuLineup.parse(Files.readAllLines(new File(dir, "lineup.txt").toPath()));
-        if (all == null) return null;
-        MenuLineup.Lineup l = new MenuLineup.Lineup();
-        l.glowPad = all.glowPad;
+        MenuLineup.Lineup l = MenuLineup.parse(Files.readAllLines(new File(dir, "lineup.txt").toPath()));
+        if (l == null) return null;
         l.logo = MenuArt.read(new File(dir, "logo.img"), new int[4]);
         l.glow = MenuArt.read(new File(dir, "glow.img"), new int[4]);
-        for (int i = 0; i < all.all.size(); i++) {
-            MenuLineup.Figure f = few(all.all.get(i));
-            if (!images(dir, i, f)) return null;
-            l.all.add(f);
-            if (f.row == 2) l.kamek = f;
-            else (f.row == 0 ? l.top : l.bottom).add(f);
-        }
-        return l.logo == null || l.glow == null ? null : l;
-    }
-
-    static MenuLineup.Figure few(MenuLineup.Figure f) {
-        return new MenuLineup.Figure(f.row, f.stand, f.img.length, f.walk, Arrays.copyOf(f.poses, Math.min(POSES, f.poses.length)));
-    }
-
-    private static boolean images(File dir, int index, MenuLineup.Figure f) {
-        List<MenuLineup.Clip> clips = new ArrayList<>(Arrays.asList(f.poses));
-        clips.add(f.walk);
-        int[] box = new int[4];
-        for (MenuLineup.Clip c : clips)
-            for (int j : c.img) {
-                if (f.img[j] != null) continue;
-                f.img[j] = MenuArt.read(new File(dir, "f" + index + "_" + j + ".img"), box);
-                if (f.img[j] == null) return false;
-                f.wide = Math.max(f.wide, f.img[j].getWidth());
-                f.tall = Math.max(f.tall, f.img[j].getHeight() - box[1]);
-            }
-        return true;
+        for (MenuLineup.Figure f : l.all) f.poses = Arrays.copyOf(f.poses, Math.min(POSES, f.poses.length));
+        return l.logo == null || l.glow == null || !MenuLineup.images(dir, l.all) ? null : l;
     }
 
     private static Map<File, String> keys(File files, String game) {

@@ -4,6 +4,8 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <random>
+#include <set>
 #include <sstream>
 #include <utility>
 
@@ -21,7 +23,8 @@ constexpr float kLoop = 30, kStop = 1.6f, kStopEvery = 7.5f, kFirstStop = 3;
 constexpr float kStar = 120, kStarShare = 0.34f, kStarSpeed = 65, kApart = 1.5f, kEdge = 6, kClear = 16, kLogoGap = 25;
 constexpr float kPeekIn = 0.6f, kPeekHold = 2.6f, kPeek = 2 * kPeekIn + kPeekHold, kPeekEvery = 8, kPeekFirst = 2, kPeekGap = 14, kPeekScale = 1.49f, kPeekOut = 0.8f, kPeekLeastOut = 0.5f,
                 kTilt = 10, kPeekLeast = 0.6f, kFigure = 180, kLow = 90;
-constexpr int kStarColours = 6, kUpperRow = 22, kSmallestStar = 6, kVersion = 1;
+constexpr int kStarColours = 6, kSmallestStar = 6, kVersion = 2;
+constexpr size_t kRow = 22;
 constexpr const char* kStarNames[kStarColours] = {"PaintStar.00", "PaintStar.01", "PaintStar.02", "PaintStar.03", "PaintStar.04", "PaintStar.05"};
 constexpr const char* kNeeded[] = {"button", "button_down", "button_shadow", "InfoBar", "BtnOrg.0.red", "BtnOrg.1.red", "BtnShopBack.0", "BtnShopBack.1", "BtnSort.00", "Manual.01",
                                    "lg_UI_Fld_Tab_ManualQ.00", "PaintMeterBG.000", "PaintMeterFrame.000", "PaintMeterScale", "PaintMeterSpc", "PaintMeterPenk.000",
@@ -71,69 +74,61 @@ float half_of(const Image& logo) {
     return std::max((float)logo.w / 2 - (float)first, (float)last + 1 - (float)logo.w / 2) / (float)logo.w;
 }
 
+bool load_images(const fs::path& dir, Lineup::Figure& f) {
+    int box[4];
+    for (const Lineup::Clip* c : {&f.walk, &f.pose})
+        for (int i : c->images) {
+            if (f.images[i]) continue;
+            ImagePtr p = load_packed((dir / ("f" + std::to_string(f.index) + "_" + std::to_string(i) + ".img")).string(), box);
+            if (!p) return false;
+            f.wide = std::max(f.wide, (float)p->w);
+            f.tall = std::max(f.tall, (float)(p->h - box[1]));
+            f.images[i] = std::move(p);
+        }
+    return true;
+}
+
+void choose(std::vector<Lineup::Figure> all, Lineup& l) {
+    std::mt19937 dice(std::random_device{}());
+    std::shuffle(all.begin(), all.end(), dice);
+    std::stable_sort(all.begin(), all.end(), [](const auto& a, const auto& b) { return a.row > b.row; });
+    std::set<std::string> who;
+    std::erase_if(all, [&](const Lineup::Figure& f) { return f.row == 2 || !who.insert(f.who).second; });
+    const auto low = all.begin() + (ptrdiff_t)std::min(kRow, (all.size() + 1) / 2);
+    l.bottom.assign(all.begin(), low);
+    l.top.assign(low, low + std::min((ptrdiff_t)kRow, all.end() - low));
+    std::shuffle(l.bottom.begin(), l.bottom.end(), dice);
+}
+
 bool load_lineup(const fs::path& dir, Lineup& l) {
     std::ifstream in(dir / "lineup.txt");
     std::string line, word;
     if (!std::getline(in, line)) return false;
     std::istringstream head(line);
     if (!(head >> word >> l.glow_pad) || word != "glow") return false;
-    int box[4], index = -1, images = 0, clips = 0, row = 0;
-    Lineup::Figure* now = nullptr;
-    const auto finish = [&] {
-        if (!now) return true;
-        if (!clips) return false;
-        for (const Lineup::Clip* c : {&now->walk, &now->pose})
-            for (int i : c->images) {
-                if (now->images[i]) continue;
-                ImagePtr p = load_packed((dir / ("f" + std::to_string(index) + "_" + std::to_string(i) + ".img")).string(), box);
-                if (!p) return false;
-                now->wide = std::max(now->wide, (float)p->w);
-                now->tall = std::max(now->tall, (float)(p->h - box[1]));
-                now->images[i] = std::move(p);
-            }
-        return true;
-    };
+    std::vector<Lineup::Figure> all;
+    int images = 0, clips = 0, stand = 0;
     while (std::getline(in, line)) {
         std::istringstream words(line);
         words >> word;
         if (word == "figure") {
-            if (!finish()) return false;
-            int stand = 0;
-            if (!(words >> row >> stand >> images) || images < 1 || images > 256) return false;
-            index++;
+            Lineup::Figure& f = all.emplace_back();
+            f.index = (int)all.size() - 1;
             clips = 0;
-            now = nullptr;
-            if (row > 1) continue;
-            now = &(row ? l.bottom : l.top).emplace_back();
-            now->row = row;
-            now->images.resize(images);
-        } else if (word == "clip" && now && clips++ < 2 && !read_clip(words, images, clips == 1 ? now->walk : now->pose)) return false;
+            if (!(words >> f.row >> stand >> images >> f.who >> f.lift) || images < 1 || images > 256) return false;
+            f.images.resize(images);
+        } else if (word == "clip" && !all.empty() && clips++ < 2 && !read_clip(words, images, clips == 1 ? all.back().walk : all.back().pose)) return false;
     }
-    if (!finish()) return false;
+    choose(std::move(all), l);
+    for (auto* row : {&l.top, &l.bottom})
+        for (Lineup::Figure& f : *row)
+            if (f.walk.images.empty() || !load_images(dir, f)) return false;
+    int box[4];
     l.logo = load_packed((dir / "logo.img").string(), box);
     l.glow = load_packed((dir / "glow.img").string(), box);
     if (!l.logo || !l.glow || l.top.empty() || l.bottom.empty()) return false;
     l.logo_half = half_of(*l.logo);
     return true;
-}
-
-std::vector<size_t> peekers(size_t row) {
-    std::vector<size_t> all;
-    if (row != kUpperRow) return all;
-    for (size_t i = 0; i < row; i++)
-        if (i != 1 && i != 2 && i != 8 && i != 19 && i != 20) all.push_back(i);
-    uint64_t seed = (153 ^ 0x5DEECE66DULL) & ((1ULL << 48) - 1);
-    const auto below = [&](int n) {
-        for (;;) {
-            seed = (seed * 0x5DEECE66DULL + 0xB) & ((1ULL << 48) - 1);
-            const int r = (int)(seed >> 17);
-            if ((n & -n) == n) return (int)((n * (int64_t)r) >> 31);
-            const int v = r % n;
-            if ((int64_t)r - v + (n - 1) <= INT32_MAX) return v;
-        }
-    };
-    for (int i = (int)all.size(); i > 1; i--) std::swap(all[i - 1], all[below(i)]);
-    return all;
 }
 
 float stop_at(int n) { return kFirstStop + (float)n * kStopEvery; }
@@ -146,7 +141,7 @@ float walked(float t) {
 
 float tallest(const std::vector<Lineup::Figure>& row) {
     float t = 0;
-    for (const Lineup::Figure& f : row) t = std::max(t, f.tall);
+    for (const Lineup::Figure& f : row) t = std::max(t, f.tall + (float)f.lift);
     return t;
 }
 
@@ -187,7 +182,6 @@ std::shared_ptr<const SetupLook> load_setup_look(const std::string& game, const 
         mark(dir, key);
     }
     if (!load_lineup(dir, look->lineup)) return nullptr;
-    look->peekers = peekers(look->lineup.top.size());
     return look;
 }
 
@@ -307,7 +301,7 @@ void SetupScene::star(Canvas& c, const SetupLook& look, int side, int i, float a
 }
 
 void SetupScene::peek(Canvas& c, const SetupLook& look, float t) const {
-    const int n = (int)(t / kPeekEvery), count = (int)look.peekers.size();
+    const int n = (int)(t / kPeekEvery), count = (int)look.lineup.top.size();
     const float into = t - (float)n * kPeekEvery - kPeekFirst;
     if (into < 0 || into >= kPeek || !count) return;
     const Lineup::Figure* who = nullptr;
@@ -315,7 +309,7 @@ void SetupScene::peek(Canvas& c, const SetupLook& look, float t) const {
     for (int turn = 0; turn < 2 && !who; turn++) {
         if (turn) side = 1 - side;
         for (int i = 0; i < count && !who; i++) {
-            const Lineup::Figure& f = look.lineup.top[look.peekers[(size_t)((int64_t)n * 5 + i) % count]];
+            const Lineup::Figure& f = look.lineup.top[(size_t)((int64_t)n * 5 + i) % count];
             if (peek_scale(spot_[side], f) > 0) who = &f;
         }
     }
@@ -357,7 +351,7 @@ void SetupScene::draw(Canvas& c, const SetupLook& look, float t) {
         const ImagePtr p = f.shown(posing ? (t - stop_at(n)) * kFps : walk * kFps + (float)i * 13, posing);
         const float pw = p->w * row_scale_, ph = p->h * row_scale_;
         for (; x - half < w_; x += len)
-            if (x + half > 0) c.turned(p, x, feet - ph / 2, pw, ph, 0, true);
+            if (x + half > 0) c.turned(p, x, feet - (float)f.lift * row_scale_ - ph / 2, pw, ph, 0, true);
     }
 }
 

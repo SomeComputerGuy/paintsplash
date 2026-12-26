@@ -13,8 +13,7 @@ import java.util.Collections;
 import java.util.List;
 
 final class SetupCorners {
-    static final int LEFT = 0, RIGHT = 1, UPPER_ROW = 22, SMALLEST = 6;
-    static final List<Integer> WALKS_BELOW = Arrays.asList(1, 2, 8, 19, 20);
+    static final int LEFT = 0, RIGHT = 1, SMALLEST = 6;
     static final float IN = 0.6f, HOLD = 2.6f, PEEK = 2 * IN + HOLD, EVERY = 8, FIRST = 2;
     private static final float STAR = 120, STAR_SHARE = 0.34f, SPEED = 65, APART = 1.5f, EDGE = 6, CLEAR = 16;
     private static final float LOGO_GAP = 25, GAP = 14, SCALE = 1.49f, OUT = 0.8f, LEAST_OUT = 0.5f, TILT = 10, LEAST = 0.6f, FIGURE = 180, LOW = 90;
@@ -22,7 +21,6 @@ final class SetupCorners {
 
     private final MenuLineup.Lineup lineup;
     private final Bitmap[] stars = new Bitmap[GameIcons.STARS.length];
-    private final List<MenuLineup.Figure> peekers;
     private final float logoHalf, logoUp;
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
     private final RectF to = new RectF();
@@ -51,7 +49,6 @@ final class SetupCorners {
 
     private SetupCorners(MenuLineup.Lineup lineup, float logoHalf) {
         this.lineup = lineup;
-        peekers = peekers(lineup.top);
         this.logoHalf = logoHalf;
         logoUp = logoUp(lineup.logo);
     }
@@ -61,14 +58,6 @@ final class SetupCorners {
         for (int i = 0; i < c.stars.length; i++)
             if ((c.stars[i] = GameIcons.get(GameIcons.STARS[i])) == null) return null;
         return c;
-    }
-
-    static List<MenuLineup.Figure> peekers(List<MenuLineup.Figure> row) {
-        List<MenuLineup.Figure> all = new ArrayList<>();
-        if (row.size() != UPPER_ROW) return all;
-        for (int i = 0; i < row.size(); i++) if (!WALKS_BELOW.contains(i)) all.add(row.get(i));
-        Collections.shuffle(all, new java.util.Random(153));
-        return all;
     }
 
     static float logoHalf(Bitmap logo) {
@@ -193,8 +182,8 @@ final class SetupCorners {
         if (chosen != n) {
             chosen = n;
             side = n % 2 == 0 ? RIGHT : LEFT;
-            who = choose(peekers, n, t - look, lineup, other, room, side);
-            if (who == null) who = choose(peekers, n, t - look, lineup, other, room, side = 1 - side);
+            who = choose(lineup.top, n, t - look, lineup, other, room, side);
+            if (who == null) who = choose(lineup.top, n, t - look, lineup, other, room, side = 1 - side);
         }
         if (who != null) peek(c, side, look);
     }

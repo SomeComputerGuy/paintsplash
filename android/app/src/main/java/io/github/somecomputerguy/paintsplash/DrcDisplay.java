@@ -542,7 +542,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         void menuChanged() {
             if (pointerView != null) pointerView.settle();
             int vw = menuView == null ? 0 : menuView.getWidth(), vh = menuView == null ? 0 : menuView.getHeight();
-            boolean on = false, extend = DrcExtend.applies(activity.drcShape(), false);
+            boolean on = false, extend = DrcExtend.applies(activity.drcShape(), false), lined = lineView != null && lineView.getVisibility() == View.VISIBLE;
             if (vw > 0 && vh > 0) {
                 float d = getContext().getResources().getDisplayMetrics().density;
                 DrcShape.pictureRect(activity.drcShape(), Native.drcPictureAspect(), vw, vh, pic);
@@ -566,6 +566,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             lineChanged();
             extendChanged(extend);
             if (extendWanted) extendView.await(lineWanted() && lineView.getVisibility() != View.VISIBLE);
+            if (lined && !lineWanted()) MenuLineup.another(activity, () -> screen == null || !screen.lineWanted());
         }
 
         private void extendChanged(boolean extend) {

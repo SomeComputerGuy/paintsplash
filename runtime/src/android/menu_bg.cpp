@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstring>
 #include <functional>
+#include <set>
 #include <stdexcept>
 #include <thread>
 #include <vector>
@@ -315,16 +316,21 @@ bool background(const std::string& content, const std::string& file, int w, int 
     });
 }
 
-bool cutout(const Texture& frame, float scale, const std::string& file) {
+bool cutout(const Texture& frame, float scale, const std::string& file, int* tall = nullptr) {
     int w = (int)std::lround(frame.w * scale), h = (int)std::lround(frame.h * scale);
     if (w < 1 || h < 1) return false;
     Resized small(frame, 0, 0, frame.w, frame.h, w, h);
     std::vector<float> row((size_t)w * 4);
-    return save(file, w, h, 4, [&](int y, uint8_t* out) {
+    int top = h;
+    bool ok = save(file, w, h, 4, [&](int y, uint8_t* out) {
         small.row(y, row.data());
-        for (int x = 0; x < w; x++)
+        for (int x = 0; x < w; x++) {
             for (int i = 0; i < 4; i++) out[x * 4 + i] = byte(row[x * 4 + i], i == 3 ? 255.f : row[x * 4 + 3]);
+            if (out[x * 4 + 3]) top = std::min(top, y);
+        }
     });
+    if (tall) *tall = h - top;
+    return ok;
 }
 
 bool compose(const std::string& gameDir, const std::string& outDir, int w, int h) {
@@ -417,39 +423,94 @@ bool parts(const std::string& file, const std::vector<std::pair<const char*, std
     return true;
 }
 
+constexpr float ROW_SCALE = 0.67f, ROW_CAP = 175.f, BIG_CAP = 210.f, FLY_SCALE = 1.f, GLOW_SCALE = 0.25f;
+
 struct Walker {
     const char* kind;
     const char* code;
     const char* colour;
-    int row;
+    int row = 0;
+    const char* who = nullptr;
+    int lift = 0;
+    float cap = ROW_CAP;
 };
 
 const Walker LINEUP[] = {
-        {"Enemy", "KUR", "Default", 0},   {"Enemy", "HEI", "Red", 0},       {"Enemy", "NOK", "Green", 0},     {"Enemy", "BOM", "Default", 0},
-        {"Boss", "MTN", "Default", 0},    {"Npc", "KNP", "Default", 0},     {"Enemy", "HBRS", "Default", 0},  {"Enemy", "MET", "Default", 0},
-        {"Npc", "YOS", "Green", 0},       {"Boss", "LAR", "Default", 0},    {"Enemy", "TGZ", "Default", 0},   {"Enemy", "MUC", "Blue", 0},
-        {"Npc", "PCH", "Default", 0},     {"Enemy", "KRN", "Default", 0},   {"Boss", "IGY", "Default", 0},    {"Enemy", "GBN", "Default", 0},
-        {"Enemy", "CHU", "Default", 0},   {"Enemy", "SBHEI", "Default", 0}, {"Boss", "WDY", "Default", 0},    {"Npc", "RCK", "Yellow", 0},
-        {"Enemy", "HEI", "Yellow", 0},    {"Npc", "CKNP", "Default", 0},    {"Enemy", "HEI", "Green", 1},     {"Enemy", "NOK", "Red", 1},
-        {"Enemy", "BBRS", "Default", 1},  {"Boss", "LMY", "Default", 1},    {"Npc", "RCK", "Blue", 1},        {"Enemy", "FBRS", "Default", 1},
-        {"Enemy", "CBN", "Default", 1},   {"Boss", "ROY", "Default", 1},    {"Npc", "YOS", "Red", 1},         {"Enemy", "DHEI", "Default", 1},
-        {"Npc", "LUG", "Default", 1},     {"Enemy", "SNB", "Default", 1},   {"Boss", "LDW", "Default", 1},    {"Enemy", "HKN", "Default", 1},
-        {"Enemy", "JHBRS", "Default", 1}, {"Enemy", "IBRS", "Default", 1},  {"Enemy", "MZHEI", "Default", 1}, {"Enemy", "TMET", "Default", 1},
-        {"Enemy", "LIT", "Default", 1},   {"Player", "MAR", "Default", 1},  {"Enemy", "STHEI", "Pink", 1},    {"Enemy", "WAN", "Default", 1},
+        {"Player", "MAR", "Default", 1},
+        {"Npc", "LUG", "Default", 1},
+        {"Npc", "PCH", "Default", 1},
+        {"Enemy", "KUR", "Default"},
+        {"Enemy", "PKUR", "Default", 0, nullptr, 35},
+        {"Enemy", "HKUR", "Default"},
+        {"Enemy", "HEI", "Red"},
+        {"Enemy", "HEI", "Yellow"},
+        {"Enemy", "HEI", "Green"},
+        {"Enemy", "BKHEI", "Default", 0, "HEI"},
+        {"Enemy", "SBHEI", "Default"},
+        {"Enemy", "DHEI", "Default"},
+        {"Enemy", "MZHEI", "Default"},
+        {"Enemy", "STHEI", "Pink"},
+        {"Enemy", "MUC", "Blue"},
+        {"Enemy", "STMUC", "Blue", 0, "MUC"},
+        {"Enemy", "NOK", "Green"},
+        {"Enemy", "NOK", "Red"},
+        {"Enemy", "PAT", "Green", 0, nullptr, 40},
+        {"Enemy", "HBRS", "Default"},
+        {"Enemy", "JHBRS", "Default", 0, "HBRS"},
+        {"Enemy", "BBRS", "Default"},
+        {"Enemy", "JBBRS", "Default", 0, "BBRS"},
+        {"Enemy", "FBRS", "Default"},
+        {"Enemy", "IBRS", "Default"},
+        {"Enemy", "MBRS", "Default"},
+        {"Enemy", "BMBRS", "Default", 0, "MBRS"},
+        {"Enemy", "BOM", "Default"},
+        {"Enemy", "MET", "Default"},
+        {"Enemy", "TMET", "Default"},
+        {"Enemy", "TGZ", "Default"},
+        {"Enemy", "KRN", "Default"},
+        {"Enemy", "GBN", "Default"},
+        {"Enemy", "CBN", "Default"},
+        {"Enemy", "CHU", "Default"},
+        {"Enemy", "SNB", "Default"},
+        {"Enemy", "HKN", "Default"},
+        {"Enemy", "LIT", "Default"},
+        {"Enemy", "WAN", "Default"},
+        {"Enemy", "TRS", "Default", 0, nullptr, 45},
+        {"Enemy", "GES", "Blue", 0, nullptr, 40},
+        {"Enemy", "BSA", "Default", 0, nullptr, 70},
+        {"Enemy", "PUK", "Default", 0, nullptr, 40},
+        {"Enemy", "BBL", "Default", 0, nullptr, 30},
+        {"Enemy", "BBBL", "Default", 0, "BBL", 30},
+        {"Enemy", "FPAC", "Default", 0, nullptr, 0, 135.f},
+        {"Enemy", "BPK", "Default", 0, nullptr, 0, BIG_CAP},
+        {"Npc", "KNP", "Default"},
+        {"Npc", "CKNP", "Default"},
+        {"Npc", "YOS", "Green"},
+        {"Npc", "YOS", "Red"},
+        {"Npc", "RCK", "Yellow"},
+        {"Npc", "RCK", "Blue"},
+        {"Boss", "MTN", "Default"},
+        {"Boss", "LAR", "Default"},
+        {"Boss", "IGY", "Default"},
+        {"Boss", "WDY", "Default"},
+        {"Boss", "LMY", "Default"},
+        {"Boss", "ROY", "Default"},
+        {"Boss", "LDW", "Default"},
+        {"Boss", "KPA", "Default", 0, nullptr, -6, BIG_CAP},
         {"Enemy", "KMK", "Default", 2},
 };
 
 const char* const POSES[] = {"NML_Talk_1", "NML_Find_1", "GLD_Stand_1", "NML_Stand_2", "NML_Notice_1", "NML_Salute_1", "NML_Think_1", "NML_Confuse_1", "NML_Stand_1"};
 constexpr int MAX_POSES = 4, MAX_KEYS = 512, GLOW_PAD = 64;
-constexpr float ROW_SCALE = 0.67f, ROW_CAP = 175.f, FLY_SCALE = 1.f, GLOW_SCALE = 0.25f;
 
 struct Planned {
-    const Walker* f;
     int index;
     float scale;
     long stand;
     std::vector<std::string> frames;
     std::string text;
+    int wide = 0, tall = 0;
+    bool written = true;
 };
 
 bool files(const std::string& dir, const Walker& f, Bytes& anims, Bytes& colours) {
@@ -476,7 +537,11 @@ int clip(const Bytes& colours, const std::string& name, const ui_icons::Pattern&
     }
     if ((int)p.keys.size() > MAX_KEYS || px > budget) return 0;
     for (auto& [t, tex] : add) {
-        if (!cutout(tex, pl.scale, outDir + "/f" + std::to_string(pl.index) + "_" + std::to_string(pl.frames.size()) + ".img")) return -1;
+        int tall = 0;
+        pl.written = cutout(tex, pl.scale, outDir + "/f" + std::to_string(pl.index) + "_" + std::to_string(pl.frames.size()) + ".img", &tall);
+        if (!pl.written) return -1;
+        pl.wide = std::max(pl.wide, (int)std::lround(tex.w * pl.scale));
+        pl.tall = std::max(pl.tall, tall);
         pl.frames.push_back(t);
     }
     budget -= px;
@@ -486,27 +551,19 @@ int clip(const Bytes& colours, const std::string& name, const ui_icons::Pattern&
 
 bool walker(const std::string& dir, const Walker& f, uint64_t& budget, const std::string& outDir, Planned& pl) {
     Bytes anims, colours;
-    ui_icons::Pattern walk, stand;
+    ui_icons::Pattern walk, stand, pose;
     const char* name = f.row == 2 ? "FLY_Stand_1" : "NML_Walk_1";
     if (!files(dir, f, anims, colours) || !ui_icons::tex_pattern(anims, name, walk)) return false;
     const ui_icons::Pattern& tall = f.row != 2 && ui_icons::tex_pattern(anims, "NML_Stand_1", stand) ? stand : walk;
     Texture first;
     if (!texture(colours, tall.textures[tall.keys[0].second].c_str(), first)) return false;
-    pl.f = &f;
-    pl.scale = f.row == 2 ? FLY_SCALE : std::min(ROW_SCALE, ROW_CAP / first.h);
+    pl.scale = f.row == 2 ? FLY_SCALE : std::min(ROW_SCALE, f.cap / first.h);
     pl.stand = std::lround(first.h * pl.scale);
-    return clip(colours, name, walk, pl, budget, outDir) == 1;
-}
-
-bool poses(const std::string& dir, uint64_t& budget, const std::string& outDir, Planned& pl) {
-    Bytes anims, colours;
-    if (pl.f->row == 2) return true;
-    if (!files(dir, *pl.f, anims, colours)) return false;
+    if (clip(colours, name, walk, pl, budget, outDir) != 1) return false;
     int added = 0;
-    for (const char* pose : POSES) {
-        ui_icons::Pattern p;
-        if (added == MAX_POSES || !ui_icons::tex_pattern(anims, pose, p)) continue;
-        int r = clip(colours, pose, p, pl, budget, outDir);
+    for (const char* p : POSES) {
+        if (f.row == 2 || added == MAX_POSES || !ui_icons::tex_pattern(anims, p, pose)) continue;
+        int r = clip(colours, p, pose, pl, budget, outDir);
         if (r < 0) return false;
         added += r;
     }
@@ -612,7 +669,7 @@ bool drc_art(const std::string& gameDir, const std::string& outDir, uint64_t bud
         return false;
     int index = 0;
     for (const DrcFigure& f : DRC_CAST) {
-        Planned pl{nullptr, index};
+        Planned pl{index};
         if (!drc_figure(dir, f, budget, outDir, pl, out)) return false;
         index++;
     }
@@ -621,7 +678,7 @@ bool drc_art(const std::string& gameDir, const std::string& outDir, uint64_t bud
         std::string code = p, colour = "Default";
         if (size_t dot = code.find('.'); dot != std::string::npos) colour = code.substr(dot + 1), code.resize(dot);
         DrcFigure f{"Enemy", code.c_str(), colour.c_str(), 5, PEEK_TALL, {"NML_Find_1"}};
-        Planned pl{nullptr, index};
+        Planned pl{index};
         std::string one;
         if (!drc_figure(dir, f, budget, outDir, pl, one)) continue;
         out += one;
@@ -746,18 +803,19 @@ bool setup_file(const std::string& path) {
 bool build_lineup(const std::string& gameDir, const std::string& outDir, uint64_t budget) try {
     std::string content = gameDir + "/content", dir = content + "/Graphics/Character", out = "glow " + std::to_string(GLOW_PAD) + "\n";
     if (!logo(content, outDir)) return false;
-    std::vector<Planned> made;
-    int rows[3] = {};
+    int made = 0;
+    std::set<std::string> walking;
     for (const Walker& f : LINEUP) {
-        Planned pl{nullptr, (int)made.size()};
-        if (walker(dir, f, budget, outDir, pl)) made.push_back(std::move(pl)), rows[f.row]++;
+        Planned pl{made};
+        const bool whole = walker(dir, f, budget, outDir, pl);
+        if (!pl.written) return false;
+        if (!whole) continue;
+        out += "figure " + std::to_string(f.row) + " " + std::to_string(pl.stand) + " " + std::to_string(pl.frames.size()) + " " + (f.who ? f.who : f.code) + " " +
+               std::to_string(f.lift) + " " + std::to_string(pl.wide) + " " + std::to_string(pl.tall) + "\n" + pl.text;
+        if (f.row != 2) walking.insert(f.who ? f.who : f.code);
+        made++;
     }
-    if (!rows[0] || !rows[1]) return false;
-    for (Planned& pl : made) {
-        if (!poses(dir, budget, outDir, pl)) return false;
-        out += "figure " + std::to_string(pl.f->row) + " " + std::to_string(pl.stand) + " " + std::to_string(pl.frames.size()) + "\n" + pl.text;
-    }
-    return text(outDir + "/lineup.txt", out) && sync_dir(outDir);
+    return walking.size() > 1 && text(outDir + "/lineup.txt", out) && sync_dir(outDir);
 } catch (const std::exception&) {
     return false;
 }

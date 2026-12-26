@@ -16,7 +16,8 @@ struct Lineup {
         int image(float frame) const;
     };
     struct Figure {
-        int row = 0;
+        int index = 0, row = 0, lift = 0;
+        std::string who;
         std::vector<ImagePtr> images;
         Clip walk, pose;
         float wide = 0, tall = 0;
@@ -30,7 +31,6 @@ struct Lineup {
 struct SetupLook {
     std::shared_ptr<const GameArt> art;
     Lineup lineup;
-    std::vector<size_t> peekers;
 };
 
 bool setup_file(const std::string& path);
