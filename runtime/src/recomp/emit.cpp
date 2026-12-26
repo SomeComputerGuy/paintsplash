@@ -126,14 +126,19 @@ public:
         cur = start;
         end = P.funcEnd(start);
         bool hooked = H.functions.count(start) != 0;
-        if (hooked) {  // callers reach hook_X, which may call the game's code (f_X_orig)
-            llvm::Function* w = guest("f_" + sym(start));
-            auto* bb = llvm::BasicBlock::Create(C, "", w);
-            B.SetInsertPoint(bb);
-            B.CreateCall(external("hook_" + sym(start)), {w->getArg(0)});
-            B.CreateRetVoid();
-        }
         llvm::Function* fn = guest(hooked ? "f_" + sym(start) + "_orig" : "f_" + sym(start));
+        if (hooked) {
+            llvm::Function* w = guest("f_" + sym(start));
+            auto *bb = llvm::BasicBlock::Create(C, "", w), *done = llvm::BasicBlock::Create(C, "", w), *game = llvm::BasicBlock::Create(C, "", w);
+            B.SetInsertPoint(bb);
+            llvm::FunctionCallee hook = M.getOrInsertFunction("hook_" + sym(start), llvm::FunctionType::get(i32, {ptrTy}, false));
+            B.CreateCondBr(B.CreateICmpNE(B.CreateCall(hook, {w->getArg(0)}), B.getInt32(0)), done, game);
+            B.SetInsertPoint(done);
+            B.CreateRetVoid();
+            B.SetInsertPoint(game);
+            c = w->getArg(0);
+            tail(fn);
+        }
         // A function without calls gets its slow entry path (ppc_entry) in a copy of its own (f_X_s, the
         // whole function as below), reached by a tail call: the fast path then needs no stack frame for
         // the return address (the call in the rejoining slow path kept LLVM from shrink-wrapping it;

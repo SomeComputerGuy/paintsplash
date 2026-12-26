@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "../game_functions.h"
 #include "codegen.h"
 #include "jobs.h"
 
@@ -14,7 +15,7 @@ namespace recomp {
 struct CompileOptions {
     std::string rpxPath;
     std::string opsBitcode;   // ops.c as LLVM bitcode
-    std::string hooksText;    // the hooks*.txt files, concatenated
+    std::string hooksText = game_functions::kReplaced;  // addresses, as in hooks*.txt
     std::string outDir;       // the object files are written here, named by what they were made from and what they hold
     std::string baseKey;      // what the code depends on besides its own instructions (code_base_key, loader.h)
     std::string partKey;      // what an object depends on besides its LLVM IR and target (code_part_key, loader.h); "": none is kept

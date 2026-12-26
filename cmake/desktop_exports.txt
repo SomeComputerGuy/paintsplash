@@ -1,4 +1,4 @@
 {
-    imp_*; ppc_*; g_*; hle_*; paintsplash_*; site_*;
+    imp_*; ppc_*; g_*; hle_*; hook_*; paintsplash_*; site_*;
     _Z[0-9]*; _ZN[0-35-9]*; _ZN4[0-9A-Za-km-z]*;
 };

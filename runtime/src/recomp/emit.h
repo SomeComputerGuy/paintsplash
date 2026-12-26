@@ -18,7 +18,7 @@ class Module;
 namespace recomp {
 
 struct Hooks {
-    std::set<uint32_t> functions;  // routed through hook_X; the game's code becomes f_X_orig
+    std::set<uint32_t> functions;  // tried with hook_X first; if that returns 0 the game's code (f_X_orig) runs
     std::set<uint32_t> sites;      // site_X(c) runs before the instruction at X
     // hooks.txt syntax: one hex address per line ("@ADDR": instruction site), "#" comments
     bool parse(const std::string& text, std::string& err);

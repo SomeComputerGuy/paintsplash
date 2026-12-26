@@ -2,6 +2,7 @@ _imp_*
 _ppc_*
 _g_*
 _hle_*
+_hook_*
 _paintsplash_*
 _site_*
 __Z[0-9]*
