@@ -8,7 +8,7 @@ final class Profiles {
     private Profiles() {}
 
     static final String KEY = "profile", OWN = "profile_custom", OWN_120 = "profile_custom_120", OWN_60 = "profile_custom_60", CHANGED = "profile_changed", NEW_LOOK = "new_look";
-    static final int CUSTOM = 0, AYN_THOR = 1, SHIELD_PRO = 2, PIXEL_FOLD = 3, COUNT = 4;
+    static final int CUSTOM = 0, AYN_THOR = 1, SHIELD_PRO = 2, PIXEL_11_PRO = 3, COUNT = 4;
 
     static final Object[][] THOR = {
             {"output_res", 0}, {"res_scale", "1.5"}, {"res_scale_drc", "auto"}, {"dyn_res_min", 0},
@@ -25,7 +25,7 @@ final class Profiles {
             {"fps_generated", true}, {"fg_enabled", false},
     };
 
-    static final Object[][] FOLD = {
+    static final Object[][] PIXEL = {
             {"output_res", 0}, {"res_scale", "2"}, {"res_scale_drc", "auto"}, {"dyn_res_min", 0},
             {"edge_smoothing", false}, {"depth_of_field", true}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", true},
             {"fps_generated", true}, {"fg_enabled", false},
@@ -69,7 +69,7 @@ final class Profiles {
         return out.toArray(new Object[0][]);
     }
 
-    static Object[][] values(int profile) { return profile == AYN_THOR ? THOR : profile == SHIELD_PRO ? SHIELD : profile == PIXEL_FOLD ? FOLD : new Object[0][]; }
+    static Object[][] values(int profile) { return profile == AYN_THOR ? THOR : profile == SHIELD_PRO ? SHIELD : profile == PIXEL_11_PRO ? PIXEL : new Object[0][]; }
 
     static boolean thor(String manufacturer, String model) {
         return "AYN".equalsIgnoreCase(manufacturer) && model != null && model.toLowerCase(java.util.Locale.ROOT).contains("thor");
@@ -78,7 +78,7 @@ final class Profiles {
     static int made(String manufacturer, String model, String device) {
         if (thor(manufacturer, model)) return AYN_THOR;
         if ("NVIDIA".equalsIgnoreCase(manufacturer) && "mdarcy".equals(device)) return SHIELD_PRO;
-        return "Google".equalsIgnoreCase(manufacturer) && "Pixel 11 Pro Fold".equals(model) ? PIXEL_FOLD : CUSTOM;
+        return "Google".equalsIgnoreCase(manufacturer) && model != null && model.matches("Pixel 11 Pro( XL| Fold)?") ? PIXEL_11_PRO : CUSTOM;
     }
 
     static int thisDevice() { return made(android.os.Build.MANUFACTURER, android.os.Build.MODEL, android.os.Build.DEVICE); }
