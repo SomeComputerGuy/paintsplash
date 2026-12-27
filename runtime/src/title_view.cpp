@@ -603,6 +603,26 @@ void widen_level_card(uint32_t model) {
     }
 }
 
+// The banner of a character (Mario, Princess Peach) is drawn in units of the 16:9 picture over the whole one, only its figure stands in the scene.
+// Its name gets its form back, its paper and what flies over it are enlarged to cover the picture.
+void shape_banner(uint32_t model) {
+    constexpr const char* kCovers[] = {"Bg", "Tape", "Confett", "FlowPaper"};
+    if (!g_taller.on() || strncmp(drc_shapes::name(model), "Eyecatch", 8)) return;
+    const float cover = std::max(g_taller.wide, g_taller.up);
+    const uint32_t count = ld16(model + 0x44), shapes = ld32(model + 0x4C);
+    for (uint32_t i = 0; i < count; i++) {
+        const uint32_t at = shapes + i * 0x34, shape = ld32(at), matrix = ld32(at + 0x30);
+        if (!ok(shape) || !ok(matrix)) continue;
+        const char* const name = (const char*)ppc_ptr(shape + 4 + ld32(shape + 4));
+        const float size = std::any_of(std::begin(kCovers), std::end(kCovers), [&](const char* c) { return !strncmp(name, c, strlen(c)); }) ? cover : 1;
+        float rows[8];
+        void* const to = ppc_ptr(matrix + ld8(model + 0x86) * 0x100);
+        memcpy(rows, to, sizeof rows);
+        for (int k = 0; k < 8; k++) rows[k] *= size / (k < 4 ? g_taller.wide : g_taller.up);
+        memcpy(to, rows, sizeof rows);
+    }
+}
+
 void place_part(uint32_t part, uint32_t matrix) {
     if (g_root && ld32(ld32(part + 0xC) + 0x74) == g_root) place(matrix);
     strip(ld32(part + 0x10), matrix);
@@ -646,6 +666,7 @@ HLE(paintsplash, CutSheetFit) { cut_sheet(c->r[30], (float)c->f[9].ps0); }
 HLE(paintsplash, SheetPlace) {
     c->r[4] = ld8(c->r[31] + 0x86);
     title_view::widen_level_card(c->r[31]);
+    title_view::shape_banner(c->r[31]);
 }
 
 HLE(paintsplash, LayoutPlace) {
