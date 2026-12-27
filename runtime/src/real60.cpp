@@ -57,6 +57,7 @@ const Code kSites[] = {
     {0x02311930, "bla import.paintsplash.Real60Sub_0_1_30"}, {0x02311944, "bla import.paintsplash.Real60Sub_1_1_30"},
     {0x02311968, "bla import.paintsplash.Real60Sub_1_1_30"},
     {0x02313B54, "bla import.paintsplash.Real60Up_11_11"}, {0x02316364, "bla import.paintsplash.Real60Part_1_29"},
+    {0x023157F4, "bla import.paintsplash.Real60PartnerStep"}, {0x02316450, "bla import.paintsplash.Real60PartnerStands"},
     {0x023168C4, "bla import.paintsplash.Real60Smooth_7_0_13_7"},
     {0x02319244, "bla import.paintsplash.Real60Up_10_10"}, {0x02319F50, "bla import.paintsplash.Real60Part_30_1"},
     {0x0231BE54, "bla import.paintsplash.Real60Down_4_4"}, {0x02326B38, "bla import.paintsplash.Real60Add_13_13_0"},
@@ -435,6 +436,47 @@ HLE(paintsplash, Real60ScriptStep) {
         step *= factor();
     }
     c->f[1].ps0 = c->f[1].ps1 = step;
+}
+
+namespace {
+constexpr uint32_t kPlaceX = 0x288, kPlaceZ = 0x290;
+struct Partner {
+    uint32_t object = 0, picture = 0;
+    float x = 0, z = 0;
+    float waitX = 0, waitZ = 0;
+    bool waited = false;
+};
+Partner g_partners[4];
+Partner& partner(uint32_t object) {
+    Partner* oldest = g_partners;
+    for (Partner& p : g_partners) {
+        if (p.object == object) return p;
+        if (p.picture < oldest->picture) oldest = &p;
+    }
+    *oldest = {object};
+    return *oldest;
+}
+}
+
+// A partner gets onto a stair when one step carries the middle over its edge, or the wall pushes the partner back: at a wall the step stays as long as with 30 pictures, every second picture,
+// and starts where the partner stood before the wall pushed a second time.
+HLE(paintsplash, Real60PartnerStep) {
+    float step = (float)(c->f[12].ps0 * c->f[13].ps0);
+    Partner& p = partner(c->r[31]);
+    const bool half = each() == 0.5f && p.picture + 1 == g_picture;
+    const float x = ldf32(p.object + kPlaceX), z = ldf32(p.object + kPlaceZ);
+    const bool pushed = half && (p.waited || std::hypot(x - p.x, z - p.z) > 0.001f);
+    if (pushed && g_rounds && p.waited && std::hypot(x - p.waitX, z - p.waitZ) < 2 * step) stf32(p.object + kPlaceX, p.waitX), stf32(p.object + kPlaceZ, p.waitZ);
+    p.waited = pushed && !g_rounds;
+    if (p.waited) p.waitX = x, p.waitZ = z;
+    if (pushed) step = g_rounds ? 2 * step : 0;
+    c->f[30].ps0 = c->f[30].ps1 = step;
+}
+HLE(paintsplash, Real60PartnerStands) {
+    Partner& p = partner(c->r[30]);
+    p.picture = g_picture;
+    p.x = ldf32(p.object + kPlaceX), p.z = ldf32(p.object + kPlaceZ);
+    c->r[28] = ld32(c->r[1] + 0x48);
 }
 
 namespace {
