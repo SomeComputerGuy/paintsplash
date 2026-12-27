@@ -351,7 +351,7 @@ void fit_page(uint32_t model, int page, card_layout::Gaps gaps, Scale part, bool
     move_bones(model, file, gaps, extra);
     each_shape(file, [&](uint32_t, const char* name, Shape shape) {
         if (!strcmp(name, "SdwL__MtSdw0") || !strcmp(name, "SdwR__MtSdw0")) edge_shadow(shape, extra);
-        else if (sheet && (!strcmp(name, "Bg__MtBg") || !strcmp(name, "Manual__MtBg") || !strcmp(name, "Dlg__MtDlg")))
+        else if (!strcmp(name, "Dlg__MtDlg") || (sheet && (!strcmp(name, "Bg__MtBg") || !strcmp(name, "Manual__MtBg"))))
             redraw(shape, {g_memory + kPages + page * kPageMemory, kPage.vertices}, 0, part, [&](Scale) { return card_layout::tall_picture(gaps, extra); });
     });
 }
