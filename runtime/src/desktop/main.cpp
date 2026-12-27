@@ -271,6 +271,7 @@ int run(int argc, char** argv) {
     if (platform::lock_file((data / "lock").string(), false)) log_to(state / "log.txt");
     setenv("MVK_CONFIG_FAST_MATH_ENABLED", "0", 0);
     setenv("MVK_CONFIG_LOG_LEVEL", "1", 0);
+    setenv("MVK_CONFIG_USE_MTLHEAP", "0", 0);  // draws from a new buffer in a shared heap went missing for good (seen on Apple's virtual GPU)
     if (!getenv("PAINTSPLASH_RELEASE") && platform::lock_file((data / "lock").string())) {
         places::load(data, {});
         options::load(places::all().at(Kind::Settings).string());
