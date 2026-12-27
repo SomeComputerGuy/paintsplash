@@ -433,34 +433,48 @@ float animeStep(uint32_t at) {
 HLE(paintsplash, Real60AnimeStep_13_8) { c->f[13].ps0 = c->f[13].ps1 = animeStep(c->r[8] + 16); }
 HLE(paintsplash, Real60AnimeStep_0_10) { c->f[0].ps0 = c->f[0].ps1 = animeStep(c->r[10] + 16); }
 
-// The scripts move a figure every second picture and ask only two pictures later whether it met a wall: what it met stays known in the picture between, where it stands still and meets nothing.
+// The scripts move a figure every second picture and ask only two pictures later whether it met a wall: what it met stays known in the picture between as long as it stands still and meets nothing.
+// The game clears the marks of several figures at once on two threads.
 namespace {
-constexpr uint32_t kWalls = 0x00180000, kNormal = 916, kNewNormal = 180;
-bool g_walls_kept = false;
-uint32_t hits(uint32_t before, uint32_t kept) {
-    g_walls_kept = g_on && !g_rounds && before & kWalls;
-    return (before & kept & ~kWalls) | (g_walls_kept ? before & kWalls : 0);
+thread_local uint32_t t_keeps = 0;
+constexpr uint32_t kWalls = 0x00180000, kMarks = 1324, kNormal = 916, kNewNormal = 180, kNewWall = 20, kPlace = 648, kLastPlace = 660;
+bool stands(uint32_t object) { return ld32(object + kPlace) == ld32(object + kLastPlace) && ld32(object + kPlace + 8) == ld32(object + kLastPlace + 8); }
+uint32_t hits(uint32_t object, uint32_t before, uint32_t kept) {
+    const bool keep = g_on && !g_rounds && before & kWalls && stands(object);
+    t_keeps = keep ? object : 0;
+    return (before & kept & ~kWalls) | (keep ? before & kWalls : 0);
 }
 }
 
-HLE(paintsplash, Real60Hits_10_10) { c->r[10] = hits(c->r[10], c->r[11]); }
-HLE(paintsplash, Real60Hits_0_5) { c->r[0] = hits(c->r[5], ~0u); }
-HLE(paintsplash, Real60Hits_7_12) { c->r[7] = hits(c->r[12], ~0u); }
-HLE(paintsplash, Real60HitNormal) { c->r[4] = g_walls_kept ? c->r[28] + kNormal : c->r[1] + kNewNormal; }
+HLE(paintsplash, Real60Hits_10_10) { c->r[10] = hits(c->r[31], c->r[10], c->r[11]); }
+HLE(paintsplash, Real60Hits_0_5) { c->r[0] = hits(c->r[28], c->r[5], ~0u); }
+HLE(paintsplash, Real60Hits_7_12) { c->r[7] = hits(c->r[30], c->r[12], ~0u); }
+HLE(paintsplash, Real60HitNormal) {
+    const uint32_t object = c->r[28], found = c->r[1] + kNewNormal;
+    const bool none = ld32(c->r[1] + kNewWall) == 0 && ldf32(found) == 1 && ldf32(found + 4) == 0 && ldf32(found + 8) == 0;
+    c->r[4] = none && t_keeps == object ? object + kNormal : found;
+}
 
 // A script that asks where a figure was before gets the place one whole step ago, not half a step or, for a figure that scripts move, the place where it still stands.
 namespace {
-constexpr uint32_t kPlace = 648, kPlaceBefore = 672, kOtherPlaceBefore = 708, kFreeOnStack = 8, kDrawnPlace = 696;
+constexpr uint32_t kPlaceBefore = 672, kOtherPlaceBefore = 708, kFreeOnStack = 8, kDrawnPlace = 696;
 struct Place {
-    uint32_t x, y, z, picture;
+    uint32_t x, y, z;
+    bool operator==(const Place&) const = default;
 };
-std::unordered_map<uint32_t, Place> g_places;
+struct Places {
+    Place before, last;
+};
+std::unordered_map<uint32_t, Places> g_places;
+uint32_t g_places_picture = 0;
+Place load_place(uint32_t at) { return {ld32(at), ld32(at + 4), ld32(at + 8)}; }
 
 uint32_t place_before(Cpu* c, uint32_t object, uint32_t usual, bool other) {
+    if (!g_inside || g_places_picture + 1 != g_picture) return object + usual;
     const auto at = g_places.find(object);
-    if (!g_inside || at == g_places.end() || at->second.picture + 1 != g_picture) return object + usual;
-    const Place& p = at->second;
-    if (other && p.x == ld32(object + kPlace) && p.y == ld32(object + kPlace + 4) && p.z == ld32(object + kPlace + 8)) return object + usual;
+    if (at == g_places.end() || load_place(object + kPlaceBefore) != at->second.last) return object + usual;
+    const Place& p = at->second.before;
+    if (other && p == load_place(object + kPlace)) return object + usual;
     const uint32_t to = c->r[1] + kFreeOnStack;
     st32(to, p.x), st32(to + 4, p.y), st32(to + 8, p.z);
     return to;
@@ -468,12 +482,12 @@ uint32_t place_before(Cpu* c, uint32_t object, uint32_t usual, bool other) {
 }
 
 HLE(paintsplash, Real60KeepPlace) {
-    constexpr size_t kMost = 1024;
-    const uint32_t object = c->r[3], from = object + kPlaceBefore;
+    const uint32_t object = c->r[3];
     c->f[12].ps0 = c->f[12].ps1 = ldf32(object + kDrawnPlace);
     if (!g_on || g_rounds) return;
-    if (g_places.size() > kMost) g_places.clear();
-    g_places[object] = {ld32(from), ld32(from + 4), ld32(from + 8), g_picture};
+    if (g_places_picture != g_picture) g_places.clear();
+    g_places_picture = g_picture;
+    g_places[object] = {load_place(object + kPlaceBefore), load_place(object + kLastPlace)};
 }
 HLE(paintsplash, Real60PlaceBefore) { c->r[3] = place_before(c, c->r[3], kPlaceBefore, false); }
 HLE(paintsplash, Real60OtherPlaceBefore) { c->r[3] = place_before(c, c->r[3], kOtherPlaceBefore, true); }
@@ -488,14 +502,12 @@ HLE(paintsplash, Real60ScriptStep) {
 }
 
 namespace {
-constexpr uint32_t kPlaceX = 0x288, kPlaceZ = 0x290;
+constexpr uint32_t kPlaceX = kPlace, kPlaceZ = kPlace + 8;
 struct Partner {
-    uint32_t object = 0, picture = 0;
+    uint32_t object = 0, picture = 0, waited = 0;
     float x = 0, z = 0;
-    float waitX = 0, waitZ = 0;
-    bool waited = false;
 };
-Partner g_partners[4];
+Partner g_partners[32];
 Partner& partner(uint32_t object) {
     Partner* oldest = g_partners;
     for (Partner& p : g_partners) {
@@ -508,16 +520,16 @@ Partner& partner(uint32_t object) {
 }
 
 // A partner gets onto a stair when one step carries the middle over its edge, or the wall pushes the partner back: at a wall the step stays as long as with 30 pictures, every second picture,
-// and starts where the partner stood before the wall pushed a second time.
+// and starts where the partner stood before the wall pushed a second time. The wall has pushed when the last place of the picture before, taken after the walls, is not the one the partner walked to:
+// a floor that carries the partner moves it later.
 HLE(paintsplash, Real60PartnerStep) {
     float step = (float)(c->f[12].ps0 * c->f[13].ps0);
     Partner& p = partner(c->r[31]);
-    const bool half = each() == 0.5f && p.picture + 1 == g_picture;
-    const float x = ldf32(p.object + kPlaceX), z = ldf32(p.object + kPlaceZ);
-    const bool pushed = half && (p.waited || std::hypot(x - p.x, z - p.z) > 0.001f);
-    if (pushed && g_rounds && p.waited && std::hypot(x - p.waitX, z - p.waitZ) < 2 * step) stf32(p.object + kPlaceX, p.waitX), stf32(p.object + kPlaceZ, p.waitZ);
-    p.waited = pushed && !g_rounds;
-    if (p.waited) p.waitX = x, p.waitZ = z;
+    const bool half = each() == 0.5f && p.picture + 1 == g_picture, waited = half && p.waited + 1 == g_picture;
+    const float x = ldf32(p.object + kLastPlace) - p.x, z = ldf32(p.object + kLastPlace + 8) - p.z, way = std::hypot(x, z);
+    const bool pushed = waited || (half && way > 0.001f);
+    if (waited && g_rounds && way < 2 * step * c->f[1].ps0) stf32(p.object + kPlaceX, ldf32(p.object + kPlaceX) - x), stf32(p.object + kPlaceZ, ldf32(p.object + kPlaceZ) - z);
+    if (pushed && !g_rounds) p.waited = g_picture;
     if (pushed) step = g_rounds ? 2 * step : 0;
     c->f[30].ps0 = c->f[30].ps1 = step;
 }
