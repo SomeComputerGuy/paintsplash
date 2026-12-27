@@ -2071,8 +2071,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void controllerUsed(InputDevice d) {
         if (d != null && InputMapper.isController(d)) {
-            inputSource(d);
             maybeOfferSetup(d);
+            inputSource(d);
         }
         controllerUsed();
     }
@@ -2253,7 +2253,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_VOLUME_MUTE)
             return super.dispatchKeyEvent(e);
         if (!controller && e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0 && hotkey(code)) return true;
-        if (controller && e.getAction() == KeyEvent.ACTION_DOWN && InputMapper.isController(e.getDevice())) inputSource(e.getDevice());
+        if (controller && e.getAction() == KeyEvent.ACTION_DOWN && InputMapper.isController(e.getDevice())) {
+            inputSource(e.getDevice());
+            maybeOfferSetup(e.getDevice());
+        }
+        if (controller && ControllerSetup.active) return true;
         boolean select = controller && (code == KeyEvent.KEYCODE_BUTTON_SELECT || code == KeyEvent.KEYCODE_BACK), easy = easyButtons();
         if (select && !easy) {
             selectButton(e);
@@ -2383,7 +2387,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     public boolean dispatchGenericMotionEvent(MotionEvent e) {
         if (manual != null) return manual.motion(e) || super.dispatchGenericMotionEvent(e);
         if (started && mapper.onMotion(e)) {
-            if (mapper.motionActive) controllerUsed(e.getDevice());
+            if (ControllerSetup.active) mapper.reset();
+            else if (mapper.motionActive) controllerUsed(e.getDevice());
             pushInput();
             return true;
         }
@@ -2629,6 +2634,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (!started && !workGoesOn() && !questionStands() || ControllerSetup.active || !hasWindowFocus()) return;
         String k = d.getDescriptor();
         if (prefs.getBoolean("pad_asked@" + k, false) || !setupOffered.add(k)) return;
+        mapper.reset();
+        pushInput();
         new ControllerSetup(this, d, null).offer();
     }
 

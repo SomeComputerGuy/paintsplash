@@ -53,7 +53,7 @@ std::thread g_player;
 Uint64 g_tap_until = 0, g_hold_since = 0;
 uint32_t g_tap = 0, g_ignored = 0;
 int g_hold_code = controls::kNone;
-SDL_JoystickID g_hold_pad = 0, g_used = 0;
+SDL_JoystickID g_hold_pad = 0, g_new = 0;
 bool g_held = false, g_settings = false, g_rumble = true, g_used_last = false;
 game_menu::Input g_input = game_menu::Input::Touch;
 
@@ -136,6 +136,11 @@ void tell_marks() {
     battle_marks::set(p ? controls::short_marks(p->about, p->map) : "");
 }
 
+bool first_press(const controls::Pad& pad) {
+    static std::set<std::string> offered;
+    return !controls::asked(pad) && offered.insert(pad.key).second;
+}
+
 void pressed(Open& p, int code, bool down) {
     if (down == p.down.contains(code)) return;
     if (down) {
@@ -145,8 +150,12 @@ void pressed(Open& p, int code, bool down) {
     } else p.down.erase(code);
     if (g_held) return g_presses.push_back({p.about.id, code, down});
     if (down) {
-        g_used = p.about.id;
         note_input(game_menu::Input::Pad);
+        if (first_press(p.about)) {
+            g_new = p.about.id;
+            g_ignored = ~0u;
+            return;
+        }
     }
     if (code == SDL_GAMEPAD_BUTTON_GUIDE) {
         g_settings |= down;
@@ -329,9 +338,8 @@ void maps_changed() {
 }
 
 bool take_new(controls::Pad& pad) {
-    static std::set<std::string> offered;
-    const Open* p = find(std::exchange(g_used, 0));
-    if (!p || controls::asked(p->about) || !offered.insert(p->about.key).second) return false;
+    const Open* p = find(std::exchange(g_new, 0));
+    if (!p) return false;
     pad = p->about;
     return true;
 }
