@@ -164,18 +164,29 @@ final class Profiles {
             p.edit().putString(OWN, p.getString(OWN, "").replaceFirst("(?m)^" + key + "=.*\n", "") + key + '=' + (v != null ? v : fallback(key, k -> 0)) + '\n').apply();
     }
 
-    static final String[] COSTLY = {"res_scale", "output_res", "res_scale_drc", "dyn_res_min", "fps_generated", FrameRate.KEY_120, "fg_enabled", "fg_multiplier", "fg_quality", "fg_flow_scale"};
+    static final String[] COSTLY = {"res_scale", "output_res", "res_scale_drc", "dyn_res_min", "fps_generated", FrameRate.KEY_120, FrameRate.KEY_60, "fg_enabled", "fg_multiplier", "fg_quality", "fg_flow_scale"};
 
     static void resetPicture(SharedPreferences p, int device) {
         java.util.List<String> costly = java.util.Arrays.asList(COSTLY);
-        SharedPreferences.Editor e = p.edit().remove(OWN_120).remove(FrontMark.ENDS);
+        int now = current(p.getAll(), device);
+        SharedPreferences.Editor e = p.edit().remove(OWN_120).remove(OWN_60).remove(FrontMark.ENDS);
         for (String k : COSTLY) e.remove(k);
-        for (Object[] kv : values(device)) if (costly.contains(kv[0])) put(e, kv);
-        if (current(p.getAll(), device) != device) e.putInt(KEY, CUSTOM);
+        Map<String, Object> start = new java.util.HashMap<>();
+        for (Object[] kv : values(device)) if (costly.contains(kv[0])) {
+            put(e, kv);
+            start.put((String) kv[0], kv[1]);
+        }
+        if (now != device) e.putInt(KEY, CUSTOM);
         if (p.contains(OWN)) {
             StringBuilder own = new StringBuilder();
-            for (Object[] kv : unpack(p.getString(OWN, "")))
-                own.append(kv[0]).append('=').append(costly.contains(kv[0]) ? fallback((String) kv[0], k -> 0) : kv[1]).append('\n');
+            for (Object[] kv : unpack(p.getString(OWN, ""))) {
+                String k = (String) kv[0];
+                boolean reset = costly.contains(k);
+                own.append(k).append('=').append(!reset ? kv[1] : start.containsKey(k) ? start.get(k) : fallback(k, x -> 0)).append('\n');
+                if (reset || now == CUSTOM || now == device) continue;  // the profile of another device goes: the own settings are back
+                if (k.equals("screen_orientation") && (Integer) kv[1] < 0) e.remove(k);
+                else put(e, kv);
+            }
             e.putString(OWN, own.toString());
         }
         e.commit();

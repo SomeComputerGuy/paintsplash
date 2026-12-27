@@ -88,8 +88,13 @@ void changed(const std::string& name, int value) {
 void reset_picture() {
     std::map<std::string, std::string> device, to;
     take(device, this_device());
-    for (const char* name : {"res_scale", "res_scale_drc", "dyn_res", "frame_rate", "fg_quality", "fg_flow"}) to[name] = device[name], to[own(name)] = "";
-    if (std::to_string(chosen()) != device[kKey]) to[kKey] = "0";
+    if (std::to_string(chosen()) != device[kKey]) {
+        to[kKey] = "0";
+        // the profile of another device goes: the own settings are back
+        if (chosen() != kCustom && options::number(kOwnKept, 0))
+            for (const auto& [name, value] : own_names()) to[name] = options::word(own(name));
+    }
+    for (const char* name : {"res_scale", "res_scale_drc", "dyn_res", "frame_rate", "fg_quality", "fg_flow"}) to[name] = to[own(name)] = device[name];
     options::change(to);
 }
 
