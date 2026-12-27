@@ -77,7 +77,7 @@ MenuPainter g_painter;
 std::map<std::string, std::shared_future<ui::ImagePtr>> g_pictures;
 std::unique_ptr<Check> g_check;
 Wish g_wish = Wish::None;
-bool g_world_map = false, g_wanted = false, g_leaving = false, g_mouse_down = false, g_pictures_open = false, g_same_page = true, g_taller = false;
+bool g_world_map = false, g_wanted = false, g_leaving = false, g_mouse_down = false, g_pictures_open = false, g_same_page = true, g_wide = false;
 Uint64 g_drawn = 0, g_start = 0, g_repeat_at = 0, g_refill_at = 0, g_saving = 0;
 ui::Input g_repeat{};
 int g_axis = 0, g_tab = 0, g_result = 0, g_saving_slot = 0;
@@ -243,8 +243,8 @@ Row aspect() {
     const int now = options::number("tv_aspect", 0);
     std::vector<int> modes = {0, kExpand, 1, 2};
     std::vector<std::string> names = ui::text_list("aspect_modes");
-    g_taller = windows::taller();
-    if (!g_taller && now != kExpand) {
+    g_wide = windows::wide();
+    if (g_wide && now != kExpand) {
         modes.erase(modes.begin() + 1);
         names.erase(names.begin() + 1);
     }
@@ -621,8 +621,8 @@ Wish tick() {
         g_pictures_open = false;
         g_view.refill();
     }
-    if (g_taller != windows::taller()) {
-        g_taller = !g_taller;
+    if (g_wide != windows::wide()) {
+        g_wide = !g_wide;
         g_view.refill();
     }
     if (g_refill_at && now >= g_refill_at) {

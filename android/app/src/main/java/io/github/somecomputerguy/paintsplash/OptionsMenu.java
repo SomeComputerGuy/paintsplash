@@ -1336,13 +1336,9 @@ final class OptionsMenu extends Dialog {
         choice(R.string.opt_profile, R.string.opt_profile_hint, profiles, Profiles.current(a.prefs), i -> Profiles.apply(a, i));
         pageRow(R.string.opt_page_res, outputHere() ? R.string.opt_page_res_hint_output : R.string.opt_page_res_hint,
                 a.resolutionLabel(MainActivity.RES_SCALES[indexOf(MainActivity.RES_SCALES, a.prefs.getString("res_scale", "auto"), 0)], 720), this::resolutionPage);
-        if (a.aspectMatters()) {
-            int[] aspects = a.tvAspects();
-            String[] all = a.getResources().getStringArray(R.array.aspect_modes);
-            String[] names = aspects.length == all.length ? all : new String[] {all[0], all[2], all[3]};
-            choice(a.onePicture() ? R.string.opt_aspect : a.padOnSecond() ? R.string.opt_aspect_top : R.string.opt_aspect_tv, R.string.opt_aspect_hint, names,
-                    indexOf(aspects, a.prefs.getInt("tv_aspect", 0)), i -> a.setTvAspect(aspects[i]));
-        }
+        if (a.aspectMatters())
+            choice(a.onePicture() ? R.string.opt_aspect : a.padOnSecond() ? R.string.opt_aspect_top : R.string.opt_aspect_tv, R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes),
+                    indexOf(MainActivity.TV_ASPECTS, a.prefs.getInt("tv_aspect", 0)), i -> a.setTvAspect(MainActivity.TV_ASPECTS[i]));
         int[] rates = frameRates();
         int rate = frameRate(rates);
         String[] rateNames = new String[rates.length];

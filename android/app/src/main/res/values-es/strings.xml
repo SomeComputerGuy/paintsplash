@@ -44,7 +44,7 @@
     <string name="opt_aspect">Relación de aspecto</string>
     <string name="opt_aspect_top">Relación de aspecto de la pantalla superior</string>
     <string name="opt_aspect_tv">Relación de aspecto de la imagen del televisor</string>
-    <string name="opt_aspect_hint">Original: 16:9 con bandas negras. Expandir: más de la escena en lugar de las bandas, en pantallas más altas que 16:9. Estirar: llena la pantalla, pero todo se ve más ancho o más alto. Recortar: llena la pantalla, pero se cortan los bordes.</string>
+    <string name="opt_aspect_hint">Original: 16:9 con bandas negras. Expandir: más de la escena en lugar de las bandas, en pantallas que no son 16:9. Estirar: llena la pantalla, pero todo se ve más ancho o más alto. Recortar: llena la pantalla, pero se cortan los bordes.</string>
     <string name="opt_auto_slot">Guardado automático %1$d</string>
     <string name="opt_auto_state">Estado de guardado automático</string>
     <string name="opt_auto_state_hint">Crea un estado de guardado cada cierto tiempo mientras juegas. Las dos ranuras automáticas se alternan.</string>

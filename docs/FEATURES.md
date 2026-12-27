@@ -30,7 +30,7 @@
 
 - Resolution from 0.5x to 4x, separate for each screen
 - Dynamic resolution
-- Aspect ratio: Original, Expand, Stretch or Crop; Expand shows more of the scene instead of the black bars on screens taller than 16:9, such as the Steam Deck and many tablets
+- Aspect ratio: Original, Expand, Stretch or Crop; Expand shows more of the scene instead of the black bars on screens that are not 16:9, such as the Steam Deck, many tablets and most phones
 - Edge smoothing
 - Shadows: All, Near only or Off
 - Depth of field on or off

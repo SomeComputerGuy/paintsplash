@@ -44,7 +44,7 @@
     <string name="opt_aspect">画面比率</string>
     <string name="opt_aspect_top">上画面の比率</string>
     <string name="opt_aspect_tv">テレビの画面比率</string>
-    <string name="opt_aspect_hint">「オリジナル」は16:9で黒帯付きです。「視野拡大」は16:9より縦長の画面で、黒帯の部分にもシーンを映します。「引き伸ばし」は画面いっぱいに引き伸ばしますが、映像が横や縦に伸びて見えます。「トリミング」は画面いっぱいに映しますが、端が切れます。</string>
+    <string name="opt_aspect_hint">「オリジナル」は16:9で黒帯付きです。「視野拡大」は16:9以外の画面で、黒帯の部分にもゲーム画面を映します。「引き伸ばし」は画面いっぱいに引き伸ばしますが、映像が横や縦に伸びて見えます。「トリミング」は画面いっぱいに映しますが、端が切れます。</string>
     <string name="opt_auto_slot">オートセーブ %1$d</string>
     <string name="opt_auto_state">自動途中セーブ</string>
     <string name="opt_auto_state_hint">プレイ中、一定時間ごとに自動で途中セーブします。2つのオート枠を交互に使います。</string>

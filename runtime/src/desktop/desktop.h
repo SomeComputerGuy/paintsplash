@@ -31,7 +31,7 @@ void keep_answering(const std::function<void()>& change);
 bool event(const SDL_Event& e);
 void tick();
 int count();
-bool taller();
+bool wide();
 bool fullscreen();
 void set_fullscreen(bool on);
 float refresh_rate();

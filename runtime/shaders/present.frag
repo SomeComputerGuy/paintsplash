@@ -1,5 +1,5 @@
 #version 450
-layout(push_constant) uniform PC { vec4 rect; vec4 opts; vec2 cut; } pc;
+layout(push_constant) uniform PC { vec4 rect; vec4 opts; vec2 cut; vec2 turn; vec2 sides; } pc;
 layout(set = 0, binding = 0) uniform sampler2D tex;
 layout(location = 0) in vec2 uv;
 layout(location = 0) out vec4 color;
@@ -36,5 +36,9 @@ void main() {
     c = clamp(c, 0.0, 1.0);
     // opts.x: the scan buffer is sRGB, i.e. the display encodes (the window surface is UNORM)
     if (pc.opts.x > 0.5) c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
+    // opts.y < 0: only the shade, over a picture that is there already
+    if (pc.opts.y < 0.0) c = vec3(1.0);
+    // sides.x: width of the picture over that of 16:9, sides.y: how dark it is beside that
+    c *= 1.0 - pc.sides.y * smoothstep(1.0, 1.1, abs(uv.x * 2.0 - 1.0) * pc.sides.x);
     color = vec4(c * (1.0 - pc.opts.z), 1.0);
 }

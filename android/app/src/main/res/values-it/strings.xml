@@ -44,7 +44,7 @@
     <string name="opt_aspect">Proporzioni</string>
     <string name="opt_aspect_top">Proporzioni dello schermo superiore</string>
     <string name="opt_aspect_tv">Proporzioni dell\'immagine della TV</string>
-    <string name="opt_aspect_hint">Originale: 16:9 con bande nere. Espandi: una parte più ampia della scena al posto delle bande, sugli schermi più alti di 16:9. Allunga: riempie lo schermo, ma tutto appare più largo o più alto. Ritaglia: riempie lo schermo, ma i bordi vengono tagliati.</string>
+    <string name="opt_aspect_hint">Originale: 16:9 con bande nere. Espandi: una parte più ampia della scena al posto delle bande, sugli schermi che non sono 16:9. Allunga: riempie lo schermo, ma tutto appare più largo o più alto. Ritaglia: riempie lo schermo, ma i bordi vengono tagliati.</string>
     <string name="opt_auto_slot">Salvataggio auto %1$d</string>
     <string name="opt_auto_state">Stato di salvataggio automatico</string>
     <string name="opt_auto_state_hint">Crea uno stato di salvataggio a intervalli mentre giochi. I due slot automatici si alternano.</string>

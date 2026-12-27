@@ -19,12 +19,6 @@ uint8_t g_state[kStateSize];
 
 bool ok(uint32_t p) { return p >= 0x10000000u && p < 0xF0000000u; }
 
-const char* map_name() {
-    static const release::Data kProgress{0x100B5F54};
-    uint32_t progress = ld32(kProgress);
-    return ok(progress) ? (const char*)ppc_ptr(progress + 0x10) : nullptr;
-}
-
 uint32_t follow(uint32_t base, std::initializer_list<uint32_t> steps) {
     uint32_t p = ld32(base);
     for (uint32_t s : steps) {
@@ -91,6 +85,12 @@ void read_state(const char* map) {
     }
     put32(g_state + kCountAt, count);
 }
+}
+
+const char* map_name() {
+    static const release::Data kProgress{0x100B5F54};
+    uint32_t progress = ld32(kProgress);
+    return ok(progress) ? (const char*)ppc_ptr(progress + 0x10) : nullptr;
 }
 
 uint32_t course_of(const char* map) {

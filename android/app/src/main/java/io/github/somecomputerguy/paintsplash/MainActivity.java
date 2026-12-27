@@ -96,7 +96,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private static final float TV_ASPECT = 16f / 9f, DRC_ASPECT = 854f / 480f;
     static final int TV_TALLER = 3;
-    private static final int[] TV_ASPECTS = {0, TV_TALLER, 1, 2}, TV_ASPECTS_WIDE = {0, 1, 2};
+    static final int[] TV_ASPECTS = {0, TV_TALLER, 1, 2};
 
     SharedPreferences prefs;
     // held here: SharedPreferences keeps its listeners only weakly
@@ -1783,24 +1783,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     boolean aspectOnTv() { return tvDisplay() != null && wantedPictures().tv != Pictures.NOTHING; }
 
-    private int[] tvSize() {
+    boolean aspectMatters() {
         android.view.Display.Mode m = aspectOnTv() ? tvDisplay().getMode() : null;
         android.graphics.Rect r = getWindowManager().getCurrentWindowMetrics().getBounds();
         int w = m != null ? m.getPhysicalWidth() : r.width(), h = m != null ? m.getPhysicalHeight() : r.height();
-        return new int[] {w, wantedPictures().padOn == Pictures.BELOW ? Pictures.gameLines(w, h) : h};
+        return !Pictures.wide(w, wantedPictures().padOn == Pictures.BELOW ? Pictures.gameLines(w, h) : h);
     }
-
-    boolean aspectMatters() {
-        int[] s = tvSize();
-        return !Pictures.wide(s[0], s[1]);
-    }
-
-    private boolean tallerThanWide() {
-        int[] s = tvSize();
-        return Pictures.taller(s[0], s[1]);
-    }
-
-    int[] tvAspects() { return tallerThanWide() || prefs.getInt("tv_aspect", 0) == TV_TALLER ? TV_ASPECTS : TV_ASPECTS_WIDE; }
 
     // without the row in the settings the choice changes nothing: it may have been made on the other side of a foldable
     private void sendAspect() { SafeStart.option("tv_aspect", tvOutput == null || aspectMatters() ? prefs.getInt("tv_aspect", 0) : 0); }
@@ -1808,7 +1796,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     boolean onePicture() { return wantedPictures().one(); }
 
     String displaysNow() {
-        return wantedPictures() + ", now " + pictures + ", second " + (secondDisplay() != null) + ", TV " + (tvDisplay() != null) + ", both " + bothOffered() + ", aspect " + aspectMatters() + ", taller " + tallerThanWide();
+        return wantedPictures() + ", now " + pictures + ", second " + (secondDisplay() != null) + ", TV " + (tvDisplay() != null) + ", both " + bothOffered() + ", aspect " + aspectMatters();
     }
 
     boolean cutTopSetting() { return prefs.getBoolean("cut_top", true); }

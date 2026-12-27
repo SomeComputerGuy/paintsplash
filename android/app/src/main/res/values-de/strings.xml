@@ -44,7 +44,7 @@
     <string name="opt_aspect">Seitenverhältnis</string>
     <string name="opt_aspect_top">Seitenverhältnis des oberen Bildschirms</string>
     <string name="opt_aspect_tv">Seitenverhältnis des TV-Bilds</string>
-    <string name="opt_aspect_hint">Original: 16:9 mit schwarzen Balken. Mehr zeigen: mehr von der Szene statt der Balken, wenn der Bildschirm höher als 16:9 ist. Strecken: füllt den Bildschirm, aber alles wirkt breiter oder höher. Zuschneiden: füllt den Bildschirm, schneidet aber die Ränder ab.</string>
+    <string name="opt_aspect_hint">Original: 16:9 mit schwarzen Balken. Mehr zeigen: mehr von der Szene statt der Balken, wenn der Bildschirm nicht 16:9 ist. Strecken: füllt den Bildschirm, aber alles wirkt breiter oder höher. Zuschneiden: füllt den Bildschirm, schneidet aber die Ränder ab.</string>
     <string name="opt_auto_slot">Autospeicher %1$d</string>
     <string name="opt_auto_state">Automatischer Speicherstand</string>
     <string name="opt_auto_state_hint">Legt beim Spielen in Abständen einen Speicherstand an. Die zwei Auto-Plätze wechseln sich ab.</string>

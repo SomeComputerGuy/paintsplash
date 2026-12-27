@@ -47,5 +47,7 @@ float icon_up();
 int state();
 bool unseen();
 float taller();
+float wider();
+bool shaped();
 bool cut_in_picture(uint32_t camera);  // Off-TV Play: the camera draws into a taller TV picture
 }

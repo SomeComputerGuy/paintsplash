@@ -359,7 +359,7 @@ void show() {
 bool shown() { return g_shown; }
 void options_changed() { options_for_count(); }
 int count() { return g_options.count; }
-bool taller() { return std::lround(g_game.width * 9 / 16.0f) < g_game.height; }
+bool wide() { return std::lround(g_game.width * 9 / 16.0f) == g_game.height; }
 bool fullscreen() { return SDL_GetWindowFlags(g_game.sdl) & SDL_WINDOW_FULLSCREEN; }
 
 void set_fullscreen(bool on) {

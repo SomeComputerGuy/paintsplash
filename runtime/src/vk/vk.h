@@ -139,7 +139,7 @@ struct Screen {
     std::atomic<bool> srgb{false};      // scan buffer is sRGB: presentation applies the encoding
     bool fill = false, fillNext = false;
     float dark = 0, darkNext = 0;
-    float tall = 1;
+    float tall = 1, wide = 1;
 };
 
 struct DrcPage {
@@ -155,7 +155,7 @@ void set_page(DrcPage* page);
 
 struct DrcMarks {
     virtual ~DrcMarks() = default;
-    virtual void draw(Image& picture, bool linear, float page) = 0;  // page: share of the height the GamePad page has in it
+    virtual void draw(Image& picture, bool linear, float across, float page) = 0;  // shares of the width and the height the GamePad page has in it
 };
 void set_drc_marks(DrcMarks* marks);
 

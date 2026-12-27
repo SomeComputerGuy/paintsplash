@@ -77,7 +77,7 @@ void meter(ui::Canvas& c, const menu_pad::Box& box, float held) {
 
 class Marks : public gfx::DrcMarks, Quads {
 public:
-    void draw(gfx::Image& picture, bool linear, float page) override {
+    void draw(gfx::Image& picture, bool linear, float across, float page) override {
         Shown now;
         {
             std::lock_guard lock(g_marks.mutex);
@@ -87,6 +87,9 @@ public:
         const auto to_picture = [page](float y) { return (y - 0.5f) * page + 0.5f; };
         if (now.choice) now.choice->y0 = to_picture(now.choice->y0), now.choice->y1 = to_picture(now.choice->y1);
         if (now.at) (*now.at)[1] = to_picture((*now.at)[1]);
+        const auto to_side = [across](float x) { return (x - 0.5f) * across + 0.5f; };
+        if (now.choice) now.choice->x0 = to_side(now.choice->x0), now.choice->x1 = to_side(now.choice->x1);
+        if (now.at) (*now.at)[0] = to_side((*now.at)[0]);
         static const ui::ImagePtr kPictures[] = {mark(false), mark(true)};
         ui::Canvas c;
         c.begin((float)picture.width, (float)picture.height);

@@ -1671,7 +1671,7 @@ void create_present_objects() {
     dl.bindingCount = 1;
     dl.pBindings = &b;
     VK_CHECK(vkCreateDescriptorSetLayout(R.device, &dl, nullptr, &g_present_dsl));
-    VkPushConstantRange pc{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, 48};
+    VkPushConstantRange pc{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, 56};
     VkPipelineLayoutCreateInfo pl{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
     pl.setLayoutCount = 1;
     pl.pSetLayouts = &g_present_dsl;
@@ -1685,7 +1685,7 @@ void create_present_objects() {
     VK_CHECK(vkCreateSampler(R.device, &si, nullptr, &R.linearClamp));
 }
 
-VkPipeline create_present_pipeline(VkRenderPass pass) {
+VkPipeline create_present_pipeline(VkRenderPass pass, bool over = false) {
     if (!g_present_vs || !g_present_fs) return VK_NULL_HANDLE;
     VkPipelineShaderStageCreateInfo st[2] = {{VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO},
                                              {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO}};
@@ -1708,6 +1708,12 @@ VkPipeline create_present_pipeline(VkRenderPass pass) {
     ms.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
     VkPipelineColorBlendAttachmentState cba{};
     cba.colorWriteMask = 0xF;
+    if (over) {  // darkens what is there
+        cba.blendEnable = VK_TRUE;
+        cba.srcColorBlendFactor = cba.srcAlphaBlendFactor = VK_BLEND_FACTOR_ZERO;
+        cba.dstColorBlendFactor = VK_BLEND_FACTOR_SRC_COLOR;
+        cba.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+    }
     VkPipelineColorBlendStateCreateInfo cb{VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
     cb.attachmentCount = 1;
     cb.pAttachments = &cba;
@@ -2018,10 +2024,11 @@ uint64_t show_drawn(Swapchain& sc, uint32_t image, uint64_t submission, std::ato
 
 // letterboxed rect for an image of aspect `a` in the given pixel rect, in 0..1 units of a window of `ext`
 // how the TV picture fills its rect (the app's setting): 0 keeps its aspect ratio with bars,
-// 1 stretches it over the rect, 2 fills the rect keeping the aspect ratio (the overflow is cut), 3 is a taller picture (tv_taller)
+// 1 stretches it over the rect, 2 fills the rect keeping the aspect ratio (the overflow is cut), 3 is a taller or a wider picture (tv_taller, tv_wider)
 constexpr int kTaller = 3;
 std::atomic<int> g_tv_aspect{0};
-std::atomic<float> g_tv_shown_tall{0};
+std::atomic<float> g_tv_shown_tall{0}, g_dark_sides{0};
+float wide_of(const Screen& scr) { return (float)scr.img.width * 9 / ((float)scr.img.height * 16); }
 int tv_fit_mode() {
     const int mode = g_tv_aspect.load(std::memory_order_relaxed);
     return mode == kTaller ? 0 : mode;
@@ -2049,7 +2056,9 @@ void fit(const ScreenRect& r, float a, float out[4], VkExtent2D ext, int mode = 
 }
 
 void fit(const ScreenRect& r, const Screen& scr, float out[4], VkExtent2D ext, int mode) {
-    fit(r, (float)scr.img.width / scr.img.height * scr.tall, out, ext, mode);
+    fit(r, (float)scr.img.width / scr.img.height * scr.tall / scr.wide, out, ext, mode);
+    out[0] -= out[2] * (scr.wide - 1) / 2;
+    out[2] *= scr.wide;
     out[1] -= out[3] * (scr.tall - 1) / 2;
     out[3] *= scr.tall;
 }
@@ -2097,7 +2106,7 @@ TrimRect quad_pixels(Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode,
     float pc[4];
     fit(r, scr, pc, ext, mode);
     TrimRect scissor{0, 0, (int)ext.width, (int)ext.height};
-    if ((mode == 2 || scr.tall > 1) && r.w > 0 && r.h > 0) {
+    if ((mode == 2 || scr.tall > 1 || scr.wide > 1) && r.w > 0 && r.h > 0) {
         int32_t x0 = std::max(0, (int32_t)r.x), y0 = std::max(0, (int32_t)r.y);
         int32_t x1 = std::min((int32_t)ext.width, (int32_t)(r.x + r.w)), y1 = std::min((int32_t)ext.height, (int32_t)(r.y + r.h));
         scissor = {x0, y0, std::max(x0, x1), std::max(y0, y1)};
@@ -2125,12 +2134,12 @@ static bool backdrop_tv(const ScreenRect& tv, bool drcVisible) {
     return g_backdrop_tv.load(std::memory_order_relaxed) && tv.w < 0 && drcVisible && R.tv.img.image;
 }
 
-void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode = 0, float aspect = 0, bool edges = false, std::array<float, 2> cut = {}, int turn = 0) {
+void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode = 0, float aspect = 0, bool edges = false, std::array<float, 2> cut = {}, int turn = 0, bool shade = false) {
     if (!scr.img.image) return;
-    float pc[12];
+    float pc[14];
     if (aspect > 0) fit(r, aspect, pc, ext, mode);
     else fit(r, scr, pc, ext, mode);
-    const bool larger = mode == 2 || (aspect <= 0 && scr.tall > 1);
+    const bool larger = mode == 2 || (aspect <= 0 && (scr.tall > 1 || scr.wide > 1));
     if (larger) {  // than its rect: cut at the rect
         VkRect2D sc{{0, 0}, ext};
         if (r.w > 0 && r.h > 0) {
@@ -2142,12 +2151,13 @@ void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent
         vkCmdSetScissor(cmd, 0, 1, &sc);
     }
     pc[4] = scr.srgb ? 1.0f : 0.0f;
-    pc[5] = kUpscaleSharpness;
-    pc[6] = scr.dark;
+    pc[5] = shade ? -1 : kUpscaleSharpness;
+    pc[6] = shade ? 0 : scr.dark;
     pc[7] = edges ? 1.0f : 0.0f;
     pc[8] = cut[0], pc[9] = cut[1];
     constexpr float kTurn[4] = {1, 0, -1, 0};
     pc[10] = kTurn[turn], pc[11] = turn ? kTurn[turn - 1] : 0;
+    pc[12] = wide_of(scr), pc[13] = pc[12] > 1.01f ? g_dark_sides.load(std::memory_order_relaxed) : 0;
     VkDescriptorSet set = alloc_descriptor_set(g_present_dsl);
     if (scr.viewed != scr.img.image) {
         if (scr.view) on_complete([old = scr.view] { vkDestroyImageView(R.device, old, nullptr); });
@@ -3128,17 +3138,19 @@ void start_present_thread() {
     });
 }
 
-void draw_over(VkCommandBuffer cmd, VkRenderPass pass, const Composed& on) {
-    static std::unordered_map<VkRenderPass, VkPipeline> pipes;
-    const auto [it, fresh] = pipes.emplace(pass, VK_NULL_HANDLE);
-    if (fresh) it->second = create_present_pipeline(pass);
+void draw_over(VkCommandBuffer cmd, VkRenderPass pass, const Composed& on, Screen* shade) {
+    static std::unordered_map<VkRenderPass, VkPipeline> pipes[2];
+    const auto [it, fresh] = pipes[shade != nullptr].emplace(pass, VK_NULL_HANDLE);
+    if (fresh) it->second = create_present_pipeline(pass, shade != nullptr);
     if (!it->second) return;
     const VkViewport vp{0, 0, (float)g_sc.extent.width, (float)g_sc.extent.height, 0, 1};
     const VkRect2D all{{0, 0}, g_sc.extent};
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &all);
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, it->second);
-    draw_screen(cmd, R.drc, on.second, g_sc.extent);
+    if (!shade) draw_screen(cmd, R.drc, on.second, g_sc.extent);
+    else if (shade == &R.tv) draw_screen(cmd, R.tv, on.first, g_sc.extent, on.tvMode, 0, false, {}, 0, true);
+    else draw_screen(cmd, R.drc, on.second, g_sc.extent, on.secondMode, 0, false, {}, 0, true);
 }
 
 bool present_frame_between() {
@@ -3277,7 +3289,8 @@ bool present_frame_between() {
         }
     };
     to.over = [&](VkCommandBuffer cmd, VkRenderPass pass) {
-        if (on.second_drawn && !padOnly) draw_over(cmd, pass, on);
+        if (g_dark_sides.load(std::memory_order_relaxed) > 0 && wide_of(*to.picture) > 1.01f) draw_over(cmd, pass, on, to.picture);
+        if (on.second_drawn && !padOnly) draw_over(cmd, pass, on, nullptr);
     };
     std::vector<VkSemaphore> frees, dones;
     auto hand_in = [&](const WindowPicture& p) {
@@ -3574,13 +3587,16 @@ void set_tv_aspect(int mode) {
 }
 int tv_aspect() { return g_tv_aspect.load(); }
 int picture_shape() { return only_picture_mode(); }
-float tv_taller() {
+static float shown_shape() {
     if (g_tv_aspect.load(std::memory_order_relaxed) != kTaller) return 1;
     uint32_t w, h;
     tv_physical(w, h);
     const float shown = g_tv_shown_tall.load(std::memory_order_relaxed), tall = shown > 0 ? shown : w ? (float)h / (float)w : 0;
-    return std::clamp(tall * 16 / 9, 1.0f, 10.0f / 9);
+    return tall > 0 ? tall * 16 / 9 : 1;
 }
+float tv_taller() { return std::clamp(shown_shape(), 1.0f, 10.0f / 9); }
+float tv_wider() { return std::clamp(1 / shown_shape(), 1.0f, 21.5f / 16); }
+void set_dark_sides(float dark) { g_dark_sides = dark; }
 void set_drc_shape(int shape) { g_drc_shape = std::clamp(shape, 0, 2); }
 int drc_shape() { return g_drc_shape.load(); }
 
@@ -3845,22 +3861,24 @@ static void record_scan_copy(Surface* s, uint32_t target) {
     scr.dark = std::exchange(scr.darkNext, 0.0f);
     // the GamePad keeps 16:9: of a taller TV picture it gets the middle, except in Off-TV Play
     const uint32_t middle = !(target & 1) && tv_shape_lasts() ? (uint32_t)std::lround((float)s->img.height / s->ay) : s->img.height;
-    const uint32_t rows = g_off_tv_drawn ? s->img.height : middle;
+    const uint32_t across = !(target & 1) && tv_shape_lasts() ? (uint32_t)std::lround((float)s->img.width / s->ax) : s->img.width;
+    const uint32_t rows = g_off_tv_drawn ? s->img.height : middle, columns = g_off_tv_drawn ? s->img.width : across;
     if (!(target & 1)) {
-        g_drc_picture_aspect.store((float)s->img.width / (float)middle, std::memory_order_relaxed);
+        g_drc_picture_aspect.store((float)across / (float)middle, std::memory_order_relaxed);
         g_pad_old = pad_left_out(s);
         if (g_pad_old) return;
     }
     const ProfName name(target & 1 ? "TV" : "GamePad");
     const VkImageUsageFlags usage = s->img.usage | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-    if (!scr.img.image || scr.img.width != s->img.width || scr.img.height != rows || scr.img.format != s->img.format || scr.img.usage != usage) {
+    if (!scr.img.image || scr.img.width != columns || scr.img.height != rows || scr.img.format != s->img.format || scr.img.usage != usage) {
         if (scr.img.image) retire_image(scr.img);
         scr.img = Image{};
         scr.viewed = VK_NULL_HANDLE;
-        if (!create_image(scr.img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, s->img.format, s->img.width, rows, 1, 1, 1, usage, false, false, false)) return;
+        if (!create_image(scr.img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, s->img.format, columns, rows, 1, 1, 1, usage, false, false, false)) return;
     }
     scr.tall = (float)rows / (float)middle;
-    if (!marks && rows == s->img.height && copy_whole(s->img, scr.img)) {
+    scr.wide = (float)columns / (float)across;
+    if (!marks && rows == s->img.height && columns == s->img.width && copy_whole(s->img, scr.img)) {
         if (!(target & 1)) g_shown_copy = {s, R.frame};
         return;
     }
@@ -3869,11 +3887,12 @@ static void record_scan_copy(Surface* s, uint32_t target) {
     VkImageCopy c{};
     c.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
     c.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    c.srcOffset.x = (int32_t)(s->img.width - columns) / 2;
     c.srcOffset.y = (int32_t)(s->img.height - rows) / 2;
-    c.extent = {s->img.width, rows, 1};
+    c.extent = {columns, rows, 1};
     vkCmdCopyImage(command_buffer(), s->img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, scr.img.image,
                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &c);
-    if (marks) marks->draw(scr.img, scr.srgb, (float)middle / (float)rows);
+    if (marks) marks->draw(scr.img, scr.srgb, (float)across / (float)columns, (float)middle / (float)rows);
 }
 
 void copy_to_scan(uint32_t cb, uint32_t target) {

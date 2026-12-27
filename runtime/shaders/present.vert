@@ -1,5 +1,5 @@
 #version 450
-layout(push_constant) uniform PC { vec4 rect; vec4 opts; vec2 cut; vec2 turn; } pc;
+layout(push_constant) uniform PC { vec4 rect; vec4 opts; vec2 cut; vec2 turn; vec2 sides; } pc;
 layout(location = 0) out vec2 uv;
 void main() {
     vec2 p = vec2((gl_VertexIndex << 1) & 2, gl_VertexIndex & 2);   // triangle strip corners

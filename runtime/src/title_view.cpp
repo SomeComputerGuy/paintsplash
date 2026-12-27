@@ -12,9 +12,11 @@
 #include "game_state.h"
 #include "gx2/gx2.h"
 #include "gx2/gx2_cmd.h"
+#include "level.h"
 #include "release.h"
 #include "runtime.h"
 #include "savestate.h"
+#include "settings_button.h"
 #include "title_picture.h"
 #include "title_texts.h"
 #include "vk/reproj.h"
@@ -24,13 +26,13 @@ namespace title_view {
 namespace {
 std::atomic<float> g_lift{0}, g_icon{0};
 std::atomic<int> g_state{0};
-float g_next_lift = 0, g_next_icon = 0;
+float g_sides = 1, g_next_lift = 0, g_next_icon = 0;
 int g_next_state = 0;
 constexpr uint32_t kPictureUp = 7;
 bool g_title = false, g_opening = false, g_begun = false, g_skipped = false, g_unseen = false, g_tall = false;
 View g_view, g_drawn, g_taller;
 int g_live = 0, g_expected = 0;
-constexpr int kSettled = 90;
+constexpr int kSettled = 90, kTitleWait = 20;
 constexpr uint32_t kProjection = 0xAC;
 const int g_forced = getenv("PAINTSPLASH_TITLE_ONCE") ? atoi(getenv("PAINTSPLASH_TITLE_ONCE")) != 0 : -1;
 std::atomic<bool> g_once{true};
@@ -63,14 +65,26 @@ const char* model_name(uint32_t model) {
     return ok(name) ? (const char*)ppc_ptr(name) : "";
 }
 
+// the walls of these rooms end beside the 16:9 picture, with daylight behind them
+bool walls_end() {
+    constexpr const char* kRooms[] = {"Fld_B3_LinenRoom", "Fld_B3_Room", "Fld_B4_BaseHall", "Fld_BB_ShuffleFence", "Fld_R4_HotSpa", "Fld_RB_TowerTop", "Fld_TN_ArtGallery", "Fld_TN_CardGallery",
+                                      "Fld_TN_GalleryHall", "Fld_TN_GuestHouse", "Fld_TN_Shop", "Fld_TN_SoundGallery", "Fld_TN_StoreRoom", "Fld_V3_KinopioRoom"};
+    const char* const map = level::map_name();
+    return map && std::any_of(std::begin(kRooms), std::end(kRooms), [&](const char* r) { return !strncmp(map, r, strlen(r)); });
+}
+
+// a camera that keeps showing just its 16:9 picture, enlarged over the whole one
+View cover() { return {1 / g_taller.up, 1 / g_taller.wide, 1 / g_taller.wide}; }
+
 // how much of the scene a camera takes in when the picture is taller: a fade still covers all of it, its circle and its pages keep their form
 View taller_view(uint32_t cam) {
-    if (!strcmp(name_of(cam), "paperyze_camera_tv_eft")) return {1 / g_taller.up, 1, 1};  // one of its effects covers just the 16:9 picture
+    if (!strcmp(name_of(cam), "paperyze_camera_tv_eft")) return cover();  // one of its effects covers just the 16:9 picture
     if (!strstr(name_of(cam), "fade") && !strstr(name_of(cam), "Fade")) return g_taller;
     View v;
     for (uint32_t m : models(ld32(cam + 0x184))) {
         const std::string name = model_name(m);
-        if (name.starts_with("FadeBtl") || name.starts_with("FadeGameOver") || name.ends_with("_Bg")) return {1 / g_taller.up, 1, 1};
+        if (name.starts_with("FadeBtl") || name.starts_with("FadeGameOver") || (name.ends_with("_Bg") && g_taller.wide == 1)) return cover();
+        if (name.ends_with("_Bg")) return g_taller;
         if (name.starts_with("FadeCircle")) v = g_taller;
     }
     return v;
@@ -439,18 +453,20 @@ void show(Cpu* c, uint32_t pipeline, uint32_t tv) {
 std::atomic<bool> g_help{false};
 
 // the GamePad drawn on the sheet of the help page keeps its shape when the sheet is taller
-void keep_drawing(uint32_t help, float up) {
+void keep_drawing(uint32_t help, float wide, float up) {
     const uint32_t shapes = ld32(help + 0x4C), material = ld32(help + 0x50) + ld16(ld32(shapes) + 0xE) * 0x3C;
     const uint32_t block = ld32(material + 0x14), copies = ld8(material + 7), size = ld32(material + 0x18);
     for (uint32_t i = 0; ok(block) && i < copies; i++) {
         uint8_t* const texture = ppc_ptr(block + i * size);
-        float scale, shift;
-        memcpy(&scale, texture + 0x0C, 4);
-        memcpy(&shift, texture + 0x14, 4);
-        if (scale == up || !(scale > 0)) continue;  // 0: a copy the game has not written yet
-        shift += (scale - up) / 2;
-        memcpy(texture + 0x0C, &up, 4);
-        memcpy(texture + 0x14, &shift, 4);
+        for (const auto& [at, part] : {std::pair(0, wide), std::pair(1, up)}) {
+            float scale, shift;
+            memcpy(&scale, texture + at * 0x0C, 4);
+            memcpy(&shift, texture + 0x10 + at * 4, 4);
+            if (scale == part || !(scale > 0)) continue;  // 0: a copy the game has not written yet
+            shift += (scale - part) / 2;
+            memcpy(texture + at * 0x0C, &part, 4);
+            memcpy(texture + 0x10 + at * 4, &shift, 4);
+        }
     }
 }
 }
@@ -482,9 +498,17 @@ void on_swap() {
         g_expected--;
     }
     g_drawn = {};
-    const float tall = game_state::now() & game_state::kFilm ? 1 : gfx::tv_taller();  // a film has no more than its 16:9 picture
-    const View taller = whole_rows({1, tall, tall});
-    if (g_tall || taller.up != g_taller.up) shape(g_taller = taller, taller.on());
+    const bool film = game_state::now() & game_state::kFilm;  // it has no more than its 16:9 picture
+    const float tall = film ? 1 : gfx::tv_taller();
+    const View taller = whole_rows({film ? 1 : gfx::tv_wider(), tall, tall});
+    if (g_tall || taller.up != g_taller.up || taller.wide != g_taller.wide) shape(g_taller = taller, taller.on());
+    // the title's first picture is 16:9 and lies on a page of another colour until its scene is there
+    static int waits = kTitleWait;
+    const char scene = settings_button::scene();
+    const bool title = !scene || scene == 'A' || scene == 'B';
+    waits = !title || !map_ready() ? kTitleWait : std::max(waits - 1, 0);
+    const bool dark = taller.wide > 1 && ((title && waits) || walls_end()) && !(game_state::now() & (game_state::kMenu | game_state::kBattle | game_state::kWorldMap));
+    gfx::set_dark_sides(g_sides = std::clamp(g_sides + (dark ? .1f : -.1f), 0.0f, 1.0f));
     g_tall = false;
     g_next_lift = 0;
     g_next_icon = 0;
@@ -513,6 +537,8 @@ float icon_up() { return g_icon; }
 int state() { return g_state; }
 bool unseen() { return g_unseen; }
 float taller() { return g_taller.up; }
+float wider() { return g_taller.wide; }
+bool shaped() { return g_taller.on(); }
 
 bool flat(uint32_t layout) {
     return std::find(g_flat.begin(), g_flat.end(), ld32(layout + 4)) != g_flat.end();
@@ -525,7 +551,9 @@ bool place(uint32_t matrix, float middle = 0) {
     constexpr float kEdge = 380, kOut = 400;
     const float y = ldf32(matrix + 0x1C), seen = y + middle, away = std::clamp((std::abs(seen) - kEdge) / (kOut - kEdge), 0.0f, 1.0f);
     if (away > 0) stf32(matrix + 0x1C, y + std::copysign(away * (g_taller.up - 1) * 360, seen));
-    return away > 0;
+    const float x = ldf32(matrix + 0x0C), aside = std::clamp((std::abs(x) - 660) / 20, 0.0f, 1.0f);
+    if (aside > 0) stf32(matrix + 0x0C, x + std::copysign(aside * (g_taller.wide - 1) * 640, x));
+    return away > 0 || aside > 0;
 }
 
 uint32_t g_root = 0;
@@ -539,11 +567,14 @@ void place_root(uint32_t model, uint32_t matrix) {
 void strip(uint32_t part, uint32_t matrix) {
     struct Strip { const char* name; float inner, height; };
     constexpr Strip kStrips[] = {{"TvTapeU", -22, 79}, {"TvTapeD", 44, 104}, {"PnlSpace", 233, 482}};
+    if (!strcmp(model_name(part), "Bg"))
+        for (uint32_t at = 0x00; at < 0x10; at += 4) stf32(matrix + at, ldf32(matrix + at) * g_taller.wide);
     for (const Strip& s : kStrips) {
         if (strcmp(model_name(part), s.name)) continue;
         const float more = (g_taller.up - 1) * 360 / s.height;
         for (uint32_t at = 0x10; at < 0x1C; at += 4) stf32(matrix + at, ldf32(matrix + at) * (1 + more));
         stf32(matrix + 0x1C, ldf32(matrix + 0x1C) - more * s.inner);
+        for (uint32_t at = 0x00; at < 0x10; at += 4) stf32(matrix + at, ldf32(matrix + at) * g_taller.wide);
     }
 }
 
@@ -555,7 +586,7 @@ void lengthen(uint32_t model) {
     const uint32_t count = ld16(model + 0x44), shapes = ld32(model + 0x4C), buffer = ld8(model + 0x86) * 0x100;
     const bool help = !strcmp(model_name(model), "Manual");
     if (!g_taller.on() || !flat(model + 4)) {
-        if (help) keep_drawing(model, 1);
+        if (help) keep_drawing(model, 1, 1);
         return;
     }
     if (help) g_help = true;
@@ -573,13 +604,14 @@ void lengthen(uint32_t model) {
             x = m[1] / size, y = m[5] / size, middle = m[3] * x + m[7] * y;
             // the game keeps the sheet's upper edge at that of the picture, whatever its size
             up = (g_taller.up * (middle + 360 * size) - middle) / (360 * size);
-            if (help) keep_drawing(model, up);
+            if (help) keep_drawing(model, g_taller.wide, up);
         }
         for (int k = 0; k < 4; k++) {
             const float more = (m[k] * x + m[4 + k] * y - (k == 3 ? middle : 0)) * (up - 1);
             m[k] += x * more;
             m[4 + k] += y * more;
         }
+        for (int k = 0; k < 4; k++) m[k] *= g_taller.wide;
         memcpy(block, m, sizeof m);
     }
 }
@@ -595,16 +627,16 @@ void place_part(uint32_t part, uint32_t matrix) {
 // the line of a cutout is drawn in points of the 16:9 picture
 HLE(paintsplash, CutLineBegin) {
     const uint32_t line = c->r[3] = c->r[31];
-    if (title_view::taller() == 1) return;
+    if (!title_view::shaped()) return;
     const uint32_t size = ld32(line + 0x28);
     if (!size || !title_view::cut_in_picture(c->r[30])) return;
-    const float w = ldf32(size + 0xB0), h = ldf32(size + 0xB4), part = h / title_view::taller();
-    gx2::set_viewport(0, (h - part) / 2, w, part, 0, 1);
+    const float w = ldf32(size + 0xB0), h = ldf32(size + 0xB4), part = h / title_view::taller(), middle = w / title_view::wider();
+    gx2::set_viewport((w - middle) / 2, (h - part) / 2, middle, part, 0, 1);
 }
 
 HLE(paintsplash, CutLineEnd) {
     const uint32_t line = c->r[3] = c->r[31];
-    if (title_view::taller() == 1) return;
+    if (!title_view::shaped()) return;
     const uint32_t size = ld32(line + 0x28);
     if (size && title_view::cut_in_picture(c->r[30])) gx2::set_viewport(0, 0, ldf32(size + 0xB0), ldf32(size + 0xB4), 0, 1);
 }
@@ -612,10 +644,13 @@ HLE(paintsplash, CutLineEnd) {
 // the sheets with the picture of the scene are as tall as that picture
 static void cut_sheet(uint32_t part, float size) {
     stf32(part + 0x238, size);
-    if (title_view::taller() == 1) return;
+    if (!title_view::shaped()) return;
     static const release::Data kCutout{0x100B5F20};
     const uint32_t cutout = ld32(kCutout);
-    if (title_view::ok(cutout) && (part == ld32(cutout + 0x50) || part == ld32(cutout + 0x54) || part == ld32(cutout + 0x58))) stf32(part + 0x238, size * title_view::taller());
+    if (title_view::ok(cutout) && (part == ld32(cutout + 0x50) || part == ld32(cutout + 0x54) || part == ld32(cutout + 0x58))) {
+        stf32(part + 0x234, size * title_view::wider());
+        stf32(part + 0x238, size * title_view::taller());
+    }
 }
 
 HLE(paintsplash, CutSheet) { cut_sheet(c->r[31], (float)c->f[0].ps0); }
@@ -628,12 +663,12 @@ HLE(paintsplash, SheetPlace) {
 
 HLE(paintsplash, LayoutPlace) {
     c->r[8] = ld32(c->r[3] + 0x74);
-    if (title_view::taller() > 1 && title_view::flat(c->r[29])) title_view::place_root(c->r[3], c->r[1] + 0x40);
+    if (title_view::shaped() && title_view::flat(c->r[29])) title_view::place_root(c->r[3], c->r[1] + 0x40);
 }
 
 HLE(paintsplash, LayoutPartPlace) {
     c->r[7] = 3;
-    if (title_view::taller() > 1 && title_view::flat(c->r[29])) title_view::place_part(c->r[30], c->r[1] + 0x10);
+    if (title_view::shaped() && title_view::flat(c->r[29])) title_view::place_part(c->r[30], c->r[1] + 0x10);
 }
 
 HLE(paintsplash, TitleDraw) {
@@ -651,7 +686,7 @@ HLE(paintsplash, TitleCameras) {
 
 HLE(paintsplash, OnePictureCameras) {
     const uint32_t pipeline = c->r[29], mode = ld32(pipeline + 0x60);
-    if (title_view::taller() > 1 && mode == 2) title_view::begin_one(c, pipeline);
+    if (title_view::shaped() && mode == 2) title_view::begin_one(c, pipeline);
     c->r[0] = mode;
 }
 
