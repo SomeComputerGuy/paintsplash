@@ -321,6 +321,7 @@ int Stage::frame(const ui::SetupPage& page, int wait) {
         } else if (result == kBack) result = page.back >= 0 ? page.back : kNothing;
         else if (result >= (int)page.buttons.size()) result = icon(view_.icon(result));
     }
+    if (result == kNothing && fresh_) return settle();
     draw();
     if (result != kNothing) return result;
     if (!(SDL_GetWindowFlags(window_) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN))) SDL_WaitEventTimeout(nullptr, look_ || fades_ ? kFrame : wait);
