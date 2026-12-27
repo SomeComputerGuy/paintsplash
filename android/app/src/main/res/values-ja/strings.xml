@@ -756,6 +756,6 @@
     <string name="update_lost">ダウンロードできませんでした。インターネット接続を確認してください。何も変わっていません。</string>
     <string name="update_bad">ダウンロードしたファイルは、こわれているか、正しいことを確認できなかったため、削除しました。何もインストールしていません。</string>
     <string name="update_refused">アップデートはインストールされませんでした。今もう一度試すか、あとでアップデートできます。</string>
-    <string name="update_blocked">この端末では、Androidがこのアップデートをブロックしました。Androidは、Googleに登録していない開発者のアプリをブロックすることがあります。新しいバージョンはGitHubからダウンロードできます:\n%1$s</string>
+    <string name="update_blocked">この端末では、Androidがこのアップデートをブロックしました。新しいバージョンはGitHubからダウンロードできます:\n%1$s</string>
     <string name="update_failed">アップデートをインストールできませんでした。今のバージョンは%1$sのままです。</string>
 </resources>

@@ -752,6 +752,6 @@
     <string name="update_lost">The download failed. Check your internet connection. Nothing has changed.</string>
     <string name="update_bad">The downloaded file is damaged or could not be verified, so it was deleted. Nothing was installed.</string>
     <string name="update_refused">The update was not installed. You can try again now or update later.</string>
-    <string name="update_blocked">Android blocked this update on this device. Android can block apps from developers who are not registered with Google. You can download the new version from GitHub:\n%1$s</string>
+    <string name="update_blocked">Android blocked this update on this device. You can download the new version from GitHub:\n%1$s</string>
     <string name="update_failed">The update could not be installed. You still have version %1$s.</string>
 </resources>

@@ -753,6 +753,6 @@
     <string name="update_lost">De download is mislukt. Controleer je internetverbinding. Er is niets gewijzigd.</string>
     <string name="update_bad">Het gedownloade bestand is beschadigd of kon niet worden gecontroleerd en is daarom verwijderd. Er is niets geïnstalleerd.</string>
     <string name="update_refused">De update is niet geïnstalleerd. Je kunt het nu opnieuw proberen of later bijwerken.</string>
-    <string name="update_blocked">Android heeft deze update op dit apparaat geblokkeerd. Android kan apps blokkeren van ontwikkelaars die niet bij Google zijn geregistreerd. Je kunt de nieuwe versie downloaden van GitHub:\n%1$s</string>
+    <string name="update_blocked">Android heeft deze update op dit apparaat geblokkeerd. Je kunt de nieuwe versie downloaden van GitHub:\n%1$s</string>
     <string name="update_failed">De update kon niet worden geïnstalleerd. Je hebt nog steeds versie %1$s.</string>
 </resources>

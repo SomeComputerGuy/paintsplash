@@ -762,6 +762,6 @@
     <string name="update_lost">Le téléchargement a échoué. Vérifiez votre connexion internet. Rien n\'a été changé.</string>
     <string name="update_bad">Le fichier téléchargé est endommagé ou n\'a pas pu être vérifié ; il a donc été supprimé. Rien n\'a été installé.</string>
     <string name="update_refused">La mise à jour n\'a pas été installée. Vous pouvez réessayer maintenant ou mettre à jour plus tard.</string>
-    <string name="update_blocked">Android a bloqué cette mise à jour sur cet appareil. Android peut bloquer les applications de développeurs qui ne sont pas enregistrés chez Google. Vous pouvez télécharger la nouvelle version sur GitHub :\n%1$s</string>
+    <string name="update_blocked">Android a bloqué cette mise à jour sur cet appareil. Vous pouvez télécharger la nouvelle version sur GitHub :\n%1$s</string>
     <string name="update_failed">La mise à jour n\'a pas pu être installée. Vous avez toujours la version %1$s.</string>
 </resources>

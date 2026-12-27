@@ -762,6 +762,6 @@
     <string name="update_lost">Der Download ist fehlgeschlagen. Prüfe deine Internetverbindung. Es wurde nichts geändert.</string>
     <string name="update_bad">Die heruntergeladene Datei ist beschädigt oder konnte nicht überprüft werden und wurde deshalb gelöscht. Es wurde nichts installiert.</string>
     <string name="update_refused">Das Update wurde nicht installiert. Du kannst es jetzt noch einmal versuchen oder später aktualisieren.</string>
-    <string name="update_blocked">Android hat dieses Update auf diesem Gerät blockiert. Android kann Apps blockieren, deren Entwickler nicht bei Google registriert sind. Du kannst die neue Version von GitHub herunterladen:\n%1$s</string>
+    <string name="update_blocked">Android hat dieses Update auf diesem Gerät blockiert. Du kannst die neue Version von GitHub herunterladen:\n%1$s</string>
     <string name="update_failed">Das Update konnte nicht installiert werden. Du hast weiterhin Version %1$s.</string>
 </resources>

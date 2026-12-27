@@ -762,6 +762,6 @@
     <string name="update_lost">Il download non è riuscito. Controlla la connessione a internet. Non è cambiato nulla.</string>
     <string name="update_bad">Il file scaricato è danneggiato o non è stato possibile verificarlo, quindi è stato eliminato. Non è stato installato nulla.</string>
     <string name="update_refused">L\'aggiornamento non è stato installato. Puoi riprovare ora o aggiornare più tardi.</string>
-    <string name="update_blocked">Android ha bloccato questo aggiornamento su questo dispositivo. Android può bloccare le app di sviluppatori non registrati presso Google. Puoi scaricare la nuova versione da GitHub:\n%1$s</string>
+    <string name="update_blocked">Android ha bloccato questo aggiornamento su questo dispositivo. Puoi scaricare la nuova versione da GitHub:\n%1$s</string>
     <string name="update_failed">Non è stato possibile installare l\'aggiornamento. Hai ancora la versione %1$s.</string>
 </resources>

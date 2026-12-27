@@ -753,6 +753,6 @@
     <string name="update_lost">A transferência falhou. Verifica a tua ligação à internet. Nada foi alterado.</string>
     <string name="update_bad">O ficheiro transferido está danificado ou não foi possível verificá-lo, por isso foi apagado. Nada foi instalado.</string>
     <string name="update_refused">A atualização não foi instalada. Podes tentar de novo agora ou atualizar mais tarde.</string>
-    <string name="update_blocked">O Android bloqueou esta atualização neste dispositivo. O Android pode bloquear aplicações de programadores que não estão registados na Google. Podes transferir a nova versão do GitHub:\n%1$s</string>
+    <string name="update_blocked">O Android bloqueou esta atualização neste dispositivo. Podes transferir a nova versão do GitHub:\n%1$s</string>
     <string name="update_failed">Não foi possível instalar a atualização. Continuas com a versão %1$s.</string>
 </resources>
