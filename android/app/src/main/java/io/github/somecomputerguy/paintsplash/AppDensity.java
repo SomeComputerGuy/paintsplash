@@ -38,14 +38,11 @@ final class AppDensity {
     static float textScale(android.content.SharedPreferences p) { return textScale(p.getInt("text_size", TEXT_DEFAULT)); }
 
     static android.content.Context wrap(android.content.Context base) {
-        android.content.res.Configuration c = new android.content.res.Configuration(base.getResources().getConfiguration());
+        android.content.res.Configuration c = new android.content.res.Configuration(), now = base.getResources().getConfiguration();
         android.content.SharedPreferences p = base.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE);
         c.setLocale(AppLanguage.locale(p));
-        int dpi = dpi(base);
-        c.screenWidthDp = c.screenWidthDp * c.densityDpi / dpi;
-        c.screenHeightDp = c.screenHeightDp * c.densityDpi / dpi;
-        c.smallestScreenWidthDp = c.smallestScreenWidthDp * c.densityDpi / dpi;
-        c.densityDpi = dpi;
+        c.densityDpi = dpi(base);
+        c.smallestScreenWidthDp = now.smallestScreenWidthDp * now.densityDpi / c.densityDpi;
         c.fontScale = textScale(p);
         return base.createConfigurationContext(c);
     }
