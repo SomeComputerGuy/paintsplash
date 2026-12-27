@@ -140,6 +140,7 @@ final class GameDialog extends Dialog {
     void toTop() { if (scroll != null) scroll.scrollTo(0, 0); }
 
     void enable(int index, boolean on) {
+        buttons.get(index)[2] = on;
         View v = buttonViews.get(index);
         v.setEnabled(on);
         v.setFocusable(on);
@@ -347,6 +348,9 @@ final class GameDialog extends Dialog {
         w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         root = build();
         setContentView(root);
+        ((View) root.getParent()).addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (or > ol && r - l != or - ol) v.post(() -> turned(v.getWidth(), v.getHeight()));
+        });
         MainActivity.checkButtons("dialog " + title, root);
         preselect(body, rows);
         WindowInsetsController ic = w.getInsetsController();
@@ -363,7 +367,20 @@ final class GameDialog extends Dialog {
     private boolean themed;
 
     void lookArrived(boolean fade) {
-        if (root == null || !isShowing() || within != null || themed || !gameArt()) return;
+        if (root != null && isShowing() && within == null && !themed && gameArt()) rebuild(fade);
+    }
+
+    private int turnedW, turnedH;  // the window's size after the device was turned or unfolded
+
+    private void turned(int w, int h) {
+        if (!isShowing() || w == turnedW && h == turnedH) return;
+        turnedW = w;
+        turnedH = h;
+        within = null;  // its place belongs to the page as it was
+        rebuild(false);
+    }
+
+    private void rebuild(boolean fade) {
         View focus = getCurrentFocus(), before = new View(getContext());
         int button = buttonViews.indexOf(focus), row = rows.indexOf(focus), at = scroll == null ? 0 : scroll.getScrollY();
         boolean words = focus != null && focus == scroll, about = focus != null && focus == infoView;
@@ -393,7 +410,8 @@ final class GameDialog extends Dialog {
         boolean bare = message == null && content == null && toggles.isEmpty();
         FrameLayout root = new FrameLayout(c);
         root.addView(Fingers.rest(c), new FrameLayout.LayoutParams(-1, -1));
-        int screenW = c.getResources().getDisplayMetrics().widthPixels, screenH = c.getResources().getDisplayMetrics().heightPixels;
+        android.util.DisplayMetrics display = c.getResources().getDisplayMetrics();
+        int screenW = turnedW > 0 ? turnedW : display.widthPixels, screenH = turnedH > 0 ? turnedH : display.heightPixels;
         int maxW = Math.min(screenW - px(64), px(760));
         LinearLayout card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
