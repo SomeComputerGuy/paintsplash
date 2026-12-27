@@ -58,7 +58,7 @@ constexpr uint32_t kFieldPlaying = 0x0B, kHolds = 0xC58, kHeld = 8, kLetGo = 0x1
 constexpr uint32_t kOrdersUsed = 0x38, kOrdersLeft = 4;
 constexpr auto kOrdersWait = std::chrono::milliseconds(50);
 constexpr int64_t kSoundPicture = 33'367, kSoundFrame = 3'000, kSoundMost = 100'000;
-constexpr uint32_t kBlankPictures = 248, kNoSwap = 309, kCameras = 84, kNextCamera = 368, kPasses = 424, kDraws = 28, kCopiesTo = 60, kFirstCall = 104;
+constexpr uint32_t kBlankPictures = 248, kNoSwap = 309, kSkips = 272, kCameras = 84, kNextCamera = 368, kPasses = 424, kDraws = 28, kCopiesTo = 60, kFirstCall = 104;
 constexpr auto kEach = std::chrono::milliseconds(50);
 constexpr int kUnseenLeast = 4, kAskedSteps = 4;
 constexpr auto kGap = std::chrono::milliseconds(500), kHintAfter = std::chrono::milliseconds(2000), kHintUntil = std::chrono::milliseconds(5000), kFilmHold = std::chrono::milliseconds(500);
@@ -196,12 +196,14 @@ HLE(paintsplash, SceneDraws) {
 }
 
 HLE(paintsplash, SceneShows) {
-    c->r[12] = ld8(c->r[31] + kNoSwap);
-    if (!std::exchange(g_unseen, false) || c->r[12]) return;
-    g_unseen_steps++;
-    title_view::put_back(c);  // the step has widened the cameras for a picture that is not drawn
-    after_step(c);
-    c->r[12] = 1;
+    const uint32_t object = c->r[31], no_swap = ld8(object + kNoSwap);
+    const bool skipped = no_swap || (int32_t)ld32(object + kSkips) > 0, unseen = std::exchange(g_unseen, false) && !skipped;
+    if (skipped || unseen) title_view::put_back(c);  // the step has widened its cameras, and no swap follows that puts them back
+    if (unseen) {
+        g_unseen_steps++;
+        after_step(c);
+    }
+    c->r[12] = unseen ? 1 : no_swap;
 }
 
 HLE(paintsplash, SceneAsksPad) {

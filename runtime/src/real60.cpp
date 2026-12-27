@@ -437,7 +437,7 @@ HLE(paintsplash, Real60AnimeStep_0_10) { c->f[0].ps0 = c->f[0].ps1 = animeStep(c
 // The game clears the marks of several figures at once on two threads.
 namespace {
 thread_local uint32_t t_keeps = 0;
-constexpr uint32_t kWalls = 0x00180000, kMarks = 1324, kNormal = 916, kNewNormal = 180, kNewWall = 20, kPlace = 648, kLastPlace = 660;
+constexpr uint32_t kWalls = 0x00180000, kNormal = 916, kNewNormal = 180, kNewWall = 20, kPlace = 648, kLastPlace = 660;
 bool stands(uint32_t object) { return ld32(object + kPlace) == ld32(object + kLastPlace) && ld32(object + kPlace + 8) == ld32(object + kLastPlace + 8); }
 uint32_t hits(uint32_t object, uint32_t before, uint32_t kept) {
     const bool keep = g_on && !g_rounds && before & kWalls && stands(object);
