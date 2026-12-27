@@ -84,14 +84,19 @@ Files all(const fs::path& root) {
     return found;
 }
 
+void pause(int ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
+
 void wipe(const fs::path& p) {
     std::error_code e;
     for (fs::recursive_directory_iterator it(p, e), end; !e && it != end; it.increment(e))
         if (it->is_regular_file()) fs::permissions(it->path(), fs::perms::owner_write, fs::perm_options::add);
+    // Windows: a deleted file stays in its folder for as long as another program, a virus scanner for example, has it open
+    for (int i = 0; i < 100; i++, pause(100)) {
+        fs::remove_all(p, e);
+        if (!e) return;
+    }
     fs::remove_all(p);
 }
-
-void pause(int ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
 
 int run(const fs::path& program, const std::vector<std::string>& words, bool wait = true) {
 #ifdef _WIN32
@@ -366,7 +371,7 @@ void images() {
     std::string next = "\x7F" "ELF    AI\x02";
     next += "NEW";
     for (const int mode : {0755, 0700, 0644}) {
-        fs::remove_all(root);
+        wipe(root);
         write(image, g_self);
         fs::permissions(image, (fs::perms)mode);
         write(download(p), next);
@@ -392,14 +397,14 @@ int main(int argc, char** argv) {
     if (argc != 2) return 2;
     g_work = fs::absolute(argv[1]);
     g_self = read(platform::program_file());
-    fs::remove_all(g_work);
+    wipe(g_work);
 #ifdef __APPLE__
     bundles();
 #else
     folders_replaced();
     images();
 #endif
-    fs::remove_all(g_work);
+    wipe(g_work);
     printf("%d checks, %d failed\n", g_done, g_failed);
     return g_failed != 0;
 }
