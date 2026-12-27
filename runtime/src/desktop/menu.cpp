@@ -10,7 +10,6 @@
 #include <memory>
 #include <mutex>
 
-#include "../android/game_check.h"
 #include "../android/jni_bridge.h"
 #include "../platform.h"
 #include "../game_state.h"
@@ -25,6 +24,7 @@
 #include "chooser.h"
 #include "controls_menu.h"
 #include "desktop.h"
+#include "file_check.h"
 #include "files_menu.h"
 #include "folders_menu.h"
 #include "level_page.h"
@@ -60,13 +60,6 @@ struct Language {
 constexpr Language kLanguages[] = {{"en", "English"}, {"fr", "Français"}, {"de", "Deutsch"}, {"it", "Italiano"}, {"es", "Español"},
                                    {"ja", "日本語"}, {"ru", "Русский"}, {"nl", "Nederlands"}, {"pt", "Português"}};
 
-struct Check {
-    std::thread thread;
-    std::atomic<bool> stop{false}, finished{false};
-    std::atomic<uint64_t> done{0}, total{0};
-    game_check::Result result;
-};
-
 std::vector<std::string> g_dropped;
 std::string g_game, g_folder, g_languages, g_pending;
 std::future<std::shared_ptr<const ui::GameArt>> g_loading;
@@ -75,7 +68,7 @@ std::shared_ptr<const ui::GameArt> g_art;
 SDL_Window* g_window = nullptr;
 MenuPainter g_painter;
 std::map<std::string, std::shared_future<ui::ImagePtr>> g_pictures;
-std::unique_ptr<Check> g_check;
+std::unique_ptr<FileCheck> g_check;
 Wish g_wish = Wish::None;
 bool g_world_map = false, g_wanted = false, g_leaving = false, g_mouse_down = false, g_pictures_open = false, g_same_page = true, g_wide = false;
 Uint64 g_drawn = 0, g_start = 0, g_repeat_at = 0, g_refill_at = 0, g_saving = 0;
@@ -292,49 +285,22 @@ std::vector<Row> graphics() {
     return rows;
 }
 
-ui::Dialog checking() {
-    ui::Dialog q;
-    q.title = text("opt_check_files");
-    q.text = text("check_running");
-    if (const uint64_t total = g_check->total) q.text += "\n\n" + text("extract_detail_short", {std::to_string(g_check->done >> 20), std::to_string(total >> 20)});
-    q.buttons = {{text("work_stop"), Button::Red}};
-    return q;
-}
-
 void start_check() {
     if (g_check) return;
-    g_check = std::make_unique<Check>();
-    Check* c = g_check.get();
-    c->thread = std::thread([c] {
-        platform::set_thread_name("check");
-        c->result = game_check::check(g_game, true, [c](uint64_t done, uint64_t total) {
-            c->done = done;
-            c->total = total;
-            return !c->stop;
-        });
-        c->finished = true;
-    });
-    g_view.ask(checking(), [](int) { g_check->stop = true; });
+    g_check = std::make_unique<FileCheck>(g_game);
+    g_view.ask(g_check->running(), [](int) { g_check->stop(); });
 }
 
 void show_check() {
     if (!g_check) return;
-    if (!g_check->finished) {
-        if (g_view.asking() && !g_check->stop) g_view.say(checking());
+    if (!g_check->finished()) {
+        if (g_view.asking() && !g_check->stopped()) g_view.say(g_check->running());
         return;
     }
-    g_check->thread.join();
-    const game_check::Result r = g_check->result;
-    const bool stopped = g_check->stop;
-    g_check.reset();
-    if (stopped) return;
+    const std::unique_ptr<FileCheck> check = std::move(g_check);
+    if (check->stopped()) return;
     g_view.dismiss();
-    const std::string listed = std::to_string(r.listed);
-    if (r.complete()) return tell_now(text(r.known || r.same ? "check_ok" : "check_changed", {listed}), "opt_check_files");
-    std::string words = !r.list ? text("check_no_list") : "";
-    if (r.missing) words += text("check_missing", {std::to_string(r.missing), listed});
-    if (r.damaged) words += (words.empty() ? "" : "\n") + text("check_damaged", {std::to_string(r.damaged)});
-    tell_now(words, "check_incomplete");
+    g_view.ask(check->result(), nullptr);
 }
 
 Row safe_mode() {
@@ -639,11 +605,7 @@ Wish tick() {
 
 void close(bool back_to_game) {
     if (!is_open()) return;
-    if (g_check) {
-        g_check->stop = true;
-        g_check->thread.join();
-        g_check.reset();
-    }
+    g_check.reset();
     g_tab = g_view.tab();
     g_leaving = false;
     g_saving = 0;

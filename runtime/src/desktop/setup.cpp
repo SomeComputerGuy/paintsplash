@@ -8,11 +8,11 @@
 #include <fstream>
 #include <vector>
 
-#include "../android/game_check.h"
 #include "../disc/wua.h"
 #include "../runtime.h"
 #include "../setup_songs.h"
 #include "../ui/texts.h"
+#include "file_check.h"
 #include "places.h"
 #include "stage.h"
 
@@ -140,12 +140,9 @@ private:
     bool complete(const fs::path& game, Next& next) {
         const game_check::Result r = game_check::check(game.string(), false);
         if (r.complete()) return true;
-        std::string found = r.list ? "" : text("check_no_list");
-        if (r.list && r.missing) found = text("check_missing", {std::to_string(r.missing), std::to_string(r.listed)});
-        if (r.list && r.damaged) found += (found.empty() ? "" : "\n") + text("check_damaged", {std::to_string(r.damaged)});
         ui::Dialog q;
         q.title = text("check_incomplete");
-        q.text = found + "\n\n" + text("pc_incomplete");
+        q.text = faults(r) + "\n\n" + text("pc_incomplete");
         q.buttons = {{text("check_other_file"), Button::Main}, {text("check_continue"), Button::Normal}};
         const int pressed = stage_.ask(q);
         next = pressed == Stage::kClosed ? Next::Closed : Next::Ask;

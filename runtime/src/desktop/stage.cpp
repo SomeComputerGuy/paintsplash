@@ -310,13 +310,13 @@ int Stage::ask(const ui::SetupPage& page) {
         if (const int result = frame(page, kIdle); result != kNothing) return result;
 }
 
-int Stage::ask(ui::Dialog dialog) {
+int Stage::ask(ui::Dialog dialog, const std::function<bool(ui::Dialog&)>& goes_on) {
     dialog.within = true;
     over_.open(dialog);
     dialog_ = std::move(dialog);
     told_ = false;
     int result = kNothing;
-    while (result == kNothing || result == kDropped) result = frame(page_, kIdle);
+    while ((result == kNothing || result == kDropped) && (!goes_on || goes_on(*dialog_))) result = frame(page_, kIdle);
     dialog_.reset();
     return result;
 }

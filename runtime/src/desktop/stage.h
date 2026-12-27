@@ -24,7 +24,7 @@ public:
     bool is_open() const { return window_ != nullptr; }
     void close();
     int ask(const ui::SetupPage& page);
-    int ask(ui::Dialog dialog);
+    int ask(ui::Dialog dialog, const std::function<bool(ui::Dialog&)>& goes_on = nullptr);
     std::string choose(const ui::SetupPage& page, bool folder, bool& failed);
     const std::string& dropped() const { return dropped_; }
 
