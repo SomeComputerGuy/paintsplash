@@ -56,6 +56,7 @@ final class Updater {
     }
 
     private static boolean looked;
+    private static java.util.function.Consumer<Updater> stands;  // the page not answered yet, for an activity built anew over it
     private static volatile Release now;
     private static volatile long done;
     private static volatile boolean installing;
@@ -116,7 +117,12 @@ final class Updater {
     private boolean gone() { return a.isFinishing() || a.isDestroyed(); }
 
     boolean atStart(boolean restarted) {
-        if (looked || !BuildConfig.UPDATES || MainActivity.safeStart || ControllerSetup.active) return false;
+        if (!BuildConfig.UPDATES || MainActivity.safeStart || ControllerSetup.active) return false;
+        if (stands != null) {
+            stands.accept(this);
+            return true;
+        }
+        if (looked) return false;
         if (!a.prefs.contains(AUTO)) {
             question();
             return true;
@@ -144,7 +150,7 @@ final class Updater {
 
     private void question() {
         SetupArt.show(a);
-        ask(a.getString(R.string.update_ask_title), a.getString(R.string.update_ask_text), R.string.update_no, () -> answer(false), R.string.update_yes, () -> answer(true), false);
+        ask(Updater::question, a.getString(R.string.update_ask_title), a.getString(R.string.update_ask_text), R.string.update_no, () -> answer(false), R.string.update_yes, () -> answer(true), false);
     }
 
     private void answer(boolean on) {
@@ -154,16 +160,19 @@ final class Updater {
 
     private void start() {
         page = null;
+        stands = null;
         a.checkAndStart();
     }
 
-    private void ask(String title, String text, int left, Runnable no, int right, Runnable yes, boolean offer) {
+    private void ask(java.util.function.Consumer<Updater> again, String title, String text, int left, Runnable no, int right, Runnable yes, boolean offer) {
+        stands = again;
         page = show -> a.showQuestion(title + "\n\n" + text, left, no, right, yes, offer ? () -> notes(null) : null, offer ? this::skip : null, show);
         a.showPage(page);
     }
 
     private void look(Release kept) {
         SetupArt.show(a);
+        stands = u -> u.look(kept);
         page = a::showLooking;
         a.showPage(page);
         Context app = a.getApplicationContext();
@@ -227,7 +236,7 @@ final class Updater {
     private void found(Release r) {
         now = r;
         if (r == null) start();
-        else ask(a.getString(R.string.update_new_title, r.version), about(r), R.string.cs_offer_later, this::later, R.string.update_go, () -> begin(r), true);
+        else ask(u -> u.found(r), a.getString(R.string.update_new_title, r.version), about(r), R.string.cs_offer_later, this::later, R.string.update_go, () -> begin(r), true);
     }
 
     private void notes(Runnable back) {
@@ -253,7 +262,7 @@ final class Updater {
         waits = QUIET_S;
         keep(a, r, false);
         if (!a.getPackageManager().canRequestPackageInstalls()) {
-            ask(a.getString(R.string.update_new_title, r.version), a.getString(a.tv ? R.string.update_allow_text_tv : R.string.update_allow_text)
+            ask(u -> u.begin(r), a.getString(R.string.update_new_title, r.version), a.getString(a.tv ? R.string.update_allow_text_tv : R.string.update_allow_text)
                     + (Build.VERSION.SDK_INT < 31 ? "\n\n" + a.getString(R.string.update_allow_closes) : ""), R.string.cs_offer_later, this::later, R.string.update_allow, this::openList, false);
             return;
         }
@@ -265,6 +274,7 @@ final class Updater {
         Context app = a.getApplicationContext();
         if (WorkService.Work.start(a, WorkService.Work.UPDATE, () -> load(app, r, to))) {
             page = null;
+            stands = null;
             a.showWorkScreen(WorkService.Work.UPDATE);
         }
     }
@@ -281,7 +291,7 @@ final class Updater {
     }
 
     private void problem(String title, String text) {
-        ask(title, text, R.string.cs_offer_later, this::later, R.string.folder_try_again, () -> begin(now), false);
+        ask(u -> u.problem(title, text), title, text, R.string.cs_offer_later, this::later, R.string.folder_try_again, () -> begin(now), false);
     }
 
     private void failed(String text) {
@@ -404,7 +414,7 @@ final class Updater {
 
     private void refused() {
         keep(a, now, false);
-        ask(stoppedTitle(), a.getString(R.string.update_refused), R.string.cs_offer_later, this::start, R.string.folder_try_again, () -> begin(now), false);
+        ask(Updater::refused, stoppedTitle(), a.getString(R.string.update_refused), R.string.cs_offer_later, this::start, R.string.folder_try_again, () -> begin(now), false);
     }
 
     void finished(String err, boolean cancelled) {

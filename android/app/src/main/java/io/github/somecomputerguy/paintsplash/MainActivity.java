@@ -481,6 +481,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return;
         }
         if (WorkService.Work.takeFinished(this) || WorkService.Work.waits()) return;
+        if (GameCheck.setupStands()) {
+            GameCheck.afterSetup(this, this::checkAndStart);
+            return;
+        }
         if (!foldersReady()) return;
         if (Folders.copyWaits() >= 0) {
             folderPage.copy(Folders.copyWaits());
@@ -575,14 +579,17 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         // again right after loading leaves no time to share it later)
         if (!crashOffered) {
             crashOffered = true;
-            boolean inFront = CrashLogs.recordExit(this, prefs, FrontMark.take(this));
-            if (CrashLogs.offerNew(this, prefs, inFront, this::checkAndStart, safeStart ? null : this::startSafe, this::startWithPictureReset)) return true;
+            boolean inFront = CrashLogs.recordExit(this, prefs, FrontMark.take(this)) || crashStands;
+            crashStands = CrashLogs.offerNew(this, prefs, inFront, this::checkAndStart, safeStart ? null : this::startSafe, this::startWithPictureReset);
+            if (crashStands) return true;
         }
+        crashStands = false;
         // the GPU driver lost the device last time (it hung): offer another driver before the game starts
         if (!gpuLostOffered) {
             gpuLostOffered = true;
             if (offerGpuDriverAfterLoss(this::checkAndStart)) return true;
         }
+        gpuLost = null;
         return false;
     }
 
@@ -651,7 +658,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         else onStart = job;
     }
 
-    private boolean crashOffered;  // once per process: the offer before the game starts
+    private boolean crashOffered;  // once: the offer before the game starts
+    // a question not answered yet: asked again when folding the device or another display builds this activity anew
+    private static boolean crashStands;
+    private static String[] gpuLost;  // the driver that ran, its package's folder
 
     static boolean safeStart;
 
@@ -706,22 +716,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // starts as it is. `then` continues the start (also after the picker, unless the new driver
     // restarts the app).
     private boolean offerGpuDriverAfterLoss(Runnable then) {
-        File note = new File(baseDir(), "gpu_lost");
-        if (!note.exists()) return false;
-        // the note: GPU, the driver that ran (as Vulkan names it), the installed driver package's
-        // folder if one was loaded (empty: the system driver)
-        String driver = "", packageDir = "";
-        try (BufferedReader r = new BufferedReader(new FileReader(note))) {
-            r.readLine();  // GPU
-            String d = r.readLine();
-            if (d != null) driver = d.trim();
-            String p = r.readLine();
-            if (p != null) packageDir = p.trim();
-        } catch (IOException ignored) {
-        }
-        //noinspection ResultOfMethodCallIgnored
-        note.delete();
-        if (!GpuDrivers.supported()) return false;
+        if (gpuLost == null) gpuLost = gpuLossNote();
+        if (gpuLost == null) return false;
+        String driver = gpuLost[0], packageDir = gpuLost[1];
         if (driver.isEmpty()) driver = getString(R.string.gpu_lost_unknown_driver);
         GameDialog d = new GameDialog(this).title(R.string.gpu_lost_title).cancelable(false);
         if (packageDir.isEmpty()) {  // the system driver hung
@@ -739,6 +736,25 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         d.show();
         return true;
+    }
+
+    private String[] gpuLossNote() {
+        File note = new File(baseDir(), "gpu_lost");
+        if (!note.exists()) return null;
+        // the note: GPU, the driver that ran (as Vulkan names it), the installed driver package's
+        // folder if one was loaded (empty: the system driver)
+        String driver = "", packageDir = "";
+        try (BufferedReader r = new BufferedReader(new FileReader(note))) {
+            r.readLine();  // GPU
+            String d = r.readLine();
+            if (d != null) driver = d.trim();
+            String p = r.readLine();
+            if (p != null) packageDir = p.trim();
+        } catch (IOException ignored) {
+        }
+        //noinspection ResultOfMethodCallIgnored
+        note.delete();
+        return GpuDrivers.supported() ? new String[] {driver, packageDir} : null;
     }
 
     // the driver picker, and `then` once it is done without a restart (cancelled, failed, "Later")

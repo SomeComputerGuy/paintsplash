@@ -41,7 +41,7 @@ final class GameCheck {
     static GameCheck of(File game, boolean read) { return new GameCheck(Native.checkFiles(game.getAbsolutePath(), read)); }
 
     private static GameCheck setup;
-    private static boolean kept;
+    private static boolean kept, stands;  // stands: the question after the setup is not answered yet
 
     static boolean keepPresent(File unpacked, File present) {
         if (Native.checkGame(unpacked.getAbsolutePath()) != null) return false;
@@ -56,23 +56,37 @@ final class GameCheck {
 
     static synchronized boolean setupComplete() { return setup == null || setup.complete(); }
 
+    static synchronized boolean setupStands() { return stands; }
+
+    private static synchronized void setupAnswered() {
+        setup = null;
+        stands = false;
+    }
+
     static void afterSetup(MainActivity a, Runnable go) {
         GameCheck r;
         boolean k;
         synchronized (GameCheck.class) {
             r = setup;
             k = kept;
-            setup = null;
+            stands = r != null && !r.complete();
         }
         if (r == null || r.complete()) {
+            setupAnswered();
             go.run();
             return;
         }
         GameDialog d = new GameDialog(a).title(R.string.check_incomplete).cancelable(false)
                 .message(r.counts(a) + "\n\n" + a.getString(k ? R.string.check_kept : R.string.check_setup))
-                .button(R.string.check_other_file, a::importAgain);
+                .button(R.string.check_other_file, () -> {
+                    setupAnswered();
+                    a.importAgain();
+                });
         if (!k) d.primary();
-        d.button(k ? R.string.crash_start_game : R.string.check_continue, go).show();
+        d.button(k ? R.string.crash_start_game : R.string.check_continue, () -> {
+            setupAnswered();
+            go.run();
+        }).show();
     }
 
     private String counts(MainActivity a) {
