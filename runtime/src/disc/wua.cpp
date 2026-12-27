@@ -105,6 +105,14 @@ void drop_cache(int fd, uint64_t offset, uint64_t size, bool written) {
 #endif
 }
 
+void settle([[maybe_unused]] const std::string& folder) {
+#ifdef __APPLE__
+    // sync() doesn't wait there
+    if (sync_volume_np(folder.c_str(), SYNC_VOLUME_FULLSYNC | SYNC_VOLUME_WAIT) == 0) return;
+#endif
+    sync();
+}
+
 }  // namespace
 
 bool Archive::read(uint64_t offset, void* out, size_t n) const {
@@ -375,7 +383,7 @@ bool Archive::extract(const std::string& outDir, const std::function<bool(uint64
     auto save = [&](uint64_t pos) {
         for (Out& o : active)
             if (fflush(o.file) != 0) return;
-        sync();
+        settle(outDir);
         Checkpoint c{kCheckpointVersion, fileSize_, {}, pos, nextBlock, nextFile, sha.len, {}, {}};
         memcpy(c.archiveHash, hash_, sizeof c.archiveHash);
         memcpy(c.shaState, sha.h, sizeof c.shaState);
@@ -475,7 +483,7 @@ bool Archive::extract(const std::string& outDir, const std::function<bool(uint64
     while (ferr.empty() && renamed < parts.size())
         if (rename((parts[renamed] + ".part").c_str(), parts[renamed].c_str()) == 0) renamed++;
         else ferr = "cannot write " + parts[renamed];
-    if (ferr.empty()) sync();
+    if (ferr.empty()) settle(outDir);
     drop_cache(fd_, 0, fileSize_, false);
     if (ferr.empty()) return true;
     for (Out& o : active) fclose(o.file);
