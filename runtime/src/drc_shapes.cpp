@@ -86,7 +86,7 @@ constexpr Block kFrame{0, card_layout::kMostPieces * 4}, kHole{0, tutorial_layou
     kPage{0, card_layout::kMostPagePieces * 4};
 constexpr uint32_t kFrameMemory = (kFrame.size() + 0x3F) & ~0x3Fu, kHoleMemory = (kHole.size() + 0x3F) & ~0x3Fu, kMostHoles = 12;
 constexpr uint32_t kPages = kFrameMemory + kMostHoles * kHoleMemory, kPageMemory = (kPage.size() + 0x3F) & ~0x3Fu, kMostPages = 4;
-constexpr uint32_t kLists = kPages + kMostPages * kPageMemory, kMostLists = 11;
+constexpr uint32_t kLists = kPages + kMostPages * kPageMemory, kMostLists = 25;
 constexpr uint32_t kUnmoved = 0x08000000, kUnscaled = 0x03000000, kPosed = 1, kLocalX = 28, kLocalY = 44, kMostBones = 48;
 constexpr float kShadowHalf = 320, kShadeWidth = 1.3f;
 
@@ -244,7 +244,7 @@ void draw(uint32_t model, int slot, std::span<const Drawing> drawings, Scale par
     if (!file) return;
     each_shape(file, [&](uint32_t, const char* name, Shape shape) {
         for (size_t i = 0; i < drawings.size(); i++)
-            if (!strcmp(name, drawings[i].shape))
+            if (const size_t n = strlen(drawings[i].shape); drawings[i].shape[n - 1] == '_' ? !strncmp(name, drawings[i].shape, n) : !strcmp(name, drawings[i].shape))
                 redraw(shape, {g_memory + kLists + (slot + (uint32_t)i) * kPageMemory, kPage.vertices}, 0, part, drawings[i].make);
     });
 }
@@ -288,6 +288,23 @@ void lower(uint32_t model, const char* bone, float closed, float extra) {
         st16(skeleton + 4, ld16(skeleton + 4) | 4);
         return;
     }
+}
+
+void spread(uint32_t model, std::span<const Quad> quads, float side) {
+    const uint32_t file = file_of(model);
+    if (!file) return;
+    each_shape(file, [&](uint32_t, const char* name, Shape shape) {
+        for (const Quad& q : quads) {
+            if (strncmp(name, q.shape, strlen(q.shape))) continue;
+            const Vertices v(shape);
+            if (!v.usable() || v.count != 4) continue;
+            const float middle = (v.get(0).x + v.get(1).x) / 2;
+            for (uint32_t i = 0; i < v.count; i++) {
+                const Point p = v.get(i);
+                v.set(i, {p.x < middle ? q.left + side * q.left_share : q.right + side * q.right_share, p.y});
+            }
+        }
+    });
 }
 
 void fit_page(uint32_t model, int page, card_layout::Gaps gaps, Scale part) {

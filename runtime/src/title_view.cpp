@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "drc_shapes.h"
 #include "game_state.h"
 #include "gx2/gx2.h"
 #include "gx2/gx2_cmd.h"
@@ -616,6 +617,47 @@ void lengthen(uint32_t model) {
     }
 }
 
+// the coloured sheet of a level's name and the pictures on it go on to both edges, and it leaves as far as it is wide
+void widen_level_card(uint32_t model) {
+    constexpr const char* kLayers[] = {"Bg", "D_B", "D_M", "D_F", "U_B", "U_M", "U_F"};
+    constexpr int kFirst = 18, kUnit = 10, kPicture = 255, kMiddle = 128;
+    constexpr float kSlide = 1500;
+    const char* const name = model_name(model);
+    const auto layer = strlen(name) > 3 && name[2] == '_' ? std::find_if(std::begin(kLayers), std::end(kLayers), [&](const char* l) { return !strcmp(name + 3, l); }) : std::end(kLayers);
+    if (layer == std::end(kLayers)) return;
+    static constexpr auto steps = [](float wide) { return (int)std::ceil((wide - 1) * card_layout::kHalfWidth / kUnit); };
+    constexpr drc_shapes::Drawing kSheet[] = {{"Frm_", [](card_layout::Scale part) {
+        const int more = steps(1 / part.x);
+        std::vector<card_layout::Piece> pieces;
+        auto add = [&](float x, int from, int to) {
+            const float right = x + (to - from) * kUnit;
+            pieces.push_back({{{{x, -card_layout::kHalfHeight}, (uint8_t)from, 255}, {{right, -card_layout::kHalfHeight}, (uint8_t)to, 255}, {{right, card_layout::kHalfHeight}, (uint8_t)to, 0}, {{x, card_layout::kHalfHeight}, (uint8_t)from, 0}}});
+        };
+        add(-card_layout::kHalfWidth, 0, kMiddle);
+        if (more) add(-card_layout::kHalfWidth - more * kUnit, kPicture - more, kPicture), add(card_layout::kHalfWidth, kMiddle, kMiddle + more);
+        return pieces;
+    }}};
+    constexpr drc_shapes::Quad kTear[] = {{"End_", -90, 90, 1, 1}};
+    const float side = (float)steps(g_taller.wide) * kUnit;
+    drc_shapes::draw(model, kFirst + (int)(layer - std::begin(kLayers)), kSheet, {1 / g_taller.wide, 1});
+    drc_shapes::spread(model, kTear, side);
+    if (!side) return;
+    const uint32_t count = ld16(model + 0x44);
+    auto x = [&](uint32_t shape) { return ppc_ptr(ld32(ld32(model + 0x4C) + shape * 0x34 + 0x30) + ld8(model + 0x86) * 0x100 + 0xC); };
+    float slid = 0;
+    for (uint32_t i = 0; i < count; i++) {
+        float at;
+        memcpy(&at, x(i), 4);
+        slid = std::min(slid, at);
+    }
+    for (uint32_t i = 0; slid < 0 && i < count; i++) {
+        float at;
+        memcpy(&at, x(i), 4);
+        at += slid * 2 * side / kSlide;
+        memcpy(x(i), &at, 4);
+    }
+}
+
 void place_part(uint32_t part, uint32_t matrix) {
     if (g_root && ld32(ld32(part + 0xC) + 0x74) == g_root) place(matrix);
     strip(ld32(part + 0x10), matrix);
@@ -659,6 +701,7 @@ HLE(paintsplash, CutSheetFit) { cut_sheet(c->r[30], (float)c->f[9].ps0); }
 HLE(paintsplash, SheetPlace) {
     c->r[4] = ld8(c->r[31] + 0x86);
     title_view::lengthen(c->r[31]);
+    title_view::widen_level_card(c->r[31]);
 }
 
 HLE(paintsplash, LayoutPlace) {

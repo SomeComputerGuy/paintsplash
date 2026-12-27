@@ -25,6 +25,11 @@ struct Pose {
 };
 void draw(uint32_t model, int slot, std::span<const Drawing> drawings, card_layout::Scale part);
 void pose(uint32_t model, std::span<const Pose> poses, float amount);
+struct Quad {
+    const char* shape;
+    float left, right, left_share, right_share;
+};
+void spread(uint32_t model, std::span<const Quad> quads, float side);
 void lower(uint32_t model, const char* bone, float closed, float extra);
 void fit_page(uint32_t model, int page, card_layout::Gaps gaps, card_layout::Scale part);
 
