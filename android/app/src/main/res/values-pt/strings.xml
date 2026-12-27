@@ -41,8 +41,8 @@
     <string name="opt_aspect">Proporção</string>
     <string name="opt_aspect_top">Proporção do ecrã superior</string>
     <string name="opt_aspect_tv">Proporção da imagem da TV</string>
-    <string name="opt_aspect_hint">16:9 mantém a forma com barras. 16:10 mostra mais da cena em cima e em baixo em ecrãs mais altos do que 16:9. Esticar preenche o ecrã. Encher corta as bordas.</string>
-    <string name="opt_aspect_hint_tv">16:9 mantém a forma com barras. 16:10 mostra mais da cena em cima e em baixo em ecrãs mais altos do que 16:9. Esticar preenche a TV. Encher corta as bordas.</string>
+    <string name="opt_aspect_hint">Original: 16:9 com barras pretas. Mostrar mais: mais da cena em vez das barras, em ecrãs mais altos do que 16:9. Esticar: preenche o ecrã, mas tudo parece mais largo ou mais alto. Recortar: preenche o ecrã, mas as bordas são cortadas.</string>
+    <string name="opt_aspect_hint_tv">Original: 16:9 com barras pretas. Mostrar mais: mais da cena em vez das barras, em ecrãs mais altos do que 16:9. Esticar: preenche a TV, mas tudo parece mais largo ou mais alto. Recortar: preenche a TV, mas as bordas são cortadas.</string>
     <string name="opt_auto_slot">Guardar automaticamente %1$d</string>
     <string name="opt_auto_state">Estado guardado automaticamente</string>
     <string name="opt_auto_state_hint">Cria um estado guardado de tempos a tempos enquanto jogas. As duas ranhuras automáticas alternam-se.</string>
@@ -319,10 +319,10 @@
     <string name="game_not_saved">O jogo não foi guardado. Verifica o espaço livre e guarda de novo.</string>
     <string name="state_not_loaded">%1$s: não foi possível carregar</string>
     <string-array name="aspect_modes">
-        <item>16:9</item>
-        <item>16:10</item>
+        <item>Original</item>
+        <item>Mostrar mais</item>
         <item>Esticar</item>
-        <item>Encher</item>
+        <item>Recortar</item>
     </string-array>
     <string-array name="auto_state_modes">
         <item>@string/opt_off</item>

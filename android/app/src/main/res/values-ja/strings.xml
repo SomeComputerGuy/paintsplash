@@ -44,8 +44,8 @@
     <string name="opt_aspect">画面比率</string>
     <string name="opt_aspect_top">上画面の比率</string>
     <string name="opt_aspect_tv">テレビの画面比率</string>
-    <string name="opt_aspect_hint">「16:9」は黒帯付き、「引き伸ばし」は画面いっぱい、「ズーム」は端を切って表示します。「16:10」は16:9より縦長の画面で上下を広く表示します。</string>
-    <string name="opt_aspect_hint_tv">「16:9」は黒帯付き、「引き伸ばし」はテレビいっぱい、「ズーム」は端を切って表示します。「16:10」は16:9より縦長の画面で上下を広く表示します。</string>
+    <string name="opt_aspect_hint">「オリジナル」は16:9で黒帯付きです。「視野拡大」は16:9より縦長の画面で、黒帯の部分にもシーンを映します。「引き伸ばし」は画面いっぱいに広げますが、絵が横長や縦長になります。「トリミング」は画面いっぱいに映しますが、端が切れます。</string>
+    <string name="opt_aspect_hint_tv">「オリジナル」は16:9で黒帯付きです。「視野拡大」は16:9より縦長の画面で、黒帯の部分にもシーンを映します。「引き伸ばし」はテレビいっぱいに広げますが、絵が横長や縦長になります。「トリミング」はテレビいっぱいに映しますが、端が切れます。</string>
     <string name="opt_auto_slot">オートセーブ %1$d</string>
     <string name="opt_auto_state">自動途中セーブ</string>
     <string name="opt_auto_state_hint">プレイ中、一定時間ごとに自動で途中セーブします。2つのオート枠を交互に使います。</string>
@@ -318,10 +318,10 @@
     <string name="game_not_saved">セーブできませんでした。空き容量を確認して、もう一度セーブしてください。</string>
     <string name="state_not_loaded">%1$s：読み込めませんでした</string>
     <string-array name="aspect_modes">
-        <item>16:9</item>
-        <item>16:10</item>
+        <item>オリジナル</item>
+        <item>視野拡大</item>
         <item>引き伸ばし</item>
-        <item>ズーム</item>
+        <item>トリミング</item>
     </string-array>
     <string-array name="auto_state_modes">
         <item>@string/opt_off</item>

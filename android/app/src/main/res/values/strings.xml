@@ -45,8 +45,8 @@
     <string name="opt_aspect">Aspect ratio</string>
     <string name="opt_aspect_top">Top screen aspect ratio</string>
     <string name="opt_aspect_tv">TV picture aspect ratio</string>
-    <string name="opt_aspect_hint">16:9 keeps the shape with bars. 16:10 shows more of the scene above and below on screens taller than 16:9. Stretch fills the screen. Fill cuts off the edges.</string>
-    <string name="opt_aspect_hint_tv">16:9 keeps the shape with bars. 16:10 shows more of the scene above and below on screens taller than 16:9. Stretch fills the TV. Fill cuts off the edges.</string>
+    <string name="opt_aspect_hint">Original: 16:9 with black bars. Expand: more of the scene instead of the bars, on screens taller than 16:9. Stretch: fills the screen, but everything looks wider or taller. Crop: fills the screen, but cuts off the edges.</string>
+    <string name="opt_aspect_hint_tv">Original: 16:9 with black bars. Expand: more of the scene instead of the bars, on screens taller than 16:9. Stretch: fills the TV, but everything looks wider or taller. Crop: fills the TV, but cuts off the edges.</string>
     <string name="opt_auto_slot">Auto save %1$d</string>
     <string name="opt_auto_state">Auto save state</string>
     <string name="opt_auto_state_hint">Makes a save state at intervals while you play. The two auto save slots take turns.</string>
@@ -313,10 +313,10 @@
     <string name="game_not_saved">Your game was not saved. Check the free storage, then save again.</string>
     <string name="state_not_loaded">%1$s: couldn\'t be loaded</string>
     <string-array name="aspect_modes">
-        <item>16:9</item>
-        <item>16:10</item>
+        <item>Original</item>
+        <item>Expand</item>
         <item>Stretch</item>
-        <item>Fill</item>
+        <item>Crop</item>
     </string-array>
     <string-array name="auto_state_modes">
         <item>@string/opt_off</item>

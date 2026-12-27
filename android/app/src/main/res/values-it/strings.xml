@@ -44,8 +44,8 @@
     <string name="opt_aspect">Proporzioni</string>
     <string name="opt_aspect_top">Proporzioni dello schermo superiore</string>
     <string name="opt_aspect_tv">Proporzioni dell\'immagine della TV</string>
-    <string name="opt_aspect_hint">16:9 mantiene la forma con bande. 16:10 mostra di più della scena sopra e sotto sugli schermi più alti di 16:9. Allunga riempie lo schermo. Riempi taglia i bordi.</string>
-    <string name="opt_aspect_hint_tv">16:9 mantiene la forma con bande. 16:10 mostra di più della scena sopra e sotto sugli schermi più alti di 16:9. Allunga riempie la TV. Riempi taglia i bordi.</string>
+    <string name="opt_aspect_hint">Originale: 16:9 con bande nere. Espandi: più parte della scena al posto delle bande, sugli schermi più alti di 16:9. Allunga: riempie lo schermo, ma tutto appare più largo o più alto. Ritaglia: riempie lo schermo, ma i bordi vengono tagliati.</string>
+    <string name="opt_aspect_hint_tv">Originale: 16:9 con bande nere. Espandi: più parte della scena al posto delle bande, sugli schermi più alti di 16:9. Allunga: riempie la TV, ma tutto appare più largo o più alto. Ritaglia: riempie la TV, ma i bordi vengono tagliati.</string>
     <string name="opt_auto_slot">Salvataggio auto %1$d</string>
     <string name="opt_auto_state">Stato di salvataggio automatico</string>
     <string name="opt_auto_state_hint">Crea uno stato di salvataggio a intervalli mentre giochi. I due slot automatici si alternano.</string>
@@ -323,10 +323,10 @@
     <string name="game_not_saved">La partita non è stata salvata. Controlla lo spazio libero e salva di nuovo.</string>
     <string name="state_not_loaded">%1$s: impossibile caricare</string>
     <string-array name="aspect_modes">
-        <item>16:9</item>
-        <item>16:10</item>
+        <item>Originale</item>
+        <item>Espandi</item>
         <item>Allunga</item>
-        <item>Riempi</item>
+        <item>Ritaglia</item>
     </string-array>
     <string-array name="auto_state_modes">
         <item>@string/opt_off</item>

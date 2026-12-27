@@ -44,8 +44,8 @@
     <string name="opt_aspect">Relación de aspecto</string>
     <string name="opt_aspect_top">Relación de aspecto de la pantalla superior</string>
     <string name="opt_aspect_tv">Relación de aspecto de la imagen del televisor</string>
-    <string name="opt_aspect_hint">16:9 mantiene la forma con bandas. 16:10 muestra más de la escena arriba y abajo en pantallas más altas que 16:9. Estirar llena la pantalla. Llenar corta los bordes.</string>
-    <string name="opt_aspect_hint_tv">16:9 mantiene la forma con bandas. 16:10 muestra más de la escena arriba y abajo en pantallas más altas que 16:9. Estirar llena el televisor. Llenar corta los bordes.</string>
+    <string name="opt_aspect_hint">Original: 16:9 con bandas negras. Expandir: más de la escena en lugar de las bandas, en pantallas más altas que 16:9. Estirar: llena la pantalla, pero todo se ve más ancho o más alto. Recortar: llena la pantalla, pero se cortan los bordes.</string>
+    <string name="opt_aspect_hint_tv">Original: 16:9 con bandas negras. Expandir: más de la escena en lugar de las bandas, en pantallas más altas que 16:9. Estirar: llena el televisor, pero todo se ve más ancho o más alto. Recortar: llena el televisor, pero se cortan los bordes.</string>
     <string name="opt_auto_slot">Guardado automático %1$d</string>
     <string name="opt_auto_state">Estado de guardado automático</string>
     <string name="opt_auto_state_hint">Crea un estado de guardado cada cierto tiempo mientras juegas. Las dos ranuras automáticas se alternan.</string>
@@ -323,10 +323,10 @@
     <string name="game_not_saved">La partida no se ha guardado. Comprueba el espacio libre y vuelve a guardar.</string>
     <string name="state_not_loaded">%1$s: no se pudo cargar</string>
     <string-array name="aspect_modes">
-        <item>16:9</item>
-        <item>16:10</item>
+        <item>Original</item>
+        <item>Expandir</item>
         <item>Estirar</item>
-        <item>Llenar</item>
+        <item>Recortar</item>
     </string-array>
     <string-array name="auto_state_modes">
         <item>@string/opt_off</item>

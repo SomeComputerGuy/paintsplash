@@ -44,8 +44,8 @@
     <string name="opt_aspect">Format d\'image</string>
     <string name="opt_aspect_top">Format de l\'écran du haut</string>
     <string name="opt_aspect_tv">Format de l\'image du téléviseur</string>
-    <string name="opt_aspect_hint">16:9 garde la forme avec des bandes. 16:10 montre plus de la scène en haut et en bas sur les écrans plus hauts que le 16:9. Étirer remplit l\'écran. Remplir coupe les bords.</string>
-    <string name="opt_aspect_hint_tv">16:9 garde la forme avec des bandes. 16:10 montre plus de la scène en haut et en bas sur les écrans plus hauts que le 16:9. Étirer remplit le téléviseur. Remplir coupe les bords.</string>
+    <string name="opt_aspect_hint">Original : 16:9 avec des bandes noires. Montrer plus : plus de la scène au lieu des bandes, sur les écrans plus hauts que le 16:9. Étirer : remplit l\'écran, mais tout paraît plus large ou plus haut. Recadrer : remplit l\'écran, mais les bords sont coupés.</string>
+    <string name="opt_aspect_hint_tv">Original : 16:9 avec des bandes noires. Montrer plus : plus de la scène au lieu des bandes, sur les écrans plus hauts que le 16:9. Étirer : remplit le téléviseur, mais tout paraît plus large ou plus haut. Recadrer : remplit le téléviseur, mais les bords sont coupés.</string>
     <string name="opt_auto_slot">Sauvegarde auto %1$d</string>
     <string name="opt_auto_state">État de sauvegarde automatique</string>
     <string name="opt_auto_state_hint">Crée un état de sauvegarde à intervalles pendant que vous jouez. Les deux emplacements auto servent à tour de rôle.</string>
@@ -323,10 +323,10 @@
     <string name="game_not_saved">Votre partie n\'a pas été sauvegardée. Vérifiez l\'espace libre, puis réessayez.</string>
     <string name="state_not_loaded">%1$s : chargement impossible</string>
     <string-array name="aspect_modes">
-        <item>16:9</item>
-        <item>16:10</item>
+        <item>Original</item>
+        <item>Montrer plus</item>
         <item>Étirer</item>
-        <item>Remplir</item>
+        <item>Recadrer</item>
     </string-array>
     <string-array name="auto_state_modes">
         <item>@string/opt_off</item>

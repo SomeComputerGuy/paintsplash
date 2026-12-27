@@ -77,7 +77,7 @@ MenuPainter g_painter;
 std::map<std::string, std::shared_future<ui::ImagePtr>> g_pictures;
 std::unique_ptr<Check> g_check;
 Wish g_wish = Wish::None;
-bool g_world_map = false, g_wanted = false, g_leaving = false, g_mouse_down = false, g_pictures_open = false, g_same_page = true;
+bool g_world_map = false, g_wanted = false, g_leaving = false, g_mouse_down = false, g_pictures_open = false, g_same_page = true, g_taller = false;
 Uint64 g_drawn = 0, g_start = 0, g_repeat_at = 0, g_refill_at = 0, g_saving = 0;
 ui::Input g_repeat{};
 int g_axis = 0, g_tab = 0, g_result = 0, g_saving_slot = 0;
@@ -238,6 +238,21 @@ Row refilling(Row r) {
     return r;
 }
 
+Row aspect() {
+    constexpr int kExpand = 3;
+    const int now = options::number("tv_aspect", 0);
+    std::vector<int> modes = {0, kExpand, 1, 2};
+    std::vector<std::string> names = ui::text_list("aspect_modes");
+    g_taller = windows::taller();
+    if (!g_taller && now != kExpand) {
+        modes.erase(modes.begin() + 1);
+        names.erase(names.begin() + 1);
+    }
+    const auto at = std::find(modes.begin(), modes.end(), now);
+    return refilling({.kind = Row::Choice, .label = text(options::number("two_windows", windows::count() == 2) ? "opt_aspect_tv" : "opt_aspect"), .hint = text("opt_aspect_hint"),
+                      .values = names, .at = at == modes.end() ? 0 : (int)(at - modes.begin()), .act = [modes](int i) { options::set("tv_aspect", modes[i]); }});
+}
+
 std::vector<Row> graphics() {
     struct Rate {
         const char* name;
@@ -259,12 +274,11 @@ std::vector<Row> graphics() {
     const auto at = std::find(rates.begin(), rates.end(), lossless::chosen());
     Row rate{.kind = Row::Choice, .label = text("opt_interp"), .hint = text("opt_interp_hint"), .values = names, .at = at == rates.end() ? 0 : (int)(at - rates.begin()),
              .act = [rates](int i) { options::set("frame_rate", rates[i]); }};
-    static const int kAspects[] = {0, 3, 1, 2};
     Row two = refilling(toggle("pc_two_windows", "pc_two_windows_hint", "two_windows", windows::count() == 2));
     two.hint = text("pc_two_windows_hint", {second_window_key()});
     const Row profile{.kind = Row::Choice, .label = text("opt_profile"), .hint = text("opt_profile_hint"), .values = profiles::names(), .at = profiles::chosen(), .act = profiles::choose};
     std::vector<Row> rows = {heading("opt_group_picture"), profile, page("opt_page_res", text("opt_page_res_hint"), resolutions),
-            choice(options::number("two_windows", windows::count() == 2) ? "opt_aspect_tv" : "opt_aspect", "opt_aspect_hint", "tv_aspect", kAspects, ui::text_list("aspect_modes"), 0),
+            aspect(),
             rate, lossless::row(), page("opt_page_quality", text("opt_page_quality_hint"), quality),
             overlay::row(), heading("opt_page_screen"),
             {.kind = Row::Toggle, .label = text("pc_fullscreen"), .hint = fullscreen_key(), .values = on_off(), .at = windows::fullscreen(), .act = [](int on) { windows::set_fullscreen(on); }},
@@ -605,6 +619,10 @@ Wish tick() {
     if (g_view.bare && !g_view.asking()) g_leaving = true;
     if (g_pictures_open && std::all_of(g_pictures.begin(), g_pictures.end(), [](const auto& p) { return p.second.wait_for(std::chrono::seconds(0)) == std::future_status::ready; })) {
         g_pictures_open = false;
+        g_view.refill();
+    }
+    if (g_taller != windows::taller()) {
+        g_taller = !g_taller;
         g_view.refill();
     }
     if (g_refill_at && now >= g_refill_at) {

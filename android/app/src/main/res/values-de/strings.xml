@@ -44,8 +44,8 @@
     <string name="opt_aspect">Seitenverhältnis</string>
     <string name="opt_aspect_top">Seitenverhältnis des oberen Bildschirms</string>
     <string name="opt_aspect_tv">Seitenverhältnis des TV-Bilds</string>
-    <string name="opt_aspect_hint">16:9 behält die Form, mit Balken. 16:10 zeigt auf Bildschirmen, die höher als 16:9 sind, oben und unten mehr von der Szene. Strecken füllt den Bildschirm. Füllen schneidet die Ränder ab.</string>
-    <string name="opt_aspect_hint_tv">16:9 behält die Form, mit Balken. 16:10 zeigt auf Bildschirmen, die höher als 16:9 sind, oben und unten mehr von der Szene. Strecken füllt den Fernseher. Füllen schneidet die Ränder ab.</string>
+    <string name="opt_aspect_hint">Original: 16:9 mit schwarzen Balken. Mehr zeigen: mehr von der Szene statt der Balken, wenn der Bildschirm höher als 16:9 ist. Strecken: füllt den Bildschirm, wirkt aber breiter oder höher. Zuschneiden: füllt den Bildschirm, aber ohne die Ränder.</string>
+    <string name="opt_aspect_hint_tv">Original: 16:9 mit schwarzen Balken. Mehr zeigen: mehr von der Szene statt der Balken, wenn der Bildschirm höher als 16:9 ist. Strecken: füllt den Fernseher, wirkt aber breiter oder höher. Zuschneiden: füllt den Fernseher, aber ohne die Ränder.</string>
     <string name="opt_auto_slot">Autospeicher %1$d</string>
     <string name="opt_auto_state">Automatischer Speicherstand</string>
     <string name="opt_auto_state_hint">Legt beim Spielen in Abständen einen Speicherstand an. Die zwei Auto-Plätze wechseln sich ab.</string>
@@ -323,10 +323,10 @@
     <string name="game_not_saved">Dein Spiel wurde nicht gespeichert. Prüfe den freien Speicherplatz und speichere noch einmal.</string>
     <string name="state_not_loaded">%1$s: konnte nicht geladen werden</string>
     <string-array name="aspect_modes">
-        <item>16:9</item>
-        <item>16:10</item>
+        <item>Original</item>
+        <item>Mehr zeigen</item>
         <item>Strecken</item>
-        <item>Füllen</item>
+        <item>Zuschneiden</item>
     </string-array>
     <string-array name="auto_state_modes">
         <item>@string/opt_off</item>
