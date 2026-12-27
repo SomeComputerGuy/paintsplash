@@ -7,7 +7,7 @@ import java.util.Map;
 final class Profiles {
     private Profiles() {}
 
-    static final String KEY = "profile", OWN = "profile_custom", OWN_120 = "profile_custom_120", OWN_60 = "profile_custom_60", CHANGED = "profile_changed", NEW_LOOK = "new_look";
+    static final String KEY = "profile", OWN = "profile_custom", OWN_120 = "profile_custom_120", OWN_60 = "profile_custom_60", NEW_LOOK = "new_look";
     static final int CUSTOM = 0, AYN_THOR = 1, SHIELD_PRO = 2, PIXEL_PRO = 3, PIXEL_BASE = 4, ORANGE_PI = 5, COUNT = 6;
 
     static final Object[][] THOR = {
@@ -81,6 +81,11 @@ final class Profiles {
         return out.toArray(new Object[0][]);
     }
 
+    static boolean sets(Object[][] values, String key) {
+        for (Object[] kv : values) if (kv[0].equals(key)) return true;
+        return false;
+    }
+
     static Object[][] values(int profile) {
         switch (profile) {
             case AYN_THOR: return THOR;
@@ -152,8 +157,11 @@ final class Profiles {
     static void watch(SharedPreferences p, String key) {
         if (key == null || key.equals(KEY)) return;
         int now = current(p);
-        int next = afterChange(now, key, p.getAll().get(key));
-        if (next != now) p.edit().putInt(KEY, next).putBoolean(CHANGED, true).apply();
+        Object v = p.getAll().get(key);
+        int next = afterChange(now, key, v);
+        if (next != now) p.edit().putInt(KEY, next).apply();
+        else if (now != CUSTOM && p.contains(OWN) && sets(THOR, key) && !sets(values(now), key))
+            p.edit().putString(OWN, p.getString(OWN, "").replaceFirst("(?m)^" + key + "=.*\n", "") + key + '=' + (v != null ? v : fallback(key, k -> 0)) + '\n').apply();
     }
 
     static final String[] COSTLY = {"res_scale", "output_res", "res_scale_drc", "dyn_res_min", "fps_generated", FrameRate.KEY_120, "fg_enabled", "fg_multiplier", "fg_quality", "fg_flow_scale"};
@@ -174,16 +182,20 @@ final class Profiles {
     }
 
     static void apply(MainActivity a, int profile) {
-        SharedPreferences.Editor e = a.prefs.edit().putInt(KEY, profile).remove(CHANGED);
-        if (profile != CUSTOM && current(a.prefs) == CUSTOM && !(a.prefs.getBoolean(CHANGED, false) && a.prefs.contains(OWN)))
+        SharedPreferences.Editor e = a.prefs.edit().putInt(KEY, profile);
+        boolean keep = current(a.prefs) == CUSTOM || !a.prefs.contains(OWN);
+        if (keep)
             e.putString(OWN, pack(a.prefs.getAll(), Native::getOption)).putBoolean(OWN_120, a.prefs.getBoolean(FrameRate.KEY_120, false))
                     .putBoolean(OWN_60, a.prefs.getBoolean(FrameRate.KEY_60, false));
         if (profile != CUSTOM) e.putBoolean(FrameRate.KEY_120, fast(profile));
-        else if (a.prefs.contains(OWN)) e.putBoolean(FrameRate.KEY_120, a.prefs.getBoolean(OWN_120, false));
-        final boolean native60 = profile == CUSTOM && a.prefs.getBoolean(a.prefs.contains(OWN) ? OWN_60 : FrameRate.KEY_60, false);
+        else if (!keep) e.putBoolean(FrameRate.KEY_120, a.prefs.getBoolean(OWN_120, false));
+        final boolean native60 = profile == CUSTOM && a.prefs.getBoolean(keep ? FrameRate.KEY_60 : OWN_60, false);
         e.apply();
         a.setNative60(native60);
-        for (Object[] kv : profile == CUSTOM ? unpack(a.prefs.getString(OWN, "")) : values(profile)) {
+        Map<String, Object[]> to = new java.util.LinkedHashMap<>();
+        if (!keep) for (Object[] kv : unpack(a.prefs.getString(OWN, ""))) to.put((String) kv[0], kv);
+        for (Object[] kv : values(profile)) to.put((String) kv[0], kv);
+        for (Object[] kv : to.values()) {
             Object v = kv[1];
             switch ((String) kv[0]) {
                 case "output_res": a.setOutput((Integer) v); break;
