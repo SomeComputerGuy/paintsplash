@@ -456,6 +456,7 @@ HLE(paintsplash, Real60HitNormal) {
 }
 
 // A script that asks where a figure was before gets the place one whole step ago, not half a step or, for a figure that scripts move, the place where it still stands.
+// Only the main thread copies the places (0225F9C4).
 namespace {
 constexpr uint32_t kPlaceBefore = 672, kOtherPlaceBefore = 708, kFreeOnStack = 8, kDrawnPlace = 696;
 struct Place {
@@ -525,12 +526,13 @@ Partner& partner(uint32_t object) {
 HLE(paintsplash, Real60PartnerStep) {
     float step = (float)(c->f[12].ps0 * c->f[13].ps0);
     Partner& p = partner(c->r[31]);
-    const bool half = each() == 0.5f && p.picture + 1 == g_picture, waited = half && p.waited + 1 == g_picture;
+    const bool next = p.picture + 1 == g_picture, half = next && each() == 0.5f, waited = next && p.waited + 1 == g_picture;
+    const float whole = each() == 0.5f ? 2 * step : step;  // after a late picture the step is a whole one already
     const float x = ldf32(p.object + kLastPlace) - p.x, z = ldf32(p.object + kLastPlace + 8) - p.z, way = std::hypot(x, z);
     const bool pushed = waited || (half && way > 0.001f);
-    if (waited && g_rounds && way < 2 * step * c->f[1].ps0) stf32(p.object + kPlaceX, ldf32(p.object + kPlaceX) - x), stf32(p.object + kPlaceZ, ldf32(p.object + kPlaceZ) - z);
+    if (waited && g_rounds && way < whole * c->f[1].ps0) stf32(p.object + kPlaceX, ldf32(p.object + kPlaceX) - x), stf32(p.object + kPlaceZ, ldf32(p.object + kPlaceZ) - z);
     if (pushed && !g_rounds) p.waited = g_picture;
-    if (pushed) step = g_rounds ? 2 * step : 0;
+    if (pushed) step = g_rounds ? whole : 0;
     c->f[30].ps0 = c->f[30].ps1 = step;
 }
 HLE(paintsplash, Real60PartnerStands) {
