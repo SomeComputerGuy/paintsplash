@@ -140,6 +140,7 @@ bool on_gamepad(uint32_t model) {
 constexpr char kMonitor[] = "l_TvMonitor";
 constexpr float kMonitorX = 491, kMonitorSlideY = 136, kMonitorFrames = 14;
 constexpr float kAboveButton = 148, kGameAbove = 108, kGameAboveInRoshambo = 84;  // the game lets the button cover its edge
+constexpr float kCornerRoom = 30;  // the number of cards stays clear of the round corner of a wide display, its tape still reaches the edge
 uint32_t g_monitor_crop = 0;  // the values of its texture that the game sets from the places of the enemies
 
 float monitor_size(uint32_t model) {  // 0 in the frame, 1 the whole page
@@ -325,6 +326,7 @@ HLE(drc_cards, Part) {
     Point to = kind == Kind::TopBar ? card_layout::place_in_top_bar(scale, from)
              : !strcmp(name, "l_DeleteIcon") ? card_layout::below_top_bar(scale, from) : card_layout::place(scale, from);
     to.x = g_slide + card_layout::across(g_part.x, from.x - g_slide, kind == Kind::TopBar);
+    if (!strcmp(name, "l_PnlNumSpace")) to.x -= std::min(kCornerRoom, side()) * g_part.x;
     if (monitor) return place_monitor(matrix, ld32(c->r[30] + 0x10), to, scale);
     if (!strcmp(name, "l_PnlSpace")) scale = card_layout::table(scale, to);
     if (std::hypot(ldf32(matrix + 0x10), ldf32(matrix + 0x14), ldf32(matrix + 0x18)) < kFoldedAway) scale.y = 0;
