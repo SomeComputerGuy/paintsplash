@@ -154,12 +154,13 @@ Have one of these, or another Android device? Tell us how it went!
 - **Linux:** `~/.local/share/paintsplash`, or under `XDG_DATA_HOME` if you set it
 - **Mac:** `~/Library/Application Support/PaintSplash`
 
-**Using your own folders:**
+**Using your own folders**, for example on another drive:
+- Go to **Settings > Game > Folders** and choose a folder for **Game files**, **Game save**, **Save states** or **Settings**.
 - Everything is copied and checked first.
 - The old files stay until you delete them there.
 
-**Playing from a USB drive:**
-- Make an empty folder called `portable` next to the program.
+**Keeping everything in one place** (computers), for example on another drive or a USB drive:
+- Make an empty folder called `portable` next to the program, best before the first start.
 - Everything is kept in there from then on (what you already have isn't moved for you).
 - When you update by hand, move the folder next to the new program.
 - **Mac tip:** if macOS ignores it, move `PaintSplash.app` on its own to another folder in Finder, put `portable` next to it and start it again.
@@ -171,7 +172,7 @@ Have one of these, or another Android device? Tell us how it went!
 
 **Automatic updates**
 
-The first time you open Paint Splash, it asks whether to check for updates each time it starts. If you say yes, it checks GitHub for the latest Paint Splash release and installs it before the game launches. It asks before installing if the update requires preparing the game again, or on Android, if the download would use mobile data. You can change this under **Settings > Game > Updates**. There you can also check for updates yourself or turn on **Include pre-releases** to get test versions.
+The first time you open Paint Splash, it asks whether to check for updates each time it starts. If you say yes, it checks GitHub for the latest Paint Splash release before the game launches and asks before installing it: **Update**, **Later** (it asks again at the next start) or **Skip this version** (it asks again when there is a newer one). You can change this under **Settings > Game > Updates**. There you can also check for updates yourself, which finds a skipped version too, or turn on **Include pre-releases** to get test versions.
 
 - **Internet use:** The app only connects to the internet for updates. It does not send any information about you or your game. Like any visit to a website, GitHub sees your IP address.
 - **Android:** You need to give Paint Splash permission to install apps once. When it asks for this, choose **Open settings** and turn on the switch for Paint Splash.
