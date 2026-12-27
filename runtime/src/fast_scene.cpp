@@ -13,6 +13,7 @@
 #include "runtime.h"
 #include "savestate.h"
 #include "settings_button.h"
+#include "title_view.h"
 
 namespace fast_scene {
 const char* const kPatch = R"ASM([ColorSplashUSv0]
@@ -198,6 +199,7 @@ HLE(paintsplash, SceneShows) {
     c->r[12] = ld8(c->r[31] + kNoSwap);
     if (!std::exchange(g_unseen, false) || c->r[12]) return;
     g_unseen_steps++;
+    title_view::put_back(c);  // the step has widened the cameras for a picture that is not drawn
     after_step(c);
     c->r[12] = 1;
 }
