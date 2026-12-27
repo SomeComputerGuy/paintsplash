@@ -107,7 +107,7 @@ bool lz11_whole(const uint8_t* in, size_t size, size_t p, uint64_t n) {
 }
 
 bool packed_whole(const std::vector<uint8_t>& d) {
-    if (d.size() < 8) return false;
+    if (d.size() < 8 || !le32(&d[4])) return false;
     if (d.size() >= 16 && d[8] == 0x13 && d[12] == 0x11) return lz11_whole(d.data(), d.size(), 16, le32(&d[4]));
     return d.size() - 8 >= le32(&d[4]);
 }
@@ -143,6 +143,7 @@ bool ends(const std::string& s, const char* end) {
 }
 
 bool whole(const Item& it, const std::vector<uint8_t>& d) {
+    if (!d.empty() && !d[0] && !memcmp(d.data(), d.data() + 1, d.size() - 1)) return false;
     if (it.packed) return packed_whole(d);
     if (ends(it.path, ".lzarc")) return archive_whole(d);
     if (ends(it.path, ".rpx")) return program_whole(d);
