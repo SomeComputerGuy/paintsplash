@@ -14,7 +14,7 @@ namespace {
 using Values = std::vector<std::pair<const char*, int>>;
 
 enum Profile { kCustom, kThor, kShield, kPixelPro, kPixel, kOrangePi };
-constexpr const char *kKey = "profile", *kChanged = "profile_changed", *kOwnKept = "profile_own";
+constexpr const char *kKey = "profile", *kOwnKept = "profile_own";
 
 const std::vector<std::pair<const char*, Values>> kProfiles = {
     {"preset_custom", {}},
@@ -55,14 +55,13 @@ std::vector<std::string> names() {
 int chosen() { return std::clamp(options::number(kKey, kCustom), 0, (int)kProfiles.size() - 1); }
 
 void choose(int profile) {
-    std::map<std::string, std::string> to = {{kChanged, ""}};
-    const bool kept = options::number(kOwnKept, 0);
-    if (profile != kCustom && chosen() == kCustom && !(kept && options::number(kChanged, 0))) {
-        to[kOwnKept] = "1";
-        for (const auto& [name, value] : own_names()) to[own(name)] = options::word(name);
+    std::map<std::string, std::string> to;
+    const bool keep = chosen() == kCustom || !options::number(kOwnKept, 0);
+    if (keep) to[kOwnKept] = "1";
+    for (const auto& [name, value] : own_names()) {
+        if (keep) to[own(name)] = options::word(name);
+        else to[name] = options::word(own(name));
     }
-    if (kept && (profile == kCustom || chosen() != kCustom))
-        for (const auto& [name, value] : own_names()) to[name] = options::word(own(name));
     take(to, profile);
     options::change(to);
 }
@@ -70,14 +69,20 @@ void choose(int profile) {
 void first_start() {
     const int device = this_device();
     if (device == kCustom || !options::empty()) return;
-    std::map<std::string, std::string> to = {{kOwnKept, "1"}};
+    std::map<std::string, std::string> to;
     take(to, device);
     options::change(to);
 }
 
 void changed(const std::string& name, int value) {
+    if (chosen() == kCustom) return;
     for (const auto& [known, wanted] : kProfiles[chosen()].second)
-        if (name == known && value != wanted) return options::change({{kKey, "0"}, {kChanged, "1"}});
+        if (name == known) {
+            if (value != wanted) options::change({{kKey, "0"}});
+            return;
+        }
+    if (options::number(kOwnKept, 0) && std::ranges::any_of(own_names(), [&](const auto& v) { return name == v.first; }))
+        options::change({{own(name), std::to_string(value)}});
 }
 
 void reset_picture() {
