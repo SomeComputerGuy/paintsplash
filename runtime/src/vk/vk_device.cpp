@@ -3863,8 +3863,10 @@ static void record_scan_copy(Surface* s, uint32_t target) {
     const uint32_t middle = !(target & 1) && tv_shape_lasts() ? (uint32_t)std::lround((float)s->img.height / s->ay) : s->img.height;
     const uint32_t across = !(target & 1) && tv_shape_lasts() ? (uint32_t)std::lround((float)s->img.width / s->ax) : s->img.width;
     const uint32_t rows = g_off_tv_drawn ? s->img.height : middle, columns = g_off_tv_drawn ? s->img.width : across;
+    // a page of the GamePad laid out for the whole picture has its marks and touches there too
+    const VkExtent2D page = g_off_tv_drawn && g_drc_spread_whole.load(std::memory_order_relaxed) ? VkExtent2D{columns, rows} : VkExtent2D{across, middle};
     if (!(target & 1)) {
-        g_drc_picture_aspect.store((float)across / (float)middle, std::memory_order_relaxed);
+        g_drc_picture_aspect.store((float)page.width / (float)page.height, std::memory_order_relaxed);
         g_pad_old = pad_left_out(s);
         if (g_pad_old) return;
     }
@@ -3892,7 +3894,7 @@ static void record_scan_copy(Surface* s, uint32_t target) {
     c.extent = {columns, rows, 1};
     vkCmdCopyImage(command_buffer(), s->img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, scr.img.image,
                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &c);
-    if (marks) marks->draw(scr.img, scr.srgb, (float)across / (float)columns, (float)middle / (float)rows);
+    if (marks) marks->draw(scr.img, scr.srgb, (float)page.width / (float)columns, (float)page.height / (float)rows);
 }
 
 void copy_to_scan(uint32_t cb, uint32_t target) {

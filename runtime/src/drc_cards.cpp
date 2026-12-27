@@ -10,10 +10,12 @@
 #include "drc_shapes.h"
 #include "drc_talk.h"
 #include "drc_turn.h"
+#include "game_state.h"
 #include "menu_pad.h"
 #include "real60.h"
 #include "release.h"
 #include "runtime.h"
+#include "title_view.h"
 
 namespace drc_cards {
 namespace {
@@ -33,9 +35,10 @@ constexpr card_layout::Gap kItemsGaps[] = {{-349, 1, 200}};
 
 float g_opened = 0, g_width = 0, g_height = 0;
 View g_view = View::Menu;
-bool g_active = false, g_whole = false;
+bool g_active = false, g_whole = false, g_one = false;
 Scale g_part, g_card, g_backdrop;
 int g_row_cards = 7;
+float g_slide = 0, g_page_slide[4] = {};  // of a page that is being turned
 
 bool ok(uint32_t p) { return p >= 0x10000000u && p < 0xF0000000u; }
 const char* text(uint32_t p) { return ok(p) ? (const char*)ppc_ptr(p) : ""; }
@@ -59,13 +62,14 @@ Menu menu() {
 void set_row(View view) {
     static const release::Data kStep{0x10130FE8}, kLeft{0x10046598}, kRight{0x100465A0};
     const Scale card = card_layout::card(view, g_width, g_height), part = card_layout::part(g_width, g_height);
-    const card_layout::Row row = card_layout::row(view == View::Menu ? card.x / part.x : 1);
+    const card_layout::Row row = card_layout::row(view == View::Menu ? card.x / part.x : 1, part.x);
     stf32(kStep, row.step);
     stf32(kLeft, -row.edge);
     stf32(kRight, row.edge);
     g_row_cards = row.cards;
 }
 
+float side() { return g_active ? card_layout::extra_side(g_part) : 0; }
 float extra() { return g_active && g_part.y < 1 ? card_layout::extra_height(g_part) : 0; }
 
 void set_scales() {
@@ -154,7 +158,53 @@ Scale fit_window(uint32_t matrix, const Window& w) {
     return size;
 }
 
+struct Move {
+    const char* bone;
+    float share, left, right;  // of a sheet its edges: the left one moves by the share, the right one stays at that of the picture
+};
+struct WidePage {
+    const char* file;
+    int page, pattern;
+    std::vector<Move> moves;
+};
+constexpr int kDiamonds = 43;
+
+const WidePage* wide_page(const char* file) {
+    static const WidePage kWide[] = {
+        {"Fld/StatusBg.", 0, kDiamonds, {{"PaintStar", -0.5f}, {"Hammer", -0.5f}, {"PaintStarFont", -0.5f}, {"StatusSheet", -0.5f}, {"l_StatusScrollBg", 0, -10, 640}, {"SdwL", -1}, {"SdwLB", -1}, {"SdwLT", -1}, {"SdwR", 1}, {"SdwRB", 1}, {"dwRT", 1}}},
+        {"Fld/Manual.", 1, kDiamonds, {{"SRTDJB", -1}, {"l_BtnDJB", -1}, {"SRTBtn2", 1}, {"SdwL", -1}, {"SdwLB", -1}, {"SdwLT", -1}, {"SdwR", 1}, {"SdwRB", 1}, {"SdwRT", 1}}},
+        {"Fld/ItemBg.", 3, kDiamonds, {{"l_pTab", -1}, {"l_ItemScrollBg", -1, -520, 640}, {"SdwL", -1}, {"SdwLB", -1}, {"SdwLT", -1}, {"SdwR", 1}, {"SdwRB", 1}, {"SdwRT", 1}}}};
+    for (const WidePage& w : kWide)
+        if (!strncmp(file, w.file, strlen(w.file))) return &w;
+    return nullptr;
+}
+
+void widen_page(uint32_t matrix, uint32_t layout, uint32_t model) {
+    const char* file = text(ld32(layout + 8)) + 12;
+    const float more = side(), x = ldf32(matrix + 0xC);
+    float share = 0, slide = x;
+    if (const WidePage* w = wide_page(file)) {
+        g_page_slide[w->page] = x;
+        std::vector<drc_shapes::Pose> poses;
+        for (const Move& m : w->moves) {
+            const float grow = m.right ? (m.right - m.left + (1 - m.share) * more) / (m.right - m.left) : 1;
+            poses.push_back({m.bone, {m.right ? m.right + more - m.right * grow : m.share * more, 0}, {grow, 1}});
+        }
+        drc_shapes::widen_page(model, w->page, w->pattern, more);
+        drc_shapes::pose(model, poses, more > 0);
+    } else if (!strncmp(file, "Fld/StatusList.", 15)) {
+        slide = g_page_slide[0], share = 0.5f;
+    } else if (!strncmp(file, "Fld/BtnItemList.", 16)) {
+        slide = g_page_slide[3], share = x - slide < 72 ? -1 / 6.f : 1 / 6.f;
+    }
+    if (!(more > 0)) return;
+    scale_rows(matrix, {g_part.x, 1});
+    stf32(matrix + 0xC, slide + (x - slide + share * more) * g_part.x);
+}
+
 void place_page(uint32_t matrix, uint32_t layout, uint32_t model) {
+    widen_page(matrix, layout, model);
+    if (side() > 0) return;
     int page;
     const Scale part = g_active && g_part.y < 1 ? g_part : Scale{};
     if (const card_layout::Gaps* gaps = gaps_of(layout, page)) drc_shapes::fit_page(model, page, *gaps, part);
@@ -165,23 +215,24 @@ void place_page(uint32_t matrix, uint32_t layout, uint32_t model) {
 }
 
 float on_swap(bool on, float width, float height) {
-    const float shown = g_opened > 0 ? card_layout::picture_aspect(g_opened, g_width, g_height) : 0;
+    float shown = !g_one && g_opened > 0 ? card_layout::picture_aspect(g_opened, g_width, g_height) : 0;
     g_whole = g_opened >= 1;
+    if (g_one = title_view::shaped() && (game_state::now() & game_state::kOffTv); g_one) on = true, width = 16 * title_view::wider(), height = 9 * title_view::taller();
     bool sized = on && width > 0 && height > 0;
-    if (sized) g_width = width, g_height = height;
-    else g_opened = 0;
+    if (!sized) width = height = g_opened = 0;
+    g_width = width, g_height = height;
     const Menu field = menu();
     const uint32_t cards = field.cards;
-    const bool in_menu = field.shown && (cards || width < height * card_layout::kGameAspect);
-    const bool in_list = drc_lists::shown() && !drc_screen::other_now() && width < height * card_layout::kGameAspect;
+    const bool in_menu = field.shown;
+    const bool in_list = !g_one && drc_lists::shown() && !drc_screen::other_now() && width < height * card_layout::kGameAspect;
     const bool wanted = sized && (in_menu || in_list || drc_screen::battle_now());
     if (wanted) g_view = in_menu || in_list ? View::Menu : View::Battle;
-    g_opened = drc_turn::turn().spread(g_opened, wanted, 1 / kOpenFrames / real60::pictures(1));
+    g_opened = g_one ? wanted : drc_turn::turn().spread(g_opened, wanted, 1 / kOpenFrames / real60::pictures(1));
     set_scales();
     set_row(wanted ? g_view : View::Battle);
     if (cards) {
         const Point bin = card_layout::below_top_bar(g_part, kBin);
-        stf32(cards + kBinAt, bin.x);
+        stf32(cards + kBinAt, card_layout::across(g_part.x, kBin.x, false));
         stf32(cards + kBinAt + 4, bin.y);
     }
     drc_talk::on_swap(g_part);
@@ -189,11 +240,24 @@ float on_swap(bool on, float width, float height) {
 }
 
 bool whole() { return g_whole; }
+bool one_picture() { return g_one && g_active; }
+
+namespace {
+template <int kCap, int kHalf, int kHalfHeight, int kTop>
+std::vector<card_layout::Piece> tab_sheet(Scale part) { return card_layout::three_slices(kHalf, kHalfHeight, card_layout::extra_side(part) / 3, kCap, kTop); }
+constexpr int kTabSlots = 11, kCardsBackdrop = 17;
+constexpr drc_shapes::Drawing kTabSheets[] = {{"Btn__MtStatus", tab_sheet<48, 176, 64, 15>}, {"Btn__MtPanel", tab_sheet<48, 176, 64, 0>}, {"Btn__MtItem", tab_sheet<48, 176, 64, 0>},
+                                              {"Sdw__MtStatusSdw", tab_sheet<56, 196, 32, 0>}, {"Sdw__MtPanelSdw", tab_sheet<56, 196, 32, 0>}, {"Sdw__MtItemSdw", tab_sheet<56, 196, 32, 0>}};
+constexpr drc_shapes::Quad kTabTouch[] = {{"a_", -175, 175, -1, 1}};
+constexpr drc_shapes::Drawing kCardsSheet[] = {{"PnlBg__MtBg", [](Scale part) { return card_layout::wide_picture(card_layout::extra_side(part), kDiamonds, part.x); }}};
+}
 
 HLE(drc_cards, Layout) {
     Kind kind = kind_of(c->r[29]);
     if (kind == Kind::Shapes) drc_shapes::fit(c->r[3], g_part, g_backdrop);
     if (kind == Kind::Other || kind == Kind::Parts) drc_lists::place(c->r[29], c->r[3], c->r[1] + 0x40, g_active ? g_part : Scale{});
+    if (kind == Kind::Parts && strstr(text(ld32(c->r[29] + 8)), "/PanelLayoutDRC.")) drc_shapes::draw(c->r[3], kCardsBackdrop, kCardsSheet, {g_part.x, 1});
+    g_slide = ldf32(c->r[1] + 0x4C);
     if (kind == Kind::Page) place_page(c->r[1] + 0x40, c->r[29], c->r[3]);
     if (!g_active) return;
     if (kind == Kind::Cursor) scale_rows(c->r[1] + 0x40, g_card);
@@ -201,8 +265,13 @@ HLE(drc_cards, Layout) {
 }
 
 HLE(drc_cards, Part) {
-    if (!g_active) return;
     Kind kind = kind_of(c->r[29]);
+    if (kind == Kind::TopBar) {
+        const uint32_t tab = ld32(c->r[30] + 0x10);
+        drc_shapes::draw(tab, kTabSlots, kTabSheets, {g_active ? g_part.x : 1, 1});
+        drc_shapes::spread(tab, kTabTouch, side() / 3);
+    }
+    if (!g_active) return;
     if (kind != Kind::Parts && kind != Kind::TopBar) return;
     const uint32_t matrix = c->r[1] + 0x10;
     Scale scale = part_scale(c->r[30]);
@@ -210,6 +279,7 @@ HLE(drc_cards, Part) {
     const char* name = text(ld32(ld32(c->r[30] + 0xC) + 0xE0));
     Point to = kind == Kind::TopBar ? card_layout::place_in_top_bar(scale, from)
              : !strcmp(name, "l_DeleteIcon") ? card_layout::below_top_bar(scale, from) : card_layout::place(scale, from);
+    to.x = g_slide + card_layout::across(g_part.x, from.x - g_slide, kind == Kind::TopBar);
     if (!strcmp(name, "l_PnlSpace")) scale = card_layout::table(scale, to);
     if (std::hypot(ldf32(matrix + 0x10), ldf32(matrix + 0x14), ldf32(matrix + 0x18)) < kFoldedAway) scale.y = 0;
     scale_rows(matrix, scale);
@@ -225,7 +295,7 @@ HLE(drc_cards, Pose) {
 HLE(drc_cards, TvPicture) {
     stf32(c->r[10] + 16, 1);
     const uint32_t name = ld32(c->r[31] + 0x17C);
-    if (!g_active || !ok(name) || strcmp(text(name), "camera_menu_drc_2d")) return;
+    if (!g_active || g_one || !ok(name) || strcmp(text(name), "camera_menu_drc_2d")) return;
     for (uint32_t i = 0; i < 4; i++) {
         const uint32_t at = c->r[27] + 24 * i + 16;
         stf32(at, 0.5f + (ldf32(at) - 0.5f) * g_part.y);

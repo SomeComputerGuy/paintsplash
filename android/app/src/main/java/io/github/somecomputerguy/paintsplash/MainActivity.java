@@ -1912,7 +1912,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (drc != null && shown != Pictures.GAME && (!tvShows() || down)) Native.setDrcPhysical(down ? (int) W : output(surfaceW), down ? (int) H : output(surfaceH));
         if (down && drc != null) drc = new RectF(drc.left * surfaceW / W, drc.top * surfaceH / H, drc.right * surfaceW / W, drc.bottom * surfaceH / H);
         padShown |= cut;
-        controls.setDrcRect(cut ? fit(full, DRC_ASPECT) : drc == null ? null : Native.getOption("picture_shape") != 0 ? drc : fit(drc, DRC_ASPECT));
+        controls.setDrcRect(cut ? fit(full, DRC_ASPECT) : drc);
         controls.setTvRect(dark || cut || tv.right < 0 ? null : fit(tv, TV_ASPECT));
         controls.setPerfHud(SafeStart.used("perf_hud", prefs.getBoolean("perf_hud", false)));
         controls.setPerfItems(prefs.getInt("perf_items", PerfLine.ALL));

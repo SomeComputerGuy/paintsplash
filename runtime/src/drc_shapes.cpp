@@ -307,6 +307,18 @@ void spread(uint32_t model, std::span<const Quad> quads, float side) {
     });
 }
 
+void widen_page(uint32_t model, int page, int pattern, float side) {
+    const uint32_t file = file_of(model);
+    if (!file) return;
+    each_shape(file, [&](uint32_t, const char* name, Shape shape) {
+        if (side > 0 && (!strcmp(name, "Bg__MtBg") || !strcmp(name, "Manual__MtBg")))
+            redraw(shape, {g_memory + kPages + page * kPageMemory, kPage.vertices}, 0, {card_layout::kHalfWidth / (card_layout::kHalfWidth + side), 1}, [&](Scale) { return card_layout::wide_picture(side, pattern); });
+    });
+    constexpr float kShadow = 600;
+    constexpr Quad kShadows[] = {{"SdwT__", -kShadow, kShadow, -1, 1}, {"SdwB__", -kShadow, kShadow, -1, 1}};
+    spread(model, kShadows, side);
+}
+
 void fit_page(uint32_t model, int page, card_layout::Gaps gaps, Scale part) {
     const uint32_t file = file_of(model);
     if (!file) return;

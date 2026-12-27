@@ -32,5 +32,6 @@ struct Quad {
 void spread(uint32_t model, std::span<const Quad> quads, float side);
 void lower(uint32_t model, const char* bone, float closed, float extra);
 void fit_page(uint32_t model, int page, card_layout::Gaps gaps, card_layout::Scale part);
+void widen_page(uint32_t model, int page, int pattern, float side);
 
 }

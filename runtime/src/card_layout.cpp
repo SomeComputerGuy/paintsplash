@@ -65,9 +65,11 @@ Scale card(View view, float width, float height) {
     return {size / r.x, size / r.y};
 }
 
-Row row(float size) {
-    const float step = kCardStep * size, edge = std::min(kRowEdge, kHalfWidth - kBeside - kHalfCard * size);
-    return {step, edge, 1 + (int)(2 * edge / step)};
+Row row(float size, float part) {
+    const float step = kCardStep * size * part, edge = std::min(kHalfWidth - (kHalfWidth - kRowEdge) * part, kHalfWidth - kBeside - kHalfCard * size);
+    if (part == 1) return {step, edge, 1 + (int)(2 * edge / step)};
+    const int beside = (int)(edge / step);  // of a wide row one card stays in the middle
+    return {step, std::min(edge, beside * step + (kRowEdge - 3 * kCardStep) * part), 1 + 2 * beside};
 }
 
 Scale backdrop(float width, float height) {
@@ -83,6 +85,13 @@ Point place(Scale part, Point p) {
 Point place_in_top_bar(Scale part, Point p) { return {p.x * part.x, kHalfHeight - (kHalfHeight - p.y) * part.y}; }
 
 Point below_top_bar(Scale part, Point p) { return {place(part, p).x, place_in_top_bar(part, p).y}; }
+
+// a pane near a side keeps its distance to it, the tabs between the corners share the room, the rest stays in the middle
+float across(float part, float x, bool tab) {
+    constexpr float kSide = 440, kMiddleTab = 19, kThirdOfTabs = 525;
+    const float more = kHalfWidth * (1 - part);
+    return x * part + (std::fabs(x) > kSide ? std::copysign(more, x) : tab ? more * (x - kMiddleTab) / kThirdOfTabs : 0);
+}
 
 Point keep_to_edges(Scale part, Point p) { return {keep_to_edge(part.x, kHalfWidth, p.x), keep_to_edge(part.y, kHalfHeight, p.y)}; }
 
@@ -128,6 +137,39 @@ std::vector<Piece> dashed_frame(Scale part) {
 }
 
 float extra_height(Scale part) { return 2 * kHalfHeight * (1 / part.y - 1); }
+float extra_side(Scale part) { return kHalfWidth * (1 / part.x - 1); }
+
+// a sheet with round corners gets longer between them
+std::vector<Piece> three_slices(float half, float half_height, float side, uint8_t cap, uint8_t top) {
+    const uint8_t end = (uint8_t)kPicture;
+    const float corner = 2 * half * cap / kPicture, left = -half - side, right = half + side;
+    std::vector<Piece> pieces;
+    auto add = [&](float x0, float x1, uint8_t u0, uint8_t u1) {
+        pieces.push_back({{{{x0, -half_height}, u0, end}, {{x1, -half_height}, u1, end}, {{x1, half_height}, u1, top}, {{x0, half_height}, u0, top}}});
+    };
+    add(left, left + corner, 0, cap);
+    add(left + corner, right - corner, cap, end - cap);
+    add(right - corner, right, end - cap, end);
+    return pieces;
+}
+
+// the pattern of a page goes on at both sides: strips from further in, a whole number of its repeats away
+std::vector<Piece> wide_picture(float side, int pattern, float size) {
+    constexpr float kUnit = 2 * kHalfWidth / kPicture;
+    const int end = (int)kPicture, more = (int)std::ceil(side / kUnit);
+    std::vector<Piece> pieces;
+    auto add = [&](float x, int from, int to) {
+        const float left = x * size, right = (x + (to - from) * kUnit) * size;
+        pieces.push_back({{{{left, -kHalfHeight}, (uint8_t)from, 255}, {{right, -kHalfHeight}, (uint8_t)to, 255}, {{right, kHalfHeight}, (uint8_t)to, 0}, {{left, kHalfHeight}, (uint8_t)from, 0}}});
+    };
+    add(-kHalfWidth, 0, end);
+    for (int done = 0; done < more; done += pattern) {
+        const int part = std::min(pattern, more - done);
+        add(-kHalfWidth - (done + part) * kUnit, pattern - part, pattern);
+        add(kHalfWidth + done * kUnit, end - pattern, end - pattern + part);
+    }
+    return pieces;
+}
 
 float drop(Gaps gaps, float extra, float y) {
     float share = 0;

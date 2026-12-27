@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "drc_cards.h"
 #include "drc_shapes.h"
 #include "game_state.h"
 #include "gx2/gx2.h"
@@ -399,7 +400,7 @@ void begin_one(Cpu* c, uint32_t pipeline) {
     if (!g_kept.empty()) return;
     std::vector<uint32_t> cams = cameras(pipeline, ld32(pipeline + 0x34));
     const std::vector<uint32_t> pad = cameras(pipeline, ld32(pipeline + 0x38));
-    cams.insert(cams.end(), pad.begin(), pad.end());
+    std::copy_if(pad.begin(), pad.end(), std::back_inserter(cams), [](uint32_t cam) { return !drc_cards::one_picture() || strstr(name_of(cam), "fade"); });
     g_one_picture = ld32(pipeline + 0x34);
     taller(c, cams);
     for (uint32_t scene : g_flat) hide_corners(scene);
@@ -450,26 +451,6 @@ void show(Cpu* c, uint32_t pipeline, uint32_t tv) {
     g_next_icon = (v.up - 1) / 2;
     g_next_state = 2;
 }
-
-std::atomic<bool> g_help{false};
-
-// the GamePad drawn on the sheet of the help page keeps its shape when the sheet is taller
-void keep_drawing(uint32_t help, float wide, float up) {
-    const uint32_t shapes = ld32(help + 0x4C), material = ld32(help + 0x50) + ld16(ld32(shapes) + 0xE) * 0x3C;
-    const uint32_t block = ld32(material + 0x14), copies = ld8(material + 7), size = ld32(material + 0x18);
-    for (uint32_t i = 0; ok(block) && i < copies; i++) {
-        uint8_t* const texture = ppc_ptr(block + i * size);
-        for (const auto& [at, part] : {std::pair(0, wide), std::pair(1, up)}) {
-            float scale, shift;
-            memcpy(&scale, texture + at * 0x0C, 4);
-            memcpy(&shift, texture + 0x10 + at * 4, 4);
-            if (scale == part || !(scale > 0)) continue;  // 0: a copy the game has not written yet
-            shift += (scale - part) / 2;
-            memcpy(texture + at * 0x0C, &part, 4);
-            memcpy(texture + 0x10 + at * 4, &shift, 4);
-        }
-    }
-}
 }
 
 void put_back(Cpu* c) {
@@ -494,7 +475,6 @@ void on_swap() {
     if (const unsigned n = ss::load_count(); n != loads) {
         loads = n;
         g_expected = 3;
-        g_help = true;
     } else if (g_expected) {
         g_expected--;
     }
@@ -576,44 +556,6 @@ void strip(uint32_t part, uint32_t matrix) {
         for (uint32_t at = 0x10; at < 0x1C; at += 4) stf32(matrix + at, ldf32(matrix + at) * (1 + more));
         stf32(matrix + 0x1C, ldf32(matrix + 0x1C) - more * s.inner);
         for (uint32_t at = 0x00; at < 0x10; at += 4) stf32(matrix + at, ldf32(matrix + at) * g_taller.wide);
-    }
-}
-
-// the sheets of the Game Menu, shadows included, are as tall as the picture
-void lengthen(uint32_t model) {
-    if (!g_taller.on() && !g_help) return;
-    constexpr const char* kSheets[] = {"StatusBg", "PanelLayoutDRC", "ItemBg", "Manual"};
-    if (std::none_of(std::begin(kSheets), std::end(kSheets), [&](const char* n) { return !strcmp(model_name(model), n); })) return;
-    const uint32_t count = ld16(model + 0x44), shapes = ld32(model + 0x4C), buffer = ld8(model + 0x86) * 0x100;
-    const bool help = !strcmp(model_name(model), "Manual");
-    if (!g_taller.on() || !flat(model + 4)) {
-        if (help) keep_drawing(model, 1, 1);
-        return;
-    }
-    if (help) g_help = true;
-    float x = 0, y = 0, middle = 0, up = 1;
-    for (uint32_t i = 0; i < count; i++) {
-        const uint32_t shape = ld32(shapes + i * 0x34);
-        const char* name = (const char*)ppc_ptr(shape + 4 + ld32(shape + 4));
-        if (i && !strstr(name, "__MtSdw0") && !strstr(name, "__MtBgSdw")) continue;
-        float m[8];
-        uint8_t* const block = ppc_ptr(ld32(shapes + i * 0x34 + 0x30) + buffer);
-        memcpy(m, block, sizeof m);
-        if (!i) {
-            const float size = std::hypot(m[1], m[5]);
-            if (size == 0) return;
-            x = m[1] / size, y = m[5] / size, middle = m[3] * x + m[7] * y;
-            // the game keeps the sheet's upper edge at that of the picture, whatever its size
-            up = (g_taller.up * (middle + 360 * size) - middle) / (360 * size);
-            if (help) keep_drawing(model, g_taller.wide, up);
-        }
-        for (int k = 0; k < 4; k++) {
-            const float more = (m[k] * x + m[4 + k] * y - (k == 3 ? middle : 0)) * (up - 1);
-            m[k] += x * more;
-            m[4 + k] += y * more;
-        }
-        for (int k = 0; k < 4; k++) m[k] *= g_taller.wide;
-        memcpy(block, m, sizeof m);
     }
 }
 
@@ -700,7 +642,6 @@ HLE(paintsplash, CutSheetFit) { cut_sheet(c->r[30], (float)c->f[9].ps0); }
 
 HLE(paintsplash, SheetPlace) {
     c->r[4] = ld8(c->r[31] + 0x86);
-    title_view::lengthen(c->r[31]);
     title_view::widen_level_card(c->r[31]);
 }
 

@@ -148,5 +148,6 @@ moduleMatches = 0xca6b9a52
 
 float on_swap(bool on, float width, float height);
 bool whole();
+bool one_picture();
 
 }

@@ -27,11 +27,12 @@ struct Row {
     float step, edge;
     int cards;
 };
-Row row(float size);
+Row row(float size, float part = 1);
 Scale backdrop(float width, float height);
 Point place(Scale part, Point p);
 Point place_in_top_bar(Scale part, Point p);
 Point below_top_bar(Scale part, Point p);
+float across(float part, float x, bool tab);
 Point keep_to_edges(Scale part, Point p);
 Point touch_border(Scale part, Point p);
 Scale table(Scale card, Point& centre);
@@ -50,6 +51,9 @@ struct Gap {
 using Gaps = std::span<const Gap>;
 inline constexpr int kMostPagePieces = 48;
 float extra_height(Scale part);
+float extra_side(Scale part);
+std::vector<Piece> three_slices(float half, float half_height, float side, uint8_t cap, uint8_t top = 0);
+std::vector<Piece> wide_picture(float side, int pattern, float size = 1);
 float drop(Gaps gaps, float extra, float y);
 struct Sheet {
     float half_width = kHalfWidth, half_height = kHalfHeight;

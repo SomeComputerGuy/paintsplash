@@ -823,7 +823,11 @@ final class ControlsView extends SeeThroughView {
         drcPointer = -1;
     }
 
-    private boolean inDrc(float x, float y) { return !drcRect.isEmpty() && drcRect.contains(x, y); }
+    private boolean inDrc(float x, float y) {
+        if (drcRect.isEmpty()) return false;
+        pictureRect(pic);
+        return pic.contains(x, y);
+    }
 
     private void pictureRect(RectF out) {
         out.set(drcRect);
