@@ -325,6 +325,7 @@ blr
 )ASM";
 const char* kCsTitleViewAsm = R"ASM([ColorSplashUSv0]
 moduleMatches = 0x7467d6cf
+0x0235DDF4 = bla import.paintsplash.CameraRegion
 0x023BE0B8 = bla import.paintsplash.TitleCameras
 0x023BD6B8 = bla import.paintsplash.OnePictureCameras
 0x023BE210 = bla import.paintsplash.TitleDraw
@@ -339,6 +340,7 @@ moduleMatches = 0x7467d6cf
 0x022F181C = bla import.paintsplash.CutSheetFit
 [ColorSplashEUv0]
 moduleMatches = 0xca6b9a52
+0x0235DED0 = bla import.paintsplash.CameraRegion
 0x023BE194 = bla import.paintsplash.TitleCameras
 0x023BD794 = bla import.paintsplash.OnePictureCameras
 0x023BE2EC = bla import.paintsplash.TitleDraw

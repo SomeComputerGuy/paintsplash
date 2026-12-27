@@ -327,16 +327,17 @@ void draw(Cpu* c, const std::vector<uint32_t>& cams, uint32_t target, const View
 }
 
 std::vector<Saved> g_kept;
+uint32_t g_tv = 0;
 
 void restore(Cpu* c) {
     if (!g_taller.on()) gx2::sync_render();
-    for (const Saved& s : g_kept) s.restore();
-    for (const Saved& s : g_kept)
+    const std::vector<Saved> kept = std::exchange(g_kept, {});
+    for (const Saved& s : kept) s.restore();
+    for (const Saved& s : kept)
         if (s.bytes.size() == kProjection) {
             project(c, s.at);
             s.restore();
         }
-    g_kept.clear();
 }
 
 std::vector<uint32_t> g_flat;
@@ -372,6 +373,7 @@ void taller(Cpu* c, const std::vector<uint32_t>& cams) {
 
 void begin(Cpu* c, uint32_t pipeline, uint32_t tv) {
     if (!g_kept.empty()) return;
+    g_tv = tv;
     if (g_taller.on()) return taller(c, cameras(pipeline, tv));
     if (!once() || g_live < kSettled || gfx::drc_shape() != 2 || gfx::drc_asleep() || gfx::rp::enabled() || !map_ready()) return;
     const std::vector<uint32_t> cams = cameras(pipeline, tv);
@@ -401,7 +403,7 @@ void begin_one(Cpu* c, uint32_t pipeline) {
     std::vector<uint32_t> cams = cameras(pipeline, ld32(pipeline + 0x34));
     const std::vector<uint32_t> pad = cameras(pipeline, ld32(pipeline + 0x38));
     std::copy_if(pad.begin(), pad.end(), std::back_inserter(cams), [](uint32_t cam) { return !drc_cards::one_picture() || strstr(name_of(cam), "fade"); });
-    g_one_picture = ld32(pipeline + 0x34);
+    g_tv = g_one_picture = ld32(pipeline + 0x34);
     taller(c, cams);
     for (uint32_t scene : g_flat) hide_corners(scene);
 }
@@ -528,6 +530,13 @@ bool flat(uint32_t layout) {
     return std::find(g_flat.begin(), g_flat.end(), ld32(layout + 4)) != g_flat.end();
 }
 
+// the game lets boxes, barrels and items outside a camera's region rest, also between two pictures: the region has to be the one that is shown
+View region(uint32_t p, uint32_t at) {
+    if (!g_taller.on() || !g_kept.empty() || !ok(at)) return {};
+    const uint32_t cam = at - 0xE0;
+    return ld32(cam + 0x160) == p && ld32(cam + 0x180) == g_tv ? taller_view(cam) : View{};
+}
+
 bool cut_in_picture(uint32_t cam) { return cam && ld32(cam + 0x180) == g_one_picture; }
 
 // a part that waits outside the 16:9 picture waits outside the taller one
@@ -630,6 +639,16 @@ void place_part(uint32_t part, uint32_t matrix) {
 }
 
 // the hooks below do only what the game does unless the picture is taller
+
+HLE(paintsplash, CameraRegion) {
+    c->f[2].ps0 = c->f[2].ps1 = ldf32(c->r[1] + 0xC);
+    const title_view::View v = title_view::region(c->r[31], c->r[3]);
+    if (!v.on()) return;
+    c->f[1].ps0 *= v.up;
+    c->f[2].ps0 *= v.down;
+    c->f[3].ps0 *= v.wide;
+    c->f[4].ps0 *= v.wide;
+}
 
 // the line of a cutout is drawn in points of the 16:9 picture
 HLE(paintsplash, CutLineBegin) {
