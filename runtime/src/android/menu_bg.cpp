@@ -316,7 +316,7 @@ bool background(const std::string& content, const std::string& file, int w, int 
     });
 }
 
-bool cutout(const Texture& frame, float scale, const std::string& file, int* tall = nullptr) {
+bool cutout(const Texture& frame, float scale, const std::string& file) {
     int w = (int)std::lround(frame.w * scale), h = (int)std::lround(frame.h * scale);
     if (w < 1 || h < 1) return false;
     Resized small(frame, 0, 0, frame.w, frame.h, w, h);
@@ -329,7 +329,6 @@ bool cutout(const Texture& frame, float scale, const std::string& file, int* tal
             if (out[x * 4 + 3]) top = std::min(top, y);
         }
     });
-    if (tall) *tall = h - top;
     return ok;
 }
 
@@ -509,7 +508,6 @@ struct Planned {
     long stand;
     std::vector<std::string> frames;
     std::string text;
-    int wide = 0, tall = 0;
     bool written = true;
 };
 
@@ -537,11 +535,8 @@ int clip(const Bytes& colours, const std::string& name, const ui_icons::Pattern&
     }
     if ((int)p.keys.size() > MAX_KEYS || px > budget) return 0;
     for (auto& [t, tex] : add) {
-        int tall = 0;
-        pl.written = cutout(tex, pl.scale, outDir + "/f" + std::to_string(pl.index) + "_" + std::to_string(pl.frames.size()) + ".img", &tall);
+        pl.written = cutout(tex, pl.scale, outDir + "/f" + std::to_string(pl.index) + "_" + std::to_string(pl.frames.size()) + ".img");
         if (!pl.written) return -1;
-        pl.wide = std::max(pl.wide, (int)std::lround(tex.w * pl.scale));
-        pl.tall = std::max(pl.tall, tall);
         pl.frames.push_back(t);
     }
     budget -= px;
@@ -811,7 +806,7 @@ bool build_lineup(const std::string& gameDir, const std::string& outDir, uint64_
         if (!pl.written) return false;
         if (!whole) continue;
         out += "figure " + std::to_string(f.row) + " " + std::to_string(pl.stand) + " " + std::to_string(pl.frames.size()) + " " + (f.who ? f.who : f.code) + " " +
-               std::to_string(f.lift) + " " + std::to_string(pl.wide) + " " + std::to_string(pl.tall) + "\n" + pl.text;
+               std::to_string(f.lift) + "\n" + pl.text;
         if (f.row != 2) walking.insert(f.who ? f.who : f.code);
         made++;
     }

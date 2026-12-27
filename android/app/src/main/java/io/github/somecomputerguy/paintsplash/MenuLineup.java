@@ -20,7 +20,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.function.BooleanSupplier;
 
 final class MenuLineup {
     private MenuLineup() {}
@@ -52,21 +51,19 @@ final class MenuLineup {
     }
 
     static final class Figure {
-        final int index, row, stand, lift, mostWide, mostTall;
+        final int index, row, stand, lift;
         final String who;
         final Bitmap[] img;
         final Clip walk;
         Clip[] poses;
         float wide, tall;
 
-        Figure(int index, int row, int stand, String who, int lift, int mostWide, int mostTall, int frames, Clip walk, Clip[] poses) {
+        Figure(int index, int row, int stand, String who, int lift, int frames, Clip walk, Clip[] poses) {
             this.index = index;
             this.row = row;
             this.stand = stand;
             this.who = who;
             this.lift = lift;
-            this.mostWide = mostWide;
-            this.mostTall = mostTall;
             img = new Bitmap[frames];
             this.walk = walk;
             this.poses = poses;
@@ -123,7 +120,7 @@ final class MenuLineup {
             List<Figure> all = new ArrayList<>();
             while (at < lines.size()) {
                 String[] f = lines.get(at++).trim().split(" ");
-                if ((f.length != 4 && f.length != 8) || !f[0].equals("figure")) return null;
+                if ((f.length != 4 && f.length != 6) || !f[0].equals("figure")) return null;
                 int row = Integer.parseInt(f[1]), stand = Integer.parseInt(f[2]), frames = Integer.parseInt(f[3]);
                 if (row < 0 || row > lastRow || stand < 1 || frames < 1 || frames > 256) return null;
                 List<Clip> clips = new ArrayList<>();
@@ -141,9 +138,8 @@ final class MenuLineup {
                     clips.add(new Clip(len, c[3].equals("1"), t, img));
                 }
                 if (clips.isEmpty()) return null;
-                boolean named = f.length == 8;
-                all.add(new Figure(all.size(), row, stand, named ? f[4] : null, named ? Integer.parseInt(f[5]) : 0,
-                        named ? Integer.parseInt(f[6]) : 0, named ? Integer.parseInt(f[7]) : 0, frames, clips.get(0), clips.subList(1, clips.size()).toArray(new Clip[0])));
+                boolean named = f.length == 6;
+                all.add(new Figure(all.size(), row, stand, named ? f[4] : null, named ? Integer.parseInt(f[5]) : 0, frames, clips.get(0), clips.subList(1, clips.size()).toArray(new Clip[0])));
             }
             return all;
         } catch (NumberFormatException e) {
@@ -163,15 +159,15 @@ final class MenuLineup {
     }
 
     static boolean images(File dir, List<Figure> all) {
-        for (Figure f : all) if (!images(dir, f, true)) return false;
+        for (Figure f : all) if (!images(dir, f)) return false;
         return true;
     }
 
-    static boolean images(File dir, Figure f, boolean poses) {
+    static boolean images(File dir, Figure f) {
         int[] box = new int[4];
         List<Clip> clips = new ArrayList<>();
         clips.add(f.walk);
-        if (poses) clips.addAll(Arrays.asList(f.poses));
+        clips.addAll(Arrays.asList(f.poses));
         for (Clip c : clips)
             for (int j : c.img) {
                 if (f.img[j] != null) continue;
@@ -284,7 +280,6 @@ final class MenuLineup {
     });
     private static Lineup lineup;
     private static int generation, reading = -1;
-    private static boolean changing;
 
     static File dir(File filesDir) { return new File(filesDir, "menu_lineup/v" + VERSION); }
 
@@ -356,47 +351,6 @@ final class MenuLineup {
                 }
             });
         });
-    }
-
-    static void another(MainActivity a, BooleanSupplier hidden) {
-        File dir = dir(a.getFilesDir());
-        Lineup old;
-        synchronized (MenuLineup.class) {
-            if (lineup == null || changing) return;
-            changing = true;
-            old = lineup;
-        }
-        WORK.execute(() -> {
-            Lineup got = null;
-            try {
-                got = walking(dir, old);
-            } catch (java.io.IOException | RuntimeException | OutOfMemoryError e) {
-                android.util.Log.w("paintsplash", "menu lineup: no other figures", e);
-            }
-            Lineup l = got;
-            new Handler(Looper.getMainLooper()).post(() -> {
-                synchronized (MenuLineup.class) {
-                    changing = false;
-                    if (l == null || lineup != old || !hidden.getAsBoolean()) return;
-                    generation++;
-                    lineup = l;
-                }
-            });
-        });
-    }
-
-    private static Lineup walking(File dir, Lineup old) throws java.io.IOException {
-        Lineup l = parse(Files.readAllLines(new File(dir, "lineup.txt").toPath()));
-        if (l == null || get() != old) return null;
-        l.logo = old.logo;
-        l.glow = old.glow;
-        l.trimmed = true;
-        for (Figure f : l.all) {
-            f.wide = f.mostWide;
-            f.tall = f.mostTall;
-            if (!images(dir, f, false)) return null;
-        }
-        return l;
     }
 
     static void prepare(MainActivity a, Runnable whenDone) {
