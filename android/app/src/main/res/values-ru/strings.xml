@@ -710,14 +710,14 @@
     <string name="folder_wrong_game">Это не Paper Mario: Color Splash для Wii U или версия, которую Paint Splash не поддерживает.</string>
     <string name="folder_not_deleted">Некоторые файлы не удалось удалить. Попробуйте ещё раз.</string>
     <string name="opt_group_updates">Обновления</string>
-    <string name="opt_auto_update">Обновлять автоматически при каждом запуске</string>
-    <string name="opt_auto_update_hint">Ищет новую версию на GitHub перед запуском игры и устанавливает её.</string>
+    <string name="opt_auto_update">Проверять обновления при каждом запуске</string>
+    <string name="opt_auto_update_hint">Ищет новую версию на GitHub перед запуском игры. Перед установкой спрашивает.</string>
     <string name="opt_check_updates">Проверить обновления</string>
     <string name="opt_check_updates_hint">У вас версия %1$s.</string>
     <string name="opt_update_pre">Включая предварительные версии</string>
     <string name="opt_update_pre_hint">Тестовые версии выходят раньше, но в них может быть больше ошибок.</string>
-    <string name="update_ask_title">Автоматические обновления</string>
-    <string name="update_ask_text">Искать новую версию Paint Splash на GitHub при каждом запуске и устанавливать её автоматически?\n\nНикакие данные о вас и вашей игре не отправляются. Это можно изменить в любое время в разделе «Настройки › Игра».</string>
+    <string name="update_ask_title">Обновления</string>
+    <string name="update_ask_text">Искать новую версию Paint Splash на GitHub при каждом запуске? Перед установкой приложение спросит вас.\n\nНикакие данные о вас и вашей игре не отправляются. Это можно изменить в любое время в разделе «Настройки › Игра».</string>
     <string name="update_no">Нет</string>
     <string name="update_yes">Да</string>
     <string name="update_looking">Поиск новой версии...</string>
@@ -732,6 +732,7 @@
     <string name="update_states">Сохранения в слотах могут не работать после этого обновления. Сохранение самой игры останется.</string>
     <string name="update_notes">Что нового</string>
     <string name="update_go">Обновить</string>
+    <string name="update_skip">Пропустить эту версию</string>
     <string name="update_saved_title">Вы сохранились в игре?</string>
     <string name="update_saved_text">Paint Splash закроется для обновления. Прогресс с последнего сохранения будет потерян.</string>
     <string name="update_running">Обновление до %1$s</string>

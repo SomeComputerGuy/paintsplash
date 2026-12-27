@@ -26,7 +26,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 final class Updater {
-    static final String AUTO = "auto_update", PRE = "update_pre", WAIT = "update_wait", FAILED = "update_failed", FILE = "update.apk";
+    static final String AUTO = "auto_update", PRE = "update_pre", WAIT = "update_wait", FAILED = "update_failed", SKIPPED = "update_skip", FILE = "update.apk";
     static final int ALLOW = 17, INSTALL = 18;
     static final String OWN = BuildConfig.VERSION_NAME;
     private static final String PAGE = "https://github.com/SomeComputerGuy/paintsplash/releases", STATUS = BuildConfig.APPLICATION_ID + ".UPDATE_STATUS";
@@ -157,8 +157,8 @@ final class Updater {
         a.checkAndStart();
     }
 
-    private void ask(String title, String text, int left, Runnable no, int right, Runnable yes, boolean notes) {
-        page = show -> a.showQuestion(title + "\n\n" + text, left, no, right, yes, notes ? () -> notes(null) : null, show);
+    private void ask(String title, String text, int left, Runnable no, int right, Runnable yes, boolean offer) {
+        page = show -> a.showQuestion(title + "\n\n" + text, left, no, right, yes, offer ? () -> notes(null) : null, offer ? this::skip : null, show);
         a.showPage(page);
     }
 
@@ -197,7 +197,13 @@ final class Updater {
         }, "update").start();
     }
 
-    private boolean skipped(Release r) { return r.version.equals(a.prefs.getString(FAILED, "")); }
+    /** the version that wrote the list, then the skipped ones: another version starts with an empty list */
+    private String skipList() {
+        String list = a.prefs.getString(SKIPPED, "");
+        return list.startsWith(OWN + " ") ? list : OWN;
+    }
+
+    private boolean skipped(Release r) { return r.version.equals(a.prefs.getString(FAILED, "")) || (skipList() + " ").contains(" " + r.version + " "); }
 
     private boolean online() { return a.getSystemService(ConnectivityManager.class).getActiveNetwork() != null; }
 
@@ -221,7 +227,6 @@ final class Updater {
     private void found(Release r) {
         now = r;
         if (r == null) start();
-        else if (!r.prepares && !mobile()) begin(r);
         else ask(a.getString(R.string.update_new_title, r.version), about(r), R.string.cs_offer_later, this::later, R.string.update_go, () -> begin(r), true);
     }
 
@@ -234,6 +239,11 @@ final class Updater {
     private void later() {
         forget(a);
         start();
+    }
+
+    private void skip() {
+        a.prefs.edit().putString(SKIPPED, skipList() + " " + now.version).apply();
+        later();
     }
 
     private void begin(Release r) {

@@ -148,7 +148,7 @@ void SetupView::banner_card(Canvas& c, const SetupPage& p, Rect area, float d) {
     }
     float inner = room, text = 15 * sp;
     if (!works) inner = std::clamp(std::max((float)n * natural + kGap * d * (float)(n - 1), width_of(p.words, kPlain, text) + 1), std::min(room, kLeastCard * d - il - ir), room);
-    const ButtonGrid grid = works ? ButtonGrid{} : button_grid(texts, pads, std::max(1, n), inner, kButton * d, kGap * d);
+    const ButtonGrid grid = works ? ButtonGrid{} : button_grid(texts, pads, n > 3 ? 2 : std::max(1, n), inner, kButton * d, kGap * d);
     const float bar_wide = std::min(inner, kBar * d), bar_tall = bar_wide * 530 / 4016, status = p.status.empty() ? 0 : text * 1.6f;
     const float work = works ? bar_tall + (n || p.stopping ? (4 + kCancel) * d : 0) : 0;
     const float fixed = it + ib + status + work + grid.height + (n && !works && !p.words.empty() ? kRowGap * d : 0);
@@ -206,7 +206,7 @@ void SetupView::scene(Canvas& c, const SetupPage& p, const SetupLook& look, floa
             texts.push_back(2 + f.width(t, kButton * d * 0.62f / f.height(1)));
             pads.push_back(36 * d);
         }
-        grid = button_grid(texts, pads, std::max(1, n), inner, kButton * d, 10 * d);
+        grid = button_grid(texts, pads, n > 3 ? 2 : std::max(1, n), inner, kButton * d, 10 * d);
         words = fit(p.words, kText, text, inner, c.height() * 0.8f - tall - 14 * d - grid.height);
         tall += (float)words.size() * line_tall + 14 * d + grid.height;
     }

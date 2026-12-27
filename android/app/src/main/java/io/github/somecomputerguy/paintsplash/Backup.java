@@ -55,7 +55,7 @@ final class Backup {
     static boolean inBackup(String key) { return type(key) != 0 && !deviceOnly(key); }
 
     static boolean deviceOnly(String k) {
-        return k.equals("crash_shared") || k.equals("touch_hints_seen") || k.equals(Updater.AUTO) || k.equals(Updater.WAIT) || k.equals(Updater.FAILED);
+        return k.equals("crash_shared") || k.equals("touch_hints_seen") || k.equals(Updater.AUTO) || k.equals(Updater.WAIT) || k.equals(Updater.FAILED) || k.equals(Updater.SKIPPED);
     }
 
     static void forgetOtherDevice(SharedPreferences p, String device) {

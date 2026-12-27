@@ -723,14 +723,14 @@
     <string name="folder_wrong_game">Esto no es Paper Mario: Color Splash para Wii U, o no es una versión que Paint Splash pueda ejecutar.</string>
     <string name="folder_not_deleted">No se pudieron borrar algunos archivos. Inténtalo de nuevo.</string>
     <string name="opt_group_updates">Actualizaciones</string>
-    <string name="opt_auto_update">Actualizar automáticamente en cada inicio</string>
-    <string name="opt_auto_update_hint">Busca una nueva versión en GitHub antes de que empiece el juego y la instala.</string>
+    <string name="opt_auto_update">Buscar actualizaciones en cada inicio</string>
+    <string name="opt_auto_update_hint">Busca una nueva versión en GitHub antes de que empiece el juego. Pregunta antes de instalarla.</string>
     <string name="opt_check_updates">Buscar actualizaciones</string>
     <string name="opt_check_updates_hint">Tienes la versión %1$s.</string>
     <string name="opt_update_pre">Incluir versiones preliminares</string>
     <string name="opt_update_pre_hint">Las versiones de prueba llegan antes, pero pueden tener más errores.</string>
-    <string name="update_ask_title">Actualizaciones automáticas</string>
-    <string name="update_ask_text">¿Quieres que Paint Splash busque una nueva versión en GitHub en cada inicio y la instale automáticamente?\n\nNo se envía nada sobre ti ni sobre tu juego. Puedes cambiarlo cuando quieras en Ajustes › Juego.</string>
+    <string name="update_ask_title">Actualizaciones</string>
+    <string name="update_ask_text">¿Quieres que Paint Splash busque una nueva versión en GitHub en cada inicio? Te preguntará antes de instalarla.\n\nNo se envía nada sobre ti ni sobre tu juego. Puedes cambiarlo cuando quieras en Ajustes › Juego.</string>
     <string name="update_no">No</string>
     <string name="update_yes">Sí</string>
     <string name="update_looking">Buscando una nueva versión...</string>
@@ -745,6 +745,7 @@
     <string name="update_states">Es posible que tus estados guardados no funcionen después de esta actualización. Tu partida guardada se conserva.</string>
     <string name="update_notes">Novedades</string>
     <string name="update_go">Actualizar</string>
+    <string name="update_skip">Omitir esta versión</string>
     <string name="update_saved_title">¿Has guardado en el juego?</string>
     <string name="update_saved_text">Paint Splash se cerrará para actualizarse. Se perderá el progreso desde la última vez que guardaste.</string>
     <string name="update_running">Actualizando a %1$s</string>

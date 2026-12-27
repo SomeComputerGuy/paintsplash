@@ -99,7 +99,7 @@ void replace(const std::string& file) {
     load(file);
     g_file = own;
     std::erase_if(g_values, [](const auto& v) { return v.first.starts_with("start_") || v.first == "forget_shaders"; });
-    for (const char* name : {"auto_update", "update_wait", "update_failed"}) {
+    for (const char* name : {"auto_update", "update_wait", "update_failed", "update_skip"}) {
         g_values.erase(name);
         if (const auto it = before.find(name); it != before.end()) g_values.insert(*it);
     }

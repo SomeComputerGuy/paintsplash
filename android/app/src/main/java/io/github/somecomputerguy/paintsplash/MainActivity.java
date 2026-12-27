@@ -604,7 +604,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         show.accept(page.view);
     }
 
-    void showQuestion(String text, int left, Runnable no, int right, Runnable yes, Runnable notes, java.util.function.Consumer<View> show) {
+    void showQuestion(String text, int left, Runnable no, int right, Runnable yes, Runnable notes, Runnable skip, java.util.function.Consumer<View> show) {
         SetupArt.Look look = SetupArt.look();
         TextView go;
         if (look != null) {
@@ -613,14 +613,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             workCancel = back;
             go = main;
             show.accept(setupPage(notes == null ? SetupPage.message(this, look, text, back, main)
-                    : SetupPage.message(this, look, text, GameUi.barButton(this, getString(R.string.update_notes), v -> notes.run()), back, main)));
+                    : SetupPage.message(this, look, text, GameUi.barButton(this, getString(R.string.update_notes), v -> notes.run()),
+                            GameUi.barButton(this, getString(R.string.update_skip), v -> skip.run()), back, main)));
         } else {
             LinearLayout box = new LinearLayout(this);
             box.setOrientation(LinearLayout.VERTICAL);
             TextView t = cardText();
             t.setText(text);
             box.addView(t);
-            if (notes != null) box.addView(cardButton(getText(R.string.update_notes), v -> notes.run(), false));
+            if (notes != null) {
+                box.addView(cardButton(getText(R.string.update_notes), v -> notes.run(), false));
+                box.addView(cardButton(getText(R.string.update_skip), v -> skip.run(), false));
+            }
             box.addView(workCancel = cardButton(getText(left), v -> no.run(), false));
             box.addView(go = cardButton(getText(right), v -> yes.run()));
             show.accept(bannerScreen(box));

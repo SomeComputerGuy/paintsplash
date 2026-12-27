@@ -713,14 +713,14 @@
     <string name="folder_wrong_game">This is not Paper Mario: Color Splash for Wii U, or not a version that Paint Splash can play.</string>
     <string name="folder_not_deleted">Some files could not be deleted. Try it again.</string>
     <string name="opt_group_updates">Updates</string>
-    <string name="opt_auto_update">Update automatically at every start</string>
-    <string name="opt_auto_update_hint">Checks GitHub for a new version before the game starts and installs it.</string>
+    <string name="opt_auto_update">Check for updates at every start</string>
+    <string name="opt_auto_update_hint">Looks on GitHub for a new version before the game starts. Asks before installing it.</string>
     <string name="opt_check_updates">Check for updates</string>
     <string name="opt_check_updates_hint">You have version %1$s.</string>
     <string name="opt_update_pre">Include pre-releases</string>
     <string name="opt_update_pre_hint">Test versions come earlier, but may have more bugs.</string>
-    <string name="update_ask_title">Automatic updates</string>
-    <string name="update_ask_text">Should Paint Splash check GitHub for a new version at every start and install it automatically?\n\nNothing about you or your game is sent. You can change this any time under Settings > Game.</string>
+    <string name="update_ask_title">Updates</string>
+    <string name="update_ask_text">Should Paint Splash check GitHub for a new version at every start? It asks before installing one.\n\nNothing about you or your game is sent. You can change this any time under Settings > Game.</string>
     <string name="update_no">No</string>
     <string name="update_yes">Yes</string>
     <string name="update_looking">Looking for a new version...</string>
@@ -735,6 +735,7 @@
     <string name="update_states">Your save states may not work after this update. Your game save stays.</string>
     <string name="update_notes">What\'s new</string>
     <string name="update_go">Update</string>
+    <string name="update_skip">Skip this version</string>
     <string name="update_saved_title">Did you save in the game?</string>
     <string name="update_saved_text">Paint Splash closes for the update. Progress since your last save will be lost.</string>
     <string name="update_running">Updating to %1$s</string>

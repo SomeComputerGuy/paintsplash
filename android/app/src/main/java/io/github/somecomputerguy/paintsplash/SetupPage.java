@@ -175,7 +175,7 @@ final class SetupPage extends FrameLayout {
             b.setTextSize(BUTTON_TEXT);
             b.setPadding(p.px(18), 0, p.px(18), 0);
         }
-        p.card.addView(new ButtonGrid(c, java.util.Arrays.asList(buttons), buttons.length, p.px(52), p.px(10)), p.below(14));
+        p.card.addView(new ButtonGrid(c, java.util.Arrays.asList(buttons), buttons.length > GameUi.ButtonRows.ONE_ROW ? 2 : buttons.length, p.px(52), p.px(10)), p.below(14));
         return p;
     }
 

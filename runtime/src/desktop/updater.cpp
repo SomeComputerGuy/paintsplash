@@ -28,7 +28,7 @@ using ui::text;
 using update_install::Kind;
 using update::Found;
 
-constexpr const char *kWait = "update_wait", *kFailed = "update_failed", *kLooked = "PAINTSPLASH_LOOKED";
+constexpr const char *kWait = "update_wait", *kFailed = "update_failed", *kSkipped = "update_skip", *kLooked = "PAINTSPLASH_LOOKED";
 constexpr Uint64 kQuick = 700, kLongest = 2000;
 constexpr uint64_t kSpare = 50ull << 20;
 #ifdef PAINTSPLASH_UPDATES
@@ -95,6 +95,14 @@ void forget() {
     update_install::forget(g_program);
 }
 
+// the version that wrote the list, then the skipped ones: another version starts with an empty list
+std::string skip_list() {
+    const std::string own = build::version(), list = options::word(kSkipped);
+    return list.starts_with(own + " ") ? list : own;
+}
+
+bool skipped(const update::Release& r) { return r.version == options::word(kFailed) || (skip_list() + " ").find(" " + r.version + " ") != std::string::npos; }
+
 int64_t waits_until() { return atoll(options::word(kWait).c_str()); }
 
 std::string megabytes(uint64_t bytes) { return std::to_string((bytes + (1 << 20) - 1) >> 20); }
@@ -111,10 +119,10 @@ uint64_t free_space() {
 
 enum class Answer { Left, Right, Page, Closed };
 
-Answer ask(Stage& stage, const std::string& words, const char* left, const char* right, const update::Release* notes, bool page = false) {
+Answer ask(Stage& stage, const std::string& words, const char* left, const char* right, const update::Release* offer, bool page = false) {
     ui::SetupPage p;
     p.words = words;
-    if (notes) p.buttons.push_back({text("update_notes")});
+    if (offer) p.buttons = {{text("update_notes")}, {text("update_skip")}};
     p.back = (int)p.buttons.size();
     p.buttons.push_back({text(left), Button::Cancel});
     if (page && right) p.buttons.push_back({text("pc_update_open")});
@@ -124,13 +132,16 @@ Answer ask(Stage& stage, const std::string& words, const char* left, const char*
         if (pressed == Stage::kClosed) return Answer::Closed;
         if (pressed == p.back) return Answer::Left;
         if (pressed < 0) continue;
-        if (notes && pressed == 0) {
+        if (offer && pressed == 0) {
             ui::Dialog d;
             d.title = text("update_notes");
-            d.text = notes->notes;
+            d.text = offer->notes;
             d.buttons = {{text("opt_ok"), Button::Close}};
             d.reader = true;
             if (stage.ask(std::move(d)) == Stage::kClosed) return Answer::Closed;
+        } else if (offer && pressed == 1) {
+            options::set(kSkipped, skip_list() + " " + offer->version);
+            return Answer::Left;
         } else if (right && pressed == (int)p.buttons.size() - 1) return Answer::Right;
         else SDL_OpenURL(kPage);
     }
@@ -332,18 +343,17 @@ Next at_start(Stage& stage, const windows::Options& options, const std::string& 
     setenv(kLooked, "1", 1);
     update_load::Check found;
     bool go = false;
-    const std::string failed = options::word(kFailed);
     const bool known = kept(found.release, go);
     if (!known || !go) {
         if (before) return Next::Play;
-        const bool usable = known && automatic && found.release.version != failed && (options::number(kPre, 0) || found.release.version.find('-') == std::string::npos);
+        const bool usable = known && automatic && !skipped(found.release) && (options::number(kPre, 0) || found.release.version.find('-') == std::string::npos);
         if (!usable) forget();
         if (!automatic) return Next::Play;
         bool closed = false;
         const bool answered = look(stage, options, game, found, closed);
         if (closed) return Next::Quit;
         if (answered && found.seen == Found::Nothing) return later();
-        if (answered ? found.seen != Found::Newer || found.release.version == failed : !usable) return Next::Play;
+        if (answered ? found.seen != Found::Newer || skipped(found.release) : !usable) return Next::Play;
     }
     const update::Release& r = found.release;
     if (!open(stage, options, game)) return Next::Play;
@@ -351,7 +361,7 @@ Next at_start(Stage& stage, const windows::Options& options, const std::string& 
         options::set(kFailed, r.version);
         return after(ask(stage, title(r) + "\n\n" + about(r), "cs_offer_later", nullptr, &r));
     }
-    if (!go && r.prepares) {
+    if (!go) {
         const Answer answer = ask(stage, title(r) + "\n\n" + about(r), "cs_offer_later", "update_go", &r);
         if (answer != Answer::Right) return after(answer);
     }

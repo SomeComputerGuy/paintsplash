@@ -714,14 +714,14 @@
     <string name="folder_wrong_game">Dit is niet Paper Mario: Color Splash voor Wii U, of geen versie die Paint Splash kan spelen.</string>
     <string name="folder_not_deleted">Sommige bestanden konden niet worden verwijderd. Probeer het opnieuw.</string>
     <string name="opt_group_updates">Updates</string>
-    <string name="opt_auto_update">Bij elke start automatisch bijwerken</string>
-    <string name="opt_auto_update_hint">Zoekt op GitHub naar een nieuwe versie voordat het spel start en installeert die.</string>
+    <string name="opt_auto_update">Bij elke start naar updates zoeken</string>
+    <string name="opt_auto_update_hint">Zoekt op GitHub naar een nieuwe versie voordat het spel start. Vraagt je eerst of die geïnstalleerd mag worden.</string>
     <string name="opt_check_updates">Naar updates zoeken</string>
     <string name="opt_check_updates_hint">Je hebt versie %1$s.</string>
     <string name="opt_update_pre">Ook voorlopige versies</string>
     <string name="opt_update_pre_hint">Testversies komen eerder, maar kunnen meer fouten bevatten.</string>
-    <string name="update_ask_title">Automatische updates</string>
-    <string name="update_ask_text">Wil je dat Paint Splash bij elke start op GitHub naar een nieuwe versie zoekt en die automatisch installeert?\n\nEr wordt niets over jou of je spel verstuurd. Je kunt dit altijd wijzigen bij Instellingen › Spel.</string>
+    <string name="update_ask_title">Updates</string>
+    <string name="update_ask_text">Wil je dat Paint Splash bij elke start op GitHub naar een nieuwe versie zoekt? Er wordt pas iets geïnstalleerd nadat je toestemming geeft.\n\nEr wordt niets over jou of je spel verstuurd. Je kunt dit altijd wijzigen bij Instellingen › Spel.</string>
     <string name="update_no">Nee</string>
     <string name="update_yes">Ja</string>
     <string name="update_looking">Nieuwe versie zoeken...</string>
@@ -736,6 +736,7 @@
     <string name="update_states">Je save states werken na deze update misschien niet meer. Je save in het spel blijft bewaard.</string>
     <string name="update_notes">Wat is er nieuw</string>
     <string name="update_go">Bijwerken</string>
+    <string name="update_skip">Versie overslaan</string>
     <string name="update_saved_title">Heb je in het spel opgeslagen?</string>
     <string name="update_saved_text">Paint Splash sluit voor de update. Voortgang sinds je laatste save gaat verloren.</string>
     <string name="update_running">Bijwerken naar %1$s</string>
