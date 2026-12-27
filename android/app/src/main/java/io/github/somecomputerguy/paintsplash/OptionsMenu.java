@@ -1338,7 +1338,7 @@ final class OptionsMenu extends Dialog {
                 a.resolutionLabel(MainActivity.RES_SCALES[indexOf(MainActivity.RES_SCALES, a.prefs.getString("res_scale", "auto"), 0)], 720), this::resolutionPage);
         if (a.aspectMatters())
             choice(a.onePicture() ? R.string.opt_aspect : a.padOnSecond() ? R.string.opt_aspect_top : R.string.opt_aspect_tv, a.aspectOnTv() ? R.string.opt_aspect_hint_tv : R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes),
-                    a.prefs.getInt("tv_aspect", 0), a::setTvAspect);
+                    indexOf(MainActivity.TV_ASPECTS, a.prefs.getInt("tv_aspect", 0)), i -> a.setTvAspect(MainActivity.TV_ASPECTS[i]));
         int[] rates = frameRates();
         int rate = frameRate(rates);
         String[] rateNames = new String[rates.length];
