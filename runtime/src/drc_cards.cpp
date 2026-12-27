@@ -143,6 +143,7 @@ constexpr float kAboveButton = 148, kGameAbove = 108, kGameAboveInRoshambo = 84;
 uint32_t g_monitor_crop = 0;  // the values of its texture that the game sets from the places of the enemies
 
 float monitor_size(uint32_t model) {  // 0 in the frame, 1 the whole page
+    if (!ok(model)) return 0;
     const uint32_t animator = ld32(model + 0x78), state = ok(animator) ? ld32(animator) : 0;
     if (!ok(state)) return 0;
     const float t = std::clamp((float)ldf32(state + 0x48) / kMonitorFrames, 0.0f, 1.0f);
@@ -241,11 +242,12 @@ void widen_page(uint32_t matrix, uint32_t layout, uint32_t model) {
 }
 
 void place_page(uint32_t matrix, uint32_t layout, uint32_t model) {
-    widen_page(matrix, layout, model);
-    if (side() > 0) return;
     int page;
+    const bool wide = side() > 0;
     const Scale part = g_active && g_part.y < 1 ? g_part : Scale{};
-    if (const card_layout::Gaps* gaps = gaps_of(layout, page)) drc_shapes::fit_page(model, page, *gaps, part);
+    if (const card_layout::Gaps* gaps = gaps_of(layout, page)) drc_shapes::fit_page(model, page, *gaps, part, !wide);
+    widen_page(matrix, layout, model);
+    if (wide) return;
     scale_rows(matrix, part);
     stf32(matrix + 0x1C, card_layout::place_in_top_bar(part, {0, (float)ldf32(matrix + 0x1C)}).y);
 }
@@ -286,7 +288,7 @@ std::vector<card_layout::Piece> tab_sheet(Scale part) { return card_layout::thre
 constexpr int kTabSlots = 11, kCardsBackdrop = 17;
 constexpr drc_shapes::Drawing kTabSheets[] = {{"Btn__MtStatus", tab_sheet<48, 176, 64, 15>}, {"Btn__MtPanel", tab_sheet<48, 176, 64, 0>}, {"Btn__MtItem", tab_sheet<48, 176, 64, 0>},
                                               {"Sdw__MtStatusSdw", tab_sheet<56, 196, 32, 0>}, {"Sdw__MtPanelSdw", tab_sheet<56, 196, 32, 0>}, {"Sdw__MtItemSdw", tab_sheet<56, 196, 32, 0>}};
-constexpr drc_shapes::Quad kTabTouch[] = {{"a_", -175, 175, -1, 1}};
+constexpr drc_shapes::Quad kTabTouch[] = {{"a_Status", -175, 175, -1, 1}, {"a_Panel", -175, 175, -1, 1}, {"a_Item", -175, 175, -1, 1}};
 constexpr drc_shapes::Drawing kCardsSheet[] = {{"PnlBg__MtBg", [](Scale part) { return card_layout::wide_picture(card_layout::extra_side(part), kDiamonds, part.x); }}};
 }
 

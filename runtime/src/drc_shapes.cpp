@@ -338,14 +338,14 @@ void widen_page(uint32_t model, int page, int pattern, float side) {
     spread(model, kShadows, side);
 }
 
-void fit_page(uint32_t model, int page, card_layout::Gaps gaps, Scale part) {
+void fit_page(uint32_t model, int page, card_layout::Gaps gaps, Scale part, bool sheet) {
     const uint32_t file = file_of(model);
     if (!file) return;
     const float extra = card_layout::extra_height(part);
     move_bones(model, file, gaps, extra);
     each_shape(file, [&](uint32_t, const char* name, Shape shape) {
         if (!strcmp(name, "SdwL__MtSdw0") || !strcmp(name, "SdwR__MtSdw0")) edge_shadow(shape, extra);
-        else if (!strcmp(name, "Bg__MtBg") || !strcmp(name, "Manual__MtBg") || !strcmp(name, "Dlg__MtDlg"))
+        else if (sheet && (!strcmp(name, "Bg__MtBg") || !strcmp(name, "Manual__MtBg") || !strcmp(name, "Dlg__MtDlg")))
             redraw(shape, {g_memory + kPages + page * kPageMemory, kPage.vertices}, 0, part, [&](Scale) { return card_layout::tall_picture(gaps, extra); });
     });
 }
