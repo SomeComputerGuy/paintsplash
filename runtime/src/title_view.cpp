@@ -482,7 +482,7 @@ void on_swap() {
         g_expected--;
     }
     g_drawn = {};
-    const float tall = gfx::tv_taller();
+    const float tall = game_state::now() & game_state::kFilm ? 1 : gfx::tv_taller();  // a film has no more than its 16:9 picture
     const View taller = whole_rows({1, tall, tall});
     if (g_tall || taller.up != g_taller.up) shape(g_taller = taller, taller.on());
     g_tall = false;
