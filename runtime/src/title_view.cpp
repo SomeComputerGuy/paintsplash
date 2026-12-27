@@ -412,8 +412,9 @@ void shape_scene() {
 
 void top(Cpu* c, uint32_t pipeline, uint32_t tv) {
     if (!g_kept.empty()) restore(c);
-    if (!g_expected || g_taller.on()) return;
+    if (!g_expected) return;
     gx2::sync_render();
+    if (gfx::tv_shape_lasts()) return;  // else a title picture recorded before the taller one was chosen
     gfx::tv_shape(g_drawn.wide, g_drawn.up, g_drawn.down);
     if (!g_drawn.on()) return;
     static const release::Code kBind{0x0237CF98};
@@ -472,6 +473,7 @@ void on_swap() {
         g_away = 0;
     }
     static unsigned loads = 0;
+    const bool expected = g_expected;
     if (const unsigned n = ss::load_count(); n != loads) {
         loads = n;
         g_expected = 3;
@@ -482,7 +484,8 @@ void on_swap() {
     const bool film = game_state::now() & game_state::kFilm;  // it has no more than its 16:9 picture
     const float tall = film ? 1 : gfx::tv_taller();
     const View taller = whole_rows({film ? 1 : gfx::tv_wider(), tall, tall});
-    if (g_tall || taller.up != g_taller.up || taller.wide != g_taller.wide) shape(g_taller = taller, taller.on());
+    // a title picture recorded before the change still comes after it, with a shape of its own
+    if (g_tall || (expected && taller.on()) || taller.up != g_taller.up || taller.wide != g_taller.wide) shape(g_taller = taller, taller.on());
     // the title's first picture is 16:9 and lies on a page of another colour until its scene is there
     static int waits = kTitleWait;
     const char scene = settings_button::scene();
