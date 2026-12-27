@@ -159,8 +159,8 @@ Have one of these, or another Android device? Tell us how it went!
 - Everything is copied and checked first.
 - The old files stay until you delete them there.
 
-**Keeping everything in one place** (computers), for example on another drive or a USB drive:
-- Make an empty folder called `portable` next to the program, best before the first start.
+**Keeping everything in one place** (Windows, Linux, Mac), for example on another drive or a USB drive:
+- Make an empty folder called `portable` next to the program, ideally before starting it for the first time.
 - Everything is kept in there from then on (what you already have isn't moved for you).
 - When you update by hand, move the folder next to the new program.
 - **Mac tip:** if macOS ignores it, move `PaintSplash.app` on its own to another folder in Finder, put `portable` next to it and start it again.
