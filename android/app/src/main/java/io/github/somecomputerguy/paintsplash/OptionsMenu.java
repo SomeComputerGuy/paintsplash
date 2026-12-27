@@ -1368,16 +1368,18 @@ final class OptionsMenu extends Dialog {
 
     private void resolutionPage() {
         pageTitle(R.string.opt_page_res);
-        boolean two = a.padOnSecond();
-        group(two ? R.string.res_group_top : R.string.res_group_tv);
+        boolean two = a.padOnSecond(), one = a.onePicture();  // one picture is drawn at the TV picture's resolution
+        if (!one) group(two ? R.string.res_group_top : R.string.res_group_tv);
         resolutionRow("res_scale", 720, a.pictureLines(false), a::setResolution);
         boolean canDyn = Native.getOption("gpu_timestamps") != 0;
         indentNext = true;
         toggle(R.string.opt_dyn_res, canDyn ? R.string.opt_dyn_res_hint : R.string.opt_dyn_res_none, canDyn && a.prefs.getInt("dyn_res_min", 0) > 0, a::setDynRes);
         if (!canDyn) dimLast();
         if (outputHere() && !a.screenRemote()) outputRow();
-        group(two ? R.string.res_group_bottom : R.string.res_group_pad);
-        resolutionRow("res_scale_drc", 480, a.pictureLines(true), a::setDrcResolution);
+        if (!one) {
+            group(two ? R.string.res_group_bottom : R.string.res_group_pad);
+            resolutionRow("res_scale_drc", 480, a.pictureLines(true), a::setDrcResolution);
+        }
         if (outputHere() && a.screenRemote()) outputRow();
     }
 

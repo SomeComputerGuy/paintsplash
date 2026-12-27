@@ -185,6 +185,8 @@ std::vector<Row> resolutions() {
         dynamic.at = 0;
         dynamic.enabled = false;
     }
+    // one picture is drawn at the TV picture's resolution
+    if (!options::number("two_windows", windows::count() == 2)) return {title("opt_page_res"), resolution("opt_resolution", "res_scale", 720), dynamic};
     return {title("opt_page_res"), heading("res_group_tv"), resolution("opt_resolution", "res_scale", 720), dynamic, heading("res_group_pad"), resolution("opt_resolution", "res_scale_drc", 480)};
 }
 
