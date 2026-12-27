@@ -42,6 +42,8 @@ const Code kSites[] = {
     {0x02244A04, "bla import.paintsplash.Real60Smooth_13_12_8_13"}, {0x02244A08, "bla import.paintsplash.Real60Smooth_11_10_8_11"},
     {0x02244ABC, "bla import.paintsplash.Real60Smooth_13_12_8_13"}, {0x02244AC0, "bla import.paintsplash.Real60Smooth_11_10_8_11"},
     {0x0223A1D4, "bla import.paintsplash.Real60Up_12_12"}, {0x0229E580, "bla import.paintsplash.Real60Add_30_8_9"}, {0x0229E5AC, "bla import.paintsplash.Real60Sub_30_8_11"},
+    {0x02260024, "bla import.paintsplash.Real60Hits_10_10"}, {0x0227E1C4, "bla import.paintsplash.Real60Hits_0_5"},
+    {0x0227EFDC, "bla import.paintsplash.Real60Hits_7_12"}, {0x0227EEE4, "bla import.paintsplash.Real60HitNormal"},
     {0x022A7DDC, "bla import.paintsplash.Real60Slow_9_10"},
     {0x022A8248, "bla import.paintsplash.Real60Damp"}, {0x022A8334, "bla import.paintsplash.Real60Smooth_1_12_30_9"},
     {0x022A8338, "bla import.paintsplash.Real60Smooth_10_13_30_10"}, {0x022ABC48, "bla import.paintsplash.Real60Up_12_12"},
@@ -428,6 +430,21 @@ float animeStep(uint32_t at) {
 
 HLE(paintsplash, Real60AnimeStep_13_8) { c->f[13].ps0 = c->f[13].ps1 = animeStep(c->r[8] + 16); }
 HLE(paintsplash, Real60AnimeStep_0_10) { c->f[0].ps0 = c->f[0].ps1 = animeStep(c->r[10] + 16); }
+
+// The scripts move a figure every second picture and ask only two pictures later whether it met a wall: what it met stays known in the picture between, where it stands still and meets nothing.
+namespace {
+constexpr uint32_t kWalls = 0x00180000, kNormal = 916, kNewNormal = 180;
+bool g_walls_kept = false;
+uint32_t hits(uint32_t before, uint32_t kept) {
+    g_walls_kept = g_on && !g_rounds && before & kWalls;
+    return (before & kept & ~kWalls) | (g_walls_kept ? before & kWalls : 0);
+}
+}
+
+HLE(paintsplash, Real60Hits_10_10) { c->r[10] = hits(c->r[10], c->r[11]); }
+HLE(paintsplash, Real60Hits_0_5) { c->r[0] = hits(c->r[5], ~0u); }
+HLE(paintsplash, Real60Hits_7_12) { c->r[7] = hits(c->r[12], ~0u); }
+HLE(paintsplash, Real60HitNormal) { c->r[4] = g_walls_kept ? c->r[28] + kNormal : c->r[1] + kNewNormal; }
 
 HLE(paintsplash, Real60ScriptStep) {
     const uint32_t own = ld32(arg(c, 0) + 100);
