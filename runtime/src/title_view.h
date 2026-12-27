@@ -37,7 +37,6 @@ inline View whole_rows(const View& v) {
 }
 
 void put_back(Cpu* c);
-void before_save();
 void on_swap();
 bool blank(char scene);
 bool drawn(char scene);

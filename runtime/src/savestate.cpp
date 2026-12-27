@@ -46,7 +46,6 @@
 #include "mem_writes.h"
 #include "state_id.h"
 #include "release.h"
-#include "title_view.h"
 #include "no_destroy.h"
 
 // module sections
@@ -657,7 +656,6 @@ bool do_save(int slot, bool quiet) {
     double tQuiesce = ms_since(t0);
     auto t = std::chrono::steady_clock::now();
     gx2_ss_drain();
-    title_view::before_save();
     double tDrain = ms_since(t);
     t = std::chrono::steady_clock::now();
     Writer threads_w;

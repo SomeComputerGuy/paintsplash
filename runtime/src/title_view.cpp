@@ -436,12 +436,11 @@ void show(Cpu* c, uint32_t pipeline, uint32_t tv) {
     g_next_state = 2;
 }
 
-uint32_t g_help = 0;
+std::atomic<bool> g_help{false};
 
 // the GamePad drawn on the sheet of the help page keeps its shape when the sheet is taller
-void keep_drawing(float up) {
-    if (!ok(g_help) || strcmp(model_name(g_help), "Manual")) return;
-    const uint32_t shapes = ld32(g_help + 0x4C), material = ld32(g_help + 0x50) + ld16(ld32(shapes) + 0xE) * 0x3C;
+void keep_drawing(uint32_t help, float up) {
+    const uint32_t shapes = ld32(help + 0x4C), material = ld32(help + 0x50) + ld16(ld32(shapes) + 0xE) * 0x3C;
     const uint32_t block = ld32(material + 0x14), copies = ld8(material + 7), size = ld32(material + 0x18);
     for (uint32_t i = 0; ok(block) && i < copies; i++) {
         uint8_t* const texture = ppc_ptr(block + i * size);
@@ -458,10 +457,6 @@ void keep_drawing(float up) {
 
 void put_back(Cpu* c) {
     if (!g_kept.empty()) restore(c);
-}
-
-void before_save() {
-    if (g_taller.on()) keep_drawing(1);
 }
 
 void on_swap() {
@@ -482,13 +477,13 @@ void on_swap() {
     if (const unsigned n = ss::load_count(); n != loads) {
         loads = n;
         g_expected = 3;
+        g_help = true;
     } else if (g_expected) {
         g_expected--;
     }
     g_drawn = {};
     const float tall = gfx::tv_taller();
     const View taller = whole_rows({1, tall, tall});
-    if (g_taller.on() && !taller.on()) keep_drawing(1);
     if (g_tall || taller.up != g_taller.up) shape(g_taller = taller, taller.on());
     g_tall = false;
     g_next_lift = 0;
@@ -554,15 +549,16 @@ void strip(uint32_t part, uint32_t matrix) {
 
 // the sheets of the Game Menu, shadows included, are as tall as the picture
 void lengthen(uint32_t model) {
+    if (!g_taller.on() && !g_help) return;
     constexpr const char* kSheets[] = {"StatusBg", "PanelLayoutDRC", "ItemBg", "Manual"};
     if (std::none_of(std::begin(kSheets), std::end(kSheets), [&](const char* n) { return !strcmp(model_name(model), n); })) return;
     const uint32_t count = ld16(model + 0x44), shapes = ld32(model + 0x4C), buffer = ld8(model + 0x86) * 0x100;
     const bool help = !strcmp(model_name(model), "Manual");
-    if (help) g_help = model;
-    if (!flat(model + 4)) {
-        if (help) keep_drawing(1);
+    if (!g_taller.on() || !flat(model + 4)) {
+        if (help) keep_drawing(model, 1);
         return;
     }
+    if (help) g_help = true;
     float x = 0, y = 0, middle = 0, up = 1;
     for (uint32_t i = 0; i < count; i++) {
         const uint32_t shape = ld32(shapes + i * 0x34);
@@ -577,7 +573,7 @@ void lengthen(uint32_t model) {
             x = m[1] / size, y = m[5] / size, middle = m[3] * x + m[7] * y;
             // the game keeps the sheet's upper edge at that of the picture, whatever its size
             up = (g_taller.up * (middle + 360 * size) - middle) / (360 * size);
-            if (help) keep_drawing(up);
+            if (help) keep_drawing(model, up);
         }
         for (int k = 0; k < 4; k++) {
             const float more = (m[k] * x + m[4 + k] * y - (k == 3 ? middle : 0)) * (up - 1);
@@ -627,7 +623,7 @@ HLE(paintsplash, CutSheetFit) { cut_sheet(c->r[30], (float)c->f[9].ps0); }
 
 HLE(paintsplash, SheetPlace) {
     c->r[4] = ld8(c->r[31] + 0x86);
-    if (title_view::taller() > 1) title_view::lengthen(c->r[31]);
+    title_view::lengthen(c->r[31]);
 }
 
 HLE(paintsplash, LayoutPlace) {
