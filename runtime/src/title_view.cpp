@@ -612,6 +612,37 @@ void widen_level_card(uint32_t model) {
     }
 }
 
+// The two belts of lights of the Battle Spin go on to both edges. Every third light is dark, and the ends of a belt lie in shadow:
+// so the ends move out by groups of three lights and the middle of the belt fills the room. It is cut between two lights, where its edge fits.
+std::vector<card_layout::Piece> belt(card_layout::Scale part) {
+    constexpr int kPicture = 255, kThree = 40, kLeft = 82, kRight = 160;
+    constexpr float kUnit = 2 * card_layout::kHalfWidth / kPicture, kHalf = 40;
+    const int groups = (int)std::ceil(card_layout::extra_side(part) / (kThree * kUnit));
+    std::vector<card_layout::Piece> pieces;
+    auto add = [&](int from, int to, int moved) {
+        const float left = (from + moved * kThree) * kUnit - card_layout::kHalfWidth, right = left + (to - from) * kUnit;
+        pieces.push_back({{{{left, -kHalf}, (uint8_t)from, kPicture}, {{right, -kHalf}, (uint8_t)to, kPicture}, {{right, kHalf}, (uint8_t)to, 0}, {{left, kHalf}, (uint8_t)from, 0}}});
+    };
+    if (!groups) {
+        add(0, kPicture, 0);
+        return pieces;
+    }
+    add(0, kLeft + kThree, -groups);
+    for (int i = groups - 1; i > 0; i--) add(kLeft, kLeft + kThree, -i);
+    add(kLeft, kRight + kThree, 0);
+    for (int i = 1; i < groups; i++) add(kRight, kRight + kThree, i);
+    add(kRight, kPicture, groups);
+    return pieces;
+}
+
+void widen_belts(uint32_t model) {
+    constexpr int kSlot = 25;
+    constexpr drc_shapes::Drawing kBelts[] = {{"SlotFrmU__MtSlotFrmU", belt}, {"SlotFrmD__MtSlotFrmD", belt}};
+    if (strcmp(drc_shapes::name(model), "SlotFrm")) return;
+    const bool one_display = game_state::now() & game_state::kOffTv;
+    drc_shapes::draw(model, kSlot, kBelts, {one_display ? 1 / g_taller.wide : 1, 1});
+}
+
 // The banner of a character (Mario, Princess Peach) is drawn in units of the 16:9 picture over the whole one, only its figure stands in the scene.
 // Its name gets its form back, its paper and what flies over it are enlarged to cover the picture.
 void shape_banner(uint32_t model) {
@@ -686,6 +717,7 @@ HLE(paintsplash, SheetPlace) {
     c->r[4] = ld8(c->r[31] + 0x86);
     title_view::widen_level_card(c->r[31]);
     title_view::shape_banner(c->r[31]);
+    title_view::widen_belts(c->r[31]);
 }
 
 HLE(paintsplash, LayoutPlace) {

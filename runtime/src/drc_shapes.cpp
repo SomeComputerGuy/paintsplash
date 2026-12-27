@@ -91,7 +91,7 @@ constexpr Block kFrame{0, card_layout::kMostPieces * 4}, kHole{0, tutorial_layou
     kPage{0, card_layout::kMostPagePieces * 4};
 constexpr uint32_t kFrameMemory = (kFrame.size() + 0x3F) & ~0x3Fu, kHoleMemory = (kHole.size() + 0x3F) & ~0x3Fu, kMostHoles = 12;
 constexpr uint32_t kPages = kFrameMemory + kMostHoles * kHoleMemory, kPageMemory = (kPage.size() + 0x3F) & ~0x3Fu, kMostPages = 4;
-constexpr uint32_t kLists = kPages + kMostPages * kPageMemory, kMostLists = 25;
+constexpr uint32_t kLists = kPages + kMostPages * kPageMemory, kMostLists = 27;
 constexpr uint32_t kUnmoved = 0x08000000, kUnscaled = 0x03000000, kPosed = 1, kLocalX = 28, kLocalY = 44, kMostBones = 48;
 constexpr float kShadowHalf = 320, kShadeWidth = 1.3f;
 
