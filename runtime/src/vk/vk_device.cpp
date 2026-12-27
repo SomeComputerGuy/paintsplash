@@ -2097,7 +2097,7 @@ TrimRect quad_pixels(Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode,
     float pc[4];
     fit(r, scr, pc, ext, mode);
     TrimRect scissor{0, 0, (int)ext.width, (int)ext.height};
-    if (mode == 2 && r.w > 0 && r.h > 0) {
+    if ((mode == 2 || scr.tall > 1) && r.w > 0 && r.h > 0) {
         int32_t x0 = std::max(0, (int32_t)r.x), y0 = std::max(0, (int32_t)r.y);
         int32_t x1 = std::min((int32_t)ext.width, (int32_t)(r.x + r.w)), y1 = std::min((int32_t)ext.height, (int32_t)(r.y + r.h));
         scissor = {x0, y0, std::max(x0, x1), std::max(y0, y1)};
@@ -2130,7 +2130,8 @@ void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent
     float pc[12];
     if (aspect > 0) fit(r, aspect, pc, ext, mode);
     else fit(r, scr, pc, ext, mode);
-    if (mode == 2) {  // the picture is larger than its rect: cut at the rect
+    const bool larger = mode == 2 || (aspect <= 0 && scr.tall > 1);
+    if (larger) {  // than its rect: cut at the rect
         VkRect2D sc{{0, 0}, ext};
         if (r.w > 0 && r.h > 0) {
             int32_t x0 = std::max(0, (int32_t)r.x), y0 = std::max(0, (int32_t)r.y);
@@ -2163,7 +2164,7 @@ void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_present_layout, 0, 1, &set, 0, nullptr);
     vkCmdPushConstants(cmd, g_present_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof pc, pc);
     vkCmdDraw(cmd, 4, 1, 0, 0);
-    if (mode == 2) {
+    if (larger) {
         VkRect2D full{{0, 0}, turned(ext, turn)};
         vkCmdSetScissor(cmd, 0, 1, &full);
     }

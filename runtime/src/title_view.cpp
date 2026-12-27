@@ -447,7 +447,7 @@ void keep_drawing(uint32_t help, float up) {
         float scale, shift;
         memcpy(&scale, texture + 0x0C, 4);
         memcpy(&shift, texture + 0x14, 4);
-        if (scale == up) continue;
+        if (scale == up || !(scale > 0)) continue;  // 0: a copy the game has not written yet
         shift += (scale - up) / 2;
         memcpy(texture + 0x0C, &up, 4);
         memcpy(texture + 0x14, &shift, 4);
