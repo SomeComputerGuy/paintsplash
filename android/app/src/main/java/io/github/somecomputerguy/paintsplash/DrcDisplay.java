@@ -192,8 +192,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
     }
 
     private void publishNull(Screen s) {
-        Native.setDrcPhysical(0, 0);
-        Native.drcSurfaceChanged(null);
+        activity.padWindow(null, 0, 0);
     }
 
     private void dismissScreen(Screen s) { if (screen == s) screen = null; s.letGo(); ++generation; publishNull(s); s.dismiss(); if (leaving != null) leaving.dismiss(); leaving = null; menuChanged(); }
@@ -491,8 +490,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
                 extendView.turned(extendView.wantsEdge() ? edge(surface) : null, w, h);
             }
             w = width; h = height;
-            Native.setDrcPhysical(width, height);
-            Native.drcSurfaceChanged(holder.getSurface());
+            activity.padWindow(surface, width, height);
         }
 
         private android.graphics.Bitmap edge(android.view.Surface from) {
@@ -517,8 +515,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         @Override
         public void surfaceDestroyed(SurfaceHolder holder) {
             if (generation != token) return; surface = null;
-            Native.drcSurfaceChanged(null);
-            Native.setDrcPhysical(0, 0);
+            activity.padWindow(null, 0, 0);
         }
 
         void mapChanged() {

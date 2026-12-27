@@ -121,6 +121,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Backup.forgetOtherDevice(getSharedPreferences("settings", MODE_PRIVATE), android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.ANDROID_ID));
         boolean safe = state == null && SafeStart.asked(getIntent());
         instance = this;
+        if (libraryLoaded) {
+            Native.surfaceDestroyed();
+            padWindow(null, 0, 0);
+            sendMenuPause();
+        }
         prefs = getSharedPreferences("settings", MODE_PRIVATE);
         applyOrientation(this, prefs);
         getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
@@ -1493,8 +1498,17 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private android.view.Surface ownSurface;
     private boolean ownGamePad, backdropTv, heldUnseen;
 
+    private boolean replaced() { return instance != null && instance != this; }
+
+    void padWindow(android.view.Surface s, int w, int h) {
+        if (replaced()) return;
+        if (s == null) Native.drcSurfaceChanged(null);
+        Native.setDrcPhysical(w, h);
+        if (s != null) Native.drcSurfaceChanged(s);
+    }
+
     void routePictures() {
-        if (!libraryLoaded) return;
+        if (!libraryLoaded || replaced()) return;
         boolean away = tvShows(), pad = away && ownSurface != null && ownShows() == Pictures.PAD, unseen = started && resumed && !away && ownSurface == null;
         if (unseen != heldUnseen) {
             heldUnseen = unseen;
@@ -1503,8 +1517,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         if (ownGamePad && !pad) {
             Native.setOption("drc_window_tv", 0);
-            Native.drcSurfaceChanged(null);
-            Native.setDrcPhysical(0, 0);
+            padWindow(null, 0, 0);
         }
         ownGamePad = pad;
         if (away) {
@@ -1520,8 +1533,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         if (!pad) return;
         sendBackdropTv();
-        Native.setDrcPhysical(output(surfaceW), output(surfaceH));
-        Native.drcSurfaceChanged(ownSurface);
+        padWindow(ownSurface, output(surfaceW), output(surfaceH));
     }
 
     void setBackdropTv(boolean on) {
@@ -1890,6 +1902,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private boolean drcOnOwnDisplay() { return drcDisplay != null && drcDisplay.active(); }
 
     void updateLayout() {
+        if (replaced()) return;
         preferDisplayMode();
         oneDisplay = checkOneDisplay();
         if (surfaceW == 0 || surfaceH == 0 || controls == null) return;
@@ -2746,7 +2759,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         menusOpen += open ? 1 : -1;
         menuPace();
         if (pause) menusPausing += open ? 1 : -1;
-        Native.setMenuPause(menusPausing > 0);
+        sendMenuPause();
         if (drcDisplay != null) drcDisplay.menuChanged();
         keepScreenOn();
         menuMusic();
@@ -2768,14 +2781,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }, "give-back-memory").start();
     };
 
+    private void sendMenuPause() { if (!replaced()) Native.setMenuPause(menusPausing > 0); }
+
     void holdMenuPause() {
         menusPausing++;
-        Native.setMenuPause(true);
+        sendMenuPause();
     }
 
     void releaseMenuPause() {
         if (menusPausing > 0) menusPausing--;
-        Native.setMenuPause(menusPausing > 0);
+        sendMenuPause();
     }
 
     void menuClosing() {
