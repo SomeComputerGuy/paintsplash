@@ -347,6 +347,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 - **Keep unused cards:** cards you chose in battle but didn't use come back, with their paint
 - **Card upgrades:** with a full deck, a better card replaces its weaker version
 - **Cutouts on the top screen:** with two screens, draw your cutout on the top one
+- **Show everything on the map** (off from the start): with two screens, the level map also shows areas and items you haven't found yet
 - **Skip the opening fade:** the title screen appears right away
 - **Intro Skip** (off from the start): skips the opening video when you start a new game
 - **Instant text** (off from the start): speech bubbles show all their text at once

@@ -1465,8 +1465,6 @@ final class OptionsMenu extends Dialog {
             });
             if (map) {
                 indentNext = true;
-                toggle(R.string.opt_level_map_all, R.string.opt_level_map_all_hint, LevelHud.all(a.prefs), on -> a.setLevelMap(LevelHud.ALL, on));
-                indentNext = true;
                 choice(R.string.opt_map_fps, R.string.opt_map_fps_hint, new String[] {"60", "30"}, a.mapRate(), a::setMapRate);
             }
         }
@@ -1587,6 +1585,8 @@ final class OptionsMenu extends Dialog {
         toggle(R.string.opt_card_upgrades, R.string.opt_card_upgrades_hint, a.prefs.getBoolean("card_upgrades", true), on -> a.setBool("card_upgrades", on));
         if (a.cutTopApplies())
             toggle(a.padOnBottom() ? R.string.opt_cut_top : R.string.opt_cut_top_pad, a.padOnBottom() ? R.string.opt_cut_top_hint : R.string.opt_cut_top_hint_pad, a.cutTopSetting(), a::setCutTop);
+        if (a.levelMapApplies() && LevelHud.on(a.prefs))
+            toggle(R.string.opt_level_map_all, R.string.opt_level_map_all_hint, LevelHud.all(a.prefs), on -> a.setLevelMap(LevelHud.ALL, on));
         group(R.string.opt_group_third_party);
         int packsOn = ModPacks.countOn(a.baseDir(), a.prefs);
         pageRow(R.string.opt_packs, R.string.opt_packs_hint, packsOn > 0 ? a.getString(R.string.packs_on_count, packsOn) : "",

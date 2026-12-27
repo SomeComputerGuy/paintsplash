@@ -15,7 +15,7 @@ final class Profiles {
             {"edge_smoothing", false}, {"depth_of_field", true}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", true},
             {"fps_generated", true}, {"fg_enabled", false}, {"fg_flow_scale", "1"},
             {"drc_shape", DrcShape.EXTEND}, {"cut_top", true}, {"tv_aspect", 0},
-            {LevelHud.MAP, true}, {LevelHud.ALL, false},
+            {LevelHud.MAP, true},
             {"screen_orientation", MenuRules.ORIENT_LANDSCAPE},
     };
 
@@ -50,7 +50,7 @@ final class Profiles {
             case "bloom_strength": case "shadows": return live.applyAsInt(key);
             case "edge_smoothing": case "depth_of_field": case "aniso": return live.applyAsInt(key) != 0;
             case LevelHud.MAP: case "cut_top": return true;
-            case "fps_generated": case "fg_enabled": case LevelHud.ALL: return false;
+            case "fps_generated": case "fg_enabled": return false;
             case "drc_shape": return DrcShape.DEFAULT;
             case "screen_orientation": return -1;
             default: return 0;
@@ -223,7 +223,7 @@ final class Profiles {
                     break;
                 case "fg_flow_scale": a.setFrameGenFlow((String) v); break;
                 case "drc_shape": a.setDrcShape((Integer) v); break;
-                case LevelHud.MAP: case LevelHud.ALL: a.setLevelMap((String) kv[0], (Boolean) v); break;
+                case LevelHud.MAP: a.setLevelMap((String) kv[0], (Boolean) v); break;
                 case "cut_top": a.setCutTop((Boolean) v); break;
                 case "tv_aspect": a.setTvAspect((Integer) v); break;
                 case "screen_orientation":

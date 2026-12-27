@@ -74,6 +74,7 @@
 - Instant text
 - Skip the opening fade
 - Cutouts on the top screen
+- Show everything on the map
 - Cemu graphic packs
 - Mods that replace game files
 
