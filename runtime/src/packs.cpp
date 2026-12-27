@@ -351,6 +351,16 @@ moduleMatches = 0xca6b9a52
 0x02304DB0 = bla import.paintsplash.CutSheet
 0x022F18F8 = bla import.paintsplash.CutSheetFit
 )ASM";
+// A process of the game stays in the waiting list from its creation (EUR 025E0324) to the next picture. Its constructor (EUR 025E0620) then set
+// both links of that list to 0: a fade deleted in the picture that made it (the title's clean-up stops the script that has just started one) left
+// its freed child at the head of the list, and the world map's things were built in that memory. The constructor now leaves the links alone.
+const char* kCsProcessLinksAsm = R"ASM([ColorSplashUSv0]
+moduleMatches = 0x7467d6cf
+0x025E0568 = b 0x025E0588
+[ColorSplashEUv0]
+moduleMatches = 0xca6b9a52
+0x025E0644 = b 0x025E0664
+)ASM";
 const char* kCsBuilderAsm = R"ASM([BuilderCode]
 moduleMatches = 0xca6b9a52, 0x7467d6cf
 .origin = codecave
@@ -642,6 +652,7 @@ void init(const std::string& gameDir) {
     builtin("patch_cut_top.asm", cut_top::kPatch, "cutouts on the top display");
     builtin("patch_menu_turn.asm", drc_turn::kPatch, "Game Menu over the cover");
     builtin("patch_under_page.asm", under_page::kPatch, "nothing drawn under a whole page");
+    builtin("patch_process_links.asm", kCsProcessLinksAsm, "links of a new process");
     builtin("patch_builder.asm", kCsBuilderAsm, "waiting model builder");
     builtin("patch_battle_camera.asm", kCsBattleCameraAsm, "battle camera waits for Mario");
     builtin("patch_cheats.asm", cheats::patch().c_str(), "coins, paint and Hammer Scraps of the cheats");
