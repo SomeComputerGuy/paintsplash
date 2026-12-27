@@ -43,6 +43,11 @@ struct Shape {
     uint32_t buffer(int i) const { return follow(vertices() + 0x18) + 0x18 * i; }
     uint32_t mesh() const { return follow(at + 0x24); }
     uint32_t bone(uint32_t model) const { return follow(follow(model + 0xC) + 0x14) + 0x40 * ld16(at + 0x10); }
+    // of a shape in one piece: its box and that of its piece, each a middle and its half size; a touch is compared with them
+    void set_box(float left, float right) const {
+        const uint32_t box = follow(at + 0x30);
+        for (uint32_t i = 0; ok(box) && i < 2; i++) stf32(box + 24 * i, (left + right) / 2), stf32(box + 24 * i + 12, (right - left) / 2);
+    }
 };
 
 struct Vertices {
@@ -322,6 +327,7 @@ void spread(uint32_t model, std::span<const Quad> quads, float side) {
                 const Point p = v.get(i);
                 v.set(i, {p.x < middle ? q.left + side * q.left_share : q.right + side * q.right_share, p.y});
             }
+            shape.set_box(q.left + side * q.left_share, q.right + side * q.right_share);
         }
     });
 }
