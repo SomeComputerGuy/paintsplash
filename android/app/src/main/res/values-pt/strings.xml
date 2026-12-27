@@ -42,7 +42,6 @@
     <string name="opt_aspect_top">Proporção do ecrã superior</string>
     <string name="opt_aspect_tv">Proporção da imagem da TV</string>
     <string name="opt_aspect_hint">Original: 16:9 com barras pretas. Mostrar mais: mais da cena em vez das barras, em ecrãs mais altos do que 16:9. Esticar: preenche o ecrã, mas tudo parece mais largo ou mais alto. Recortar: preenche o ecrã, mas as bordas são cortadas.</string>
-    <string name="opt_aspect_hint_tv">Original: 16:9 com barras pretas. Mostrar mais: mais da cena em vez das barras, em ecrãs mais altos do que 16:9. Esticar: preenche a TV, mas tudo parece mais largo ou mais alto. Recortar: preenche a TV, mas as bordas são cortadas.</string>
     <string name="opt_auto_slot">Guardar automaticamente %1$d</string>
     <string name="opt_auto_state">Estado guardado automaticamente</string>
     <string name="opt_auto_state_hint">Cria um estado guardado de tempos a tempos enquanto jogas. As duas ranhuras automáticas alternam-se.</string>

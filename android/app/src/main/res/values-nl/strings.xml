@@ -41,8 +41,7 @@
     <string name="opt_aspect">Beeldverhouding</string>
     <string name="opt_aspect_top">Beeldverhouding van het bovenste scherm</string>
     <string name="opt_aspect_tv">Beeldverhouding van het tv-beeld</string>
-    <string name="opt_aspect_hint">Origineel: 16:9 met zwarte balken. Meer tonen: meer van de scène in plaats van balken, op schermen die hoger zijn dan 16:9. Uitrekken: vult het scherm, maar alles lijkt breder of hoger. Bijsnijden: vult het scherm, maar de randen vallen weg.</string>
-    <string name="opt_aspect_hint_tv">Origineel: 16:9 met zwarte balken. Meer tonen: meer van de scène in plaats van balken, op schermen die hoger zijn dan 16:9. Uitrekken: vult de tv, maar alles lijkt breder of hoger. Bijsnijden: vult de tv, maar de randen vallen weg.</string>
+    <string name="opt_aspect_hint">Origineel: 16:9 met zwarte balken. Meer tonen: meer van de scène in plaats van de balken, op schermen die hoger zijn dan 16:9. Uitrekken: vult het scherm, maar alles lijkt breder of hoger. Bijsnijden: vult het scherm, maar de randen vallen weg.</string>
     <string name="opt_auto_slot">Automatisch opslaan %1$d</string>
     <string name="opt_auto_state">Automatische save state</string>
     <string name="opt_auto_state_hint">Maakt tijdens het spelen met tussenpozen een save state. De twee automatische slots wisselen elkaar af.</string>

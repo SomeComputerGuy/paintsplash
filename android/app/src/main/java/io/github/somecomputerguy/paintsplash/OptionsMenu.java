@@ -1340,7 +1340,7 @@ final class OptionsMenu extends Dialog {
             int[] aspects = a.tvAspects();
             String[] all = a.getResources().getStringArray(R.array.aspect_modes);
             String[] names = aspects.length == all.length ? all : new String[] {all[0], all[2], all[3]};
-            choice(a.onePicture() ? R.string.opt_aspect : a.padOnSecond() ? R.string.opt_aspect_top : R.string.opt_aspect_tv, a.aspectOnTv() ? R.string.opt_aspect_hint_tv : R.string.opt_aspect_hint, names,
+            choice(a.onePicture() ? R.string.opt_aspect : a.padOnSecond() ? R.string.opt_aspect_top : R.string.opt_aspect_tv, R.string.opt_aspect_hint, names,
                     indexOf(aspects, a.prefs.getInt("tv_aspect", 0)), i -> a.setTvAspect(aspects[i]));
         }
         int[] rates = frameRates();

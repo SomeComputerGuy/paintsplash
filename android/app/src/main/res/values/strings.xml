@@ -46,7 +46,6 @@
     <string name="opt_aspect_top">Top screen aspect ratio</string>
     <string name="opt_aspect_tv">TV picture aspect ratio</string>
     <string name="opt_aspect_hint">Original: 16:9 with black bars. Expand: more of the scene instead of the bars, on screens taller than 16:9. Stretch: fills the screen, but everything looks wider or taller. Crop: fills the screen, but cuts off the edges.</string>
-    <string name="opt_aspect_hint_tv">Original: 16:9 with black bars. Expand: more of the scene instead of the bars, on screens taller than 16:9. Stretch: fills the TV, but everything looks wider or taller. Crop: fills the TV, but cuts off the edges.</string>
     <string name="opt_auto_slot">Auto save %1$d</string>
     <string name="opt_auto_state">Auto save state</string>
     <string name="opt_auto_state_hint">Makes a save state at intervals while you play. The two auto save slots take turns.</string>
