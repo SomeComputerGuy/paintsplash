@@ -3739,17 +3739,13 @@ FlatTable<Kept> kept;
 std::unordered_map<uint64_t, Seen> seen;
 uint64_t lastSweep = 0;
 const bool g_on = [] { const char* e = getenv("PAINTSPLASH_KEEP_INDICES"); return !e || atoi(e) != 0; }();
-uint32_t piece_bytes() {
-    static const uint32_t bytes = low_memory() ? kPieceBytes : kArenaBytes;
-    return bytes;
-}
-uint8_t* at(uint32_t off) { return A.pieces[off / piece_bytes()].ptr + off % piece_bytes(); }
-Upload placed(uint32_t off) { return Upload{A.pieces[off / piece_bytes()].buf, off % piece_bytes(), at(off)}; }
+uint8_t* at(uint32_t off) { return A.pieces[off / kPieceBytes].ptr + off % kPieceBytes; }
+Upload placed(uint32_t off) { return Upload{A.pieces[off / kPieceBytes].buf, off % kPieceBytes, at(off)}; }
 bool have_piece(Piece& p) {
     if (p.buf) return true;
     if (A.tried) return false;
     VkBufferCreateInfo bi{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
-    bi.size = piece_bytes();
+    bi.size = kPieceBytes;
     bi.usage = VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
     VmaAllocationCreateInfo ai{};
     ai.usage = VMA_MEMORY_USAGE_AUTO;
@@ -3774,11 +3770,11 @@ bool alloc(uint32_t bytes, uint32_t& off, uint32_t& cls) {
         A.free[cls].pop_back();
         return true;
     }
-    const uint32_t size = 1u << cls, piece = piece_bytes();
+    const uint32_t size = 1u << cls;
     uint32_t start = A.top;
-    if (size > piece) return false;
-    if (start % piece + size > piece) start = (start / piece + 1) * piece;
-    if (start + size > kArenaBytes || !have_piece(A.pieces[start / piece])) return false;
+    if (size > kPieceBytes) return false;
+    if (start % kPieceBytes + size > kPieceBytes) start = (start / kPieceBytes + 1) * kPieceBytes;
+    if (start + size > kArenaBytes || !have_piece(A.pieces[start / kPieceBytes])) return false;
     off = start;
     A.top = start + size;
     return true;
