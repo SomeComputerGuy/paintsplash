@@ -176,6 +176,29 @@ void place_monitor(uint32_t matrix, uint32_t model, Point at, Scale part) {
     crop_middle(model, {shape.x / title_view::wider(), shape.y / title_view::taller()});
 }
 
+// The coin and the x in a battle stand right before the number, whatever it is. The game has a place for them before four digits and one
+// before three, a digit further on are those before two and one. Its first three animations are the digits from the left, a blank is the last picture.
+constexpr char kCoins[] = "l_Coin";
+constexpr float kBeforeThree = 43, kDigit = 40, kBlank = 10;
+constexpr uint32_t kDigitsThatGo = 3;
+uint32_t g_coins[2] = {};  // the counters of the television and of the GamePad
+
+void find_coins(uint32_t layout, uint32_t model) {
+    static constexpr const char* kBattle[] = {"Graphics/UI/Btl/LayoutTv.bfres", "Graphics/UI/Btl/LayoutDrc.bfres"};
+    for (size_t i = 0; i < std::size(kBattle); i++)
+        if (!strcmp(text(ld32(layout + 8)), kBattle[i])) g_coins[i] = model;
+}
+
+void place_coins(uint32_t model) {
+    if (std::find(std::begin(g_coins), std::end(g_coins), model) == std::end(g_coins) || strcmp(drc_shapes::name(model), "Coin")) return;
+    const uint32_t animator = ld32(model + 0x78), states = ok(animator) && ld32(animator + 4) >= kDigitsThatGo ? ld32(animator) : 0;
+    if (!ok(states)) return;
+    int blanks = 0;
+    for (uint32_t i = 0; i < kDigitsThatGo; i++) blanks += (float)ldf32(states + 0x100 * i + 0x48) >= kBlank;
+    const drc_shapes::Pose place[] = {{"Icon", {kBeforeThree + kDigit * (float)(blanks - 1), 0}}};
+    drc_shapes::pose(model, place, blanks ? 1 : 0);
+}
+
 const Window* window_of(uint32_t model) {
     const char* name = on_gamepad(model) ? drc_shapes::name(model) : "";
     if (strncmp(name, "Wdw", 3) || !strncmp(name, "WdwBln", 6)) return nullptr;
@@ -262,6 +285,7 @@ float on_swap(bool on, float width, float height) {
     bool sized = on && width > 0 && height > 0;
     if (!sized) width = height = g_opened = 0;
     g_width = width, g_height = height;
+    if (!(game_state::now() & game_state::kBattle)) std::fill(std::begin(g_coins), std::end(g_coins), 0);
     const Menu field = menu();
     const uint32_t cards = field.cards;
     const bool in_menu = field.shown;
@@ -318,6 +342,7 @@ HLE(drc_cards, Part) {
     const uint32_t matrix = c->r[1] + 0x10;
     const char* name = text(ld32(ld32(c->r[30] + 0xC) + 0xE0));
     Point from{(float)ldf32(matrix + 0xC), (float)ldf32(matrix + 0x1C)};
+    if (!strcmp(name, kCoins)) find_coins(c->r[29], ld32(c->r[30] + 0x10));
     const bool monitor = !strcmp(name, kMonitor), placed = g_active && (kind == Kind::Parts || kind == Kind::TopBar);
     if (monitor) from.y += kAboveButton * (placed ? g_part.y : 1) - (kind == Kind::Parts ? kGameAbove : kGameAboveInRoshambo);
     if (monitor && !placed) place_monitor(matrix, ld32(c->r[30] + 0x10), from, {});
@@ -351,6 +376,7 @@ HLE(drc_cards, Enemies) {
 HLE(drc_cards, Pose) {
     c->r[3] = ld32(c->r[31] + 0x7C);
     drc_lists::pose(c->r[31]);
+    place_coins(c->r[31]);
 }
 
 HLE(drc_cards, TvPicture) {
