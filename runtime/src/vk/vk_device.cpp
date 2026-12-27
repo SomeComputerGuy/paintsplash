@@ -2048,6 +2048,12 @@ void fit(const ScreenRect& r, float a, float out[4], VkExtent2D ext, int mode = 
     out[0] = x / W; out[1] = y / H; out[2] = w / W; out[3] = h / H;
 }
 
+void fit(const ScreenRect& r, const Screen& scr, float out[4], VkExtent2D ext, int mode) {
+    fit(r, (float)scr.img.width / scr.img.height * scr.tall, out, ext, mode);
+    out[1] -= out[3] * (scr.tall - 1) / 2;
+    out[3] *= scr.tall;
+}
+
 struct TrimRect { int x0 = 0, y0 = 0, x1 = 0, y1 = 0; };
 TrimRect trim_pixels(float x, float y, float w, float h, const TrimRect& scissor) {
     constexpr float e = 5e-3f;
@@ -2089,7 +2095,7 @@ bool trim_covers(const std::vector<TrimRect>& opaque, const TrimRect& region) {
 }
 TrimRect quad_pixels(Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode, bool outer) {
     float pc[4];
-    fit(r, (float)scr.img.width / scr.img.height, pc, ext, mode);
+    fit(r, scr, pc, ext, mode);
     TrimRect scissor{0, 0, (int)ext.width, (int)ext.height};
     if (mode == 2 && r.w > 0 && r.h > 0) {
         int32_t x0 = std::max(0, (int32_t)r.x), y0 = std::max(0, (int32_t)r.y);
@@ -2122,7 +2128,8 @@ static bool backdrop_tv(const ScreenRect& tv, bool drcVisible) {
 void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode = 0, float aspect = 0, bool edges = false, std::array<float, 2> cut = {}, int turn = 0) {
     if (!scr.img.image) return;
     float pc[12];
-    fit(r, aspect > 0 ? aspect : (float)scr.img.width / scr.img.height, pc, ext, mode);
+    if (aspect > 0) fit(r, aspect, pc, ext, mode);
+    else fit(r, scr, pc, ext, mode);
     if (mode == 2) {  // the picture is larger than its rect: cut at the rect
         VkRect2D sc{{0, 0}, ext};
         if (r.w > 0 && r.h > 0) {
@@ -3233,7 +3240,7 @@ bool present_frame_between() {
         const int slot = k < realAt ? k : k + 1;
         to.time[k] = planned && at[slot] != FgPacer::kDrop ? time[slot] : (float)(slot - realAt) / (float)steps;
     }
-    if (generate) fit(padOnly ? on.second : on.first, (float)to.picture->img.width / std::max(1u, to.picture->img.height), to.rect, size, padOnly ? on.secondMode : on.tvMode);
+    if (generate) fit(padOnly ? on.second : on.first, *to.picture, to.rect, size, padOnly ? on.secondMode : on.tvMode);
     to.take = [&](const bool (&wanted)[3], VkImageView (&views)[3]) {
         wl = window_for_drawing();
         for (int k = 0; k + 1 < steps; k++) {
@@ -3851,6 +3858,7 @@ static void record_scan_copy(Surface* s, uint32_t target) {
         scr.viewed = VK_NULL_HANDLE;
         if (!create_image(scr.img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, s->img.format, s->img.width, rows, 1, 1, 1, usage, false, false, false)) return;
     }
+    scr.tall = (float)rows / (float)middle;
     if (!marks && rows == s->img.height && copy_whole(s->img, scr.img)) {
         if (!(target & 1)) g_shown_copy = {s, R.frame};
         return;

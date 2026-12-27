@@ -139,6 +139,7 @@ struct Screen {
     std::atomic<bool> srgb{false};      // scan buffer is sRGB: presentation applies the encoding
     bool fill = false, fillNext = false;
     float dark = 0, darkNext = 0;
+    float tall = 1;
 };
 
 struct DrcPage {
