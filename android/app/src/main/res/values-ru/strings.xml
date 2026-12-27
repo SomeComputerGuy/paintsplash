@@ -711,13 +711,13 @@
     <string name="folder_not_deleted">Некоторые файлы не удалось удалить. Попробуйте ещё раз.</string>
     <string name="opt_group_updates">Обновления</string>
     <string name="opt_auto_update">Проверять обновления при каждом запуске</string>
-    <string name="opt_auto_update_hint">Ищет новую версию на GitHub перед запуском игры. Перед установкой спрашивает.</string>
+    <string name="opt_auto_update_hint">Ищет новую версию на GitHub перед запуском игры. Перед установкой спрашивает разрешение.</string>
     <string name="opt_check_updates">Проверить обновления</string>
     <string name="opt_check_updates_hint">У вас версия %1$s.</string>
     <string name="opt_update_pre">Включая предварительные версии</string>
     <string name="opt_update_pre_hint">Тестовые версии выходят раньше, но в них может быть больше ошибок.</string>
     <string name="update_ask_title">Обновления</string>
-    <string name="update_ask_text">Искать новую версию Paint Splash на GitHub при каждом запуске? Перед установкой приложение спросит вас.\n\nНикакие данные о вас и вашей игре не отправляются. Это можно изменить в любое время в разделе «Настройки › Игра».</string>
+    <string name="update_ask_text">Искать новую версию Paint Splash на GitHub при каждом запуске? Перед установкой приложение спросит разрешение.\n\nНикакие данные о вас и вашей игре не отправляются. Это можно изменить в любое время в разделе «Настройки › Игра».</string>
     <string name="update_no">Нет</string>
     <string name="update_yes">Да</string>
     <string name="update_looking">Поиск новой версии...</string>

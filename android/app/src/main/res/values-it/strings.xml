@@ -724,13 +724,13 @@
     <string name="folder_not_deleted">Non è stato possibile eliminare alcuni file. Riprova.</string>
     <string name="opt_group_updates">Aggiornamenti</string>
     <string name="opt_auto_update">Cerca aggiornamenti a ogni avvio</string>
-    <string name="opt_auto_update_hint">Cerca una nuova versione su GitHub prima che il gioco inizi. Chiede prima di installarla.</string>
+    <string name="opt_auto_update_hint">Cerca una nuova versione su GitHub prima che il gioco inizi. Chiede conferma prima di installarla.</string>
     <string name="opt_check_updates">Cerca aggiornamenti</string>
     <string name="opt_check_updates_hint">Hai la versione %1$s.</string>
     <string name="opt_update_pre">Includi versioni preliminari</string>
     <string name="opt_update_pre_hint">Le versioni di prova arrivano prima, ma possono avere più errori.</string>
     <string name="update_ask_title">Aggiornamenti</string>
-    <string name="update_ask_text">Vuoi che Paint Splash cerchi una nuova versione su GitHub a ogni avvio? Te lo chiederà prima di installarla.\n\nNon viene inviato nulla su di te o sul tuo gioco. Puoi cambiarlo quando vuoi in Impostazioni › Gioco.</string>
+    <string name="update_ask_text">Vuoi che Paint Splash cerchi una nuova versione su GitHub a ogni avvio? Ti chiederà conferma prima di installarla.\n\nNon viene inviato nulla su di te o sul tuo gioco. Puoi cambiarlo quando vuoi in Impostazioni › Gioco.</string>
     <string name="update_no">No</string>
     <string name="update_yes">Sì</string>
     <string name="update_looking">Ricerca di una nuova versione...</string>

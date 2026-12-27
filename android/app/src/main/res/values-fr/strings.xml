@@ -724,13 +724,13 @@
     <string name="folder_not_deleted">Certains fichiers n\'ont pas pu être supprimés. Réessayez.</string>
     <string name="opt_group_updates">Mises à jour</string>
     <string name="opt_auto_update">Rechercher des mises à jour à chaque démarrage</string>
-    <string name="opt_auto_update_hint">Cherche une nouvelle version sur GitHub avant le lancement du jeu. Demande avant de l\'installer.</string>
+    <string name="opt_auto_update_hint">Cherche une nouvelle version sur GitHub avant le lancement du jeu. Demande confirmation avant de l\'installer.</string>
     <string name="opt_check_updates">Rechercher des mises à jour</string>
     <string name="opt_check_updates_hint">Vous avez la version %1$s.</string>
     <string name="opt_update_pre">Inclure les préversions</string>
     <string name="opt_update_pre_hint">Les versions de test arrivent plus tôt, mais peuvent avoir plus de bugs.</string>
     <string name="update_ask_title">Mises à jour</string>
-    <string name="update_ask_text">Paint Splash doit-il chercher une nouvelle version sur GitHub à chaque démarrage ? Il vous demandera avant de l\'installer.\n\nRien sur vous ni sur votre jeu n\'est envoyé. Vous pouvez changer cela à tout moment dans Réglages › Jeu.</string>
+    <string name="update_ask_text">Paint Splash doit-il chercher une nouvelle version sur GitHub à chaque démarrage ? Il vous demandera confirmation avant de l\'installer.\n\nRien sur vous ni sur votre jeu n\'est envoyé. Vous pouvez changer cela à tout moment dans Réglages › Jeu.</string>
     <string name="update_no">Non</string>
     <string name="update_yes">Oui</string>
     <string name="update_looking">Recherche d\'une nouvelle version...</string>

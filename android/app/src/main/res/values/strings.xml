@@ -720,7 +720,7 @@
     <string name="opt_update_pre">Include pre-releases</string>
     <string name="opt_update_pre_hint">Test versions come earlier, but may have more bugs.</string>
     <string name="update_ask_title">Updates</string>
-    <string name="update_ask_text">Should Paint Splash check GitHub for a new version at every start? It asks before installing one.\n\nNothing about you or your game is sent. You can change this any time under Settings > Game.</string>
+    <string name="update_ask_text">Should Paint Splash check GitHub for a new version at every start? It always asks before installing it.\n\nNothing about you or your game is sent. You can change this any time under Settings > Game.</string>
     <string name="update_no">No</string>
     <string name="update_yes">Yes</string>
     <string name="update_looking">Looking for a new version...</string>
