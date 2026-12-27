@@ -158,11 +158,17 @@ void drop_cache(int fd) {
 #endif
 }
 
-bool load(const std::string& path, uint64_t size, std::vector<uint8_t>& d) {
+template <class F>
+bool load(const std::string& path, uint64_t size, std::vector<uint8_t>& d, F goes_on) {
     File f(path);
     if (f.fd < 0 || size > (1u << 30)) return false;
     d.resize((size_t)size);
-    bool ok = f.at(0, d.data(), d.size());
+    bool ok = true;
+    for (uint64_t at = 0; ok && at < size;) {
+        const size_t n = (size_t)std::min<uint64_t>(kChunk, size - at);
+        ok = f.at(at, d.data() + at, n) && goes_on(n);
+        at += n;
+    }
     drop_cache(f.fd);
     return ok;
 }
@@ -275,9 +281,10 @@ Result check(const std::string& gameDir, bool read, const Progress& progress) {
         for (size_t i : look) r.total += r.items[i].have;
         r.each(look, 2, [&](size_t i, std::vector<uint8_t>& d) {
             const Item& it = r.items[i];
-            if (!load(r.dir + "/" + it.path, it.have, d) || !whole(it, d)) r.state[i] = 2;
+            const bool got = load(r.dir + "/" + it.path, it.have, d, [&](uint64_t n) { return r.advance(n, progress); });
+            if (r.stop) return;
+            if (!got || !whole(it, d)) r.state[i] = 2;
             else if (it.listed && !it.packed && it.have != it.size) r.state[i] = 3;
-            r.advance(it.have, progress);
         });
     }
     res.cancelled = r.stop;
