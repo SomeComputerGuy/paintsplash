@@ -69,6 +69,7 @@ AfterCrash ask_after_crash(Stage& stage, const windows::Options& options, const 
         if (chosen == 3) {
             const int next = check_files(stage, game);
             if (next == Stage::kClosed) return AfterCrash::Leave;
+            if (next == FileCheck::kImport) return AfterCrash::Import;
             question.first = 3;
         }
         if (chosen != 4) continue;

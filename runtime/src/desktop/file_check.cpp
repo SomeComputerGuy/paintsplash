@@ -36,8 +36,10 @@ ui::Dialog FileCheck::result() const {
     const bool whole = found_.complete(), same = whole && (found_.known ? found_.same : !found_.changed);
     ui::Dialog q;
     q.title = text(whole ? "opt_check_files" : "check_incomplete");
-    q.text = whole ? text(same ? "check_ok" : "check_changed", {std::to_string(found_.listed)}) : faults(found_);
+    q.text = whole ? text(same ? "check_ok" : "check_changed", {std::to_string(found_.listed)}) : faults(found_) + "\n\n" + text("check_repair");
     q.buttons = {{text("opt_ok"), Button::Close}};
+    if (!same) q.buttons.push_back({text("check_import"), whole ? Button::Normal : Button::Main});
+    if (whole) q.first = 0;
     return q;
 }
 

@@ -78,6 +78,7 @@ public:
 
     bool run(const std::string& first, const std::string& problem, std::string& game) {
         problem_ = problem;
+        if (of_game(game)) present_ = game;
         Next next = Next::Ask;
         if (!first.empty()) {
             next = take(first);
@@ -114,13 +115,18 @@ private:
     Next welcome() {
         ui::SetupPage p;
         p.words = problem_;
-        p.problem = true;
+        p.problem = problem_ != text("check_choose");
         p.info = text("setup_welcome") + "\n\n" + text("pc_folder") + (places::from_hidden_copy() ? "\n\n" + text("portable_hidden") : "");
         p.about = true;
         p.buttons = {{text("setup_extract_files"), Button::Main}, {text("setup_extract_folder"), Button::Normal}};
+        if (!present_.empty()) p.buttons.push_back({text("crash_start_game")});
         const int pressed = stage_.ask(p);
         if (pressed == Stage::kClosed) return Next::Closed;
         if (pressed == Stage::kDropped) return take(stage_.dropped());
+        if (pressed == 2) {
+            game_ = present_;
+            return Next::Ready;
+        }
         bool failed = false;
         const std::string path = stage_.choose(p, pressed == 1, failed);
         if (failed) return refuse(text("pc_no_chooser"));
@@ -258,7 +264,7 @@ private:
 
     Stage& stage_;
     fs::path data_;
-    std::string problem_, game_;
+    std::string problem_, game_, present_;
 };
 
 }  // namespace

@@ -330,7 +330,9 @@ int run(int argc, char** argv) {
         a.game.clear();
     };
     std::string news;
-    if (const std::string task = places::task(); !task.empty()) {
+    const std::string task = places::task();
+    bool import_again = task == "import_game";
+    if (!task.empty() && !import_again) {
         std::vector<std::string> made = ui::setup_look_folders(art);
         for (const char* f : {"code", "menu-figures", "menu-levels"}) made.push_back((cache / f).string());
         const bool save = task == "delete_save", done = save ? backup::delete_save() : backup::remove_game(made);
@@ -356,11 +358,23 @@ int run(int argc, char** argv) {
         const std::string lost = a.game.empty() && game != (data / "game").generic_string() ? ui::text("pc_not_found", {fs::path(game).make_preferred().string()}) : news;
         if (!setup(stage, data.string(), a.game.empty() ? "" : game, lost, game)) leave();
         forget_argument();
+        import_again = false;
     }
-    if (const AfterCrash next = ask_after_crash(stage, a.windows, game, (state / "captures").string()); next == AfterCrash::Leave) leave();
-    else if (next == AfterCrash::Safe) {
-        setenv(kSafeMode, "1", 1);
-        unsetenv("PAINTSPLASH_RELEASE");
+    if (!import_again) {
+        const AfterCrash next = ask_after_crash(stage, a.windows, game, (state / "captures").string());
+        if (next == AfterCrash::Leave) leave();
+        import_again = next == AfterCrash::Import;
+        if (next == AfterCrash::Safe) {
+            setenv(kSafeMode, "1", 1);
+            unsetenv("PAINTSPLASH_RELEASE");
+        }
+    }
+    if (import_again) {
+        stage.use_look(game);
+        if (!stage.is_open() && !stage.open(a.windows)) return fail(std::string("cannot open a window: ") + SDL_GetError());
+        const std::string before = game;
+        if (!setup(stage, data.string(), "", ui::text("check_choose"), game)) leave();
+        if (game != before) forget_argument();
     }
     const gameid::Build* build = build_of(game);
     const std::string release = release_of(*build, game);

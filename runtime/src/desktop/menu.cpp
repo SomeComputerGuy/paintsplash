@@ -36,6 +36,7 @@
 #include "mods_menu.h"
 #include "options.h"
 #include "overlay.h"
+#include "places.h"
 #include "profiles.h"
 #include "rows.h"
 #include "update_menu.h"
@@ -300,7 +301,11 @@ void show_check() {
     const std::unique_ptr<FileCheck> check = std::move(g_check);
     if (check->stopped()) return;
     g_view.dismiss();
-    g_view.ask(check->result(), nullptr);
+    g_view.ask(check->result(), [](int i) {
+        if (i != FileCheck::kImport) return;
+        places::later("import_game");
+        g_wish = Wish::Restart;
+    });
 }
 
 Row safe_mode() {

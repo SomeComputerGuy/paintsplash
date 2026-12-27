@@ -18,6 +18,7 @@ public:
     bool finished() const { return finished_; }
     ui::Dialog running() const;
     ui::Dialog result() const;
+    static constexpr int kImport = 1;
 
 private:
     std::atomic<bool> stop_{false}, finished_{false};
