@@ -80,7 +80,6 @@ void want(bool on) {
 void on_swap() {
     static unsigned loads = 0;
     static bool started = false, loaded = false;
-    static int seen = -1;
     if (unsigned n = ss::load_count(); n != loads) {
         loads = n;
         started = loaded = true;
@@ -88,50 +87,53 @@ void on_swap() {
     const bool on = g_want.load(std::memory_order_relaxed);
     const uint32_t system = ld32(kSystem), settings = ok(system) ? ld32(system + 0x10) : 0, live = ok(settings) ? ld32(settings) : 0, scenes = ld32(kScenes);
     if (!ok(live) || !ok(scenes)) return;
-    const uint8_t now = ld8(live + kByte);
-    give_buttons(settings, live, now == kOurs || (now && on));
-    if (now != seen) {
-        seen = now;
-        g_changed = std::chrono::steady_clock::now();
-    }
+    const bool now = ld8(live + kByte);
+    give_buttons(settings, live, now);
+    auto tell = [&] {
+        st8(live + kByte, on);
+        st8(settings + 4 + kByte, on);
+    };
     const uint32_t state = game_state::now();
     started = started || (state & (game_state::kTitle | game_state::kPlaying));
-    if (on && !now && !started) {
-        st8(live + kByte, kOurs);
-        st8(settings + 4 + kByte, kOurs);
-        seen = kOurs;
-        return;
-    }
-    const bool half = on && now == kOurs && (state & game_state::kTitle) && ld32(scenes + 0x108) == drawing(scenes, "simple");
-    if (!half && (on ? now : now != kOurs)) {
+    if (on != now && !started) return tell();
+    const bool half = (state & game_state::kTitle) && ld32(scenes + 0x108) == drawing(scenes, on ? "simple" : "drc");
+    if (!half && on == now) {
         loaded = false;
         return;
     }
     if ((state & game_state::kBattle) && !can_switch(state, on)) loaded = false;
     if (!loaded && (!can_switch(state, on) || std::chrono::steady_clock::now() - g_changed.load() < kSettle)) return;
-    const uint8_t next = on ? kOurs : players_choice();
-    const uint32_t to = drawing(scenes, next ? "drc" : "simple");
+    const uint32_t to = drawing(scenes, on ? "drc" : "simple");
     if (!to) return;
-    st8(live + kByte, next);
-    st8(settings + 4 + kByte, next);
-    if (!next && (state & game_state::kTitle)) st8(to + kTvOnGamePad, 1);
+    tell();
+    if (!on && (state & game_state::kTitle)) st8(to + kTvOnGamePad, 1);
     st32(scenes + 0x108, to);
-    seen = next;
     loaded = false;
-    LOG("[one picture] %s", on ? "on" : next ? "off, the game's own setting stays on" : "off");
+    LOG("[one picture] %s", on ? "on" : "off");
 }
 
 void after_read(const std::string& path, uint8_t* data, size_t size) {
-    if (!is_settings(path, size)) return;
-    if (g_want && !data[kByte]) data[kByte] = kOurs;
+    if (is_settings(path, size)) data[kByte] = g_want;
 }
 
 std::vector<uint8_t> for_file(const std::string& path, const uint8_t* data, size_t size) {
-    if (!is_settings(path, size) || (data[kByte] != kOurs && !data[kButtonsByte])) return {};
+    if (!is_settings(path, size)) return {};
     std::vector<uint8_t> b(data, data + size);
-    if (b[kByte] == kOurs) b[kByte] = players_choice();
+    b[kByte] = players_choice();
     if (b[kButtonsByte] == kGiven) std::fill_n(b.begin() + kControls, 4, 0);
     b[kButtonsByte] = 0;
     return b;
 }
+
+const char* const kPatch = R"ASM([ColorSplashUSv0]
+moduleMatches = 0x7467d6cf
+0x0241DC80 = b 0x0241DCBC
+0x0241DD04 = b 0x0241DE40
+0x0243FE68 = b 0x0243FF88
+[ColorSplashEUv0]
+moduleMatches = 0xca6b9a52
+0x0241DD5C = b 0x0241DD98
+0x0241DDE0 = b 0x0241DF1C
+0x0243FF44 = b 0x02440064
+)ASM";
 }

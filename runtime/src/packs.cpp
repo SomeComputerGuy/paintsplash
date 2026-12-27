@@ -32,6 +32,7 @@
 #include "instant_text.h"
 #include "fast_scene.h"
 #include "intro_skip.h"
+#include "one_picture.h"
 #include "real60.h"
 #include "recomp/program.h"
 #include "runtime.h"
@@ -641,6 +642,7 @@ void init(const std::string& gameDir) {
     builtin("patch_card_upgrades.asm", card_upgrades::patch().c_str(), "card upgrades");
     builtin("patch_battle_marks.asm", battle_marks::kPatch, "button marks in battles");
     if (skipFade) builtin("patch_skip_fade.asm", kCsSkipFadeAsm, "opening fade");
+    builtin("patch_one_picture.asm", one_picture::kPatch, "one picture or two only by our setting");
     builtin("patch_title_view.asm", kCsTitleViewAsm, "title view");
     builtin("patch_film_end.asm", kCsFilmEndAsm, "opening film end");
     builtin("patch_intro_skip.asm", intro_skip::kPatch, "intro film");

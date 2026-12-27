@@ -1851,9 +1851,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         android.view.Display second = secondDisplay(), tv = tvDisplay();
         Pictures was = pictures, wanted = wantedPictures();
-        if (was == null && started && wanted.padOn == Pictures.BELOW && (Native.gameState & Native.STATE_OFF_TV_OURS) != 0) was = Pictures.whole();
+        if (was == null && started && wanted.padOn == Pictures.BELOW && (Native.gameState & Native.STATE_OFF_TV) != 0) was = Pictures.whole();
         pictures = Pictures.next(was, wanted, started, was != null && was.possible(second != null, tv != null) && (was.padOn != Pictures.BELOW || bothOffered()),
-                (Native.gameState & (wanted.one() ? Native.STATE_OFF_TV : Native.STATE_OFF_TV_OURS)) != 0);
+                (Native.gameState & Native.STATE_OFF_TV) != 0);
         if (libraryLoaded && (resumed || !started)) Native.setOption("one_picture", wanted.one() ? 1 : 0);
         tvOutput.update(pictures.tvWindow(started, resumed, menusOpen > 0 || topDialog() != null) != Pictures.NOTHING ? tv : null);
         if (libraryLoaded) {
@@ -1873,7 +1873,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (openMenu != null) openMenu.displaysChanged();
     }
 
-    private boolean oneDisplay, offTv, padShown;
+    private boolean oneDisplay, padShown;
 
     boolean oneDisplay() { return oneDisplay; }
 
@@ -1907,7 +1907,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         boolean cut = cutOnTop() && shown == Pictures.GAME && !tvShows();
         padShown = !cut && Pictures.padPicture(shown, Native.gameState, Native.STATE_OFF_TV);
         surface.setVisibility(dark ? View.INVISIBLE : View.VISIBLE);
-        offTv = oneDisplay && (Native.gameState & Native.STATE_OFF_TV) != 0;
         controls.setDrcBackdrop(screenRemote());
         RectF tv = padShown ? new RectF(0, 0, -1, -1) : full, drc = padShown ? full : null;
         sendBackdropTv();

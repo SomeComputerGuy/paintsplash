@@ -5,7 +5,9 @@
 #include <vector>
 
 namespace one_picture {
-constexpr uint8_t kOurs = 2;
+// Only our own setting decides whether the game draws one picture (its Off-TV Play) or two. Its buttons for that do nothing, and
+// what the player chose on a console stays in the save file as it is.
+extern const char* const kPatch;
 
 void want(bool on);
 void on_swap();

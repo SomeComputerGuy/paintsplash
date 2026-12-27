@@ -11,7 +11,6 @@
 #include "drc_fade.h"
 #include "drc_screen.h"
 #include "fast_scene.h"
-#include "one_picture.h"
 #include "release.h"
 #include "runtime.h"
 #include "settings_button.h"
@@ -22,10 +21,10 @@ std::atomic<uint32_t> g_now{0};
 std::atomic<uint64_t> g_frames{0};
 std::atomic<void (*)(uint32_t)> g_listener{nullptr};
 
-uint32_t reported(uint32_t s) { return s & (kOffTv | kMenu | kChoosing | kCutout | kSettings | kFading | kWorldMap | kLooking | kOffTvOurs | kCutLine | kCardsLeaving | kCutTop | kFastScene | kFastHint | kFilm); }
+uint32_t reported(uint32_t s) { return s & (kOffTv | kMenu | kChoosing | kCutout | kSettings | kFading | kWorldMap | kLooking | kCutLine | kCardsLeaving | kCutTop | kFastScene | kFastHint | kFilm); }
 
 const release::Data kField{0x100B5EEC}, kPlayers{0x100B5EF0}, kScenes{0x100B5EC8}, kBattles{0x100B5F40}, kBattleUi{0x100B5F44},
-    kFieldMenu{0x100B5F6C}, kCutoutOn{0x100B5F98}, kCutoutOff{0x100B5F9C}, kSystem{0x100B5F60}, kCutouts{0x100B5F20};
+    kFieldMenu{0x100B5F6C}, kCutoutOn{0x100B5F98}, kCutoutOff{0x100B5F9C}, kCutouts{0x100B5F20};
 constexpr uint32_t kFieldPlaying = 0x0B, kCutting = 4, kCutWaits = 2, kCutRuns = 3;
 constexpr uint32_t kCourses = 40, kCourse = 84, kPieceState = 28, kPieceDone = 2, kFrom = 44, kTo = 52;
 constexpr float kTurns = 42, kStartsHere = 8;
@@ -38,11 +37,6 @@ bool player_ready() {
     uint32_t mgr = ld32(kPlayers), p = ok(mgr) ? follow(ld32(mgr + 0x0C)) : 0;
     p = ok(p) ? ld32(p + 4) : 0;
     return ok(p, 0xD00) && !(ld32(p + 0xC58) & 4) && !ld8(p + 0xCD4) && !ld8(p + 0xCD5) && !ld8(p + 0xCC4) && !ld8(p + 0xCC5);
-}
-
-bool off_tv_ours() {
-    const uint32_t system = ld32(kSystem), settings = ok(system) ? ld32(system + 0x10) : 0, live = ok(settings) ? ld32(settings) : 0;
-    return ok(live) && ld8(live + 4) == one_picture::kOurs;
 }
 
 uint32_t cut_step() {
@@ -88,7 +82,7 @@ uint32_t read() {
     }
     if (ok(menu) && ld32(menu)) s |= ld32(menu) == 2 ? kMenu | kMenuOpen : kMenu;
     uint32_t drawing = ok(scenes) ? ld32(scenes + 0x108) : 0;
-    if (ok(drawing) && !memcmp(ppc_ptr(drawing + 0x10), "drc", 4)) s |= off_tv_ours() ? kOffTv | kOffTvOurs : kOffTv;
+    if (ok(drawing) && !memcmp(ppc_ptr(drawing + 0x10), "drc", 4)) s |= kOffTv;
     if (ok(battle) && ld8(battle + 0x15)) {
         s |= kBattle;
         if (ok(ui, 0x2000) && !ld8(ui + 0x1F44) && !ld8(ui + 0x1F45)) s |= kChoosing;
