@@ -271,6 +271,25 @@ void pose(uint32_t model, std::span<const Pose> poses, float amount) {
     }
 }
 
+// of a material: where the value stands, after telling the game that it is not the one of the file any more
+uint32_t changed_value(uint32_t model, const char* material, const char* value) {
+    if (!ok(model)) return 0;
+    const uint32_t materials = ld32(model + 0x50), count = ld16(model + 0x46);
+    for (uint32_t i = 0; ok(materials) && i < count; i++) {
+        const uint32_t at = materials + 0x3C * i, file = ld32(at), values = follow(file + 0x34), changed = ld32(at + 0xC);
+        if (strcmp((const char*)ppc_ptr(follow(file + 4)), material)) continue;
+        for (uint32_t k = 0; k < ld16(file + 0x12); k++) {
+            const uint32_t entry = values + 20 * k;
+            if (strcmp((const char*)ppc_ptr(follow(entry + 16)), value)) continue;
+            for (uint32_t n : {k, (uint32_t)ld16(entry + 12)})
+                if ((int32_t)ld32(values + 20 * n + 4) >= 0) st32(changed + n / 32 * 4, ld32(changed + n / 32 * 4) | 1u << n % 32);
+            st16(at + 4, ld16(at + 4) | 4);
+            return ld32(at + 0x28) + ld16(entry + 2);
+        }
+    }
+    return 0;
+}
+
 void lower(uint32_t model, const char* bone, float closed, float extra) {
     static struct { uint32_t at; float game, ours; } last{};
     const uint32_t file = file_of(model), holder = file ? ld32(model + 0x7C) : 0, skeleton = ok(holder) ? ld32(holder + 24) : 0;

@@ -136,6 +136,44 @@ bool on_gamepad(uint32_t model) {
     return ok(scene) && strstr(text(scene + 0x14), "_drc");
 }
 
+// The picture of the enemies on the card page of a fight: it grows from its frame at the side to the whole page and back.
+constexpr char kMonitor[] = "l_TvMonitor";
+constexpr float kMonitorX = 491, kMonitorSlideY = 136, kMonitorFrames = 14;
+constexpr float kAboveButton = 148, kGameAbove = 108, kGameAboveInRoshambo = 84;  // the game lets the button cover its edge
+uint32_t g_monitor_crop = 0;  // the values of its texture that the game sets from the places of the enemies
+
+float monitor_size(uint32_t model) {  // 0 in the frame, 1 the whole page
+    const uint32_t animator = ld32(model + 0x78), state = ok(animator) ? ld32(animator) : 0;
+    if (!ok(state)) return 0;
+    const float t = std::clamp((float)ldf32(state + 0x48) / kMonitorFrames, 0.0f, 1.0f);
+    return strcmp(text(state + 8), "LToS") ? t : 1 - t;
+}
+
+// the shape of the picture goes from that of the frame to that of the page, so nothing in it is distorted
+Scale monitor_shape(float size) { return {1 + (title_view::wider() - 1) * size, 1 + (title_view::taller() - 1) * size}; }
+
+// of the picture of the game: its middle and the part of it that the frame shows
+void crop(uint32_t values, Point middle, Scale part) {
+    const float x = middle.x / part.x - 0.5f, y = middle.y / part.y - 0.5f;
+    const float to[] = {part.x, part.y, 0, -std::clamp(x, 0.0f, std::max(1 / part.x - 1, 0.0f)), -std::clamp(y, 0.0f, std::max(1 / part.y - 1, 0.0f))};
+    for (uint32_t i = 0; i < std::size(to); i++) stf32(values + 4 + 4 * i, to[i]);
+}
+
+// on the pages without a look for the enemies (Roshambo, the quiz) the frame shows the middle
+void crop_middle(uint32_t model, Scale part) {
+    const uint32_t values = drc_shapes::changed_value(model, "MtMonitor", "texsrt0");
+    if (values && values != g_monitor_crop) crop(values, {0.5f, 0.5f}, part);
+}
+
+void place_monitor(uint32_t matrix, uint32_t model, Point at, Scale part) {
+    const float size = monitor_size(model);
+    const Scale shape = monitor_shape(size);
+    scale_rows(matrix, {part.x * shape.x, part.y * shape.y});
+    stf32(matrix + 0xC, at.x * (1 - size) + kMonitorX * size * part.x * shape.x);
+    stf32(matrix + 0x1C, at.y * (1 - size) + kMonitorSlideY * size * part.y * shape.y);
+    crop_middle(model, {shape.x / title_view::wider(), shape.y / title_view::taller()});
+}
+
 const Window* window_of(uint32_t model) {
     const char* name = on_gamepad(model) ? drc_shapes::name(model) : "";
     if (strncmp(name, "Wdw", 3) || !strncmp(name, "WdwBln", 6)) return nullptr;
@@ -261,7 +299,10 @@ HLE(drc_cards, Layout) {
     if (kind == Kind::Page) place_page(c->r[1] + 0x40, c->r[29], c->r[3]);
     if (!g_active) return;
     if (kind == Kind::Cursor) scale_rows(c->r[1] + 0x40, g_card);
-    if (kind == Kind::Whole && on_gamepad(c->r[3])) scale_rows(c->r[1] + 0x40, g_part);
+    if (kind == Kind::Whole && on_gamepad(c->r[3])) {
+        scale_rows(c->r[1] + 0x40, g_part);
+        stf32(c->r[1] + 0x4C, card_layout::across(g_part.x, g_slide, false));
+    }
 }
 
 HLE(drc_cards, Part) {
@@ -271,20 +312,36 @@ HLE(drc_cards, Part) {
         drc_shapes::draw(tab, kTabSlots, kTabSheets, {g_active ? g_part.x : 1, 1});
         drc_shapes::spread(tab, kTabTouch, side() / 3);
     }
-    if (!g_active) return;
-    if (kind != Kind::Parts && kind != Kind::TopBar) return;
     const uint32_t matrix = c->r[1] + 0x10;
-    Scale scale = part_scale(c->r[30]);
-    const Point from{(float)ldf32(matrix + 0xC), (float)ldf32(matrix + 0x1C)};
     const char* name = text(ld32(ld32(c->r[30] + 0xC) + 0xE0));
+    Point from{(float)ldf32(matrix + 0xC), (float)ldf32(matrix + 0x1C)};
+    const bool monitor = !strcmp(name, kMonitor), placed = g_active && (kind == Kind::Parts || kind == Kind::TopBar);
+    if (monitor) from.y += kAboveButton * (placed ? g_part.y : 1) - (kind == Kind::Parts ? kGameAbove : kGameAboveInRoshambo);
+    if (monitor && !placed) place_monitor(matrix, ld32(c->r[30] + 0x10), from, {});
+    if (!placed) return;
+    Scale scale = part_scale(c->r[30]);
     Point to = kind == Kind::TopBar ? card_layout::place_in_top_bar(scale, from)
              : !strcmp(name, "l_DeleteIcon") ? card_layout::below_top_bar(scale, from) : card_layout::place(scale, from);
     to.x = g_slide + card_layout::across(g_part.x, from.x - g_slide, kind == Kind::TopBar);
+    if (monitor) return place_monitor(matrix, ld32(c->r[30] + 0x10), to, scale);
     if (!strcmp(name, "l_PnlSpace")) scale = card_layout::table(scale, to);
     if (std::hypot(ldf32(matrix + 0x10), ldf32(matrix + 0x14), ldf32(matrix + 0x18)) < kFoldedAway) scale.y = 0;
     scale_rows(matrix, scale);
     stf32(matrix + 0xC, to.x);
     stf32(matrix + 0x1C, to.y);
+}
+
+// The game has found the middle of the enemies and the room they fill, as in a picture of 16:9.
+HLE(drc_cards, Enemies) {
+    constexpr float kLeast = 0.17f;
+    static const release::Code kPartOf{0x02630598};
+    static const release::Data kName{0x1001E62C};
+    const float width = c->f[7].ps0, height = c->f[8].ps0;
+    g_monitor_crop = c->r[30];
+    const Scale shape = monitor_shape(monitor_size(guest_call(c, kPartOf, {c->r[29] + 0x288, kName, 0})));
+    const float share = std::clamp(std::max(width / shape.x, height / shape.y), kLeast, 1.0f);
+    const float x = (float)ldf32(c->r[1] + 100) / (2 * card_layout::kHalfWidth), y = (float)ldf32(c->r[1] + 104) / (2 * card_layout::kHalfHeight);
+    crop(c->r[30], {0.5f + x / title_view::wider(), 0.5f + y / title_view::taller()}, {share * shape.x / title_view::wider(), share * shape.y / title_view::taller()});
 }
 
 HLE(drc_cards, Pose) {
