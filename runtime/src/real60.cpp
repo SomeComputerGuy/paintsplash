@@ -85,6 +85,7 @@ const Code kSites[] = {
     {0x02429D2C, "bla import.paintsplash.Real60Up_11_11"}, {0x0242ABF4, "bla import.paintsplash.Real60Add_3_13_31"},
     {0x0242C1E4, "bla import.paintsplash.Real60DownTest_8_8"}, {0x02430694, "bla import.paintsplash.Real60Up_5_5"},
     {0x02430D50, "bla import.paintsplash.Real60Add_10_10_7"}, {0x02430D54, "bla import.paintsplash.Real60Add_6_8_13"},
+    {0x02516BBC, "bla import.paintsplash.Real60PlaceBefore"}, {0x02516C48, "bla import.paintsplash.Real60OtherPlaceBefore"},
     {0x0243EC4C, "bla import.paintsplash.Real60Sub_0_13_0"}, {0x025E41F4, "bla import.paintsplash.Real60Add_12_10_13"},
     {0x025E9B80, "bla import.paintsplash.Real60Down_8_6"}, {0x025E9DD0, "bla import.paintsplash.Real60DownTest_12_12"},
     {0x025E96A8, "bla import.paintsplash.Real60Letters"}, {0x025E9AB8, "bla import.paintsplash.Real60Add_11_11_0"},
@@ -112,6 +113,7 @@ const Code kSites[] = {
 
 const Code kSitesEur[] = {{0x0219BCB4, "bla import.paintsplash.Real60Add_6_12_13"}};
 const Code kLeaves[] = {
+    {0x0225F9C4, "import.paintsplash.Real60KeepPlace"},
     {0x022C4230, "import.paintsplash.Real60DownTest_11_11"},
     {0x0231C510, "import.paintsplash.Real60Down_0_12"},
     {0x02358530, "import.paintsplash.Real60Looped"},
@@ -445,6 +447,36 @@ HLE(paintsplash, Real60Hits_10_10) { c->r[10] = hits(c->r[10], c->r[11]); }
 HLE(paintsplash, Real60Hits_0_5) { c->r[0] = hits(c->r[5], ~0u); }
 HLE(paintsplash, Real60Hits_7_12) { c->r[7] = hits(c->r[12], ~0u); }
 HLE(paintsplash, Real60HitNormal) { c->r[4] = g_walls_kept ? c->r[28] + kNormal : c->r[1] + kNewNormal; }
+
+// A script that asks where a figure was before gets the place one whole step ago, not half a step or, for a figure that scripts move, the place where it still stands.
+namespace {
+constexpr uint32_t kPlace = 648, kPlaceBefore = 672, kOtherPlaceBefore = 708, kFreeOnStack = 8, kDrawnPlace = 696;
+struct Place {
+    uint32_t x, y, z, picture;
+};
+std::unordered_map<uint32_t, Place> g_places;
+
+uint32_t place_before(Cpu* c, uint32_t object, uint32_t usual, bool other) {
+    const auto at = g_places.find(object);
+    if (!g_inside || at == g_places.end() || at->second.picture + 1 != g_picture) return object + usual;
+    const Place& p = at->second;
+    if (other && p.x == ld32(object + kPlace) && p.y == ld32(object + kPlace + 4) && p.z == ld32(object + kPlace + 8)) return object + usual;
+    const uint32_t to = c->r[1] + kFreeOnStack;
+    st32(to, p.x), st32(to + 4, p.y), st32(to + 8, p.z);
+    return to;
+}
+}
+
+HLE(paintsplash, Real60KeepPlace) {
+    constexpr size_t kMost = 1024;
+    const uint32_t object = c->r[3], from = object + kPlaceBefore;
+    c->f[12].ps0 = c->f[12].ps1 = ldf32(object + kDrawnPlace);
+    if (!g_on || g_rounds) return;
+    if (g_places.size() > kMost) g_places.clear();
+    g_places[object] = {ld32(from), ld32(from + 4), ld32(from + 8), g_picture};
+}
+HLE(paintsplash, Real60PlaceBefore) { c->r[3] = place_before(c, c->r[3], kPlaceBefore, false); }
+HLE(paintsplash, Real60OtherPlaceBefore) { c->r[3] = place_before(c, c->r[3], kOtherPlaceBefore, true); }
 
 HLE(paintsplash, Real60ScriptStep) {
     const uint32_t own = ld32(arg(c, 0) + 100);
