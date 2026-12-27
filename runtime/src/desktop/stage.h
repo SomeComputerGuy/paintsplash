@@ -55,7 +55,7 @@ private:
     void toggle_fullscreen();
     void tell(ui::Dialog dialog);
     void draw();
-    bool settle();
+    int settle();
     void turn_to(const ui::SetupPage& page);
     void wait_for_look();
     void take_look(std::shared_ptr<const ui::SetupLook> look);

@@ -287,27 +287,29 @@ int Stage::icon(ui::SetupView::Icon icon) {
 }
 
 // a press made before the page is on the screen was meant for the page before it
-bool Stage::settle() {
+int Stage::settle() {
     fresh_ = false;
     draw();
     ui::Targets& on = dialog_ ? static_cast<ui::Targets&>(over_) : view_;
     const int focus = on.focus;
-    bool closed = false;
+    int result = kNothing;
     SDL_Event e;
     SDL_PumpEvents();
-    while (SDL_PeepEvents(&e, 1, SDL_GETEVENT, SDL_EVENT_FIRST, SDL_EVENT_LAST) > 0) closed |= event(e) == kClosed;
+    while (SDL_PeepEvents(&e, 1, SDL_GETEVENT, SDL_EVENT_FIRST, SDL_EVENT_LAST) > 0)
+        if (const int r = event(e); r == kClosed || (r == kDropped && result != kClosed)) result = r;
     on.focus = focus;
     on.pressed = -1;
     carried_ = true;
-    return !closed;
+    if (result == kDropped && told_) dialog_.reset(), told_ = false;
+    return result;
 }
 
 int Stage::frame(const ui::SetupPage& page, int wait) {
     turn_to(page);
-    if (fresh_ && !settle()) return kClosed;
-    int result = kNothing;
+    int result = fresh_ ? settle() : kNothing;
+    if (result != kNothing) return result;
     SDL_Event e;
-    while (result == kNothing && SDL_PollEvent(&e)) {
+    while (result == kNothing && !fresh_ && SDL_PollEvent(&e)) {
         result = event(e);
         if (dialog_) {
             if (result == kBack) result = dialog_->cancel;
