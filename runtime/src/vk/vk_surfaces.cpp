@@ -1160,15 +1160,15 @@ static void free_overwritten_targets(bool all) {
     auto overwritten = [&](const Surface* s) {
         const uint64_t end = s->addr + (uint64_t)guest_bytes(s, s->tileMode), last = last_use(s);
         for (const Surface* c : written)
-            if (c != s && (c->clearSeq > s->writeSeq || (c->lastDrawFrame != ~0ull && c->lastDrawFrame > last)) && c->addr < end &&
-                c->addr + (uint64_t)guest_bytes(c, c->tileMode) > s->addr)
+            if (c != s && (c->clearSeq > s->writeSeq || (c->lastDrawFrame != ~0ull && c->lastDrawFrame > last)) && c->addr <= s->addr &&
+                c->addr + (uint64_t)guest_bytes(c, c->tileMode) >= end)
                 return true;
         return false;
     };
     for (auto& [a, sp] : R.surfaces) {
         Surface* s = sp.get();
         if (!all && s->height != kPadHeight) continue;
-        if (!s->gpuWritten || !s->img.image || !s->fmt.renderable || s->mips != 1 || s->img.layers != 1 || tv_copy_waits(s)) continue;
+        if (!s->gpuWritten || !s->img.image || s->aliased || !s->fmt.renderable || s->mips != 1 || s->img.layers != 1 || tv_copy_waits(s)) continue;
         if (R.frame - last_use(s) > 300 && overwritten(s)) drop.push_back(s);
     }
     if (drop.empty()) return;
