@@ -3555,7 +3555,15 @@ void request_builtin_frame_generation(int multiplier) {
 }
 bool builtin_frame_generation() { return rp::enabled(); }
 
-void set_tv_aspect(int mode) { g_tv_aspect = std::clamp(mode, 0, kTaller); }
+void set_tv_aspect(int mode) {
+    mode = std::clamp(mode, 0, kTaller);
+    if (g_tv_aspect.exchange(mode) == mode) return;
+    {
+        std::lock_guard<std::mutex> wl(g_window_mutex);
+        if (!g_sc.window) return;
+    }
+    show_soon(kMainWindow);  // the game rests behind the settings: its last picture takes the new shape at once
+}
 int tv_aspect() { return g_tv_aspect.load(); }
 int picture_shape() { return only_picture_mode(); }
 float tv_taller() {
