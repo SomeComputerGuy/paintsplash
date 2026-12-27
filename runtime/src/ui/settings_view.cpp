@@ -274,6 +274,7 @@ void SettingsView::input(Input key) {
 }
 
 void SettingsView::handle(Input key) {
+    if (unseen()) return;
     if (asking_) {
         const auto go = [&](int dx, int dy) {
             const int was = std::exchange(dialog_.focus, dialog_.neighbour(dialog_.focus, dx, dy));

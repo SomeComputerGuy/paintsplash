@@ -28,6 +28,7 @@ struct Dialog {
 class DialogView : public Targets {
 public:
     void open(const Dialog& dialog);
+    bool drawn() const { return from_ >= 0; }
     void draw(Canvas& c, const Dialog& dialog, const GameArt* art, float d, float seconds, float text_scale = 1, Rect within = {});
     bool scroll(float lines);
     void glide() { glides_ = true; }

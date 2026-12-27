@@ -187,6 +187,8 @@ int Stage::event(const SDL_Event& e) {
         if (dialog_) over_.scroll(-kWheel * e.wheel.y);
         break;
     case SDL_EVENT_KEY_DOWN:
+        if (!e.key.repeat) carried_ = false;
+        if (carried_) break;
         switch (e.key.key) {
         case SDLK_LEFT: move(-1, 0); break;
         case SDLK_RIGHT: move(1, 0); break;
@@ -253,6 +255,7 @@ void Stage::turn_to(const ui::SetupPage& page) {
     for (const ui::Button& b : page.buttons) now += "\n" + b.text;
     if (now == shown_) return;
     shown_ = now;
+    fresh_ = true;
     view_.pressed = -1;
     view_.focus = page.buttons.empty() || page.buttons[0].look == ui::Button::Red ? -1 : 0;
     for (size_t i = 0; i < page.buttons.size(); i++)
@@ -264,6 +267,7 @@ void Stage::tell(ui::Dialog dialog) {
     over_.open(dialog);
     dialog_ = std::move(dialog);
     told_ = true;
+    fresh_ = true;
 }
 
 int Stage::icon(ui::SetupView::Icon icon) {
@@ -282,8 +286,25 @@ int Stage::icon(ui::SetupView::Icon icon) {
     return kNothing;
 }
 
+// a press made before the page is on the screen was meant for the page before it
+bool Stage::settle() {
+    fresh_ = false;
+    draw();
+    ui::Targets& on = dialog_ ? static_cast<ui::Targets&>(over_) : view_;
+    const int focus = on.focus;
+    bool closed = false;
+    SDL_Event e;
+    SDL_PumpEvents();
+    while (SDL_PeepEvents(&e, 1, SDL_GETEVENT, SDL_EVENT_FIRST, SDL_EVENT_LAST) > 0) closed |= event(e) == kClosed;
+    on.focus = focus;
+    on.pressed = -1;
+    carried_ = true;
+    return !closed;
+}
+
 int Stage::frame(const ui::SetupPage& page, int wait) {
     turn_to(page);
+    if (fresh_ && !settle()) return kClosed;
     int result = kNothing;
     SDL_Event e;
     while (result == kNothing && SDL_PollEvent(&e)) {
@@ -293,6 +314,7 @@ int Stage::frame(const ui::SetupPage& page, int wait) {
             if (result == kNothing || !told_) continue;
             dialog_.reset();
             told_ = false;
+            fresh_ = true;
             if (result >= 0) result = kNothing;
         } else if (result == kBack) result = page.back >= 0 ? page.back : kNothing;
         else if (result >= (int)page.buttons.size()) result = icon(view_.icon(result));
@@ -306,6 +328,7 @@ int Stage::frame(const ui::SetupPage& page, int wait) {
 
 int Stage::ask(const ui::SetupPage& page) {
     menu_audio::setup_music("");
+    fresh_ = true;
     for (;;)
         if (const int result = frame(page, kIdle); result != kNothing) return result;
 }
@@ -315,6 +338,7 @@ int Stage::ask(ui::Dialog dialog, const std::function<bool(ui::Dialog&)>& goes_o
     over_.open(dialog);
     dialog_ = std::move(dialog);
     told_ = false;
+    fresh_ = true;
     int result = kNothing;
     while ((result == kNothing || result == kDropped) && (!goes_on || goes_on(*dialog_))) result = frame(page_, kIdle);
     dialog_.reset();
@@ -373,7 +397,10 @@ Stage::Work Stage::work(ui::SetupPage page, const Job& job) {
         const bool asking = dialog_ && !told_;
         const int pressed = frame(page, kFrame);
         if (result != Work::Done || pressed == kNothing || pressed == kDropped) continue;
-        if (asking) dialog_.reset();
+        if (asking) {
+            dialog_.reset();
+            fresh_ = true;
+        }
         const bool at_once = pressed == 0 && job.stop_title.empty() && !page.stopping;
         if (pressed == kClosed || (asking && pressed == 1) || at_once) {
             result = pressed == kClosed ? Work::Closed : Work::Cancelled;
@@ -390,6 +417,7 @@ Stage::Work Stage::work(ui::SetupPage page, const Job& job) {
             question.within = true;
             over_.open(question);
             dialog_ = std::move(question);
+            fresh_ = true;
         }
     }
     pthread_join(thread, nullptr);

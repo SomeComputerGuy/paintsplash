@@ -54,6 +54,7 @@ public:
     void ask(Dialog question, std::function<void(int)> answer);
     void say(Dialog message);
     bool asking() const { return asking_; }
+    bool unseen() const { return asking_ && !dialog_.drawn(); }
     void dismiss() { asking_ = false; }
 
     void input(Input key);

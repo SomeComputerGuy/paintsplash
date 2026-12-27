@@ -55,6 +55,7 @@ private:
     void toggle_fullscreen();
     void tell(ui::Dialog dialog);
     void draw();
+    bool settle();
     void turn_to(const ui::SetupPage& page);
     void wait_for_look();
     void take_look(std::shared_ptr<const ui::SetupLook> look);
@@ -75,7 +76,7 @@ private:
     Uint64 fades_ = 0;
     long long started_ = 0;
     int music_ = 0;
-    bool visible_ = false, axis_ = false, told_ = false, quiet_ = false;
+    bool visible_ = false, axis_ = false, told_ = false, quiet_ = false, fresh_ = false, carried_ = false;
 };
 
 void use_texts(const std::string& offered, const std::string& wanted);

@@ -397,7 +397,7 @@ void handle(ui::Input key) {
     const size_t depth = g_view.depth();
     const bool asking = g_view.asking();
     g_view.input(key);
-    g_same_page = g_view.depth() == depth && g_view.asking() == asking;
+    g_same_page = g_view.depth() == depth && g_view.asking() == asking && !g_view.unseen();
 }
 
 void press(ui::Input key, bool repeats) {
@@ -582,11 +582,17 @@ Wish tick() {
         handle(g_repeat);
         g_repeat_at = g_same_page ? now + kRepeatEvery : 0;
     }
+    const bool unseen = g_view.unseen();
     watch_results();
     show_check();
     controls_menu::tick();
     files_menu::tick();
     update_menu::tick();
+    const bool opened = !unseen && g_view.unseen();
+    if (opened) {
+        g_same_page = false;
+        g_repeat_at = 0;
+    }
     if (g_view.bare && !g_view.asking()) g_leaving = true;
     if (g_pictures_open && std::all_of(g_pictures.begin(), g_pictures.end(), [](const auto& p) { return p.second.wait_for(std::chrono::seconds(0)) == std::future_status::ready; })) {
         g_pictures_open = false;
@@ -601,7 +607,7 @@ Wish tick() {
         g_view.refill();
     }
     if (g_leaving) close();
-    else if (g_wish == Wish::None && g_painter.taken() && now - g_drawn >= kFrame) {
+    else if (!opened && g_wish == Wish::None && g_painter.taken() && now - g_drawn >= kFrame) {
         g_drawn = now;
         if (!(SDL_GetWindowFlags(g_window) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN))) draw();
     }
