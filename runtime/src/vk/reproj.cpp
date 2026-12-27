@@ -1444,6 +1444,7 @@ void record(VkCommandBuffer cmd, const Shown& to) {
     run_pass(cmd, "tiles", S.nearPass, S.tilesAround, {{S.tiles.view, S.nearest, read}}, {aroundPipe, &lens}, &cells, sizeof(Grid[2]));
     const Input aroundIn{S.tilesAround.view, S.nearest, read};
     if (shade.on) draw_shading(cmd, shade, now.view, mapIn, depthIn, idIn, nearIn, sceneIn, lightIn, bareIn, normalIn, aroundIn);
+    Input freeIn = sceneIn;
     if (found.count) {
         const ProfName name("behind figures");
         const std::vector<VkRect2D> areas = parts_of(shade.on ? both_of(beside, both_of(shade.cells[0], shade.cells[1])) : beside, 2).near;
@@ -1452,6 +1453,7 @@ void record(VkCommandBuffer cmd, const Shown& to) {
             begin(cmd, S.scenePass, S.free.fb, nw, nh, &all);
             cover(cmd, inputs({sceneIn, idIn, nearIn, aroundIn, sceneIn, sceneIn, sceneIn, sceneIn, shadeIn[0], shadeIn[1], shadeIn[2], shadeIn[3]}), {shade.on ? pipeline_for(kFreeShaded, S.scenePass) : freePipe, &open}, areas);
             vkCmdEndRenderPass(cmd);
+            freeIn = {S.free.view, R.linearClamp, read};
         }
     }
     const float size = picRect[2] * (float)w / (float)tw;
@@ -1461,7 +1463,7 @@ void record(VkCommandBuffer cmd, const Shown& to) {
     const Input picIn{scanView, R.linearClamp, read}, covIn{cov ? covView : S.hudMask.view, R.linearClamp, read};
     const bool enlarged = std::max((float)pic.img.width / (picRect[2] * (float)w), (float)pic.img.height / (picRect[3] * (float)h)) < 0.95f;
     auto sets = [&](const Input& from) {
-        return std::pair{inputs({picIn, covIn, from, nearIn, aroundIn, found.count ? idIn : sceneIn, depthIn, found.count ? Input{S.free.view, R.linearClamp, read} : sceneIn, shadeIn[0], shadeIn[1], shadeIn[2], shadeIn[3], sceneIn}),
+        return std::pair{inputs({picIn, covIn, from, nearIn, aroundIn, found.count ? idIn : sceneIn, depthIn, freeIn, shadeIn[0], shadeIn[1], shadeIn[2], shadeIn[3], sceneIn}),
                          found.count ? inputs({picIn, covIn, from, nearIn, depthIn, idIn, from, from, sceneIn}) : VK_NULL_HANDLE};
     };
     const auto real = sets(sceneIn);
