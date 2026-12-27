@@ -66,7 +66,7 @@ struct Chunk {
     uint8_t* ptr = nullptr;
     VkDeviceSize size = 0;
 };
-constexpr VkDeviceSize kChunkSize = 32ull << 20, kSmallFirst = 2ull << 20, kSmallNext = 4ull << 20;
+constexpr VkDeviceSize kFirstChunk = 2ull << 20, kNextChunk = 4ull << 20;
 std::vector<Chunk*> g_chunk_free, g_chunk_used;
 Chunk* g_chunk_cur = nullptr;
 VkDeviceSize g_chunk_pos = 0;
@@ -105,12 +105,10 @@ std::vector<VkDescriptorPool> g_pool_free, g_pool_used;
 VkDescriptorPool g_pool_cur = VK_NULL_HANDLE;
 }  // namespace
 
-static VkDeviceSize chunk_size() { return !low_memory() ? kChunkSize : g_chunk_used.empty() ? kSmallFirst : kSmallNext; }
-
 void drop_descriptor_sets();
 
 static void trim_upload_chunks() {
-    const VkDeviceSize usual = low_memory() ? kSmallNext : kChunkSize, keep = 4 * usual;
+    const VkDeviceSize usual = low_memory() ? kNextChunk : 32ull << 20, keep = 4 * usual;
     if (R.frame % 300) return;
     std::sort(g_chunk_free.begin(), g_chunk_free.end(), [](const Chunk* a, const Chunk* b) { return a->size < b->size; });
     size_t freed = 0;
@@ -134,7 +132,7 @@ Upload upload_alloc(VkDeviceSize size, VkDeviceSize align) {
     VkDeviceSize start = g_chunk_cur ? (g_chunk_pos + align - 1) & ~(align - 1) : 0;
     if (!g_chunk_cur || start + size > g_chunk_cur->size) {
         if (g_chunk_cur) g_chunk_used.push_back(g_chunk_cur);
-        VkDeviceSize want = std::max(chunk_size(), size);
+        VkDeviceSize want = std::max(g_chunk_used.empty() ? kFirstChunk : kNextChunk, size);
         g_chunk_cur = nullptr;
         size_t best = g_chunk_free.size();
         for (size_t i = 0; i < g_chunk_free.size(); i++)
