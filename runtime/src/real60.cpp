@@ -31,7 +31,7 @@ const Code kSites[] = {
     {0x025E3068, "bla import.paintsplash.Real60Step"}, {0x025E3128, "bla import.paintsplash.Real60StepDone"},
     {0x0253D040, "bla import.paintsplash.Real60FieldSpeed"},
     {0x02333B48, "bla import.paintsplash.Real60Rise"},
-    {0x02126160, "bla import.paintsplash.Real60Add_11_11_13"}, {0x0213080C, "bla import.paintsplash.Real60Down_7_12"},
+    {0x02126160, "bla import.paintsplash.Real60TiltUp"}, {0x0213080C, "bla import.paintsplash.Real60Down_7_12"},
     {0x02130948, "bla import.paintsplash.Real60DownTest_11_11"}, {0x02152C74, "bla import.paintsplash.Real60Down_0_12"},
     {0x02155110, "bla import.paintsplash.Real60DownTest_7_7"}, {0x02159F78, "bla import.paintsplash.Real60Down_0_12"},
     {0x0215A17C, "bla import.paintsplash.Real60DownTest_9_9"}, {0x0217C74C, "bla import.paintsplash.Real60Add_10_8_30"},
@@ -66,7 +66,7 @@ const Code kSites[] = {
     {0x022AC66C, "bla import.paintsplash.Real60StepFirst_30_6"}, {0x022AC8F8, "bla import.paintsplash.Real60StepFirst_12_6"},
     {0x0229E6C0, "bla import.paintsplash.Real60RideWay_12_11"}, {0x0229E710, "bla import.paintsplash.Real60RideWay_12_13"},
     {0x023168B4, "bla import.paintsplash.Real60NearlyThere"}, {0x02316944, "bla import.paintsplash.Real60NearlyThere"},
-    {0x02319F64, "bla import.paintsplash.Real60Arrives"},
+    {0x02319F64, "bla import.paintsplash.Real60Arrives"}, {0x0231A03C, "bla import.paintsplash.Real60NotAbove_1_0"},
     {0x0232AF04, "bla import.paintsplash.Real60FasterThanJump"}, {0x0232AF38, "bla import.paintsplash.Real60Sub_8_31_12"},
     {0x022A64F8, "bla import.paintsplash.Real60WholeStepSpeed"}, {0x02319138, "bla import.paintsplash.Real60PartnerFar"},
     {0x0229A0B0, "bla import.paintsplash.Real60SlowingKeptBack"}, {0x0229A0F0, "bla import.paintsplash.Real60SlowingKept"},
@@ -164,7 +164,7 @@ const Code kSites[] = {
     {0x023DE284, "bla import.paintsplash.Real60SlowPaint_7"}, {0x023DE300, "bla import.paintsplash.Real60SlowPaint_13"},
     {0x023165CC, "bla import.paintsplash.Real60WholeStepHalf_29_12_0"},
     {0x02316744, "bla import.paintsplash.Real60DownTest_12_12"},
-    {0x021261C4, "bla import.paintsplash.Real60Sub_10_11_12"},
+    {0x02126140, "bla import.paintsplash.Real60Tilt"}, {0x021261C4, "bla import.paintsplash.Real60TiltDown"},
 };
 
 // Every place where a time that runs with the pictures decides that something is over, or a roll decides that something happens.
@@ -202,6 +202,7 @@ const Code kTimes[] = {
     {0x0229E188, "bla import.paintsplash.Real60Left_13_13_1"}, {0x0229E318, "bla import.paintsplash.Real60Until_13_12"},
     {0x0229E3BC, "bla import.paintsplash.Real60Left_0_0_1"}, {0x022A04E0, "bla import.paintsplash.Real60Left_12_13_31"},
     {0x022A5448, "bla import.paintsplash.Real60AddUntil_9_9_30_8"}, {0x022A5504, "bla import.paintsplash.Real60LeftFrom_0_12_30_30_20"},
+    {0x022A5468, "bla import.paintsplash.Real60TimeSet_11_30_20"}, {0x022A55BC, "bla import.paintsplash.Real60TimeSet_13_30_20"}, {0x02311A40, "bla import.paintsplash.Real60TimeSet_0_31_16"},
     {0x022A6524, "bla import.paintsplash.Real60Until_12_13"}, {0x022A684C, "bla import.paintsplash.Real60Until_12_13"},
     {0x022AA0B8, "bla import.paintsplash.Real60Left_12_9_8"}, {0x022AA1DC, "bla import.paintsplash.Real60Until_11_13"},
     {0x022F2EAC, "bla import.paintsplash.Real60Left_13_13_12"}, {0x022F398C, "bla import.paintsplash.Real60Until_0_12"},
@@ -225,6 +226,7 @@ const Code kLeaves[] = {
     {0x0229E4AC, "import.paintsplash.Real60SubFirst_8_8_12_3_36"},
     {0x022C4230, "import.paintsplash.Real60DownTest_11_11"},
     {0x0231C510, "import.paintsplash.Real60Down_0_12"},
+    {0x02311ABC, "import.paintsplash.Real60LeftFrom_12_12_13_3_16"},
     {0x0235851C, "import.paintsplash.Real60IsOver"},
     {0x02358530, "import.paintsplash.Real60Looped"},
     {0x0243BD34, "import.paintsplash.Real60Pressed"},
@@ -504,7 +506,7 @@ constexpr size_t kMostKept = 512;
 template <class T> using Kept = std::unordered_map<uint32_t, T>;
 struct Visit {
     uint32_t picture = 0;
-    bool late = false;
+    bool late = false, set = false, waits = false;
 };
 struct Value {
     uint32_t picture = 0;
@@ -530,13 +532,14 @@ Kept<Smooth> g_smooths;
 
 bool splits() { return g_on && !g_inside; }
 bool kept_from_half(uint32_t picture) { return splits() && g_mid && picture + 1 == g_picture; }
-bool starts_late(uint32_t at) {
-    if (!splits()) return false;
+Visit visit(uint32_t at) {
+    if (!splits()) return {};
     std::lock_guard lock(g_lock);
     Visit& v = g_visits[at];
-    if (v.picture != g_picture) v = {g_picture, g_mid && !kept_from_half(v.picture)};
-    return v.late;
+    if (v.picture != g_picture) v = {g_picture, g_mid && !kept_from_half(v.picture), false, v.set && kept_from_half(v.picture)};
+    return v;
 }
+bool starts_late(uint32_t at) { return visit(at).late; }
 int turns(uint32_t at) { return splits() ? starts_late(at) + g_rounds : 1; }
 double units(uint32_t at) { return each() + (starts_late(at) ? 0.5 : 0); }
 
@@ -1656,7 +1659,11 @@ REAL60_UP_TO_ZERO(12, 12, 13) REAL60_UP_TO_ZERO(12, 13, 0) REAL60_UP_TO_ZERO(11,
 REAL60_REACHED(29, 10) REAL60_REACHED(12, 0)
 REAL60_UNTIL(29, 1) REAL60_UNTIL(30, 31) REAL60_UNTIL(9, 12) REAL60_UNTIL(11, 9)
 REAL60_LEFT(9, 9, 28) REAL60_LEFT(7, 12, 28)
-HLE(paintsplash, Real60NotAbove_3_12) { cr_set_f(c, 0, whole() ? c->f[3].ps0 : std::min(c->f[3].ps0, c->f[12].ps0), c->f[12].ps0); }
+#define REAL60_NOT_ABOVE(what, end)                                                           \
+    HLE(paintsplash, Real60NotAbove_##what##_##end) {                                         \
+        cr_set_f(c, 0, whole() ? c->f[what].ps0 : std::min(c->f[what].ps0, c->f[end].ps0), c->f[end].ps0); \
+    }
+REAL60_NOT_ABOVE(3, 12) REAL60_NOT_ABOVE(1, 0)
 // These two ask before they count. What counts is whether the time was over when the whole step began.
 HLE(paintsplash, Real60WasUnderZero) {
     constexpr double kTick = 16.6667f;
@@ -1670,6 +1677,47 @@ HLE(paintsplash, Real60WasZero) {
     if (is && !g_mid) zero = g_picture;
     const bool over = is && whole() && (!g_mid || zero + 1 == g_picture);
     cr_set_s(c, 0, over ? 0 : 1, 0);
+}
+// Something in the battle tilts in steps up to an end and may pass it by a part of a step: the second half does the whole step again, from where it began.
+namespace {
+constexpr uint32_t kTilt = 360, kTiltMost = 364;
+struct Tilt {
+    uint32_t picture = 0;
+    float from = 0, most_from = 0, now = 0;
+};
+Kept<Tilt> g_tilts;
+template <class Goes> float tilt(uint32_t object, float now, double step, Goes goes) {
+    if (!splits()) return (float)(now + step);
+    const float most = ldf32(object + kTiltMost);
+    std::lock_guard lock(g_lock);
+    if (g_tilts.size() > kMostKept) g_tilts.clear();
+    for (int left = g_step + g_mid; left > 0 && goes(now); left -= 2) {
+        const float from = now;
+        now = (float)(now + (left > 1 ? step : step / 2));
+        if (left == 1) g_tilts[object] = {g_picture, from, most, now};
+    }
+    return now;
+}
+}
+HLE(paintsplash, Real60Tilt) {
+    const uint32_t object = c->r[31];
+    if (splits()) {
+        std::lock_guard lock(g_lock);
+        const auto t = g_tilts.find(object);
+        if (t != g_tilts.end() && kept_from_half(t->second.picture) && ldf32(object + kTilt) == t->second.now) {
+            if (ldf32(object + kTiltMost) == t->second.now) stf32(object + kTiltMost, t->second.most_from);
+            stf32(object + kTilt, t->second.from);
+        }
+    }
+    c->f[11].ps0 = c->f[11].ps1 = ldf32(object + kTilt);
+}
+HLE(paintsplash, Real60TiltUp) {
+    const double end = c->f[0].ps0;
+    c->f[11].ps0 = c->f[11].ps1 = tilt(c->r[31], (float)c->f[11].ps0, c->f[13].ps0, [&](float now) { return now < end; });
+}
+HLE(paintsplash, Real60TiltDown) {
+    const double end = c->f[9].ps0;
+    c->f[10].ps0 = c->f[10].ps1 = tilt(c->r[31], (float)c->f[11].ps0, -c->f[12].ps0, [&](float now) { return now > end; });
 }
 #define REAL60_ADD(to, now, one)                                                              \
     HLE(paintsplash, Real60Add_##to##_##now##_##one) {                                        \
@@ -1715,7 +1763,10 @@ double slowing_way(Cpu* c) {
     return c->f[0].ps0 * c->f[31].ps0 * (1 - kept_after(kKeeps, units(c->r[31] + 12))) / ((1 - kKeeps) * each());
 }
 void slowing_kept(Cpu* c) { c->f[0].ps0 = c->f[0].ps1 = (float)(c->f[0].ps0 * kept_after(c->f[13].ps0, units(c->r[31] + 12))); }
-double missed(uint32_t at, double one) { return starts_late(at) ? one / g_step : 0; }
+double missed(uint32_t at, double one) {
+    const Visit v = visit(at);
+    return v.late ? one / g_step : v.waits ? -one / g_step : 0;
+}
 }
 HLE(paintsplash, Real60SlowingBack) { c->f[12].ps0 = c->f[12].ps1 = (float)(c->f[12].ps0 - slowing_way(c)); }
 HLE(paintsplash, Real60SlowingOn) { c->f[13].ps0 = c->f[13].ps1 = (float)(c->f[13].ps0 + slowing_way(c)); }
@@ -1724,6 +1775,16 @@ HLE(paintsplash, Real60SlowingKeptBack) {
     slowing_kept(c);
     c->f[11].ps0 = c->f[11].ps1 = (float)(c->f[11].ps0 + missed(c->r[31] + 12, c->f[31].ps0));
 }
+// A time that is set after the times of its whole step have run: when that was in the first half, the second does not count yet.
+#define REAL60_TIME_SET(time, base, offset)                                                   \
+    HLE(paintsplash, Real60TimeSet_##time##_##base##_##offset) {                              \
+        const uint32_t at = c->r[base] + offset;                                              \
+        stf32(at, (float)c->f[time].ps0);                                                     \
+        if (!splits() || !half_step()) return;                                                \
+        std::lock_guard lock(g_lock);                                                         \
+        g_visits[at] = {g_picture, false, true};                                              \
+    }
+REAL60_TIME_SET(0, 31, 16) REAL60_TIME_SET(11, 30, 20) REAL60_TIME_SET(13, 30, 20)
 // Times that a decision starts and that run in the same picture: started in the second half, they have run for the whole step.
 #define REAL60_UNTIL_FROM(time, end, one, base, offset)                                       \
     HLE(paintsplash, Real60UntilFrom_##time##_##end##_##one##_##base##_##offset) {            \
@@ -1756,7 +1817,7 @@ HLE(paintsplash, Real60SlowingKeptBack) {
 #define REAL60_FALL(to, now, one, place)                                                      \
     HLE(paintsplash, Real60Fall_##to##_##now##_##one##_##place) {                             \
         const double more = c->f[one].ps0;                                                    \
-        const int after = splits() ? std::max(g_step - 2 + g_mid, 0) : 0;                     \
+        const int past = g_step - 1 + g_mid, after = splits() ? past * past / 4 : 0;                    \
         c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[now].ps0 + more * (splits() ? g_wholes : 1)); \
         if (after) c->f[place].ps0 = c->f[place].ps1 = (float)(c->f[place].ps0 + more * after); \
     }
@@ -1779,6 +1840,7 @@ REAL60_UNTIL_FROM(11, 12, 31, 31, 12)
 REAL60_UNTIL_FROM(13, 10, 8, 29, 24)
 REAL60_UNTIL_FROM(13, 12, 8, 29, 24)
 REAL60_LEFT_FROM(0, 12, 30, 30, 20)
+REAL60_LEFT_FROM(12, 12, 13, 3, 16)
 REAL60_LEFT_FROM(9, 9, 0, 29, 64)
 REAL60_LEFT_FROM(10, 10, 0, 29, 64)
 REAL60_LEFT_FROM(13, 13, 12, 30, 28)
@@ -1850,7 +1912,6 @@ REAL60_ADD(11, 7, 12)
 REAL60_ADD(11, 10, 30)
 REAL60_ADD(11, 10, 31)
 REAL60_ADD(11, 11, 0)
-REAL60_ADD(11, 11, 13)
 REAL60_ADD(11, 13, 31)
 REAL60_ADD(12, 0, 12)
 REAL60_ADD(12, 0, 30)
@@ -1872,7 +1933,6 @@ REAL60_ADD(13, 13, 0)
 REAL60_ADD(13, 13, 30)
 REAL60_ADD_PART(9, 13, 8, 12)
 REAL60_SUB(8, 31, 12)
-REAL60_SUB(10, 11, 12)
 REAL60_SUB(0, 13, 0)
 REAL60_SUB(1, 1, 30)
 REAL60_PART(30, 1)
