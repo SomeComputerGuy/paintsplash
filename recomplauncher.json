@@ -1,0 +1,58 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "repo": "SomeComputerGuy/paintsplash",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Paper Mario: Color Splash (.wua)",
+      "help": "Your own copy of the game as a decrypted Cemu archive. The USA, European and Japanese releases all work.",
+      "formats": [{ "type": "file", "extensions": ["wua"] }],
+      "check": { "ids": ["000500001F600A00", "000500001F600900", "000500001F600B00"] }
+    }
+  ],
+  "prepare": {
+    "program": ["PaintSplash.exe", "paintsplash.AppImage", "paintsplash"],
+    "args": ["--prepare", "--game={input:game}"],
+    "label": "Preparing the game",
+    "done": ["{data}/data/game-copy"],
+    "keeps_copy": true
+  },
+  "start": {
+    "program": ["PaintSplash.exe", "paintsplash.AppImage", "paintsplash"],
+    "opens": "game"
+  },
+  "saves": ["{data}/data/save", "{data}/data/settings"],
+  "folders": {
+    "game": [{ "path": "{data}/data/game" }],
+    "logs": [{ "path": "{data}/state/captures" }],
+    "mods": [{ "path": "{data}/data/packs" }]
+  },
+  "actions": [{ "id": "mods", "label": "Open Mods Folder", "open": "mods" }],
+  "config": [{ "format": "ini", "file": [{ "path": "{data}/data/settings" }] }],
+  "settings": [
+    {
+      "id": "fullscreen",
+      "label": "Full Screen",
+      "choices": [
+        { "label": "Off", "set": { "fullscreen": "0" } },
+        { "label": "On", "set": { "fullscreen": "1" } }
+      ],
+      "defaults": { "fullscreen": "0" }
+    },
+    {
+      "id": "two_windows",
+      "label": "Second Window for the GamePad",
+      "choices": [
+        { "label": "Off", "set": { "two_windows": "0" } },
+        { "label": "On", "set": { "two_windows": "1" } }
+      ],
+      "defaults": { "two_windows": "0" }
+    }
+  ],
+  "system": {
+    "windows": { "version": "10" },
+    "linux": { "glibc": "2.35" },
+    "notes": "Every computer also needs a graphics driver with Vulkan."
+  }
+}
