@@ -103,8 +103,9 @@ bool there() {
 
 int chosen() {
     const int wanted = options::number("frame_rate", 0);
-    if (wanted != 1 && wanted != 4) return wanted;
     const float hz = windows::refresh_rate();
+    if (wanted > kNative && hz * 1.1f < 120) return hz * 1.1f < 60 ? 0 : kNative;
+    if (wanted != 1 && wanted != 4) return wanted;
     return hz < kSlowDisplay ? 0 : hz * 1.1f < 120 ? 1 : wanted;
 }
 

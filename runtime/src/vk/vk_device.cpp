@@ -2196,7 +2196,7 @@ bool keep_last_picture() {
     static int kept = 0;
     const std::unique_lock<std::mutex> wl = window_for_drawing();
     if (g_off_tv_drawn == g_off_tv_layout && !(g_pad_old && (g_drc_visible || (g_cut.load(std::memory_order_relaxed) & cut_top::kTop)))) kept = 0;
-    else if (kept < kPatience) return ++kept;
+    else if (kept < real60::pictures(kPatience)) return ++kept;
     return false;
 }
 

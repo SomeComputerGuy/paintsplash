@@ -1043,18 +1043,20 @@ static bool rests() {
     using Clock = std::chrono::steady_clock;
     static Clock::time_point last{}, until{};
     static uint64_t frame = ~0ull;
-    static double mean = 1.0 / 30, rest = 60;
+    static int pace = 30;
+    static double mean = 1.0 / pace, rest = 60;
     static bool resting = false;
     const Clock::time_point now = Clock::now();
     const double passed = std::chrono::duration<double>(now - std::exchange(last, now)).count();
+    if (const int wanted = real60::pictures(30); std::exchange(pace, wanted) != wanted) resting = false, mean = 1.0 / pace;
     if (std::exchange(frame, R.frame) + 1 != R.frame) {
-        if (resting && now >= until) resting = false, mean = 1.0 / 30;
+        if (resting && now >= until) resting = false, mean = 1.0 / pace;
         return resting;
     }
     if (resting) return true;
     if (waited_for_shaders()) return false;
-    mean += (std::min(passed, 0.05) - mean) * 0.01;
-    if (mean < 0.036) return false;
+    mean += (std::min(passed, 1.5 / pace) - mean) * 0.01;
+    if (mean < 1.08 / pace) return false;
     LOG("[framegen] %.1f real pictures a second: moving shadows, dust and water rest until the next place, at least %.0f s", 1 / mean, rest);
     until = now + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(rest));
     rest = std::min(2 * rest, 300.0);

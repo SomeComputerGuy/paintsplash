@@ -207,22 +207,22 @@ HLE(paintsplash, SceneShows) {
 }
 
 HLE(paintsplash, SceneAsksPad) {
-    g_asked = kAskedSteps;
+    g_asked = real60::pictures(kAskedSteps);
     c->r[0] = 1;
 }
 
 HLE(paintsplash, SceneWaitsPad) {
-    g_asked = kAskedSteps;
+    g_asked = real60::pictures(kAskedSteps);
     c->r[31] = c->r[3];
 }
 
 HLE(paintsplash, SceneOpensMenu) {
-    g_asked = kAskedSteps;
+    g_asked = real60::pictures(kAskedSteps);
     c->r[0] = c->r[8] = c->r[12] = ld32(c->r[3] + kFirstCall);
 }
 
 HLE(paintsplash, SceneShops) {
-    g_asked = kAskedSteps;
+    g_asked = real60::pictures(kAskedSteps);
     c->r[31] = 1;
 }
 }
