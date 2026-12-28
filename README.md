@@ -243,7 +243,7 @@ The first time you open Paint Splash, it asks whether to check for updates each 
 - **Languages:** every language of your release (the European one also has German, Italian, Dutch, Russian and Portuguese)
 - **Resolution:** sharper than on the Wii U, up to four times the resolution, depending on your display
 - **Frame rate:** smoother if your device can keep up, 60 or even 120 fps
-- **Cutouts:** big, sharp cutouts on the top screen
+- **Cutouts on the top screen**
 - **Saves:** save states, and picking up right where you left off
 - **Backups and safety:** backups of your save and settings in one file, and a safe mode if something goes wrong
 - **Menus:** the game's own art, music and sounds
