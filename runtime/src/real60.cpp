@@ -1418,6 +1418,7 @@ struct Span {
 };
 struct Place3 {
     double x = 0, y = 0, z = 0;
+    bool operator==(const Place3&) const = default;
 };
 Place3 place_at(uint32_t at) { return {ldf32(at), ldf32(at + 4), ldf32(at + 8)}; }
 void put_place(uint32_t at, const Place3& p) { stf32(at, (float)p.x), stf32(at + 4, (float)p.y), stf32(at + 8, (float)p.z); }
@@ -1461,6 +1462,7 @@ Place3 at_end(const Place3& last, const Place3& now) {
     auto then = [](double a, double b) { return a + (b - a) * g_run.end / g_step; };
     return {then(last.x, now.x), then(last.y, now.y), then(last.z, now.z)};
 }
+Place3 beyond(const Place3& from, const Place3& to) { return {2 * to.x - from.x, 2 * to.y - from.y, 2 * to.z - from.z}; }
 bool section_begins(uint32_t object, std::vector<Span> spans) {
     if (!g_run.on) {
         if (!splits()) return false;
@@ -1540,12 +1542,21 @@ HLE(paintsplash, Real60CameraBegin) {
     Halfway& h = *g_run.half;
     if (first) {
         for (uint32_t i = 0; i < 9; i++) g_run.places[i] = ld32(mario + kPlace + 4 * i);
-        if (h.picture + 1 != g_picture) h.begin = place_at(mario + kLastPlace), h.before = place_at(mario + kPlaceBefore);
+        if (h.picture + 1 != g_picture) {
+            // When Mario goes on after a pause, a second half alone is half of a step, as the pause may have left a first half alone.
+            const Place3 last = place_at(mario + kLastPlace), before = place_at(mario + kPlaceBefore);
+            const bool cut = h.open && h.begin == before, goes_on = cut || h.begin == last;
+            if (cut) h.before = beyond(last, before);
+            if (!goes_on) h.before = before;
+            if (goes_on && g_mid && g_step == 1) g_run.end = 2;
+            h.begin = last;
+        }
     }
     for (uint32_t i = 0; i < 9; i++) st32(mario + kPlace + 4 * i, g_run.places[i]);
-    const Place3 end = at_end(place_at(mario + kLastPlace), place_at(mario + kPlace));
+    const Place3 now = place_at(mario + kPlace), end = at_end(place_at(mario + kLastPlace), now);
     put_place(mario + kPlace, end), put_place(mario + kLastPlace, h.begin), put_place(mario + kPlaceBefore, h.before);
     if (g_run.end <= g_step) h.before = h.begin, h.begin = end;
+    else if (!g_open) h.before = beyond(now, h.begin), h.begin = now;
 }
 HLE(paintsplash, Real60CameraEnd) {
     const uint32_t mario = c->r[30];
