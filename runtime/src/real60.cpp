@@ -919,8 +919,8 @@ HLE(paintsplash, Real60Looped) {
 // The pot thrown back moves first and loses speed after it, once in a whole step. The game's loop runs once for every whole step, also for a half one.
 constexpr double kPotKeeps = 0.85;
 HLE(paintsplash, Real60SlowingTicks) {
-    const double ticks = ldf32(c->r[12] + 136);
-    c->f[30].ps0 = c->f[30].ps1 = (float)(splits() && g_mid && g_step > 1 ? ticks * (1 + kPotKeeps * (g_step - 1)) / g_step : ticks);
+    const double ticks = ldf32(c->r[12] + 136), first = starts_late(c->r[31] + 68) ? 2 : 1;
+    c->f[30].ps0 = c->f[30].ps1 = (float)(splits() && g_mid ? ticks * (first + kPotKeeps * (g_step - 1)) / g_step : ticks);
 }
 HLE(paintsplash, Real60SlowAfter_9_10) {
     const bool first = std::fabs(c->f[8].ps0 + 1 - c->f[30].ps0 / 2) < 0.001;
