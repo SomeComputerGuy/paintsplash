@@ -33,11 +33,12 @@ constexpr int kPlenty = 100000;
 constexpr uint32_t kTag = 14, kTagSize = 4, kTalkTag = 3, kAsks = 0, kLine = 0x102, kLineAt = 0x19EC;
 constexpr uint32_t kHp = 244, kMostHp = 248, kUnitMostHp = 484, kUnitHp = 492, kUnits = 132, kFirstUnit = 24, kAttackAmount = 4716, kAttackScript = 256;
 constexpr std::string_view kMushroom = "btl/player/as_btl_kinoko";
-const release::Data kBattles{0x100B5F40}, kPeople{0x100B5F00};
+const release::Data kBattles{0x100B5F40}, kPeople{0x100B5F00}, kWonThings{0x100B33D8};
 const release::Data kRating{0x100B34A0}, kRatingIsSet{0x100B34A8};
 constexpr uint32_t kExcellent = 7;
 constexpr uint32_t kGuardForbidden = 45, kAttackKind = 4468, kFrog = 10478, kTail = 10481, kHelmet = 10475;
 const release::Code kGuards{0x02120DF8}, kStartGuard{0x02120558}, kStartFrog{0x02120054}, kStartTail{0x0212019C}, kStartHelmet{0x02120298}, kSuitWorks{0x021C0C38};
+constexpr uint32_t kNotDrawnYet = ~0u;
 constexpr uint32_t kBattleStart = 160, kHammered = 1, kJumpedOn = 2, kSetMusic = 16, kResult = 40, kWon = 1, kForBattle = 64, kBackInPlace = 27;
 constexpr std::string_view kBossMusic = "BOSS_";
 const release::Code kBattleEnemy{0x022ED040}, kBattleSet{0x022EC234}, kHoldPlace{0x025DDE0C};
@@ -385,7 +386,10 @@ HLE(paintsplash, KamekComes) {
 
 HLE(paintsplash, BattleStarts) {
     const bool won = won_at_once(c);
-    if (won) st32(ld32(kBattles) + kResult, kWon);
+    if (won) {
+        st32(ld32(kBattles) + kResult, kWon);
+        st32(kWonThings, kNotDrawnYet);  // the cards of a battle on the world map stay in the list, only a played battle draws new ones
+    }
     c->r[3] = won;
 }
 
