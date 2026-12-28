@@ -24,7 +24,7 @@ struct Code {
 const Code kSites[] = {
     {0x0211A5F0, "b _Real60First"}, {0x0211A71C, "b _Real60Last"}, {0x02116288, "b _Real60ScriptStep"},
     {0x0228DBE4, "bla import.paintsplash.Real60ItemMeets"}, {0x022604C8, "bla import.paintsplash.Real60ItemDecides"},
-    {0x02280224, "bla import.paintsplash.Real60ItemFloor"},
+    {0x02280224, "bla import.paintsplash.Real60ItemFloor"}, {0x0228DAB8, "bla import.paintsplash.Real60FigureMeets"},
     {0x02415DD0, "bla import.paintsplash.Real60Up_0_12"},
     {0x02415E60, "bla import.paintsplash.Real60Up_0_12"},
     {0x0243B528, "bla import.paintsplash.Real60Down_12_7"},
@@ -816,7 +816,7 @@ thread_local uint32_t t_keeps = 0;
 constexpr uint32_t kWalls = 0x00180000, kNormal = 916, kNewNormal = 180, kNewWall = 20, kPlace = 648, kLastPlace = 660;
 bool stands(uint32_t object) { return ld32(object + kPlace) == ld32(object + kLastPlace) && ld32(object + kPlace + 8) == ld32(object + kLastPlace + 8); }
 uint32_t hits(uint32_t object, uint32_t before, uint32_t kept) {
-    const bool keep = g_on && !g_rounds && before & kWalls && stands(object);
+    const bool keep = splits() && !g_rounds && before & kWalls && stands(object);
     t_keeps = keep ? object : 0;
     return (before & kept & ~kWalls) | (keep ? before & kWalls : 0);
 }
@@ -877,20 +877,25 @@ constexpr uint32_t kJumpTicks = 20, kJumpKind = 24, kItemMotion = 2384, kFalls =
 constexpr std::array<uint32_t, 2> kMet[] = {{kPlace, 3}, {884, 1}, {1324, 1}, {1352, 2}, {2648, 32}};  // what an item keeps of what it met, in words
 struct Item {
     uint32_t picture = 0, born = 0;  // born: the tick at which the picture began that saw it first
+    uint32_t marks = 0;              // of a figure: what it met in the last whole step
     bool open = false, swapped = false;
     uint32_t last[3] = {};  // its place at the beginning of the whole step
     std::vector<std::array<uint32_t, 3>> shown;  // where, what it was, what it shows
 };
-Kept<Item> g_items;
+Kept<Item> g_items, g_figures;
 
-void put_items_back() {
-    for (auto& [item, i] : g_items) {
+void put_back(Kept<Item>& items) {
+    for (auto& [item, i] : items) {
         if (i.picture == g_picture)
             for (const auto& [at, was, shows] : i.shown)
                 if (ld32(at) == shows) st32(at, was);
         i.shown.clear();
     }
-    if (g_items.size() > kMostKept) std::erase_if(g_items, [](const auto& i) { return i.second.picture != g_picture; });
+    if (items.size() > kMostKept) std::erase_if(items, [](const auto& i) { return i.second.picture != g_picture; });
+}
+void put_items_back() {
+    put_back(g_items);
+    put_back(g_figures);
 }
 void swap_last_place(uint32_t item, Item& i) {
     i.swapped = !i.swapped;
@@ -950,6 +955,45 @@ HLE(paintsplash, Real60ItemDecides) {
     guest_call(c, kDecides, {object});
     if (g_step == 1) take_steps_back();
     if (i.swapped) swap_last_place(object, i);
+}
+
+// The same for enemies and other figures (not Mario and his companions): in the first half they keep what they met in the whole step before. Their states still run in every picture, as they also
+// answer hits.
+namespace {
+constexpr release::Code kFigureMeets{0x0227EF78}, kFigureEnds{0x022EA860};
+constexpr uint32_t kTable = 2420, kEnds = 60, kMarks = 1324, kMarksMet = 0x001F0000, kMarksStay = 0x00190000, kFound = 912, kFoundWords = 5;  // 0x00020000 and 0x00040000: has just landed, has just left the floor
+}
+
+HLE(paintsplash, Real60FigureMeets) {
+    const uint32_t world = c->r[3], figure = c->r[4];
+    if (!splits() || ld32(ld32(figure + kTable) + kEnds) != kFigureEnds) {
+        guest_call(c, kFigureMeets, {world, figure});
+        return;
+    }
+    Item& i = g_figures[figure];
+    const bool goes_on = i.picture + 1 == g_picture, half = goes_on && i.open;
+    i.picture = g_picture;
+    i.open = goes_on && half_step();
+    if (i.open) {
+        uint32_t found[kFoundWords];
+        for (uint32_t k = 0; k < 3; k++) i.last[k] = ld32(figure + kLastPlace + 4 * k), i.shown.push_back({figure + kPlace + 4 * k, ld32(figure + kPlace + 4 * k)});
+        for (uint32_t k = 0; k < kFoundWords; k++) found[k] = ld32(figure + kFound + 4 * k);
+        guest_call(c, kFigureMeets, {world, figure});
+        for (auto& [at, was, shows] : i.shown) shows = ld32(at);
+        for (uint32_t k = 0; k < kFoundWords; k++) st32(figure + kFound + 4 * k, found[k]);
+        st32(figure + kMarks, (ld32(figure + kMarks) & ~kMarksMet) | (i.marks & kMarksStay));
+        return;
+    }
+    if (half && g_step == 1) {
+        swap_last_place(figure, i);
+        lend_steps(2);
+        guest_call(c, kFigureMeets, {world, figure});
+        take_steps_back();
+        swap_last_place(figure, i);
+    } else {
+        guest_call(c, kFigureMeets, {world, figure});
+    }
+    i.marks = ld32(figure + kMarks);
 }
 
 // A new item stands still for one picture before it jumps: here for one whole step, and it jumps when a whole step begins.
