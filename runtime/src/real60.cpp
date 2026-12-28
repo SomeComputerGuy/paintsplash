@@ -153,7 +153,10 @@ const Code kSites[] = {
     {0x0229FAF4, "bla import.paintsplash.Real60LeftToZero_9_12_25"},
     {0x0232FD54, "bla import.paintsplash.Real60SlopePull"},
     {0x0232FDB8, "bla import.paintsplash.Real60SlopeWay"},
-    {0x0232A6C0, "bla import.paintsplash.Real60SlopeSteps"},
+    {0x0232A5B4, "bla import.paintsplash.Real60StretchBegin"}, {0x0232A5D8, "bla import.paintsplash.Real60StretchNow"},
+    {0x0232A6C0, "bla import.paintsplash.Real60StretchWay"}, {0x0232A740, "bla import.paintsplash.Real60Stretch"},
+    {0x026589DC, "bla import.paintsplash.Real60Add_8_6_28"},
+    {0x023DE284, "bla import.paintsplash.Real60SlowPaint_7"}, {0x023DE300, "bla import.paintsplash.Real60SlowPaint_13"},
     {0x023165CC, "bla import.paintsplash.Real60WholeStepHalf_29_12_0"},
     {0x02316744, "bla import.paintsplash.Real60DownTest_12_12"},
     {0x021261C4, "bla import.paintsplash.Real60Sub_10_11_12"},
@@ -161,6 +164,19 @@ const Code kSites[] = {
 
 // Every place where a time that runs with the pictures decides that something is over, or a roll decides that something happens.
 const Code kTimes[] = {
+    {0x021A4C4C, "bla import.paintsplash.Real60Until_29_1"}, {0x0231C24C, "bla import.paintsplash.Real60Until_13_0"},
+    {0x0232F528, "bla import.paintsplash.Real60Until_13_0"}, {0x022ACC08, "bla import.paintsplash.Real60Until_30_31"},
+    {0x023692C0, "bla import.paintsplash.Real60Until_9_12"}, {0x023AC5F8, "bla import.paintsplash.Real60Until_0_8"},
+    {0x023AC67C, "bla import.paintsplash.Real60Until_0_8"}, {0x023AC6D0, "bla import.paintsplash.Real60Until_11_9"},
+    {0x0231C714, "bla import.paintsplash.Real60Reached_29_10"}, {0x0231C748, "bla import.paintsplash.Real60Reached_12_0"},
+    {0x02391C98, "bla import.paintsplash.Real60NotOver_0_12"}, {0x02600F68, "bla import.paintsplash.Real60NotOver_4_3"},
+    {0x02601170, "bla import.paintsplash.Real60NotAbove_3_12"},
+    {0x02299F14, "bla import.paintsplash.Real60NotOver_12_31"}, {0x02299F70, "bla import.paintsplash.Real60NotUnder_12_31"},
+    {0x0232A330, "bla import.paintsplash.Real60UpToZero_12_12_13"}, {0x0232A34C, "bla import.paintsplash.Real60UpToZero_12_13_0"},
+    {0x0232A4C8, "bla import.paintsplash.Real60UpToZero_11_12_13"}, {0x02451C00, "bla import.paintsplash.Real60UpToZero_11_12_31"},
+    {0x026042A4, "bla import.paintsplash.Real60WasUnderZero"},
+    {0x023DE1AC, "bla import.paintsplash.Real60Left_9_9_28"}, {0x023DE41C, "bla import.paintsplash.Real60Left_7_12_28"},
+    {0x023DE360, "bla import.paintsplash.Real60WasZero"},
     {0x02148580, "bla import.paintsplash.Real60Left_13_13_1"}, {0x0217A2D8, "bla import.paintsplash.Real60Until_7_8"},
     {0x0217BBE4, "bla import.paintsplash.Real60Left_7_7_30"}, {0x022358FC, "bla import.paintsplash.Real60Left_0_0_12"},
     {0x022A6ABC, "bla import.paintsplash.Real60Roll_1_11"}, {0x022A6AE4, "bla import.paintsplash.Real60Roll_1_0"},
@@ -1192,6 +1208,25 @@ HLE(paintsplash, Real60FromWalls) {
     if (splits()) from_walls(c, c->f[12].ps0, c->f[11].ps0, c->f[10].ps0);
     else c->f[31].ps0 = c->f[31].ps1 = (float)std::fma(c->f[11].ps0, c->f[10].ps0, c->f[31].ps0);
 }
+// Paint in slow motion: how fast it goes is asked at the end of the whole step, also in the first half of it.
+namespace {
+void slow_paint(Cpu* c, double speed) {
+    double ticks = c->f[28].ps0 * speed;
+    if (splits()) {
+        const double left = ldf32(c->r[29] + 2960) + c->f[28].ps0, least = ldf32(release::Data{0x100B5894}), all = ldf32(release::Data{0x100B5898}), ramp = ldf32(release::Data{0x100B58A0});
+        const double tick = c->f[28].ps0 / g_step;
+        ticks = 0;
+        for (int i = 1; i <= g_step; i++) {
+            const double then = left - tick * (i + (i + g_mid) % 2);
+            const double share = ramp <= 0 ? 1 : then > 0 ? 1 - std::clamp((all - then) / ramp, 0.0, 1.0) : std::min(-then / ramp, 1.0);
+            ticks += tick * (least + (1 - least) * share);
+        }
+    }
+    c->f[28].ps0 = c->f[28].ps1 = (float)ticks;
+}
+}
+HLE(paintsplash, Real60SlowPaint_7) { slow_paint(c, c->f[7].ps0); }
+HLE(paintsplash, Real60SlowPaint_13) { slow_paint(c, c->f[13].ps0); }
 HLE(paintsplash, Real60ShoveKept) {
     const double left = c->f[11].ps0, kept = c->f[0].ps0;
     c->f[11].ps0 = c->f[11].ps1 = (float)(splits() ? smooth(c->r[31] + 2460, left, -left, 1 - kept) : left * kept);
@@ -1247,7 +1282,43 @@ HLE(paintsplash, Real60SlopeWay) {
     c->f[11].ps0 = c->f[11].ps1 = ldf32(at);
     c->f[24].ps0 = c->f[24].ps1 = (float)way;
 }
-HLE(paintsplash, Real60SlopeSteps) { c->f[9].ps0 = c->f[9].ps1 = (float)(c->f[8].ps0 - c->f[26].ps0 / each()); }
+
+// Mario's height gives way when he goes up or down: by the way of the whole step, between two limits, then back towards his own height.
+namespace {
+struct Stretch {
+    uint32_t table = 0, picture = 0;
+    double now = 0, way = 0, from = 0, half_way = 0;
+    float left = 0;
+} g_stretch;
+}
+HLE(paintsplash, Real60StretchBegin) {
+    g_stretch.table = c->r[3];
+    g_stretch.way = 0;
+    c->r[9] = ld8(c->r[3] + 40);
+}
+HLE(paintsplash, Real60StretchNow) { g_stretch.now = c->f[30].ps0 = c->f[30].ps1 = c->f[1].ps0; }
+HLE(paintsplash, Real60StretchWay) {
+    g_stretch.way = c->f[26].ps0;
+    c->f[9].ps0 = c->f[9].ps1 = (float)(c->f[8].ps0 - c->f[26].ps0);
+}
+HLE(paintsplash, Real60Stretch) {
+    c->f[1].ps0 = c->f[1].ps1 = c->f[30].ps0;
+    if (!splits()) return;
+    constexpr double kLow = 0.9f, kHigh = 1.1f;
+    Stretch& s = g_stretch;
+    const double height = ldf32(s.table + 44), back = ldf32(s.table + 48) * field_step(), tick = s.way / g_step;
+    auto step = [&](double from, double way) {
+        if (way != 0) from = std::clamp(from - way / height, kLow, kHigh);
+        return std::fabs(1 - from) <= back ? 1 : from < 1 ? from + back : from - back;
+    };
+    const bool half = kept_from_half(s.picture) && s.left == (float)s.now;
+    double value = half ? s.from : s.now, way = g_mid ? (half ? s.half_way : 0) + tick : 2 * tick;
+    for (int end = 2; end <= g_step + g_mid; end += 2, way = 2 * tick) value = step(value, way);
+    s.from = value;
+    if (g_open) value = (value + step(value, 2 * tick)) / 2;
+    s.half_way = tick, s.picture = g_picture;
+    c->f[1].ps0 = c->f[1].ps1 = s.left = (float)value;
+}
 
 namespace {
 struct Span {
@@ -1455,6 +1526,51 @@ HLE(paintsplash, Real60NearlyThere) {
         if (!whole() && now_left > 0) left = std::max(left, kShort);                          \
         c->f[to].ps0 = c->f[to].ps1 = left;                                                   \
     }
+// Something that is over when the time is above or below the end. In the first half of a whole step it stays at the end.
+#define REAL60_NOT_OVER(end, time)                                                            \
+    HLE(paintsplash, Real60NotOver_##end##_##time) {                                          \
+        const bool over = c->f[time].ps0 >= c->f[end].ps0;                                    \
+        if (whole() || !over) return cr_set_f(c, 0, c->f[end].ps0, c->f[time].ps0);           \
+        c->f[time].ps0 = c->f[time].ps1 = c->f[end].ps0;                                      \
+        cr_set_f(c, 0, 1, 0);                                                                 \
+    }
+#define REAL60_NOT_UNDER(end, time)                                                           \
+    HLE(paintsplash, Real60NotUnder_##end##_##time) {                                         \
+        const bool under = c->f[time].ps0 <= c->f[end].ps0;                                   \
+        if (whole() || !under) return cr_set_f(c, 0, c->f[end].ps0, c->f[time].ps0);          \
+        c->f[time].ps0 = c->f[time].ps1 = c->f[end].ps0;                                      \
+        cr_set_f(c, 0, 0, 1);                                                                 \
+    }
+#define REAL60_UP_TO_ZERO(to, now, one)                                                       \
+    HLE(paintsplash, Real60UpToZero_##to##_##now##_##one) {                                   \
+        const float left = (float)(c->f[now].ps0 - c->f[one].ps0);                            \
+        c->f[to].ps0 = c->f[to].ps1 = whole() ? left : std::max(left, 0.0f);                  \
+    }
+#define REAL60_REACHED(count, end)                                                            \
+    HLE(paintsplash, Real60Reached_##count##_##end) {                                         \
+        const int32_t a = (int32_t)c->r[count], b = (int32_t)c->r[end];                       \
+        cr_set_s(c, 0, whole() ? a : std::min(a, b - 1), b);                                  \
+    }
+REAL60_NOT_OVER(0, 12) REAL60_NOT_OVER(4, 3) REAL60_NOT_OVER(12, 31) REAL60_NOT_UNDER(12, 31)
+REAL60_UP_TO_ZERO(12, 12, 13) REAL60_UP_TO_ZERO(12, 13, 0) REAL60_UP_TO_ZERO(11, 12, 13) REAL60_UP_TO_ZERO(11, 12, 31)
+REAL60_REACHED(29, 10) REAL60_REACHED(12, 0)
+REAL60_UNTIL(29, 1) REAL60_UNTIL(30, 31) REAL60_UNTIL(9, 12) REAL60_UNTIL(11, 9)
+REAL60_LEFT(9, 9, 28) REAL60_LEFT(7, 12, 28)
+HLE(paintsplash, Real60NotAbove_3_12) { cr_set_f(c, 0, whole() ? c->f[3].ps0 : std::min(c->f[3].ps0, c->f[12].ps0), c->f[12].ps0); }
+// These two ask before they count. What counts is whether the time was over when the whole step began.
+HLE(paintsplash, Real60WasUnderZero) {
+    constexpr double kTick = 16.6667f;
+    const double before = c->f[12].ps0 + (splits() && g_mid ? kTick : 0);
+    cr_set_f(c, 0, whole() ? before : 0, c->f[0].ps0);
+}
+HLE(paintsplash, Real60WasZero) {
+    if (!splits()) return cr_set_f(c, 0, c->f[8].ps0, c->f[29].ps0);
+    static uint32_t zero = 0;
+    const bool is = c->f[8].ps0 == c->f[29].ps0;
+    if (is && !g_mid) zero = g_picture;
+    const bool over = is && whole() && (!g_mid || zero + 1 == g_picture);
+    cr_set_s(c, 0, over ? 0 : 1, 0);
+}
 #define REAL60_ADD(to, now, one)                                                              \
     HLE(paintsplash, Real60Add_##to##_##now##_##one) {                                        \
         c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[now].ps0 + c->f[one].ps0 * each());        \
@@ -1610,7 +1726,7 @@ REAL60_ADD(3, 13, 31)
 REAL60_ADD(7, 8, 31)
 REAL60_ADD(7, 10, 31)
 REAL60_ADD(7, 12, 31)
-REAL60_ADD(8, 10, 13)
+REAL60_ADD(8, 6, 28) REAL60_ADD(8, 10, 13)
 REAL60_ADD(8, 11, 31)
 REAL60_ADD(8, 12, 31)
 REAL60_ADD(8, 13, 30)
