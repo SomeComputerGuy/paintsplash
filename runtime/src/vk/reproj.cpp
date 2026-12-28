@@ -1055,7 +1055,7 @@ static bool rests() {
     }
     if (resting) return true;
     if (waited_for_shaders()) return false;
-    mean += (std::min(passed, 1.5 / pace) - mean) * 0.01;
+    mean += (std::min(passed, 1.5 / pace) - mean) * 0.3 / pace;
     if (mean < 1.08 / pace) return false;
     LOG("[framegen] %.1f real pictures a second: moving shadows, dust and water rest until the next place, at least %.0f s", 1 / mean, rest);
     until = now + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(rest));
