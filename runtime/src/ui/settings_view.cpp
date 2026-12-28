@@ -423,12 +423,11 @@ void SettingsView::draw_value(Canvas& c, const GameArt& art, Rect at, const std:
 
 void SettingsView::draw_slider(Canvas& c, const GameArt& art, Rect at, const std::string& text, int level, bool focused, bool down, float dim) const {
     const Rect b = scaled(at, focused ? 1 : kRest);
-    const float x = b.x + b.w * (float)level / 100, bar = b.h * 0.1f, left = std::clamp(x - bar / 2, b.x + b.h * 0.25f, b.right() - b.h * 0.25f - bar);
+    const float x = b.x + b.w * (float)level / 100;
     yellow_pill(c, art, at, focused, down, dim * 0.4f);
     c.push_clip({b.x, b.y, x - b.x, b.h});
     yellow_pill(c, art, at, focused, down, dim);
     c.pop_clip();
-    c.fill({left, b.y + b.h * 0.12f, bar, b.h * 0.76f}, faded(kLabelEdge, dim));
     centred(c, wide(text), kTitle, at, at.h * 0.62f, faded(kWhite, dim), faded(kLabelEdge, dim));
 }
 

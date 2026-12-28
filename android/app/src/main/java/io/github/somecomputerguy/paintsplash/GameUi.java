@@ -319,13 +319,12 @@ final class GameUi {
     }
 
     static final class SliderPill extends Drawable {
-        private final Paint faint = new Paint(), bar = new Paint();
+        private final Paint faint = new Paint();
         private int level;
         private boolean focused;
 
         SliderPill() {
             faint.setAlpha(102);
-            bar.setColor(MenuArt.LABEL);
         }
 
         void level(int to) {
@@ -336,7 +335,7 @@ final class GameUi {
         @Override
         public void draw(Canvas canvas) {
             RectF b = pillBox(new RectF(getBounds()), focused);
-            float x = b.left + b.width() * level / 100, w = b.height() * 0.1f, edge = b.height() * 0.25f;
+            float x = b.left + b.width() * level / 100;
             canvas.saveLayer(b, faint);
             pill(canvas, b);
             canvas.restore();
@@ -344,8 +343,6 @@ final class GameUi {
             canvas.clipRect(b.left, b.top, x, b.bottom);
             pill(canvas, b);
             canvas.restore();
-            float left = Math.max(b.left + edge, Math.min(b.right - edge - w, x - w / 2));
-            canvas.drawRect(left, b.top + b.height() * 0.12f, left + w, b.top + b.height() * 0.88f, bar);
         }
 
         private void pill(Canvas canvas, RectF b) {
