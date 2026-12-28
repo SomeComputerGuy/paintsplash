@@ -882,7 +882,7 @@ HLE(paintsplash, Real60ScriptStep) {
 namespace {
 constexpr uint32_t kPlaceX = kPlace, kPlaceZ = kPlace + 8;
 struct Partner {
-    uint32_t object = 0, picture = 0, waited = 0;
+    uint32_t object = 0, picture = 0, waited = 0, whole = 0;  // the pictures in which it was moved, waited at a wall, took a whole step in the first half
     float x = 0, z = 0;
 };
 Partner g_partners[32];
@@ -910,6 +910,8 @@ HLE(paintsplash, Real60PartnerStep) {
     if (waited && g_rounds && way < whole * c->f[1].ps0) stf32(p.object + kPlaceX, ldf32(p.object + kPlaceX) - x), stf32(p.object + kPlaceZ, ldf32(p.object + kPlaceZ) - z);
     if (pushed && !g_rounds) p.waited = g_picture;
     if (pushed) step = g_rounds ? whole : 0;
+    else if (next && p.whole + 1 == g_picture) step *= (float)(g_step - 1) / g_step;
+    if (pushed && half_step()) p.whole = g_picture;
     c->f[30].ps0 = c->f[30].ps1 = step;
 }
 HLE(paintsplash, Real60PartnerStands) {
