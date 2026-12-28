@@ -20,6 +20,7 @@ struct Code {
 };
 const Code kSites[] = {
     {0x0211A5F0, "b _Real60First"}, {0x0211A71C, "b _Real60Last"}, {0x02116288, "b _Real60ScriptStep"},
+    {0x022C45A0, "b _Real60ItemStep"},
     {0x02415DD0, "bla import.paintsplash.Real60Up_0_12"},
     {0x02415E60, "bla import.paintsplash.Real60Up_0_12"},
     {0x0243B528, "bla import.paintsplash.Real60Down_12_7"},
@@ -199,8 +200,26 @@ lwz r0, 0x14(r1)
 mtlr r0
 addi r1, r1, 0x10
 blr
+_Real60ItemStep:
+stwu r1, -0x10(r1)
+mflr r0
+stw r0, 0x14(r1)
+stw r3, 8(r1)
+bl import.paintsplash.Real60ItemStarts
+cmpwi r3, 0
+lwz r3, 8(r1)
+beq _Real60ItemOnce
+bl _Real60ItemBody
+lwz r3, 8(r1)
+_Real60ItemOnce:
+lwz r0, 0x14(r1)
+mtlr r0
+addi r1, r1, 0x10
+_Real60ItemBody:
+mflr r0
+b BODY3
 )ASM";
-    for (const auto& [name, usa] : {std::pair{"BODY1", 0x0211A5F4u}, {"BODY2", 0x0211A720u}}) {
+    for (const auto& [name, usa] : {std::pair{"BODY1", 0x0211A5F4u}, {"BODY2", 0x0211A720u}, {"BODY3", 0x022C45A4u}}) {
         snprintf(line, sizeof line, "0x%08X", release::code(usa));
         out.replace(out.find(name), 5, line);
     }
@@ -492,6 +511,13 @@ HLE(paintsplash, Real60KeepPlace) {
 }
 HLE(paintsplash, Real60PlaceBefore) { c->r[3] = place_before(c, c->r[3], kPlaceBefore, false); }
 HLE(paintsplash, Real60OtherPlaceBefore) { c->r[3] = place_before(c, c->r[3], kOtherPlaceBefore, true); }
+
+// An item that jumps out of a block takes its first whole step at once: after half a step it is still lower than the top of the block, which jumps as well, and the game would put it down there.
+HLE(paintsplash, Real60ItemStarts) {
+    constexpr uint32_t kMotion = 2384, kFalls = 0, kCount = 20, kParts = 24, kFirstCount = 16;
+    const uint32_t motion = ld32(arg(c, 0) + kMotion);
+    ret(c, g_on && !g_inside && g_step == 1 && !ld8(motion + kFalls) && ld32(motion + kCount) == ld32(ld32(motion + kParts) + kFirstCount));
+}
 
 HLE(paintsplash, Real60ScriptStep) {
     const uint32_t own = ld32(arg(c, 0) + 100);
