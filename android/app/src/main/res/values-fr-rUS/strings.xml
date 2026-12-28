@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="opt_cheat_things">Aussi les vraies Choses</string>
+    <string name="opt_cheat_things_hint">Les cartes des vraies Choses, comme le citron ou le ventilateur, sont peintes aussi.</string>
     <string name="opt_cheat_spin">Mélange de combat gratuit</string>
     <string name="opt_cheat_spin_hint">Le Mélange de combat coûte 0 pièce, même si vous retournez les cartes ou les ralentissez.</string>
     <string name="opt_cheat_replicas">Les répliques comptent comme vraies</string>
-    <string name="opt_cheat_replicas_hint">Les répliques d\'objets sont aussi fortes que les vraies cartes en combat et servent aussi aux découpages. Une fois l\'option désactivée, elles redeviennent des répliques.</string>
-    <string name="opt_cheat_copies">Objets sans limite</string>
-    <string name="opt_cheat_copies_hint">Obtenez le même objet ou la même réplique autant de fois que vous voulez : chez LePresseur, chez le vendeur du Resto Clémentine, au Mélange de combat et à sa place dans le niveau, où il réapparaît à chaque visite.</string>
-    <string name="opt_cheat_spin_things">Vrais objets au Mélange de combat</string>
-    <string name="opt_cheat_spin_things_hint">Le Mélange de combat donne le vrai objet au lieu de sa réplique, mais non peint. Tant que vous avez encore cet objet, vous recevez la réplique, sauf si « Objets sans limite » est activé.</string>
+    <string name="opt_cheat_replicas_hint">Les répliques de Choses sont aussi fortes que les vraies cartes en combat et servent aussi aux découpages. Une fois l\'option désactivée, elles redeviennent des répliques.</string>
+    <string name="opt_cheat_copies">Choses sans limite</string>
+    <string name="opt_cheat_copies_hint">Obtenez la même Chose ou la même réplique autant de fois que vous voulez : chez LePresseur, chez le vendeur du Resto Clémentine, au Mélange de combat et à sa place dans le niveau, où elle réapparaît à chaque visite.</string>
+    <string name="opt_cheat_spin_things">Vraies Choses au Mélange de combat</string>
+    <string name="opt_cheat_spin_things_hint">Le Mélange de combat donne la vraie Chose au lieu de sa réplique, mais non peinte. Tant que vous avez encore cette Chose, vous recevez la réplique, sauf si « Choses sans limite » est activé.</string>
 </resources>

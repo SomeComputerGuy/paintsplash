@@ -116,10 +116,10 @@
     <string name="opt_drc_shape_pad">GamePad画面の表示</string>
     <string name="opt_drc_shape_hint">「フィット」は黒帯付きで16:9を保ちます。「引き伸ばし」は画面いっぱいに広げ、「広げる」は余白をゲームの絵でうめます。コースマップには「広げる」が必要です。</string>
     <string name="opt_drc_shape_hint_plain">「フィット」は黒帯付きで16:9を保ちます。「引き伸ばし」は画面いっぱいに広げます。</string>
-    <string name="opt_cut_top">切り取りを上画面に表示</string>
-    <string name="opt_cut_top_hint">切り取り中は、線をなぞる画面を上画面にフル解像度で表示します。オフにすると下画面のままです。</string>
-    <string name="opt_cut_top_pad">切り取りをテレビ画面に表示</string>
-    <string name="opt_cut_top_hint_pad">切り取り中は、線をなぞる画面をテレビ画面の場所にフル解像度で表示します。オフにするとGamePad画面の場所のままです。</string>
+    <string name="opt_cut_top">キリトリを上画面に表示</string>
+    <string name="opt_cut_top_hint">キリトリ中は、線をなぞる画面を上画面にフル解像度で表示します。オフにすると下画面のままです。</string>
+    <string name="opt_cut_top_pad">キリトリをテレビ画面に表示</string>
+    <string name="opt_cut_top_hint_pad">キリトリ中は、線をなぞる画面をテレビ画面の場所にフル解像度で表示します。オフにするとGamePad画面の場所のままです。</string>
     <string name="opt_level_map">コースマップ</string>
     <string name="opt_level_map_hint">プレイ中のコースのマップを下画面に表示します。オフにするとゲームのロゴを表示します。</string>
     <string name="opt_level_map_hint_pad">プレイ中のコースのマップをGamePad画面に表示します。オフにするとゲームのロゴを表示します。</string>
@@ -643,7 +643,7 @@
     <string name="opt_cheat_keep">カードがなくならない</string>
     <string name="opt_cheat_keep_hint">使ったカードや博物館にわたしたカードが手元に戻ります。敵に盗まれることもありません。カメックに取られたカードは、バトルに勝つと戻ります。</string>
     <string name="opt_cheat_replicas">サンプルも本物あつかい</string>
-    <string name="opt_cheat_replicas_hint">モノのサンプルカードが、バトルで本物と同じ強さになり、切り取りにも使えます。オフにすると、サンプルに戻ります。</string>
+    <string name="opt_cheat_replicas_hint">モノのサンプルカードが、バトルで本物と同じ強さになり、キリトリにも使えます。オフにすると、サンプルに戻ります。</string>
     <string name="opt_cheat_copies">モノのカードをいくつでも</string>
     <string name="opt_cheat_copies_hint">同じモノやサンプルのカードを、いくつでも手に入れられます。しぼらせ屋、レストラン オレンジーノの売り子、ラッキースロット、コースの元の場所が対象です。コースに入りなおすと、モノがまた現れます。</string>
     <string name="opt_cheat_spin_things">ラッキースロットで本物のモノ</string>

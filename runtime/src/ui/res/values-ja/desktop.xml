@@ -19,8 +19,8 @@
     <string name="pc_two_windows">GamePad用の2つ目のウィンドウ</string>
     <string name="pc_two_windows_hint">テレビ画面とGamePad画面を別々のウィンドウに表示します。%1$sでも切り替えられます。</string>
     <string name="pc_level_map_hint">プレイ中、GamePadのウィンドウにコースのマップを表示します。オフ：ゲームのGamePad画面。</string>
-    <string name="pc_cut_top">切り取りをゲームのウィンドウに表示</string>
-    <string name="pc_cut_top_hint">切り取り中、線を描く画面をゲームのウィンドウに表示します。オフ：GamePadのウィンドウのままです。</string>
+    <string name="pc_cut_top">キリトリをゲームのウィンドウに表示</string>
+    <string name="pc_cut_top_hint">キリトリ中、線を描く画面をゲームのウィンドウに表示します。オフ：GamePadのウィンドウのままです。</string>
     <string name="pc_page_advanced_hint">CPU待機の修正、ログ、シェーダーキャッシュ</string>
     <string name="opt_page_advanced_hint">VSync、CPU待機の修正、ログ、シェーダーキャッシュ</string>
     <string name="pc_rumble_hint">最後に使ったコントローラーを振動させます。</string>

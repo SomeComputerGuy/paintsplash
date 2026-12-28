@@ -632,8 +632,8 @@
     <string name="opt_cheat_scraps_hint">Chaque point marteau compte autant de fois : le maximum de peinture monte plus vite.</string>
     <string name="opt_cheat_cards">Cartes peintes</string>
     <string name="opt_cheat_cards_hint">Toutes vos cartes sont entièrement peintes.</string>
-    <string name="opt_cheat_things">Aussi les vrais objets</string>
-    <string name="opt_cheat_things_hint">Les cartes des vrais objets, comme le citron ou le ventilateur, sont peintes aussi.</string>
+    <string name="opt_cheat_things">Aussi les vrais trucs</string>
+    <string name="opt_cheat_things_hint">Les cartes des vrais trucs, comme le citron ou le ventilateur, sont peintes aussi.</string>
     <string name="opt_cheat_kamek">Désactiver Kamek</string>
     <string name="opt_cheat_kamek_hint">Kamek ne surgit plus dans les combats pour ensorceler vos cartes. Il reste dans l\'histoire.</string>
     <string name="opt_cheat_spin">Roulette de combat gratuite</string>
@@ -649,11 +649,11 @@
     <string name="opt_cheat_keep">Ne jamais perdre de cartes</string>
     <string name="opt_cheat_keep_hint">Les cartes utilisées ou données au musée reviennent dans votre jeu de cartes. Les ennemis ne peuvent pas les voler. Celles que prend Kamek ne reviennent que si vous gagnez.</string>
     <string name="opt_cheat_replicas">Les spécimens comptent comme vrais</string>
-    <string name="opt_cheat_replicas_hint">Les cartes spécimen des objets sont aussi fortes que les vraies en combat et servent aussi aux découpages. Une fois l\'option désactivée, elles redeviennent des spécimens.</string>
-    <string name="opt_cheat_copies">Objets sans limite</string>
-    <string name="opt_cheat_copies_hint">Obtenez le même objet ou spécimen autant de fois que vous voulez : chez l\'Essoreur, chez le vendeur du Resto Clémentine, à la roulette de combat et à sa place dans le niveau, où il réapparaît à chaque visite.</string>
-    <string name="opt_cheat_spin_things">Vrais objets à la roulette</string>
-    <string name="opt_cheat_spin_things_hint">La roulette de combat donne le vrai objet au lieu de son spécimen, mais non peint. Tant que vous avez encore cet objet, vous recevez le spécimen, sauf si « Objets sans limite » est activé.</string>
+    <string name="opt_cheat_replicas_hint">Les cartes spécimen des trucs sont aussi fortes que les vraies en combat et servent aussi aux découpages. Une fois l\'option désactivée, elles redeviennent des spécimens.</string>
+    <string name="opt_cheat_copies">Trucs sans limite</string>
+    <string name="opt_cheat_copies_hint">Obtenez le même truc ou spécimen autant de fois que vous voulez : chez l\'Essoreur, chez le vendeur du Resto Clémentine, à la roulette de combat et à sa place dans le niveau, où il réapparaît à chaque visite.</string>
+    <string name="opt_cheat_spin_things">Vrais trucs à la roulette</string>
+    <string name="opt_cheat_spin_things_hint">La roulette de combat donne le vrai truc au lieu de son spécimen, mais non peint. Tant que vous avez encore ce truc, vous recevez le spécimen, sauf si « Trucs sans limite » est activé.</string>
     <string name="opt_cheat_attack">Attaques parfaites</string>
     <string name="opt_cheat_attack_hint">Chaque attaque est « Excellent », sans appuyer sur rien.</string>
     <string name="opt_cheat_block">Parades parfaites</string>

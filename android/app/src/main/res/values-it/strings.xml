@@ -653,7 +653,7 @@
     <string name="opt_cheat_copies">Oggetti senza limite</string>
     <string name="opt_cheat_copies_hint">Ottieni lo stesso oggetto o la stessa replica tutte le volte che vuoi: alla Strizzeria, dal venditore della Trattoria Clementina, con Gira la carta! e al suo posto nel livello, dove ricompare a ogni visita.</string>
     <string name="opt_cheat_spin_things">Oggetti veri con Gira la carta!</string>
-    <string name="opt_cheat_spin_things_hint">Gira la carta! ti dà l\'oggetto vero al posto della replica, ma non colorato. Finché hai ancora quell\'oggetto ricevi la replica, a meno che «Oggetti senza limite» sia attivo.</string>
+    <string name="opt_cheat_spin_things_hint">Gira la carta! ti dà l\'oggetto vero al posto della replica, ma non colorato. Finché hai ancora quell\'oggetto ricevi la replica, a meno che «Oggetti senza limite» non sia attivo.</string>
     <string name="opt_cheat_attack">Attacchi perfetti</string>
     <string name="opt_cheat_attack_hint">Ogni attacco è \"Fantastico!\", senza premere nulla.</string>
     <string name="opt_cheat_block">Parate perfette</string>
