@@ -131,6 +131,8 @@ const Code kSites[] = {
     {0x0262B5D8, "bla import.paintsplash.Real60Add_3_13_31"}, {0x0262C0B0, "bla import.paintsplash.Real60Add_8_10_13"},
     {0x0229C864, "bla import.paintsplash.Real60SmoothStep_11_9_10_12_30_36"},
     {0x0229C8BC, "bla import.paintsplash.Real60SmoothStep_11_9_10_12_30_36"},
+    {0x0229E5E4, "bla import.paintsplash.Real60RideDirection"},
+    {0x0229EDEC, "bla import.paintsplash.Real60RideJumps"}, {0x0229EE40, "bla import.paintsplash.Real60RideJumps"}, {0x0229EE60, "bla import.paintsplash.Real60RideJumps"},
     {0x0229F0F0, "bla import.paintsplash.Real60SmoothStep_12_11_8_6_30_48"},
     {0x0229F268, "bla import.paintsplash.Real60SmoothStep_0_9_10_0_29_72"},
     {0x0229F2A4, "bla import.paintsplash.Real60SmoothStep_0_9_10_0_29_72"},
@@ -977,8 +979,6 @@ HLE(paintsplash, Real60WaySlot) {
     const uint32_t ring = c->r[31], at = ld32(ring + 396);
     c->r[7] = turns(ring + 396) ? at : (at ? at : ld32(ring + 404)) - 1;
 }
-namespace {
-// Poison that begins in the second half slows the walk of the first as well: the game reads the last place from the stack.
 // A late picture in which two whole steps begin writes its direction for both.
 HLE(paintsplash, Real60WaysGoOn) {
     const uint32_t ring = c->r[31], most = c->r[0];
@@ -1205,6 +1205,24 @@ double gap_of_step(uint32_t at, double now, double gap, double limit) {
     return gap;
 }
 }
+// The game counts degrees on past 180, or back, so that the target is always the short way round: what is kept follows.
+namespace {
+void same_turn(uint32_t at, double now, double target) {
+    if (!splits()) return;
+    std::lock_guard lock(g_lock);
+    Smooth& s = g_smooths[at];
+    const double turned = 360 * std::round((now - s.left) / 360);
+    if (turned != 0 && now == (float)(s.left + turned)) s.left = now, s.from += turned, s.to += turned;
+    s.to += 360 * std::round((target - s.to) / 360);
+}
+}
+HLE(paintsplash, Real60RideNear) {
+    const uint32_t at = c->r[30] + 48;
+    const double now = ldf32(at), gap = c->f[11].ps0;
+    same_turn(at, now, now + gap);
+    if (splits()) c->f[21].ps0 = c->f[21].ps1 = std::fabs(gap_of_step(at, now, gap, c->f[9].ps0));
+    cr_set_f(c, 0, c->f[21].ps0, c->f[9].ps0);
+}
 #define REAL60_SMOOTH_STEP(to, gap, share, now, base, offset)                                 \
     HLE(paintsplash, Real60SmoothStep_##to##_##gap##_##share##_##now##_##base##_##offset) {   \
         c->f[to].ps0 = c->f[to].ps1 = (float)smooth(c->r[base] + offset, c->f[now].ps0, c->f[gap].ps0, c->f[share].ps0 * (splits() ? 2.0 / g_step : 1)); \
@@ -1231,7 +1249,6 @@ REAL60_NEAR(10, 0, 8, 3, 16)
 REAL60_NEAR(10, 0, 9, 3, 36)
 REAL60_NEAR(12, 0, 8, 9, 32)
 REAL60_NEAR(12, 0, 8, 11, 36)
-REAL60_NEAR(21, 9, 11, 30, 48)
 REAL60_SLIDES(7, 12, 7, 28, 0)
 REAL60_SLIDES(13, 8, 9, 28, 4)
 // The neck of the dragon that Mario rides turns with a share of a curve that runs for two seconds, begun again in every picture.
