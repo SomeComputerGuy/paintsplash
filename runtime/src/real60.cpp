@@ -53,8 +53,8 @@ const Code kSites[] = {
     {0x0227EFDC, "bla import.paintsplash.Real60Hits_7_12"}, {0x0227EEE4, "bla import.paintsplash.Real60HitNormal"},
     {0x022A7DDC, "bla import.paintsplash.Real60SlowAfter_9_10"},
     {0x022A8248, "bla import.paintsplash.Real60DampFirst_31_31_0_31_20"}, {0x022A8334, "bla import.paintsplash.Real60Smooth_1_12_30_9_31_28"},
-    {0x022A8338, "bla import.paintsplash.Real60Smooth_10_13_30_10_31_32"}, {0x022ABC48, "bla import.paintsplash.Real60UpOnce_12_12_31_396"},
-    {0x022ABC70, "bla import.paintsplash.Real60UpOnce_12_12_31_396"},
+    {0x022A8338, "bla import.paintsplash.Real60Smooth_10_13_30_10_31_32"}, {0x022ABC48, "bla import.paintsplash.Real60WaysGoOn"},
+    {0x022ABC70, "bla import.paintsplash.Real60WaysKept"},
     {0x022A8ED4, "bla import.paintsplash.Real60Way"},
     {0x022AC74C, "bla import.paintsplash.Real60WayOf_9_1_30"}, {0x022AC7BC, "bla import.paintsplash.Real60WayOf_9_1_30"},
     {0x022AC818, "bla import.paintsplash.Real60WayOf_9_1_30"}, {0x022AC948, "bla import.paintsplash.Real60WayOf_9_8_10"},
@@ -979,6 +979,21 @@ HLE(paintsplash, Real60WaySlot) {
 }
 namespace {
 // Poison that begins in the second half slows the walk of the first as well: the game reads the last place from the stack.
+// A late picture in which two whole steps begin writes its direction for both.
+HLE(paintsplash, Real60WaysGoOn) {
+    const uint32_t ring = c->r[31], most = c->r[0];
+    uint32_t at = c->r[12] + 1;
+    if (splits()) {
+        at = c->r[12];
+        for (int left = turns(ring + 396); left > 0; left--) {
+            const uint32_t slot = ring + 12 + 12 * at;
+            stf32(slot, (float)c->f[31].ps0), stf32(slot + 4, (float)c->f[30].ps0), stf32(slot + 8, (float)c->f[27].ps0);
+            at = at + 1 < most ? at + 1 : 0;
+        }
+    }
+    c->r[12] = at;
+}
+HLE(paintsplash, Real60WaysKept) { c->r[12] = splits() ? std::min(c->r[12] + turns(c->r[31] + 396), c->r[0]) : c->r[12] + 1; }
 void walked_in_poison(Cpu* c) {
     if (!starts_late(c->r[30] + 24)) return;
     for (uint32_t i = 0; i < 12; i += 4) st32(c->r[1] + 8 + i, ld32(c->r[31] + kPlaceBefore + i));
@@ -1704,7 +1719,6 @@ REAL60_FALL(6, 12, 13, 0)
 REAL60_FALL(13, 11, 13, 12)
 REAL60_UP_ONCE(10, 10, 3, 0)
 REAL60_UP_ONCE(12, 12, 30, 2668)
-REAL60_UP_ONCE(12, 12, 31, 396)
 REAL60_UP_ONCE(12, 12, 31, 2664)
 REAL60_DAMP_FIRST(31, 31, 0, 31, 20)
 REAL60_ADD_FIRST(8, 8, 12, 3, 36)
