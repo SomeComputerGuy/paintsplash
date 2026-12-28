@@ -8,6 +8,7 @@
 #include <string>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 #include "fast_scene.h"
 #include "release.h"
@@ -125,6 +126,37 @@ const Code kSites[] = {
     {0x02625128, "bla import.paintsplash.Real60Add_8_10_13"}, {0x0262B2D4, "bla import.paintsplash.Real60Add_10_9_28"},
     {0x0262B32C, "bla import.paintsplash.Real60Add_13_10_28"}, {0x0262B384, "bla import.paintsplash.Real60Add_12_11_28"},
     {0x0262B5D8, "bla import.paintsplash.Real60Add_3_13_31"}, {0x0262C0B0, "bla import.paintsplash.Real60Add_8_10_13"},
+    {0x0229C864, "bla import.paintsplash.Real60SmoothStep_11_9_10_12_30_36"},
+    {0x0229C8BC, "bla import.paintsplash.Real60SmoothStep_11_9_10_12_30_36"},
+    {0x0229F0F0, "bla import.paintsplash.Real60SmoothStep_12_11_8_6_30_48"},
+    {0x0229F268, "bla import.paintsplash.Real60SmoothStep_0_9_10_0_29_72"},
+    {0x0229F2A4, "bla import.paintsplash.Real60SmoothStep_0_9_10_0_29_72"},
+    {0x022A0150, "bla import.paintsplash.Real60SmoothStep_11_8_10_7_3_16"},
+    {0x022A0194, "bla import.paintsplash.Real60SmoothStep_12_9_11_12_3_36"},
+    {0x022A0274, "bla import.paintsplash.Real60SmoothStep_9_10_11_9_9_32"},
+    {0x022A02D4, "bla import.paintsplash.Real60SmoothStep_13_12_7_13_11_36"},
+    {0x02298B58, "bla import.paintsplash.Real60SmoothStep_30_0_9_1_29_84"},
+    {0x022A013C, "bla import.paintsplash.Real60Near_10_0_8_3_16"},
+    {0x022A0160, "bla import.paintsplash.Real60Near_10_0_9_3_36"},
+    {0x022A0248, "bla import.paintsplash.Real60Near_12_0_8_9_32"},
+    {0x022A02AC, "bla import.paintsplash.Real60Near_12_0_8_11_36"},
+    {0x0229F098, "bla import.paintsplash.Real60Near_21_9_11_30_48"},
+    {0x0229F0DC, "bla import.paintsplash.Real60Near_21_9_11_30_48"},
+    {0x0217E76C, "bla import.paintsplash.Real60Slides_7_12_7_28_0"},
+    {0x0217E774, "bla import.paintsplash.Real60Slides_13_8_9_28_4"},
+    {0x0229D27C, "bla import.paintsplash.Real60Twist"},
+    {0x022A1858, "bla import.paintsplash.Real60FromWallsBack"}, {0x022A1780, "bla import.paintsplash.Real60FromWallsAll"}, {0x022A17B4, "bla import.paintsplash.Real60FromWalls"},
+    {0x022C4518, "bla import.paintsplash.Real60ShoveKept"},
+    {0x02295D4C, "bla import.paintsplash.Real60SideCameraComes"},
+    {0x022DE1AC, "bla import.paintsplash.Real60Follows"},
+    {0x02298B6C, "bla import.paintsplash.Real60IsThere_9_11"},
+    {0x0229FAF4, "bla import.paintsplash.Real60LeftToZero_9_12_25"},
+    {0x0232FD54, "bla import.paintsplash.Real60SlopePull"},
+    {0x0232FDB8, "bla import.paintsplash.Real60SlopeWay"},
+    {0x0232A6C0, "bla import.paintsplash.Real60SlopeSteps"},
+    {0x023165CC, "bla import.paintsplash.Real60WholeStepHalf_29_12_0"},
+    {0x02316744, "bla import.paintsplash.Real60DownTest_12_12"},
+    {0x021261C4, "bla import.paintsplash.Real60Sub_10_11_12"},
 };
 
 // Every place where a time that runs with the pictures decides that something is over, or a roll decides that something happens.
@@ -178,6 +210,23 @@ const Code kLeaves[] = {
 };
 
 const Code kInstead[] = {{0x0224FCB4, "import.paintsplash.Real60Jump"}};  // whole functions that we do ourselves at Native 60
+
+// Parts of functions that run once for every whole step, from the state at its beginning. What they show is half of the way in the first half; the second half runs the same whole step again, with what is true then.
+struct Section {
+    uint32_t from;
+    const char* first;
+    uint32_t to;
+    const char* then;
+    const char* name;
+};
+const Section kSections[] = {
+    {0x0217C4B0, "lwz r3,20(r30)", 0x0217C694, "lfs f10,724(r31)", "Panel"},
+    {0x022952B4, "lbz r8,2(r30)", 0x022954F0, "addi r5,r1,20", "SideCamera"},
+    {0x0229FB64, "lwz r8,72(r31)", 0x022A0054, "lmw r27,20(r1)", "Bait"},
+    {0x0231D528, "mr r3,r30", 0x0231D8D4, "lwz r28,112(r1)", "Camera"},
+    {0x023AC4E0, "lfs f8,384(r30)", 0x023AC584, "lbz r6,306(r30)", "Fills"},
+    {0x02403834, "li r23,0", 0x02403980, "lmw r23,60(r1)", "InkDrop"},
+};
 
 struct Rounds {
     uint32_t usa;
@@ -318,6 +367,24 @@ addi r1, r1, 0x10
 b 0x%08X
 0x%08X = b _Real60Leaf%d
 )ASM", n, s.text, r0 ? "stw r0, 8(r1)\n" : "", release::code(s.usa + 4), release::code(s.usa), n);
+        out += part;
+        n++;
+    }
+    for (const Section& s : kSections) {
+        char part[640];
+        snprintf(part, sizeof part, R"ASM(.origin = codecave
+_Real60Section%d:
+bl import.paintsplash.Real60%sBegin
+%s
+b 0x%08X
+_Real60SectionEnd%d:
+bl import.paintsplash.Real60%sEnd
+bne _Real60Section%d
+%s
+b 0x%08X
+0x%08X = b _Real60Section%d
+0x%08X = b _Real60SectionEnd%d
+)ASM", n, s.name, s.first, release::code(s.from + 4), n, s.name, n, s.then, release::code(s.to + 4), release::code(s.from), n, release::code(s.to), n);
         out += part;
         n++;
     }
@@ -555,6 +622,15 @@ void lend_steps(float k) {
     }
     g_inside = true;
 }
+void take_steps_back() {
+    g_inside = g_last = false;
+    const uint32_t timer = ld32(kTimer);
+    const float k = g_factor;
+    for (size_t i = 0; i < std::size(kSteps); i++) {
+        const float now = ldf32(timer + kSteps[i]);
+        stf32(timer + kSteps[i], now == g_seen[i] ? g_kept[i] : now / k);
+    }
+}
 void begin(Cpu* c, bool run) {
     if (!g_on) return ret(c, 1);
     if (g_inside) {
@@ -625,13 +701,7 @@ HLE(paintsplash, Real60ScriptsEnd) {
         g_nested--;
         return;
     }
-    g_inside = g_last = false;
-    const uint32_t timer = ld32(kTimer);
-    const float k = g_factor;
-    for (size_t i = 0; i < std::size(kSteps); i++) {
-        const float now = ldf32(timer + kSteps[i]);
-        stf32(timer + kSteps[i], now == g_seen[i] ? g_kept[i] : now / k);
-    }
+    take_steps_back();
 }
 
 HLE(paintsplash, Real60AnimeTurn) {
@@ -1032,6 +1102,327 @@ double smooth(uint32_t at, double now, double gap, double share) {
     return s.left = (float)value;
 }
 }
+namespace {
+double field_step() { return ldf32(ld32(kTimer) + 136) * 2 / g_step; }
+// Whether a value is so near its target that the game puts it there: for the second half that is asked where the whole step began.
+double gap_of_step(uint32_t at, double now, double gap, double limit) {
+    if (!splits()) return gap;
+    std::lock_guard lock(g_lock);
+    Smooth& s = g_smooths[at];
+    if (kept_from_half(s.picture) && s.left == now) return now + gap - s.from;
+    if (g_open == g_mid && std::fabs(gap) < limit) s = {g_picture, now, (float)(now + gap), now + gap};
+    return gap;
+}
+}
+#define REAL60_SMOOTH_STEP(to, gap, share, now, base, offset)                                 \
+    HLE(paintsplash, Real60SmoothStep_##to##_##gap##_##share##_##now##_##base##_##offset) {   \
+        c->f[to].ps0 = c->f[to].ps1 = (float)smooth(c->r[base] + offset, c->f[now].ps0, c->f[gap].ps0, c->f[share].ps0 * (splits() ? 2.0 / g_step : 1)); \
+    }
+#define REAL60_NEAR(abs, limit, gap, base, offset)                                            \
+    HLE(paintsplash, Real60Near_##abs##_##limit##_##gap##_##base##_##offset) {                \
+        if (splits()) c->f[abs].ps0 = c->f[abs].ps1 = std::fabs(gap_of_step(c->r[base] + offset, ldf32(c->r[base] + offset), c->f[gap].ps0, c->f[limit].ps0)); \
+        cr_set_f(c, 0, c->f[abs].ps0, c->f[limit].ps0);                                       \
+    }
+#define REAL60_SLIDES(to, now, gap, base, offset)                                             \
+    HLE(paintsplash, Real60Slides_##to##_##now##_##gap##_##base##_##offset) {                 \
+        const double native = c->f[now].ps0 + c->f[to == 7 ? 0 : 11].ps0;                     \
+        c->f[to].ps0 = c->f[to].ps1 = (float)(splits() ? smooth(c->r[base] + offset, c->f[now].ps0, c->f[gap].ps0, 0.25) : native); \
+    }
+REAL60_SMOOTH_STEP(11, 9, 10, 12, 30, 36)
+REAL60_SMOOTH_STEP(12, 11, 8, 6, 30, 48)
+REAL60_SMOOTH_STEP(0, 9, 10, 0, 29, 72)
+REAL60_SMOOTH_STEP(11, 8, 10, 7, 3, 16)
+REAL60_SMOOTH_STEP(12, 9, 11, 12, 3, 36)
+REAL60_SMOOTH_STEP(9, 10, 11, 9, 9, 32)
+REAL60_SMOOTH_STEP(13, 12, 7, 13, 11, 36)
+REAL60_SMOOTH_STEP(30, 0, 9, 1, 29, 84)
+REAL60_NEAR(10, 0, 8, 3, 16)
+REAL60_NEAR(10, 0, 9, 3, 36)
+REAL60_NEAR(12, 0, 8, 9, 32)
+REAL60_NEAR(12, 0, 8, 11, 36)
+REAL60_NEAR(21, 9, 11, 30, 48)
+REAL60_SLIDES(7, 12, 7, 28, 0)
+REAL60_SLIDES(13, 8, 9, 28, 4)
+// The neck of the dragon that Mario rides turns with a share of a curve that runs for two seconds, begun again in every picture.
+HLE(paintsplash, Real60Twist) {
+    const uint32_t at = c->r[30] + 12;
+    if (splits()) {
+        const double now = ldf32(at), rest = 1 - (field_step() + 0.1) / 120;
+        c->f[1].ps0 = c->f[1].ps1 = (float)smooth(at, now, ldf32(at + 4) - now, 1 - rest * rest);
+    }
+    stf32(at, (float)c->f[1].ps0);
+}
+
+// The ride is pushed away from walls once in a whole step, from where it is at the end of it. The first half shows half of the push, the second half takes that back and pushes from its own place.
+namespace {
+struct PushHalf {
+    uint32_t figure = 0, picture = 0;
+    double x = 0, z = 0;
+} g_from_walls;
+// The share of the push that this picture gives, and how much of it only shows the half of a whole step.
+void from_walls(Cpu* c, double x, double z, double share) {
+    const int wholes = (g_step + g_mid) / 2;
+    const double left = splits() ? std::pow(1 - share, wholes) : 1 - share, shown = splits() && g_open ? left * share / 2 : 0;
+    PushHalf& p = g_from_walls;
+    if (p.figure != c->r[31] || p.picture != g_picture) p = {c->r[31], g_picture};
+    p.x += x * shown, p.z += z * shown;
+    x *= 1 - left + shown, z *= 1 - left + shown;
+    const uint32_t place = c->r[31] + kPlace;
+    c->f[1].ps0 = c->f[1].ps1 = c->f[11].ps0 = c->f[11].ps1 = (float)(ldf32(place) + x);
+    c->f[31].ps0 = c->f[31].ps1 = (float)(ldf32(place + 8) + z);
+}
+}
+HLE(paintsplash, Real60FromWallsBack) {
+    c->r[3] = c->r[30];
+    const uint32_t figure = c->r[31];
+    PushHalf& p = g_from_walls;
+    if (p.figure != figure || !kept_from_half(p.picture) || (p.x == 0 && p.z == 0)) return;
+    stf32(figure + kPlaceX, (float)(ldf32(figure + kPlaceX) - p.x)), stf32(figure + kPlaceZ, (float)(ldf32(figure + kPlaceZ) - p.z));
+    st8(figure + 1354, 1), st32(figure + 1316, ld32(figure + 1316) & ~8u);  // as the game marks a figure that has moved
+    if (!ld8(figure + 1364)) st32(figure + 1360, ld32(figure + 1360) | 5);
+}
+HLE(paintsplash, Real60FromWallsAll) {
+    if (splits()) from_walls(c, c->f[11].ps0 - c->f[1].ps0, c->f[9].ps0 - c->f[31].ps0, 1);
+    else c->f[31].ps0 = c->f[31].ps1 = c->f[9].ps0;
+}
+HLE(paintsplash, Real60FromWalls) {
+    if (splits()) from_walls(c, c->f[12].ps0, c->f[11].ps0, c->f[10].ps0);
+    else c->f[31].ps0 = c->f[31].ps1 = (float)std::fma(c->f[11].ps0, c->f[10].ps0, c->f[31].ps0);
+}
+HLE(paintsplash, Real60ShoveKept) {
+    const double left = c->f[11].ps0, kept = c->f[0].ps0;
+    c->f[11].ps0 = c->f[11].ps1 = (float)(splits() ? smooth(c->r[31] + 2460, left, -left, 1 - kept) : left * kept);
+}
+// The camera of the parts seen from the side comes 1/8 nearer in every picture.
+HLE(paintsplash, Real60SideCameraComes) {
+    constexpr double kShare = 0.125;
+    const uint32_t made = c->r[1] + 32, at = c->r[3] + 96;
+    for (uint32_t i = 0; splits() && i < 12; i += 4) {
+        const double now = ldf32(at + i);
+        stf32(made + i, (float)smooth(at + i, now, (ldf32(made + i) - now) / kShare, kShare));
+    }
+    st32(at, ld32(made));
+}
+HLE(paintsplash, Real60Follows) {
+    const uint32_t figure = c->r[3] = c->r[31], z = c->r[1] + 16;
+    const double used = 0.125 * c->f[31].ps0, share = used * 2 / g_step;
+    if (!splits() || used <= 0) return;
+    const double x = c->f[10].ps0, y = c->f[10].ps1, deep = ldf32(figure + kPlaceZ);
+    c->f[9].ps0 = (float)smooth(figure + kPlaceX, x, (c->f[9].ps0 - x) / used, share);
+    c->f[9].ps1 = (float)smooth(figure + kPlaceX + 4, y, (c->f[9].ps1 - y) / used, share);
+    stf32(z, (float)smooth(figure + kPlaceZ, deep, (ldf32(z) - deep) / used, share));
+}
+HLE(paintsplash, Real60IsThere_9_11) { cr_set_f(c, 0, whole() ? c->f[9].ps0 : std::max(c->f[9].ps0, c->f[11].ps0), c->f[11].ps0); }
+HLE(paintsplash, Real60LeftToZero_9_12_25) {
+    const double left = (float)(c->f[12].ps0 - c->f[25].ps0);
+    c->f[9].ps0 = c->f[9].ps1 = whole() ? left : std::max(left, 0.0);
+}
+HLE(paintsplash, Real60WholeStepHalf_29_12_0) { c->f[29].ps0 = c->f[29].ps1 = (float)(c->f[12].ps0 * c->f[0].ps0 * (splits() ? 2.0 / g_step : 1)); }
+
+// Mario slides down a slope: the speed grows to a limit, the way is the one of the whole step.
+namespace {
+float g_pull = 0;
+}
+HLE(paintsplash, Real60SlopePull) {
+    g_pull = (float)c->f[26].ps0;
+    cr_set_f(c, 0, c->f[26].ps0, c->f[31].ps0);
+}
+HLE(paintsplash, Real60SlopeWay) {
+    const uint32_t at = c->r[26];
+    if (!splits() || c->f[28].ps0 <= 0) return stf32(at, (float)c->f[11].ps0);
+    const float ticks = (float)field_step(), most = ldf32(c->r[1] + 32), least = ldf32(c->r[1] + 36);
+    const double way = in_halves(at, [&]() -> double {
+        const float speed = ldf32(at);
+        float pull = g_pull, after = (float)((double)pull * ticks + speed);
+        if ((pull > 0 && after > most) || (pull < 0 && after < least)) {
+            pull = ((pull > 0 ? most : least) - speed) / ticks;
+            after = (float)((double)pull * ticks + speed);
+        }
+        stf32(at, pull > 0 ? std::min(after, most) : std::max(after, least));
+        return (float)((double)speed * ticks + 0.5f * pull * ticks * ticks);
+    }, [&] { return ld32(at); });
+    c->f[11].ps0 = c->f[11].ps1 = ldf32(at);
+    c->f[24].ps0 = c->f[24].ps1 = (float)way;
+}
+HLE(paintsplash, Real60SlopeSteps) { c->f[9].ps0 = c->f[9].ps1 = (float)(c->f[8].ps0 - c->f[26].ps0 / each()); }
+
+namespace {
+struct Span {
+    enum Kind { kKept, kShown, kTurned };  // kTurned: degrees, the short way round
+    uint32_t at, words;
+    Kind kind;
+    bool operator==(const Span&) const = default;
+};
+struct Place3 {
+    double x = 0, y = 0, z = 0;
+};
+Place3 place_at(uint32_t at) { return {ldf32(at), ldf32(at + 4), ldf32(at + 8)}; }
+void put_place(uint32_t at, const Place3& p) { stf32(at, (float)p.x), stf32(at + 4, (float)p.y), stf32(at + 8, (float)p.z); }
+struct Halfway {
+    uint32_t picture = 0;
+    bool open = false;
+    std::vector<Span> spans;
+    std::vector<uint32_t> from, left;
+    Place3 begin, before;  // the cameras: where Mario was at the beginning of this whole step and of the one before, or the target in the picture before
+};
+Kept<Halfway> g_halfway;
+struct Running {
+    bool on = false;
+    int end = 0;  // the tick of this picture at which the whole step that runs now is over
+    std::vector<Span> spans;
+    Halfway* half = nullptr;
+    uint32_t places[9];
+    Place3 target;
+    uint32_t object = 0, count = 0;
+    double step = 0;
+} g_run;
+
+template <class Each> void each_word(const std::vector<Span>& spans, Each each) {
+    size_t i = 0;
+    for (const Span& s : spans)
+        for (uint32_t k = 0; k < s.words; k++) each(s.at + 4 * k, i++, s.kind);
+}
+std::vector<uint32_t> words(const std::vector<Span>& spans) {
+    std::vector<uint32_t> out;
+    each_word(spans, [&](uint32_t at, size_t, Span::Kind) { out.push_back(ld32(at)); });
+    return out;
+}
+float as_float(uint32_t v) {
+    float f;
+    memcpy(&f, &v, sizeof f);
+    return f;
+}
+// Where something will be at the end of the whole step that runs now, when it goes on as in this picture.
+Place3 at_end(const Place3& last, const Place3& now) {
+    if (g_run.end == g_step) return now;
+    auto then = [](double a, double b) { return a + (b - a) * g_run.end / g_step; };
+    return {then(last.x, now.x), then(last.y, now.y), then(last.z, now.z)};
+}
+bool section_begins(uint32_t object, std::vector<Span> spans) {
+    if (!g_run.on) {
+        if (!splits()) return false;
+        if (g_halfway.size() > kMostKept) g_halfway.clear();
+        Halfway& h = g_halfway[object];
+        g_run.on = true;
+        g_run.end = g_mid ? 1 : 2;
+        g_run.half = &h;
+        if (h.open && kept_from_half(h.picture) && h.spans == spans)
+            each_word(spans, [&](uint32_t at, size_t i, Span::Kind) {
+                if (ld32(at) == h.left[i]) st32(at, h.from[i]);
+            });
+    }
+    g_run.spans = std::move(spans);
+    g_run.half->from = words(g_run.spans);
+    lend_steps(2.0f / g_step);
+    return true;
+}
+// Says whether one more whole step begins in this picture.
+bool section_ends(Cpu* c, bool* half_way = nullptr) {
+    bool more = false;
+    if (g_run.on) {
+        take_steps_back();
+        Halfway& h = *g_run.half;
+        h.open = g_run.end > g_step;
+        if (!h.open) more = (g_run.end += 2) <= g_step + 1;
+        if (!more) g_run.on = false, h.picture = g_picture;
+        if (h.open) {
+            each_word(g_run.spans, [&](uint32_t at, size_t i, Span::Kind kind) {
+                if (kind == Span::kKept) return;
+                const double from = as_float(h.from[i]);
+                double way = ldf32(at) - from;
+                if (kind == Span::kTurned) way = std::remainder(way, 360.0);
+                stf32(at, (float)(from + way / 2));
+            });
+            h.left = words(g_run.spans);
+            h.spans = g_run.spans;
+        }
+        if (half_way) *half_way = h.open;
+    }
+    cr_set_s(c, 0, more, 0);
+    return more;
+}
+}
+
+// The panel of a card in battle runs to its place in a number of steps.
+HLE(paintsplash, Real60PanelBegin) { section_begins(c->r[31], {{c->r[31] + 716, 3, Span::kShown}, {c->r[31] + 740, 1, Span::kKept}, {c->r[31] + 768, 1, Span::kShown}}); }
+HLE(paintsplash, Real60PanelEnd) {
+    bool half = false;
+    section_ends(c, &half);
+    if (!half) return;
+    auto part = [&](uint32_t whole) { return (ldf32(c->r[31] + whole) - ldf32(c->r[31] + 768)) / 100; };
+    c->f[26].ps0 = c->f[26].ps1 = (float)part(688);
+    c->f[25].ps0 = c->f[25].ps1 = (float)std::max(part(680), 0.0);
+    c->f[27].ps0 = c->f[27].ps1 = (float)part(684);
+}
+
+// The bait that hangs before the dragon swings, and its shadow follows 31 steps later.
+HLE(paintsplash, Real60BaitBegin) {
+    const uint32_t bait = c->r[31];
+    std::vector<Span> spans{{bait + 84, 1, Span::kTurned}, {bait + 92, 1, Span::kTurned}, {bait + 104, 2, Span::kKept}, {bait + 116, 65, Span::kKept}};
+    for (uint32_t joint : {72, 76, 80}) spans.push_back({ld32(ld32(bait + joint) + 108) + 32, 3, Span::kTurned});
+    if (section_begins(bait, std::move(spans))) c->f[25].ps0 = c->f[25].ps1 = ldf32(ld32(kTimer) + 136);
+}
+HLE(paintsplash, Real60BaitEnd) {
+    section_ends(c);
+    if (!splits()) return;
+    for (uint32_t joint : {72, 76, 80}) st8(ld32(ld32(ld32(c->r[31] + joint) + 108) + 16), 1);
+}
+
+// The camera follows a place near Mario with a share of the way in every picture, and gives way when he walks faster than in the picture before.
+HLE(paintsplash, Real60CameraBegin) {
+    constexpr uint32_t kLeash = 2844, kFollows = 2440 + 364;
+    const uint32_t mario = c->r[30];
+    const bool first = !g_run.on;
+    if (!section_begins(mario, {{mario + kLeash, 2, Span::kShown}, {mario + kFollows, 9, Span::kShown}})) return;
+    Halfway& h = *g_run.half;
+    if (first) {
+        for (uint32_t i = 0; i < 9; i++) g_run.places[i] = ld32(mario + kPlace + 4 * i);
+        if (h.picture + 1 != g_picture) h.begin = place_at(mario + kLastPlace), h.before = place_at(mario + kPlaceBefore);
+    }
+    for (uint32_t i = 0; i < 9; i++) st32(mario + kPlace + 4 * i, g_run.places[i]);
+    const Place3 end = at_end(place_at(mario + kLastPlace), place_at(mario + kPlace));
+    put_place(mario + kPlace, end), put_place(mario + kLastPlace, h.begin), put_place(mario + kPlaceBefore, h.before);
+    if (g_run.end <= g_step) h.before = h.begin, h.begin = end;
+}
+HLE(paintsplash, Real60CameraEnd) {
+    const uint32_t mario = c->r[30];
+    const bool ran = g_run.on;
+    if (section_ends(c) || !ran) return;
+    for (uint32_t i = 0; i < 9; i++) st32(mario + kPlace + 4 * i, g_run.places[i]);
+}
+
+HLE(paintsplash, Real60SideCameraBegin) {
+    const uint32_t target = c->r[1] + 8;
+    if (!g_run.on) g_run.object = c->r[3], g_run.target = place_at(target);
+    c->r[3] = g_run.object;
+    if (!section_begins(c->r[30], {{c->r[30], 1, Span::kKept}, {c->r[3] + 12, 3, Span::kShown}})) return;
+    const Halfway& h = *g_run.half;
+    put_place(target, h.picture + 1 == g_picture ? at_end(h.begin, g_run.target) : g_run.target);
+}
+HLE(paintsplash, Real60SideCameraEnd) {
+    const bool ran = g_run.on;
+    const uint32_t place = c->r[1] + 8, camera = c->r[3] + 12;
+    if (ran) put_place(camera, place_at(place));
+    if (section_ends(c) || !ran) return;
+    put_place(place, place_at(camera));
+    g_run.half->begin = g_run.target;
+}
+
+// Paint that fills a cutout or a card, faster and faster.
+HLE(paintsplash, Real60FillsBegin) {
+    if (section_begins(c->r[30], {{c->r[30] + 360, 1, Span::kShown}, {c->r[30] + 380, 1, Span::kKept}, {c->r[30] + 384, 1, Span::kShown}})) c->f[30].ps0 = c->f[30].ps1 = ldf32(ld32(kTimer) + 88);
+}
+HLE(paintsplash, Real60FillsEnd) { section_ends(c); }
+
+HLE(paintsplash, Real60InkDropBegin) {
+    if (!g_run.on) g_run.count = c->r[31], g_run.step = c->f[29].ps0;
+    c->r[31] = g_run.count;
+    std::vector<Span> spans;
+    for (uint32_t i = 0; i < g_run.count; i++) spans.push_back({ld32(c->r[29] + 752) + 44 * i, 6, Span::kShown});
+    if (section_begins(c->r[29], std::move(spans))) c->f[29].ps0 = c->f[29].ps1 = (float)(g_run.step * 2 / g_step);
+}
+HLE(paintsplash, Real60InkDropEnd) { section_ends(c); }
+
 HLE(paintsplash, Real60NearlyThere) {
     const uint32_t at = c->r[31] + 4108;
     double gap = c->f[11].ps0;
@@ -1256,6 +1647,7 @@ REAL60_ADD(13, 13, 0)
 REAL60_ADD(13, 13, 30)
 REAL60_ADD_PART(9, 13, 8, 12)
 REAL60_SUB(8, 31, 12)
+REAL60_SUB(10, 11, 12)
 REAL60_SUB(0, 13, 0)
 REAL60_SUB(1, 1, 30)
 REAL60_PART(30, 1)
