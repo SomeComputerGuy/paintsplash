@@ -650,6 +650,8 @@
     <string name="opt_cheat_keep_hint">Les cartes utilisées ou données au musée reviennent dans votre jeu de cartes. Les ennemis ne peuvent pas les voler. Celles que prend Kamek ne reviennent que si vous gagnez.</string>
     <string name="opt_cheat_replicas">Les spécimens comptent comme vrais</string>
     <string name="opt_cheat_replicas_hint">Les cartes spécimen des objets sont aussi fortes que les vraies en combat et servent aussi aux découpages. Une fois l\'option désactivée, elles redeviennent des spécimens.</string>
+    <string name="opt_cheat_copies">Objets sans limite</string>
+    <string name="opt_cheat_copies_hint">Obtenez le même objet ou spécimen autant de fois que vous voulez : chez l\'Essoreur, à la roulette de combat et à sa place dans le niveau, où il réapparaît à chaque visite.</string>
     <string name="opt_cheat_attack">Attaques parfaites</string>
     <string name="opt_cheat_attack_hint">Chaque attaque est « Excellent », sans appuyer sur rien.</string>
     <string name="opt_cheat_block">Parades parfaites</string>

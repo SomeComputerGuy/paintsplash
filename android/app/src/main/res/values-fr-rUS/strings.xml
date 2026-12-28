@@ -4,4 +4,6 @@
     <string name="opt_cheat_spin_hint">Le Mélange de combat coûte 0 pièce, même si vous retournez les cartes ou les ralentissez.</string>
     <string name="opt_cheat_replicas">Les répliques comptent comme vraies</string>
     <string name="opt_cheat_replicas_hint">Les répliques d\'objets sont aussi fortes que les vraies cartes en combat et servent aussi aux découpages. Une fois l\'option désactivée, elles redeviennent des répliques.</string>
+    <string name="opt_cheat_copies">Objets sans limite</string>
+    <string name="opt_cheat_copies_hint">Obtenez le même objet ou la même réplique autant de fois que vous voulez : chez LePresseur, au Mélange de combat et à sa place dans le niveau, où il réapparaît à chaque visite.</string>
 </resources>

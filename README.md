@@ -372,6 +372,7 @@ Switch them on and off while you play. Back up your save first.
 - **Painted cards:** all your cards are fully painted
 - **Never lose cards:** cards you use come back to your deck
 - **Replicas count as real:** replica Thing cards are as strong as the real ones in battle and also work at cutouts
+- **No limit on Things:** get the same Thing or replica again and again, from the Wringer, Battle Spin and its place in the level
 - **Free shops:** everything in every shop costs 0 coins
 - **Card shop sells everything:** all the cards it has at the end of the game, at their normal prices
 - **9999 coins**

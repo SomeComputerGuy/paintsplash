@@ -148,7 +148,7 @@ std::vector<Row> rows() {
     }
     all.insert(all.end(), {heading("opt_group_third_party"), open, heading("opt_group_cheats"), {.kind = Row::Note, .label = text("cheats_backup")}, cheat("cheats", false)});
     if (options::number("cheats", 0)) {
-        for (const char* name : {"cheat_strike", "cheat_attack", "cheat_block", "cheat_kamek", "cheat_spin", "cheat_hp", "cheat_hearts", "cheat_mushrooms", "cheat_cards", "cheat_keep", "cheat_replicas", "cheat_shop", "cheat_stock", "cheat_coins", "cheat_paint"}) {
+        for (const char* name : {"cheat_strike", "cheat_attack", "cheat_block", "cheat_kamek", "cheat_spin", "cheat_hp", "cheat_hearts", "cheat_mushrooms", "cheat_cards", "cheat_keep", "cheat_replicas", "cheat_copies", "cheat_shop", "cheat_stock", "cheat_coins", "cheat_paint"}) {
             all.push_back(cheat(name));
             if (!strcmp(name, "cheat_cards") && options::number(name, 0)) all.push_back(cheat("cheat_things"));
             if (!strcmp(name, "cheat_paint")) all.push_back(scraps());

@@ -637,6 +637,8 @@
     <string name="opt_cheat_keep_hint">Карты, которые вы использовали или отдали в музей, возвращаются в колоду. Враги не могут их украсть. Карты, которые забрал Камек, вернутся, только если вы победите.</string>
     <string name="opt_cheat_replicas">Копии действуют как настоящие</string>
     <string name="opt_cheat_replicas_hint">Копии карт вещей в бою так же сильны, как настоящие, и подходят для вырезания. Если выключить, они снова станут копиями.</string>
+    <string name="opt_cheat_copies">Вещи без ограничений</string>
+    <string name="opt_cheat_copies_hint">Одну и ту же вещь или копию можно получать сколько угодно раз: у Продавца Вещей, в боевой рулетке и на её месте в уровне, где она появляется при каждом новом посещении.</string>
     <string name="opt_cheat_attack">Идеальные атаки</string>
     <string name="opt_cheat_attack_hint">Каждая атака отличная, нажимать ничего не нужно.</string>
     <string name="opt_cheat_block">Идеальные блоки</string>

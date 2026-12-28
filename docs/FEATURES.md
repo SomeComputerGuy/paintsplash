@@ -94,6 +94,7 @@
 - Painted cards
 - Never lose cards
 - Replicas count as real
+- No limit on Things
 - 9999 coins
 - Hammer Scraps x2, x5 or x10
 

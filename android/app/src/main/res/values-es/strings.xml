@@ -650,6 +650,8 @@
     <string name="opt_cheat_keep_hint">Las cartas que usas o entregas al museo vuelven a tu mazo. Los enemigos no pueden robarlas. Las que te quita Kamek solo vuelven si ganas.</string>
     <string name="opt_cheat_replicas">Las copias valen como reales</string>
     <string name="opt_cheat_replicas_hint">Las cartas copiadas de objetos son en combate tan fuertes como las reales y también sirven en los recortes. Si lo desactivas, vuelven a ser copias.</string>
+    <string name="opt_cheat_copies">Objetos sin límite</string>
+    <string name="opt_cheat_copies_hint">Consigue el mismo objeto o copia tantas veces como quieras: en El Estrujón Clandestino, en el carrusel de cartas y en su lugar del nivel, donde reaparece cada vez que vuelves.</string>
     <string name="opt_cheat_attack">Ataques perfectos</string>
     <string name="opt_cheat_attack_hint">Todos los ataques son «Excelente» sin pulsar nada.</string>
     <string name="opt_cheat_block">Bloqueos perfectos</string>

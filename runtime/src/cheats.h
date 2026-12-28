@@ -10,6 +10,7 @@ int shop_price(uint32_t item);
 bool paints_cards();
 bool keeps_cards();
 bool replicas_are_real();
+bool things_unlimited();
 bool attacks_are_perfect();
 void on_swap();
 }
