@@ -234,6 +234,8 @@ struct Rounds {
     int skipped;
 };
 const Rounds kRounds[] = {
+    {0x02128548, "stwu r1,-96(r1)", 0},  // trembling in the battle: a new place by chance every time
+    {0x021288AC, "stwu r1,-96(r1)", 0},
     {0x02170C84, "stwu r1,-72(r1)", 0},
     {0x021714AC, "stwu r1,-112(r1)", 0},
     {0x02175E50, "stwu r1,-408(r1)", 0},
@@ -242,6 +244,7 @@ const Rounds kRounds[] = {
     {0x021A2D5C, "stwu r1,-288(r1)", 0},
     {0x022E2748, "mflr r0", 0},
     {0x0230F158, "mflr r0", 0},
+    {0x02314CAC, "mflr r0", 0},
     {0x02314F18, "stwu r1,-344(r1)", 0},
     {0x0231BEB8, "mflr r0", 0},
     {0x0231D234, "mflr r0", 0},
