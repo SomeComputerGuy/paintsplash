@@ -14,6 +14,7 @@
 #include "fast_scene.h"
 #include "release.h"
 #include "runtime.h"
+#include "savestate.h"
 
 namespace real60 {
 namespace {
@@ -658,6 +659,8 @@ void put_items_back();
 }
 
 HLE(paintsplash, Real60Step) {
+    static unsigned loaded = 0;
+    if (std::exchange(loaded, ss::load_count()) != ss::load_count()) g_picture += 2;  // nothing kept from the picture before belongs to a loaded state
     put_items_back();
     const int limit = (int)ld32(c->r[29] + kLimit), step = fast_scene::on() ? 2 / pictures(1) : whole_steps((float)c->f[12].ps0 - 0.1f, limit);
     g_on = on();
@@ -874,10 +877,11 @@ HLE(paintsplash, Real60OtherPlaceBefore) { c->r[3] = place_before(c, c->r[3], kO
 namespace {
 constexpr release::Code kMeets{0x022806B8}, kDecides{0x022601E0};
 constexpr uint32_t kJumpTicks = 20, kJumpKind = 24, kItemMotion = 2384, kFalls = 0, kFirstCount = 16;
-constexpr std::array<uint32_t, 2> kMet[] = {{kPlace, 3}, {884, 1}, {1324, 1}, {1352, 2}, {2648, 32}};  // what an item keeps of what it met, in words
+constexpr uint32_t kTable = 2420;
+constexpr std::array<uint32_t, 2> kMet[] = {{kPlace, 3}, {884, 1}, {1324, 1}, {1352, 2}, {2648, 32}};  // what an item keeps of what it met, in words; the place comes first
 struct Item {
-    uint32_t picture = 0, born = 0;  // born: the tick at which the picture began that saw it first
-    uint32_t marks = 0;              // of a figure: what it met in the last whole step
+    uint32_t picture = 0, table = 0;
+    uint32_t ready = 0;  // the tick at which the first whole step after the one that made it begins
     bool open = false, swapped = false;
     uint32_t last[3] = {};  // its place at the beginning of the whole step
     std::vector<std::array<uint32_t, 3>> shown;  // where, what it was, what it shows
@@ -886,9 +890,15 @@ Kept<Item> g_items, g_figures;
 
 void put_back(Kept<Item>& items) {
     for (auto& [item, i] : items) {
-        if (i.picture == g_picture)
-            for (const auto& [at, was, shows] : i.shown)
-                if (ld32(at) == shows) st32(at, was);
+        if (i.picture == g_picture && !i.shown.empty()) {
+            // another object at the same address, or one that the game has moved since, keeps what it has
+            if (ld32(item + kTable) == i.table && std::all_of(i.shown.begin(), i.shown.begin() + 3, [](const auto& s) { return ld32(s[0]) == s[2]; })) {
+                for (const auto& [at, was, shows] : i.shown)
+                    if (ld32(at) == shows) st32(at, was);
+            } else {
+                i.picture = 0;
+            }
+        }
         i.shown.clear();
     }
     if (items.size() > kMostKept) std::erase_if(items, [](const auto& i) { return i.second.picture != g_picture; });
@@ -904,11 +914,18 @@ void swap_last_place(uint32_t item, Item& i) {
         st32(at, std::exchange(i.last[k], now));
     }
 }
-bool new_to_jump(uint32_t item, uint32_t ticks) {
+bool new_to_jump(uint32_t item) {
     const auto i = g_items.find(item);
-    if (i == g_items.end() || i->second.picture + 1 < g_picture || g_ticks - g_step - i->second.born >= ticks) return false;
+    if (i == g_items.end() || i->second.picture + 1 < g_picture || (int32_t)(g_ticks - g_step - i->second.ready) >= 0) return false;
     const uint32_t motion = ld32(item + kItemMotion);
-    return !ld8(motion + kFalls) && ld32(motion + kJumpTicks) == ld32(ld32(motion + kJumpKind) + kFirstCount);
+    return motion && !ld8(motion + kFalls) && ld32(motion + kJumpTicks) == ld32(ld32(motion + kJumpKind) + kFirstCount);
+}
+// Calls it with the time of the whole steps that end in this picture.
+void with_whole_steps(Cpu* c, uint32_t function, std::initializer_list<uint32_t> with) {
+    const bool lends = 2 * g_wholes != g_step;
+    if (lends) lend_steps(2.0f * g_wholes / g_step);
+    guest_call(c, function, with);
+    if (lends) take_steps_back();
 }
 }
 
@@ -919,9 +936,11 @@ HLE(paintsplash, Real60ItemMeets) {
         return;
     }
     Item& i = g_items[item];
-    const bool goes_on = i.picture + 1 == g_picture, half = goes_on && i.open;
-    if (!goes_on) i.born = g_ticks - g_step;
+    const uint32_t table = ld32(item + kTable);
+    const bool goes_on = i.picture + 1 == g_picture && i.table == table, half = goes_on && i.open;
+    if (!goes_on) i.ready = (g_ticks - g_step + 1) | 1;
     i.picture = g_picture;
+    i.table = table;
     i.open = half_step();
     i.swapped = false;
     if (i.open) {
@@ -932,14 +951,8 @@ HLE(paintsplash, Real60ItemMeets) {
         for (auto& [at, was, shows] : i.shown) shows = ld32(at);
         return;
     }
-    if (g_step > 1) {
-        guest_call(c, kMeets, {world, item});
-        return;
-    }
     if (half) swap_last_place(item, i);
-    lend_steps(2);
-    guest_call(c, kMeets, {world, item});
-    take_steps_back();
+    with_whole_steps(c, kMeets, {world, item});
 }
 
 HLE(paintsplash, Real60ItemDecides) {
@@ -950,10 +963,11 @@ HLE(paintsplash, Real60ItemDecides) {
         return;
     }
     Item& i = at->second;
-    if (i.open) return;
-    if (g_step == 1) lend_steps(2);
-    guest_call(c, kDecides, {object});
-    if (g_step == 1) take_steps_back();
+    if (i.open) {
+        for (auto& [at, was, shows] : i.shown) shows = ld32(at);  // a floor that is only a height comes after the others
+        return;
+    }
+    with_whole_steps(c, kDecides, {object});
     if (i.swapped) swap_last_place(object, i);
 }
 
@@ -961,53 +975,54 @@ HLE(paintsplash, Real60ItemDecides) {
 // answer hits.
 namespace {
 constexpr release::Code kFigureMeets{0x0227EF78}, kFigureEnds{0x022EA860};
-constexpr uint32_t kTable = 2420, kEnds = 60, kMarks = 1324, kMarksMet = 0x001F0000, kMarksStay = 0x00190000, kFound = 912, kFoundWords = 5;  // 0x00020000 and 0x00040000: has just landed, has just left the floor
+constexpr uint32_t kEnds = 60, kMeetsHow = 940, kMeetsByRays = 2, kMarks = 1324, kMarksMet = 0x001F0000, kMarksStay = 0x00010000, kFound = 912, kFoundWords = 5;  // 0x00020000 and 0x00040000: has just landed, has just left the floor
 }
 
 HLE(paintsplash, Real60FigureMeets) {
     const uint32_t world = c->r[3], figure = c->r[4];
-    if (!splits() || ld32(ld32(figure + kTable) + kEnds) != kFigureEnds) {
+    const uint32_t table = ld32(figure + kTable);
+    // what moves by a body of its own (below kMeetsByRays) goes on from where that body is: every picture moves it by its own time
+    if (!splits() || ld32(table + kEnds) != kFigureEnds || ld32(figure + kMeetsHow) < kMeetsByRays) {
         guest_call(c, kFigureMeets, {world, figure});
         return;
     }
     Item& i = g_figures[figure];
-    const bool goes_on = i.picture + 1 == g_picture, half = goes_on && i.open;
+    const bool goes_on = i.picture + 1 == g_picture && i.table == table, half = goes_on && i.open;
     i.picture = g_picture;
+    i.table = table;
     i.open = goes_on && half_step();
     if (i.open) {
+        const uint32_t marks = ld32(figure + kMarks);
         uint32_t found[kFoundWords];
         for (uint32_t k = 0; k < 3; k++) i.last[k] = ld32(figure + kLastPlace + 4 * k), i.shown.push_back({figure + kPlace + 4 * k, ld32(figure + kPlace + 4 * k)});
         for (uint32_t k = 0; k < kFoundWords; k++) found[k] = ld32(figure + kFound + 4 * k);
         guest_call(c, kFigureMeets, {world, figure});
         for (auto& [at, was, shows] : i.shown) shows = ld32(at);
         for (uint32_t k = 0; k < kFoundWords; k++) st32(figure + kFound + 4 * k, found[k]);
-        st32(figure + kMarks, (ld32(figure + kMarks) & ~kMarksMet) | (i.marks & kMarksStay));
+        st32(figure + kMarks, (ld32(figure + kMarks) & ~kMarksMet) | (marks & kMarksStay));
         return;
     }
-    if (half && g_step == 1) {
+    if (half) {
         swap_last_place(figure, i);
-        lend_steps(2);
-        guest_call(c, kFigureMeets, {world, figure});
-        take_steps_back();
+        with_whole_steps(c, kFigureMeets, {world, figure});
         swap_last_place(figure, i);
     } else {
         guest_call(c, kFigureMeets, {world, figure});
     }
-    i.marks = ld32(figure + kMarks);
 }
 
 std::vector<uint32_t> called() { return {kObjectOf, kMoveAlong, kMeets, kDecides, kFigureMeets}; }
 
-// A new item stands still for one picture before it jumps: here for one whole step, and it jumps when a whole step begins.
+// A new item stands still for one picture before it jumps: here to the end of the whole step that made it.
 HLE(paintsplash, Real60ItemMoves) {
-    const bool waits = splits() && (g_mid ? new_to_jump(c->r[3], 4) : new_to_jump(c->r[3], 2));
+    const bool waits = splits() && new_to_jump(c->r[3]);
     cr_set_s(c, 0, !waits, 0);
 }
 
 // A picture that ends in the middle of a whole step finds no floor for an item that rises or has not jumped yet.
 HLE(paintsplash, Real60ItemFloor) {
     const uint32_t item = c->r[25];
-    if (splits() && g_open && (ldf32(item + kPlace + 4) > ldf32(item + kPlaceBefore + 4) || new_to_jump(item, 6))) c->r[3] = 0;
+    if (splits() && g_open && (ldf32(item + kPlace + 4) > ldf32(item + kLastPlace + 4) || new_to_jump(item))) c->r[3] = 0;
     cr_set_s(c, 0, (int32_t)c->r[3], 0);
 }
 
@@ -1922,7 +1937,7 @@ HLE(paintsplash, Real60WasZero) {
     if (!splits()) return cr_set_f(c, 0, c->f[8].ps0, c->f[29].ps0);
     static uint32_t zero = 0;
     const bool is = c->f[8].ps0 == c->f[29].ps0;
-    if (is && !g_mid) zero = g_picture;
+    if (is && g_open) zero = g_picture;
     const bool over = is && whole() && (!g_mid || zero + 1 == g_picture);
     cr_set_s(c, 0, over ? 0 : 1, 0);
 }
