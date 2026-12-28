@@ -200,8 +200,8 @@ const Code kTimes[] = {
     {0x0229A730, "bla import.paintsplash.Real60Until_12_0"}, {0x0229AAF0, "bla import.paintsplash.Real60LeftFrom_13_13_12_30_28"},
     {0x0229CC0C, "bla import.paintsplash.Real60Left_11_11_31"}, {0x0229CD30, "bla import.paintsplash.Real60Until_0_31"},
     {0x0229CE64, "bla import.paintsplash.Real60Left_13_11_30"}, {0x0229CEC0, "bla import.paintsplash.Real60Left_0_13_30"},
-    {0x0229D360, "bla import.paintsplash.Real60Left_13_13_31"}, {0x0229E0CC, "bla import.paintsplash.Real60Left_0_0_1"},
-    {0x0229E188, "bla import.paintsplash.Real60Left_13_13_1"}, {0x0229E318, "bla import.paintsplash.Real60Until_13_12"},
+    {0x0229D360, "bla import.paintsplash.Real60Left_13_13_31"}, {0x0229E0CC, "bla import.paintsplash.Real60LeftFrom_0_0_1_31_32"},
+    {0x0229E188, "bla import.paintsplash.Real60LeftFrom_13_13_1_30_28"}, {0x0229E308, "bla import.paintsplash.Real60AddFrom_13_13_1_31_20"}, {0x0229E318, "bla import.paintsplash.Real60Until_13_12"},
     {0x0229E3BC, "bla import.paintsplash.Real60Left_0_0_1"}, {0x022A04E0, "bla import.paintsplash.Real60Left_12_13_31"},
     {0x022A5448, "bla import.paintsplash.Real60AddUntil_9_9_30_8"}, {0x022A5504, "bla import.paintsplash.Real60LeftFrom_0_12_30_30_20"},
     {0x022A5468, "bla import.paintsplash.Real60TimeSet_11_30_20"}, {0x022A55BC, "bla import.paintsplash.Real60TimeSet_13_30_20"}, {0x02311A40, "bla import.paintsplash.Real60TimeSet_0_31_16"},
@@ -1904,6 +1904,11 @@ REAL60_TIME_SET(0, 31, 16) REAL60_TIME_SET(11, 30, 20) REAL60_TIME_SET(13, 30, 2
         if (!whole() && now_left > 0) left = std::max(left, kShort);                          \
         c->f[to].ps0 = c->f[to].ps1 = left;                                                   \
     }
+#define REAL60_ADD_FROM(to, now, one, base, offset)                                           \
+    HLE(paintsplash, Real60AddFrom_##to##_##now##_##one##_##base##_##offset) {                \
+        c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[now].ps0 + c->f[one].ps0 + missed(c->r[base] + offset, c->f[one].ps0)); \
+    }
+REAL60_ADD_FROM(13, 13, 1, 31, 20)
 #define REAL60_ADD_FIRST(to, now, one, base, offset)                                          \
     HLE(paintsplash, Real60AddFirst_##to##_##now##_##one##_##base##_##offset) {               \
         c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[now].ps0 + c->f[one].ps0 * turns(c->r[base] + offset)); \
@@ -1946,6 +1951,8 @@ REAL60_UNTIL_FROM(13, 10, 8, 29, 24)
 REAL60_UNTIL_FROM(13, 12, 8, 29, 24)
 REAL60_LEFT_FROM(0, 12, 30, 30, 20)
 REAL60_LEFT_FROM(12, 12, 13, 3, 16)
+REAL60_LEFT_FROM(0, 0, 1, 31, 32)
+REAL60_LEFT_FROM(13, 13, 1, 30, 28)
 REAL60_LEFT_FROM(9, 9, 0, 29, 64)
 REAL60_LEFT_FROM(10, 10, 0, 29, 64)
 REAL60_LEFT_FROM(13, 13, 12, 30, 28)
