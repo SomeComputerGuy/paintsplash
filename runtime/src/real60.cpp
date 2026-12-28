@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <mutex>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -36,50 +37,58 @@ const Code kSites[] = {
     {0x0217F8A8, "bla import.paintsplash.Real60Add_11_13_31"}, {0x0217F8FC, "bla import.paintsplash.Real60Add_3_12_31"},
     {0x02184C20, "bla import.paintsplash.Real60Down_9_9"},
     {0x02184C34, "bla import.paintsplash.Real60Down_8_6"}, {0x02184D30, "bla import.paintsplash.Real60Add_9_0_31"},
-    {0x02196330, "bla import.paintsplash.Real60Add_8_10_13"}, {0x0219BC88, "bla import.paintsplash.Real60Add_13_11_13"},
-    {0x0219D718, "bla import.paintsplash.Real60Add_0_11_8"}, {0x021A4A10, "bla import.paintsplash.Real60Add_7_8_31"},
+    {0x02196330, "bla import.paintsplash.Real60Add_8_10_13"}, {0x0219BC88, "bla import.paintsplash.Real60Fall_13_11_13_12"},
+    {0x0219D718, "bla import.paintsplash.Real60Fall_0_11_8_12"}, {0x021A4A10, "bla import.paintsplash.Real60Add_7_8_31"},
     {0x021A4A64, "bla import.paintsplash.Real60Add_13_9_31"}, {0x021A4ABC, "bla import.paintsplash.Real60Add_11_0_31"},
     {0x021A4B10, "bla import.paintsplash.Real60Add_10_6_31"}, {0x021A4B64, "bla import.paintsplash.Real60Add_10_7_31"},
     {0x021A4BB8, "bla import.paintsplash.Real60Add_9_8_31"}, {0x021A58B4, "bla import.paintsplash.Real60Down_12_12"},
     {0x021A8A94, "bla import.paintsplash.Real60Add_8_10_13"}, {0x021BDEC4, "bla import.paintsplash.Real60Add_0_0_24"},
-    {0x02244A04, "bla import.paintsplash.Real60Smooth_13_12_8_13"}, {0x02244A08, "bla import.paintsplash.Real60Smooth_11_10_8_11"},
-    {0x02244ABC, "bla import.paintsplash.Real60Smooth_13_12_8_13"}, {0x02244AC0, "bla import.paintsplash.Real60Smooth_11_10_8_11"},
-    {0x0223A1D4, "bla import.paintsplash.Real60Up_12_12"}, {0x0229E580, "bla import.paintsplash.Real60Add_30_8_9"}, {0x0229E5AC, "bla import.paintsplash.Real60Sub_30_8_11"},
+    {0x02244A04, "bla import.paintsplash.Real60Smooth_13_12_8_13_31_48"}, {0x02244A08, "bla import.paintsplash.Real60Smooth_11_10_8_11_31_44"},
+    {0x02244ABC, "bla import.paintsplash.Real60Smooth_13_12_8_13_31_48"}, {0x02244AC0, "bla import.paintsplash.Real60Smooth_11_10_8_11_31_44"},
+    {0x0223A1D4, "bla import.paintsplash.Real60Up_12_12"}, {0x0229E580, "bla import.paintsplash.Real60AddFirst_30_8_9_30_80"}, {0x0229E5AC, "bla import.paintsplash.Real60SubFirst_30_8_11_30_80"},
     {0x02260024, "bla import.paintsplash.Real60Hits_10_10"}, {0x0227E1C4, "bla import.paintsplash.Real60Hits_0_5"},
     {0x0227EFDC, "bla import.paintsplash.Real60Hits_7_12"}, {0x0227EEE4, "bla import.paintsplash.Real60HitNormal"},
-    {0x022A7DDC, "bla import.paintsplash.Real60Slow_9_10"},
-    {0x022A8248, "bla import.paintsplash.Real60Damp_31_31_0"}, {0x022A8334, "bla import.paintsplash.Real60Smooth_1_12_30_9"},
-    {0x022A8338, "bla import.paintsplash.Real60Smooth_10_13_30_10"}, {0x022ABC48, "bla import.paintsplash.Real60Up_12_12"},
-    {0x022ABC70, "bla import.paintsplash.Real60WaysKept"},
-    {0x022A8ED4, "bla import.paintsplash.Real60Way_10_11_0"},
-    {0x022AC74C, "bla import.paintsplash.Real60Part_9_1_30"}, {0x022AC7BC, "bla import.paintsplash.Real60Part_9_1_30"},
-    {0x022AC818, "bla import.paintsplash.Real60Part_9_1_30"}, {0x022AC948, "bla import.paintsplash.Real60Part_9_8_10"},
-    {0x022AD9E4, "bla import.paintsplash.Real60Wind"},
+    {0x022A7DDC, "bla import.paintsplash.Real60SlowAfter_9_10"},
+    {0x022A8248, "bla import.paintsplash.Real60DampFirst_31_31_0_31_20"}, {0x022A8334, "bla import.paintsplash.Real60Smooth_1_12_30_9_31_28"},
+    {0x022A8338, "bla import.paintsplash.Real60Smooth_10_13_30_10_31_32"}, {0x022ABC48, "bla import.paintsplash.Real60UpOnce_12_12_31_396"},
+    {0x022ABC70, "bla import.paintsplash.Real60UpOnce_12_12_31_396"},
+    {0x022A8ED4, "bla import.paintsplash.Real60Way"},
+    {0x022AC74C, "bla import.paintsplash.Real60WayOf_9_1_30"}, {0x022AC7BC, "bla import.paintsplash.Real60WayOf_9_1_30"},
+    {0x022AC818, "bla import.paintsplash.Real60WayOf_9_1_30"}, {0x022AC948, "bla import.paintsplash.Real60WayOf_9_8_10"},
+    {0x022AD82C, "bla import.paintsplash.Real60WindTakenBack"},
+    {0x022AD9E4, "bla import.paintsplash.Real60Wind"}, {0x022ADB1C, "bla import.paintsplash.Real60WindPushes"},
+    {0x022A7CB8, "bla import.paintsplash.Real60SlowingTicks"}, {0x022A81C4, "bla import.paintsplash.Real60StillGoes"},
+    {0x022A8234, "bla import.paintsplash.Real60StillGoes"}, {0x022A82A0, "bla import.paintsplash.Real60PotWay"},
+    {0x022ABC18, "bla import.paintsplash.Real60WholeWay"}, {0x022ABC1C, "bla import.paintsplash.Real60WaySlot"},
+    {0x022AC66C, "bla import.paintsplash.Real60StepFirst_30_6"}, {0x022AC8F8, "bla import.paintsplash.Real60StepFirst_12_6"},
+    {0x0229E6C0, "bla import.paintsplash.Real60RideWay_12_11"}, {0x0229E710, "bla import.paintsplash.Real60RideWay_12_13"},
+    {0x023168B4, "bla import.paintsplash.Real60NearlyThere"}, {0x02316944, "bla import.paintsplash.Real60NearlyThere"},
+    {0x02319F64, "bla import.paintsplash.Real60Arrives"},
     {0x0232AF04, "bla import.paintsplash.Real60FasterThanJump"}, {0x0232AF38, "bla import.paintsplash.Real60Sub_8_31_12"},
     {0x022A64F8, "bla import.paintsplash.Real60WholeStepSpeed"}, {0x02319138, "bla import.paintsplash.Real60PartnerFar"},
-    {0x0229A0B0, "bla import.paintsplash.Real60Damp_0_0_13"}, {0x0229A0F0, "bla import.paintsplash.Real60Damp_0_0_13"},
+    {0x0229A0B0, "bla import.paintsplash.Real60SlowingKeptBack"}, {0x0229A0F0, "bla import.paintsplash.Real60SlowingKept"},
     {0x0229A098, "bla import.paintsplash.Real60SlowingBack"}, {0x0229A0D4, "bla import.paintsplash.Real60SlowingOn"},
     {0x022AF468, "bla import.paintsplash.Real60Down_10_10"}, {0x022AF4CC, "bla import.paintsplash.Real60Add_13_13_0"},
     {0x022C1F4C, "bla import.paintsplash.Real60Up_11_11"},
     {0x022C1FF4, "bla import.paintsplash.Real60Up_10_10"}, {0x022C4640, "bla import.paintsplash.Real60Down_12_12"},
     {0x02311154, "bla import.paintsplash.Real60Add_1_1_12"}, {0x023111C0, "bla import.paintsplash.Real60Add_1_1_11"},
-    {0x02311930, "bla import.paintsplash.Real60Sub_0_1_30"}, {0x02311944, "bla import.paintsplash.Real60Sub_1_1_30"},
+    {0x02311930, "bla import.paintsplash.Real60Sinks"}, {0x02311944, "bla import.paintsplash.Real60Sub_1_1_30"},
     {0x02311968, "bla import.paintsplash.Real60Sub_1_1_30"},
-    {0x02313B54, "bla import.paintsplash.Real60Up_11_11"}, {0x02316364, "bla import.paintsplash.Real60Part_1_29"},
+    {0x02313B54, "bla import.paintsplash.Real60Up_11_11"}, {0x02316364, "bla import.paintsplash.Real60PushApart"},
     {0x023157F4, "bla import.paintsplash.Real60PartnerStep"}, {0x02316450, "bla import.paintsplash.Real60PartnerStands"},
-    {0x023168C4, "bla import.paintsplash.Real60Smooth_7_0_13_7"},
-    {0x02319244, "bla import.paintsplash.Real60Up_10_10"}, {0x02319F50, "bla import.paintsplash.Real60Part_30_1"},
+    {0x023168C4, "bla import.paintsplash.Real60Smooth_7_0_13_7_31_4108"},
+    {0x02319244, "bla import.paintsplash.Real60UpOnce_10_10_3_0"}, {0x02319F50, "bla import.paintsplash.Real60Part_30_1"},
     {0x0231BE54, "bla import.paintsplash.Real60Down_4_4"}, {0x02326B38, "bla import.paintsplash.Real60Add_13_13_0"},
-    {0x0232A2AC, "bla import.paintsplash.Real60Up_12_12"}, {0x0232B390, "bla import.paintsplash.Real60Up_12_12"},
+    {0x0232A2AC, "bla import.paintsplash.Real60UpOnce_12_12_30_2668"}, {0x0232B390, "bla import.paintsplash.Real60UpOnce_12_12_31_2664"},
     {0x0232E8FC, "bla import.paintsplash.Real60Add_13_13_30"}, {0x0232E978, "bla import.paintsplash.Real60Add_13_13_30"},
     {0x0232E9D8, "bla import.paintsplash.Real60Add_13_13_30"}, {0x0232EA00, "bla import.paintsplash.Real60Add_13_13_30"},
     {0x023310BC, "bla import.paintsplash.Real60Smooth_12_9_0_10"}, {0x023312C4, "bla import.paintsplash.Real60Smooth_12_9_0_10"},
-    {0x02331320, "bla import.paintsplash.Real60Smooth_12_9_0_10"}, {0x023695A8, "bla import.paintsplash.Real60Smooth_9_8_31_0"},
+    {0x02331320, "bla import.paintsplash.Real60Smooth_12_9_0_10"}, {0x023695A8, "bla import.paintsplash.Real60Smooth_9_8_31_0_31_176"},
     {0x02352048, "bla import.paintsplash.Real60AnimeTurn"}, {0x023520A0, "bla import.paintsplash.Real60AnimeStep_13_8"},
     {0x0235214C, "bla import.paintsplash.Real60AnimeStep_0_10"},
     {0x02352138, "bla import.paintsplash.Real60LoopedOver"}, {0x02352154, "bla import.paintsplash.Real60LoopedOver"},
     {0x0236DE74, "bla import.paintsplash.Real60AddPart_9_13_8_12"},
-    {0x023D88D8, "bla import.paintsplash.Real60Smooth_0_13_29_0"}, {0x023FD870, "bla import.paintsplash.Real60Smooth_10_6_31_9"},
+    {0x023FD870, "bla import.paintsplash.Real60Smooth_10_6_31_9_31_0"},
     {0x024036F8, "bla import.paintsplash.Real60Up_0_9"}, {0x02415D28, "bla import.paintsplash.Real60Add_11_10_30"},
     {0x02415EA8, "bla import.paintsplash.Real60DownTest_6_6"}, {0x02415F40, "bla import.paintsplash.Real60Add_12_11_30"},
     {0x0241A174, "bla import.paintsplash.Real60Add_11_13_31"}, {0x0241E260, "bla import.paintsplash.Real60Add_8_10_13"},
@@ -91,7 +100,7 @@ const Code kSites[] = {
     {0x02425C70, "bla import.paintsplash.Real60Touches"},
     {0x02429D2C, "bla import.paintsplash.Real60Up_11_11"}, {0x0242ABF4, "bla import.paintsplash.Real60Add_3_13_31"},
     {0x0242C1E4, "bla import.paintsplash.Real60DownTest_8_8"}, {0x02430694, "bla import.paintsplash.Real60Up_5_5"},
-    {0x02430D50, "bla import.paintsplash.Real60Add_10_10_7"}, {0x02430D54, "bla import.paintsplash.Real60Add_6_8_13"},
+    {0x02430D50, "bla import.paintsplash.Real60Add_10_10_7"}, {0x02430D54, "bla import.paintsplash.Real60Fall_6_8_13_10"},
     {0x02516BBC, "bla import.paintsplash.Real60PlaceBefore"}, {0x02516C48, "bla import.paintsplash.Real60OtherPlaceBefore"},
     {0x0243EC4C, "bla import.paintsplash.Real60Sub_0_13_0"}, {0x025E41F4, "bla import.paintsplash.Real60Add_12_10_13"},
     {0x025E9B80, "bla import.paintsplash.Real60Down_8_6"}, {0x025E9DD0, "bla import.paintsplash.Real60DownTest_12_12"},
@@ -125,21 +134,21 @@ const Code kTimes[] = {
     {0x022A6ABC, "bla import.paintsplash.Real60Roll_1_11"}, {0x022A6AE4, "bla import.paintsplash.Real60Roll_1_0"},
     {0x02258A38, "bla import.paintsplash.Real60Until_0_13"}, {0x02298830, "bla import.paintsplash.Real60Until_0_8"},
     {0x02298868, "bla import.paintsplash.Real60Until_0_8"}, {0x02298908, "bla import.paintsplash.Real60Until_0_13"},
-    {0x02298CB0, "bla import.paintsplash.Real60Until_13_12"}, {0x02298D48, "bla import.paintsplash.Real60Until_13_10"},
-    {0x02298DAC, "bla import.paintsplash.Real60Until_13_12"}, {0x02298E50, "bla import.paintsplash.Real60Left_10_10_0"},
+    {0x02298CB0, "bla import.paintsplash.Real60UntilFrom_13_12_8_29_24"}, {0x02298D48, "bla import.paintsplash.Real60UntilFrom_13_10_8_29_24"},
+    {0x02298DAC, "bla import.paintsplash.Real60UntilFrom_13_12_8_29_24"}, {0x02298E50, "bla import.paintsplash.Real60LeftFrom_10_10_0_29_64"},
     {0x022993CC, "bla import.paintsplash.Real60Until_6_8"}, {0x02299530, "bla import.paintsplash.Real60Until_6_8"},
-    {0x02299A58, "bla import.paintsplash.Real60Left_9_9_0"}, {0x02299B74, "bla import.paintsplash.Real60Until_0_8"},
-    {0x02299C0C, "bla import.paintsplash.Real60Until_0_10"}, {0x02299C70, "bla import.paintsplash.Real60Until_0_11"},
+    {0x02299A58, "bla import.paintsplash.Real60LeftFrom_9_9_0_29_64"}, {0x02299B74, "bla import.paintsplash.Real60UntilFrom_0_8_7_29_24"},
+    {0x02299C0C, "bla import.paintsplash.Real60UntilFrom_0_10_7_29_24"}, {0x02299C70, "bla import.paintsplash.Real60UntilFrom_0_11_7_29_24"},
     {0x02299D28, "bla import.paintsplash.Real60Until_10_0"}, {0x0229A0B8, "bla import.paintsplash.Real60Until_11_12"},
-    {0x0229A0EC, "bla import.paintsplash.Real60Until_11_12"}, {0x0229A538, "bla import.paintsplash.Real60Until_10_11"},
+    {0x0229A0EC, "bla import.paintsplash.Real60UntilFrom_11_12_31_31_12"}, {0x0229A538, "bla import.paintsplash.Real60Until_10_11"},
     {0x0229A618, "bla import.paintsplash.Real60Until_10_13"}, {0x0229A6BC, "bla import.paintsplash.Real60Until_10_0"},
-    {0x0229A730, "bla import.paintsplash.Real60Until_12_0"}, {0x0229AAF0, "bla import.paintsplash.Real60Left_13_13_12"},
+    {0x0229A730, "bla import.paintsplash.Real60Until_12_0"}, {0x0229AAF0, "bla import.paintsplash.Real60LeftFrom_13_13_12_30_28"},
     {0x0229CC0C, "bla import.paintsplash.Real60Left_11_11_31"}, {0x0229CD30, "bla import.paintsplash.Real60Until_0_31"},
     {0x0229CE64, "bla import.paintsplash.Real60Left_13_11_30"}, {0x0229CEC0, "bla import.paintsplash.Real60Left_0_13_30"},
     {0x0229D360, "bla import.paintsplash.Real60Left_13_13_31"}, {0x0229E0CC, "bla import.paintsplash.Real60Left_0_0_1"},
     {0x0229E188, "bla import.paintsplash.Real60Left_13_13_1"}, {0x0229E318, "bla import.paintsplash.Real60Until_13_12"},
     {0x0229E3BC, "bla import.paintsplash.Real60Left_0_0_1"}, {0x022A04E0, "bla import.paintsplash.Real60Left_12_13_31"},
-    {0x022A5448, "bla import.paintsplash.Real60AddUntil_9_9_30_8"}, {0x022A5504, "bla import.paintsplash.Real60Left_0_12_30"},
+    {0x022A5448, "bla import.paintsplash.Real60AddUntil_9_9_30_8"}, {0x022A5504, "bla import.paintsplash.Real60LeftFrom_0_12_30_30_20"},
     {0x022A6524, "bla import.paintsplash.Real60Until_12_13"}, {0x022A684C, "bla import.paintsplash.Real60Until_12_13"},
     {0x022AA0B8, "bla import.paintsplash.Real60Left_12_9_8"}, {0x022AA1DC, "bla import.paintsplash.Real60Until_11_13"},
     {0x022F2EAC, "bla import.paintsplash.Real60Left_13_13_12"}, {0x022F398C, "bla import.paintsplash.Real60Until_0_12"},
@@ -156,9 +165,11 @@ const Code kTimes[] = {
     {0x0232CB28, "bla import.paintsplash.Real60Until_0_13"},
 };
 
-const Code kSitesEur[] = {{0x0219BCB4, "bla import.paintsplash.Real60Add_6_12_13"}};
+const Code kSitesEur[] = {{0x0219BCB4, "bla import.paintsplash.Real60Fall_6_12_13_0"}};
 const Code kLeaves[] = {
     {0x0225F9C4, "import.paintsplash.Real60KeepPlace"},
+    {0x0229E494, "import.paintsplash.Real60AddFirst_8_8_12_3_36"},
+    {0x0229E4AC, "import.paintsplash.Real60SubFirst_8_8_12_3_36"},
     {0x022C4230, "import.paintsplash.Real60DownTest_11_11"},
     {0x0231C510, "import.paintsplash.Real60Down_0_12"},
     {0x02358530, "import.paintsplash.Real60Looped"},
@@ -224,7 +235,7 @@ stwu r1, -0x18(r1)
 mflr r0
 stw r0, 0x1C(r1)
 stw r3, 8(r1)
-bl import.paintsplash.Real60ScriptsBegin
+bl import.paintsplash.Real60LastBegin
 cmpwi r3, 0
 beq _Real60LastDone
 lwz r3, 8(r1)
@@ -341,9 +352,14 @@ constexpr uint8_t kLoopedBefore = 2;
 bool g_on = false, g_inside = false, g_one_picture = false;
 int g_nested = 0;
 uint32_t g_ticks = 0;
-int g_step = 1, g_rounds = 0, g_taken = 2;
+int g_step = 1, g_step_before = 1, g_rounds = 0, g_wholes = 0, g_taken = 2;  // g_rounds: whole steps that begin in this picture, g_wholes: that end in it
+bool g_mid = false, g_open = false, g_last = false;       // the picture begins, ends in the middle of a whole step
 uint32_t g_picture = 0, g_rise_picture = 0;
 uint32_t g_pressed = 0, g_released = 0, g_pad_picture = 0;
+struct Buttons {
+    uint32_t pressed = 0, released = 0;
+} g_first, g_first_before;  // what the first scripts of this and of the last whole step saw
+float g_factor = 1;
 double g_rise = 0;
 float g_kept[std::size(kSteps)], g_seen[std::size(kSteps)];
 bool g_speed_set = false, g_speed_lent = false, g_speed_mixed = false;
@@ -367,6 +383,61 @@ double part(double share) {
     return n == 1.0f ? share : 1 - std::pow(1 - share, n);
 }
 float factor() { return 2.0f * std::max(g_rounds, 1) / g_step; }
+
+// What a whole step changes before it moves something (a speed that is damped, a direction that turns) changes all at once in the first half: both halves then move with the same value, as the whole
+// step does. What was not there yet in the first half gets its whole step in the second.
+std::mutex g_lock;
+constexpr size_t kMostKept = 512;
+template <class T> using Kept = std::unordered_map<uint32_t, T>;
+struct Visit {
+    uint32_t picture = 0;
+    bool late = false;
+};
+struct Value {
+    uint32_t picture = 0;
+    double before = 0, now = 0;
+};
+struct Way {
+    uint32_t picture = 0;
+    double x = 0, y = 0, z = 0;
+};
+struct Smooth {
+    uint32_t picture = 0;
+    double from = 0, left = 0, to = 0;
+};
+Kept<Visit> g_visits;
+Kept<Value> g_values;
+Kept<Way> g_ways;
+Kept<Smooth> g_smooths;
+
+bool splits() { return g_on && !g_inside; }
+bool kept_from_half(uint32_t picture) { return splits() && g_mid && picture + 1 == g_picture; }
+bool starts_late(uint32_t at) {
+    if (!splits()) return false;
+    std::lock_guard lock(g_lock);
+    Visit& v = g_visits[at];
+    if (v.picture != g_picture) v = {g_picture, g_mid && !kept_from_half(v.picture)};
+    return v.late;
+}
+int turns(uint32_t at) { return splits() ? starts_late(at) + g_rounds : 1; }
+double units(uint32_t at) { return each() + (starts_late(at) ? 0.5 : 0); }
+
+// A late picture that ends one whole step and begins the next moves the first tick with the value of the picture before.
+double over_picture(uint32_t at, double now) {
+    if (!splits()) return now;
+    std::lock_guard lock(g_lock);
+    Value& v = g_values[at];
+    if (v.picture != g_picture) v = {g_picture, kept_from_half(v.picture) ? v.now : now, now};
+    v.now = now;
+    return g_mid && g_step > 1 ? (v.before + now * (g_step - 1)) / g_step : now;
+}
+void forget() {
+    std::lock_guard lock(g_lock);
+    auto clear = [](auto& kept) {
+        if (kept.size() > kMostKept) kept.clear();
+    };
+    clear(g_visits), clear(g_values), clear(g_ways), clear(g_smooths);
+}
 }
 
 int take_step() { return std::exchange(g_taken, 2 / pictures(1)); }
@@ -417,9 +488,14 @@ HLE(paintsplash, Real60StepDone) {
 HLE(paintsplash, Real60Step) {
     const int limit = (int)ld32(c->r[29] + kLimit), step = fast_scene::on() ? 2 / pictures(1) : whole_steps((float)c->f[12].ps0 - 0.1f, limit);
     g_on = on();
+    g_step_before = g_step;
     g_step = step > limit + kLater ? 2 : std::clamp(step, 1, limit);
     g_taken = g_step;
     g_rounds = (int)((g_ticks + g_step) / 2 - g_ticks / 2);
+    g_wholes = (int)((g_ticks + g_step + 1) / 2 - (g_ticks + 1) / 2);
+    g_mid = !(g_ticks & 1);
+    g_open = !((g_ticks + g_step) & 1);
+    if (!g_mid) forget();
     g_ticks += g_step;
     g_picture++;
     lend_speed(c->r[29]);
@@ -428,6 +504,17 @@ HLE(paintsplash, Real60Step) {
 }
 
 namespace {
+uint32_t before(uint32_t buttons) { return g_pad_picture + 1 == g_picture ? buttons : 0; }
+void lend_steps(float k) {
+    const uint32_t timer = ld32(kTimer);
+    g_factor = k;
+    for (size_t i = 0; i < std::size(kSteps); i++) {
+        g_kept[i] = ldf32(timer + kSteps[i]);
+        g_seen[i] = (i == kField && g_speed_mixed ? g_kept[kBase] * g_speed : g_kept[i]) * k;
+        stf32(timer + kSteps[i], g_seen[i]);
+    }
+    g_inside = true;
+}
 void begin(Cpu* c, bool run) {
     if (!g_on) return ret(c, 1);
     if (g_inside) {
@@ -441,14 +528,7 @@ void begin(Cpu* c, bool run) {
         g_pad_picture = g_picture;
         return ret(c, 0);
     }
-    const uint32_t timer = ld32(kTimer);
-    const float k = factor();
-    for (size_t i = 0; i < std::size(kSteps); i++) {
-        g_kept[i] = ldf32(timer + kSteps[i]);
-        g_seen[i] = (i == kField && g_speed_mixed ? g_kept[kBase] * g_speed : g_kept[i]) * k;
-        stf32(timer + kSteps[i], g_seen[i]);
-    }
-    g_inside = true;
+    lend_steps(factor());
     ret(c, 1);
 }
 
@@ -476,7 +556,22 @@ bool card_waits(uint32_t turn) {
 
 HLE(paintsplash, Real60ScriptsBegin) {
     if (!g_inside && room_fills()) return ret(c, 1);
+    if (g_on && !g_inside && g_rounds) {
+        const uint32_t pad = ld32(kPad);
+        g_first_before = g_first;
+        g_first = {ld32(pad + kPressed) | before(g_pressed), ld32(pad + kReleased) | before(g_released)};
+    }
     begin(c, g_rounds);
+}
+
+// The scripts that run after the field and the battle see them after a whole step, and the buttons of the scripts before.
+HLE(paintsplash, Real60LastBegin) {
+    if (g_inside) return begin(c, true);
+    if (!g_on || room_fills()) return ret(c, 1);
+    if (!g_wholes) return ret(c, 0);
+    lend_steps(2.0f * g_wholes / g_step);
+    g_last = true;
+    ret(c, 1);
 }
 
 HLE(paintsplash, Real60RoundBegin) {
@@ -490,9 +585,9 @@ HLE(paintsplash, Real60ScriptsEnd) {
         g_nested--;
         return;
     }
-    g_inside = false;
+    g_inside = g_last = false;
     const uint32_t timer = ld32(kTimer);
-    const float k = factor();
+    const float k = g_factor;
     for (size_t i = 0; i < std::size(kSteps); i++) {
         const float now = ldf32(timer + kSteps[i]);
         stf32(timer + kSteps[i], now == g_seen[i] ? g_kept[i] : now / k);
@@ -634,11 +729,10 @@ HLE(paintsplash, Real60PartnerStands) {
 }
 
 namespace {
-uint32_t before(uint32_t buttons) { return g_inside && g_pad_picture + 1 == g_picture ? buttons : 0; }
+const Buttons& of_last() { return g_mid && g_rounds ? g_first_before : g_first; }
 }
-
-HLE(paintsplash, Real60Pressed) { c->r[3] = ld32(c->r[12] + kPressed) | before(g_pressed); }
-HLE(paintsplash, Real60Released) { c->r[3] = ld32(c->r[12] + kReleased) | before(g_released); }
+HLE(paintsplash, Real60Pressed) { c->r[3] = g_last ? of_last().pressed : ld32(c->r[12] + kPressed) | (g_inside ? before(g_pressed) : 0); }
+HLE(paintsplash, Real60Released) { c->r[3] = g_last ? of_last().released : ld32(c->r[12] + kReleased) | (g_inside ? before(g_released) : 0); }
 
 HLE(paintsplash, Real60Touches) {
     const uint32_t kept = ld32(c->r[31] + kTouches);
@@ -655,24 +749,160 @@ HLE(paintsplash, Real60Looped) {
     c->r[3] = looped == 1 || (looped == kLoopedBefore && g_inside);
 }
 
-HLE(paintsplash, Real60Slow_9_10) {
-    c->f[9].ps0 = c->f[9].ps1 = (float)(c->f[9].ps0 * (1 - (1 - c->f[10].ps0) * std::min(each(), 1.0f)));
+// The pot thrown back moves first and loses speed after it, once in a whole step. The game's loop runs once for every whole step, also for a half one.
+constexpr double kPotKeeps = 0.85;
+HLE(paintsplash, Real60SlowingTicks) {
+    const double ticks = ldf32(c->r[12] + 136);
+    c->f[30].ps0 = c->f[30].ps1 = (float)(splits() && g_mid && g_step > 1 ? ticks * (1 + kPotKeeps * (g_step - 1)) / g_step : ticks);
 }
-HLE(paintsplash, Real60Way_10_11_0) {
-    c->f[10].ps0 = c->f[10].ps1 = (float)((c->f[11].ps0 * c->f[11].ps0 + c->f[0].ps0) / (each() * each()));
+HLE(paintsplash, Real60SlowAfter_9_10) {
+    const bool first = std::fabs(c->f[8].ps0 + 1 - c->f[30].ps0 / 2) < 0.001;
+    c->f[9].ps0 = c->f[9].ps1 = (float)(c->f[9].ps0 * (!splits() ? c->f[10].ps0 : first ? std::pow(c->f[10].ps0, g_wholes) : 1));
 }
-HLE(paintsplash, Real60WaysKept) { c->r[12] = std::max(c->r[12], (c->r[5] - c->r[31]) / 12); }
-HLE(paintsplash, Real60Part_9_1_30) { c->f[9].ps0 = c->f[9].ps1 = (float)(c->f[1].ps0 * c->f[30].ps0 * each()); }
-HLE(paintsplash, Real60Part_9_8_10) { c->f[9].ps0 = c->f[9].ps1 = (float)(c->f[8].ps0 * c->f[10].ps0 * each()); }
-HLE(paintsplash, Real60Wind) {
-    c->f[10].ps0 = c->f[10].ps1 = (float)(c->f[11].ps0 >= 0 ? c->f[10].ps0 * each() : c->f[0].ps0);
+HLE(paintsplash, Real60PotWay) {
+    const uint32_t at = c->r[31] + 20;
+    const double speed = ldf32(at), seen = over_picture(at, speed), way = c->f[10].ps0 * c->f[30].ps0 * (units(at + 1) / each());
+    c->f[0].ps0 = c->f[0].ps1 = (float)(seen == speed ? way : way * seen / speed);
 }
-// In the air Mario's speed is the way of one picture; the speed he jumped off with is the way of a whole step.
-HLE(paintsplash, Real60FasterThanJump) { cr_set_f(c, 0, c->f[31].ps0, (float)(c->f[12].ps0 * each())); }
+HLE(paintsplash, Real60StillGoes) {
+    const double speed = c->f[31].ps0, least = c->f[13].ps0;
+    cr_set_f(c, 0, speed > 0 && turns(c->r[31] + 20) == 0 ? std::max(speed, 2 * least) : speed, least);
+}
+
+// The way of the last whole step: in the second half that is the way since the place before the last one.
+namespace {
+double way_of_step(uint32_t object, double measured, bool with_height) {
+    if (!splits() || !g_mid) return measured / each();
+    const double x = ldf32(object + kPlaceX) - ldf32(object + kPlaceBefore), z = ldf32(object + kPlaceZ) - ldf32(object + kPlaceBefore + 8);
+    const double y = with_height ? ldf32(object + kPlace + 4) - ldf32(object + kPlaceBefore + 4) : 0;
+    return std::sqrt(x * x + y * y + z * z) * 2 / (g_step + g_step_before);
+}
+}
+HLE(paintsplash, Real60Way) {
+    const double squares = c->f[11].ps0 * c->f[11].ps0 + c->f[0].ps0;
+    const double way = splits() ? way_of_step(c->r[30], std::sqrt(squares), true) : 0;
+    c->f[10].ps0 = c->f[10].ps1 = (float)(splits() ? way * way : squares);
+}
 HLE(paintsplash, Real60WholeStepSpeed) {
-    c->f[1].ps0 = c->f[1].ps1 = (float)(c->f[1].ps0 / each());
+    c->f[1].ps0 = c->f[1].ps1 = (float)way_of_step(c->r[31], c->f[1].ps0, false);
     c->r[3] = c->r[31];
 }
+
+// In poison the game keeps the directions of the last whole steps: the second half completes the one the first half wrote.
+HLE(paintsplash, Real60WholeWay) {
+    const uint32_t at = c->r[31] + 396;
+    c->f[9].ps0 = c->f[9].ps1 = (float)(c->f[29].ps0 / c->f[1].ps0);
+    if (!splits()) return;
+    const bool again = turns(at) == 0;
+    std::lock_guard lock(g_lock);
+    Way& w = g_ways[at];
+    if (again && kept_from_half(w.picture)) {
+        const double x = c->f[31].ps0 + w.x, y = c->f[30].ps0 + w.y, z = c->f[27].ps0 + w.z, way = std::sqrt(x * x + y * y + z * z);
+        if (way > 0) {
+            c->f[31].ps0 = c->f[31].ps1 = (float)x, c->f[30].ps0 = c->f[30].ps1 = (float)y, c->f[27].ps0 = c->f[27].ps1 = (float)z;
+            c->f[9].ps0 = c->f[9].ps1 = (float)(1 / way);
+        }
+    } else {
+        w = {g_picture, c->f[31].ps0, c->f[30].ps0, c->f[27].ps0};
+    }
+}
+HLE(paintsplash, Real60WaySlot) {
+    const uint32_t ring = c->r[31], at = ld32(ring + 396);
+    c->r[7] = turns(ring + 396) ? at : (at ? at : ld32(ring + 404)) - 1;
+}
+namespace {
+// Poison that begins in the second half slows the walk of the first as well: the game reads the last place from the stack.
+void walked_in_poison(Cpu* c) {
+    if (!starts_late(c->r[30] + 24)) return;
+    for (uint32_t i = 0; i < 12; i += 4) st32(c->r[1] + 8 + i, ld32(c->r[31] + kPlaceBefore + i));
+}
+double step_first(Cpu* c, uint32_t timer) {
+    const double step = ldf32(timer + 136);
+    return splits() ? step * 2 * turns(c->r[30] + 24) / g_step : step;
+}
+}
+HLE(paintsplash, Real60StepFirst_12_6) { c->f[12].ps0 = c->f[12].ps1 = (float)step_first(c, c->r[6]); }
+HLE(paintsplash, Real60StepFirst_30_6) {
+    walked_in_poison(c);
+    c->f[30].ps0 = c->f[30].ps1 = (float)step_first(c, c->r[6]);
+}
+#define REAL60_WAY_OF(to, speed, share)                                                       \
+    HLE(paintsplash, Real60WayOf_##to##_##speed##_##share) {                                  \
+        c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[speed].ps0 * over_picture(c->r[30] + 24, c->f[share].ps0) * units(c->r[30] + 24)); \
+    }
+REAL60_WAY_OF(9, 1, 30)
+REAL60_WAY_OF(9, 8, 10)
+#define REAL60_RIDE_WAY(to, share)                                                            \
+    HLE(paintsplash, Real60RideWay_##to##_##share) {                                          \
+        c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[share].ps0 * over_picture(c->r[30] + 80, c->f[30].ps0) * units(c->r[30] + 80)); \
+    }
+REAL60_RIDE_WAY(12, 11)
+REAL60_RIDE_WAY(12, 13)
+
+// The wind is as strong as it is where a figure stands after a whole step without the wind: the second half takes the push of the first back and pushes for the whole step.
+namespace {
+struct Push {
+    uint32_t picture = 0, taken = 0;
+    double force = 0, rest = 1;  // the force of now, and the share of the push that belongs to a whole step still open
+    float x = 0, y = 0, z = 0;
+};
+Kept<Push> g_pushes;
+}
+HLE(paintsplash, Real60WindTakenBack) {
+    st32(c->r[31] + 40, c->r[28]);
+    if (!splits()) return;
+    const uint32_t figure = c->r[4];
+    std::lock_guard lock(g_lock);
+    const auto at = g_pushes.find(figure);
+    if (at == g_pushes.end() || !kept_from_half(at->second.picture)) return;
+    Push& p = at->second;
+    const float way[] = {p.x, p.y, p.z};
+    for (uint32_t i = 0; i < 3; i++) stf32(figure + kPlace + 4 * i, ldf32(figure + kPlace + 4 * i) - way[i]);
+    p.picture = 0;
+    p.taken = g_picture;
+}
+HLE(paintsplash, Real60Wind) {
+    double push = c->f[11].ps0 >= 0 ? c->f[10].ps0 : c->f[0].ps0;
+    if (splits()) {
+        const bool late = starts_late(c->r[31]);
+        std::lock_guard lock(g_lock);
+        if (g_pushes.size() > kMostKept) g_pushes.clear();
+        Push& p = g_pushes[c->r[31]];
+        const double force = push;
+        if (p.taken == g_picture || late) push = (g_step > 1 && p.taken == g_picture ? (p.force + force) / 2 : force) + force * (g_step - 1) / 2;
+        else push *= each();
+        p.force = force;
+        p.rest = push != 0 ? force / 2 / push : 0;
+    }
+    c->f[10].ps0 = c->f[10].ps1 = (float)push;
+}
+HLE(paintsplash, Real60WindPushes) {
+    stf32(c->r[1] + 28, (float)c->f[11].ps0);
+    if (!splits() || !g_open) return;
+    std::lock_guard lock(g_lock);
+    Push& p = g_pushes[c->r[31]];
+    const double k = p.rest;
+    p.x = (float)(ldf32(c->r[1] + 8) * k), p.y = (float)(ldf32(c->r[1] + 12) * k), p.z = (float)(ldf32(c->r[1] + 16) * k);
+    p.picture = g_picture;
+}
+
+// Ends that belong to the end of a whole step: a partner that arrives, and something that has sunk.
+HLE(paintsplash, Real60Arrives) {
+    if (!whole() && c->f[1].ps0 > 0) c->f[30].ps0 = c->f[30].ps1 = std::min(c->f[30].ps0, c->f[1].ps0);
+    cr_set_f(c, 0, c->f[1].ps0, c->f[30].ps0);
+}
+HLE(paintsplash, Real60Sinks) {
+    double left = (float)(c->f[1].ps0 - c->f[30].ps0 * each());
+    if (!whole() && left < c->f[31].ps0) {
+        left = c->f[31].ps0;
+        c->f[30].ps0 = c->f[30].ps1 = (float)((c->f[1].ps0 - left) / each());
+    }
+    c->f[0].ps0 = c->f[0].ps1 = left;
+}
+HLE(paintsplash, Real60PushApart) { c->f[1].ps0 = c->f[1].ps1 = (float)(c->f[29].ps0 * (splits() ? g_wholes : 1)); }
+
+// In the air Mario's speed is the way of one picture; the speed he jumped off with is the way of a whole step.
+HLE(paintsplash, Real60FasterThanJump) { cr_set_f(c, 0, c->f[31].ps0, (float)(c->f[12].ps0 * each())); }
 // With steps longer than two ticks a partner may stay further behind; steps of one tick must not count as the opposite.
 HLE(paintsplash, Real60PartnerFar) {
     const double step = g_on ? std::max(c->f[11].ps0, 2.0) : c->f[11].ps0;
@@ -706,6 +936,35 @@ constexpr double kShort = 1.0 / 1024;
 double until(double time, double end) { return whole() ? time : std::min(time, end - kShort); }
 }
 
+// A value that goes a share of the way to its target in every whole step: the second half goes from where the whole step began to the target of now.
+namespace {
+double smooth(uint32_t at, double now, double gap, double share) {
+    if (!splits()) return gap * share + now;
+    std::lock_guard lock(g_lock);
+    Smooth& s = g_smooths[at];
+    const bool next = s.picture + 1 == g_picture, half = next && g_mid && s.left == now;
+    const double to = now + gap, last = next ? s.to : to;
+    double value = half ? s.from : now;
+    const int ticks = g_step + g_mid;
+    for (int end = 2; end <= ticks; end += 2) value += (last + (to - last) * std::min(1.0, double(end - g_mid) / g_step) - value) * share;
+    s.from = value;
+    if (ticks & 1) value += (to - value) * (1 - std::sqrt(1 - share));
+    s.picture = g_picture;
+    s.to = to;
+    return s.left = (float)value;
+}
+}
+HLE(paintsplash, Real60NearlyThere) {
+    const uint32_t at = c->r[31] + 4108;
+    double gap = c->f[11].ps0;
+    if (splits()) {
+        std::lock_guard lock(g_lock);
+        const auto s = g_smooths.find(at);
+        if (s != g_smooths.end() && kept_from_half(s->second.picture) && s->second.left == ldf32(at)) gap = std::pow(c->f[31].ps0 - s->second.from, 2);
+    }
+    cr_set_f(c, 0, gap, c->f[12].ps0);
+}
+
 #define REAL60_UNTIL(time, end)                                                               \
     HLE(paintsplash, Real60Until_##time##_##end) {                                            \
         const double a = until(c->f[time].ps0, c->f[end].ps0);                                \
@@ -736,7 +995,11 @@ double until(double time, double end) { return whole() ? time : std::min(time, e
     HLE(paintsplash, Real60Part_##to##_##one) { c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[one].ps0 * each()); }
 #define REAL60_COUNT(kind, to, now)                                                           \
     HLE(paintsplash, Real60##kind##_##to##_##now) { c->r[to] = count##kind(c, c->r[now]); }
-#define REAL60_SMOOTH(to, gap, share, now)                                                    \
+#define REAL60_SMOOTH(to, gap, share, now, base, offset)                                      \
+    HLE(paintsplash, Real60Smooth_##to##_##gap##_##share##_##now##_##base##_##offset) {       \
+        c->f[to].ps0 = c->f[to].ps1 = (float)smooth(c->r[base] + offset, c->f[now].ps0, c->f[gap].ps0, c->f[share].ps0); \
+    }
+#define REAL60_SMOOTH_ROUND(to, gap, share, now)                                              \
     HLE(paintsplash, Real60Smooth_##to##_##gap##_##share##_##now) {                           \
         c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[gap].ps0 * part(c->f[share].ps0) + c->f[now].ps0); \
     }
@@ -751,24 +1014,83 @@ double until(double time, double end) { return whole() ? time : std::min(time, e
     }
 // A push that keeps 3/4 of its speed after every whole step: two half steps together go as far as the whole one.
 namespace {
+double kept_after(double kept, double steps) { return steps == 1 ? kept : std::pow(kept, steps); }
 double slowing_way(Cpu* c) {
-    constexpr double kLost = 0.25;
-    return c->f[0].ps0 * c->f[31].ps0 * part(kLost) / (kLost * each());
+    constexpr double kKeeps = 0.75;
+    return c->f[0].ps0 * c->f[31].ps0 * (1 - kept_after(kKeeps, units(c->r[31] + 12))) / ((1 - kKeeps) * each());
 }
+void slowing_kept(Cpu* c) { c->f[0].ps0 = c->f[0].ps1 = (float)(c->f[0].ps0 * kept_after(c->f[13].ps0, units(c->r[31] + 12))); }
+double missed(uint32_t at, double one) { return starts_late(at) ? one / g_step : 0; }
 }
 HLE(paintsplash, Real60SlowingBack) { c->f[12].ps0 = c->f[12].ps1 = (float)(c->f[12].ps0 - slowing_way(c)); }
 HLE(paintsplash, Real60SlowingOn) { c->f[13].ps0 = c->f[13].ps1 = (float)(c->f[13].ps0 + slowing_way(c)); }
-#define REAL60_DAMP(to, now, kept)                                                            \
-    HLE(paintsplash, Real60Damp_##to##_##now##_##kept) {                                      \
-        c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[now].ps0 * (1 - part(1 - c->f[kept].ps0))); \
+HLE(paintsplash, Real60SlowingKept) { slowing_kept(c); }
+HLE(paintsplash, Real60SlowingKeptBack) {
+    slowing_kept(c);
+    c->f[11].ps0 = c->f[11].ps1 = (float)(c->f[11].ps0 + missed(c->r[31] + 12, c->f[31].ps0));
+}
+// Times that a decision starts and that run in the same picture: started in the second half, they have run for the whole step.
+#define REAL60_UNTIL_FROM(time, end, one, base, offset)                                       \
+    HLE(paintsplash, Real60UntilFrom_##time##_##end##_##one##_##base##_##offset) {            \
+        const double ran = c->f[time].ps0 + missed(c->r[base] + offset, c->f[one].ps0);       \
+        c->f[time].ps0 = c->f[time].ps1 = (float)until((float)ran, c->f[end].ps0);            \
+        cr_set_f(c, 0, c->f[time].ps0, c->f[end].ps0);                                        \
     }
+#define REAL60_LEFT_FROM(to, now, one, base, offset)                                          \
+    HLE(paintsplash, Real60LeftFrom_##to##_##now##_##one##_##base##_##offset) {               \
+        const double now_left = c->f[now].ps0;                                                \
+        double left = (float)(now_left - c->f[one].ps0 - missed(c->r[base] + offset, c->f[one].ps0)); \
+        if (!whole() && now_left > 0) left = std::max(left, kShort);                          \
+        c->f[to].ps0 = c->f[to].ps1 = left;                                                   \
+    }
+#define REAL60_ADD_FIRST(to, now, one, base, offset)                                          \
+    HLE(paintsplash, Real60AddFirst_##to##_##now##_##one##_##base##_##offset) {               \
+        c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[now].ps0 + c->f[one].ps0 * turns(c->r[base] + offset)); \
+    }
+#define REAL60_SUB_FIRST(to, now, one, base, offset)                                          \
+    HLE(paintsplash, Real60SubFirst_##to##_##now##_##one##_##base##_##offset) {               \
+        c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[now].ps0 - c->f[one].ps0 * turns(c->r[base] + offset)); \
+    }
+#define REAL60_DAMP_FIRST(to, now, kept, base, offset)                                        \
+    HLE(paintsplash, Real60DampFirst_##to##_##now##_##kept##_##base##_##offset) {             \
+        c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[now].ps0 * std::pow(c->f[kept].ps0, turns(c->r[base] + offset))); \
+    }
+#define REAL60_UP_ONCE(to, now, base, offset)                                                 \
+    HLE(paintsplash, Real60UpOnce_##to##_##now##_##base##_##offset) { c->r[to] = c->r[now] + turns(c->r[base] + offset); }
+// What falls moves with the speed of now and is faster after the whole step.
+#define REAL60_FALL(to, now, one, place)                                                      \
+    HLE(paintsplash, Real60Fall_##to##_##now##_##one##_##place) {                             \
+        const double more = c->f[one].ps0;                                                    \
+        const int after = splits() ? std::max(g_step - 2 + g_mid, 0) : 0;                     \
+        c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[now].ps0 + more * (splits() ? g_wholes : 1)); \
+        if (after) c->f[place].ps0 = c->f[place].ps1 = (float)(c->f[place].ps0 + more * after); \
+    }
+REAL60_FALL(0, 11, 8, 12)
+REAL60_FALL(6, 8, 13, 10)
+REAL60_FALL(6, 12, 13, 0)
+REAL60_FALL(13, 11, 13, 12)
+REAL60_UP_ONCE(10, 10, 3, 0)
+REAL60_UP_ONCE(12, 12, 30, 2668)
+REAL60_UP_ONCE(12, 12, 31, 396)
+REAL60_UP_ONCE(12, 12, 31, 2664)
+REAL60_DAMP_FIRST(31, 31, 0, 31, 20)
+REAL60_ADD_FIRST(8, 8, 12, 3, 36)
+REAL60_SUB_FIRST(8, 8, 12, 3, 36)
+REAL60_ADD_FIRST(30, 8, 9, 30, 80)
+REAL60_SUB_FIRST(30, 8, 11, 30, 80)
+REAL60_UNTIL_FROM(0, 8, 7, 29, 24)
+REAL60_UNTIL_FROM(0, 10, 7, 29, 24)
+REAL60_UNTIL_FROM(0, 11, 7, 29, 24)
+REAL60_UNTIL_FROM(11, 12, 31, 31, 12)
+REAL60_UNTIL_FROM(13, 10, 8, 29, 24)
+REAL60_UNTIL_FROM(13, 12, 8, 29, 24)
+REAL60_LEFT_FROM(0, 12, 30, 30, 20)
+REAL60_LEFT_FROM(9, 9, 0, 29, 64)
+REAL60_LEFT_FROM(10, 10, 0, 29, 64)
+REAL60_LEFT_FROM(13, 13, 12, 30, 28)
 REAL60_ROLL(1, 0)
 REAL60_ROLL(1, 11)
-REAL60_DAMP(0, 0, 13)
-REAL60_DAMP(31, 31, 0)
 REAL60_UNTIL(0, 8)
-REAL60_UNTIL(0, 10)
-REAL60_UNTIL(0, 11)
 REAL60_UNTIL(0, 12)
 REAL60_UNTIL(0, 13)
 REAL60_UNTIL(0, 31)
@@ -785,18 +1107,14 @@ REAL60_UNTIL(12, 0)
 REAL60_UNTIL(12, 10)
 REAL60_UNTIL(12, 13)
 REAL60_UNTIL(13, 0)
-REAL60_UNTIL(13, 10)
 REAL60_UNTIL(13, 12)
 REAL60_UNTIL(30, 13)
 REAL60_PAST(13, 0)
 REAL60_PAST(13, 31)
 REAL60_LEFT(0, 0, 1)
 REAL60_LEFT(0, 0, 12)
-REAL60_LEFT(0, 12, 30)
 REAL60_LEFT(0, 13, 30)
 REAL60_LEFT(7, 7, 30)
-REAL60_LEFT(9, 9, 0)
-REAL60_LEFT(10, 10, 0)
 REAL60_LEFT(11, 11, 31)
 REAL60_LEFT(12, 9, 8)
 REAL60_LEFT(12, 13, 31)
@@ -810,7 +1128,6 @@ REAL60_ADD(0, 0, 24)
 REAL60_ADD(1, 1, 11)
 REAL60_ADD(1, 1, 12)
 REAL60_ADD(0, 8, 31)
-REAL60_ADD(0, 11, 8)
 REAL60_ADD(0, 12, 31)
 REAL60_ADD(3, 0, 31)
 REAL60_ADD(3, 7, 31)
@@ -818,8 +1135,6 @@ REAL60_ADD(3, 9, 31)
 REAL60_ADD(3, 11, 30)
 REAL60_ADD(3, 12, 31)
 REAL60_ADD(3, 13, 31)
-REAL60_ADD(6, 8, 13)
-REAL60_ADD(6, 12, 13)
 REAL60_ADD(7, 8, 31)
 REAL60_ADD(7, 10, 31)
 REAL60_ADD(7, 12, 31)
@@ -859,27 +1174,21 @@ REAL60_ADD(13, 9, 31)
 REAL60_ADD(13, 10, 28)
 REAL60_ADD(13, 10, 31)
 REAL60_ADD(13, 11, 10)
-REAL60_ADD(13, 11, 13)
 REAL60_ADD(13, 13, 0)
 REAL60_ADD(13, 13, 30)
-REAL60_ADD(30, 8, 9)
 REAL60_ADD_PART(9, 13, 8, 12)
 REAL60_SUB(8, 31, 12)
-REAL60_SUB(0, 1, 30)
 REAL60_SUB(0, 13, 0)
 REAL60_SUB(1, 1, 30)
-REAL60_SUB(30, 8, 11)
-REAL60_PART(1, 29)
 REAL60_PART(30, 1)
-REAL60_SMOOTH(0, 13, 29, 0)
-REAL60_SMOOTH(1, 12, 30, 9)
-REAL60_SMOOTH(7, 0, 13, 7)
-REAL60_SMOOTH(9, 8, 31, 0)
-REAL60_SMOOTH(10, 6, 31, 9)
-REAL60_SMOOTH(10, 13, 30, 10)
-REAL60_SMOOTH(11, 10, 8, 11)
-REAL60_SMOOTH(12, 9, 0, 10)
-REAL60_SMOOTH(13, 12, 8, 13)
+REAL60_SMOOTH(1, 12, 30, 9, 31, 28)
+REAL60_SMOOTH(7, 0, 13, 7, 31, 4108)
+REAL60_SMOOTH(9, 8, 31, 0, 31, 176)
+REAL60_SMOOTH(10, 6, 31, 9, 31, 0)
+REAL60_SMOOTH(10, 13, 30, 10, 31, 32)
+REAL60_SMOOTH(11, 10, 8, 11, 31, 44)
+REAL60_SMOOTH_ROUND(12, 9, 0, 10)
+REAL60_SMOOTH(13, 12, 8, 13, 31, 48)
 REAL60_COUNT(Down, 0, 6)
 REAL60_COUNT(Down, 0, 12)
 REAL60_COUNT(Down, 4, 4)
