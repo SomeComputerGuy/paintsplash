@@ -23,6 +23,7 @@ struct Code {
 };
 const Code kSites[] = {
     {0x0211A5F0, "b _Real60First"}, {0x0211A71C, "b _Real60Last"}, {0x02116288, "b _Real60ScriptStep"},
+    {0x0228DBE4, "bla import.paintsplash.Real60ItemMeets"}, {0x022604C8, "bla import.paintsplash.Real60ItemDecides"},
     {0x02280224, "bla import.paintsplash.Real60ItemFloor"},
     {0x02415DD0, "bla import.paintsplash.Real60Up_0_12"},
     {0x02415E60, "bla import.paintsplash.Real60Up_0_12"},
@@ -250,7 +251,7 @@ const Other kOthers[] = {
     {0x0229AB6C, "cmplw r9,r6", "import.paintsplash.Real60StillRuns_9_30_28", 0x0229AAD0},
 };
 
-const Code kInstead[] = {{0x0224FCB4, "import.paintsplash.Real60Jump"}};  // whole functions that we do ourselves at Native 60
+const Code kInstead[] = {{0x0224FCB4, "import.paintsplash.Real60Jump"}, {0x022C45A0, "import.paintsplash.Real60ItemMoves"}};  // whole functions that we do ourselves at Native 60
 
 // Parts of functions that run once for every whole step, from the state at its beginning. What they show is half of the way in the first half; the second half runs the same whole step again, with what is true then.
 struct Section {
@@ -652,7 +653,12 @@ HLE(paintsplash, Real60StepDone) {
     c->r[29] = ld32(c->r[1] + 20);
 }
 
+namespace {
+void put_items_back();
+}
+
 HLE(paintsplash, Real60Step) {
+    put_items_back();
     const int limit = (int)ld32(c->r[29] + kLimit), step = fast_scene::on() ? 2 / pictures(1) : whole_steps((float)c->f[12].ps0 - 0.1f, limit);
     g_on = on();
     g_step_before = g_step;
@@ -863,10 +869,99 @@ HLE(paintsplash, Real60KeepPlace) {
 HLE(paintsplash, Real60PlaceBefore) { c->r[3] = place_before(c, c->r[3], kPlaceBefore, false); }
 HLE(paintsplash, Real60OtherPlaceBefore) { c->r[3] = place_before(c, c->r[3], kOtherPlaceBefore, true); }
 
-// The game looks for a floor below an item also while the item still rises. After half a step a card out of a block is lower than the top of the block, which jumps as well, and would be put down there.
+// What an item meets (floor, walls) and what follows from it are decided once in a whole step, at its end and over its whole way, as with 30 pictures: a card out of a block is still lower than the
+// top of the block after half a step, as the block jumps as well, and would be put down on it. In the first half the item only shows where it would stand; the second half goes on from where it was.
+namespace {
+constexpr release::Code kMeets{0x022806B8}, kDecides{0x022601E0};
+constexpr uint32_t kJumpTicks = 20, kJumpKind = 24, kItemMotion = 2384, kFalls = 0, kFirstCount = 16;
+constexpr std::array<uint32_t, 2> kMet[] = {{kPlace, 3}, {884, 1}, {1324, 1}, {1352, 2}, {2648, 32}};  // what an item keeps of what it met, in words
+struct Item {
+    uint32_t picture = 0, born = 0;  // born: the tick at which the picture began that saw it first
+    bool open = false, swapped = false;
+    uint32_t last[3] = {};  // its place at the beginning of the whole step
+    std::vector<std::array<uint32_t, 3>> shown;  // where, what it was, what it shows
+};
+Kept<Item> g_items;
+
+void put_items_back() {
+    for (auto& [item, i] : g_items) {
+        if (i.picture == g_picture)
+            for (const auto& [at, was, shows] : i.shown)
+                if (ld32(at) == shows) st32(at, was);
+        i.shown.clear();
+    }
+    if (g_items.size() > kMostKept) std::erase_if(g_items, [](const auto& i) { return i.second.picture != g_picture; });
+}
+void swap_last_place(uint32_t item, Item& i) {
+    i.swapped = !i.swapped;
+    for (uint32_t k = 0; k < 3; k++) {
+        const uint32_t at = item + kLastPlace + 4 * k, now = ld32(at);
+        st32(at, std::exchange(i.last[k], now));
+    }
+}
+bool new_to_jump(uint32_t item, uint32_t ticks) {
+    const auto i = g_items.find(item);
+    if (i == g_items.end() || i->second.picture + 1 < g_picture || g_ticks - g_step - i->second.born >= ticks) return false;
+    const uint32_t motion = ld32(item + kItemMotion);
+    return !ld8(motion + kFalls) && ld32(motion + kJumpTicks) == ld32(ld32(motion + kJumpKind) + kFirstCount);
+}
+}
+
+HLE(paintsplash, Real60ItemMeets) {
+    const uint32_t world = c->r[3], item = c->r[4];
+    if (!splits()) {
+        guest_call(c, kMeets, {world, item});
+        return;
+    }
+    Item& i = g_items[item];
+    const bool goes_on = i.picture + 1 == g_picture, half = goes_on && i.open;
+    if (!goes_on) i.born = g_ticks - g_step;
+    i.picture = g_picture;
+    i.open = half_step();
+    i.swapped = false;
+    if (i.open) {
+        for (uint32_t k = 0; k < 3; k++) i.last[k] = ld32(item + kLastPlace + 4 * k);
+        for (const auto& [at, words] : kMet)
+            for (uint32_t k = 0; k < words; k++) i.shown.push_back({item + at + 4 * k, ld32(item + at + 4 * k)});
+        guest_call(c, kMeets, {world, item});
+        for (auto& [at, was, shows] : i.shown) shows = ld32(at);
+        return;
+    }
+    if (g_step > 1) {
+        guest_call(c, kMeets, {world, item});
+        return;
+    }
+    if (half) swap_last_place(item, i);
+    lend_steps(2);
+    guest_call(c, kMeets, {world, item});
+    take_steps_back();
+}
+
+HLE(paintsplash, Real60ItemDecides) {
+    const uint32_t object = c->r[3];
+    const auto at = splits() ? g_items.find(object) : g_items.end();
+    if (at == g_items.end() || at->second.picture != g_picture) {
+        guest_call(c, kDecides, {object});
+        return;
+    }
+    Item& i = at->second;
+    if (i.open) return;
+    if (g_step == 1) lend_steps(2);
+    guest_call(c, kDecides, {object});
+    if (g_step == 1) take_steps_back();
+    if (i.swapped) swap_last_place(object, i);
+}
+
+// A new item stands still for one picture before it jumps: here for one whole step, and it jumps when a whole step begins.
+HLE(paintsplash, Real60ItemMoves) {
+    const bool waits = splits() && (g_mid ? new_to_jump(c->r[3], 4) : new_to_jump(c->r[3], 2));
+    cr_set_s(c, 0, !waits, 0);
+}
+
+// A picture that ends in the middle of a whole step finds no floor for an item that rises or has not jumped yet.
 HLE(paintsplash, Real60ItemFloor) {
     const uint32_t item = c->r[25];
-    if (!whole() && ldf32(item + kPlace + 4) > ldf32(item + kPlaceBefore + 4)) c->r[3] = 0;
+    if (splits() && g_open && (ldf32(item + kPlace + 4) > ldf32(item + kPlaceBefore + 4) || new_to_jump(item, 6))) c->r[3] = 0;
     cr_set_s(c, 0, (int32_t)c->r[3], 0);
 }
 
@@ -1149,7 +1244,7 @@ HLE(paintsplash, Real60PartnerFar) {
 
 // Everything that jumps or falls: Mario, partners, items. The game changes the speed after every second tick only and stands still for one picture at the top.
 namespace {
-constexpr uint32_t kJumpSpeed = 4, kJumpFaster = 8, kJumpMore = 12, kJumpMost = 16, kJumpTicks = 20, kJumpKind = 24;
+constexpr uint32_t kJumpSpeed = 4, kJumpFaster = 8, kJumpMore = 12, kJumpMost = 16;
 void begin_fall(uint32_t jump, uint32_t kind) {
     for (uint32_t i = 0; i < 20; i += 4) st32(jump + kJumpSpeed + i, ld32(kind + 20 + i));
     st8(jump, 1);
