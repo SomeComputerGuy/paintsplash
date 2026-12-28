@@ -642,7 +642,7 @@
     <string name="opt_cheat_replicas">Kopieën tellen als echt</string>
     <string name="opt_cheat_replicas_hint">Kopiekaarten van voorwerpen zijn in gevechten zo sterk als de echte en werken ook bij het uitknippen. Zet je dit uit, dan zijn het weer kopieën.</string>
     <string name="opt_cheat_copies">Voorwerpen zonder limiet</string>
-    <string name="opt_cheat_copies_hint">Krijg hetzelfde voorwerp of dezelfde kopie zo vaak je wilt: bij de Uitwringer, met een kaartenkans en op de plek in het level, waar het bij elk bezoek weer staat.</string>
+    <string name="opt_cheat_copies_hint">Krijg hetzelfde voorwerp of dezelfde kopie zo vaak je wilt: bij de Uitwringer, bij de verkoper in De Vergulde Peen, met een kaartenkans en op de plek in het level, waar het bij elk bezoek weer staat.</string>
     <string name="opt_cheat_attack">Perfecte aanvallen</string>
     <string name="opt_cheat_attack_hint">Elke aanval is perfect, zonder dat je iets indrukt.</string>
     <string name="opt_cheat_block">Perfect afweren</string>

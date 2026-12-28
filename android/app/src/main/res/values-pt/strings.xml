@@ -642,7 +642,7 @@
     <string name="opt_cheat_replicas">As amostras valem como reais</string>
     <string name="opt_cheat_replicas_hint">As cartas de amostra de objetos são tão fortes em combate como as reais e também servem nos recortes. Ao desativar, voltam a ser amostras.</string>
     <string name="opt_cheat_copies">Objetos sem limite</string>
-    <string name="opt_cheat_copies_hint">Obtém o mesmo objeto ou amostra as vezes que quiseres: no Bóris Premedor, na roleta de combate e no seu lugar no nível, onde reaparece em cada visita.</string>
+    <string name="opt_cheat_copies_hint">Obtém o mesmo objeto ou amostra as vezes que quiseres: no Bóris Premedor, no vendedor da Tasquinha Açafrão, na roleta de combate e no seu lugar no nível, onde reaparece em cada visita.</string>
     <string name="opt_cheat_attack">Ataques perfeitos</string>
     <string name="opt_cheat_attack_hint">Todos os ataques são Excelentes, sem premires nada.</string>
     <string name="opt_cheat_block">Bloqueios perfeitos</string>

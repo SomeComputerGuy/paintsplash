@@ -645,7 +645,7 @@
     <string name="opt_cheat_replicas">サンプルも本物あつかい</string>
     <string name="opt_cheat_replicas_hint">モノのサンプルカードが、バトルで本物と同じ強さになり、切り取りにも使えます。オフにすると、サンプルに戻ります。</string>
     <string name="opt_cheat_copies">モノのカードをいくつでも</string>
-    <string name="opt_cheat_copies_hint">同じモノやサンプルのカードを、いくつでも手に入れられます。しぼらせ屋、ラッキースロット、コースの元の場所が対象です。コースに入りなおすと、モノがまた現れます。</string>
+    <string name="opt_cheat_copies_hint">同じモノやサンプルのカードを、いくつでも手に入れられます。しぼらせ屋、レストラン オレンジーノの売り子、ラッキースロット、コースの元の場所が対象です。コースに入りなおすと、モノがまた現れます。</string>
     <string name="opt_cheat_attack">こうげきがいつも成功</string>
     <string name="opt_cheat_attack_hint">何も押さなくても、こうげきがいつもエクセレントになります。</string>
     <string name="opt_cheat_block">ガードがいつも成功</string>

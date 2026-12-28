@@ -18,6 +18,7 @@ constexpr uint32_t kItemMarks = 84, kReplicaMark = 0x80, kMostName = 64;
 constexpr std::string_view kReplicaWeapon = "ROBJ_SAMPLE_", kRealWeapon = "ROBJ_", kReplicaCard = "PNL_SMPL_", kRealCard = "PNL_", kPainted = "_100";
 constexpr std::string_view kHasThing = "GF_REAL_", kThing = "REAL_";
 constexpr std::string_view kPlacesThing[] = {"item_real_obj_init", "is_droppable_tarai", "can_appear_mirror_ball", "InitRobj", "Init_WasherGetEvent", "GimmickInit"};
+constexpr std::string_view kSellsThings = "TalkO4_Peddler";
 const release::Code kFindItem{0x0220330C}, kChosenCard{0x024314D8};
 const release::Code kFlag{0x0222199C}, kSetFlag{0x02221A1C}, kHasCard{0x022C8190}, kInDeck{0x022124B0}, kReplicaMayAppear{0x02203ED8}, kCountThings{0x022B5358};
 
@@ -43,8 +44,9 @@ uint32_t real_card(Cpu* c, uint32_t item) {
 
 // Rooms ask again after the squeeze: the Thing squeezed on this visit has to stay gone.
 bool put_back(Cpu* c, std::string_view thing) {
-    if (!cheats::things_unlimited() || g_squeezed_here.contains(thing)) return false;
-    return std::ranges::find(kPlacesThing, running_script_function(c)) != std::end(kPlacesThing);
+    if (!cheats::things_unlimited()) return false;
+    const std::string asks = running_script_function(c);
+    return asks == kSellsThings || (!g_squeezed_here.contains(thing) && std::ranges::find(kPlacesThing, asks) != std::end(kPlacesThing));
 }
 }
 

@@ -641,7 +641,7 @@
     <string name="opt_cheat_replicas">Replicas count as real</string>
     <string name="opt_cheat_replicas_hint">Replica Thing cards are as strong as the real ones in battle and also work at cutouts. Switched off, they are replicas again.</string>
     <string name="opt_cheat_copies">No limit on Things</string>
-    <string name="opt_cheat_copies_hint">Get the same Thing or replica as often as you like, from the Wringer, from Battle Spin and from its place in the level, where it is back each time you return to the level.</string>
+    <string name="opt_cheat_copies_hint">Get the same Thing or replica as often as you like, from the Wringer, from the seller in the Tangerino Grill, from Battle Spin and from its place in the level, where it is back each time you return to the level.</string>
     <string name="opt_cheat_attack">Perfect attacks</string>
     <string name="opt_cheat_attack_hint">Every attack is Excellent. You press nothing.</string>
     <string name="opt_cheat_block">Perfect blocks</string>

@@ -5,5 +5,5 @@
     <string name="opt_cheat_replicas">Las muestras valen como reales</string>
     <string name="opt_cheat_replicas_hint">Las cartas de muestra de objetos son en combate tan fuertes como las reales y también sirven en los recortes. Si lo desactivas, vuelven a ser muestras.</string>
     <string name="opt_cheat_copies">Objetos sin límite</string>
-    <string name="opt_cheat_copies_hint">Consigue el mismo objeto o muestra tantas veces como quieras: en Exprimático, en la Tómbola de cartas y en su lugar del nivel, donde reaparece cada vez que vuelves.</string>
+    <string name="opt_cheat_copies_hint">Consigue el mismo objeto o muestra tantas veces como quieras: en Exprimático, con el vendedor del Mesón Mandarina, en la Tómbola de cartas y en su lugar del nivel, donde reaparece cada vez que vuelves.</string>
 </resources>
