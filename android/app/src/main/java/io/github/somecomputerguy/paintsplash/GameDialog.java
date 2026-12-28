@@ -187,7 +187,7 @@ final class GameDialog extends Dialog {
 
     /**
      * Every controller button goes to `w` (pressed and released; analog triggers and a hat D-pad as their buttons)
-     * instead of operating the dialog; Home / Guide closes it.
+     * instead of operating the dialog; Home / Guide does nothing.
      */
     GameDialog watchKeys(KeyWatch w) { watch = w; return this; }
 
@@ -196,9 +196,8 @@ final class GameDialog extends Dialog {
         int code = e.getKeyCode();
         if (watch != null && (InputMapper.isController(e.getDevice()) || KeyEvent.isGamepadButton(code))) {
             if (code == KeyEvent.KEYCODE_BACK) code = KeyEvent.KEYCODE_BUTTON_SELECT;
-            if (code == KeyEvent.KEYCODE_BUTTON_MODE) {
-                if (e.getAction() == KeyEvent.ACTION_UP) dismiss();
-            } else if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) watch.key(code, true, e.getEventTime());
+            if (code == KeyEvent.KEYCODE_BUTTON_MODE) return true;
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) watch.key(code, true, e.getEventTime());
             else if (e.getAction() == KeyEvent.ACTION_UP) watch.key(code, false, e.isCanceled() ? 0 : e.getEventTime());
             return true;
         }

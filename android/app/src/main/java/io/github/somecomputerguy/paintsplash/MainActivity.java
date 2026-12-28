@@ -2283,7 +2283,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         int code = e.getKeyCode();
         boolean controller = InputMapper.isController(e.getDevice()) || KeyEvent.isGamepadButton(code);
         if (code == KeyEvent.KEYCODE_BACK && !controller) {  // the menu's shortcut, in the + menu a step back instead
-            if (e.getAction() == KeyEvent.ACTION_UP) menuOrBack();
+            if (e.getAction() == KeyEvent.ACTION_UP) onMenu();
             return true;
         }
         if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_VOLUME_MUTE)
@@ -2304,7 +2304,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return true;
         }
         if (controller && code == KeyEvent.KEYCODE_BUTTON_MODE) {  // Home / Guide, where the system passes it on
-            if (e.getAction() == KeyEvent.ACTION_UP) menuOrBack();
+            if (e.getAction() == KeyEvent.ACTION_UP) homeButton();
             return true;
         }
         if (mapper.onKey(e)) {
@@ -2379,8 +2379,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (tvOutput != null) tvOutput.setKeepScreenOn(on);
     }
 
-    private void menuOrBack() {
-        onMenu();
+    /** Home / Guide only ever pauses: Android may leave the app with the same press, so it must not let the game go on */
+    private void homeButton() {
+        if (openMenu == null || !openMenu.isShowing()) onMenu();
     }
 
     private void selectButton(KeyEvent e) {

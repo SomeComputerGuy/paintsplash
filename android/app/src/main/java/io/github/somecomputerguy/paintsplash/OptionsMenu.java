@@ -1086,10 +1086,7 @@ final class OptionsMenu extends Dialog {
             rows.removeCallbacks(selectHeld);
             return true;
         }
-        if (code == KeyEvent.KEYCODE_BUTTON_MODE) {
-            closeToGame();
-            return true;
-        }
+        if (code == KeyEvent.KEYCODE_BUTTON_MODE) return true;
         return super.onKeyUp(code, e);
     }
 
