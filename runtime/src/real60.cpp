@@ -1626,6 +1626,7 @@ HLE(paintsplash, Real60FillsEnd) { section_ends(c); }
 HLE(paintsplash, Real60InkDropBegin) {
     if (!g_run.on) g_run.count = c->r[31], g_run.step = c->f[29].ps0;
     c->r[31] = g_run.count;
+    c->r[12] = ld32(c->r[29] + 752);  // a step before this one has used the register
     std::vector<Span> spans;
     for (uint32_t i = 0; i < g_run.count; i++) spans.push_back({ld32(c->r[29] + 752) + 44 * i, 6, Span::kShown});
     if (section_begins(c->r[29], std::move(spans))) c->f[29].ps0 = c->f[29].ps1 = (float)(g_run.step * 2 / g_step);
