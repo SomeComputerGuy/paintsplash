@@ -167,7 +167,7 @@ const Code kSites[] = {
 
 // Every place where a time that runs with the pictures decides that something is over, or a roll decides that something happens.
 const Code kTimes[] = {
-    {0x021A4C4C, "bla import.paintsplash.Real60Until_29_1"}, {0x0231C24C, "bla import.paintsplash.Real60Until_13_0"},
+    {0x021A4C4C, "bla import.paintsplash.Real60Until_29_1"}, {0x0231C1F8, "bla import.paintsplash.Real60AddLater_13_13_0"}, {0x0231C24C, "bla import.paintsplash.Real60Until_13_0"},
     {0x0232F528, "bla import.paintsplash.Real60Until_13_0"}, {0x022ACC08, "bla import.paintsplash.Real60Until_30_31"},
     {0x023692C0, "bla import.paintsplash.Real60Until_9_12"}, {0x023AC5F8, "bla import.paintsplash.Real60Until_0_8"},
     {0x023AC67C, "bla import.paintsplash.Real60Until_0_8"}, {0x023AC6D0, "bla import.paintsplash.Real60Until_11_9"},
@@ -1629,6 +1629,13 @@ HLE(paintsplash, Real60WasZero) {
     HLE(paintsplash, Real60Smooth_##to##_##gap##_##share##_##now) {                           \
         c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[gap].ps0 * part(c->f[share].ps0) + c->f[now].ps0); \
     }
+// A time that stands at zero in the picture it begins in: when that was the first half, the second half still belongs to that step.
+#define REAL60_ADD_LATER(to, now, one)                                                        \
+    HLE(paintsplash, Real60AddLater_##to##_##now##_##one) {                                   \
+        const double more = splits() && g_mid && c->f[now].ps0 == 0 ? c->f[one].ps0 * (g_step - 1) / g_step : c->f[one].ps0; \
+        c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[now].ps0 + more);                          \
+    }
+REAL60_ADD_LATER(13, 13, 0)
 #define REAL60_ADD_PART(to, now, share, one)                                                  \
     HLE(paintsplash, Real60AddPart_##to##_##now##_##share##_##one) {                          \
         c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[now].ps0 + c->f[share].ps0 * c->f[one].ps0 * each()); \
