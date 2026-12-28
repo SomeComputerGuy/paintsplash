@@ -2,4 +2,6 @@
 <resources>
     <string name="opt_cheat_spin">Tómbola de cartas gratis</string>
     <string name="opt_cheat_spin_hint">La Tómbola de cartas cuesta 0 monedas, también si volteas las cartas o haces que giren más despacio.</string>
+    <string name="opt_cheat_replicas">Las muestras valen como reales</string>
+    <string name="opt_cheat_replicas_hint">Las cartas de muestra de objetos son en combate tan fuertes como las reales y también sirven en los recortes. Si lo desactivas, vuelven a ser muestras.</string>
 </resources>

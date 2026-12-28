@@ -9,6 +9,7 @@ void set_option(std::string_view name, int value);
 int shop_price(uint32_t item);
 bool paints_cards();
 bool keeps_cards();
+bool replicas_are_real();
 bool attacks_are_perfect();
 void on_swap();
 }

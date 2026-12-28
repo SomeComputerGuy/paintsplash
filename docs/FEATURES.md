@@ -92,6 +92,7 @@
 - Mushrooms heal fully
 - Painted cards
 - Never lose cards
+- Replicas count as real
 - 9999 coins
 - Hammer Scraps x2, x5 or x10
 

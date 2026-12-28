@@ -637,6 +637,8 @@
     <string name="opt_cheat_hp_hint">Je HP blijven altijd op het maximum.</string>
     <string name="opt_cheat_keep">Nooit kaarten verliezen</string>
     <string name="opt_cheat_keep_hint">Kaarten die je gebruikt of aan het museum geeft, komen terug in je deck. Vijanden kunnen ze niet stelen. Kaarten die Kamek pakt, komen alleen terug als je wint.</string>
+    <string name="opt_cheat_replicas">Kopieën tellen als echt</string>
+    <string name="opt_cheat_replicas_hint">Kopiekaarten van voorwerpen zijn in gevechten zo sterk als de echte en werken ook bij het uitknippen. Zet je dit uit, dan zijn het weer kopieën.</string>
     <string name="opt_cheat_attack">Perfecte aanvallen</string>
     <string name="opt_cheat_attack_hint">Elke aanval is perfect, zonder dat je iets indrukt.</string>
     <string name="opt_cheat_block">Perfect afweren</string>

@@ -371,6 +371,7 @@ Switch them on and off while you play. Back up your save first.
 - **Mushrooms heal fully**
 - **Painted cards:** all your cards are fully painted
 - **Never lose cards:** cards you use come back to your deck
+- **Replicas count as real:** replica Thing cards are as strong as the real ones in battle and also work at cutouts
 - **Free shops:** everything in every shop costs 0 coins
 - **9999 coins**
 - **Unlimited paint**

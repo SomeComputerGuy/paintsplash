@@ -8,6 +8,7 @@
 #include "cheats.h"
 #include "release.h"
 #include "runtime.h"
+#include "script_name.h"
 
 namespace unused_cards {
 namespace {
@@ -16,11 +17,10 @@ constexpr const char* kHuey = "PNL_PAINKY";
 constexpr uint32_t kUiThrown = 60, kUiCount = 360, kUiCurrent = 364, kUiHand = 1640, kUiSize = 8192;
 constexpr uint32_t kThrownSize = 60, kThrownCover = 20, kThrownPaints = 24, kThrownPaint = 36, kThrownCosts = 40, kThrownItem = 52;
 constexpr uint32_t kCardSize = 296, kCardNumber = 220, kCardPlace = 244, kCardMarks = 256, kItemSize = 88, kItemNumber = 80;
-constexpr uint32_t kFunction = 24, kFunctionName = 48;
 constexpr uint32_t kUiBattle = 20, kBattleResult = 40, kWon = 1, kTakenAway = 48, kDeck = 280, kStolen = 1;
 
-const release::Data kPouch{0x100B5F54}, kScripts{0x100B5F3C};
-const release::Code kClearThrown{0x02188108}, kAddCard{0x02426AE4}, kFindItem{0x0220330C}, kAddPaint{0x02212340}, kEmptyHand{0x0242660C}, kScriptRun{0x0211CF98};
+const release::Data kPouch{0x100B5F54};
+const release::Code kClearThrown{0x02188108}, kAddCard{0x02426AE4}, kFindItem{0x0220330C}, kAddPaint{0x02212340}, kEmptyHand{0x0242660C};
 
 std::atomic<bool> g_on{kOnByDefault};
 
@@ -120,11 +120,7 @@ void sum_up(uint32_t ui) {
 }
 
 bool thief_looks(Cpu* c) {
-    const uint32_t run = guest_call(c, kScriptRun, {ld32(kScripts)}), context = ok(run, 4) ? ld32(run) : 0;
-    const uint32_t function = ok(context, kFunction + 4) ? ld32(context + kFunction) : 0;
-    if (!ok(function, kFunctionName + 16)) return false;
-    const uint32_t name = ld32(function + kFunctionName);
-    const std::string text = mem::read_cstr(ok(name, 64) ? name : function + kFunctionName);
+    const std::string text = running_script_function(c);
     return text == "is_usable_steal" || text == "steal_card" || text == "steal_card_parts";
 }
 }

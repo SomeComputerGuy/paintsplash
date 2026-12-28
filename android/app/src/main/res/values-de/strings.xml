@@ -646,6 +646,8 @@
     <string name="opt_cheat_hp_hint">Deine KP bleiben immer beim Maximum.</string>
     <string name="opt_cheat_keep">Karten nie verlieren</string>
     <string name="opt_cheat_keep_hint">Karten, die du benutzt oder dem Museum gibst, kommen zurück in dein Deck. Gegner können sie nicht stehlen. Karten, die Kamek nimmt, kommen nur zurück, wenn du gewinnst.</string>
+    <string name="opt_cheat_replicas">Kopien zählen als echt</string>
+    <string name="opt_cheat_replicas_hint">Kartenkopien von Dingen sind im Kampf so stark wie die echten und funktionieren auch beim Ausschneiden. Ausgeschaltet sind es wieder Kopien.</string>
     <string name="opt_cheat_attack">Perfekte Angriffe</string>
     <string name="opt_cheat_attack_hint">Jeder Angriff ist „Exzellent“, ohne dass du etwas drückst.</string>
     <string name="opt_cheat_block">Perfektes Blocken</string>

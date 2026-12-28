@@ -148,7 +148,7 @@ void set(const std::string& name, int value) { set(name, std::to_string(value));
 
 void apply_all() {
     for (const char* name : {"res_scale", "res_scale_drc", "dyn_res", "edge_smoothing", "depth_of_field", "bloom_strength", "shadows", "aniso", "vsync",
-                             "tv_aspect", "frame_rate", "auto_state", "audio_boost_db", "music_volume", "effects_volume", "easy_buttons", "rumble", "detailed_log", "cheats", "cheat_coins", "cheat_shop", "cheat_paint", "cheat_scraps", "cheat_cards", "cheat_keep", "cheat_attack", "cheat_block", "cheat_hearts", "cheat_mushrooms", "cheat_hp", "cheat_kamek", "cheat_spin", "cheat_strike", "cheat_things", "unused_cards", "card_upgrades", "intro_skip", "instant_text"})
+                             "tv_aspect", "frame_rate", "auto_state", "audio_boost_db", "music_volume", "effects_volume", "easy_buttons", "rumble", "detailed_log", "cheats", "cheat_coins", "cheat_shop", "cheat_paint", "cheat_scraps", "cheat_cards", "cheat_keep", "cheat_replicas", "cheat_attack", "cheat_block", "cheat_hearts", "cheat_mushrooms", "cheat_hp", "cheat_kamek", "cheat_spin", "cheat_strike", "cheat_things", "unused_cards", "card_upgrades", "intro_skip", "instant_text"})
         if (g_values.contains(name) || g_plain.contains(name)) apply(name);
 }
 

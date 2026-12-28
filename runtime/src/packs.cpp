@@ -37,6 +37,7 @@
 #include "recomp/program.h"
 #include "runtime.h"
 #include "sound_volume.h"
+#include "thing_cards.h"
 #include "under_page.h"
 #include "unused_cards.h"
 #include "paintsplash/gpack.h"
@@ -661,6 +662,7 @@ void init(const std::string& gameDir) {
     builtin("patch_battle_camera.asm", kCsBattleCameraAsm, "battle camera waits for Mario");
     builtin("patch_cheats.asm", cheats::patch().c_str(), "coins, paint and Hammer Scraps of the cheats");
     builtin("patch_unused_cards.asm", unused_cards::patch().c_str(), "unused cards");
+    builtin("patch_thing_cards.asm", thing_cards::patch().c_str(), "cheats for thing cards");
     if (g_patch.writes.empty()) return;
     std::set<uint32_t> written;
     for (const auto& w : g_patch.writes)

@@ -2,4 +2,6 @@
 <resources>
     <string name="opt_cheat_spin">Mélange de combat gratuit</string>
     <string name="opt_cheat_spin_hint">Le Mélange de combat coûte 0 pièce, même si vous retournez les cartes ou les ralentissez.</string>
+    <string name="opt_cheat_replicas">Les répliques comptent comme vraies</string>
+    <string name="opt_cheat_replicas_hint">Les répliques d\'objets sont aussi fortes que les vraies cartes en combat et servent aussi aux découpages. Une fois l\'option désactivée, elles redeviennent des répliques.</string>
 </resources>
