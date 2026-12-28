@@ -24,7 +24,9 @@ const Code kSites[] = {
     {0x02415DD0, "bla import.paintsplash.Real60Up_0_12"},
     {0x02415E60, "bla import.paintsplash.Real60Up_0_12"},
     {0x0243B528, "bla import.paintsplash.Real60Down_12_7"},
-    {0x025E3068, "bla import.paintsplash.Real60Step"}, {0x02333B48, "bla import.paintsplash.Real60Rise"},
+    {0x025E3068, "bla import.paintsplash.Real60Step"}, {0x025E3128, "bla import.paintsplash.Real60StepDone"},
+    {0x0253D040, "bla import.paintsplash.Real60FieldSpeed"},
+    {0x02333B48, "bla import.paintsplash.Real60Rise"},
     {0x02126160, "bla import.paintsplash.Real60Add_11_11_13"}, {0x0213080C, "bla import.paintsplash.Real60Down_7_12"},
     {0x02130948, "bla import.paintsplash.Real60DownTest_11_11"}, {0x02152C74, "bla import.paintsplash.Real60Down_0_12"},
     {0x02155110, "bla import.paintsplash.Real60DownTest_7_7"}, {0x02159F78, "bla import.paintsplash.Real60Down_0_12"},
@@ -301,6 +303,8 @@ const release::Data kTimer{0x100B5F30}, kPad{0x100B5EDC}, kRoom{0x100B5EF8}, kBa
 constexpr uint32_t kTurnBattle = 12, kTurnStep = 16, kTurnChooses = 3, kChosenCard = 1728;
 constexpr uint32_t kRoomState = 8, kRoomFills = 1, kRoomWaits = 2;
 constexpr uint32_t kSteps[] = {40, 52, 88, 136, 184};
+constexpr size_t kBase = 2, kField = 3;
+constexpr uint32_t kFieldSpeed = 132;
 constexpr uint32_t kLimit = 216;
 constexpr int kLater = 10;
 constexpr uint32_t kPressed = 28, kReleased = 32;
@@ -315,7 +319,9 @@ int g_step = 1, g_rounds = 0, g_taken = 2;
 uint32_t g_picture = 0, g_rise_picture = 0;
 uint32_t g_pressed = 0, g_released = 0, g_pad_picture = 0;
 double g_rise = 0;
-float g_kept[std::size(kSteps)];
+float g_kept[std::size(kSteps)], g_seen[std::size(kSteps)];
+bool g_speed_set = false, g_speed_lent = false, g_speed_mixed = false;
+float g_speed_before = 1, g_speed = 1;
 
 float each() { return !g_on || g_inside ? 1.0f : g_step / 2.0f; }
 uint32_t countUp(Cpu*, uint32_t v) { return v + (each() == 1.0f || g_rounds ? 1 : 0); }
@@ -351,6 +357,32 @@ int whole_steps(float ticks, int limit) {
     return step;
 }
 
+// A script that slows the field down often starts something in the same round, as the camera move that ends Mario's fall below the ring in Kiwano Temple. With 30 pictures the first step of it is
+// still two ticks at the old speed, so the picture after such a round keeps the old speed for the second tick.
+HLE(paintsplash, Real60FieldSpeed) {
+    const uint32_t at = c->r[12] + kFieldSpeed;
+    if (g_on && g_inside && g_step == 1 && !g_speed_set) {
+        g_speed_set = true;
+        g_speed_before = ldf32(at);
+    }
+    stf32(at, (float)c->f[31].ps0);
+}
+
+namespace {
+void lend_speed(uint32_t timer) {
+    g_speed_lent = std::exchange(g_speed_set, false);
+    g_speed_mixed = g_speed_lent && g_step > 1;
+    if (!g_speed_lent) return;
+    g_speed = ldf32(timer + kFieldSpeed);
+    stf32(timer + kFieldSpeed, g_speed + (g_speed_before - g_speed) / g_step);
+}
+}
+
+HLE(paintsplash, Real60StepDone) {
+    if (std::exchange(g_speed_lent, false)) stf32(c->r[29] + kFieldSpeed, g_speed);
+    c->r[29] = ld32(c->r[1] + 20);
+}
+
 HLE(paintsplash, Real60Step) {
     const int limit = (int)ld32(c->r[29] + kLimit), step = fast_scene::on() ? 2 / pictures(1) : whole_steps((float)c->f[12].ps0 - 0.1f, limit);
     g_on = on();
@@ -359,6 +391,7 @@ HLE(paintsplash, Real60Step) {
     g_rounds = (int)((g_ticks + g_step) / 2 - g_ticks / 2);
     g_ticks += g_step;
     g_picture++;
+    lend_speed(c->r[29]);
     const uint64_t bits = 0xFFF8000000000000ull | (uint32_t)step;
     memcpy(&c->f[12].ps0, &bits, sizeof bits);
 }
@@ -381,7 +414,8 @@ void begin(Cpu* c, bool run) {
     const float k = factor();
     for (size_t i = 0; i < std::size(kSteps); i++) {
         g_kept[i] = ldf32(timer + kSteps[i]);
-        stf32(timer + kSteps[i], g_kept[i] * k);
+        g_seen[i] = (i == kField && g_speed_mixed ? g_kept[kBase] * g_speed : g_kept[i]) * k;
+        stf32(timer + kSteps[i], g_seen[i]);
     }
     g_inside = true;
     ret(c, 1);
@@ -430,7 +464,7 @@ HLE(paintsplash, Real60ScriptsEnd) {
     const float k = factor();
     for (size_t i = 0; i < std::size(kSteps); i++) {
         const float now = ldf32(timer + kSteps[i]);
-        stf32(timer + kSteps[i], now == g_kept[i] * k ? g_kept[i] : now / k);
+        stf32(timer + kSteps[i], now == g_seen[i] ? g_kept[i] : now / k);
     }
 }
 
