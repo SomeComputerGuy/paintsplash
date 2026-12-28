@@ -1466,7 +1466,7 @@ HLE(paintsplash, Real60Stretch) {
 
 namespace {
 struct Span {
-    enum Kind { kKept, kShown, kTurned };  // kTurned: degrees, the short way round
+    enum Kind { kKept, kShown, kTurned, kAtEnd };  // kTurned: degrees, the short way round; kAtEnd: changes only when the whole step is over
     uint32_t at, words;
     Kind kind;
     bool operator==(const Span&) const = default;
@@ -1548,6 +1548,7 @@ bool section_ends(Cpu* c, bool* half_way = nullptr) {
         if (h.open) {
             each_word(g_run.spans, [&](uint32_t at, size_t i, Span::Kind kind) {
                 if (kind == Span::kKept) return;
+                if (kind == Span::kAtEnd) return st32(at, h.from[i]);
                 const double from = as_float(h.from[i]);
                 double way = ldf32(at) - from;
                 if (kind == Span::kTurned) way = std::remainder(way, 360.0);
@@ -1639,7 +1640,7 @@ HLE(paintsplash, Real60SideCameraEnd) {
 
 // Paint that fills a cutout or a card, faster and faster.
 HLE(paintsplash, Real60FillsBegin) {
-    if (section_begins(c->r[30], {{c->r[30] + 360, 1, Span::kShown}, {c->r[30] + 380, 1, Span::kKept}, {c->r[30] + 384, 1, Span::kShown}})) c->f[30].ps0 = c->f[30].ps1 = ldf32(ld32(kTimer) + 88);
+    if (section_begins(c->r[30], {{c->r[30] + 360, 1, Span::kShown}, {c->r[30] + 380, 1, Span::kAtEnd}, {c->r[30] + 384, 1, Span::kShown}})) c->f[30].ps0 = c->f[30].ps1 = ldf32(ld32(kTimer) + 88);
 }
 HLE(paintsplash, Real60FillsEnd) {
     if (!section_ends(c) && splits()) c->f[30].ps0 = c->f[30].ps1 = ldf32(ld32(kTimer) + 88);
