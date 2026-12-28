@@ -154,6 +154,8 @@ const Code kSites[] = {
     {0x022C4518, "bla import.paintsplash.Real60ShoveKept"},
     {0x02295D4C, "bla import.paintsplash.Real60SideCameraComes"},
     {0x022DE1AC, "bla import.paintsplash.Real60Follows"},
+    {0x02298A84, "bla import.paintsplash.Real60StateIs_12_7_29_88"}, {0x0229A708, "bla import.paintsplash.Real60StateIs_6_12_30_44"}, {0x0229A004, "bla import.paintsplash.Real60StateIs_0_7_31_4"},
+    {0x02299014, "bla import.paintsplash.Real60State_12_29_8"}, {0x02299D00, "bla import.paintsplash.Real60State_9_29_120"}, {0x0229A314, "bla import.paintsplash.Real60State_8_30_4"}, {0x0229E2F0, "bla import.paintsplash.Real60State_0_31_16"},
     {0x02298B6C, "bla import.paintsplash.Real60IsThere_9_11"},
     {0x0229FAF4, "bla import.paintsplash.Real60LeftToZero_9_12_25"},
     {0x0232FD54, "bla import.paintsplash.Real60SlopePull"},
@@ -231,6 +233,21 @@ const Code kLeaves[] = {
     {0x02358530, "import.paintsplash.Real60Looped"},
     {0x0243BD34, "import.paintsplash.Real60Pressed"},
     {0x0243BD50, "import.paintsplash.Real60Released"},
+};
+
+// Places that go on somewhere else when the hook says so.
+struct Other {
+    uint32_t usa;
+    const char* instruction;
+    const char* text;
+    uint32_t to;
+};
+const Other kOthers[] = {
+    {0x022985AC, "lwz r0,4(r29)", "import.paintsplash.Real60Rests_29_4", 0x02298A70},
+    {0x0229E164, "lwz r7,16(r30)", "import.paintsplash.Real60Rests_30_16", 0x0229E2C4},
+    {0x02298ECC, "cmplw r5,r9", "import.paintsplash.Real60StillRuns_5_29_64", 0x02298E30},
+    {0x02299AD4, "cmplw r6,r0", "import.paintsplash.Real60StillRuns_6_29_64", 0x02299A38},
+    {0x0229AB6C, "cmplw r9,r6", "import.paintsplash.Real60StillRuns_9_30_28", 0x0229AAD0},
 };
 
 const Code kInstead[] = {{0x0224FCB4, "import.paintsplash.Real60Jump"}};  // whole functions that we do ourselves at Native 60
@@ -412,6 +429,21 @@ b 0x%08X
 0x%08X = b _Real60Section%d
 0x%08X = b _Real60SectionEnd%d
 )ASM", n, s.name, s.first, release::code(s.from + 4), n, s.name, n, s.then, release::code(s.to + 4), release::code(s.from), n, release::code(s.to), n);
+        out += part;
+        n++;
+    }
+    for (const Other& s : kOthers) {
+        char part[320];
+        snprintf(part, sizeof part, R"ASM(.origin = codecave
+_Real60Other%d:
+bl %s
+beq _Real60Same%d
+b 0x%08X
+_Real60Same%d:
+%s
+b 0x%08X
+0x%08X = b _Real60Other%d
+)ASM", n, s.text, n, release::code(s.to), n, s.instruction, release::code(s.usa + 4), release::code(s.usa), n);
         out += part;
         n++;
     }
@@ -1664,6 +1696,50 @@ REAL60_LEFT(9, 9, 28) REAL60_LEFT(7, 12, 28)
         cr_set_f(c, 0, whole() ? c->f[what].ps0 : std::min(c->f[what].ps0, c->f[end].ps0), c->f[end].ps0); \
     }
 REAL60_NOT_ABOVE(3, 12) REAL60_NOT_ABOVE(1, 0)
+// What moves on from state to state and stays in some of them for one picture stays there for the whole step: what comes after a state that went on in the first half waits for the next step.
+namespace {
+constexpr uint32_t kNoState = 255;
+struct State {
+    uint32_t picture = 0, state = 0;
+};
+Kept<State> g_states;
+bool rests(uint32_t at, uint32_t state) {
+    if (!splits()) return false;
+    std::lock_guard lock(g_lock);
+    if (g_states.size() > kMostKept) g_states.clear();
+    State& s = g_states[at];
+    if (g_mid && g_step == 1 && kept_from_half(s.picture) && state > s.state) return true;
+    if (half_step()) s = {g_picture, state};
+    return false;
+}
+}
+#define REAL60_STATE(to, base, offset)                                                        \
+    HLE(paintsplash, Real60State_##to##_##base##_##offset) {                                  \
+        const uint32_t at = c->r[base] + offset, state = ld32(at);                            \
+        c->r[to] = rests(at, state) ? kNoState : state;                                       \
+    }
+#define REAL60_STATE_IS(state, number, base, offset)                                          \
+    HLE(paintsplash, Real60StateIs_##state##_##number##_##base##_##offset) {                  \
+        if (rests(c->r[base] + offset, c->r[state])) c->r[state] = kNoState;                  \
+        cr_set_s(c, 0, c->r[state], c->r[number]);                                            \
+    }
+REAL60_STATE(0, 31, 16) REAL60_STATE(8, 30, 4) REAL60_STATE(9, 29, 120) REAL60_STATE(12, 29, 8)
+REAL60_STATE_IS(0, 7, 31, 4) REAL60_STATE_IS(6, 12, 30, 44) REAL60_STATE_IS(12, 7, 29, 88)
+HLE(paintsplash, Real60Rests_30_16) { cr_set_s(c, 0, rests(c->r[30] + 16, ld32(c->r[30] + 16)), 0); }
+HLE(paintsplash, Real60Rests_29_4) {
+    c->r[30] = 0;  // not over
+    cr_set_s(c, 0, rests(c->r[29] + 4, ld32(c->r[29] + 4)), 0);
+}
+// A time whose state goes on in the picture it begins in runs until the whole step is over.
+#define REAL60_STILL_RUNS(state, base, time)                                                  \
+    HLE(paintsplash, Real60StillRuns_##state##_##base##_##time) {                             \
+        std::lock_guard lock(g_lock);                                                         \
+        const auto v = g_visits.find(c->r[base] + time);                                      \
+        const bool runs = g_step == 1 && v != g_visits.end() && kept_from_half(v->second.picture); \
+        if (runs) c->r[state] = 0;                                                            \
+        cr_set_s(c, 0, runs, 0);                                                              \
+    }
+REAL60_STILL_RUNS(5, 29, 64) REAL60_STILL_RUNS(6, 29, 64) REAL60_STILL_RUNS(9, 30, 28)
 // These two ask before they count. What counts is whether the time was over when the whole step began.
 HLE(paintsplash, Real60WasUnderZero) {
     constexpr double kTick = 16.6667f;
