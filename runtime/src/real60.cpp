@@ -996,6 +996,8 @@ HLE(paintsplash, Real60FigureMeets) {
     i.marks = ld32(figure + kMarks);
 }
 
+std::vector<uint32_t> called() { return {kObjectOf, kMoveAlong, kMeets, kDecides, kFigureMeets}; }
+
 // A new item stands still for one picture before it jumps: here for one whole step, and it jumps when a whole step begins.
 HLE(paintsplash, Real60ItemMoves) {
     const bool waits = splits() && (g_mid ? new_to_jump(c->r[3], 4) : new_to_jump(c->r[3], 2));

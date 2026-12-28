@@ -653,7 +653,8 @@ void init(const std::string& gameDir) {
     builtin("patch_fast_scene.asm", fast_scene::kPatch, "fast forward of a scene");
     builtin("patch_sound_volume.asm", sound_volume::kPatch, "music and effects volume");
     builtin("patch_game_menu.asm", game_menu::kPatch, "Game Menu button");
-    builtin("patch_real60.asm", real60::patch().c_str(), "60 steps a second");
+    if (builtin("patch_real60.asm", real60::patch().c_str(), "60 steps a second"))
+        for (uint32_t a : real60::called()) g_patch.entries.push_back(a);
     builtin("patch_cut_top.asm", cut_top::kPatch, "cutouts on the top display");
     builtin("patch_menu_turn.asm", drc_turn::kPatch, "Game Menu over the cover");
     builtin("patch_under_page.asm", under_page::kPatch, "nothing drawn under a whole page");
