@@ -117,10 +117,11 @@ const Code kSites[] = {
     {0x0262B5D8, "bla import.paintsplash.Real60Add_3_13_31"}, {0x0262C0B0, "bla import.paintsplash.Real60Add_8_10_13"},
 };
 
-// Every place where a time that runs with the pictures decides that something is over.
+// Every place where a time that runs with the pictures decides that something is over, or a roll decides that something happens.
 const Code kTimes[] = {
     {0x02148580, "bla import.paintsplash.Real60Left_13_13_1"}, {0x0217A2D8, "bla import.paintsplash.Real60Until_7_8"},
     {0x0217BBE4, "bla import.paintsplash.Real60Left_7_7_30"}, {0x022358FC, "bla import.paintsplash.Real60Left_0_0_12"},
+    {0x022A6ABC, "bla import.paintsplash.Real60Roll_1_11"}, {0x022A6AE4, "bla import.paintsplash.Real60Roll_1_0"},
     {0x02258A38, "bla import.paintsplash.Real60Until_0_13"}, {0x02298830, "bla import.paintsplash.Real60Until_0_8"},
     {0x02298868, "bla import.paintsplash.Real60Until_0_8"}, {0x02298908, "bla import.paintsplash.Real60Until_0_13"},
     {0x02298CB0, "bla import.paintsplash.Real60Until_13_12"}, {0x02298D48, "bla import.paintsplash.Real60Until_13_10"},
@@ -742,10 +743,17 @@ double until(double time, double end) { return whole() ? time : std::min(time, e
     HLE(paintsplash, Real60AddPart_##to##_##now##_##share##_##one) {                          \
         c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[now].ps0 + c->f[share].ps0 * c->f[one].ps0 * each()); \
     }
+// What falls when a roll is below the chance is rolled for once in a whole step.
+#define REAL60_ROLL(roll, chance)                                                             \
+    HLE(paintsplash, Real60Roll_##roll##_##chance) {                                          \
+        cr_set_f(c, 0, whole() ? c->f[roll].ps0 : c->f[chance].ps0, c->f[chance].ps0);        \
+    }
 #define REAL60_DAMP(to, now, kept)                                                            \
     HLE(paintsplash, Real60Damp_##to##_##now##_##kept) {                                      \
         c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[now].ps0 * (1 - part(1 - c->f[kept].ps0))); \
     }
+REAL60_ROLL(1, 0)
+REAL60_ROLL(1, 11)
 REAL60_DAMP(0, 0, 13)
 REAL60_DAMP(31, 31, 0)
 REAL60_UNTIL(0, 8)
