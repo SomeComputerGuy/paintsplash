@@ -53,12 +53,12 @@ AfterCrash ask_after_crash(Stage& stage, const windows::Options& options, const 
     ui::Dialog question;
     question.title = ui::text("crash_title");
     question.text = (log.empty() ? ui::text("crash_safe_mode") + ": " + ui::text("opt_safe_restart_hint") : ui::text("pc_crash_text", {log})) + "\n\n" + ui::text("crash_reset_text");
-    question.buttons = {{ui::text("crash_start_game"), ui::Button::Main}, {ui::text("crash_safe_mode")}, {ui::text("crash_reset")}, {ui::text("opt_check_files")}, {ui::text("crash_github"), ui::Button::Normal, "crash_github.png"}};
+    question.buttons = {{ui::text("crash_start_game"), ui::Button::Main}, {ui::text("crash_safe_mode")}, {ui::text("crash_reset")}, {ui::text("opt_check_files")}, {ui::text("crash_github"), ui::Button::Normal, "crash_github.png"}, {ui::text("opt_quit"), ui::Button::Red}};
     question.cancel = -1;
     if (options::number(kFailed, 0) > 1) question.first = 2;
     for (;;) {
         const int chosen = stage.ask(question);
-        if (chosen == Stage::kClosed) return AfterCrash::Leave;
+        if (chosen == Stage::kClosed || chosen == 5) return AfterCrash::Leave;
         if (chosen == 0) return AfterCrash::Start;
         if (chosen == 1) return AfterCrash::Safe;
         if (chosen == 2) {

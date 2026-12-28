@@ -95,7 +95,7 @@ final class CrashLogs {
                         () -> showOffer(a, prefs, logs, then, safe, reset)));
         if (!tv) d.imageButton(R.string.crash_github, R.drawable.crash_github, () -> reportOnGitHub(a, prefs, () -> read(logs.get(0)), false,
                         () -> showOffer(a, prefs, logs, then, safe, reset), then));
-        d.show();
+        d.button(R.string.opt_quit, ((MainActivity) a)::quitApp).destructive().show();
     }
 
     private static void details(Activity a, int text) {
