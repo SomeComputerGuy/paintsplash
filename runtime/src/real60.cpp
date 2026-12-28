@@ -177,6 +177,8 @@ const Code kLeaves[] = {
     {0x0243BD50, "import.paintsplash.Real60Released"},
 };
 
+const Code kInstead[] = {{0x0224FCB4, "import.paintsplash.Real60Jump"}};  // whole functions that we do ourselves at Native 60
+
 struct Rounds {
     uint32_t usa;
     const char* first;
@@ -319,6 +321,25 @@ b 0x%08X
         out += part;
         n++;
     }
+    for (const Code& s : kInstead) {
+        char part[320];
+        snprintf(part, sizeof part, R"ASM(.origin = codecave
+_Real60Instead%d:
+stwu r1, -0x10(r1)
+mflr r0
+stw r0, 0x14(r1)
+bl %s
+lwz r0, 0x14(r1)
+mtlr r0
+addi r1, r1, 0x10
+beqlr
+mflr r0
+b 0x%08X
+0x%08X = b _Real60Instead%d
+)ASM", n, s.text, release::code(s.usa + 4), release::code(s.usa), n);
+        out += part;
+        n++;
+    }
     auto put = [&](const Code& s) {
         const uint32_t at = release::code(s.usa);
         if (!at) return;
@@ -405,6 +426,11 @@ struct Smooth {
     uint32_t picture = 0;
     double from = 0, left = 0, to = 0;
 };
+struct Half {
+    uint32_t picture = 0, state = 0;
+    double rest = 0;
+};
+Kept<Half> g_halves;
 Kept<Visit> g_visits;
 Kept<Value> g_values;
 Kept<Way> g_ways;
@@ -431,12 +457,26 @@ double over_picture(uint32_t at, double now) {
     v.now = now;
     return g_mid && g_step > 1 ? (v.before + now * (g_step - 1)) / g_step : now;
 }
+// What changes its speed and moves in one go does its whole step at once in the first half and shows half of the way; the second half brings the rest. When something else changed the state in between,
+// the rest is no longer true and a new whole step begins.
+template <class Whole, class State> double in_halves(uint32_t at, Whole whole, State state) {
+    std::lock_guard lock(g_lock);
+    Half& h = g_halves[at];
+    double way = 0;
+    if (g_mid) way = kept_from_half(h.picture) && h.state == state() ? h.rest : whole();
+    for (int left = g_step - g_mid; left > 0; left -= 2) {
+        const double all = whole();
+        way += left > 1 ? all : all / 2;
+        if (left == 1) h = {g_picture, state(), all / 2};
+    }
+    return way;
+}
 void forget() {
     std::lock_guard lock(g_lock);
     auto clear = [](auto& kept) {
         if (kept.size() > kMostKept) kept.clear();
     };
-    clear(g_visits), clear(g_values), clear(g_ways), clear(g_smooths);
+    clear(g_halves), clear(g_visits), clear(g_values), clear(g_ways), clear(g_smooths);
 }
 }
 
@@ -907,6 +947,44 @@ HLE(paintsplash, Real60FasterThanJump) { cr_set_f(c, 0, c->f[31].ps0, (float)(c-
 HLE(paintsplash, Real60PartnerFar) {
     const double step = g_on ? std::max(c->f[11].ps0, 2.0) : c->f[11].ps0;
     c->f[11].ps0 = c->f[11].ps1 = (float)(step * c->f[12].ps0 - c->f[0].ps0);
+}
+
+// Everything that jumps or falls: Mario, partners, items. The game changes the speed after every second tick only and stands still for one picture at the top.
+namespace {
+constexpr uint32_t kJumpSpeed = 4, kJumpFaster = 8, kJumpMore = 12, kJumpMost = 16, kJumpTicks = 20, kJumpKind = 24;
+void begin_fall(uint32_t jump, uint32_t kind) {
+    for (uint32_t i = 0; i < 20; i += 4) st32(jump + kJumpSpeed + i, ld32(kind + 20 + i));
+    st8(jump, 1);
+}
+double jump_way(uint32_t jump, bool stays, float ticks) {
+    const uint32_t kind = ld32(jump + kJumpKind);
+    auto now = [&](uint32_t at) { return (float)ldf32(jump + at); };
+    float way = 0;
+    for (float left = ticks; left > 0; left -= 1) {
+        const uint32_t n = ld32(jump + kJumpTicks) + 1;
+        st32(jump + kJumpTicks, n);
+        if (n & 1) {
+            const float more = now(kJumpMore) + now(kJumpMost), faster = now(kJumpFaster) + more;
+            stf32(jump + kJumpMore, more), stf32(jump + kJumpFaster, faster), stf32(jump + kJumpSpeed, now(kJumpSpeed) + faster);
+        }
+        way += now(kJumpSpeed);
+    }
+    const float steps = ticks * 0.5f;
+    if (ld8(jump)) return std::max(way, (float)ldf32(kind + 48) * steps);
+    way = std::min(way, (float)ldf32(kind + 44) * steps);
+    if (stays) return 0;
+    if (way >= 0) return way;
+    begin_fall(jump, kind);
+    return 0;
+}
+}
+HLE(paintsplash, Real60Jump) {
+    const uint32_t jump = c->r[3];
+    cr_set_s(c, 0, !splits(), 0);
+    if (!splits()) return;
+    const float ticks = (float)(ldf32(ld32(kTimer) + 136) * 2 / g_step);
+    const double way = in_halves(jump, [&] { return jump_way(jump, c->r[4], ticks); }, [&] { return ld32(jump + kJumpTicks) << 1 | ld8(jump); });
+    c->f[1].ps0 = c->f[1].ps1 = (float)(c->f[1].ps0 + way);
 }
 
 HLE(paintsplash, Real60Rise) {
