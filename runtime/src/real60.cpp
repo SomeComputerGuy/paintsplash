@@ -58,6 +58,7 @@ const Code kSites[] = {
     {0x0232AF04, "bla import.paintsplash.Real60FasterThanJump"}, {0x0232AF38, "bla import.paintsplash.Real60Sub_8_31_12"},
     {0x022A64F8, "bla import.paintsplash.Real60WholeStepSpeed"}, {0x02319138, "bla import.paintsplash.Real60PartnerFar"},
     {0x0229A0B0, "bla import.paintsplash.Real60Damp_0_0_13"}, {0x0229A0F0, "bla import.paintsplash.Real60Damp_0_0_13"},
+    {0x0229A098, "bla import.paintsplash.Real60SlowingBack"}, {0x0229A0D4, "bla import.paintsplash.Real60SlowingOn"},
     {0x022AF468, "bla import.paintsplash.Real60Down_10_10"}, {0x022AF4CC, "bla import.paintsplash.Real60Add_13_13_0"},
     {0x022C1F4C, "bla import.paintsplash.Real60Up_11_11"},
     {0x022C1FF4, "bla import.paintsplash.Real60Up_10_10"}, {0x022C4640, "bla import.paintsplash.Real60Down_12_12"},
@@ -748,6 +749,15 @@ double until(double time, double end) { return whole() ? time : std::min(time, e
     HLE(paintsplash, Real60Roll_##roll##_##chance) {                                          \
         cr_set_f(c, 0, whole() ? c->f[roll].ps0 : c->f[chance].ps0, c->f[chance].ps0);        \
     }
+// A push that keeps 3/4 of its speed after every whole step: two half steps together go as far as the whole one.
+namespace {
+double slowing_way(Cpu* c) {
+    constexpr double kLost = 0.25;
+    return c->f[0].ps0 * c->f[31].ps0 * part(kLost) / (kLost * each());
+}
+}
+HLE(paintsplash, Real60SlowingBack) { c->f[12].ps0 = c->f[12].ps1 = (float)(c->f[12].ps0 - slowing_way(c)); }
+HLE(paintsplash, Real60SlowingOn) { c->f[13].ps0 = c->f[13].ps1 = (float)(c->f[13].ps0 + slowing_way(c)); }
 #define REAL60_DAMP(to, now, kept)                                                            \
     HLE(paintsplash, Real60Damp_##to##_##now##_##kept) {                                      \
         c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[now].ps0 * (1 - part(1 - c->f[kept].ps0))); \
