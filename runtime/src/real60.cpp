@@ -114,6 +114,43 @@ const Code kSites[] = {
     {0x0262B5D8, "bla import.paintsplash.Real60Add_3_13_31"}, {0x0262C0B0, "bla import.paintsplash.Real60Add_8_10_13"},
 };
 
+// Every place where a time that runs with the pictures decides that something is over.
+const Code kTimes[] = {
+    {0x02148580, "bla import.paintsplash.Real60Left_13_13_1"}, {0x0217A2D8, "bla import.paintsplash.Real60Until_7_8"},
+    {0x0217BBE4, "bla import.paintsplash.Real60Left_7_7_30"}, {0x022358FC, "bla import.paintsplash.Real60Left_0_0_12"},
+    {0x02258A38, "bla import.paintsplash.Real60Until_0_13"}, {0x02298830, "bla import.paintsplash.Real60Until_0_8"},
+    {0x02298868, "bla import.paintsplash.Real60Until_0_8"}, {0x02298908, "bla import.paintsplash.Real60Until_0_13"},
+    {0x02298CB0, "bla import.paintsplash.Real60Until_13_12"}, {0x02298D48, "bla import.paintsplash.Real60Until_13_10"},
+    {0x02298DAC, "bla import.paintsplash.Real60Until_13_12"}, {0x02298E50, "bla import.paintsplash.Real60Left_10_10_0"},
+    {0x022993CC, "bla import.paintsplash.Real60Until_6_8"}, {0x02299530, "bla import.paintsplash.Real60Until_6_8"},
+    {0x02299A58, "bla import.paintsplash.Real60Left_9_9_0"}, {0x02299B74, "bla import.paintsplash.Real60Until_0_8"},
+    {0x02299C0C, "bla import.paintsplash.Real60Until_0_10"}, {0x02299C70, "bla import.paintsplash.Real60Until_0_11"},
+    {0x02299D28, "bla import.paintsplash.Real60Until_10_0"}, {0x0229A0B8, "bla import.paintsplash.Real60Until_11_12"},
+    {0x0229A0EC, "bla import.paintsplash.Real60Until_11_12"}, {0x0229A538, "bla import.paintsplash.Real60Until_10_11"},
+    {0x0229A618, "bla import.paintsplash.Real60Until_10_13"}, {0x0229A6BC, "bla import.paintsplash.Real60Until_10_0"},
+    {0x0229A730, "bla import.paintsplash.Real60Until_12_0"}, {0x0229AAF0, "bla import.paintsplash.Real60Left_13_13_12"},
+    {0x0229CC0C, "bla import.paintsplash.Real60Left_11_11_31"}, {0x0229CD30, "bla import.paintsplash.Real60Until_0_31"},
+    {0x0229CE64, "bla import.paintsplash.Real60Left_13_11_30"}, {0x0229CEC0, "bla import.paintsplash.Real60Left_0_13_30"},
+    {0x0229D360, "bla import.paintsplash.Real60Left_13_13_31"}, {0x0229E0CC, "bla import.paintsplash.Real60Left_0_0_1"},
+    {0x0229E188, "bla import.paintsplash.Real60Left_13_13_1"}, {0x0229E318, "bla import.paintsplash.Real60Until_13_12"},
+    {0x0229E3BC, "bla import.paintsplash.Real60Left_0_0_1"}, {0x022A04E0, "bla import.paintsplash.Real60Left_12_13_31"},
+    {0x022A5448, "bla import.paintsplash.Real60AddUntil_9_9_30_8"}, {0x022A5504, "bla import.paintsplash.Real60Left_0_12_30"},
+    {0x022A6524, "bla import.paintsplash.Real60Until_12_13"}, {0x022A684C, "bla import.paintsplash.Real60Until_12_13"},
+    {0x022AA0B8, "bla import.paintsplash.Real60Left_12_9_8"}, {0x022AA1DC, "bla import.paintsplash.Real60Until_11_13"},
+    {0x022F2EAC, "bla import.paintsplash.Real60Left_13_13_12"}, {0x022F398C, "bla import.paintsplash.Real60Until_0_12"},
+    {0x022F4258, "bla import.paintsplash.Real60Until_10_9"}, {0x022F4294, "bla import.paintsplash.Real60Until_10_9"},
+    {0x02307244, "bla import.paintsplash.Real60Until_0_13"}, {0x0230903C, "bla import.paintsplash.Real60Past_13_31"},
+    {0x0230937C, "bla import.paintsplash.Real60Past_13_0"}, {0x02309794, "bla import.paintsplash.Real60Until_3_4"},
+    {0x023098C4, "bla import.paintsplash.Real60Until_0_13"}, {0x02309970, "bla import.paintsplash.Real60Until_3_4"},
+    {0x02309C3C, "bla import.paintsplash.Real60Left_13_13_0"}, {0x0230A21C, "bla import.paintsplash.Real60Until_12_13"},
+    {0x0230A3E0, "bla import.paintsplash.Real60Until_13_0"}, {0x0230A47C, "bla import.paintsplash.Real60Until_13_0"},
+    {0x0230A6E8, "bla import.paintsplash.Real60Until_0_13"}, {0x0230BAC4, "bla import.paintsplash.Real60Until_13_0"},
+    {0x02310E10, "bla import.paintsplash.Real60Until_0_13"}, {0x02311004, "bla import.paintsplash.Real60Until_0_13"},
+    {0x02311270, "bla import.paintsplash.Real60Until_12_10"}, {0x0232B6EC, "bla import.paintsplash.Real60Until_12_13"},
+    {0x0232BC94, "bla import.paintsplash.Real60Until_30_13"}, {0x0232CA64, "bla import.paintsplash.Real60Until_13_0"},
+    {0x0232CB28, "bla import.paintsplash.Real60Until_0_13"},
+};
+
 const Code kSitesEur[] = {{0x0219BCB4, "bla import.paintsplash.Real60Add_6_12_13"}};
 const Code kLeaves[] = {
     {0x0225F9C4, "import.paintsplash.Real60KeepPlace"},
@@ -266,12 +303,14 @@ b 0x%08X
         out += part;
         n++;
     }
-    for (const Code& s : kSites) {
+    auto put = [&](const Code& s) {
         const uint32_t at = release::code(s.usa);
-        if (!at) continue;
+        if (!at) return;
         snprintf(line, sizeof line, "0x%08X = %s\n", at, s.text);
         out += line;
-    }
+    };
+    for (const Code& s : kSites) put(s);
+    for (const Code& s : kTimes) put(s);
     if (release::id() == release::Id::CS_EUR)
         for (const Code& s : kSitesEur) {
             snprintf(line, sizeof line, "0x%08X = %s\n", s.usa, s.text);
@@ -646,6 +685,30 @@ HLE(paintsplash, Real60Letters) {
     c->r[12] = (doing == kWrites && each() != 1.0f && !g_rounds ? kWaits : doing) << 2;
 }
 
+// A time that is over after half a step stays just short of its end until the step is whole.
+namespace {
+constexpr double kShort = 1.0 / 1024;
+double until(double time, double end) { return whole() ? time : std::min(time, end - kShort); }
+}
+
+#define REAL60_UNTIL(time, end)                                                               \
+    HLE(paintsplash, Real60Until_##time##_##end) {                                            \
+        const double a = until(c->f[time].ps0, c->f[end].ps0);                                \
+        if (a != c->f[time].ps0) c->f[time].ps0 = c->f[time].ps1 = (float)a;                  \
+        cr_set_f(c, 0, c->f[time].ps0, c->f[end].ps0);                                        \
+    }
+#define REAL60_PAST(time, end)                                                                \
+    HLE(paintsplash, Real60Past_##time##_##end) {                                             \
+        if (!whole()) c->f[time].ps0 = c->f[time].ps1 = std::max(c->f[time].ps0, c->f[end].ps0); \
+        cr_set_f(c, 0, c->f[time].ps0, c->f[end].ps0);                                        \
+    }
+#define REAL60_LEFT(to, now, one)                                                             \
+    HLE(paintsplash, Real60Left_##to##_##now##_##one) {                                       \
+        const double now_left = c->f[now].ps0;                                                \
+        double left = (float)(now_left - c->f[one].ps0);                                      \
+        if (!whole() && now_left > 0) left = std::max(left, kShort);                          \
+        c->f[to].ps0 = c->f[to].ps1 = left;                                                   \
+    }
 #define REAL60_ADD(to, now, one)                                                              \
     HLE(paintsplash, Real60Add_##to##_##now##_##one) {                                        \
         c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[now].ps0 + c->f[one].ps0 * each());        \
@@ -666,6 +729,46 @@ HLE(paintsplash, Real60Letters) {
     HLE(paintsplash, Real60AddPart_##to##_##now##_##share##_##one) {                          \
         c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[now].ps0 + c->f[share].ps0 * c->f[one].ps0 * each()); \
     }
+REAL60_UNTIL(0, 8)
+REAL60_UNTIL(0, 10)
+REAL60_UNTIL(0, 11)
+REAL60_UNTIL(0, 12)
+REAL60_UNTIL(0, 13)
+REAL60_UNTIL(0, 31)
+REAL60_UNTIL(3, 4)
+REAL60_UNTIL(6, 8)
+REAL60_UNTIL(7, 8)
+REAL60_UNTIL(10, 0)
+REAL60_UNTIL(10, 9)
+REAL60_UNTIL(10, 11)
+REAL60_UNTIL(10, 13)
+REAL60_UNTIL(11, 12)
+REAL60_UNTIL(11, 13)
+REAL60_UNTIL(12, 0)
+REAL60_UNTIL(12, 10)
+REAL60_UNTIL(12, 13)
+REAL60_UNTIL(13, 0)
+REAL60_UNTIL(13, 10)
+REAL60_UNTIL(13, 12)
+REAL60_UNTIL(30, 13)
+REAL60_PAST(13, 0)
+REAL60_PAST(13, 31)
+REAL60_LEFT(0, 0, 1)
+REAL60_LEFT(0, 0, 12)
+REAL60_LEFT(0, 12, 30)
+REAL60_LEFT(0, 13, 30)
+REAL60_LEFT(7, 7, 30)
+REAL60_LEFT(9, 9, 0)
+REAL60_LEFT(10, 10, 0)
+REAL60_LEFT(11, 11, 31)
+REAL60_LEFT(12, 9, 8)
+REAL60_LEFT(12, 13, 31)
+REAL60_LEFT(13, 11, 30)
+REAL60_LEFT(13, 13, 0)
+REAL60_LEFT(13, 13, 1)
+REAL60_LEFT(13, 13, 12)
+REAL60_LEFT(13, 13, 31)
+HLE(paintsplash, Real60AddUntil_9_9_30_8) { c->f[9].ps0 = c->f[9].ps1 = (float)until((float)(c->f[9].ps0 + c->f[30].ps0), c->f[8].ps0); }
 REAL60_ADD(0, 0, 24)
 REAL60_ADD(1, 1, 11)
 REAL60_ADD(1, 1, 12)
