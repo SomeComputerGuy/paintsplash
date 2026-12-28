@@ -716,7 +716,7 @@ bool room_fills() {
 bool starting(uint32_t function, uint32_t object) {
     constexpr size_t kMost = 256;
     static std::unordered_map<uint64_t, uint32_t> seen;
-    if (seen.size() > kMost) seen.clear();
+    if (seen.size() > kMost) std::erase_if(seen, [](const auto& s) { return s.second + 1 < g_picture; });
     const auto [at, added] = seen.try_emplace((uint64_t)function << 32 | object, g_picture);
     const bool before = !added && g_picture - at->second <= 1;
     at->second = g_picture;
@@ -1523,7 +1523,7 @@ Place3 beyond(const Place3& from, const Place3& to) { return {2 * to.x - from.x,
 bool section_begins(uint32_t object, std::vector<Span> spans) {
     if (!g_run.on) {
         if (!splits()) return false;
-        if (g_halfway.size() > kMostKept) g_halfway.clear();
+        if (g_halfway.size() > kMostKept) std::erase_if(g_halfway, [](const auto& h) { return h.second.picture + 1 < g_picture; });
         Halfway& h = g_halfway[object];
         g_run.on = true;
         g_run.end = g_mid ? 1 : 2;
