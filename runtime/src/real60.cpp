@@ -143,8 +143,8 @@ const Code kSites[] = {
     {0x022A0160, "bla import.paintsplash.Real60Near_10_0_9_3_36"},
     {0x022A0248, "bla import.paintsplash.Real60Near_12_0_8_9_32"},
     {0x022A02AC, "bla import.paintsplash.Real60Near_12_0_8_11_36"},
-    {0x0229F098, "bla import.paintsplash.Real60Near_21_9_11_30_48"},
-    {0x0229F0DC, "bla import.paintsplash.Real60Near_21_9_11_30_48"},
+    {0x0229F098, "bla import.paintsplash.Real60RideNear"},
+    {0x0229F0DC, "bla import.paintsplash.Real60RideNear"},
     {0x0217E76C, "bla import.paintsplash.Real60Slides_7_12_7_28_0"},
     {0x0217E774, "bla import.paintsplash.Real60Slides_13_8_9_28_4"},
     {0x0229D27C, "bla import.paintsplash.Real60Twist"},
@@ -994,6 +994,8 @@ HLE(paintsplash, Real60WaysGoOn) {
     c->r[12] = at;
 }
 HLE(paintsplash, Real60WaysKept) { c->r[12] = splits() ? std::min(c->r[12] + turns(c->r[31] + 396), c->r[0]) : c->r[12] + 1; }
+namespace {
+// Poison that begins in the second half slows the walk of the first as well: the game reads the last place from the stack.
 void walked_in_poison(Cpu* c) {
     if (!starts_late(c->r[30] + 24)) return;
     for (uint32_t i = 0; i < 12; i += 4) st32(c->r[1] + 8 + i, ld32(c->r[31] + kPlaceBefore + i));
@@ -1020,6 +1022,23 @@ REAL60_WAY_OF(9, 8, 10)
     }
 REAL60_RIDE_WAY(12, 11)
 REAL60_RIDE_WAY(12, 13)
+// After a step the ride leaves the directions it must not take. When that was in the first half, the second still goes the way of the whole step.
+namespace {
+struct Direction {
+    uint32_t ride = 0, picture = 0;
+    float before = 0;
+} g_direction;
+}
+HLE(paintsplash, Real60RideJumps) {
+    const uint32_t at = c->r[30] + 36;
+    if (splits() && g_open) g_direction = {c->r[30], g_picture, (float)ldf32(at)};
+    stf32(at, (float)c->f[25].ps0);
+}
+HLE(paintsplash, Real60RideDirection) {
+    const Direction& d = g_direction;
+    const bool kept = g_step == 1 && d.ride == c->r[30] && kept_from_half(d.picture);
+    c->f[27].ps0 = c->f[27].ps1 = kept ? d.before : ldf32(c->r[30] + 36);
+}
 
 // The wind is as strong as it is where a figure stands after a whole step without the wind: the second half takes the push of the first back and pushes for the whole step.
 namespace {
