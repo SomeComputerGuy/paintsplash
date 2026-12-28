@@ -617,6 +617,8 @@
     <string name="opt_cheat_paint_hint">Je verf blijft altijd vol.</string>
     <string name="opt_cheat_shop">Gratis winkels</string>
     <string name="opt_cheat_shop_hint">Alles wat je kunt kopen kost 0 munten.</string>
+    <string name="opt_cheat_stock">Kaartenwinkel verkoopt alles</string>
+    <string name="opt_cheat_stock_hint">De kaartenwinkel heeft alle kaarten die hij aan het eind van het spel verkoopt, voor de gewone prijs. Ben je in de winkel, ga dan naar buiten en weer naar binnen.</string>
     <string name="opt_cheat_scraps">Hamer-EP</string>
     <string name="opt_cheat_scraps_hint">Alle hamer-EP telt zo vaak mee, zodat er sneller meer verf in je hamer past.</string>
     <string name="opt_cheat_cards">Ingekleurde kaarten</string>

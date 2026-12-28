@@ -626,6 +626,8 @@
     <string name="opt_cheat_paint_hint">Il tuo colore resta sempre al massimo.</string>
     <string name="opt_cheat_shop">Negozi gratis</string>
     <string name="opt_cheat_shop_hint">Tutto ciò che puoi comprare costa 0 monete.</string>
+    <string name="opt_cheat_stock">Il negozio di carte vende tutto</string>
+    <string name="opt_cheat_stock_hint">Il negozio di carte ha tutte le carte che vende alla fine del gioco, ai prezzi normali. Se sei nel negozio, esci e rientra.</string>
     <string name="opt_cheat_scraps">Punti martello</string>
     <string name="opt_cheat_scraps_hint">Ogni punto martello vale tante volte, così il massimo di colore cresce prima.</string>
     <string name="opt_cheat_cards">Carte colorate</string>

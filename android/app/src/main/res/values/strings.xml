@@ -616,6 +616,8 @@
     <string name="opt_cheat_paint_hint">Your paint always stays full.</string>
     <string name="opt_cheat_shop">Free shops</string>
     <string name="opt_cheat_shop_hint">Everything you can buy costs 0 coins.</string>
+    <string name="opt_cheat_stock">Card shop sells everything</string>
+    <string name="opt_cheat_stock_hint">The card shop has all the cards it sells at the end of the game, at their normal prices. If you are in the shop, go out and in again.</string>
     <string name="opt_cheat_scraps">Hammer Scraps</string>
     <string name="opt_cheat_scraps_hint">Each Hammer Scrap counts this many times, so your paint limit grows faster.</string>
     <string name="opt_cheat_cards">Painted cards</string>

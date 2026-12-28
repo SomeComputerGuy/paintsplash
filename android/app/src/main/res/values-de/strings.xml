@@ -626,6 +626,8 @@
     <string name="opt_cheat_paint_hint">Deine Farbe bleibt immer voll.</string>
     <string name="opt_cheat_shop">Alles gratis kaufen</string>
     <string name="opt_cheat_shop_hint">Alles, was du kaufen kannst, kostet 0 Münzen.</string>
+    <string name="opt_cheat_stock">Kartenladen verkauft alles</string>
+    <string name="opt_cheat_stock_hint">Der Kartenladen hat alle Karten, die er am Ende des Spiels verkauft, zu den normalen Preisen. Bist du gerade im Laden, geh einmal hinaus und wieder hinein.</string>
     <string name="opt_cheat_scraps">Hammerpappen</string>
     <string name="opt_cheat_scraps_hint">Jede Hammerpappe zählt so oft. So passt schneller mehr Farbe in deinen Hammer.</string>
     <string name="opt_cheat_cards">Eingefärbte Karten</string>

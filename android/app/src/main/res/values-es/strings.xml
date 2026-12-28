@@ -626,6 +626,8 @@
     <string name="opt_cheat_paint_hint">Tu pintura siempre está al máximo.</string>
     <string name="opt_cheat_shop">Tiendas gratis</string>
     <string name="opt_cheat_shop_hint">Todo lo que puedes comprar cuesta 0 monedas.</string>
+    <string name="opt_cheat_stock">La tienda de cartas lo vende todo</string>
+    <string name="opt_cheat_stock_hint">La tienda de cartas tiene todas las cartas que vende al final del juego, a su precio normal. Si estás en la tienda, sal y vuelve a entrar.</string>
     <string name="opt_cheat_scraps">Mejoras de martillo</string>
     <string name="opt_cheat_scraps_hint">Cada mejora de martillo cuenta tantas veces, y el máximo de pintura sube antes.</string>
     <string name="opt_cheat_cards">Cartas pintadas</string>

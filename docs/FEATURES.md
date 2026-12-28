@@ -86,6 +86,7 @@
 - Disable Kamek
 - Free Battle Spin
 - Free shops
+- Card shop sells everything
 - Unlimited HP
 - Unlimited paint
 - Hearts heal fully

@@ -373,6 +373,7 @@ Switch them on and off while you play. Back up your save first.
 - **Never lose cards:** cards you use come back to your deck
 - **Replicas count as real:** replica Thing cards are as strong as the real ones in battle and also work at cutouts
 - **Free shops:** everything in every shop costs 0 coins
+- **Card shop sells everything:** all the cards it has at the end of the game, at their normal prices
 - **9999 coins**
 - **Unlimited paint**
 - **Hammer Scraps:** each one counts 2, 5 or 10 times

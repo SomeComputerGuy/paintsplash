@@ -25,7 +25,7 @@ constexpr std::string_view kPainted = "_100", kCard = "PNL_", kReplica = "PNL_SM
 const release::Data kPouch{0x100B5F54}, kField{0x100B5EEC};
 constexpr uint32_t kShopState = 0x38, kShopPrices = 0x4C, kShopFirst = 0x94, kShopEnd = 0x98, kShopPlaces = 66, kShopOpens = 2, kOfferItem = 16, kItemPrice = 20;
 const release::Data kAlign{0x10092A74}, kPriceText{0x10090B44}, kPriceLabel{0x10090BDC};
-const release::Code kSetText{0x02633A30};
+const release::Code kSetText{0x02633A30}, kIsOnSale{0x0261EB0C};
 constexpr uint32_t kDealerState = 0x38, kDealerCells = 0xD8, kDealerNextCells = 0xE8, kDealerPage = 0xFC, kDealerFirst = 0x104, kDealerEnd = 0x108, kDealerThing = 0x110, kDealerPrice = 0x118, kDealerPlaces = 10, kDealerOpens = 30, kDealerTurnsPage = 60, kGamePad = 0x647263;
 const release::Data kDealerLabel{0x10091540};
 const release::Code kSetDigits{0x026284E0};
@@ -46,7 +46,7 @@ constexpr uint32_t kSpinPrice = 0x20, kFacesPrice = 0x34, kSlowPrice = 0x38, kNu
 constexpr std::string_view kSpinLesson = "btl/event/as_btl_event_tn_ba_01";
 const release::Data kBattleUi{0x100B5F44}, kAlignCoins{0x10092A78}, kSpinButton{0x1001EBFC}, kFacesButton{0x10020988}, kSlowButton{0x1002095C}, kButtonCoins{0x1001ED90}, kButtonShadow{0x1001EB04}, kCoinsLabel{0x1001EC14};
 const release::Code kBattleNumbers{0x021EC81C};
-std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_no_kamek{false}, g_spin{false}, g_strike{false}, g_things{false}, g_shop{false}, g_fill_by_hearts{false}, g_fill_by_mushrooms{false}, g_keep_hp{false}, g_keep{false}, g_attacks{false}, g_blocks{false}, g_replicas{false};
+std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_no_kamek{false}, g_spin{false}, g_strike{false}, g_things{false}, g_shop{false}, g_fill_by_hearts{false}, g_fill_by_mushrooms{false}, g_keep_hp{false}, g_keep{false}, g_attacks{false}, g_blocks{false}, g_replicas{false}, g_stock{false};
 std::atomic<int> g_scraps{1};
 struct Thing {
     uint32_t real, replica, painted;
@@ -293,6 +293,7 @@ b 0x%08X
 0x%08X = b _PaintShown
 0x%08X = b _PaintUsed
 0x%08X = b _KamekComes
+0x%08X = bla import.paintsplash.ShopStocks
 0x%08X = bla import.paintsplash.ShopRuns
 0x%08X = bla import.paintsplash.ShopShows
 0x%08X = bla import.paintsplash.ShopChecks
@@ -322,7 +323,7 @@ b 0x%08X
 0x%08X = bla import.paintsplash.HueyPays
 )ASM", release::code(0x02212230), release::code(0x02212294), release::code(0x02181270), release::code(0x021814D0), release::code(0x022CB468), release::code(0x02211048), release::code(0x0221222C), release::code(0x02212290),
              release::code(0x02212320), release::code(0x0218126C), release::code(0x021814CC), release::code(0x022CB464),
-             release::code(0x02621F7C), release::code(0x0261F3DC), release::code(0x0262332C), release::code(0x026233D0),
+             release::code(0x0261F2FC), release::code(0x02621F7C), release::code(0x0261F3DC), release::code(0x0262332C), release::code(0x026233D0),
              release::code(0x026298DC), release::code(0x02628A64), release::code(0x02628B80), release::code(0x02629D4C), release::code(0x02629E10),
              release::code(0x0247563C), release::code(0x02475658), release::code(0x02475698), release::code(0x025E9214), release::code(0x025E3D58),
              release::code(0x022C4DF0), release::code(0x022C7354),
@@ -339,7 +340,7 @@ void set_option(std::string_view name, int value) {
         {"cheat_cards", &g_cards}, {"cheat_things", &g_things}, {"cheat_kamek", &g_no_kamek}, {"cheat_spin", &g_spin},
         {"cheat_strike", &g_strike}, {"cheat_hearts", &g_fill_by_hearts}, {"cheat_mushrooms", &g_fill_by_mushrooms},
         {"cheat_hp", &g_keep_hp}, {"cheat_keep", &g_keep}, {"cheat_attack", &g_attacks}, {"cheat_block", &g_blocks},
-        {"cheat_replicas", &g_replicas},
+        {"cheat_replicas", &g_replicas}, {"cheat_stock", &g_stock},
     };
     if (name == "cheat_scraps") g_scraps = value == 2 || value == 5 || value == 10 ? value : 1;
     for (const auto& f : kFlags)
@@ -398,6 +399,11 @@ HLE(paintsplash, BattleStarts) {
 HLE(paintsplash, BattleSkipped) {
     for (uint32_t on : {1, 0}) guest_call(c, kHoldPlace, {on, kForBattle});
     c->r[7] = kBackInPlace;
+}
+
+HLE(paintsplash, ShopStocks) {
+    const bool all = g_on.load(std::memory_order_relaxed) && g_stock.load(std::memory_order_relaxed);
+    c->r[3] = all || guest_call(c, kIsOnSale, {c->r[3]});
 }
 
 HLE(paintsplash, ShopRuns) {
