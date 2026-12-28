@@ -1,6 +1,7 @@
 #include "real60.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -26,6 +27,7 @@ const Code kSites[] = {
     {0x02415DD0, "bla import.paintsplash.Real60Up_0_12"},
     {0x02415E60, "bla import.paintsplash.Real60Up_0_12"},
     {0x0243B528, "bla import.paintsplash.Real60Down_12_7"},
+    {0x025175E0, "bla import.paintsplash.Real60HeldMoves"},
     {0x025E3068, "bla import.paintsplash.Real60Step"}, {0x025E3128, "bla import.paintsplash.Real60StepDone"},
     {0x0253D040, "bla import.paintsplash.Real60FieldSpeed"},
     {0x02333B48, "bla import.paintsplash.Real60Rise"},
@@ -699,11 +701,32 @@ HLE(paintsplash, Real60ScriptsBegin) {
     begin(c, g_rounds);
 }
 
+namespace {
+constexpr release::Code kObjectOf{0x0226DBCC}, kMoveAlong{0x02262DF8};
+std::vector<std::array<uint32_t, 4>> g_held;  // what the last scripts set to the hand that holds it: the fishing rod
+}
+
+HLE(paintsplash, Real60HeldMoves) {
+    if (g_last) g_held.push_back({ld32(c->r[1] + 8), ld32(c->r[1] + 12), ld32(c->r[1] + 16), ld32(c->r[1] + 20)});
+    guest_call(c, kMoveAlong, {c->r[3]});
+}
+
 // The scripts that run after the field and the battle see them after a whole step, and the buttons of the scripts before.
+// In a picture without them the things they set to a hand still follow the hand.
 HLE(paintsplash, Real60LastBegin) {
     if (g_inside) return begin(c, true);
     if (!g_on || room_fills()) return ret(c, 1);
-    if (!g_wholes) return ret(c, 0);
+    if (!g_wholes) {
+        const uint32_t stack = c->r[1], handle = stack - 0x18;
+        for (const auto& held : g_held) {
+            c->r[1] = stack - 0x20;
+            for (int i = 0; i < 4; i++) st32(handle + 4 * i, held[i]);
+            if (const uint32_t object = guest_call(c, kObjectOf, {handle})) guest_call(c, kMoveAlong, {object});
+        }
+        c->r[1] = stack;
+        return ret(c, 0);
+    }
+    g_held.clear();
     lend_steps(2.0f * g_wholes / g_step);
     g_last = true;
     ret(c, 1);
