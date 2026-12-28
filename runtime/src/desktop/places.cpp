@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstring>
 #include <ctime>
 #include <fstream>
 #include <future>
@@ -67,8 +68,14 @@ fs::path app_image() {
     return image && mount && *mount && folders::inside(program_folder(), mount) ? fs::path(image) : fs::path();
 }
 
+bool by_launcher() {
+    const char* set = getenv("RECOMPLAUNCHER");
+    return set && !strcmp(set, "1");
+}
+
 const fs::path& portable() {
     static const fs::path found = [] {
+        if (const char* data = getenv("RECOMPLAUNCHER_DATA"); by_launcher() && data && *data) return fs::path(data);
         std::error_code e;
         const fs::path at = beside_program() / "portable";
         return fs::is_directory(at, e) ? at : fs::path();

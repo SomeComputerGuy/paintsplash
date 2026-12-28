@@ -75,7 +75,7 @@ constexpr auto kCloseTime = std::chrono::seconds(5);
 struct Arguments {
     std::string game;
     windows::Options windows;
-    bool chose_count = false, ok = true;
+    bool chose_count = false, prepare = false, ok = true;
 };
 
 int fail(const std::string& why) {
@@ -120,7 +120,9 @@ Arguments read(int argc, char** argv) {
     for (int i = 1; i < argc; i++) {
         const std::string s = argv[i];
         const char* value = i + 1 < argc ? argv[i + 1] : nullptr;
-        if (s == "--fullscreen") a.windows.fullscreen = true;
+        if (s == "--prepare") a.prepare = true;
+        else if (s.starts_with("--game=")) a.game = s.substr(7);
+        else if (s == "--fullscreen") a.windows.fullscreen = true;
         else if (s == "--windows" && value) a.ok &= (a.chose_count = true) && ((a.windows.count = atoi(argv[++i])) == 1 || a.windows.count == 2);
         else if (s == "--size" && value) a.ok &= sscanf(argv[++i], "%dx%d", &a.windows.width, &a.windows.height) == 2 && a.windows.width > 0 && a.windows.height > 0;
         else if (s == "--at" && value) a.ok &= sscanf(argv[++i], "%d,%d", &a.windows.x, &a.windows.y) == 2;
@@ -189,11 +191,13 @@ void watch_display() {
 }
 #endif
 
+int g_left = 0;
+
 [[noreturn]] void leave() {
     log_flush();
     menu_audio::end();
     SDL_Quit();
-    _exit(0);
+    _exit(g_left);
 }
 
 #ifndef _WIN32
@@ -206,6 +210,18 @@ bool has_desktop_files() {
     return false;
 }
 #endif
+
+std::string copy_of(const std::string& archive) {
+    std::error_code e;
+    const auto size = fs::file_size(archive, e);
+    const auto time = fs::last_write_time(archive, e);
+    return e ? "" : std::to_string(size) + " " + std::to_string((long long)time.time_since_epoch().count()) + "\n";
+}
+
+std::string whole(const fs::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), {}};
+}
 
 bool has_game_code(const fs::path& folder) {
     std::error_code e;
@@ -234,7 +250,7 @@ ui::SetupPage starting() {
 
 int say(Stage& stage, const windows::Options& options, const std::string& problem) {
     fprintf(stderr, "paintsplash: %s\n", problem.c_str());
-    if (!stage.open(options)) return 1;
+    if (stage.windowless() || !stage.open(options)) return 1;
     ui::SetupPage page;
     page.words = problem;
     page.problem = true;
@@ -257,7 +273,8 @@ int run(int argc, char** argv) {
     }
 #endif
     Arguments a = read(argc, argv);
-    if (!a.ok) return fail("usage: paintsplash [GAME] [--windows 1|2] [--size WIDTHxHEIGHT] [--fullscreen]");
+    if (!a.ok) return fail("usage: paintsplash [GAME] [--windows 1|2] [--size WIDTHxHEIGHT] [--fullscreen] [--prepare --game=ARCHIVE]");
+    g_left = a.prepare;
 #ifdef _WIN32
     const fs::path data = folder("data"), cache = folder("cache"), state = folder("state");
     std::error_code made;
@@ -289,13 +306,13 @@ int run(int argc, char** argv) {
 #ifndef _WIN32
     if (!has_desktop_files()) SDL_SetHint(SDL_HINT_VIDEO_WAYLAND_ALLOW_LIBDECOR, "0");
 #endif
-    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) return fail(std::string("no window system: ") + SDL_GetError());
+    if (!SDL_Init(a.prepare ? 0 : SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) return fail(std::string("no window system: ") + SDL_GetError());
 #ifdef __linux__
     watch_display();
 #endif
     use_texts("en fr de it es nl pt ru ja", "");
     const std::string art = (cache / "menu").generic_string();
-    Stage stage(art);
+    Stage stage(art, a.prepare);
     std::error_code e;
     if (!places::portable().empty() && !folders::writable(places::portable()))
         return say(stage, a.windows, ui::text("portable_read_only", {places::shown(places::portable())}));
@@ -327,11 +344,11 @@ int run(int argc, char** argv) {
     if (!restored) menu::tell(ui::text("backup_failed", {ui::text("files_not_written")}));
     std::vector<char*> again(argv, argv + argc + 1);
     const auto forget_argument = [&] {
-        std::erase_if(again, [&](const char* s) { return s && !a.game.empty() && a.game == s; });
+        std::erase_if(again, [&](const char* s) { return s && !a.game.empty() && (a.game == s || "--game=" + a.game == s); });
         a.game.clear();
     };
     std::string news;
-    const std::string task = places::task();
+    const std::string task = a.prepare ? "" : places::task();
     bool import_again = task == "import_game";
     if (!task.empty() && !import_again) {
         std::vector<std::string> made = ui::setup_look_folders(art);
@@ -350,18 +367,24 @@ int run(int argc, char** argv) {
     if (!a.chose_count && options::number("two_windows", 0)) a.windows.count = 2;
     a.windows.fullscreen |= options::number("fullscreen", 0) != 0;
     std::string software;
-    if (const auto found = windows::graphics(software); found != windows::Graphics::Card)
+    if (a.prepare) {
+    } else if (const auto found = windows::graphics(software); found != windows::Graphics::Card)
         return say(stage, a.windows, found == windows::Graphics::None ? ui::text("pc_no_vulkan") : ui::text("pc_slow_graphics", {software}));
 
+    const fs::path copied = data / "game-copy";
+    const std::string copy = a.prepare && !a.game.empty() ? copy_of(a.game) : "";
+    if (!copy.empty() && whole(copied) == copy && of_game(places::all().at(Kind::Game).generic_string())) forget_argument();
     std::string game = a.game.empty() ? places::all().at(Kind::Game).generic_string() : fs::absolute(a.game, e).lexically_normal().generic_string();
     if (!of_game(game)) {
         if (!stage.open(a.windows)) return fail(std::string("cannot open a window: ") + SDL_GetError());
-        const std::string lost = a.game.empty() && game != (data / "game").generic_string() ? ui::text("pc_not_found", {fs::path(game).make_preferred().string()}) : news;
+        const std::string lost = a.game.empty() && (a.prepare || game != (data / "game").generic_string()) ? ui::text("pc_not_found", {fs::path(game).make_preferred().string()}) : news;
+        if (a.prepare) fs::remove(copied, e);
         if (!setup(stage, data.string(), a.game.empty() ? "" : game, lost, game)) leave();
+        if (!copy.empty() && !folders::write_whole(copied, copy)) return say(stage, a.windows, ui::text("pc_cannot_write", {data.string()}));
         forget_argument();
         import_again = false;
     }
-    if (!import_again) {
+    if (!import_again && !a.prepare) {
         const AfterCrash next = ask_after_crash(stage, a.windows, game, (state / "captures").string());
         if (next == AfterCrash::Leave) leave();
         import_again = next == AfterCrash::Import;
@@ -399,6 +422,9 @@ int run(int argc, char** argv) {
     if (!now || release != now) {
         environment(release);
         platform::unlock_file();
+#ifdef _WIN32
+        if (a.prepare) return platform::start_again(again.data(), [](bool) { SDL_Delay(16); });  // the launcher waits for the end of this process
+#endif
         if (!stage.is_open()) return platform::start_again(again.data(), nullptr);
         return start_in_place(prepared(game, code.generic_string()) ? starting() : preparing());
     }
@@ -434,6 +460,11 @@ int run(int argc, char** argv) {
     if (prepared == Prepared::Remove) {
         places::later("remove_game");
         return start_new();
+    }
+    if (a.prepare) {
+        puts("progress 1 Already built");
+        fflush(stdout);
+        return 0;
     }
     if (new_player && updated()) return start_in_place(starting());
     lossless::use(data.string());

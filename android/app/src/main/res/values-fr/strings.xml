@@ -731,6 +731,7 @@
     <string name="folder_wrong_game">Ce n\'est pas Paper Mario: Color Splash pour Wii U, ou pas une version que Paint Splash peut lancer.</string>
     <string name="folder_not_deleted">Certains fichiers n\'ont pas pu être supprimés. Réessayez.</string>
     <string name="opt_group_updates">Mises à jour</string>
+    <string name="update_launcher">RecompLauncher garde Paint Splash à jour.</string>
     <string name="opt_auto_update">Rechercher des mises à jour à chaque démarrage</string>
     <string name="opt_auto_update_hint">Cherche une nouvelle version sur GitHub avant le lancement du jeu. Demande confirmation avant de l\'installer.</string>
     <string name="opt_check_updates">Rechercher des mises à jour</string>

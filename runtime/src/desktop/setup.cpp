@@ -120,6 +120,7 @@ private:
         p.about = true;
         p.buttons = {{text("setup_extract_files"), Button::Main}, {text("setup_extract_folder"), Button::Normal}};
         if (!present_.empty()) p.buttons.push_back({text("crash_start_game")});
+        if (stage_.windowless() && problem_ != text("pc_cannot_write", {data_.string()}) && !problem_.starts_with(text("space_title"))) fputs("wrong-input game ", stdout);
         const int pressed = stage_.ask(p);
         if (pressed == Stage::kClosed) return Next::Closed;
         if (pressed == Stage::kDropped) return take(stage_.dropped());
@@ -146,6 +147,10 @@ private:
     bool complete(const fs::path& game, Next& next) {
         const game_check::Result r = game_check::check(game.string(), false);
         if (r.complete()) return true;
+        if (stage_.windowless()) {
+            next = refuse(text("check_incomplete") + ". " + faults(r));
+            return false;
+        }
         ui::Dialog q;
         q.title = text("check_incomplete");
         q.text = faults(r) + "\n\n" + text("pc_incomplete");

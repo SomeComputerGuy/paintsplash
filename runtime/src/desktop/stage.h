@@ -18,9 +18,10 @@ class Stage {
 public:
     static constexpr int kNothing = -1, kClosed = -2, kDropped = -3, kBack = -4;
 
-    explicit Stage(std::string art);
+    explicit Stage(std::string art, bool windowless = false);
     ~Stage() { close(); }
     bool open(const windows::Options& options);
+    bool windowless() const { return windowless_; }
     bool is_open() const { return window_ != nullptr; }
     void close();
     int ask(const ui::SetupPage& page);
@@ -71,6 +72,7 @@ private:
     std::optional<ui::Dialog> dialog_;
     std::string shown_, dropped_, game_;
     const std::string art_;
+    const bool windowless_;
     std::shared_ptr<const ui::SetupLook> look_;
     std::future<std::shared_ptr<const ui::SetupLook>> loading_;
     Uint64 fades_ = 0;

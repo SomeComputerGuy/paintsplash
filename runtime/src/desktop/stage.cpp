@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstdio>
 #include <cstdlib>
 #include <mutex>
 #include <utility>
@@ -33,6 +34,12 @@ long long taken(const char* name) {
     return n;
 }
 
+void say(std::string words) {
+    std::replace(words.begin(), words.end(), '\n', ' ');
+    printf("%s\n", words.c_str());
+    fflush(stdout);
+}
+
 }  // namespace
 
 ui::Dialog about() {
@@ -44,14 +51,14 @@ ui::Dialog about() {
     return d;
 }
 
-Stage::Stage(std::string art) : art_(std::move(art)), started_(taken(kStarted)), music_((int)taken(kMusic)) {
+Stage::Stage(std::string art, bool windowless) : art_(std::move(art)), windowless_(windowless), started_(taken(kStarted)), music_((int)taken(kMusic)) {
     if (started_ <= 0 || started_ > now()) started_ = now();
 }
 
 float Stage::seconds() const { return (float)(now() - started_) / 1000; }
 
 bool Stage::open(const windows::Options& o) {
-    if (window_) return true;
+    if (window_ || windowless_) return true;
     window_ = SDL_CreateWindow("Paint Splash", o.width, o.height, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN);
     renderer_ = window_ ? SDL_CreateRenderer(window_, nullptr) : nullptr;
     if (!renderer_) {
@@ -91,7 +98,7 @@ void Stage::take_look(std::shared_ptr<const ui::SetupLook> look) {
 
 void Stage::use_look(const std::string& game) {
     wait_for_look();
-    if (look_) return;
+    if (look_ || windowless_) return;
     game_ = game;
     if (ui::has_setup_look(game, art_)) return take_look(ui::load_setup_look(game, art_));
     loading_ = std::async(std::launch::async, [game, folder = art_] {
@@ -330,6 +337,7 @@ int Stage::frame(const ui::SetupPage& page, int wait) {
 }
 
 int Stage::ask(const ui::SetupPage& page) {
+    if (windowless_) return say(page.words), kClosed;
     menu_audio::setup_music("");
     fresh_ = true;
     for (;;)
@@ -337,6 +345,7 @@ int Stage::ask(const ui::SetupPage& page) {
 }
 
 int Stage::ask(ui::Dialog dialog, const std::function<bool(ui::Dialog&)>& goes_on) {
+    if (windowless_) return say(dialog.title + ": " + dialog.text), kClosed;
     dialog.within = true;
     over_.open(dialog);
     dialog_ = std::move(dialog);
@@ -392,9 +401,15 @@ Stage::Work Stage::work(ui::SetupPage page, const Job& job) {
     quiet_ = false;
     page.buttons = {{job.stop.empty() ? ui::text("opt_cancel") : job.stop, Button::Red}};
     if (job.stop_title.empty()) page.back = 0;
+    int told = -1;
     while (!finished) {
         const int seconds = (int)((SDL_GetTicks() - start) / 1000);
         page.done = job.progress();
+        if (windowless_) {
+            if (const int now = std::min((int)(page.done * 100), 99); now != told) say("progress " + std::to_string((told = now) / 100.0f) + " " + page.status);
+            SDL_Delay(kFrame);
+            continue;
+        }
         page.detail = job.detail ? job.detail() : ui::text("work_detail", {std::to_string((int)(page.done * 100)), std::to_string(seconds / 60), std::to_string(seconds % 60)});
         if (job.fixed) page.stopping = result != Work::Done || job.fixed();
         const bool asking = dialog_ && !told_;

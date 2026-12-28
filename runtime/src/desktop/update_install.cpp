@@ -178,7 +178,7 @@ Unpacked unpack_to(const fs::path& file, const fs::path& to, const std::string& 
         if (archive_entry_hardlink(entry) || archive_entry_symlink(entry) || (!folder && archive_entry_filetype(entry) != AE_IFREG)) return Unpacked::Damaged;
         std::error_code e;
         if (folder && name == top) continue;
-        if (deep && (name == "__MACOSX" || name.starts_with("__MACOSX/"))) continue;
+        if (deep && (name == "recomplauncher.json" || name == "__MACOSX" || name.starts_with("__MACOSX/"))) continue;
         if (!name.starts_with(top + "/") || !inside(name = name.substr(top.size() + 1), deep) || (folder && !deep)) return Unpacked::Damaged;
         const fs::path out = to / name;
         fs::create_directories(folder ? out : out.parent_path(), e);

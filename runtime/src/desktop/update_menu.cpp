@@ -5,6 +5,7 @@
 #include <memory>
 
 #include "../build_info.h"
+#include "places.h"
 #include "rows.h"
 #include "updater.h"
 #include "web.h"
@@ -51,6 +52,7 @@ void check() {
 }  // namespace
 
 std::vector<Row> rows() {
+    if (places::by_launcher()) return {heading("opt_group_updates"), {.kind = Row::Note, .label = text("update_launcher")}};
     if (!updater::offered()) return {};
     return {heading("opt_group_updates"), toggle("opt_auto_update", "opt_auto_update_hint", updater::kAuto, false),
             {.kind = Row::Open, .label = text("opt_check_updates"), .hint = text("opt_check_updates_hint", {build::version()}), .act = [](int) { check(); }},

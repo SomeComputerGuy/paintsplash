@@ -32,7 +32,7 @@ constexpr const char *kWait = "update_wait", *kFailed = "update_failed", *kSkipp
 constexpr Uint64 kQuick = 700, kLongest = 2000;
 constexpr uint64_t kSpare = 50ull << 20;
 #ifdef PAINTSPLASH_UPDATES
-constexpr bool kRelease = true;
+const bool kRelease = !places::by_launcher();
 #else
 constexpr bool kRelease = false;
 #endif
@@ -332,7 +332,7 @@ std::string about(const update::Release& r) {
 void install_at_restart(const update::Release& r) { keep(r, true); }
 
 Next at_start(Stage& stage, const windows::Options& options, const std::string& game) {
-    if (!kRelease || options::is_plain() || !web::available()) return Next::Play;
+    if (!kRelease || stage.windowless() || options::is_plain() || !web::available()) return Next::Play;
     if (options::word(kAuto).empty()) {
         if (!open(stage, options, game)) return Next::Play;
         const Answer answer = ask(stage, text("update_ask_title") + "\n\n" + text("update_ask_text"), "update_no", "update_yes", nullptr);

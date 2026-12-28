@@ -725,6 +725,7 @@
     <string name="folder_wrong_game">Wii U用「ペーパーマリオ カラースプラッシュ」ではないか、Paint Splashで遊べないバージョンです。</string>
     <string name="folder_not_deleted">削除できないファイルがありました。もう一度お試しください。</string>
     <string name="opt_group_updates">アップデート</string>
+    <string name="update_launcher">Paint SplashのアップデートはRecompLauncherが行います。</string>
     <string name="opt_auto_update">起動のたびにアップデートを確認</string>
     <string name="opt_auto_update_hint">ゲームが始まる前に、GitHubで新しいバージョンを探します。インストールする前に確認します。</string>
     <string name="opt_check_updates">アップデートを確認</string>

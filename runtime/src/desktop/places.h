@@ -8,6 +8,7 @@
 namespace desktop::places {
 
 folders::Places& all();
+bool by_launcher();
 const std::filesystem::path& portable();
 bool from_hidden_copy();
 std::filesystem::path app_image();
