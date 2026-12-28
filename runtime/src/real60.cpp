@@ -90,6 +90,7 @@ const Code kSites[] = {
     {0x02352048, "bla import.paintsplash.Real60AnimeTurn"}, {0x023520A0, "bla import.paintsplash.Real60AnimeStep_13_8"},
     {0x0235214C, "bla import.paintsplash.Real60AnimeStep_0_10"},
     {0x02352138, "bla import.paintsplash.Real60LoopedOver"}, {0x02352154, "bla import.paintsplash.Real60LoopedOver"},
+    {0x02352194, "bla import.paintsplash.Real60MovementBegun"}, {0x0235228C, "bla import.paintsplash.Real60MovementOver"}, {0x02352290, "bla import.paintsplash.Real60MovementLooped"},
     {0x0236DE74, "bla import.paintsplash.Real60AddPart_9_13_8_12"},
     {0x023FD870, "bla import.paintsplash.Real60Smooth_10_6_31_9_31_0"},
     {0x024036F8, "bla import.paintsplash.Real60Up_0_9"}, {0x02415D28, "bla import.paintsplash.Real60Add_11_10_30"},
@@ -222,6 +223,7 @@ const Code kLeaves[] = {
     {0x0229E4AC, "import.paintsplash.Real60SubFirst_8_8_12_3_36"},
     {0x022C4230, "import.paintsplash.Real60DownTest_11_11"},
     {0x0231C510, "import.paintsplash.Real60Down_0_12"},
+    {0x0235851C, "import.paintsplash.Real60IsOver"},
     {0x02358530, "import.paintsplash.Real60Looped"},
     {0x0243BD34, "import.paintsplash.Real60Pressed"},
     {0x0243BD50, "import.paintsplash.Real60Released"},
@@ -455,8 +457,8 @@ constexpr uint32_t kLimit = 216;
 constexpr int kLater = 10;
 constexpr uint32_t kPressed = 28, kReleased = 32;
 constexpr uint32_t kTouches = 280;
-constexpr uint32_t kLooped = 86;
-constexpr uint8_t kLoopedBefore = 2;
+constexpr uint32_t kOver = 85, kLooped = 86, kJustBegun = 192;
+constexpr uint8_t kLoopedBefore = 2, kLoopsSoon = 3, kOverSoon = 0x80;
 
 bool g_on = false, g_inside = false, g_one_picture = false;
 int g_nested = 0;
@@ -891,14 +893,27 @@ HLE(paintsplash, Real60Touches) {
     c->r[0] = each() == 0.5f ? std::max(kept, 2u) - 2 : kept;
 }
 
+// A movement of a figure (animation) shows its first picture for a whole step, and what comes after its end or after its start over begins when the step is whole.
+HLE(paintsplash, Real60MovementBegun) { st8(c->r[31] + kJustBegun, half_step()); }
+HLE(paintsplash, Real60MovementOver) {
+    const uint32_t at = c->r[31] + kOver;
+    const uint8_t soon = kOverSoon | (g_picture & 0x7F), before = ld8(at);
+    st8(at, half_step() && (before == 0 || before == soon) ? soon : 1);
+}
+HLE(paintsplash, Real60MovementLooped) { st8(c->r[31] + kLooped, half_step() ? kLoopsSoon : 1); }
 HLE(paintsplash, Real60LoopedOver) {
-    const uint32_t at = c->r[31] + kLooped;
-    st8(at, ld8(at) == 1 && each() != 1.0f ? kLoopedBefore : 0);
+    const uint32_t over = c->r[31] + kOver, looped = c->r[31] + kLooped;
+    if (ld8(over) & kOverSoon) st8(over, 1);
+    st8(looped, ld8(looped) == kLoopsSoon ? 1 : ld8(looped) == 1 && each() != 1.0f ? kLoopedBefore : 0);
+}
+HLE(paintsplash, Real60IsOver) {
+    const uint8_t over = ld8(c->r[12] + kOver);
+    c->r[3] = over & kOverSoon ? g_inside || ((g_picture - over) & 0x7F) >= 2 : over;
 }
 
 HLE(paintsplash, Real60Looped) {
     const uint8_t looped = ld8(c->r[12] + kLooped);
-    c->r[3] = looped == 1 || (looped == kLoopedBefore && g_inside);
+    c->r[3] = looped == 1 || (looped != 0 && g_inside);
 }
 
 // The pot thrown back moves first and loses speed after it, once in a whole step. The game's loop runs once for every whole step, also for a half one.
