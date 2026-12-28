@@ -16,7 +16,7 @@ mkdir "$APP"
 for file in "$BUILD/PaintSplash.exe" "$BUILD"/avcodec-[0-9][0-9].dll "$BUILD"/avutil-[0-9][0-9].dll; do
   "$LLVM_MINGW/bin/llvm-strip" --strip-all -o "$APP/$(basename "$file")" "$file"
 done
-install -m 644 "$BUILD/licenses.txt" "$BUILD/ffmpeg-source.txt" "$APP/"
+install -m 644 "$BUILD/licenses.txt" "$BUILD/ffmpeg-source.txt" "$SRC/recomplauncher.json" "$APP/"
 python3 "$SRC/tools/release/guard.py" --abi "$ABI" "$APP"
 DATE=${SOURCE_DATE_EPOCH:-$(git -C "$SRC" log -1 --format=%ct 2>/dev/null || date +%s)}
 rm -f "$OUT/$NAME.zip"

@@ -98,6 +98,7 @@ jobs:
       - name: Package and legal check
         run: |
           tools/linux/package.sh build/linux out "$VERSION"
+          tar -xzOf out/*.tar.gz --wildcards '*/recomplauncher.json' | python3 -m json.tool > /dev/null
           sh tools/release/code_mark.sh build/linux paintsplash-linux-${{ matrix.cpu }} > out/paintsplash-linux-${{ matrix.cpu }}.code
 
       - uses: actions/upload-artifact@v7

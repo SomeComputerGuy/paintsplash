@@ -25,7 +25,7 @@ for lib in "$BUILD"/libavcodec.so.[0-9][0-9] "$BUILD"/libavutil.so.[0-9][0-9]; d
 readelf -d "$BUILD/paintsplash" | grep -qF '[$ORIGIN]' || { echo "the program does not look for its libraries beside itself" >&2; exit 1; }
 strip --strip-all -o "$APP/paintsplash" "$BUILD/paintsplash"
 strip --strip-unneeded "$APP"/lib*.so.*
-install -m 644 "$BUILD/licenses.txt" "$BUILD/ffmpeg-source.txt" "$SRC/tools/linux/$ID.desktop" "$APP/"
+install -m 644 "$BUILD/licenses.txt" "$BUILD/ffmpeg-source.txt" "$SRC/tools/linux/$ID.desktop" "$SRC/recomplauncher.json" "$APP/"
 convert "$ART/ic_launcher_background.png" "$ART/ic_launcher_foreground.png" -composite -gravity center -crop 683x683+0+0 +repage \
   \( +clone -alpha transparent -fill white -draw "roundrectangle 0,0 682,682 150,150" \) -compose DstIn -composite \
   -resize 512x512 -strip "$APP/$ID.png"

@@ -107,6 +107,7 @@ jobs:
       - name: Package and legal check
         run: |
           sh tools/windows/package.sh build/windows out "$VERSION"
+          python3 -c 'import glob, json, zipfile; z = zipfile.ZipFile(glob.glob("out/*.zip")[0]); json.loads(z.read(next(n for n in z.namelist() if n.endswith("/recomplauncher.json"))))'
           sh tools/release/code_mark.sh build/windows paintsplash-windows-${{ matrix.arch }} > out/paintsplash-windows-${{ matrix.arch }}.code
 
       - uses: actions/upload-artifact@v7
