@@ -20,7 +20,7 @@ struct Code {
 };
 const Code kSites[] = {
     {0x0211A5F0, "b _Real60First"}, {0x0211A71C, "b _Real60Last"}, {0x02116288, "b _Real60ScriptStep"},
-    {0x022C45A0, "b _Real60ItemStep"},
+    {0x02280224, "bla import.paintsplash.Real60ItemFloor"},
     {0x02415DD0, "bla import.paintsplash.Real60Up_0_12"},
     {0x02415E60, "bla import.paintsplash.Real60Up_0_12"},
     {0x0243B528, "bla import.paintsplash.Real60Down_12_7"},
@@ -202,26 +202,8 @@ lwz r0, 0x14(r1)
 mtlr r0
 addi r1, r1, 0x10
 blr
-_Real60ItemStep:
-stwu r1, -0x10(r1)
-mflr r0
-stw r0, 0x14(r1)
-stw r3, 8(r1)
-bl import.paintsplash.Real60ItemStarts
-cmpwi r3, 0
-lwz r3, 8(r1)
-beq _Real60ItemOnce
-bl _Real60ItemBody
-lwz r3, 8(r1)
-_Real60ItemOnce:
-lwz r0, 0x14(r1)
-mtlr r0
-addi r1, r1, 0x10
-_Real60ItemBody:
-mflr r0
-b BODY3
 )ASM";
-    for (const auto& [name, usa] : {std::pair{"BODY1", 0x0211A5F4u}, {"BODY2", 0x0211A720u}, {"BODY3", 0x022C45A4u}}) {
+    for (const auto& [name, usa] : {std::pair{"BODY1", 0x0211A5F4u}, {"BODY2", 0x0211A720u}}) {
         snprintf(line, sizeof line, "0x%08X", release::code(usa));
         out.replace(out.find(name), 5, line);
     }
@@ -323,6 +305,11 @@ float g_kept[std::size(kSteps)], g_seen[std::size(kSteps)];
 bool g_speed_set = false, g_speed_lent = false, g_speed_mixed = false;
 float g_speed_before = 1, g_speed = 1;
 
+// At 60 pictures a second most steps are one tick, but the game was made for steps of two: what it decides after the first of the two ticks, it decides on a state it never sees at 30. The picture
+// still shows the half step; the decision waits for the next picture, which always completes the step, also when it comes late. The scripts run on whole steps only.
+bool half_step() { return g_on && g_rounds && g_step == 1; }
+bool whole() { return g_inside || !half_step(); }
+
 float each() { return !g_on || g_inside ? 1.0f : g_step / 2.0f; }
 uint32_t countUp(Cpu*, uint32_t v) { return v + (each() == 1.0f || g_rounds ? 1 : 0); }
 uint32_t countDown(Cpu*, uint32_t v) { return v - (each() == 1.0f || g_rounds ? 1 : 0); }
@@ -361,7 +348,7 @@ int whole_steps(float ticks, int limit) {
 // still two ticks at the old speed, so the picture after such a round keeps the old speed for the second tick.
 HLE(paintsplash, Real60FieldSpeed) {
     const uint32_t at = c->r[12] + kFieldSpeed;
-    if (g_on && g_inside && g_step == 1 && !g_speed_set) {
+    if (half_step() && g_inside && !g_speed_set) {
         g_speed_set = true;
         g_speed_before = ldf32(at);
     }
@@ -546,11 +533,11 @@ HLE(paintsplash, Real60KeepPlace) {
 HLE(paintsplash, Real60PlaceBefore) { c->r[3] = place_before(c, c->r[3], kPlaceBefore, false); }
 HLE(paintsplash, Real60OtherPlaceBefore) { c->r[3] = place_before(c, c->r[3], kOtherPlaceBefore, true); }
 
-// An item that jumps out of a block takes its first whole step at once: after half a step it is still lower than the top of the block, which jumps as well, and the game would put it down there.
-HLE(paintsplash, Real60ItemStarts) {
-    constexpr uint32_t kMotion = 2384, kFalls = 0, kCount = 20, kParts = 24, kFirstCount = 16;
-    const uint32_t motion = ld32(arg(c, 0) + kMotion);
-    ret(c, g_on && !g_inside && g_step == 1 && !ld8(motion + kFalls) && ld32(motion + kCount) == ld32(ld32(motion + kParts) + kFirstCount));
+// The game looks for a floor below an item also while the item still rises. After half a step a card out of a block is lower than the top of the block, which jumps as well, and would be put down there.
+HLE(paintsplash, Real60ItemFloor) {
+    const uint32_t item = c->r[25];
+    if (!whole() && ldf32(item + kPlace + 4) > ldf32(item + kPlaceBefore + 4)) c->r[3] = 0;
+    cr_set_s(c, 0, (int32_t)c->r[3], 0);
 }
 
 HLE(paintsplash, Real60ScriptStep) {
