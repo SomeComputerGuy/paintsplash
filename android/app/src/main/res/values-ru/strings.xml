@@ -639,6 +639,8 @@
     <string name="opt_cheat_replicas_hint">Копии карт вещей в бою так же сильны, как настоящие, и подходят для вырезания. Если выключить, они снова станут копиями.</string>
     <string name="opt_cheat_copies">Вещи без ограничений</string>
     <string name="opt_cheat_copies_hint">Одну и ту же вещь или копию можно получать сколько угодно раз: у Продавца Вещей, у торговца в ресторане «Оранж», в боевой рулетке и на её месте в уровне, где она появляется при каждом новом посещении.</string>
+    <string name="opt_cheat_spin_things">Настоящие вещи в боевой рулетке</string>
+    <string name="opt_cheat_spin_things_hint">Боевая рулетка даёт настоящую вещь вместо копии, но нераскрашенную. Пока эта вещь у вас есть, выпадает копия, если не включено «Вещи без ограничений».</string>
     <string name="opt_cheat_attack">Идеальные атаки</string>
     <string name="opt_cheat_attack_hint">Каждая атака отличная, нажимать ничего не нужно.</string>
     <string name="opt_cheat_block">Идеальные блоки</string>

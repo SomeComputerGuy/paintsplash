@@ -1631,6 +1631,8 @@ final class OptionsMenu extends Dialog {
             indentNext = true;
             toggle(R.string.opt_cheat_copies, R.string.opt_cheat_copies_hint, a.prefs.getBoolean("cheat_copies", false), on -> a.setBool("cheat_copies", on));
             indentNext = true;
+            toggle(R.string.opt_cheat_spin_things, R.string.opt_cheat_spin_things_hint, a.prefs.getBoolean("cheat_spin_things", false), on -> a.setBool("cheat_spin_things", on));
+            indentNext = true;
             toggle(R.string.opt_cheat_shop, R.string.opt_cheat_shop_hint, a.prefs.getBoolean("cheat_shop", false), on -> a.setBool("cheat_shop", on));
             indentNext = true;
             toggle(R.string.opt_cheat_stock, R.string.opt_cheat_stock_hint, a.prefs.getBoolean("cheat_stock", false), on -> a.setBool("cheat_stock", on));

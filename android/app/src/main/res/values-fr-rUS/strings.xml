@@ -6,4 +6,6 @@
     <string name="opt_cheat_replicas_hint">Les répliques d\'objets sont aussi fortes que les vraies cartes en combat et servent aussi aux découpages. Une fois l\'option désactivée, elles redeviennent des répliques.</string>
     <string name="opt_cheat_copies">Objets sans limite</string>
     <string name="opt_cheat_copies_hint">Obtenez le même objet ou la même réplique autant de fois que vous voulez : chez LePresseur, chez le vendeur du Resto Clémentine, au Mélange de combat et à sa place dans le niveau, où il réapparaît à chaque visite.</string>
+    <string name="opt_cheat_spin_things">Vrais objets au Mélange de combat</string>
+    <string name="opt_cheat_spin_things_hint">Le Mélange de combat donne le vrai objet au lieu de sa réplique, mais non peint. Tant que vous avez encore cet objet, vous recevez la réplique, sauf si « Objets sans limite » est activé.</string>
 </resources>

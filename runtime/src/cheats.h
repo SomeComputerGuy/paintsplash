@@ -11,6 +11,7 @@ bool paints_cards();
 bool keeps_cards();
 bool replicas_are_real();
 bool things_unlimited();
+bool spin_gives_things();
 bool attacks_are_perfect();
 void on_swap();
 }

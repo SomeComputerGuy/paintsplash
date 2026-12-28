@@ -652,6 +652,8 @@
     <string name="opt_cheat_replicas_hint">Les cartes spécimen des objets sont aussi fortes que les vraies en combat et servent aussi aux découpages. Une fois l\'option désactivée, elles redeviennent des spécimens.</string>
     <string name="opt_cheat_copies">Objets sans limite</string>
     <string name="opt_cheat_copies_hint">Obtenez le même objet ou spécimen autant de fois que vous voulez : chez l\'Essoreur, chez le vendeur du Resto Clémentine, à la roulette de combat et à sa place dans le niveau, où il réapparaît à chaque visite.</string>
+    <string name="opt_cheat_spin_things">Vrais objets à la roulette</string>
+    <string name="opt_cheat_spin_things_hint">La roulette de combat donne le vrai objet au lieu de son spécimen, mais non peint. Tant que vous avez encore cet objet, vous recevez le spécimen, sauf si « Objets sans limite » est activé.</string>
     <string name="opt_cheat_attack">Attaques parfaites</string>
     <string name="opt_cheat_attack_hint">Chaque attaque est « Excellent », sans appuyer sur rien.</string>
     <string name="opt_cheat_block">Parades parfaites</string>

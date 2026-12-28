@@ -46,7 +46,7 @@ constexpr uint32_t kSpinPrice = 0x20, kFacesPrice = 0x34, kSlowPrice = 0x38, kNu
 constexpr std::string_view kSpinLesson = "btl/event/as_btl_event_tn_ba_01";
 const release::Data kBattleUi{0x100B5F44}, kAlignCoins{0x10092A78}, kSpinButton{0x1001EBFC}, kFacesButton{0x10020988}, kSlowButton{0x1002095C}, kButtonCoins{0x1001ED90}, kButtonShadow{0x1001EB04}, kCoinsLabel{0x1001EC14};
 const release::Code kBattleNumbers{0x021EC81C};
-std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_no_kamek{false}, g_spin{false}, g_strike{false}, g_things{false}, g_shop{false}, g_fill_by_hearts{false}, g_fill_by_mushrooms{false}, g_keep_hp{false}, g_keep{false}, g_attacks{false}, g_blocks{false}, g_replicas{false}, g_stock{false}, g_copies{false};
+std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_no_kamek{false}, g_spin{false}, g_strike{false}, g_things{false}, g_shop{false}, g_fill_by_hearts{false}, g_fill_by_mushrooms{false}, g_keep_hp{false}, g_keep{false}, g_attacks{false}, g_blocks{false}, g_replicas{false}, g_stock{false}, g_copies{false}, g_spin_things{false};
 std::atomic<int> g_scraps{1};
 struct Thing {
     uint32_t real, replica, painted;
@@ -341,6 +341,7 @@ void set_option(std::string_view name, int value) {
         {"cheat_strike", &g_strike}, {"cheat_hearts", &g_fill_by_hearts}, {"cheat_mushrooms", &g_fill_by_mushrooms},
         {"cheat_hp", &g_keep_hp}, {"cheat_keep", &g_keep}, {"cheat_attack", &g_attacks}, {"cheat_block", &g_blocks},
         {"cheat_replicas", &g_replicas}, {"cheat_stock", &g_stock}, {"cheat_copies", &g_copies},
+        {"cheat_spin_things", &g_spin_things},
     };
     if (name == "cheat_scraps") g_scraps = value == 2 || value == 5 || value == 10 ? value : 1;
     for (const auto& f : kFlags)
@@ -351,6 +352,7 @@ bool attacks_are_perfect() { return g_on.load(std::memory_order_relaxed) && g_at
 bool paints_cards() { return cards(); }
 bool keeps_cards() { return g_on.load(std::memory_order_relaxed) && g_keep.load(std::memory_order_relaxed); }
 bool things_unlimited() { return g_on.load(std::memory_order_relaxed) && g_copies.load(std::memory_order_relaxed); }
+bool spin_gives_things() { return g_on.load(std::memory_order_relaxed) && g_spin_things.load(std::memory_order_relaxed) && !spin_lesson(); }
 bool replicas_are_real() { return g_on.load(std::memory_order_relaxed) && g_replicas.load(std::memory_order_relaxed); }
 
 void on_swap() {
