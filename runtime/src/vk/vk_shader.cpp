@@ -20,13 +20,16 @@ void shader_compiler_init() {
     (void)done;
 }
 
-bool compile_glsl_stage(const char* src, EShLanguage stage, std::vector<uint32_t>& spirv, std::string& log);
-
-bool compile_glsl(const char* src, bool vertex, std::vector<uint32_t>& spirv, std::string& log) {
-    return compile_glsl_stage(src, vertex ? EShLangVertex : EShLangFragment, spirv, log);
+bool compile_glsl_stage(const char* src, EShLanguage stage, std::vector<uint32_t>& spirv, std::string& log, bool relaxedPrecision);
+bool compile_glsl_stage(const char* src, EShLanguage stage, std::vector<uint32_t>& spirv, std::string& log) {
+    return compile_glsl_stage(src, stage, spirv, log, false);
 }
 
-bool compile_glsl_stage(const char* src, EShLanguage stage, std::vector<uint32_t>& spirv, std::string& log) {
+bool compile_glsl(const char* src, bool vertex, std::vector<uint32_t>& spirv, std::string& log, bool relaxedPrecision) {
+    return compile_glsl_stage(src, vertex ? EShLangVertex : EShLangFragment, spirv, log, relaxedPrecision);
+}
+
+bool compile_glsl_stage(const char* src, EShLanguage stage, std::vector<uint32_t>& spirv, std::string& log, bool relaxedPrecision) {
     const uint64_t journalId = compile_journal::glslang_id(src, strlen(src), int(stage));
     if (compile_journal::left_out(compile_journal::kGlslang, journalId)) {
         log = "shader translation (glslang) left out: it crashed while compiling before";
@@ -55,6 +58,7 @@ bool compile_glsl_stage(const char* src, EShLanguage stage, std::vector<uint32_t
     spirv.clear();
     glslang::GlslangToSpv(*prog.getIntermediate(stage), spirv, &opt);
     if (vk_full_precision()) strip_relaxed_precision(spirv);
+    else if (relaxedPrecision && stage == EShLangFragment) add_relaxed_precision(spirv);
     return !spirv.empty();
 }
 

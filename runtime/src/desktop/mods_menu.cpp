@@ -140,6 +140,7 @@ std::vector<Row> rows() {
     std::vector<Row> all = {heading("opt_group_mods"), toggle("opt_skip_fade", "opt_skip_fade_hint", "skip_fade", true),
                             toggle("opt_intro_skip", "opt_intro_skip_hint", "intro_skip", false),
                             toggle("opt_instant_text", "opt_instant_text_hint", "instant_text", false),
+                            toggle("opt_fast_shaders", "opt_fast_shaders_hint", "fast_shaders", false),
                             toggle("opt_unused_cards", "opt_unused_cards_hint", "unused_cards", unused_cards::kOnByDefault),
                             toggle("opt_card_upgrades", "opt_card_upgrades_hint", "card_upgrades", true)};
     if (options::number("two_windows", windows::count() == 2)) {

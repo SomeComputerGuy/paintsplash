@@ -1457,6 +1457,111 @@ static void _placeAlphaTest(LatteDecompilerShaderContext* ctx)
 	}
 }
 
+static void _analyzeDirectCubemaps(LatteDecompilerShaderContext* shaderContext)
+{
+	if (!shaderContext->options->fastShaders || shaderContext->analyzer.hasLoops || !shaderContext->list_subroutines.empty() ||
+		!shaderContext->analyzer.hasRedcCUBE || !shaderContext->analyzer.hasCubeMapTexture)
+		return;
+	uint16 cubeFaceId[128][4]{};
+	LatteDecompilerALUInstruction* cubeInst[64]{};
+	uint16 nextId = 0;
+	auto clearAll = [&]() { std::memset(cubeFaceId, 0, sizeof(cubeFaceId)); };
+	for (auto& cf : shaderContext->cfInstructions)
+	{
+		if (cf.activeStackDepth > 0 || cf.type == GPU7_CF_INST_ELSE || cf.type == GPU7_CF_INST_ALU_ELSE_AFTER ||
+			cf.type == GPU7_CF_INST_ALU_PUSH_BEFORE || cf.type == GPU7_CF_INST_POP || cf.type == GPU7_CF_INST_ALU_POP_AFTER ||
+			cf.type == GPU7_CF_INST_ALU_POP2_AFTER || cf.type == GPU7_CF_INST_JUMP || cf.type == GPU7_CF_INST_CALL ||
+			cf.type == GPU7_CF_INST_RETURN)
+		{
+			clearAll();
+			continue;
+		}
+		if (!cf.instructionsALU.empty())
+		{
+			auto& a = cf.instructionsALU;
+			for (size_t i = 0; i < a.size();)
+			{
+				size_t end = i;
+				while (end < a.size() && a[end].instructionGroupIndex == a[i].instructionGroupIndex)
+					end++;
+				if (end - i == 4 && !a[i].isOP3 && a[i].opcode == ALU_OP2_INST_CUBE)
+				{
+					uint16 id = (nextId < 63) ? ++nextId : 0;
+					if (id)
+						cubeInst[id] = &a[i];
+					for (size_t k = i; k < end; k++)
+					{
+						if (a[k].writeMask)
+						{
+							if (a[k].destRel)
+								clearAll();
+							else if (a[k].destGpr < 128 && a[k].destElem < 4)
+								cubeFaceId[a[k].destGpr][a[k].destElem] = (k == i + 3) ? id : 0;
+						}
+					}
+					i = end;
+					continue;
+				}
+				struct PendingWrite { uint32 gpr, elem; uint16 val; bool rel; };
+				PendingWrite writes[8];
+				size_t nw = 0;
+				for (size_t k = i; k < end && nw < 8; k++)
+				{
+					const auto& inst = a[k];
+					if (!inst.writeMask)
+						continue;
+					uint16 val = 0;
+					if (!inst.isOP3 && inst.opcode == ALU_OP2_INST_MOV && !inst.omod && !inst.destClamp &&
+						!inst.sourceOperand[0].abs && !inst.sourceOperand[0].neg && !inst.sourceOperand[0].rel &&
+						GPU7_ALU_SRC_IS_GPR(inst.sourceOperand[0].sel) && inst.sourceOperand[0].sel < 128)
+					{
+						val = cubeFaceId[inst.sourceOperand[0].sel][inst.sourceOperand[0].chan & 3];
+					}
+					writes[nw++] = {inst.destGpr, inst.destElem, val, inst.destRel != 0};
+				}
+				for (size_t w = 0; w < nw; w++)
+				{
+					if (writes[w].rel)
+						clearAll();
+					else if (writes[w].gpr < 128 && writes[w].elem < 4)
+						cubeFaceId[writes[w].gpr][writes[w].elem] = writes[w].val;
+				}
+				i = end;
+			}
+		}
+		else if (!cf.instructionsTEX.empty())
+		{
+			for (auto& tex : cf.instructionsTEX)
+			{
+				const bool isSample = tex.opcode == GPU7_TEX_INST_SAMPLE || tex.opcode == GPU7_TEX_INST_SAMPLE_L ||
+					tex.opcode == GPU7_TEX_INST_SAMPLE_LB || tex.opcode == GPU7_TEX_INST_SAMPLE_LZ ||
+					tex.opcode == GPU7_TEX_INST_SAMPLE_G || tex.opcode == GPU7_TEX_INST_SAMPLE_C ||
+					tex.opcode == GPU7_TEX_INST_SAMPLE_C_L || tex.opcode == GPU7_TEX_INST_SAMPLE_C_LZ;
+				if (isSample && tex.textureFetch.textureIndex >= 0 && tex.textureFetch.textureIndex < LATTE_NUM_MAX_TEX_UNITS &&
+					shaderContext->shader->textureUnitDim[tex.textureFetch.textureIndex] == Latte::E_DIM::DIM_CUBEMAP &&
+					tex.srcGpr >= 0 && tex.srcGpr < 128 && tex.textureFetch.srcSel[2] >= 0 && tex.textureFetch.srcSel[2] < 4)
+				{
+					const uint16 id = cubeFaceId[tex.srcGpr][tex.textureFetch.srcSel[2]];
+					if (id > 0 && id < 64 && cubeInst[id])
+					{
+						tex.directCubeId = id;
+						cubeInst[id]->directCubeId = id;
+						if (id > shaderContext->analyzer.directCubeCount)
+							shaderContext->analyzer.directCubeCount = id;
+					}
+				}
+				if (tex.opcode != GPU7_TEX_INST_SET_CUBEMAP_INDEX && tex.opcode != GPU7_TEX_INST_SET_GRADIENTS_H &&
+					tex.opcode != GPU7_TEX_INST_SET_GRADIENTS_V && tex.dstGpr >= 0 && tex.dstGpr < 128)
+				{
+					for (int c = 0; c < 4; c++)
+						if (tex.dstSel[c] != 7)
+							cubeFaceId[tex.dstGpr][c] = 0;
+				}
+			}
+		}
+	}
+}
+
 void LatteDecompiler_analyzeFiniteness(LatteDecompilerShaderContext* shaderContext)
 {
 	for (auto& cf : shaderContext->cfInstructions)
@@ -1471,4 +1576,5 @@ void LatteDecompiler_analyzeFiniteness(LatteDecompilerShaderContext* shaderConte
 		PaintsplashValueRanges_prove(shaderContext);
 		_placeAlphaTest(shaderContext);
 	}
+	_analyzeDirectCubemaps(shaderContext);
 }

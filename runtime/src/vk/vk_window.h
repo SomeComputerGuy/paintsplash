@@ -106,6 +106,8 @@ bool edge_smoothing();
 void set_edge_smoothing(bool v);
 bool depth_of_field();
 void set_depth_of_field(bool v);
+bool fast_shaders();
+void set_fast_shaders(bool v);
 void request_capture();
 
 }  // namespace gfx

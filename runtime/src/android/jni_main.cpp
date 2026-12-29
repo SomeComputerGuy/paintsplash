@@ -657,6 +657,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "card_upgrades") card_upgrades::enable(value != 0);
     else if (n == "intro_skip") intro_skip::enable(value != 0);
     else if (n == "instant_text") instant_text::enable(value != 0);
+    else if (n == "fast_shaders") gfx::set_fast_shaders(value != 0);
     else if (n == "cut_top") cut_top::want(value != 0);
     else if (n == "easy_buttons") game_menu::set_easy(value != 0);
     else if (n == "last_input") game_menu::used((game_menu::Input)value, value == (int)game_menu::Input::Keys ? "Tab" : "");
@@ -705,6 +706,7 @@ JNI_FN(jint, getOption)(JNIEnv* env, jclass, jstring name) {
     if (n == "bloom_strength") return gfx::bloom_strength();
     if (n == "edge_smoothing") return gfx::edge_smoothing();
     if (n == "depth_of_field") return gfx::depth_of_field();
+    if (n == "fast_shaders") return gfx::fast_shaders();
     if (n == "shadows") return gfx::shadows();
     if (n == "aniso") return gfx::aniso_enabled();
     if (n == "title_once") return title_view::once();

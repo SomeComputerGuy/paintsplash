@@ -38,6 +38,7 @@ struct LatteDecompilerALUInstruction
 	uint8 srcCappedRoot{}; // PAINTSPLASH: bit i: source i is 1/sqrt of a sum of squares and is written as min(source, 2^64) (PaintsplashValueRanges.cpp)
 	uint8 srcMayBeNonFinite{7}; // PAINTSPLASH: per source operand, may be infinite or NaN (LatteDecompiler_analyzeFiniteness)
 	bool destCannotBeNaN{false}; // PAINTSPLASH: destClamp input is proven not NaN (native clamp instead of clampFI32)
+	uint16 directCubeId{0};
 };
 
 struct LatteDecompilerTEXInstruction
@@ -71,6 +72,7 @@ struct LatteDecompilerTEXInstruction
 		uint8 nfa{};
 		uint8 isSigned{};
 	}memRead;
+	uint16 directCubeId{0};
 };
 
 struct LatteDecompilerCFInstruction
@@ -248,6 +250,7 @@ struct LatteDecompilerShaderContext
 		uint8 gprUseMask[(LATTE_NUM_GPR + 7) / 8]; // 1 bit per GPR, set if GPR is read/written anywhere in the program (ignores GPR accesses with relative index)
 		bool hasStreamoutWrite; // stream-out CF instructions are used
 		bool hasRedcCUBE; // has cube reduction instruction
+		uint16 directCubeCount{0};
 		bool hasFragCoordAccess{false}; // accesses gl_FragCoord
 		bool modifiesPixelActiveState; // set if the active mask is changed anywhere in the shader (If false, we can skip active mask checks)
 		bool usesIntegerValues; // set if the shader uses any kind of integer instruction or integer-based GPR/AR access

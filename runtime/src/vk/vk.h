@@ -395,7 +395,7 @@ bool pad_old();
 void shader_compiler_init();
 void compile_journal_open_early();
 // GLSL (Cemu decompiler output, Vulkan flavour) -> SPIR-V; false and a log message on errors
-bool compile_glsl(const char* src, bool vertex, std::vector<uint32_t>& spirv, std::string& log);
+bool compile_glsl(const char* src, bool vertex, std::vector<uint32_t>& spirv, std::string& log, bool relaxedPrecision = false);
 
 // ---- debugging (vk_device.cpp)
 void dump_texture(Image& img, const char* name, bool async, bool srgbEncode);

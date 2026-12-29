@@ -36,6 +36,7 @@ constexpr uint32_t kSgPsTex = 1u << 1, kSgVsTex = 1u << 2, kSgScissor = 1u << 3;
 #include "runtime.h"
 #include "util/helpers/StringBuf.h"
 #include "vk.h"
+#include "vk_window.h"
 #include "vk_record.h"
 #include "vk_compile_journal.h"
 #include "vk_compile_workers.h"
@@ -87,7 +88,7 @@ using namespace Latte;
 
 
 namespace gfx {
-bool compile_glsl_stage(const char* src, EShLanguage stage, std::vector<uint32_t>& spirv, std::string& log);
+bool compile_glsl_stage(const char* src, EShLanguage stage, std::vector<uint32_t>& spirv, std::string& log, bool relaxedPrecision = false);
 static float bitsf_(uint32_t u) { float f; memcpy(&f, &u, 4); return f; }
 
 static uint64_t g_log_frame = ~0ull, g_log_frame_end = 0;
@@ -726,6 +727,7 @@ struct Module {
     bool vertex = false;
     bool ahead = true;
     bool built = false;
+    bool relaxed = false;
 };
 
 struct Shader {
@@ -840,7 +842,7 @@ static void compile_now(Module* m, uint64_t hash, uint64_t key, bool vertex, con
     else spirv.clear();
     if (spirv.empty()) {
         std::string log;
-        const bool compiled = compile_glsl(src.c_str(), vertex, spirv, log);
+        const bool compiled = compile_glsl(src.c_str(), vertex, spirv, log, m->relaxed);
         if (!compiled) {
             report_compile_error(src, key, log);
             m->state.store(CS_FAILED, std::memory_order_release);
@@ -884,7 +886,7 @@ static void start_module(Module* m) {
     m->pending = std::string();
 }
 
-static Module* module_for(std::string src, uint64_t key, bool vertex, bool defer, bool optional = false);
+static Module* module_for(std::string src, uint64_t key, bool vertex, bool defer, bool optional = false, bool relaxed = false);
 static bool depth_clamp_variant(const std::string& src, bool vertex, std::string& out);
 static bool late_stencil_variant(const std::string& src, std::string& out);
 
@@ -927,19 +929,21 @@ static void compile_shader(Shader* sh, bool defer = false) {
     }
     free_source(sh);
     std::string clampSrc;
+    const bool relaxed = !sh->vertex && fast_shaders() && !vk_full_precision() && strstr(R.props.deviceName, "Mali-G52") == nullptr;
     if (sh->clampWanted && !R.features.depthClamp && depth_clamp_variant(src, sh->vertex, clampSrc))
-        sh->clampMod = module_for(std::move(clampSrc), sh->key, sh->vertex, defer);
+        sh->clampMod = module_for(std::move(clampSrc), sh->key, sh->vertex, defer, false, relaxed);
     std::string lateSrc;
     if (!sh->vertex && sh->discards && R.driverID == VK_DRIVER_ID_ARM_PROPRIETARY && late_stencil_variant(src, lateSrc))
-        sh->lateMod = module_for(std::move(lateSrc), sh->key, false, true, true);
-    sh->mod = module_for(std::move(src), sh->key, sh->vertex, defer);
+        sh->lateMod = module_for(std::move(lateSrc), sh->key, false, true, true, relaxed);
+    sh->mod = module_for(std::move(src), sh->key, sh->vertex, defer, false, relaxed);
 }
 
 // the module of a translation: shared by identical sources; compiled now, or with defer only created
 // (the cache replay) and compiled on first use. optional: most are never drawn, so it is not made ahead
 static size_t g_modules_new;
-static Module* module_for(std::string src, uint64_t key, bool vertex, bool defer, bool optional) {
+static Module* module_for(std::string src, uint64_t key, bool vertex, bool defer, bool optional, bool relaxed) {
     uint64_t hash = hash_bytes(src.data(), src.size(), vertex ? 0x5653ull : 0x5053ull) ^ src.size();
+    if (relaxed) hash ^= 0x52454C4158454431ull;
     auto it = g_modules.find(hash);
     if (it != g_modules.end()) {
         g_module_cache_hits++;
@@ -948,6 +952,7 @@ static Module* module_for(std::string src, uint64_t key, bool vertex, bool defer
     }
     auto* m = new Module();
     m->hash = hash;
+    m->relaxed = relaxed;
     g_modules[hash] = m;
     if (defer) {
         if (!optional) g_modules_new += !spirv_cache_known(hash);
@@ -1422,6 +1427,7 @@ static LatteDecompilerOptions translate_options() {
     LatteDecompilerOptions opt;
     opt.strictMul = true;
     opt.finiteColorOutputs = true;
+    opt.fastShaders = fast_shaders();
     swaps_bytes();
     return opt;
 }
@@ -1489,11 +1495,12 @@ static Shader* get_shader(const uint32_t* regs, bool vertex, LatteFetchShader* f
     const uint32_t start = vertex ? mmSQ_PGM_START_VS : mmSQ_PGM_START_PS;
     const uint32_t addr = regs[start], size = regs[start + 1];
     if (regs != gx2::regs()) return get_shader_uncached(regs, vertex, fs, fsKey, vertex ? PsLink{} : ps_link(regs, vs));
+    const bool fast = fast_shaders();
     // nothing shader-relevant changed since the previous draw: same shader
-    struct Last { uint64_t gen = 0, frame = ~0ull, fsKey = 0; uint32_t addr = 0, size = 0; const Shader* vs = nullptr; Shader* s = nullptr; };
+    struct Last { uint64_t gen = 0, frame = ~0ull, fsKey = 0; uint32_t addr = 0, size = 0; const Shader* vs = nullptr; Shader* s = nullptr; bool fast = false; };
     static Last last[2];
     Last& L = last[vertex ? 0 : 1];
-    if (L.gen == g_shader_state_gen && L.frame == R.frame && L.addr == addr && L.size == size && (!vertex || L.fsKey == fsKey) &&
+    if (L.gen == g_shader_state_gen && L.frame == R.frame && L.fast == fast && L.addr == addr && L.size == size && (!vertex || L.fsKey == fsKey) &&
         (vertex || L.vs == vs))
         return L.s;
     // a state seen before (by its digest, kd above) with this program: its shader without the gather.
@@ -1507,6 +1514,7 @@ static Shader* get_shader(const uint32_t* regs, bool vertex, LatteFetchShader* f
     uint64_t dk = 0;
     if (useDigest) {
         dk = kd::stage_digest(vertex);
+        if (fast) dk ^= 0x4641535453484452ull;
         dk = FlatTable<DigestHit>::mix(dk ^ ((uint64_t)addr << 32 | size)) ^
              (vertex ? fsKey * 0xC2B2AE3D27D4EB4Full : (uint64_t)(uintptr_t)vs * 0x165667B19E3779F9ull);
         if (DigestHit* hit = D.m.find(dk)) {
@@ -1514,25 +1522,26 @@ static Shader* get_shader(const uint32_t* regs, bool vertex, LatteFetchShader* f
                 hit = nullptr;  // (looked up again below)
             } else {
                 hit->frame = R.frame;
-                L = Last{g_shader_state_gen, R.frame, fsKey, addr, size, vs, hit->s};
+                L = Last{g_shader_state_gen, R.frame, fsKey, addr, size, vs, hit->s, fast};
                 return hit->s;
             }
         }
     }
     // the same state with another program (the game switches between a few): remembered per program
-    struct Memo { uint64_t gen = 0, frame = ~0ull; FlatTable<Shader*> m; };
+    struct Memo { uint64_t gen = 0, frame = ~0ull; bool fast = false; FlatTable<Shader*> m; };
     static Memo memo[2];
     Memo& M = memo[vertex ? 0 : 1];
-    if (M.gen != g_shader_state_gen || M.frame != R.frame) {
+    if (M.gen != g_shader_state_gen || M.frame != R.frame || M.fast != fast) {
         M.m.clear();
         M.gen = g_shader_state_gen;
         M.frame = R.frame;
+        M.fast = fast;
     }
     uint64_t mk = ((uint64_t)addr << 32 | size) ^ (vertex ? fsKey * 0x9E3779B97F4A7C15ull : (uint64_t)(uintptr_t)vs * 0xC2B2AE3D27D4EB4Full);
     Shader** it = M.m.find(mk);
     Shader* s = it ? *it
                    : (M.m[mk] = get_shader_uncached(regs, vertex, fs, fsKey, vertex ? PsLink{} : ps_link(regs, vs)));
-    L = Last{g_shader_state_gen, R.frame, fsKey, addr, size, vs, s};
+    L = Last{g_shader_state_gen, R.frame, fsKey, addr, size, vs, s, fast};
     if (dk && s && addr && size) {
         if (D.entries >= 16384) {  // (states and programs of other places: start over)
             D.m.clear();
@@ -1563,6 +1572,7 @@ static uint64_t shader_key(const uint32_t* regs, bool vertex, uint64_t fsKey, co
     key = stage_state_hash(regs, key, vertex ? REGADDR::SQ_TEX_RESOURCE_WORD0_N_VS : REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS);
     if (vertex) key ^= fsKey * 31;
     else key ^= link.key * 37;  // 0 when every input is fed: the same translation as unlinked
+    if (fast_shaders()) key ^= 0x4641535453484452ull;
     return key;
 }
 
@@ -1819,6 +1829,7 @@ static uint64_t narrow_key(const uint32_t* regs, bool vertex, const ProgramUnits
     NarrowParts P;
     const uint32_t n = narrow_words(regs, vertex, u, fs, buf, P);
     uint64_t key = hash_bytes(buf, n * 4, base ^ 0x6E6172726F77ull);
+    if (fast_shaders()) key ^= 0x4641535453484452ull;
     return vertex ? key : key ^ link.key * 37;
 }
 
@@ -3109,6 +3120,13 @@ void set_depth_of_field(bool v) { g_depth_of_field = v; LOG("[gfx] depth of fiel
 static std::atomic<bool> g_edge_smoothing{true};
 bool edge_smoothing() { return g_edge_smoothing.load(std::memory_order_relaxed); }
 void set_edge_smoothing(bool v) { g_edge_smoothing = v; LOG("[gfx] edge smoothing %s", v ? "on" : "off"); }
+
+static std::atomic<bool> g_fast_shaders{getenv("PAINTSPLASH_FAST_SHADERS") && atoi(getenv("PAINTSPLASH_FAST_SHADERS")) != 0};
+bool fast_shaders() { return g_fast_shaders.load(std::memory_order_relaxed); }
+void set_fast_shaders(bool v) {
+    g_fast_shaders.store(v, std::memory_order_relaxed);
+    LOG("[gfx] faster shaders %s", v ? "on" : "off");
+}
 
 static bool effect_off(const uint32_t* regs, game_effects::Effect effect) {
     switch (effect) {
@@ -5234,7 +5252,7 @@ static struct PrepKey {
     size_t surfaces;
     uint64_t pass, kept;
     uint32_t prim, layout;
-    bool occlusion, valid;
+    bool occlusion, fast, valid;
 } g_prep_key{};
 static void prep_invalidate() { g_prep_key.valid = false; }
 // ---- pipelines freed: the least recently used, unused for minAge frames, until at most `keep` remain;
@@ -6744,7 +6762,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     if (g_prep_key.valid && g_prep_key.prim == prim &&
         g_prep_key.frame == R.frame && g_prep_key.writeSeq == write_seq() && g_prep_key.surfaces == R.surfaces.size() &&
         g_prep_key.pass == g_pass_serial && R.pass != VK_NULL_HANDLE && g_prep_key.kept == g_keeps &&
-        g_prep_key.occlusion == g_occlusion_asked && same_layout(regs)) {
+        g_prep_key.occlusion == g_occlusion_asked && g_prep_key.fast == fast_shaders() && same_layout(regs)) {
         if (g_prep_key.gen == g_draw_state_gen) {
             DrawIndices indices;
             if (!draw_indices(prim, count, indexType, indexAddr, indices)) { g_skip[SK_PRIM]++; return; }
@@ -6850,6 +6868,21 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     for (auto& c : colors)
         if (c && !renderable(c)) c = nullptr;
     if (depth && !renderable(depth)) depth = nullptr;
+    if (fast_shaders() && !rp::enabled() && colors[0]) {
+        for (int i = 1; i < 8; i++) {
+            Surface* c = colors[i];
+            if (!c || !c->addr) continue;
+            if (c->tileMode == (uint32_t)Latte::E_HWTILEMODE::TM_LINEAR_GENERAL ||
+                c->tileMode == (uint32_t)Latte::E_HWTILEMODE::TM_LINEAR_ALIGNED)
+                continue;
+            if (c == g_game_copy.first || c == g_color_copy.from || c == g_tv_page_target) continue;
+            if (c->writeStreak >= 8 && !c->sampledSinceWrite &&
+                (c->lastSampledFrame == 0 || R.frame > c->lastSampledFrame + 120)) {
+                c->lastWriteFrame = R.frame;
+                colors[i] = nullptr;
+            }
+        }
+    }
     uint32_t absentColors = 0;
     {
         if (R.pass && colors[0] && R.passColor[0] == colors[0] && R.passColorSlice[0] == colorSlices[0]) {
@@ -7156,7 +7189,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     P.depthControl = st.depthControl;
     P.anyMesh = !untested && ps->effect == game_effects::NONE && !vtex.ownTarget && !ptex.ownTarget && !between::looks_at_mesh(regs, depth);
     // state after ensure_pass: it may have begun the render pass and marked targets written
-    g_prep_key = {g_draw_state_gen, g_shader_state_gen, R.frame, write_seq(), R.surfaces.size(), g_pass_serial, g_keeps, prim, regs[mmSQ_PGM_START_FS], g_occlusion_asked, true};
+    g_prep_key = {g_draw_state_gen, g_shader_state_gen, R.frame, write_seq(), R.surfaces.size(), g_pass_serial, g_keeps, prim, regs[mmSQ_PGM_START_FS], g_occlusion_asked, fast_shaders(), true};
     g_draw_dirty_mask = 0;
     g_slow_draws++;
     if (check) check->finish(P, passBefore == g_pass_serial || between::looks_at_mesh(regs, depth));  // (a shortcut leaves out the notes for see-through things, which may end the pass)

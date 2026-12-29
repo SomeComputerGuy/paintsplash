@@ -796,7 +796,10 @@ static Surface* game_level(const SurfaceDesc& d, uint32_t level) {
             continue;
         if (!best || l->writeSeq > best->writeSeq) best = l;
     }
-    if (best) best->sampledSinceWrite = true;
+    if (best) {
+        best->sampledSinceWrite = true;
+        best->lastSampledFrame = R.frame;
+    }
     return best;
 }
 
@@ -2038,6 +2041,7 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
         if (srcSlice >= src->img.layers || dstSlice >= dst->img.layers) return;
         if (dst == src) return;  // same image: only a slice-to-itself copy reaches here in practice
         src->sampledSinceWrite = true;
+        src->lastSampledFrame = R.frame;
         const ProfName name("made by the game", sbase);
         if (g_depth_copy.to == src) g_depth_copy.usedOtherwise = true;
         if (g_color_copy.waits && (src == g_color_copy.to || dst == g_color_copy.from)) make_color_copy();
