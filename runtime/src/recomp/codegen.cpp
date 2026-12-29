@@ -17,7 +17,9 @@
 #include <llvm/Support/raw_ostream.h>
 #include <llvm/Target/TargetMachine.h>
 #include <llvm/Transforms/IPO/AlwaysInliner.h>
+#include <llvm/Transforms/InstCombine/InstCombine.h>
 #include <llvm/Transforms/Scalar/InstSimplifyPass.h>
+#include <llvm/Transforms/Scalar/SimplifyCFG.h>
 
 #include <algorithm>
 #include <ctime>
@@ -31,6 +33,9 @@ namespace recomp {
 
 namespace {
 struct SingleBitsPass : llvm::PassInfoMixin<SingleBitsPass> {
+    bool finalize;
+    bool hasFma;
+    SingleBitsPass(bool finalize = false, bool hasFma = false) : finalize(finalize), hasFma(hasFma) {}
     static bool fits_float(const llvm::ConstantFP* c) {
         llvm::APFloat f = c->getValueAPF();
         bool lost = false;
@@ -61,7 +66,7 @@ struct SingleBitsPass : llvm::PassInfoMixin<SingleBitsPass> {
         if (auto* c = dyn_cast<CallInst>(v)) {
             if (c->getIntrinsicID() == Intrinsic::fabs) return single(c->getArgOperand(0), seen, depth + 1);
             const StringRef callee = c->getCalledFunction() ? c->getCalledFunction()->getName() : "";
-            return callee == "ppc_lfs_nan" || callee == "psq_get_nan";
+            return callee == "ppc_lfs_nan";
         }
         if (auto* e = dyn_cast<ExtractElementInst>(v)) return single(e->getVectorOperand(), seen, depth + 1);
         if (auto* e = dyn_cast<InsertElementInst>(v))
@@ -158,15 +163,25 @@ struct SingleBitsPass : llvm::PassInfoMixin<SingleBitsPass> {
         bool changed = false;
         for (BasicBlock& b : f)
             for (Instruction& i : make_early_inc_range(b)) {
-                if (auto* q = dyn_cast<CallInst>(&i); q && q->getCalledFunction() && q->getCalledFunction()->getName().starts_with("ppc_is_")) {
+                if (auto* q = dyn_cast<CallInst>(&i); q && q->getCalledFunction()) {
                     const StringRef asks = q->getCalledFunction()->getName();
-                    SmallPtrSet<Value*, 16> seen;
-                    Value* v = q->getArgOperand(0);
-                    const bool yes = asks.starts_with("ppc_is_float") ? is_float(v, seen) : single(v, seen, 0);
-                    q->replaceAllUsesWith(ConstantInt::get(q->getType(), yes));
-                    q->eraseFromParent();
-                    changed = true;
-                    continue;
+                    if (asks == "ppc_has_fma") {
+                        q->replaceAllUsesWith(ConstantInt::get(q->getType(), hasFma));
+                        q->eraseFromParent();
+                        changed = true;
+                        continue;
+                    }
+                    if (asks.starts_with("ppc_is_")) {
+                        SmallPtrSet<Value*, 16> seen;
+                        Value* v = q->getArgOperand(0);
+                        const bool yes = asks.starts_with("ppc_is_float") ? is_float(v, seen) : single(v, seen, 0);
+                        if (yes || finalize) {
+                            q->replaceAllUsesWith(ConstantInt::get(q->getType(), yes));
+                            q->eraseFromParent();
+                            changed = true;
+                        }
+                        continue;
+                    }
                 }
                 auto* bc = dyn_cast<BitCastInst>(&i);
                 if (!bc || !bc->getSrcTy()->isDoubleTy() || !bc->getDestTy()->isIntegerTy(64)) continue;
@@ -274,8 +289,16 @@ bool compile_module(const Program& prog, const Hooks& hooks, const std::vector<u
     pto.LoopVectorization = true;
     pto.LoopInterleaving = true;
     pto.SLPVectorization = true;
+    const bool hasFma = tm->getTargetTriple().isAArch64() || tm->getTargetFeatureString().contains("+fma");
     llvm::PassBuilder pb(tm.get(), pto, std::nullopt, &callbacks);
-    pb.registerPeepholeEPCallback([](llvm::FunctionPassManager& fpm, llvm::OptimizationLevel) { fpm.addPass(SingleBitsPass()); });
+    pb.registerPeepholeEPCallback([hasFma](llvm::FunctionPassManager& fpm, llvm::OptimizationLevel) { fpm.addPass(SingleBitsPass(false, hasFma)); });
+    pb.registerOptimizerLastEPCallback([hasFma](llvm::ModulePassManager& mpm, llvm::OptimizationLevel, llvm::ThinOrFullLTOPhase) {
+        llvm::FunctionPassManager fpm;
+        fpm.addPass(SingleBitsPass(true, hasFma));
+        fpm.addPass(llvm::SimplifyCFGPass());
+        fpm.addPass(llvm::InstCombinePass());
+        mpm.addPass(llvm::createModuleToFunctionPassAdaptor(std::move(fpm)));
+    });
     pb.registerModuleAnalyses(mam);
     pb.registerCGSCCAnalyses(cgam);
     pb.registerFunctionAnalyses(fam);

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 #include <cmath>
 #include <cstring>
 
@@ -23,6 +24,32 @@ inline bool apart(uint32_t a, uint32_t b, uint32_t sizeA, uint32_t sizeB) {
 inline float ldf(uint32_t ea) { return u32_as_f32(ld32(ea)); }
 inline void stf(uint32_t ea, float v) { st32(ea, f32_as_u32(v)); }
 
+inline void copy34(uint32_t dst, uint32_t src) {
+    if (dst != src) memmove(ppc_ptr(dst), ppc_ptr(src), 48);
+}
+
+static bool bone_buffers_safe(uint32_t skel, uint32_t rootMtx, uint32_t boneTable, uint32_t localBase, uint32_t worldBase, uint32_t boneCount) {
+    const uint32_t n = boneCount ? boneCount : 1u;
+    const uint32_t wBytes = n * 48u, lBytes = n * 64u;
+    if (!in_guest(skel, 48) || !in_guest(rootMtx, 48) || !in_guest(localBase, lBytes) || !in_guest(worldBase, wBytes)) return false;
+    if (!apart(worldBase, localBase, wBytes, lBytes) || !apart(worldBase, rootMtx, wBytes, 48) ||
+        !apart(localBase, rootMtx, lBytes, 48) || !apart(skel, worldBase, 48, wBytes) || !apart(skel, localBase, 48, lBytes))
+        return false;
+    if (boneCount > 1) {
+        const uint32_t tBytes = boneCount * 64u;
+        if (!in_guest(boneTable, tBytes) || !apart(worldBase, boneTable, wBytes, tBytes) ||
+            !apart(localBase, boneTable, lBytes, tBytes) || !apart(skel, boneTable, 48, tBytes))
+            return false;
+        for (uint32_t i = 1; i < boneCount; i++) {
+            const uint32_t entry = boneTable + i * 64u;
+            if (ld16(entry + 4) >= boneCount || ld16(entry + 6) >= boneCount) return false;
+        }
+    }
+    return true;
+}
+
+#if defined(__aarch64__)
+
 inline float espresso_sqrt_est(float x) {
     const float y0 = (float)ppc_frsqrte((double)x);
     const float half_x = 0.5f * x;
@@ -31,12 +58,6 @@ inline float espresso_sqrt_est(float x) {
     const float y1 = y0 * diff;
     return x * y1;
 }
-
-inline void copy34(uint32_t dst, uint32_t src) {
-    if (dst != src) memmove(ppc_ptr(dst), ppc_ptr(src), 48);
-}
-
-#if defined(__aarch64__)
 
 inline float32x4_t ld_f4(uint32_t ea) {
     return vreinterpretq_f32_u8(vrev32q_u8(vld1q_u8(ppc_ptr(ea))));
@@ -108,12 +129,26 @@ inline void scale_and_mul34(uint32_t dst, uint32_t src, uint32_t localS, uint32_
                     ld_f4(b), ld_f4(b + 16), ld_f4(b + 32));
 }
 
-#else
+#elif defined(__x86_64__)
 
-#if defined(__x86_64__)
 static inline bool host_has_sse41_fma() {
     static const bool ok = __builtin_cpu_supports("sse4.1") && __builtin_cpu_supports("fma");
     return ok;
+}
+
+__attribute__((target("sse4.1,fma")))
+inline float fma_sse(float a, float b, float c) {
+    return _mm_cvtss_f32(_mm_fmadd_ss(_mm_set_ss(a), _mm_set_ss(b), _mm_set_ss(c)));
+}
+
+__attribute__((target("sse4.1,fma")))
+inline float espresso_sqrt_est_sse(float x) {
+    const float y0 = (float)ppc_frsqrte((double)x);
+    const float half_x = 0.5f * x;
+    const float t = half_x * y0;
+    const float diff = -fma_sse(t, y0, -1.5f);
+    const float y1 = y0 * diff;
+    return x * y1;
 }
 
 __attribute__((target("sse4.1,fma")))
@@ -173,113 +208,220 @@ inline void scale_and_mul34_sse(uint32_t dst, uint32_t src, uint32_t localS, uin
     mul34_rows_sse(dst, _mm_mul_ps(ld_f4_sse(src), sc), _mm_mul_ps(ld_f4_sse(src + 16), sc), _mm_mul_ps(ld_f4_sse(src + 32), sc),
                    ld_f4_sse(b), ld_f4_sse(b + 16), ld_f4_sse(b + 32));
 }
-#endif
 
-inline void ld_f4_arr(uint32_t ea, float out[4]) {
-    out[0] = ldf(ea); out[1] = ldf(ea + 4); out[2] = ldf(ea + 8); out[3] = ldf(ea + 12);
+__attribute__((target("sse4.1,fma")))
+void sphere_xform_sse(uint32_t dst, uint32_t src, uint32_t mtx) {
+    alignas(16) float s[4], m0[4], m1[4], m2[4], col2[4];
+    const __m128 vs = ld_f4_sse(src);
+    const __m128 vm0 = ld_f4_sse(mtx);
+    const __m128 vm1 = ld_f4_sse(mtx + 16);
+    const __m128 vm2 = ld_f4_sse(mtx + 32);
+    _mm_store_ps(s, vs);
+    _mm_store_ps(m0, vm0);
+    _mm_store_ps(m1, vm1);
+    _mm_store_ps(m2, vm2);
+    _mm_store_ps(col2, _mm_fmadd_ps(vm2, vm2, _mm_fmadd_ps(vm0, vm0, _mm_mul_ps(vm1, vm1))));
+
+    const float cx = fma_sse(m0[2], s[2], m0[0] * s[0]) + fma_sse(m0[3], 1.0f, m0[1] * s[1]);
+    const float cy = fma_sse(m1[2], s[2], m1[0] * s[0]) + fma_sse(m1[3], 1.0f, m1[1] * s[1]);
+    const float cz = fma_sse(m2[2], s[2], m2[0] * s[0]) + fma_sse(m2[3], 1.0f, m2[1] * s[1]);
+    const float m01 = (col2[0] - col2[1]) >= 0.0f ? col2[0] : col2[1];
+    const float maxS2 = (m01 - col2[2]) >= 0.0f ? m01 : col2[2];
+    const float scale = (maxS2 == 0.0f) ? 0.0f : espresso_sqrt_est_sse(maxS2);
+    st_f4_sse(dst, _mm_setr_ps(cx, cy, cz, s[3] * scale));
 }
 
-inline void st_f4_arr(uint32_t ea, const float in[4]) {
-    stf(ea, in[0]); stf(ea + 4, in[1]); stf(ea + 8, in[2]); stf(ea + 12, in[3]);
+__attribute__((target("sse4.1,fma")))
+uint32_t sphere_frustum_sse(uint32_t frustum, uint32_t sphere, int32_t count) {
+    alignas(16) float s[4];
+    _mm_store_ps(s, ld_f4_sse(sphere));
+    for (int32_t i = 0; i < count; i++) {
+        alignas(16) float pl[4];
+        _mm_store_ps(pl, ld_f4_sse(frustum + 24u + (uint32_t)i * 16u));
+        const float d = fma_sse(pl[2], s[2], pl[0] * s[0] + pl[1] * s[1]) + pl[3];
+        if (d > s[3]) return 0;
+    }
+    return 1;
 }
 
-inline void mul34_scalar(uint32_t dst, uint32_t a, uint32_t b) {
-    float B[3][4], A[3][4], C[3][4];
-    for (int r = 0; r < 3; r++) { ld_f4_arr(b + 16u * r, B[r]); ld_f4_arr(a + 16u * r, A[r]); }
-    for (int r = 0; r < 3; r++) {
-        for (int k = 0; k < 4; k++) {
-            float v = B[0][k] * A[r][0];
-            v = std::fmaf(B[1][k], A[r][1], v);
-            v = std::fmaf(B[2][k], A[r][2], v);
-            if (k == 2) v = std::fmaf(0.0f, A[r][3], v);
-            else if (k == 3) v = std::fmaf(1.0f, A[r][3], v);
-            C[r][k] = v;
+__attribute__((target("sse4.1,fma")))
+void box_xform_sse(uint32_t dst, uint32_t src, uint32_t mtx) {
+    const float sx = ldf(src), sy = ldf(src + 4), sz = ldf(src + 8);
+    const float hx = ldf(src + 12), hy = ldf(src + 16), hz = ldf(src + 20);
+    alignas(16) float m0[4], m1[4], m2[4];
+    const __m128 vm0 = ld_f4_sse(mtx);
+    const __m128 vm1 = ld_f4_sse(mtx + 16);
+    const __m128 vm2 = ld_f4_sse(mtx + 32);
+    _mm_store_ps(m0, vm0);
+    _mm_store_ps(m1, vm1);
+    _mm_store_ps(m2, vm2);
+
+    const __m128 signMask = _mm_castsi128_ps(_mm_set1_epi32(0x7FFFFFFF));
+    alignas(16) float a0[4], a1[4], a2[4];
+    _mm_store_ps(a0, _mm_and_ps(vm0, signMask));
+    _mm_store_ps(a1, _mm_and_ps(vm1, signMask));
+    _mm_store_ps(a2, _mm_and_ps(vm2, signMask));
+
+    const float cx = fma_sse(m0[2], sz, m0[0] * sx) + fma_sse(m0[3], 1.0f, m0[1] * sy);
+    const float cy = fma_sse(m1[2], sz, m1[0] * sx) + fma_sse(m1[3], 1.0f, m1[1] * sy);
+    const float cz = fma_sse(m2[2], sz, m2[0] * sx) + fma_sse(m2[3], 1.0f, m2[1] * sy);
+
+    const float ex = fma_sse(a0[2], hz, fma_sse(a0[1], hy, a0[0] * hx));
+    const float ey = fma_sse(a1[2], hz, fma_sse(a1[1], hy, a1[0] * hx));
+    const float ez = fma_sse(a2[2], hz, fma_sse(a2[1], hy, a2[0] * hx));
+
+    stf(dst, cx - ex);
+    stf(dst + 4, cy - ey);
+    stf(dst + 8, cz - ez);
+    stf(dst + 12, cx + ex);
+    stf(dst + 16, cy + ey);
+    stf(dst + 20, cz + ez);
+}
+
+__attribute__((target("sse4.1,fma")))
+void sphere_merge_sse(uint32_t dst, uint32_t s0, uint32_t s1) {
+    alignas(16) float a[4], b[4], d[4];
+    const __m128 va = ld_f4_sse(s0), vb = ld_f4_sse(s1);
+    _mm_store_ps(a, va);
+    _mm_store_ps(b, vb);
+    _mm_store_ps(d, _mm_sub_ps(vb, va));
+    const float dr2 = d[3] * d[3];
+    static constexpr float kEps = 9.999999747378752e-05f;
+    const float thresh = (dr2 - kEps) >= 0.0f ? dr2 : kEps;
+    const float d2 = fma_sse(d[2], d[2], d[0] * d[0] + d[1] * d[1]);
+    if (d2 < thresh) {
+        const uint32_t pick = (a[3] > b[3]) ? s0 : s1;
+        if (dst != pick) memmove(ppc_ptr(dst), ppc_ptr(pick), 16);
+        return;
+    }
+    const float dist = espresso_sqrt_est_sse(d2);
+    const float nr = 0.5f * ((a[3] + b[3]) + dist);
+    const float t = (nr - a[3]) / dist;
+    st_f4_sse(dst, _mm_setr_ps(a[0] + d[0] * t, a[1] + d[1] * t, fma_sse(d[2], t, a[2]), nr));
+}
+
+__attribute__((target("sse4.1,fma")))
+uint32_t box_frustum_sse(uint32_t frustum, float bmin_x, float bmin_y, float bmin_z,
+                         float bmax_x, float bmax_y, float bmax_z, int32_t count) {
+    const __m128 bmin = _mm_setr_ps(bmin_x, bmin_y, bmin_z, 0.0f);
+    const __m128 bmax = _mm_setr_ps(bmax_x, bmax_y, bmax_z, 0.0f);
+    const __m128 zero = _mm_setzero_ps();
+    for (int32_t i = 0; i < count; i++) {
+        const __m128 pl = ld_f4_sse(frustum + 24u + (uint32_t)i * 16u);
+        const __m128 q = _mm_blendv_ps(bmax, bmin, _mm_cmpge_ps(pl, zero));
+        alignas(16) float p[4], qv[4];
+        _mm_store_ps(p, pl);
+        _mm_store_ps(qv, q);
+        const float d = fma_sse(p[2], qv[2], p[0] * qv[0] + p[1] * qv[1]) + p[3];
+        if (d > 0.0f) return 0;
+    }
+    return 1;
+}
+
+__attribute__((target("sse4.1,fma")))
+void point_aabb_sse(uint32_t outMin, uint32_t outMax, uint32_t pts, int32_t count) {
+    __m128 mn = _mm_setr_ps(ldf(pts), ldf(pts + 4), ldf(pts + 8), 0.0f);
+    __m128 mx = mn;
+    for (int32_t i = 1; i < count; i++) {
+        const uint32_t p = pts + (uint32_t)i * 12u;
+        const __m128 v = _mm_setr_ps(ldf(p), ldf(p + 4), ldf(p + 8), 0.0f);
+        mn = _mm_blendv_ps(mn, v, _mm_cmplt_ps(v, mn));
+        mx = _mm_blendv_ps(mx, v, _mm_cmplt_ps(mx, v));
+    }
+    alignas(16) float lo[4], hi[4];
+    _mm_store_ps(lo, mn);
+    _mm_store_ps(hi, mx);
+    stf(outMin, lo[0]);
+    stf(outMin + 4, lo[1]);
+    stf(outMin + 8, lo[2]);
+    stf(outMax, hi[0]);
+    stf(outMax + 4, hi[1]);
+    stf(outMax + 8, hi[2]);
+}
+
+__attribute__((target("sse4.1,fma")))
+void bone_mtx_1_sse(uint32_t skel, uint32_t rootMtx, uint32_t boneTable, uint32_t localBase, uint32_t worldBase, uint32_t boneCount) {
+    st16(skel + 4, (uint16_t)(ld16(skel + 4) | 4u));
+    const uint32_t f0 = ld32(localBase);
+    if ((f0 & 0x0C000000u) == 0x0C000000u) copy34(worldBase, rootMtx);
+    else mul34_sse(worldBase, rootMtx, localBase + 16u);
+    st32(localBase, (f0 & 0x0FFFFFFFu) | ((f0 << 4) & 0x30000000u));
+
+    for (uint32_t i = 1; i < boneCount; i++) {
+        const uint32_t entry = boneTable + i * 64u;
+        const uint32_t bIdx = ld16(entry + 4);
+        const uint32_t pIdx = ld16(entry + 6);
+        const uint32_t localB = localBase + bIdx * 64u;
+        const uint32_t localP = localBase + pIdx * 64u;
+        uint32_t fb = ld32(localB);
+        uint32_t fp = ld32(localP);
+        fb = (fb & 0x0FFFFFFFu) | ((fp & (fb << 4)) & 0xF0000000u);
+        st32(localB, fb);
+        fp = ld32(localP);
+        const uint32_t worldB = worldBase + bIdx * 48u;
+        const uint32_t worldP = worldBase + pIdx * 48u;
+        if ((fp & 0x03000000u) == 0x03000000u) {
+            if ((fb & 0x0C000000u) == 0x0C000000u) copy34(worldB, worldP);
+            else mul34_sse(worldB, worldP, localB + 16u);
+        } else {
+            if ((fb & 0x0C000000u) == 0x0C000000u) scale_cols_sse(worldB, worldP, localP);
+            else scale_and_mul34_sse(worldB, worldP, localP, localB + 16u);
         }
     }
-    for (int r = 0; r < 3; r++) st_f4_arr(dst + 16u * r, C[r]);
-}
-
-inline void mul34_scale_trans_scalar(uint32_t dst, uint32_t a, uint32_t b, float sx, float sy, float sz) {
-    float B[3][4], A[3][4], C[3][4];
-    for (int r = 0; r < 3; r++) { ld_f4_arr(b + 16u * r, B[r]); ld_f4_arr(a + 16u * r, A[r]); }
-    B[0][3] *= sx; B[1][3] *= sy; B[2][3] *= sz;
-    for (int r = 0; r < 3; r++) {
-        for (int k = 0; k < 4; k++) {
-            float v = B[0][k] * A[r][0];
-            v = std::fmaf(B[1][k], A[r][1], v);
-            v = std::fmaf(B[2][k], A[r][2], v);
-            if (k == 2) v = std::fmaf(0.0f, A[r][3], v);
-            else if (k == 3) v = std::fmaf(1.0f, A[r][3], v);
-            C[r][k] = v;
+    for (uint32_t i = 0; i < boneCount; i++) {
+        const uint32_t localI = localBase + i * 64u;
+        if ((ld32(localI) & 0x03000000u) != 0x03000000u) {
+            const uint32_t worldI = worldBase + i * 48u;
+            scale_cols_sse(worldI, worldI, localI);
         }
     }
-    for (int r = 0; r < 3; r++) st_f4_arr(dst + 16u * r, C[r]);
 }
 
-inline void scale_cols_scalar(uint32_t dst, uint32_t src, uint32_t localS) {
-    const float sc[4] = {ldf(localS + 4), ldf(localS + 8), ldf(localS + 12), 1.0f};
-    for (int r = 0; r < 3; r++) {
-        float v[4];
-        ld_f4_arr(src + 16u * r, v);
-        for (int k = 0; k < 4; k++) v[k] *= sc[k];
-        st_f4_arr(dst + 16u * r, v);
-    }
-}
+__attribute__((target("sse4.1,fma")))
+void bone_mtx_2_sse(uint32_t skel, uint32_t rootMtx, uint32_t boneTable, uint32_t localBase, uint32_t worldBase, uint32_t boneCount) {
+    st16(skel + 4, (uint16_t)(ld16(skel + 4) | 4u));
+    const uint32_t f0 = ld32(localBase);
+    if ((f0 & 0x0C000000u) == 0x0C000000u) copy34(worldBase, rootMtx);
+    else mul34_sse(worldBase, rootMtx, localBase + 16u);
+    st32(localBase, (f0 & 0x0FFFFFFFu) | ((f0 << 4) & 0x30000000u));
 
-inline void scale_and_mul34_scalar(uint32_t dst, uint32_t src, uint32_t localS, uint32_t b) {
-    const float sc[4] = {ldf(localS + 4), ldf(localS + 8), ldf(localS + 12), 1.0f};
-    float A[3][4], B[3][4], C[3][4];
-    for (int r = 0; r < 3; r++) {
-        ld_f4_arr(src + 16u * r, A[r]);
-        for (int k = 0; k < 4; k++) A[r][k] *= sc[k];
-        ld_f4_arr(b + 16u * r, B[r]);
-    }
-    for (int r = 0; r < 3; r++) {
-        for (int k = 0; k < 4; k++) {
-            float v = B[0][k] * A[r][0];
-            v = std::fmaf(B[1][k], A[r][1], v);
-            v = std::fmaf(B[2][k], A[r][2], v);
-            if (k == 2) v = std::fmaf(0.0f, A[r][3], v);
-            else if (k == 3) v = std::fmaf(1.0f, A[r][3], v);
-            C[r][k] = v;
+    for (uint32_t i = 1; i < boneCount; i++) {
+        const uint32_t entry = boneTable + i * 64u;
+        const uint32_t bIdx = ld16(entry + 4);
+        const uint32_t pIdx = ld16(entry + 6);
+        const uint32_t localB = localBase + bIdx * 64u;
+        const uint32_t localP = localBase + pIdx * 64u;
+        uint32_t fb = ld32(localB);
+        uint32_t fp = ld32(localP);
+        fb = (fb & 0x0FFFFFFFu) | ((fp & (fb << 4)) & 0xF0000000u);
+        st32(localB, fb);
+        fp = ld32(localP);
+        const uint32_t worldB = worldBase + bIdx * 48u;
+        const uint32_t worldP = worldBase + pIdx * 48u;
+        if ((fb & 0x0C000000u) == 0x0C000000u) {
+            if ((fb & 0x00800000u) != 0 || (fp & 0x03000000u) == 0x03000000u) copy34(worldB, worldP);
+            else scale_cols_sse(worldB, worldP, localP);
+        } else if ((fp & 0x03000000u) == 0x03000000u) {
+            mul34_sse(worldB, worldP, localB + 16u);
+        } else if ((fb & 0x00800000u) != 0) {
+            mul34_scale_trans_sse(worldB, worldP, localB + 16u, ldf(localP + 4), ldf(localP + 8), ldf(localP + 12));
+        } else {
+            scale_and_mul34_sse(worldB, worldP, localP, localB + 16u);
         }
     }
-    for (int r = 0; r < 3; r++) st_f4_arr(dst + 16u * r, C[r]);
-}
-
-inline void mul34(uint32_t dst, uint32_t a, uint32_t b) {
-#if defined(__x86_64__)
-    if (host_has_sse41_fma()) { mul34_sse(dst, a, b); return; }
-#endif
-    mul34_scalar(dst, a, b);
-}
-
-inline void mul34_scale_trans(uint32_t dst, uint32_t a, uint32_t b, float sx, float sy, float sz) {
-#if defined(__x86_64__)
-    if (host_has_sse41_fma()) { mul34_scale_trans_sse(dst, a, b, sx, sy, sz); return; }
-#endif
-    mul34_scale_trans_scalar(dst, a, b, sx, sy, sz);
-}
-
-inline void scale_cols(uint32_t dst, uint32_t src, uint32_t localS) {
-#if defined(__x86_64__)
-    if (host_has_sse41_fma()) { scale_cols_sse(dst, src, localS); return; }
-#endif
-    scale_cols_scalar(dst, src, localS);
-}
-
-inline void scale_and_mul34(uint32_t dst, uint32_t src, uint32_t localS, uint32_t b) {
-#if defined(__x86_64__)
-    if (host_has_sse41_fma()) { scale_and_mul34_sse(dst, src, localS, b); return; }
-#endif
-    scale_and_mul34_scalar(dst, src, localS, b);
+    for (uint32_t i = 0; i < boneCount; i++) {
+        const uint32_t localI = localBase + i * 64u;
+        if ((ld32(localI) & 0x03000000u) != 0x03000000u) {
+            const uint32_t worldI = worldBase + i * 48u;
+            scale_cols_sse(worldI, worldI, localI);
+        }
+    }
 }
 
 #endif
 
-}  // namespace
+}
 
-// 0269BC08: transform bounding sphere (center, radius) by 3x4 matrix with max axis scale
 extern "C" uint32_t hook_0269BC08(Cpu* c) {
     const uint32_t dst = c->r[3], src = c->r[4], mtx = c->r[5];
     if (c->preempt || !in_guest(dst, 16) || !in_guest(src, 16) || !in_guest(mtx, 48) ||
@@ -308,38 +450,22 @@ extern "C" uint32_t hook_0269BC08(Cpu* c) {
     const float sy2 = vgetq_lane_f32(col2, 1);
     const float sz2 = vgetq_lane_f32(col2, 2);
     const float sr = vgetq_lane_f32(s, 3);
-#else
-    float s[4], m0[4], m1[4], m2[4];
-    ld_f4_arr(src, s);
-    ld_f4_arr(mtx, m0);
-    ld_f4_arr(mtx + 16, m1);
-    ld_f4_arr(mtx + 32, m2);
-
-    const float cx = std::fmaf(m0[2], s[2], m0[0] * s[0]) + std::fmaf(m0[3], 1.0f, m0[1] * s[1]);
-    const float cy = std::fmaf(m1[2], s[2], m1[0] * s[0]) + std::fmaf(m1[3], 1.0f, m1[1] * s[1]);
-    const float cz = std::fmaf(m2[2], s[2], m2[0] * s[0]) + std::fmaf(m2[3], 1.0f, m2[1] * s[1]);
-
-    const float sx2 = std::fmaf(m2[0], m2[0], std::fmaf(m0[0], m0[0], m1[0] * m1[0]));
-    const float sy2 = std::fmaf(m2[1], m2[1], std::fmaf(m0[1], m0[1], m1[1] * m1[1]));
-    const float sz2 = std::fmaf(m2[2], m2[2], std::fmaf(m0[2], m0[2], m1[2] * m1[2]));
-    const float sr = s[3];
-#endif
 
     const float m01 = (sx2 - sy2) >= 0.0f ? sx2 : sy2;
     const float maxS2 = (m01 - sz2) >= 0.0f ? m01 : sz2;
     const float scale = (maxS2 == 0.0f) ? 0.0f : espresso_sqrt_est(maxS2);
-    const float nr = sr * scale;
-
-    const float out[4] = {cx, cy, cz, nr};
-#if defined(__aarch64__)
+    const float out[4] = {cx, cy, cz, sr * scale};
     st_f4(dst, vld1q_f32(out));
-#else
-    st_f4_arr(dst, out);
-#endif
     return 1;
+#elif defined(__x86_64__)
+    if (!host_has_sse41_fma()) return 0;
+    sphere_xform_sse(dst, src, mtx);
+    return 1;
+#else
+    return 0;
+#endif
 }
 
-// 0269C92C: sphere vs frustum planes
 extern "C" uint32_t hook_0269C92C(Cpu* c) {
     if (c->preempt) return 0;
     const uint32_t frustum = c->r[3], sphere = c->r[4];
@@ -364,24 +490,17 @@ extern "C" uint32_t hook_0269C92C(Cpu* c) {
             return 1;
         }
     }
-#else
-    float s[4];
-    ld_f4_arr(sphere, s);
-    for (int32_t i = 0; i < count; i++) {
-        float pl[4];
-        ld_f4_arr(frustum + 24u + (uint32_t)i * 16u, pl);
-        const float d = std::fmaf(pl[2], s[2], pl[0] * s[0] + pl[1] * s[1]) + pl[3];
-        if (d > s[3]) {
-            c->r[3] = 0;
-            return 1;
-        }
-    }
-#endif
     c->r[3] = 1;
     return 1;
+#elif defined(__x86_64__)
+    if (!host_has_sse41_fma()) return 0;
+    c->r[3] = sphere_frustum_sse(frustum, sphere, count);
+    return 1;
+#else
+    return 0;
+#endif
 }
 
-// 0269BF24: transform AABB (center + half-extents) by 3x4 matrix -> (min, max)
 extern "C" uint32_t hook_0269BF24(Cpu* c) {
     if (c->preempt) return 0;
     const uint32_t dst = c->r[3], src = c->r[4], mtx = c->r[5];
@@ -418,46 +537,32 @@ extern "C" uint32_t hook_0269BF24(Cpu* c) {
     stf(dst + 8, center_z - ez);
     st_f2(dst + 12, vadd_f32(center_xy, exy));
     stf(dst + 20, center_z + ez);
-#else
-    const float sx = ldf(src), sy = ldf(src + 4), sz = ldf(src + 8);
-    const float hx = ldf(src + 12), hy = ldf(src + 16), hz = ldf(src + 20);
-    float m0[4], m1[4], m2[4];
-    ld_f4_arr(mtx, m0);
-    ld_f4_arr(mtx + 16, m1);
-    ld_f4_arr(mtx + 32, m2);
-
-    const float cx = std::fmaf(m0[2], sz, m0[0] * sx) + std::fmaf(m0[3], 1.0f, m0[1] * sy);
-    const float cy = std::fmaf(m1[2], sz, m1[0] * sx) + std::fmaf(m1[3], 1.0f, m1[1] * sy);
-    const float cz = std::fmaf(m2[2], sz, m2[0] * sx) + std::fmaf(m2[3], 1.0f, m2[1] * sy);
-
-    const float ex = std::fmaf(std::fabs(m0[2]), hz, std::fmaf(std::fabs(m0[1]), hy, std::fabs(m0[0]) * hx));
-    const float ey = std::fmaf(std::fabs(m1[2]), hz, std::fmaf(std::fabs(m1[1]), hy, std::fabs(m1[0]) * hx));
-    const float ez = std::fmaf(std::fabs(m2[2]), hz, std::fmaf(std::fabs(m2[1]), hy, std::fabs(m2[0]) * hx));
-
-    stf(dst, cx - ex);
-    stf(dst + 4, cy - ey);
-    stf(dst + 8, cz - ez);
-    stf(dst + 12, cx + ex);
-    stf(dst + 16, cy + ey);
-    stf(dst + 20, cz + ez);
-#endif
     return 1;
+#elif defined(__x86_64__)
+    if (!host_has_sse41_fma()) return 0;
+    box_xform_sse(dst, src, mtx);
+    return 1;
+#else
+    return 0;
+#endif
 }
 
-// 0269BD08: merge two bounding spheres
 extern "C" uint32_t hook_0269BD08(Cpu* c) {
     const uint32_t dst = c->r[3], s0 = c->r[4], s1 = c->r[5];
     if (c->preempt || !in_guest(dst, 16) || !in_guest(s0, 16) || !in_guest(s1, 16) ||
         (dst != s0 && !apart(dst, s0, 16, 16)) || (dst != s1 && !apart(dst, s1, 16, 16)))
         return 0;
 
-    const float x0 = ldf(s0), y0 = ldf(s0 + 4), z0 = ldf(s0 + 8), r0 = ldf(s0 + 12);
-    const float x1 = ldf(s1), y1 = ldf(s1 + 4), z1 = ldf(s1 + 8), r1 = ldf(s1 + 12);
-    const float dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, dr = r1 - r0;
-    const float dr2 = dr * dr;
+#if defined(__aarch64__)
+    const float32x4_t a = ld_f4(s0);
+    const float32x4_t b = ld_f4(s1);
+    const float32x4_t diff = vsubq_f32(b, a);
+    const float32x4_t sq = vmulq_f32(diff, diff);
+    const float dr2 = vgetq_lane_f32(sq, 3);
     static constexpr float kEps = 9.999999747378752e-05f;
     const float thresh = (dr2 - kEps) >= 0.0f ? dr2 : kEps;
-    const float d2 = std::fmaf(dz, dz, dx * dx + dy * dy);
+    const float d2 = std::fmaf(vgetq_lane_f32(diff, 2), vgetq_lane_f32(diff, 2), vgetq_lane_f32(sq, 0) + vgetq_lane_f32(sq, 1));
+    const float r0 = vgetq_lane_f32(a, 3), r1 = vgetq_lane_f32(b, 3);
     if (d2 < thresh) {
         const uint32_t pick = (r0 > r1) ? s0 : s1;
         if (dst != pick) memmove(ppc_ptr(dst), ppc_ptr(pick), 16);
@@ -466,14 +571,21 @@ extern "C" uint32_t hook_0269BD08(Cpu* c) {
     const float d = espresso_sqrt_est(d2);
     const float nr = 0.5f * ((r0 + r1) + d);
     const float t = (nr - r0) / d;
-    stf(dst, x0 + dx * t);
-    stf(dst + 4, y0 + dy * t);
-    stf(dst + 8, std::fmaf(dz, t, z0));
+    const float32x2_t xy = vadd_f32(vget_low_f32(a), vmul_n_f32(vget_low_f32(diff), t));
+    const float z = std::fmaf(vgetq_lane_f32(diff, 2), t, vgetq_lane_f32(a, 2));
+    st_f2(dst, xy);
+    stf(dst + 8, z);
     stf(dst + 12, nr);
     return 1;
+#elif defined(__x86_64__)
+    if (!host_has_sse41_fma()) return 0;
+    sphere_merge_sse(dst, s0, s1);
+    return 1;
+#else
+    return 0;
+#endif
 }
 
-// 0269C994: AABB vs frustum (optional AABB overlap + plane culling)
 extern "C" uint32_t hook_0269C994(Cpu* c) {
     if (c->preempt) return 0;
     const uint32_t frustum = c->r[3], box = c->r[4];
@@ -512,25 +624,17 @@ extern "C" uint32_t hook_0269C994(Cpu* c) {
             return 1;
         }
     }
-#else
-    for (int32_t i = 0; i < count; i++) {
-        float pl[4];
-        ld_f4_arr(frustum + 24u + (uint32_t)i * 16u, pl);
-        const float qx = (pl[0] >= 0.0f) ? bmin_x : bmax_x;
-        const float qy = (pl[1] >= 0.0f) ? bmin_y : bmax_y;
-        const float qz = (pl[2] >= 0.0f) ? bmin_z : bmax_z;
-        const float d = std::fmaf(pl[2], qz, pl[0] * qx + pl[1] * qy) + pl[3];
-        if (d > 0.0f) {
-            c->r[3] = 0;
-            return 1;
-        }
-    }
-#endif
     c->r[3] = 1;
     return 1;
+#elif defined(__x86_64__)
+    if (!host_has_sse41_fma()) return 0;
+    c->r[3] = box_frustum_sse(frustum, bmin_x, bmin_y, bmin_z, bmax_x, bmax_y, bmax_z, count);
+    return 1;
+#else
+    return 0;
+#endif
 }
 
-// 023B824C: min/max AABB of a 3D point list
 extern "C" uint32_t hook_023B824C(Cpu* c) {
     if (c->preempt) return 0;
     const uint32_t outMin = c->r[3], outMax = c->r[4], pts = c->r[5];
@@ -541,48 +645,32 @@ extern "C" uint32_t hook_023B824C(Cpu* c) {
         !apart(outMin, outMax, 12, 12) || !apart(outMin, pts, 12, bytes) || !apart(outMax, pts, 12, bytes))
         return 0;
 
-    float minx = ldf(pts), miny = ldf(pts + 4), minz = ldf(pts + 8);
-    float maxx = minx, maxy = miny, maxz = minz;
+#if defined(__aarch64__)
+    float32x2_t mnxy = ld_f2(pts), mxxy = mnxy;
+    float mnz = ldf(pts + 8), mxz = mnz;
     for (int32_t i = 1; i < count; i++) {
         const uint32_t p = pts + (uint32_t)i * 12u;
-        const float x = ldf(p), y = ldf(p + 4), z = ldf(p + 8);
-        if (x < minx) minx = x;
-        if (y < miny) miny = y;
-        if (z < minz) minz = z;
-        if (maxx < x) maxx = x;
-        if (maxy < y) maxy = y;
-        if (maxz < z) maxz = z;
+        const float32x2_t xy = ld_f2(p);
+        const float z = ldf(p + 8);
+        mnxy = vbsl_f32(vclt_f32(xy, mnxy), xy, mnxy);
+        mxxy = vbsl_f32(vclt_f32(mxxy, xy), xy, mxxy);
+        if (z < mnz) mnz = z;
+        if (mxz < z) mxz = z;
     }
-    stf(outMin, minx);
-    stf(outMin + 4, miny);
-    stf(outMin + 8, minz);
-    stf(outMax, maxx);
-    stf(outMax + 4, maxy);
-    stf(outMax + 8, maxz);
+    st_f2(outMin, mnxy);
+    stf(outMin + 8, mnz);
+    st_f2(outMax, mxxy);
+    stf(outMax + 8, mxz);
     return 1;
+#elif defined(__x86_64__)
+    if (!host_has_sse41_fma()) return 0;
+    point_aabb_sse(outMin, outMax, pts, count);
+    return 1;
+#else
+    return 0;
+#endif
 }
 
-static bool bone_buffers_safe(uint32_t skel, uint32_t rootMtx, uint32_t boneTable, uint32_t localBase, uint32_t worldBase, uint32_t boneCount) {
-    const uint32_t n = boneCount ? boneCount : 1u;
-    const uint32_t wBytes = n * 48u, lBytes = n * 64u;
-    if (!in_guest(skel, 48) || !in_guest(rootMtx, 48) || !in_guest(localBase, lBytes) || !in_guest(worldBase, wBytes)) return false;
-    if (!apart(worldBase, localBase, wBytes, lBytes) || !apart(worldBase, rootMtx, wBytes, 48) ||
-        !apart(localBase, rootMtx, lBytes, 48) || !apart(skel, worldBase, 48, wBytes) || !apart(skel, localBase, 48, lBytes))
-        return false;
-    if (boneCount > 1) {
-        const uint32_t tBytes = boneCount * 64u;
-        if (!in_guest(boneTable, tBytes) || !apart(worldBase, boneTable, wBytes, tBytes) ||
-            !apart(localBase, boneTable, lBytes, tBytes) || !apart(skel, boneTable, 48, tBytes))
-            return false;
-        for (uint32_t i = 1; i < boneCount; i++) {
-            const uint32_t entry = boneTable + i * 64u;
-            if (ld16(entry + 4) >= boneCount || ld16(entry + 6) >= boneCount) return false;
-        }
-    }
-    return true;
-}
-
-// 026A70A8: nw::g3d::SkeletonObj::CalculateWorldMtx (standard scale)
 extern "C" uint32_t hook_026A70A8(Cpu* c) {
     if (c->preempt) return 0;
     const uint32_t skel = c->r[3], rootMtx = c->r[4];
@@ -593,6 +681,7 @@ extern "C" uint32_t hook_026A70A8(Cpu* c) {
     const uint32_t boneCount = ld16(skel + 44);
     if (!bone_buffers_safe(skel, rootMtx, boneTable, localBase, worldBase, boneCount)) return 0;
 
+#if defined(__aarch64__)
     st16(skel + 4, (uint16_t)(ld16(skel + 4) | 4u));
     const uint32_t f0 = ld32(localBase);
     if ((f0 & 0x0C000000u) == 0x0C000000u) copy34(worldBase, rootMtx);
@@ -628,9 +717,15 @@ extern "C" uint32_t hook_026A70A8(Cpu* c) {
         }
     }
     return 1;
+#elif defined(__x86_64__)
+    if (!host_has_sse41_fma()) return 0;
+    bone_mtx_1_sse(skel, rootMtx, boneTable, localBase, worldBase, boneCount);
+    return 1;
+#else
+    return 0;
+#endif
 }
 
-// 026A7570: nw::g3d::SkeletonObj::CalculateWorldMtx (Maya scale-compensate)
 extern "C" uint32_t hook_026A7570(Cpu* c) {
     if (c->preempt) return 0;
     const uint32_t skel = c->r[3], rootMtx = c->r[4];
@@ -641,6 +736,7 @@ extern "C" uint32_t hook_026A7570(Cpu* c) {
     const uint32_t boneCount = ld16(skel + 44);
     if (!bone_buffers_safe(skel, rootMtx, boneTable, localBase, worldBase, boneCount)) return 0;
 
+#if defined(__aarch64__)
     st16(skel + 4, (uint16_t)(ld16(skel + 4) | 4u));
     const uint32_t f0 = ld32(localBase);
     if ((f0 & 0x0C000000u) == 0x0C000000u) copy34(worldBase, rootMtx);
@@ -679,4 +775,11 @@ extern "C" uint32_t hook_026A7570(Cpu* c) {
         }
     }
     return 1;
+#elif defined(__x86_64__)
+    if (!host_has_sse41_fma()) return 0;
+    bone_mtx_2_sse(skel, rootMtx, boneTable, localBase, worldBase, boneCount);
+    return 1;
+#else
+    return 0;
+#endif
 }

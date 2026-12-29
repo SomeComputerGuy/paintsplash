@@ -8,6 +8,7 @@
  * time (runtime code, no game code) and natively for ppcop_select().
  *
  * Branches, calls, returns and indirect jumps are handled by the recompiler, not here.
+ * ops_frsqrte_table and ops_fres_table are ported from Cemu (MPL-2.0, Cafe/HW/Espresso/Interpreter/PPCInterpreterFP.cpp).
  */
 #include "ppc.h"
 
@@ -87,9 +88,7 @@ OP(rlwinm) { UNUSED; c->r[A] = rotl32(c->r[D], B) & ppc_mask(CC, (w >> 1) & 31);
 OP(rlwimi) { UNUSED; uint32_t m = ppc_mask(CC, (w >> 1) & 31); c->r[A] = (rotl32(c->r[D], B) & m) | (c->r[A] & ~m); rc0(c, w, c->r[A]); }
 OP(rlwnm) { UNUSED; c->r[A] = rotl32(c->r[D], c->r[B] & 31) & ppc_mask(CC, (w >> 1) & 31); rc0(c, w, c->r[A]); }
 
-/* ---- integer loads / stores, D-form ----
- * 64-bit displaced offset folds directly into ldr/str immediates; guarded on both sides by 64 KiB
- * no-access pages in core.cpp. Indexed forms keep 32-bit addresses because indices can be negative. */
+/* ---- integer loads / stores, D-form ---- */
 #define DP(off) (PPC_MEM_BASE + (uint64_t)RA0 + (int64_t)(int32_t)(off))
 static inline uint32_t ld32p(const uint8_t* p) { uint32_t v; memcpy(&v, p, 4); return __builtin_bswap32(v); }
 static inline uint16_t ld16p(const uint8_t* p) { uint16_t v; memcpy(&v, p, 2); return __builtin_bswap16(v); }
@@ -381,7 +380,6 @@ OP(mcrxr) {
     c->xer_so = c->xer_ov = c->xer_ca = 0;
 }
 
-/* ---- inline bit-exact Espresso fres / frsqrte ---- */
 typedef struct { uint32_t offset, step; } EstEntry;
 static const EstEntry ops_frsqrte_table[32] = {
     {0x1a7e800, 0x568}, {0x17cb800, 0x4f3}, {0x1552800, 0x48d}, {0x130c000, 0x435},
@@ -424,7 +422,7 @@ INLINE double ops_fres(double input) {
     return u64_as_f64(sign | ((uint64_t)(2045 - e) << 52) | ((uint64_t)sum << 29));
 }
 
-/* ---- single precision results (native IEEE float32; no per-op subnormal/NaN-payload branches) ---- */
+int ppc_has_fma(void) __attribute__((const, nothrow));
 #define BOTH(x, y) (ppc_is_single(x) && ppc_is_single(y))
 #define RAW_ARGS double a, double b, double c
 INLINE float raw_adds(RAW_ARGS) { (void)c; return BOTH(a, b) ? (float)a + (float)b : (float)(a + b); }
@@ -433,9 +431,7 @@ INLINE float raw_divs(RAW_ARGS) { (void)c; return BOTH(a, b) ? (float)a / (float
 INLINE float raw_muls(RAW_ARGS) { (void)b; return BOTH(a, c) ? (float)a * (float)c : (float)(a * round25(c)); }
 INLINE float raw_rsp(RAW_ARGS) { (void)b; (void)c; return (float)a; }
 INLINE float raw_madds(RAW_ARGS) {
-#if defined(__aarch64__)
-    if (BOTH(a, c) && ppc_is_single(b)) return fmaf((float)a, (float)c, (float)b);
-#endif
+    if (ppc_has_fma() && BOTH(a, c) && ppc_is_single(b)) return fmaf((float)a, (float)c, (float)b);
     return (float)(BOTH(a, c) ? a * c + b : fma(a, round25(c), b));
 }
 INLINE float raw_msubs(RAW_ARGS) { return raw_madds(a, -b, c); }
@@ -503,12 +499,8 @@ INLINE V2f vec_subs(VEC_ARGS) { (void)c; return SINGLE2(a, b) ? NARROW(a) - NARR
 INLINE V2f vec_divs(VEC_ARGS) { (void)c; return SINGLE2(a, b) ? NARROW(a) / NARROW(b) : NARROW(a / b); }
 INLINE V2f vec_muls(VEC_ARGS) { (void)b; return SINGLE2(a, c) ? NARROW(a) * NARROW(c) : NARROW(a * round25v(c)); }
 INLINE V2f vec_madds(VEC_ARGS) {
-#if defined(__aarch64__)
-    if (SINGLE2(a, c) && ppc_is_single2(b)) return __builtin_elementwise_fma(NARROW(a), NARROW(c), NARROW(b));
-    return NARROW(__builtin_elementwise_fma(a, round25v(c), b));
-#else
+    if (ppc_has_fma() && SINGLE2(a, c) && ppc_is_single2(b)) return __builtin_elementwise_fma(NARROW(a), NARROW(c), NARROW(b));
     return NARROW(SINGLE2(a, c) ? a * c + b : __builtin_elementwise_fma(a, round25v(c), b));
-#endif
 }
 INLINE V2f vec_msubs(VEC_ARGS) { return vec_madds(a, -b, c); }
 INLINE V2f vec_nmadds(VEC_ARGS) { return -vec_madds(a, b, c); }
