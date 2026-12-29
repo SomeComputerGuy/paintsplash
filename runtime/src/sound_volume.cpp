@@ -29,7 +29,7 @@ Kind kind_of(Cpu* c, uint32_t sound) {
     const uint32_t index = sound & kIndex;
     if (index >= kSounds) return kEffect;
     if (const uint8_t known = g_kinds[index]) return (Kind)known;
-    const uint32_t at = guest_call(c, kNameOf, {ld32(ld32(kSoundSystem) + kArchive), sound});
+    const uint32_t at = guest_call_preserving(c, kNameOf, {ld32(ld32(kSoundSystem) + kArchive), sound});
     const std::string_view name = at ? (const char*)ppc_ptr(at) : "";
     const Kind kind = name.starts_with("BGM_") || (name.starts_with("FF_") && !name.starts_with("FF_AC_")) ? kMusic : kEffect;
     g_kinds[index] = kind;

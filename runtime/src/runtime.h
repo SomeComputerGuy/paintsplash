@@ -73,6 +73,24 @@ struct HostName {
 
 // call a guest function from host code (on the current guest thread)
 uint32_t guest_call(Cpu* c, uint32_t fn, std::initializer_list<uint32_t> args = {});
+uint32_t guest_call_preserving(Cpu* c, uint32_t fn, std::initializer_list<uint32_t> args = {});
+
+struct GuestVolatileGuard {
+    Cpu* c;
+    uint32_t r0;
+    uint32_t r[10];
+    double f_ps0[14];
+    double f_ps1[14];
+    uint8_t cr[32];
+    uint8_t xer_so, xer_ov, xer_ca, xer_bc;
+    uint32_t fpscr;
+    uint32_t gqr[8];
+    uint32_t res_addr, res_val;
+    explicit GuestVolatileGuard(Cpu* cpu);
+    ~GuestVolatileGuard();
+    GuestVolatileGuard(const GuestVolatileGuard&) = delete;
+    GuestVolatileGuard& operator=(const GuestVolatileGuard&) = delete;
+};
 
 // ---- threads ----
 // Per-core scheduling: like the hardware, only one guest thread runs on each emulated core at a

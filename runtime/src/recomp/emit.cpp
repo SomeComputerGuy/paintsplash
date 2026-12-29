@@ -423,6 +423,26 @@ private:
                     barrierLoopHeads.insert(h);
                     break;
                 }
+                if (x < hi) {
+                    if (op == 16) {
+                        barrierLoopHeads.insert(h);
+                        break;
+                    }
+                    if (op == 18) {
+                        const uint32_t bt = (uint32_t)(sext(w & 0x03FFFFFC, 26) + (w & 2 ? 0 : (int32_t)x));
+                        if (bt < h || bt > hi) {
+                            barrierLoopHeads.insert(h);
+                            break;
+                        }
+                    }
+                    if (op == 19) {
+                        const uint32_t xo = (w >> 1) & 0x3FF;
+                        if (xo == 16 || xo == 528) {
+                            barrierLoopHeads.insert(h);
+                            break;
+                        }
+                    }
+                }
                 if (op == 19) {
                     const uint32_t xo = (w >> 1) & 0x3FF;
                     if (xo == 150 || ((xo == 16 || xo == 528) && (w & 1))) {

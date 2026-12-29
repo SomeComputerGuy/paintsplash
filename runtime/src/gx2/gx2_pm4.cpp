@@ -486,7 +486,7 @@ static inline uint32_t host_dl_lock(HostDlSlot& slot) {
 }
 
 void note_host_dl(uint32_t addr, uint32_t size) {
-    if (!addr || size < 4 || (size & 3)) return;
+    if (!addr || size < 4 || (size & 3) || (uint64_t)addr + size > 0x100000000ull) return;
     uint32_t firstW = 0, lastW = 0;
     memcpy(&firstW, mem::ptr(addr), 4);
     memcpy(&lastW, mem::ptr(addr + size - 4), 4);
@@ -520,6 +520,7 @@ void clear_host_dl_cache() {
 static bool looks_like_host_dl(uint32 addr, uint32 size) {
     uint32 count = size / 4;
     if (!count) return true;
+    if (!addr || (uint64_t)addr + size > 0x100000000ull) return false;
     uint32 w0;
     memcpy(&w0, mem::ptr(addr), 4);
     uint32 op0 = w0 & 0xFF, n0 = w0 >> 8;
@@ -560,7 +561,8 @@ HLE(gx2, GX2CopyDisplayList) {
     uint32 addr = arg(c, 0), size = arg(c, 1) & ~3u;
     if (!addr || !size) return;
     uint32 count = size / 4;
-    if (count > gx2::kPm4MaxWords) { LOG("[gx2] GX2CopyDisplayList of %u words truncated", count); count = gx2::kPm4MaxWords; }
+    if (count > gx2::kPm4MaxWords) { LOG("[gx2] GX2CopyDisplayList of %u words truncated", count); count = gx2::kPm4MaxWords; size = count * 4; }
+    if ((uint64_t)addr + size > 0x100000000ull) return;
     if (!gx2::looks_like_host_dl(addr, size)) {
         bool inline_copy = gx2::display_list_recording();
         uint32 at = inline_copy ? 3 : 0;
@@ -625,5 +627,8 @@ HLE(gx2, GX2PatchDisplayList) {
     case 5: prog = gx2::pixel_shader_program(obj, &size); break;
     default: LOG("[gx2] GX2PatchDisplayList unsupported patch type %u", type); return;
     }
-    st32(data + (off & ~3u) + 8, prog >> 8);
+    const uint32_t patchAddr = data + (off & ~3u) + 8;
+    if ((uint64_t)data + (off & ~3u) + 12 > 0x100000000ull) return;
+    st32(patchAddr, prog >> 8);
+    memw::mark(patchAddr, 4);
 }

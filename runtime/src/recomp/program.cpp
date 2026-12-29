@@ -111,7 +111,7 @@ const CodePatch* g_patch = nullptr;
 void set_code_patch(const CodePatch* p) { g_patch = p; }
 const CodePatch* code_patch() { return g_patch; }
 
-bool Program::load(const std::string& path, std::string& err) {
+bool Program::load(const std::string& path, std::string& err, Program* baseOut) {
     FILE* f = fopen(path.c_str(), "rb");
     if (!f) return err = "cannot open " + path, false;
     fseek(f, 0, SEEK_END);
@@ -125,10 +125,10 @@ bool Program::load(const std::string& path, std::string& err) {
     bool ok = n > 0 && fread(d.data(), 1, n, f) == (size_t)n;
     fclose(f);
     if (!ok) return err = "cannot read " + path, false;
-    return load(d, err);
+    return load(d, err, baseOut);
 }
 
-bool Program::load(const std::vector<uint8_t>& file, std::string& err) {
+bool Program::load(const std::vector<uint8_t>& file, std::string& err, Program* baseOut) {
     if (!parse(file, err)) return false;
     if (patch) {
         Program base;
@@ -137,6 +137,7 @@ bool Program::load(const std::vector<uint8_t>& file, std::string& err) {
         std::set<uint32_t> all(entries.begin(), entries.end());
         all.insert(base.entries.begin(), base.entries.end());
         entries.assign(all.begin(), all.end());
+        if (baseOut) *baseOut = std::move(base);
     }
     discover();
     return true;

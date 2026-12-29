@@ -37,8 +37,8 @@ struct Program {
     const CodePatch* patch = code_patch();  // applied by load (nullptr: the executable as it is)
 
     // loads and analyzes; false and `err` if the file isn't a usable RPX
-    bool load(const std::string& path, std::string& err);
-    bool load(const std::vector<uint8_t>& file, std::string& err);
+    bool load(const std::string& path, std::string& err, Program* baseOut = nullptr);
+    bool load(const std::vector<uint8_t>& file, std::string& err, Program* baseOut = nullptr);
 
     std::string sha256;
     uint32_t entry = 0;  // ELF entry point

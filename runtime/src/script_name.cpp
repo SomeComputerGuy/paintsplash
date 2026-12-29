@@ -13,7 +13,7 @@ bool ok(uint32_t p, uint32_t size) { return p >= mem::kMem2Start && p <= mem::kM
 }
 
 std::string running_script_function(Cpu* c) {
-    const uint32_t run = guest_call(c, kScriptRun, {ld32(kScripts)}), context = ok(run, 4) ? ld32(run) : 0;
+    const uint32_t run = guest_call_preserving(c, kScriptRun, {ld32(kScripts)}), context = ok(run, 4) ? ld32(run) : 0;
     const uint32_t function = ok(context, kFunction + 4) ? ld32(context + kFunction) : 0;
     if (!ok(function, kFunctionName + 16)) return {};
     if (ld32(function + kNameLength) <= kShortName) return mem::read_cstr(function + kFunctionName);

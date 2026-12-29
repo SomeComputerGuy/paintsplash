@@ -426,6 +426,39 @@ uint32_t guest_call(Cpu* c, uint32_t fn, std::initializer_list<uint32_t> args) {
     return c->r[3];
 }
 
+GuestVolatileGuard::GuestVolatileGuard(Cpu* cpu) : c(cpu), r0(cpu->r[0]), xer_so(cpu->xer_so), xer_ov(cpu->xer_ov), xer_ca(cpu->xer_ca), xer_bc(cpu->xer_bc), fpscr(cpu->fpscr), res_addr(cpu->res_addr), res_val(cpu->res_val) {
+    for (int i = 0; i < 10; ++i) r[i] = cpu->r[3 + i];
+    for (int i = 0; i < 14; ++i) {
+        f_ps0[i] = cpu->f[i].ps0;
+        f_ps1[i] = cpu->f[i].ps1;
+    }
+    memcpy(cr, cpu->cr, sizeof(cr));
+    memcpy(gqr, cpu->gqr, sizeof(gqr));
+}
+
+GuestVolatileGuard::~GuestVolatileGuard() {
+    c->r[0] = r0;
+    for (int i = 0; i < 10; ++i) c->r[3 + i] = r[i];
+    for (int i = 0; i < 14; ++i) {
+        c->f[i].ps0 = f_ps0[i];
+        c->f[i].ps1 = f_ps1[i];
+    }
+    memcpy(c->cr, cr, sizeof(cr));
+    c->xer_so = xer_so;
+    c->xer_ov = xer_ov;
+    c->xer_ca = xer_ca;
+    c->xer_bc = xer_bc;
+    c->fpscr = fpscr;
+    memcpy(c->gqr, gqr, sizeof(gqr));
+    c->res_addr = res_addr;
+    c->res_val = res_val;
+}
+
+uint32_t guest_call_preserving(Cpu* c, uint32_t fn, std::initializer_list<uint32_t> args) {
+    GuestVolatileGuard guard(c);
+    return guest_call(c, fn, args);
+}
+
 extern "C" void ppc_cr_poisoned(Cpu* c, int bit, uint32_t addr) {
     fatal("CR liveness: bit %d read at %08X without a live store (lr=%08X)", bit, addr, c->lr);
 }

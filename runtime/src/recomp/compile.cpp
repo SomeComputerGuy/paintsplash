@@ -236,7 +236,8 @@ struct Plan {
 }
 
 bool Plan::make(const CompileOptions& opt, std::string& err) {
-    if (!prog.load(opt.rpxPath, err)) return false;
+    Program base;
+    if (!prog.load(opt.rpxPath, err, code_patch() ? &base : nullptr)) return false;
     if (!gameid::select(prog.sha256, prog.entry)) {
         err = "this game version is not supported (RPX sha256 " + prog.sha256 + ")";
         return false;
@@ -252,13 +253,7 @@ bool Plan::make(const CompileOptions& opt, std::string& err) {
     const size_t moduleSize = opt.moduleSize ? opt.moduleSize : kModuleSize;
     std::vector<uint32_t> cuts;
     {
-        Program base;
-        const Program* b = &prog;
-        if (code_patch()) {
-            base.patch = nullptr;
-            if (!base.load(opt.rpxPath, err)) return false;
-            b = &base;
-        }
+        const Program* b = code_patch() ? &base : &prog;
         size_t size = 0;
         for (uint32_t f : b->entries) {
             const size_t n = work_of(*b, f);

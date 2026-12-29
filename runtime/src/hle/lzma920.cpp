@@ -230,7 +230,8 @@ HLE(lzma920, LzmaDec_DecodeToDic) {
             size_t prev = s->dec.dicPos;
             r = LzmaDec_DecodeToDic(&s->dec, dic_limit, src ? mem::ptr(src) : nullptr, &src_len,
                                     (ELzmaFinishMode)finish_mode, &status);
-            if (dic_ea && s->dec.dicPos > prev) memw::mark(dic_ea + (uint32_t)prev, (uint32_t)(s->dec.dicPos - prev));
+            const size_t base = prev == s->dec.dicBufSize ? 0 : prev;
+            if (dic_ea && s->dec.dicPos > base) memw::mark(dic_ea + (uint32_t)base, (uint32_t)(s->dec.dicPos - base));
             sync_to_guest(s->dec, ea);
         }
     }
@@ -317,8 +318,9 @@ HLE(lzma920, Lzma2Dec_DecodeToDic) {
             size_t prev = s->dec2.decoder.dicPos;
             r = Lzma2Dec_DecodeToDic(&s->dec2, dic_limit, src ? mem::ptr(src) : nullptr, &src_len,
                                      (ELzmaFinishMode)finish_mode, &status);
-            if (dic_ea && s->dec2.decoder.dicPos > prev)
-                memw::mark(dic_ea + (uint32_t)prev, (uint32_t)(s->dec2.decoder.dicPos - prev));
+            const size_t base = prev == s->dec2.decoder.dicBufSize ? 0 : prev;
+            if (dic_ea && s->dec2.decoder.dicPos > base)
+                memw::mark(dic_ea + (uint32_t)base, (uint32_t)(s->dec2.decoder.dicPos - base));
             sync_to_guest(s->dec2.decoder, ea);
             sync2_extra_to_guest(s->dec2, ea);
         }

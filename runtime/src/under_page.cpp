@@ -37,7 +37,7 @@ bool page_rests(Cpu* c) {
     const uint32_t menu = ld32(kFieldMenu), pages = ok(menu) ? ld32(menu + 0x1C) : 0, front = ok(pages) ? ld32(pages + 8) : 0;
     if (!ok(front) || ld8(pages + kTurning)) return false;
     for (const Page& p : kPages)
-        if (ld32(front + 8) == p.type) return guest_call(c, kEnded, {front - 0xC + p.layout, 0});
+        if (ld32(front + 8) == p.type) return guest_call_preserving(c, kEnded, {front - 0xC + p.layout, 0});
     return false;
 }
 

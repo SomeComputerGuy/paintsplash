@@ -51,8 +51,8 @@ std::atomic<int> g_scraps{1};
 struct Thing {
     uint32_t real, replica, painted;
 };
-bool g_free = false;
-unsigned g_loads = 0;
+bool g_shop_free = false, g_dealer_free = false;
+unsigned g_shop_loads = 0, g_dealer_loads = 0;
 bool g_free_spin = false, g_spin_shown_free = false;
 unsigned g_spin_loads = 0;
 int g_healed = 0;
@@ -129,6 +129,7 @@ bool shop() { return g_on.load(std::memory_order_relaxed) && g_shop.load(std::me
 bool buying() { return shop() && !(game_state::read() & game_state::kBattle); }
 
 void show_prices(Cpu* c, uint32_t shop) {
+    GuestVolatileGuard guard(c);
     static const uint32_t name = mem::host_alloc(16);
     const uint32_t first = ld32(shop + kShopFirst), count = first ? (ld32(shop + kShopEnd) - first) / 4 : 0;
     for (uint32_t n = 0; n < count && n < kShopPlaces; n++) {
@@ -139,6 +140,7 @@ void show_prices(Cpu* c, uint32_t shop) {
 }
 
 void show_dealer_prices(Cpu* c, uint32_t dealer) {
+    GuestVolatileGuard guard(c);
     const uint32_t cells = ld32(dealer + (ld32(dealer + kDealerState) == kDealerTurnsPage ? kDealerNextCells : kDealerCells)), things = ld32(item_table() + 8);
     const uint32_t first = ld32(dealer + kDealerFirst), count = first ? (ld32(dealer + kDealerEnd) - first) / 4 : 0, page = ld32(dealer + kDealerPage) * kDealerPlaces;
     for (uint32_t n = 0; n < kDealerPlaces && page + n < count; n++)
@@ -172,14 +174,15 @@ uint32_t say_zero(uint32_t line, bool price) {
     return said.size();
 }
 
-bool prices_change() {
-    const bool free = shop(), loaded = g_loads != ss::load_count(), change = free != g_free || loaded;
-    g_free = free;
-    g_loads = ss::load_count();
+bool prices_change(bool& shown_free, unsigned& shown_loads) {
+    const bool free = shop(), loaded = shown_loads != ss::load_count(), change = free != shown_free || loaded;
+    shown_free = free;
+    shown_loads = ss::load_count();
     return change;
 }
 
 void show_spin_prices(Cpu* c, uint32_t buttons, uint32_t spin_buttons) {
+    GuestVolatileGuard guard(c);
     const uint32_t numbers = guest_call(c, kBattleNumbers, {});
     const uint32_t shown[][3] = {{buttons, kSpinButton, kSpinPrice}, {spin_buttons, kFacesButton, kFacesPrice}, {spin_buttons, kSlowButton, kSlowPrice}};
     for (const auto& [layout, button, price] : shown)
@@ -347,7 +350,7 @@ void set_option(std::string_view name, int value) {
     for (const auto& f : kFlags)
         if (f.name == name) *f.flag = value != 0;
 }
-int shop_price(uint32_t item) { return g_free ? 0 : (int16_t)ld16(item + kItemPrice); }
+int shop_price(uint32_t item) { return shop() ? 0 : (int16_t)ld16(item + kItemPrice); }
 bool attacks_are_perfect() { return g_on.load(std::memory_order_relaxed) && g_attacks.load(std::memory_order_relaxed); }
 bool paints_cards() { return cards(); }
 bool keeps_cards() { return g_on.load(std::memory_order_relaxed) && g_keep.load(std::memory_order_relaxed); }
@@ -400,7 +403,10 @@ HLE(paintsplash, BattleStarts) {
 }
 
 HLE(paintsplash, BattleSkipped) {
-    for (uint32_t on : {1, 0}) guest_call(c, kHoldPlace, {on, kForBattle});
+    {
+        GuestVolatileGuard guard(c);
+        for (uint32_t on : {1, 0}) guest_call(c, kHoldPlace, {on, kForBattle});
+    }
     c->r[7] = kBackInPlace;
 }
 
@@ -411,7 +417,7 @@ HLE(paintsplash, ShopStocks) {
 
 HLE(paintsplash, ShopRuns) {
     const uint32_t shop_task = c->r[31] = c->r[3];
-    if (prices_change() && ld32(shop_task + kShopState) >= kShopOpens) show_prices(c, shop_task);
+    if (ld32(shop_task + kShopState) >= kShopOpens && prices_change(g_shop_free, g_shop_loads)) show_prices(c, shop_task);
 }
 
 HLE(paintsplash, ShopShows) { c->r[10] = shop_price(c->r[12]); }
@@ -420,7 +426,7 @@ HLE(paintsplash, ShopTakes) { c->r[7] = shop_price(c->r[6]); }
 
 HLE(paintsplash, DealerRuns) {
     const uint32_t dealer = c->r[31] = c->r[3];
-    if (prices_change() && ld32(dealer + kDealerState) >= kDealerOpens) show_dealer_prices(c, dealer);
+    if (ld32(dealer + kDealerState) >= kDealerOpens && prices_change(g_dealer_free, g_dealer_loads)) show_dealer_prices(c, dealer);
 }
 
 HLE(paintsplash, DealerShows) { c->r[5] = shop_price(c->r[25]); }

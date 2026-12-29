@@ -151,7 +151,10 @@ HLE(paintsplash, TurnEnds) {
 
 HLE(paintsplash, BattleEnds) {
     const uint32_t ui = c->r[31];
-    give_back(c, ui);
+    {
+        GuestVolatileGuard guard(c);
+        give_back(c, ui);
+    }
     sum_up(ui);
     c->r[3] = ui + kUiHand;
 }
