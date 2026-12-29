@@ -939,16 +939,20 @@ HLE(paintsplash, Real60ItemMeets) {
     }
     Item& i = g_items[item];
     const uint32_t table = ld32(item + kTable);
+    const bool same = i.picture == g_picture && i.table == table;
     const bool goes_on = i.picture + 1 == g_picture && i.table == table, half = goes_on && i.open;
-    if (!goes_on) i.ready = (g_ticks - g_step + 1) | 1;
+    if (!goes_on && !same) i.ready = (g_ticks - g_step + 1) | 1;
     i.picture = g_picture;
     i.table = table;
     i.open = half_step();
     i.swapped = false;
     if (i.open) {
-        for (uint32_t k = 0; k < 3; k++) i.last[k] = ld32(item + kLastPlace + 4 * k);
-        for (const auto& [at, words] : kMet)
-            for (uint32_t k = 0; k < words; k++) i.shown.push_back({item + at + 4 * k, ld32(item + at + 4 * k)});
+        if (!same || i.shown.empty()) {
+            i.shown.clear();
+            for (uint32_t k = 0; k < 3; k++) i.last[k] = ld32(item + kLastPlace + 4 * k);
+            for (const auto& [at, words] : kMet)
+                for (uint32_t k = 0; k < words; k++) i.shown.push_back({item + at + 4 * k, ld32(item + at + 4 * k)});
+        }
         guest_call(c, kMeets, {world, item});
         for (auto& [at, was, shows] : i.shown) shows = ld32(at);
         return;
@@ -989,14 +993,18 @@ HLE(paintsplash, Real60FigureMeets) {
         return;
     }
     Item& i = g_figures[figure];
+    const bool same = i.picture == g_picture && i.table == table;
     const bool goes_on = i.picture + 1 == g_picture && i.table == table, half = goes_on && i.open;
     i.picture = g_picture;
     i.table = table;
-    i.open = goes_on && half_step();
+    i.open = (goes_on || same) && half_step();
     if (i.open) {
         const uint32_t marks = ld32(figure + kMarks);
         uint32_t found[kFoundWords];
-        for (uint32_t k = 0; k < 3; k++) i.last[k] = ld32(figure + kLastPlace + 4 * k), i.shown.push_back({figure + kPlace + 4 * k, ld32(figure + kPlace + 4 * k)});
+        if (!same || i.shown.empty()) {
+            i.shown.clear();
+            for (uint32_t k = 0; k < 3; k++) i.last[k] = ld32(figure + kLastPlace + 4 * k), i.shown.push_back({figure + kPlace + 4 * k, ld32(figure + kPlace + 4 * k)});
+        }
         for (uint32_t k = 0; k < kFoundWords; k++) found[k] = ld32(figure + kFound + 4 * k);
         guest_call(c, kFigureMeets, {world, figure});
         for (auto& [at, was, shows] : i.shown) shows = ld32(at);

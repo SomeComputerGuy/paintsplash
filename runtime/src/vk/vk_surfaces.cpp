@@ -23,11 +23,84 @@
 #include "resscale_core.h"
 #include "vk_compile_journal.h"
 #include "vk_window.h"
+#if defined(__aarch64__) && defined(__linux__)
+#include <arm_acle.h>
+#include <sys/auxv.h>
+#define SURF_HAS_CRC32 (getauxval(AT_HWCAP) & (1UL << 7))
+#elif defined(__aarch64__) && defined(_WIN32)
+#include <arm_acle.h>
+#include <windows.h>
+#define SURF_HAS_CRC32 IsProcessorFeaturePresent(PF_ARM_V8_CRC32_INSTRUCTIONS_AVAILABLE)
+#elif defined(__aarch64__) && defined(__APPLE__)
+#include <arm_acle.h>
+#define SURF_HAS_CRC32 1
+#elif defined(__SSE4_2__)
+#include <nmmintrin.h>
+#define SURF_HAS_SSE_CRC32 1
+#endif
 
 
 namespace gfx {
 
+#ifdef SURF_HAS_CRC32
+static const bool g_surf_has_crc = SURF_HAS_CRC32 != 0;
+
+__attribute__((target("crc"))) static uint64_t content_hash_crc(const uint8_t* p, size_t n) {
+    const size_t step = n > (1 << 16) ? 64 : 8;
+    const size_t skew = step == 64 ? 8 : 0;
+    uint32_t a = 0x243F6A88u, b = 0x13198A2Eu, c = 0xA4093822u, d = 0x082EFA98u;
+    size_t i = 0;
+    for (; i + 3 * step + skew + 8 <= n; i += 4 * step) {
+        uint64_t w0, w1, w2, w3;
+        memcpy(&w0, p + i, 8);
+        memcpy(&w1, p + i + step + skew, 8);
+        memcpy(&w2, p + i + 2 * step, 8);
+        memcpy(&w3, p + i + 3 * step + skew, 8);
+        a = __crc32cd(a, w0);
+        b = __crc32cd(b, w1);
+        c = __crc32cd(c, w2);
+        d = __crc32cd(d, w3);
+    }
+    for (; i + 8 <= n; i += step) {
+        uint64_t w;
+        memcpy(&w, p + i, 8);
+        a = __crc32cd(a, w);
+    }
+    if (step == 8)
+        for (; i < n; i++) a = __crc32cb(a, p[i]);
+    uint64_t lo = ((uint64_t)a << 32) | b, hi = ((uint64_t)c << 32) | d;
+    return lo * 0xFF51AFD7ED558CCDull ^ (hi << 29 | hi >> 35) * 0xC4CEB9FE1A85EC53ull ^ n;
+}
+#endif
+
 uint64_t content_hash(const uint8_t* p, size_t n) {
+#ifdef SURF_HAS_CRC32
+    if (g_surf_has_crc) return content_hash_crc(p, n);
+#elif defined(SURF_HAS_SSE_CRC32)
+    const size_t step = n > (1 << 16) ? 64 : 8;
+    const size_t skew = step == 64 ? 8 : 0;
+    uint64_t a = 0x243F6A8885A308D3ull, b = 0x13198A2E03707344ull, c = 0xA4093822299F31D0ull, d = 0x082EFA98EC4E6C89ull;
+    size_t i = 0;
+    for (; i + 3 * step + skew + 8 <= n; i += 4 * step) {
+        uint64_t w0, w1, w2, w3;
+        memcpy(&w0, p + i, 8);
+        memcpy(&w1, p + i + step + skew, 8);
+        memcpy(&w2, p + i + 2 * step, 8);
+        memcpy(&w3, p + i + 3 * step + skew, 8);
+        a = _mm_crc32_u64(a, w0);
+        b = _mm_crc32_u64(b, w1);
+        c = _mm_crc32_u64(c, w2);
+        d = _mm_crc32_u64(d, w3);
+    }
+    for (; i + 8 <= n; i += step) {
+        uint64_t w;
+        memcpy(&w, p + i, 8);
+        a = _mm_crc32_u64(a, w);
+    }
+    if (step == 8)
+        for (; i < n; i++) a = _mm_crc32_u8((uint32_t)a, p[i]);
+    return (a ^ (b << 17 | b >> 47)) * 0xFF51AFD7ED558CCDull ^ (c ^ (d << 41 | d >> 23)) * 0xC4CEB9FE1A85EC53ull ^ n;
+#endif
     const size_t step = n > (1 << 16) ? 64 : 8;
     uint64_t a = 0x243F6A8885A308D3ull, b = 0x13198A2E03707344ull, c = 0xA4093822299F31D0ull, d = 0x082EFA98EC4E6C89ull;
     auto lane = [](uint64_t& h, const uint8_t* q) {
@@ -1658,8 +1731,28 @@ std::vector<uint8_t> stored_blocks(const Surface* s, uint32_t addr) {
 }
 
 // samples 256 words spread over the base level
+#ifdef SURF_HAS_CRC32
+__attribute__((target("crc"))) static uint64_t sparse_hash_crc(Surface* s) {
+    uint32_t a = 0x84222325u, b = 0xcbf29ce4u;
+    uint32_t step = std::max<uint32_t>((s->dataSize / 256) & ~7u, 8);
+    const uint8_t* base = mem::ptr(s->addr);
+    for (uint32_t o = 0, k = 0; o + 8 <= s->dataSize; o += step, k++) {
+        uint32_t at = o + ((k & 1) && step >= 16 && o + 16 <= s->dataSize ? 8 : 0);
+        uint64_t v;
+        memcpy(&v, base + at, 8);
+        if (k & 1) b = __crc32cd(b, v);
+        else a = __crc32cd(a, v);
+    }
+    uint64_t h = ((uint64_t)a << 32) | b;
+    return h * 0x9E3779B97F4A7C15ull ^ (h >> 31);
+}
+#endif
+
 static uint64_t sparse_hash(Surface* s) {
     if (!s->dataSize) return 0;
+#ifdef SURF_HAS_CRC32
+    if (g_surf_has_crc) return sparse_hash_crc(s);
+#endif
     uint64_t h = 0xcbf29ce484222325ull;
     uint32_t step = std::max<uint32_t>((s->dataSize / 256) & ~7u, 8);
     for (uint32_t o = 0, k = 0; o + 8 <= s->dataSize; o += step, k++) {

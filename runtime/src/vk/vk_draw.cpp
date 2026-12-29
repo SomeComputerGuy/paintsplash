@@ -67,6 +67,11 @@ constexpr uint32_t kSgPsTex = 1u << 1, kSgVsTex = 1u << 2, kSgScissor = 1u << 3;
 #include <unordered_set>
 #include <unistd.h>
 #include <zlib.h>
+#if defined(__aarch64__)
+#include <arm_neon.h>
+#elif defined(__SSSE3__)
+#include <tmmintrin.h>
+#endif
 #if defined(__aarch64__) && defined(__linux__)
 #include <arm_acle.h>
 #include <sys/auxv.h>
@@ -364,7 +369,7 @@ static void atomic_max(std::atomic<uint64_t>& a, uint64_t v) {
 namespace {
 CompileWorkers g_workers;
 void more_workers() {
-    const unsigned cores = std::max(std::thread::hardware_concurrency(), 1u), want = cores <= 4 ? cores - 1 : std::min(cores - 2, 6u);
+    const unsigned cores = std::max(std::thread::hardware_concurrency(), 1u), want = cores <= 4 ? 2u : std::min(cores - 2, 6u);
     static std::once_flag once;
     if (want > compile_threads()) std::call_once(once, [&] { g_workers.more(want - compile_threads()); });
 }
@@ -413,18 +418,124 @@ static HotCache<LatteFetchShader*, 256> g_fetch_hot;
 struct SwapVertices {
     uint32_t stride = 0;
     uint64_t sig = 0;
+    bool all32 = false;
+    bool hasPerm = false;
+    uint8_t perm[64] = {};
     std::vector<uint32_t> swap32;
     std::vector<uint32_t> swap16;
+
+    void init_fast_paths() {
+        all32 = false;
+        hasPerm = false;
+        if (!stride) return;
+        if ((stride & 3u) == 0 && swap16.empty() && swap32.size() * 4 == stride) {
+            std::vector<uint8_t> covered(stride / 4, 0);
+            bool ok = true;
+            for (uint32_t o : swap32) {
+                if ((o & 3u) != 0 || o >= stride || covered[o / 4]) { ok = false; break; }
+                covered[o / 4] = 1;
+            }
+            if (ok) all32 = true;
+        }
+        if (!all32 && (stride == 16 || stride == 32 || stride == 48 || stride == 64)) {
+            bool ok = true;
+            for (uint32_t i = 0; i < stride; i++) perm[i] = (uint8_t)(i & 15u);
+            for (uint32_t o : swap32) {
+                if (o + 4 > stride || (o >> 4) != ((o + 3) >> 4)) { ok = false; break; }
+                std::swap(perm[o], perm[o + 3]);
+                std::swap(perm[o + 1], perm[o + 2]);
+            }
+            for (uint32_t o : swap16) {
+                if (!ok || o + 2 > stride || (o >> 4) != ((o + 1) >> 4)) { ok = false; break; }
+                std::swap(perm[o], perm[o + 1]);
+            }
+            hasPerm = ok;
+        }
+    }
 
     void copy_and_apply(const uint8_t* src, uint32_t size, uint8_t* dst) const {
         if (!stride) {
             memcpy(dst, src, size);
             return;
         }
+        if (all32) {
+            uint32_t at = 0;
+#if defined(__aarch64__)
+            for (; at + 64 <= size; at += 64) {
+                vst1q_u8(dst + at, vrev32q_u8(vld1q_u8(src + at)));
+                vst1q_u8(dst + at + 16, vrev32q_u8(vld1q_u8(src + at + 16)));
+                vst1q_u8(dst + at + 32, vrev32q_u8(vld1q_u8(src + at + 32)));
+                vst1q_u8(dst + at + 48, vrev32q_u8(vld1q_u8(src + at + 48)));
+            }
+            for (; at + 16 <= size; at += 16)
+                vst1q_u8(dst + at, vrev32q_u8(vld1q_u8(src + at)));
+#elif defined(__SSSE3__)
+            const __m128i shuf = _mm_setr_epi8(3, 2, 1, 0, 7, 6, 5, 4, 11, 10, 9, 8, 15, 14, 13, 12);
+            for (; at + 16 <= size; at += 16)
+                _mm_storeu_si128(reinterpret_cast<__m128i*>(dst + at),
+                                 _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(src + at)), shuf));
+#endif
+            for (; at + 4 <= size; at += 4) {
+                uint32_t v;
+                memcpy(&v, src + at, 4);
+                v = __builtin_bswap32(v);
+                memcpy(dst + at, &v, 4);
+            }
+            if (at < size) memcpy(dst + at, src + at, size - at);
+            return;
+        }
+        uint32_t at = 0;
+        if (hasPerm) {
+#if defined(__aarch64__)
+            if (stride == 16) {
+                const uint8x16_t p0 = vld1q_u8(perm);
+                for (; at + 16 <= size; at += 16)
+                    vst1q_u8(dst + at, vqtbl1q_u8(vld1q_u8(src + at), p0));
+            } else if (stride == 32) {
+                const uint8x16_t p0 = vld1q_u8(perm), p1 = vld1q_u8(perm + 16);
+                for (; at + 32 <= size; at += 32) {
+                    vst1q_u8(dst + at, vqtbl1q_u8(vld1q_u8(src + at), p0));
+                    vst1q_u8(dst + at + 16, vqtbl1q_u8(vld1q_u8(src + at + 16), p1));
+                }
+            } else if (stride == 48) {
+                const uint8x16_t p0 = vld1q_u8(perm), p1 = vld1q_u8(perm + 16), p2 = vld1q_u8(perm + 32);
+                for (; at + 48 <= size; at += 48) {
+                    vst1q_u8(dst + at, vqtbl1q_u8(vld1q_u8(src + at), p0));
+                    vst1q_u8(dst + at + 16, vqtbl1q_u8(vld1q_u8(src + at + 16), p1));
+                    vst1q_u8(dst + at + 32, vqtbl1q_u8(vld1q_u8(src + at + 32), p2));
+                }
+            } else if (stride == 64) {
+                const uint8x16_t p0 = vld1q_u8(perm), p1 = vld1q_u8(perm + 16), p2 = vld1q_u8(perm + 32), p3 = vld1q_u8(perm + 48);
+                for (; at + 64 <= size; at += 64) {
+                    vst1q_u8(dst + at, vqtbl1q_u8(vld1q_u8(src + at), p0));
+                    vst1q_u8(dst + at + 16, vqtbl1q_u8(vld1q_u8(src + at + 16), p1));
+                    vst1q_u8(dst + at + 32, vqtbl1q_u8(vld1q_u8(src + at + 32), p2));
+                    vst1q_u8(dst + at + 48, vqtbl1q_u8(vld1q_u8(src + at + 48), p3));
+                }
+            }
+            if (at == size) return;
+#elif defined(__SSSE3__)
+            if (stride == 16) {
+                const __m128i p0 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(perm));
+                for (; at + 16 <= size; at += 16)
+                    _mm_storeu_si128(reinterpret_cast<__m128i*>(dst + at),
+                                     _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(src + at)), p0));
+            } else if (stride == 32) {
+                const __m128i p0 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(perm));
+                const __m128i p1 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(perm + 16));
+                for (; at + 32 <= size; at += 32) {
+                    _mm_storeu_si128(reinterpret_cast<__m128i*>(dst + at),
+                                     _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(src + at)), p0));
+                    _mm_storeu_si128(reinterpret_cast<__m128i*>(dst + at + 16),
+                                     _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(src + at + 16)), p1));
+                }
+            }
+            if (at == size) return;
+#endif
+        }
         uint8_t stackBuf[512];
         std::vector<uint8_t> heapBuf;
         uint8_t* tmp = stride <= sizeof(stackBuf) ? stackBuf : (heapBuf.resize(stride), heapBuf.data());
-        uint32_t at = 0;
         for (; at + stride <= size; at += stride) {
             memcpy(tmp, src + at, stride);
             for (uint32_t o : swap32) {
@@ -472,21 +583,23 @@ struct WideVertices {
     SubmissionCopies copies[2];
 
     void convert(const uint8_t* in, uint32_t size, uint8_t* out, bool spare) const {
-        std::vector<uint8_t> vertex(wideStride);
+        uint8_t stackBuf[256];
+        std::vector<uint8_t> heapBuf;
+        uint8_t* vertex = wideStride <= sizeof(stackBuf) ? stackBuf : (heapBuf.resize(wideStride), heapBuf.data());
         const uint32_t added = wideStride - (uint32_t)bytes.size() * 4;
         for (uint32_t at = 0; at < size; at += stride, out += wideStride) {
-            std::fill(vertex.begin(), vertex.end(), 0);
-            memcpy(vertex.data(), in + at, std::min(stride, size - at));
+            memset(vertex, 0, wideStride);
+            memcpy(vertex, in + at, std::min(stride, size - at));
             for (size_t i = 0; i < bytes.size(); i++)
                 for (int k = 0; k < 4; k++) vertex[added + i * 4 + k] = bytes[i].from_byte[k] ? vertex[bytes[i].from] : spare ? 0 : bytes[i].fixed[k];
             for (uint32_t p : pairs) std::swap(vertex[p], vertex[p + 1]), std::swap(vertex[p + 2], vertex[p + 3]);
             for (uint32_t o : words32) {
                 uint32_t v;
-                memcpy(&v, vertex.data() + o, 4);
+                memcpy(&v, vertex + o, 4);
                 v = __builtin_bswap32(v);
-                memcpy(vertex.data() + o, &v, 4);
+                memcpy(vertex + o, &v, 4);
             }
-            memcpy(out, vertex.data(), wideStride);
+            memcpy(out, vertex, wideStride);
         }
     }
 };
@@ -604,6 +717,7 @@ static void swap_vertices(LatteFetchShader* fs, const uint32_t* strides) {
         sig ^= 0x9E3779B97F4A7C15ull;
         if (!sw->swap16.empty()) sig = hash_bytes(sw->swap16.data(), sw->swap16.size() * 4, sig);
         sw->sig = sig ? sig : 1;
+        sw->init_fast_paths();
         g.swapped = sw;
     }
 }
@@ -945,7 +1059,7 @@ static void compile_shader(Shader* sh, bool defer = false) {
 static size_t g_modules_new;
 static Module* module_for(std::string src, uint64_t key, bool vertex, bool defer, bool optional, bool relaxed) {
     uint64_t hash = hash_bytes(src.data(), src.size(), vertex ? 0x5653ull : 0x5053ull) ^ src.size();
-    if (relaxed) hash ^= 0x52454C4158454432ull;
+    if (relaxed) hash ^= 0x52454C4158454433ull;
     auto it = g_modules.find(hash);
     if (it != g_modules.end()) {
         g_module_cache_hits++;
@@ -3716,11 +3830,15 @@ static void bind_draw_set(VkCommandBuffer cmd, VkPipelineLayout layout, uint32_t
 
 struct LastVars {
     uint64_t serial = ~0ull;
+    uint64_t hash = 0;
     uint32_t size = 0;
     Upload u{};
     std::vector<uint8_t> data;
 };
-static LastVars g_last_vars[2];
+constexpr uint32_t kLastVarsSlots = 8;
+static LastVars g_last_vars[2][kLastVarsSlots];
+static uint32_t g_last_vars_next[2] = {};
+static uint32_t g_last_vars_cur[2] = {};
 
 constexpr uint32_t kCameraBlock = 7;
 
@@ -3781,16 +3899,17 @@ static StageBind prepare_stage(const uint32_t* regs, Shader* sh, bool vertex,
         const uint8_t slot = sh->activeUbos[k].slot;
         if (slot == 0xFF) {
             uint32_t size = sh->varsRange;
-            static std::vector<uint8_t> vars;
-            if (vars.size() < size) vars.resize(size);
+            uint8_t varsStack[2048];
+            static std::vector<uint8_t> varsHeap;
+            uint8_t* varsPtr = size <= sizeof(varsStack) ? varsStack : (varsHeap.size() < size ? varsHeap.resize(size) : void(), varsHeap.data());
             uint32_t regAt = size, regEnd = size;
             if (dec->uniform.loc_uniformRegister >= 0) {
                 regAt = std::min<uint32_t>((uint32_t)dec->uniform.loc_uniformRegister & ~3u, size);
                 regEnd = std::min<uint32_t>(regAt + dec->uniform.count_uniformRegister * 16, size);
             }
-            memset(vars.data(), 0, regAt);
-            memset(vars.data() + regEnd, 0, size - regEnd);
-            float* f = (float*)vars.data();
+            memset(varsPtr, 0, regAt);
+            memset(varsPtr + regEnd, 0, size - regEnd);
+            float* f = (float*)varsPtr;
             auto at = [&](sint32 loc) { return f + loc / 4; };
             if (dec->uniform.loc_alphaTestRef >= 0) {
                 LATTE_SX_ALPHA_REF ref;
@@ -3837,7 +3956,7 @@ static StageBind prepare_stage(const uint32_t* regs, Shader* sh, bool vertex,
                                                           tex.unitH[unit], tex.unitScale[unit], tex.unitScaleY[unit]);
                 }
             }
-            if (dec->uniform.loc_uniformRegister >= 0) memcpy(vars.data() + regAt, &regs[aluBase], regEnd - regAt);
+            if (dec->uniform.loc_uniformRegister >= 0) memcpy(varsPtr + regAt, &regs[aluBase], regEnd - regAt);
             if (dec->uniform.loc_windowSpaceToClipSpaceTransform >= 0) {
                 float vw = 2.0f * gx2::bitsf(regs[REGADDR::PA_CL_VPORT_XSCALE]);
                 float vh = -2.0f * gx2::bitsf(regs[REGADDR::PA_CL_VPORT_YSCALE]);
@@ -3856,16 +3975,33 @@ static StageBind prepare_stage(const uint32_t* regs, Shader* sh, bool vertex,
                 at(e.uniformLocation)[0] = known ? tex.unitScale[e.texUnit] : 1.0f;
                 at(e.uniformLocation)[1] = known ? tex.unitScaleY[e.texUnit] : 1.0f;
             }
-            LastVars& last = g_last_vars[vertex ? 0 : 1];
-            if (last.serial != R.cmdSerial || last.size != size || memcmp(last.data.data(), vars.data(), size) != 0) {
-                last.u = upload_alloc(size, uboAlign);
-                memcpy(last.u.ptr, vars.data(), size);
-                g_bytes_vars += size;
-                last.serial = R.cmdSerial;
-                last.size = size;
-                last.data.swap(vars);
+            const uint32_t stage = vertex ? 0u : 1u;
+            const uint64_t h = hash_bytes(varsPtr, size);
+            Upload u{};
+            bool hit = false;
+            for (uint32_t s = 0; s < kLastVarsSlots; s++) {
+                const LastVars& lv = g_last_vars[stage][s];
+                if (lv.serial == R.cmdSerial && lv.size == size && lv.hash == h && memcmp(lv.data.data(), varsPtr, size) == 0) {
+                    u = lv.u;
+                    g_last_vars_cur[stage] = s;
+                    hit = true;
+                    break;
+                }
             }
-            const Upload u = last.u;
+            if (!hit) {
+                const uint32_t idx = g_last_vars_next[stage]++ & (kLastVarsSlots - 1);
+                LastVars& lv = g_last_vars[stage][idx];
+                lv.u = upload_alloc(size, uboAlign);
+                memcpy(lv.u.ptr, varsPtr, size);
+                g_bytes_vars += size;
+                lv.serial = R.cmdSerial;
+                lv.hash = h;
+                lv.size = size;
+                lv.data.resize(size);
+                memcpy(lv.data.data(), varsPtr, size);
+                g_last_vars_cur[stage] = idx;
+                u = lv.u;
+            }
             buffers[nb++] = {u.buf, dyn ? 0 : u.offset, size};
             if (dyn) out.offs[out.nd++] = (uint32_t)u.offset;
         } else {
@@ -6691,7 +6827,7 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
         rec::CmdDrawIndexedCoalesce(cmd, indices.n, instances, (uint32_t)(u.offset / indices.elem), (int32_t)baseVertex, 0, canMerge);
     }
     prof_draw(regs[mmSQ_PGM_START_PS] << 8);
-    if (rp::enabled()) moving::note(regs, P, prim, count, indexType, indexAddr, baseVertex, instances, indices.type, vp, g_last_vars[0].data);
+    if (rp::enabled()) moving::note(regs, P, prim, count, indexType, indexAddr, baseVertex, instances, indices.type, vp, g_last_vars[0][g_last_vars_cur[0]].data);
     if (rp::enabled()) between::note(regs, P, prim, count, indexType, indexAddr, baseVertex, instances, vp);
     if (title_texts::watching()) note_title_text(regs, ps, ptex);
     static uint64_t dumpFrame = ~0ull;
@@ -6754,6 +6890,25 @@ struct HeldDraw {
 static HeldDraw g_corners;
 static HeldDraw g_tv_page;
 static const Surface* g_tv_page_target = nullptr;
+static uint32_t g_tv_page_inputs[36];
+static int g_tv_page_input_count = 0;
+
+static void record_tv_page_inputs(const uint32_t* regs, const Shader* vs, const Shader* ps) {
+    g_tv_page_input_count = 0;
+    auto collect = [&](const Shader* sh, bool vertex) {
+        if (!sh || !sh->dec) return;
+        const uint32_t texBase = vertex ? REGADDR::SQ_TEX_RESOURCE_WORD0_N_VS : REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS;
+        auto& rm = sh->dec->resourceMapping;
+        for (sint32 i = 0; i < rm.getTextureCount() && g_tv_page_input_count < 36; i++) {
+            const sint32 unit = rm.getRelativeTextureUnitFromRelativeBindingPoint(i);
+            if (unit < 0) continue;
+            const uint32_t addr = (regs[texBase + unit * 7 + 2] & ~7u) << 8;
+            if (addr) g_tv_page_inputs[g_tv_page_input_count++] = addr;
+        }
+    };
+    collect(vs, true);
+    collect(ps, false);
+}
 
 static void hold(HeldDraw& h, const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexType, uint32_t indexAddr, uint32_t baseVertex, uint32_t instances) {
     h.regs.assign(regs, regs + kRegisters);
@@ -6770,13 +6925,19 @@ static void redraw(HeldDraw& h) {
 }
 
 void draw_tv_page(uint32_t addr) {
-    if (!g_tv_page_target || g_tv_page_target->addr != addr) return;
+    if (!g_tv_page_target) return;
+    bool hit = g_tv_page_target->addr == addr;
+    for (int k = 0; !hit && k < g_tv_page_input_count; k++)
+        hit = ((g_tv_page_inputs[k] ^ addr) & ~0x7FFu) == 0;
+    if (!hit) return;
     g_tv_page_target = nullptr;
+    g_tv_page_input_count = 0;
     redraw(g_tv_page);
 }
 
 void reset_deferred_draws() {
     g_tv_page_target = nullptr;
+    g_tv_page_input_count = 0;
     g_tv_page = {};
     g_corners = {};
 }
@@ -7138,16 +7299,23 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     if (replaced == 0x101 && mask == 1 && !g_tv_page.redrawing && tv_page_unseen(colors[0])) {
         hold(g_tv_page, regs, prim, count, indexType, indexAddr, baseVertex, instances);
         g_tv_page_target = colors[0];
+        record_tv_page_inputs(regs, vs, ps);
         return;
     }
     for (int i = 0; i < 8; i++) {
         if (!(mask >> i & 1) || !colors[i]) continue;
-        if (g_tv_page_target && colors[i]->addr == g_tv_page_target->addr) {
-            if ((replaced >> (8 + i)) & 1) g_tv_page_target = nullptr;
-            else draw_tv_page(colors[i]->addr);
+        if (g_tv_page_target) {
+            if (colors[i]->addr == g_tv_page_target->addr) {
+                if ((replaced >> (8 + i)) & 1) { g_tv_page_target = nullptr; g_tv_page_input_count = 0; }
+                else draw_tv_page(colors[i]->addr);
+            } else {
+                draw_tv_page(colors[i]->addr);
+            }
         }
         if (!(replaced >> (8 + i) & 1)) adopt_newer_alias(colors[i]);
     }
+    if (g_tv_page_target && depth && !borrowedDepth && (regs[REGADDR::DB_DEPTH_CONTROL] & 4))
+        draw_tv_page(depth->addr);
     if (const Surface* c = g_game_copy.second; replaced && c) g_copy_read_too = units_reading(regs, vs, true, c->addr) || units_reading(regs, ps, false, c->addr);
     const bool depthWritten = depth && !borrowedDepth && regs[REGADDR::DB_DEPTH_CONTROL] & 4;
     if (depth && depth == g_depth_copy.to) g_depth_copy.usedOtherwise = true;
@@ -7280,7 +7448,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
                 }
                 safeBlend = cSafe && aSafe;
             }
-            const bool outBounded = !ps->fromPack && ((ps->dec->exportBoundedFP16 >> i) & 1);
+            const bool outBounded = !ps->fromPack && !fast_shaders() && ((ps->dec->exportBoundedFP16 >> i) & 1);
             if (!safeBlend || !outBounded)
                 colors[i]->knownFinite = false;
             else if (((anew >> i) & 1) && wm == 0xF)

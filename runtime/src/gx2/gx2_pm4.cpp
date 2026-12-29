@@ -1,5 +1,10 @@
 #include "../vk/shadow_blocks.h"
 #include "../release.h"
+#if defined(__aarch64__)
+#include <arm_neon.h>
+#elif defined(__x86_64__) || defined(_M_X64)
+#include <immintrin.h>
+#endif
 #include <cstring>
 #include <mutex>
 #include <thread>
@@ -24,9 +29,41 @@ constexpr uint32 LATTE_REG_BASE_RESOURCE = 0xE000;
 constexpr uint32 LATTE_REG_BASE_SAMPLER = 0xF000;
 constexpr uint32 kPm4MaxWords = 1u << 20;
 
+static inline void pm4_pause() {
+#if defined(__aarch64__)
+    asm volatile("yield" ::: "memory");
+#elif defined(__x86_64__) || defined(_M_X64)
+    _mm_pause();
+#endif
+}
+
+static inline void pm4_load_be32(uint32_t* dst, const uint8_t* src, uint32_t count) {
+    uint32_t k = 0;
+#if defined(__aarch64__)
+    for (; k + 4 <= count; k += 4) {
+        uint8x16_t v = vld1q_u8(src + (size_t)k * 4);
+        vst1q_u8(reinterpret_cast<uint8_t*>(dst + k), vrev32q_u8(v));
+    }
+#elif defined(__SSSE3__)
+    const __m128i shuf = _mm_setr_epi8(3, 2, 1, 0, 7, 6, 5, 4, 11, 10, 9, 8, 15, 14, 13, 12);
+    for (; k + 4 <= count; k += 4) {
+        __m128i v = _mm_loadu_si128(reinterpret_cast<const __m128i*>(src + (size_t)k * 4));
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(dst + k), _mm_shuffle_epi8(v, shuf));
+    }
+#endif
+    for (; k < count; k++) {
+        uint32_t w;
+        memcpy(&w, src + (size_t)k * 4, 4);
+        dst[k] = __builtin_bswap32(w);
+    }
+}
+
 struct Pm4Decoder {
+    struct Frame { const uint32_t* words; uint32_t count; uint32_t i; uint32_t scratchBase; bool fromScratch; };
     uint32 ctx_control0 = 0;
     std::vector<uint32_t> shadow = std::vector<uint32_t>(kNumRegs);
+    std::vector<Frame> stack_;
+    std::vector<uint32_t> scratch_;
     uint32 reg(uint32 addr) { return addr < kNumRegs ? regs()[addr] : 0; }
     uint32 idx_type() { return reg(REGADDR::VGT_DMA_INDEX_TYPE); }
     uint32 num_inst() { uint32 n = reg(REGADDR::VGT_DMA_NUM_INSTANCES); return n ? n : 1; }
@@ -54,7 +91,8 @@ struct Pm4Decoder {
                     got = v && __atomic_compare_exchange_n(p, &v, v - 1, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
                 } else if (uint64_t v = sem_load(addr)) { sem_store(addr, v - 1); got = true; }
                 if (got) return;
-                if ((spin & 1023) == 1023) std::this_thread::yield();
+                pm4_pause();
+                if ((spin & 63) == 63) std::this_thread::yield();
             }
         }
     }
@@ -72,7 +110,8 @@ struct Pm4Decoder {
             default: done = true; break;
             }
             if (done) return;
-            if ((spin & 1023) == 1023) std::this_thread::yield();
+            pm4_pause();
+            if ((spin & 63) == 63) std::this_thread::yield();
         }
     }
 
@@ -122,13 +161,17 @@ struct Pm4Decoder {
         }
     }
     void decode(const uint32_t* words, uint32_t count) {
-        struct Frame { std::vector<uint32_t> owned; const uint32_t* words; uint32_t count; uint32_t i; };
-        std::vector<Frame> stack;
-        stack.push_back({{}, words, count, 0});
-        while (!stack.empty()) {
-            Frame& fr = stack.back();
-            const uint32_t* fw = fr.owned.empty() ? fr.words : fr.owned.data();
-            if (fr.i >= fr.count) { stack.pop_back(); continue; }
+        const size_t stackBase = stack_.size();
+        const size_t scratchStart = scratch_.size();
+        stack_.push_back({words, count, 0, (uint32_t)scratchStart, false});
+        while (stack_.size() > stackBase) {
+            Frame& fr = stack_.back();
+            const uint32_t* fw = fr.fromScratch ? scratch_.data() + fr.scratchBase : fr.words;
+            if (fr.i >= fr.count) {
+                if (fr.fromScratch) scratch_.resize(fr.scratchBase);
+                stack_.pop_back();
+                continue;
+            }
             uint32 w = fw[fr.i];
             uint32 type = w >> 30;
             if (type == 2) { fr.i++; continue; }
@@ -144,7 +187,12 @@ struct Pm4Decoder {
             if (type != 3) { LOG("[gx2] PM4 invalid packet header %08X skipped", w); fr.i++; continue; }
             uint32 it = (w >> 8) & 0xFF;
             uint32 nWords = ((w >> 16) & 0x3FFF) + 1;
-            if (fr.i + 1 + nWords > fr.count) { LOG("[gx2] PM4 packet %02X truncated at %u of %u words, display list ends", it, fr.i, fr.count); stack.pop_back(); continue; }
+            if (fr.i + 1 + nWords > fr.count) {
+                LOG("[gx2] PM4 packet %02X truncated at %u of %u words, display list ends", it, fr.i, fr.count);
+                if (fr.fromScratch) scratch_.resize(fr.scratchBase);
+                stack_.pop_back();
+                continue;
+            }
             const uint32_t* data = fw + fr.i + 1;
             switch (it) {
             case 0x69: case 0x74: set_generic(LATTE_REG_BASE_CONTEXT, data, nWords, fw + fr.count); break;
@@ -182,10 +230,12 @@ struct Pm4Decoder {
                 if (nWords >= 3 && data[2]) {
                     uint32 sizeDwords = data[2];
                     if (sizeDwords > kPm4MaxWords) { static bool logged = false; if (!logged) { logged = true; LOG("[gx2] PM4 indirect buffer at %08X too large (%u words), truncated", data[0], sizeDwords); } sizeDwords = kPm4MaxWords; }
-                    std::vector<uint32_t> sub(sizeDwords);
-                    for (uint32 k = 0; k < sizeDwords; k++) sub[k] = ld32(data[0] + 4 * k);
+                    const uint32_t guestAddr = data[0];
+                    const uint32_t base = (uint32_t)scratch_.size();
+                    scratch_.resize((size_t)base + sizeDwords);
+                    pm4_load_be32(scratch_.data() + base, mem::ptr(guestAddr), sizeDwords);
                     fr.i += 1 + nWords;
-                    stack.push_back({std::move(sub), nullptr, sizeDwords, 0});
+                    stack_.push_back({nullptr, sizeDwords, 0, base, true});
                     continue;
                 }
                 break;

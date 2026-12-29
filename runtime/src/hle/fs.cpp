@@ -602,6 +602,7 @@ HLE(coreinit, FSCloseFile) {
 }
 
 uint32_t do_read_into(uint32_t handle, uint32_t dst, size_t bytes) {
+    if (dst && ((uint64_t)bytes > 0x100000000ull || (uint64_t)dst > 0x100000000ull - bytes)) return 0;
     auto of = file_entry(handle);
     if (!of) return 0;
     size_t n = 0;
@@ -623,6 +624,7 @@ uint32_t do_read_into(uint32_t handle, uint32_t dst, size_t bytes) {
 }
 
 int32_t do_read_with_pos(uint32_t, uint32_t handle, uint32_t dst, size_t bytes, uint32_t pos, uint32_t size) {
+    if (dst && ((uint64_t)bytes > 0x100000000ull || (uint64_t)dst > 0x100000000ull - bytes)) return -0x400;
     auto of = file_entry(handle);
     if (!of) return -0x400; if (!size) return 0;
     size_t done = 0;
@@ -673,7 +675,8 @@ HLE(coreinit, FSReadFileWithPosAsync) {
 HLE(coreinit, FSWriteFile) {
     if (!arg(c, 0) || !cmd_ok(arg(c, 1))) { ret(c, 0); return; }
     uint32_t src = arg(c, 2), size = arg(c, 3), count = arg(c, 4);
-    if ((uint64_t)size * count >= 0x80000000 || ((src & 63) && size && count)) { ret(c, 0); return; }
+    uint64_t total64 = (uint64_t)size * count;
+    if (total64 >= 0x80000000 || ((src & 63) && size && count) || (src && (uint64_t)src > 0x100000000ull - total64)) { ret(c, 0); return; }
     auto of = file_entry(arg(c, 5));
     if (!of) { ret_cmd(c, arg(c, 1), (uint32_t)-0x400); return; }
     size_t total = (size_t)size * count;

@@ -813,7 +813,7 @@ static bool wait_for_flips(Reached reached, uint64_t until, bool guest) {
 }
 static std::atomic<int64_t> g_scan_waited{0};
 static void wait_for_scan_buffer(uint32_t flips) {
-    const auto shown = [flips] { return (uint32)(g_flip_count + g_count_offset) >= flips; };
+    const auto shown = [flips] { return (int32_t)((uint32)(g_flip_count + g_count_offset) - flips) >= 0; };
     {
         std::lock_guard<std::mutex> lk(g_flip_mutex);
         update_flips();

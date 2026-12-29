@@ -159,7 +159,7 @@ inline size_t add_relaxed_precision(std::vector<uint32_t>& words) {
             } else if (op == kOpFDiv || op == kOpFRem || op == kOpFMod || op == kOpDot || op == kOpConvertFToU || op == kOpConvertFToS ||
                        op == kOpIsNan || op == kOpIsInf || (op >= 170 && op <= 206) ||
                        op == 126u || op == 128u || op == 130u || op == 132u || (op >= 134u && op <= 139u) ||
-                       (op >= 142u && op <= 147u) || (op >= 164u && op <= 169u)) {
+                       (op >= 143u && op <= 147u) || (op >= 149u && op <= 152u) || (op >= 164u && op <= 168u) || op == 253u) {
                 if (count >= 3 && words[i + 2] < bound) {
                     defOp[words[i + 2]] = (uint16_t)op;
                     defType[words[i + 2]] = words[i + 1];
@@ -205,7 +205,7 @@ inline size_t add_relaxed_precision(std::vector<uint32_t>& words) {
     for (uint32_t id = 1; id < bound; ++id) {
         if (tainted[id] || alreadyRelaxed[id] || !defType[id] || defType[id] >= bound || !isFloat32Type[defType[id]]) continue;
         const uint16_t op = defOp[id];
-        bool ok = (op == kOpFAdd || op == kOpFSub || op == kOpFMul || op == kOpFNegate || op == kOpVectorTimesScalar);
+        bool ok = (op == kOpFAdd || op == kOpFSub || op == kOpFMul || op == kOpFNegate || op == kOpVectorTimesScalar || op == kOpSelect);
         if (!ok && op == kOpExtInst && glslStdId && defExtSet[id] == glslStdId)
             ok = is_safe_glsl_ext(defExtOp[id]);
         if (ok) add.push_back(id);

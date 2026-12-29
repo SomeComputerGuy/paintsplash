@@ -1306,6 +1306,10 @@ static std::string g_driver_file;  // the installed driver asked for ("dir/lib")
 static bool g_driver_fallback = false;  // ... but the system's runs (libadrenotools falls back when it can't load it)
 namespace { ANativeWindow* present_window_snapshot(); ANativeWindow* drc_window_snapshot(); }
 
+#ifdef __ANDROID__
+extern "C" void crash_cache_driver_maps();
+#endif
+
 static void load_vulkan() {
     void* lib = nullptr;
 #if defined(__aarch64__) && defined(__ANDROID__)
@@ -1323,6 +1327,9 @@ static void load_vulkan() {
     auto gipa = lib ? (PFN_vkGetInstanceProcAddr)dlsym(lib, "vkGetInstanceProcAddr") : nullptr;
     if (!gipa) fatal("Vulkan is not available");
     volkInitializeCustom(gipa);
+#ifdef __ANDROID__
+    crash_cache_driver_maps();
+#endif
 }
 
 // true if the installed driver's library is mapped into the process (the driver loads with the instance)
@@ -1397,6 +1404,9 @@ static bool open_device() {
         if (ir != VK_SUCCESS) fatal("vkCreateInstance failed: VkResult %d", (int)ir);
     }
     volkLoadInstance(R.instance);
+#ifdef __ANDROID__
+    crash_cache_driver_maps();
+#endif
 
     uint32_t n = 0;
     VkResult er = vkEnumeratePhysicalDevices(R.instance, &n, nullptr);

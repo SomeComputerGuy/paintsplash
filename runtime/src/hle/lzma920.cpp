@@ -17,20 +17,20 @@ constexpr uint32_t kOffRemainLen = 72, kOffNeedFlush = 76, kOffNeedInitState = 8
 constexpr uint32_t kOffTempBuf = 92, k2OffPackSize = 112, k2OffUnpackSize = 116, k2OffState = 120;
 constexpr uint32_t k2OffControl = 124, k2OffNeedInitDic = 128, k2OffNeedInitState = 132, k2OffNeedInitProp = 136;
 
-struct LzmaHost {
+struct LzmaSlot {
     CLzmaDec dec{};
-    std::recursive_mutex mu;
-};
-struct Lzma2Host {
-    CLzma2Dec dec{};
+    CLzma2Dec dec2{};
     std::recursive_mutex mu;
 };
 
-std::unordered_map<uint32_t, std::shared_ptr<LzmaHost>> g_decs;
-std::unordered_map<uint32_t, std::shared_ptr<Lzma2Host>> g_decs2;
+std::unordered_map<uint32_t, std::shared_ptr<LzmaSlot>> g_slots;
 std::recursive_mutex g_mu;
 thread_local Cpu* t_alloc_cpu = nullptr;
 thread_local uint32_t t_alloc_ea = 0;
+
+bool valid_guest_range(uint32_t ea, uint64_t bytes) {
+    return bytes <= 0x100000000ull && (uint64_t)ea <= 0x100000000ull - bytes;
+}
 
 uint32_t ptr_guest_ea(const void* p) {
     uintptr_t v = (uintptr_t)p, base = (uintptr_t)PPC_MEM_BASE;
@@ -85,12 +85,11 @@ void sync_all_from_guest(CLzmaDec& dec, uint32_t ea) {
     sync_dic_from_guest(dec, ea);
 }
 
-std::shared_ptr<LzmaHost> dec_state(uint32_t ea) {
-    auto it = g_decs.find(ea);
-    if (it != g_decs.end()) return it->second;
-    auto s = std::make_shared<LzmaHost>();
-    sync_all_from_guest(s->dec, ea);
-    g_decs[ea] = s;
+std::shared_ptr<LzmaSlot> slot_state(uint32_t ea) {
+    auto it = g_slots.find(ea);
+    if (it != g_slots.end()) return it->second;
+    auto s = std::make_shared<LzmaSlot>();
+    g_slots[ea] = s;
     return s;
 }
 
@@ -106,16 +105,6 @@ void sync2_extra_from_guest(CLzma2Dec& dec, uint32_t ea) {
     dec.state = (int)ld32(ea + k2OffState); dec.control = ld8(ea + k2OffControl);
     dec.needInitDic = (Bool)ld32(ea + k2OffNeedInitDic); dec.needInitState = (Bool)ld32(ea + k2OffNeedInitState);
     dec.needInitProp = (Bool)ld32(ea + k2OffNeedInitProp);
-}
-
-std::shared_ptr<Lzma2Host> dec2_state(uint32_t ea) {
-    auto it = g_decs2.find(ea);
-    if (it != g_decs2.end()) return it->second;
-    auto s = std::make_shared<Lzma2Host>();
-    sync_all_from_guest(s->dec.decoder, ea);
-    sync2_extra_from_guest(s->dec, ea);
-    g_decs2[ea] = s;
-    return s;
 }
 
 void* shim_alloc(void* p, size_t size) {
@@ -156,10 +145,10 @@ struct AllocGuard {
 HLE(lzma920, LzmaDec_Init) {
     uint32_t ea = arg(c, 0);
     if (!ea) return;
-    std::shared_ptr<LzmaHost> s;
+    std::shared_ptr<LzmaSlot> s;
     {
         std::lock_guard<std::recursive_mutex> lk(g_mu);
-        s = dec_state(ea);
+        s = slot_state(ea);
     }
     std::lock_guard<std::recursive_mutex> dlk(s->mu);
     sync_all_from_guest(s->dec, ea);
@@ -169,15 +158,14 @@ HLE(lzma920, LzmaDec_Init) {
 
 HLE(lzma920, LzmaDec_AllocateProbs) {
     uint32_t ea = arg(c, 0), props = arg(c, 1), props_size = arg(c, 2), alloc_ea = arg(c, 3);
-    if (!ea || !props) {
+    if (!ea || !props || !valid_guest_range(props, props_size)) {
         ret(c, (uint32_t)SZ_ERROR_PARAM);
         return;
     }
-    std::shared_ptr<LzmaHost> s;
+    std::shared_ptr<LzmaSlot> s;
     {
         std::lock_guard<std::recursive_mutex> lk(g_mu);
-        s = dec_state(ea);
-        g_decs2.erase(ea);
+        s = slot_state(ea);
     }
     std::lock_guard<std::recursive_mutex> dlk(s->mu);
     sync_all_from_guest(s->dec, ea);
@@ -193,21 +181,21 @@ HLE(lzma920, LzmaDec_AllocateProbs) {
 HLE(lzma920, LzmaDec_FreeProbs) {
     uint32_t ea = arg(c, 0), alloc_ea = arg(c, 1);
     if (!ea) return;
-    std::shared_ptr<LzmaHost> s;
+    std::shared_ptr<LzmaSlot> s;
     {
         std::lock_guard<std::recursive_mutex> lk(g_mu);
-        s = dec_state(ea);
+        s = slot_state(ea);
     }
+    std::lock_guard<std::recursive_mutex> dlk(s->mu);
+    sync_all_from_guest(s->dec, ea);
     {
-        std::lock_guard<std::recursive_mutex> dlk(s->mu);
-        sync_all_from_guest(s->dec, ea);
         AllocGuard guard(c, alloc_ea);
         LzmaDec_FreeProbs(&s->dec, &g_host_alloc);
-        sync_to_guest(s->dec, ea);
     }
+    sync_to_guest(s->dec, ea);
     std::lock_guard<std::recursive_mutex> lk(g_mu);
-    g_decs.erase(ea);
-    g_decs2.erase(ea);
+    auto it = g_slots.find(ea);
+    if (it != g_slots.end() && it->second.get() == s.get() && s.use_count() == 2) g_slots.erase(it);
 }
 
 HLE(lzma920, LzmaDec_DecodeToDic) {
@@ -217,22 +205,28 @@ HLE(lzma920, LzmaDec_DecodeToDic) {
         ret(c, (uint32_t)SZ_ERROR_PARAM);
         return;
     }
-    std::shared_ptr<LzmaHost> s;
+    std::shared_ptr<LzmaSlot> s;
     {
         std::lock_guard<std::recursive_mutex> lk(g_mu);
-        s = dec_state(ea);
+        s = slot_state(ea);
     }
     SizeT src_len = ld32(src_len_ptr);
+    if (src && !valid_guest_range(src, src_len)) {
+        ret(c, (uint32_t)SZ_ERROR_PARAM);
+        return;
+    }
     ELzmaStatus status = LZMA_STATUS_NOT_SPECIFIED;
-    SRes r;
+    SRes r = SZ_ERROR_PARAM;
     bool hasProbs = false;
     {
         BlockingScope b;
         std::lock_guard<std::recursive_mutex> dlk(s->mu);
         sync_all_from_guest(s->dec, ea);
-        hasProbs = s->dec.probs != nullptr;
+        uint32_t dic_ea = ld32(ea + kOffDic);
+        uint32_t dic_buf_size = ld32(ea + kOffDicBufSize);
+        bool dic_ok = !dic_ea || (valid_guest_range(dic_ea, dic_limit) && valid_guest_range(dic_ea, dic_buf_size));
+        hasProbs = s->dec.probs != nullptr && dic_ok;
         if (hasProbs) {
-            uint32_t dic_ea = ld32(ea + kOffDic);
             size_t prev = s->dec.dicPos;
             r = LzmaDec_DecodeToDic(&s->dec, dic_limit, src ? mem::ptr(src) : nullptr, &src_len,
                                     (ELzmaFinishMode)finish_mode, &status);
@@ -253,17 +247,17 @@ HLE(lzma920, LzmaDec_DecodeToDic) {
 HLE(lzma920, Lzma2Dec_Init) {
     uint32_t ea = arg(c, 0);
     if (!ea) return;
-    std::shared_ptr<Lzma2Host> s;
+    std::shared_ptr<LzmaSlot> s;
     {
         std::lock_guard<std::recursive_mutex> lk(g_mu);
-        s = dec2_state(ea);
+        s = slot_state(ea);
     }
     std::lock_guard<std::recursive_mutex> dlk(s->mu);
-    sync_all_from_guest(s->dec.decoder, ea);
-    sync2_extra_from_guest(s->dec, ea);
-    Lzma2Dec_Init(&s->dec);
-    sync_to_guest(s->dec.decoder, ea);
-    sync2_extra_to_guest(s->dec, ea);
+    sync_all_from_guest(s->dec2.decoder, ea);
+    sync2_extra_from_guest(s->dec2, ea);
+    Lzma2Dec_Init(&s->dec2);
+    sync_to_guest(s->dec2.decoder, ea);
+    sync2_extra_to_guest(s->dec2, ea);
 }
 
 HLE(lzma920, Lzma2Dec_AllocateProbs) {
@@ -272,22 +266,21 @@ HLE(lzma920, Lzma2Dec_AllocateProbs) {
         ret(c, (uint32_t)SZ_ERROR_PARAM);
         return;
     }
-    std::shared_ptr<Lzma2Host> s;
+    std::shared_ptr<LzmaSlot> s;
     {
         std::lock_guard<std::recursive_mutex> lk(g_mu);
-        s = dec2_state(ea);
-        g_decs.erase(ea);
+        s = slot_state(ea);
     }
     std::lock_guard<std::recursive_mutex> dlk(s->mu);
-    sync_all_from_guest(s->dec.decoder, ea);
-    sync2_extra_from_guest(s->dec, ea);
+    sync_all_from_guest(s->dec2.decoder, ea);
+    sync2_extra_from_guest(s->dec2, ea);
     SRes r;
     {
         AllocGuard guard(c, alloc_ea);
-        r = Lzma2Dec_AllocateProbs(&s->dec, (Byte)prop, &g_host_alloc);
+        r = Lzma2Dec_AllocateProbs(&s->dec2, (Byte)prop, &g_host_alloc);
     }
-    sync_to_guest(s->dec.decoder, ea);
-    sync2_extra_to_guest(s->dec, ea);
+    sync_to_guest(s->dec2.decoder, ea);
+    sync2_extra_to_guest(s->dec2, ea);
     ret(c, (uint32_t)r);
 }
 
@@ -298,30 +291,36 @@ HLE(lzma920, Lzma2Dec_DecodeToDic) {
         ret(c, (uint32_t)SZ_ERROR_PARAM);
         return;
     }
-    std::shared_ptr<Lzma2Host> s;
+    std::shared_ptr<LzmaSlot> s;
     {
         std::lock_guard<std::recursive_mutex> lk(g_mu);
-        s = dec2_state(ea);
+        s = slot_state(ea);
     }
     SizeT src_len = ld32(src_len_ptr);
+    if (src && !valid_guest_range(src, src_len)) {
+        ret(c, (uint32_t)SZ_ERROR_PARAM);
+        return;
+    }
     ELzmaStatus status = LZMA_STATUS_NOT_SPECIFIED;
-    SRes r;
+    SRes r = SZ_ERROR_PARAM;
     bool hasProbs = false;
     {
         BlockingScope b;
         std::lock_guard<std::recursive_mutex> dlk(s->mu);
-        sync_all_from_guest(s->dec.decoder, ea);
-        sync2_extra_from_guest(s->dec, ea);
-        hasProbs = s->dec.decoder.probs != nullptr;
+        sync_all_from_guest(s->dec2.decoder, ea);
+        sync2_extra_from_guest(s->dec2, ea);
+        uint32_t dic_ea = ld32(ea + kOffDic);
+        uint32_t dic_buf_size = ld32(ea + kOffDicBufSize);
+        bool dic_ok = !dic_ea || (valid_guest_range(dic_ea, dic_limit) && valid_guest_range(dic_ea, dic_buf_size));
+        hasProbs = s->dec2.decoder.probs != nullptr && dic_ok;
         if (hasProbs) {
-            uint32_t dic_ea = ld32(ea + kOffDic);
-            size_t prev = s->dec.decoder.dicPos;
-            r = Lzma2Dec_DecodeToDic(&s->dec, dic_limit, src ? mem::ptr(src) : nullptr, &src_len,
+            size_t prev = s->dec2.decoder.dicPos;
+            r = Lzma2Dec_DecodeToDic(&s->dec2, dic_limit, src ? mem::ptr(src) : nullptr, &src_len,
                                      (ELzmaFinishMode)finish_mode, &status);
-            if (dic_ea && s->dec.decoder.dicPos > prev)
-                memw::mark(dic_ea + (uint32_t)prev, (uint32_t)(s->dec.decoder.dicPos - prev));
-            sync_to_guest(s->dec.decoder, ea);
-            sync2_extra_to_guest(s->dec, ea);
+            if (dic_ea && s->dec2.decoder.dicPos > prev)
+                memw::mark(dic_ea + (uint32_t)prev, (uint32_t)(s->dec2.decoder.dicPos - prev));
+            sync_to_guest(s->dec2.decoder, ea);
+            sync2_extra_to_guest(s->dec2, ea);
         }
     }
     if (!hasProbs) {

@@ -424,17 +424,6 @@ using recomp::compile_code, recomp::g_compile_cancel, recomp::g_compile_progress
 // before starting and runs the compile on a Java thread with a progress screen
 
 // true if the game code has to be compiled (first start, new APK or game files)
-JNI_FN(jboolean, needsCompile)(JNIEnv* env, jclass, jstring gameDir, jstring codeDir) {
-    packs::init(jstr(env, gameDir));  // mod packs change the code (packs.h)
-    std::string key = recomp::code_cache_key(gameid::game_rpx_path(jstr(env, gameDir)));
-    if (!recomp::code_cache_ready(jstr(env, codeDir), key)) {
-        recomp::begin_code_cache(jstr(env, codeDir));
-        return true;
-    }
-    g_compile_cancel = true;
-    return false;
-}
-
 struct EarlyCompile {
     std::string key, err;
     std::vector<std::string> objects;
@@ -449,6 +438,27 @@ struct EarlyCompile {
 static EarlyCompile& g_early = *new EarlyCompile;
 static std::mutex g_early_mu;
 
+JNI_FN(jboolean, needsCompile)(JNIEnv* env, jclass, jstring gameDir, jstring codeDir) {
+    std::string game = jstr(env, gameDir), dir = jstr(env, codeDir);
+    std::lock_guard<std::mutex> lk(g_early_mu);
+    if (g_early.thread.joinable()) {
+        if (recomp::code_cache_ready(dir, g_early.key)) {
+            g_compile_cancel = true;
+            g_early.join("");
+            return false;
+        }
+        return true;
+    }
+    packs::init(game);  // mod packs change the code (packs.h)
+    std::string key = recomp::code_cache_key(gameid::game_rpx_path(game));
+    if (!recomp::code_cache_ready(dir, key)) {
+        recomp::begin_code_cache(dir);
+        return true;
+    }
+    g_compile_cancel = true;
+    return false;
+}
+
 static void compile_early(const std::string& gameDir, const std::string& codeDir) {
     std::lock_guard<std::mutex> lk(g_early_mu);
     g_early.join("");
@@ -457,6 +467,8 @@ static void compile_early(const std::string& gameDir, const std::string& codeDir
     if (g_early.key.empty() || recomp::code_cache_ready(codeDir, g_early.key)) return;
     recomp::begin_code_cache(codeDir);
     g_compile_cancel = false;
+    g_early.objects.clear();
+    g_early.err.clear();
     g_early.thread = std::thread([gameDir, codeDir] { g_early.err = compile_code(gameDir, codeDir, g_early.objects); });
 }
 

@@ -6,6 +6,11 @@
 // result, which is upsampled to 48 kHz and sent to the host as stereo.
 // Behaviour follows Cemu's snd_core (ax_mix.cpp, ax_ist.cpp, ax_aux.cpp).
 #include <pthread.h>
+#if defined(__aarch64__)
+#include <arm_neon.h>
+#elif defined(__SSE2__)
+#include <emmintrin.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -175,7 +180,7 @@ int32_t next_sample(Voice& v) {
         v.yn1 = (int16_t)s;
         uint32_t end = v.end_abs;
         if ((end & 15) < 2) end += 2 - (end & 15);  // unreachable header position (see Cemu)
-        if (off == end) voice_end(v);
+        if (off >= end) voice_end(v);
         else v.cur_abs = off + 1;
         return s;
     }
@@ -183,7 +188,7 @@ int32_t next_sample(Voice& v) {
     case PCM8: s = (int8_t)*mem::ptr(v.cur_abs) << 8; break;
     default: v.state = 0; return 0;
     }
-    if (v.cur_abs == v.end_abs) voice_end(v);
+    if (v.cur_abs >= v.end_abs) voice_end(v);
     else v.cur_abs++;
     return s;
 }
@@ -261,7 +266,17 @@ void mix_into(const float* in, float* out, ChMix& m) {
         }
         m.vol = (uint16_t)std::clamp(vol * 32768.0f, 0.0f, 65535.0f);
     } else {
-        for (int i = 0; i < kSamples; i++) out[i] += in[i] * vol;
+        int i = 0;
+#if defined(__aarch64__)
+        float32x4_t vv = vdupq_n_f32(vol);
+        for (; i + 4 <= kSamples; i += 4)
+            vst1q_f32(out + i, vaddq_f32(vld1q_f32(out + i), vmulq_f32(vld1q_f32(in + i), vv)));
+#elif defined(__SSE2__)
+        __m128 vv = _mm_set1_ps(vol);
+        for (; i + 4 <= kSamples; i += 4)
+            _mm_storeu_ps(out + i, _mm_add_ps(_mm_loadu_ps(out + i), _mm_mul_ps(_mm_loadu_ps(in + i), vv)));
+#endif
+        for (; i < kSamples; i++) out[i] += in[i] * vol;
     }
 }
 
@@ -344,6 +359,7 @@ struct GuestBuffers {
 int g_aux_frame = 0, g_silent = 0;
 constexpr int kEchoFrames = 1500;
 float g_up_hist[kTvChannels] = {};
+float g_post_hist[2] = {};
 
 void init_buffers() {
     for (auto& f : G.aux)
@@ -471,10 +487,9 @@ void output_frame(Cpu* c) {
         if (before) {
             for (int i = 0; i < kSamples48; i++) lr[ch][i] = (int32_t)ld32(G.tv48 + 4 * (ch * n + i));
         } else {
-            static float hist2[2];
             int32_t in[kSamples];
             for (int i = 0; i < kSamples; i++) in[i] = (int32_t)ld32(G.tv48 + 4 * (ch * n + i));
-            upsample(in, lr[ch], hist2[ch], 0);
+            upsample(in, lr[ch], g_post_hist[ch], 0);
         }
     }
     // GamePad-only sounds (own resampling history, kept going while off: switching on leaks no old tail)
@@ -698,6 +713,7 @@ void ax_ss_load(ss::Reader& r) {
     g_user_prot_n = 0;
     for (auto& e : g_voice_prot) e = ProtEntry{};
     memset(g_up_hist, 0, sizeof g_up_hist);
+    memset(g_post_hist, 0, sizeof g_post_hist);
     r.bytes(g_drc_main, sizeof g_drc_main);
     memset(g_gamepad_only_hist, 0, sizeof g_gamepad_only_hist);
     audio::flush();

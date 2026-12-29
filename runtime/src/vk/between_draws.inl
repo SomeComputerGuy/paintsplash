@@ -235,7 +235,7 @@ bool record(const uint32_t* regs, const Prepared& P, Again& a) {
             t.slot[t.blocks] = (uint8_t)i;
             t.block[t.blocks++] = {w.addr, size, keep_shared(w.addr, size)};
         }
-        const std::vector<uint8_t>& vars = rm.uniformVarsBufferBindingPoint >= 0 ? g_last_vars[s].data : none;
+        const std::vector<uint8_t>& vars = rm.uniformVarsBufferBindingPoint >= 0 ? g_last_vars[s][g_last_vars_cur[s]].data : none;
         if (rm.uniformVarsBufferBindingPoint >= 0) {
             if (vars.size() < t.sh->varsRange) return false;
             t.vars = g_now.keep(vars.data(), t.sh->varsRange);

@@ -20,6 +20,7 @@
 
 #ifdef __ANDROID__
 #include <android/log.h>
+#include <link.h>
 #endif
 #ifdef ENABLE_VULKAN
 namespace gfx {
@@ -65,6 +66,11 @@ static char g_driver_probe[512];
 static char g_driver_lib[256];
 static char g_driver_dir_tail[256];
 static char g_hook_dir_tail[256];
+struct DriverRange {
+    uintptr_t lo, hi;
+};
+static DriverRange g_driver_ranges[128];
+static std::atomic<int> g_driver_range_count{0};
 
 static void capture_dir_tail(const char* env_val, char* out, size_t cap) {
     out[0] = 0;
@@ -82,31 +88,55 @@ static void capture_dir_tail(const char* env_val, char* out, size_t cap) {
     out[2 + seg] = 0;
 }
 
-static bool is_driver_frame(uintptr_t addr) {
-    if (!addr) return false;
-    uint32_t gf, off;
-    if (crash_info::guest_function(addr, &gf, &off)) return false;
-    Dl_info di{};
-    if (!dladdr((const void*)addr, &di) || !di.dli_fname) return false;
-    if (g_driver_dir_tail[0] && strstr(di.dli_fname, g_driver_dir_tail)) return true;
-    if (g_hook_dir_tail[0] && strstr(di.dli_fname, g_hook_dir_tail)) return true;
-    const char* base = strrchr(di.dli_fname, '/');
-    base = base ? base + 1 : di.dli_fname;
+static bool path_is_driver(const char* path) {
+    if (!path || !*path) return false;
+    if (g_driver_dir_tail[0] && strstr(path, g_driver_dir_tail)) return true;
+    if (g_hook_dir_tail[0] && strstr(path, g_hook_dir_tail)) return true;
+    const char* base = strrchr(path, '/');
+    base = base ? base + 1 : path;
     if (g_driver_lib[0] && strcmp(base, g_driver_lib) == 0) return true;
     if (strcmp(base, "libvulkan.so") == 0 || strcmp(base, "libmain_hook.so") == 0 || strcmp(base, "libhook_impl.so") == 0) return true;
     return false;
 }
 
-static void clear_probe_if_game_crash(uintptr_t pc) {
+extern "C" void crash_cache_driver_maps() {
+    int count = 0;
+    dl_iterate_phdr(
+        [](struct dl_phdr_info* info, size_t, void* arg) -> int {
+            int& n = *(int*)arg;
+            if (!info->dlpi_name || !path_is_driver(info->dlpi_name)) return 0;
+            for (int i = 0; i < info->dlpi_phnum && n < 128; i++) {
+                if (info->dlpi_phdr[i].p_type != PT_LOAD || !info->dlpi_phdr[i].p_memsz) continue;
+                uintptr_t lo = (uintptr_t)info->dlpi_addr + (uintptr_t)info->dlpi_phdr[i].p_vaddr;
+                uintptr_t hi = lo + (uintptr_t)info->dlpi_phdr[i].p_memsz;
+                g_driver_ranges[n++] = {lo, hi};
+            }
+            return 0;
+        },
+        &count);
+    g_driver_range_count.store(count, std::memory_order_release);
+}
+
+static bool addr_in_driver_ranges(uintptr_t addr) {
+    if (!addr) return false;
+    const int n = g_driver_range_count.load(std::memory_order_acquire);
+    for (int i = 0; i < n; i++)
+        if (addr >= g_driver_ranges[i].lo && addr < g_driver_ranges[i].hi) return true;
+    return false;
+}
+
+static void clear_probe_if_game_crash(uintptr_t pc, uintptr_t lr) {
     if (!g_driver_probe[0] || !threads::current()) return;
 #ifdef ENABLE_VULKAN
     if (gfx::driver_fallback()) return;
 #endif
-    if (is_driver_frame(pc)) return;
-    void* frames[64];
-    int nf = platform::capture_backtrace(frames, 64);
-    for (int i = 0; i < nf; i++)
-        if (is_driver_frame((uintptr_t)frames[i])) return;
+    uint32_t gf, off;
+    if (pc && crash_info::guest_function(pc, &gf, &off)) {
+        unlink(g_driver_probe);
+        g_driver_probe[0] = 0;
+        return;
+    }
+    if (addr_in_driver_ranges(pc) || addr_in_driver_ranges(lr)) return;
     unlink(g_driver_probe);
     g_driver_probe[0] = 0;
 }
@@ -218,16 +248,26 @@ static void crash_handler(int sig, siginfo_t* si, void* uctx) {
     g_crash_tid = gettid();
 #endif
     uintptr_t pc = 0;
+#ifdef __ANDROID__
+    uintptr_t lr = 0;
+#endif
 #if defined(__aarch64__) && defined(__APPLE__)
     if (uctx) pc = (uintptr_t)((ucontext_t*)uctx)->uc_mcontext->__ss.__pc;
 #elif defined(__aarch64__)
-    if (uctx) pc = (uintptr_t)((ucontext_t*)uctx)->uc_mcontext.pc;
+    if (uctx) {
+        pc = (uintptr_t)((ucontext_t*)uctx)->uc_mcontext.pc;
+#ifdef __ANDROID__
+        lr = (uintptr_t)((ucontext_t*)uctx)->uc_mcontext.regs[30];
+#endif
+    }
 #elif defined(__x86_64__) && defined(__linux__)
     if (uctx) pc = (uintptr_t)((ucontext_t*)uctx)->uc_mcontext.gregs[REG_RIP];
 #endif
+#ifdef __ANDROID__
+    clear_probe_if_game_crash(pc, lr);
+#endif
     crash_report(sig, si->si_addr, pc);
 #ifdef __ANDROID__
-    clear_probe_if_game_crash(pc);
     // hand the fault to the previous handler (debuggerd writes its tombstone): returning re-executes
     // the faulting instruction; abort() would remove that handler first, so it gets the signal now
     sigaction(sig, &g_prev_action[sig], nullptr);
@@ -339,6 +379,7 @@ static void install_crash_handler() {
         memcpy(g_driver_lib, v, strlen(v) + 1);
     capture_dir_tail(getenv("PAINTSPLASH_GPU_DRIVER_DIR"), g_driver_dir_tail, sizeof g_driver_dir_tail);
     capture_dir_tail(getenv("PAINTSPLASH_GPU_HOOK_DIR"), g_hook_dir_tail, sizeof g_hook_dir_tail);
+    crash_cache_driver_maps();
 #endif
     if (const char* v = getenv("PAINTSPLASH_APP_VERSION")) {
         std::string s;
