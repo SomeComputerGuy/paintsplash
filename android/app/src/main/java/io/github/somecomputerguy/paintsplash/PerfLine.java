@@ -44,12 +44,17 @@ final class PerfLine {
     }
 
     static List<String> quality(boolean edgeSmoothing, boolean depthOfField, int bloom, int shadows, boolean aniso) {
+        return quality(edgeSmoothing, depthOfField, bloom, shadows, aniso, false);
+    }
+
+    static List<String> quality(boolean edgeSmoothing, boolean depthOfField, int bloom, int shadows, boolean aniso, boolean fastShaders) {
         List<String> l = new ArrayList<>();
         if (!edgeSmoothing) l.add("FXAA off");
         if (!depthOfField) l.add("DoF off");
         if (bloom < 100) l.add("Bloom " + (bloom > 0 ? bloom + "%" : "off"));
         if (shadows < 2) l.add(shadows == 1 ? "Near shadows only" : "Shadows off");
         if (aniso) l.add("Aniso 16×");
+        if (fastShaders) l.add("Fast shaders");
         return l;
     }
 

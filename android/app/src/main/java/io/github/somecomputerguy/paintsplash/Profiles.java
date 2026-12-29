@@ -12,7 +12,7 @@ final class Profiles {
 
     static final Object[][] THOR = {
             {"output_res", 0}, {"res_scale", "1.5"}, {"res_scale_drc", "auto"}, {"dyn_res_min", 0},
-            {"edge_smoothing", false}, {"depth_of_field", true}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", true},
+            {"edge_smoothing", false}, {"depth_of_field", true}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", true}, {"fast_shaders", false},
             {"fps_generated", true}, {"fg_enabled", false}, {"fg_flow_scale", "1"},
             {"drc_shape", DrcShape.EXTEND}, {"cut_top", true}, {"tv_aspect", 0},
             {LevelHud.MAP, true},
@@ -21,25 +21,25 @@ final class Profiles {
 
     static final Object[][] SHIELD = {
             {"output_res", 720}, {"res_scale", "1"}, {"res_scale_drc", "auto"}, {"dyn_res_min", 0},
-            {"edge_smoothing", false}, {"depth_of_field", true}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", true},
+            {"edge_smoothing", false}, {"depth_of_field", true}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", true}, {"fast_shaders", false},
             {"fps_generated", true}, {"fg_enabled", false},
     };
 
     static final Object[][] PRO = {
             {"output_res", 0}, {"res_scale", "2"}, {"res_scale_drc", "auto"}, {"dyn_res_min", 0},
-            {"edge_smoothing", false}, {"depth_of_field", true}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", true},
+            {"edge_smoothing", false}, {"depth_of_field", true}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", true}, {"fast_shaders", false},
             {"fps_generated", true}, {"fg_enabled", false},
     };
 
     static final Object[][] PIXEL = {
             {"output_res", 0}, {"res_scale", "1.5"}, {"res_scale_drc", "auto"}, {"dyn_res_min", 0},
-            {"edge_smoothing", false}, {"depth_of_field", true}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", true},
+            {"edge_smoothing", false}, {"depth_of_field", true}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", true}, {"fast_shaders", false},
             {FrameRate.KEY_120, true}, {"fps_generated", true}, {"fg_enabled", false},
     };
 
     static final Object[][] ORANGE = {
             {"output_res", 720}, {"res_scale", "1"}, {"res_scale_drc", "1"}, {"dyn_res_min", 0},
-            {"edge_smoothing", true}, {"depth_of_field", true}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", false},
+            {"edge_smoothing", true}, {"depth_of_field", true}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", false}, {"fast_shaders", false},
             {"fps_generated", false}, {"fg_enabled", false}, {"tv_aspect", 0},
     };
 
@@ -48,7 +48,7 @@ final class Profiles {
             case "res_scale": case "res_scale_drc": return "auto";
             case "fg_flow_scale": return "0.5";
             case "bloom_strength": case "shadows": return live.applyAsInt(key);
-            case "edge_smoothing": case "depth_of_field": case "aniso": return live.applyAsInt(key) != 0;
+            case "edge_smoothing": case "depth_of_field": case "aniso": case "fast_shaders": return live.applyAsInt(key) != 0;
             case LevelHud.MAP: case "cut_top": return true;
             case "fps_generated": case "fg_enabled": return false;
             case "drc_shape": return DrcShape.DEFAULT;

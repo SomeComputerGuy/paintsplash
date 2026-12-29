@@ -2198,7 +2198,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** the overlay's settings lines: the picture quality settings not at their default (the resolution and the driver are in ControlsView) */
     java.util.List<String> perfSettingsLines() {
         return PerfLine.quality(Native.getOption("edge_smoothing") != 0, Native.getOption("depth_of_field") != 0,
-                Native.getOption("bloom_strength"), Native.getOption("shadows"), Native.getOption("aniso") != 0);
+                Native.getOption("bloom_strength"), Native.getOption("shadows"), Native.getOption("aniso") != 0,
+                Native.getOption("fast_shaders") != 0);
     }
 
     // "Qualcomm Adreno driver v762.24 (07/17/24)" -> "Qualcomm v762.24",

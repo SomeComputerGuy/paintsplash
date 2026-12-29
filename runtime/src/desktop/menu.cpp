@@ -190,7 +190,8 @@ std::vector<Row> quality() {
     return {title("opt_page_quality"), toggle("opt_edge_smoothing", "opt_edge_smoothing_hint", "edge_smoothing", true),
             toggle("opt_depth_of_field", "opt_depth_of_field_hint", "depth_of_field", true),
             choice("opt_bloom", "opt_bloom_hint", "bloom_strength", kBloom, bloom, 100),
-            choice("opt_shadows", "opt_shadows_hint", "shadows", kShadows, {text("opt_off"), text("opt_shadows_near"), text("opt_shadows_all")}, 2), toggle("opt_aniso", "opt_aniso_hint", "aniso", false)};
+            choice("opt_shadows", "opt_shadows_hint", "shadows", kShadows, {text("opt_off"), text("opt_shadows_near"), text("opt_shadows_all")}, 2),
+            toggle("opt_aniso", "opt_aniso_hint", "aniso", false), toggle("opt_fast_shaders", "opt_fast_shaders_hint", "fast_shaders", false)};
 }
 
 Row task_perf() {

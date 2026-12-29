@@ -200,7 +200,7 @@
     <string name="opt_edge_smoothing">Edge smoothing</string>
     <string name="opt_edge_smoothing_hint">The original game softens the picture a little to hide jagged edges. Off: crisper; best at a high resolution.</string>
     <string name="opt_page_quality">Picture quality</string>
-    <string name="opt_page_quality_hint">Edge smoothing, depth of field, bloom, shadows, texture filtering</string>
+    <string name="opt_page_quality_hint">Edge smoothing, depth of field, bloom, shadows, texture filtering, faster shaders</string>
     <string name="opt_page_screen">Screens</string>
     <string name="opt_page_advanced">Advanced</string>
     <string name="opt_group_more">More</string>
