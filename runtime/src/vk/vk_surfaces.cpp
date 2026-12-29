@@ -1692,6 +1692,7 @@ void upload_surface(Surface* s) {
     if (hash == s->contentHash) return;
     s->contentHash = hash;
     s->letters = nullptr;
+    s->knownFinite = false;
     s->writeSeq = next_write_seq();  // fresh CPU data is now the newest version of this memory
     g_stat_uploads++;
 
@@ -2074,6 +2075,10 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
                            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &b, linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST);
         }
         mark_gpu_written(dst);
+        if (!dst->isDepth) {
+            const bool fullCopy = dst->img.layers == 1 && src->img.layers == 1;
+            dst->knownFinite = fullCopy ? src->knownFinite : (dst->knownFinite && src->knownFinite);
+        }
         if (copied) dst->clearSeq = dst->writeSeq;
         if (!dst->isDepth) {
             LinearCopy lc{};
@@ -2123,6 +2128,7 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
 void ss_reset_surfaces() {
     for (auto& [a, s] : R.surfaces) {
         s->dirty = true;
+        s->knownFinite = false;
         s->lastCheckedFrame = ~0ull;
     }
 }
@@ -2300,6 +2306,7 @@ void ss_load_surfaces(ss::FileReader& r) {
         if (!s || s->slices != 1 || s->img.layers != 1 || !texels_readable(s)) continue;
         write_guest_texels(s, texels);
         mark_gpu_written(s);
+        s->knownFinite = false;
         s->writeStreak = 1;
         s->lastSampledFrame = R.frame;
         s->sampledSinceWrite = sampled;

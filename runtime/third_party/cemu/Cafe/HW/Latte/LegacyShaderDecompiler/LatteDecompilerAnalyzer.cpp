@@ -343,6 +343,8 @@ void LatteDecompiler_analyzeTEXClause(LatteDecompilerShaderContext* shaderContex
 			if( texInstruction.textureFetch.samplerIndex != 0 )
 				debugBreakpoint(); // sampler is ignored and should be 0
 			shaderContext->output->textureUnitMask[texInstruction.textureFetch.textureIndex] = true;
+			if (texInstruction.opcode == GPU7_TEX_INST_GET_TEXTURE_RESINFO)
+				shaderContext->analyzer.texUnitUsesResInfo.set(texInstruction.textureFetch.textureIndex);
 		}
 		else if( texInstruction.opcode == GPU7_TEX_INST_SET_CUBEMAP_INDEX )
 		{
@@ -612,6 +614,8 @@ namespace LatteDecompiler
 				decompilerContext->hasUniformVarBlock = true; // uf_tex%dScale
 			}
 		}
+		if (decompilerContext->analyzer.texUnitUsesResInfo.any())
+			decompilerContext->hasUniformVarBlock = true; // uf_tex%dResInfo
 		// assign binding point to uniform var block
 		if (decompilerContext->hasUniformVarBlock)
 		{

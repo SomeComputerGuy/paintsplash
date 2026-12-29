@@ -2122,9 +2122,18 @@ void _emitALUClauseCode(LatteDecompilerShaderContext* shaderContext, LatteDecomp
 			else if( outputDataType == LATTE_DECOMPILER_DTYPE_SIGNED_INT )
 			{
 				_emitInstructionOutputVariableName(shaderContext, &aluInstruction);
-				src->add(" = clampFI32(");
-				_emitInstructionOutputVariableName(shaderContext, &aluInstruction);
-				src->add(");" _CRLF);
+				if (aluInstruction.destCannotBeNaN)
+				{
+					src->add(" = floatBitsToInt(clamp(intBitsToFloat(");
+					_emitInstructionOutputVariableName(shaderContext, &aluInstruction);
+					src->add("), 0.0, 1.0));" _CRLF);
+				}
+				else
+				{
+					src->add(" = clampFI32(");
+					_emitInstructionOutputVariableName(shaderContext, &aluInstruction);
+					src->add(");" _CRLF);
+				}
 			}
 			else
 			{
@@ -2740,21 +2749,35 @@ void _emitTEXSampleTextureCode(LatteDecompilerShaderContext* shaderContext, Latt
 void _emitTEXGetTextureResInfoCode(LatteDecompilerShaderContext* shaderContext, LatteDecompilerTEXInstruction* texInstruction)
 {
 	StringBuf* src = shaderContext->shaderSource;
-	const auto texture = fmt::format("{}{}", _getTextureUnitVariablePrefixName(shaderContext->shaderType), texInstruction->textureFetch.textureIndex);
-	const auto dim = shaderContext->shader->textureUnitDim[texInstruction->textureFetch.textureIndex];
+	const sint32 unit = texInstruction->textureFetch.textureIndex;
+	const auto dim = shaderContext->shader->textureUnitDim[unit];
 	src->add("{" _CRLF);
-	src->addFmt("int levels = textureQueryLevels({});" _CRLF, texture);
-	src->add("int mip = clamp(");
-	_emitTEXSampleCoordInputComponent(shaderContext, texInstruction, 3, LATTE_DECOMPILER_DTYPE_SIGNED_INT);
-	src->add(", 0, levels - 1);" _CRLF);
-	if (dim == Latte::E_DIM::DIM_1D)
-		src->addFmt("ivec4 info = ivec4(textureSize({}, mip), 0, 0, levels);" _CRLF, texture);
-	else if (dim == Latte::E_DIM::DIM_1D_ARRAY || dim == Latte::E_DIM::DIM_2D || dim == Latte::E_DIM::DIM_2D_MSAA)
-		src->addFmt("ivec4 info = ivec4(textureSize({}, mip), 0, levels);" _CRLF, texture);
-	else if (dim == Latte::E_DIM::DIM_CUBEMAP)
-		src->addFmt("ivec4 info = ivec4(textureSize({}, mip).xy, 0, levels);" _CRLF, texture);
+	if (texInstruction->textureFetch.srcSel[3] == 4)
+	{
+		if (dim == Latte::E_DIM::DIM_1D)
+			src->addFmt("ivec4 info = ivec4(uf_tex{}ResInfo.x, 0, 0, uf_tex{}ResInfo.w);" _CRLF, unit, unit);
+		else if (dim == Latte::E_DIM::DIM_1D_ARRAY || dim == Latte::E_DIM::DIM_2D || dim == Latte::E_DIM::DIM_2D_MSAA || dim == Latte::E_DIM::DIM_CUBEMAP)
+			src->addFmt("ivec4 info = ivec4(uf_tex{}ResInfo.xy, 0, uf_tex{}ResInfo.w);" _CRLF, unit, unit);
+		else
+			src->addFmt("ivec4 info = uf_tex{}ResInfo;" _CRLF, unit);
+	}
 	else
-		src->addFmt("ivec4 info = ivec4(textureSize({}, mip), levels);" _CRLF, texture);
+	{
+		src->addFmt("int levels = uf_tex{}ResInfo.w;" _CRLF, unit);
+		src->add("int mip = clamp(");
+		_emitTEXSampleCoordInputComponent(shaderContext, texInstruction, 3, LATTE_DECOMPILER_DTYPE_SIGNED_INT);
+		src->add(", 0, levels - 1);" _CRLF);
+		if (dim == Latte::E_DIM::DIM_1D)
+			src->addFmt("ivec4 info = ivec4(max(uf_tex{}ResInfo.x >> mip, 1), 0, 0, levels);" _CRLF, unit);
+		else if (dim == Latte::E_DIM::DIM_1D_ARRAY)
+			src->addFmt("ivec4 info = ivec4(max(uf_tex{}ResInfo.x >> mip, 1), uf_tex{}ResInfo.y, 0, levels);" _CRLF, unit, unit);
+		else if (dim == Latte::E_DIM::DIM_2D || dim == Latte::E_DIM::DIM_2D_MSAA || dim == Latte::E_DIM::DIM_CUBEMAP)
+			src->addFmt("ivec4 info = ivec4(max(uf_tex{}ResInfo.xy >> mip, ivec2(1)), 0, levels);" _CRLF, unit);
+		else if (dim == Latte::E_DIM::DIM_2D_ARRAY)
+			src->addFmt("ivec4 info = ivec4(max(uf_tex{}ResInfo.xy >> mip, ivec2(1)), uf_tex{}ResInfo.z, levels);" _CRLF, unit, unit);
+		else
+			src->addFmt("ivec4 info = ivec4(max(uf_tex{}ResInfo.xyz >> mip, ivec3(1)), levels);" _CRLF, unit);
+	}
 
 	for (sint32 i = 0; i < 4; ++i)
 	{

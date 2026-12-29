@@ -3739,6 +3739,12 @@ static void clear_surface(Surface* s, const float* rgba, bool clearDepth, float 
             for (int i = 0; i < 4; i++) c.value.color.uint32[i] = (uint32_t)rgba[i];
         }
         mark_gpu_written(s);
+        if (!s->isDepth && s->fmt.kind == FormatInfo::FLOAT) {
+            const bool fin = std::isfinite(rgba[0]) && std::isfinite(rgba[1]) && std::isfinite(rgba[2]) && std::isfinite(rgba[3]) &&
+                             std::max({std::abs(rgba[0]), std::abs(rgba[1]), std::abs(rgba[2]), std::abs(rgba[3])}) <= 65000.0f;
+            if (!fin) s->knownFinite = false;
+            else if (firstSlice == 0 && layers >= s->img.layers) s->knownFinite = true;
+        }
         if (c.aspects == s->img.aspect && s->img.layers == 1) {
             s->clearSeq = s->writeSeq;
             first_use(s->img, true);
@@ -3764,6 +3770,12 @@ static void clear_surface(Surface* s, const float* rgba, bool clearDepth, float 
         vkCmdClearColorImage(cmd, s->img.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &v, 1, &range);
     }
     mark_gpu_written(s);
+    if (!s->isDepth && s->fmt.kind == FormatInfo::FLOAT) {
+        const bool fin = std::isfinite(rgba[0]) && std::isfinite(rgba[1]) && std::isfinite(rgba[2]) && std::isfinite(rgba[3]) &&
+                         std::max({std::abs(rgba[0]), std::abs(rgba[1]), std::abs(rgba[2]), std::abs(rgba[3])}) <= 65000.0f;
+        if (!fin) s->knownFinite = false;
+        else if (firstSlice == 0 && n >= s->img.layers) s->knownFinite = true;
+    }
 }
 
 void clear_color(const uint32_t* regs, uint32_t cb, const float rgba[4]) {

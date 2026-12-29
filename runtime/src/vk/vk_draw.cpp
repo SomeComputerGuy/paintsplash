@@ -650,7 +650,7 @@ static void journal_open(const std::string& dir) {
 }
 static void spirv_cache_open_local(const std::string& dir) {
     journal_open(dir);
-    uint64_t fp = hash_bytes("ps-spirv1", 9) ^ (uint64_t(GLSLANG_VERSION_MAJOR) << 48) ^
+    uint64_t fp = hash_bytes("ps-spirv2", 9) ^ (uint64_t(GLSLANG_VERSION_MAJOR) << 48) ^
                   (uint64_t(GLSLANG_VERSION_MINOR) << 32) ^ (uint64_t(GLSLANG_VERSION_PATCH) << 16);
     if (vk_full_precision()) fp ^= 0x465550525243ull;
     spirv_cache_open(dir, fp);
@@ -1268,6 +1268,27 @@ static bool fixed_point_textures_hold(const uint32_t* regs, const Shader* ps) {
     return true;
 }
 
+static bool finite_float_textures_hold(const uint32_t* regs, const Shader* ps) {
+    for (uint32_t units = ps->dec->finiteFloatTextures; units; units &= units - 1) {
+        const uint32_t* tw = &regs[REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS + std::countr_zero(units) * 7];
+        if (LatteDecompiler_isFixedPointTexture(tw)) continue;
+        if (!LatteDecompiler_isFiniteFloatTexture(tw)) return false;
+        const uint32_t addr = tw[2] << 8;
+        if (!addr) return false;
+        const uint32_t w = ((tw[0] >> 19) & 0x1FFF) + 1;
+        const uint32_t h = (tw[1] & 0x1FFF) + 1;
+        Surface* best = nullptr;
+        auto range = R.surfaces.equal_range(addr);
+        for (auto it = range.first; it != range.second; ++it) {
+            Surface* o = it->second.get();
+            if (!o->gpuWritten || o->isDepth || o->width != w || o->height != h) continue;
+            if (!best || o->writeSeq > best->writeSeq) best = o;
+        }
+        if (!best || !best->knownFinite) return false;
+    }
+    return true;
+}
+
 constexpr uint32_t kCheckedUniformEndBits = std::bit_cast<uint32_t>(LatteDecompilerShader::kCheckedUniformEnd);
 static bool checked_uniforms_hold(const LatteDecompilerShader* dec, const uint32_t* regs) {
     if (dec->checkedUniforms.empty()) return true;
@@ -1290,7 +1311,8 @@ static bool checked_uniforms_hold(const LatteDecompilerShader* dec, const uint32
 }
 
 static bool inputs_hold(const uint32_t* regs, const Shader* vs, const Shader* ps) {
-    return !(vs && vs->fromPack) && fixed_point_textures_hold(regs, ps) && checked_uniforms_hold(ps->dec, regs);
+    return !(vs && vs->fromPack) && fixed_point_textures_hold(regs, ps) && finite_float_textures_hold(regs, ps) &&
+           checked_uniforms_hold(ps->dec, regs);
 }
 
 static const bool g_use_key_digest = !getenv("PAINTSPLASH_KEY_DIGEST") || atoi(getenv("PAINTSPLASH_KEY_DIGEST")) != 0;
@@ -3008,6 +3030,7 @@ static Surface* feedback_copy(Surface* s, bool replaced) {
     }
     const ProfName name("read while drawn into", s->addr);
     Surface* c = s->feedbackCopy;
+    c->knownFinite = s->knownFinite;
     if (replaced && interchangeable(s->img, c->img)) {
         end_pass();
         swap_images(s->img, c->img);
@@ -3047,6 +3070,7 @@ struct StageTextures {
     float unitScale[LATTE_NUM_MAX_TEX_UNITS];  // by texture unit: resolution scale of the bound surface (x)
     float unitScaleY[LATTE_NUM_MAX_TEX_UNITS]; // ... (y; the image sizes are rounded)
     uint32_t unitW[LATTE_NUM_MAX_TEX_UNITS], unitH[LATTE_NUM_MAX_TEX_UNITS];  // ... its guest size (0: none)
+    int32_t unitResInfo[LATTE_NUM_MAX_TEX_UNITS][4];  // base width, height/layers, layers/depth, mip levels
     Image* sampled[LATTE_NUM_MAX_TEX_UNITS];   // by binding: the image to prepare for sampling (prepare_sampled)
     Surface* surf[LATTE_NUM_MAX_TEX_UNITS];    // ... and the surface it belongs to (note_pass_reads)
     int count = 0;
@@ -3166,7 +3190,11 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
     auto& rm = dec->resourceMapping;
     uint32_t texBase = vertex ? REGADDR::SQ_TEX_RESOURCE_WORD0_N_VS : REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS;
     uint32_t samplerBase = vertex ? SAMPLER_BASE_INDEX_VERTEX : SAMPLER_BASE_INDEX_PIXEL;
-    for (int u = 0; u < LATTE_NUM_MAX_TEX_UNITS; u++) out.unitScale[u] = out.unitScaleY[u] = 1.0f, out.unitW[u] = out.unitH[u] = 0;
+    for (int u = 0; u < LATTE_NUM_MAX_TEX_UNITS; u++) {
+        out.unitScale[u] = out.unitScaleY[u] = 1.0f;
+        out.unitW[u] = out.unitH[u] = 0;
+        out.unitResInfo[u][0] = out.unitResInfo[u][1] = out.unitResInfo[u][2] = out.unitResInfo[u][3] = 1;
+    }
     out.count = rm.getTextureCount();
     out.ownTarget = false;
     for (sint32 i = 0; i < rm.getTextureCount(); i++) {
@@ -3224,12 +3252,18 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
              regs[REGADDR::SQ_TEX_SAMPLER_WORD0_0 + (std::min<uint32_t>(samplerIdx, 17) + samplerBase) * 3 + 1],
              regs[REGADDR::SQ_TEX_SAMPLER_WORD0_0 + (std::min<uint32_t>(samplerIdx, 17) + samplerBase) * 3 + 2]);
         if (v) {
+            const Image& img = sharp ? *sharp : s->img;
             out.sampled[i] = sharp ? sharp : &s->img;  // prepared once the draw's textures are all resolved (prepare_sampled)
             out.surf[i] = s;
             out.unitScale[unit] = image_scale_x(s);
             out.unitScaleY[unit] = image_scale_y(s);
             out.unitW[unit] = s->width;
             out.unitH[unit] = s->height;
+            const auto dim = dec->textureUnitDim[unit];
+            out.unitResInfo[unit][0] = (int32_t)img.width;
+            out.unitResInfo[unit][1] = (int32_t)(dim == Latte::E_DIM::DIM_1D_ARRAY ? img.layers : img.height);
+            out.unitResInfo[unit][2] = (int32_t)(dim == Latte::E_DIM::DIM_2D_ARRAY ? img.layers : dim == Latte::E_DIM::DIM_3D ? img.depth : 0);
+            out.unitResInfo[unit][3] = (int32_t)img.mips;
         }
         else v = null_texture(type == VK_IMAGE_VIEW_TYPE_CUBE_ARRAY && !R.features.imageCubeArray ? VK_IMAGE_VIEW_TYPE_CUBE : type);
         out.view[i] = v;
@@ -3555,6 +3589,10 @@ static StageBind prepare_stage(const uint32_t* regs, Shader* sh, bool vertex,
                 bool known = e.texUnit < LATTE_NUM_MAX_TEX_UNITS;
                 at(e.uniformLocation)[0] = known ? tex.unitScale[e.texUnit] : 1.0f;
                 at(e.uniformLocation)[1] = known ? tex.unitScaleY[e.texUnit] : 1.0f;
+            }
+            for (sint32 t = 0; t < LATTE_NUM_MAX_TEX_UNITS; t++) {
+                if (dec->uniform.loc_texResInfo[t] >= 0)
+                    memcpy(at(dec->uniform.loc_texResInfo[t]), tex.unitResInfo[t], 16);
             }
             LastVars& last = g_last_vars[vertex ? 0 : 1];
             if (last.serial != R.cmdSerial || last.size != size || memcmp(last.data.data(), vars.data(), size) != 0) {
@@ -6849,6 +6887,40 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     const bool whole = pipe->status.load(std::memory_order_acquire) == CS_READY && !vs->fromPack && !ps->fromPack;
     const uint32_t anew = whole ? (replaced | replaced >> 8) & 0xFF : 0;
     if (!ensure_pass(colors, colorSlices, depth, depthSlice, w, h, st.pass, depthRead, depthWritten, anew)) { g_skip[SK_PASS]++; return; }
+    {
+        const uint32_t blendMask = (st.colorControl >> 8) & 0xFF;
+        const bool logicOpOn = ((st.colorControl >> 16) & 0xFF) != 0xCC;
+        for (int i = 0; i < 8; i++) {
+            if (!colors[i] || !colors[i]->addr) continue;
+            const uint32_t wm = (st.targetMask >> (4 * i)) & 0xF;
+            if (!wm) continue;
+            if (colors[i]->fmt.kind != FormatInfo::FLOAT) continue;
+            bool safeBlend = !logicOpOn;
+            if (safeBlend && (blendMask & (1u << i))) {
+                LATTE_CB_BLENDN_CONTROL b;
+                memcpy(&b, &st.blend[i], 4);
+                const VkBlendOp cop = blend_op((uint32_t)b.get_COLOR_COMB_FCN());
+                const VkBlendFactor cs = blend_factor((uint32_t)b.get_COLOR_SRCBLEND());
+                const VkBlendFactor cd = blend_factor((uint32_t)b.get_COLOR_DSTBLEND());
+                const bool cSafe = cop == VK_BLEND_OP_MIN || cop == VK_BLEND_OP_MAX ||
+                                   (cop == VK_BLEND_OP_ADD && cs == VK_BLEND_FACTOR_ONE && cd == VK_BLEND_FACTOR_ZERO);
+                bool aSafe = cSafe;
+                if (b.get_SEPARATE_ALPHA_BLEND()) {
+                    const VkBlendOp aop = blend_op((uint32_t)b.get_ALPHA_COMB_FCN());
+                    const VkBlendFactor as = blend_factor((uint32_t)b.get_ALPHA_SRCBLEND());
+                    const VkBlendFactor ad = blend_factor((uint32_t)b.get_ALPHA_DSTBLEND());
+                    aSafe = aop == VK_BLEND_OP_MIN || aop == VK_BLEND_OP_MAX ||
+                            (aop == VK_BLEND_OP_ADD && as == VK_BLEND_FACTOR_ONE && ad == VK_BLEND_FACTOR_ZERO);
+                }
+                safeBlend = cSafe && aSafe;
+            }
+            const bool outBounded = !ps->fromPack && ((ps->dec->exportBoundedFP16 >> i) & 1);
+            if (!safeBlend || !outBounded)
+                colors[i]->knownFinite = false;
+            else if (((anew >> i) & 1) && wm == 0xF)
+                colors[i]->knownFinite = true;
+        }
+    }
     g_feedback_swaps.clear();
     for (const CopySwap& c : g_copy_swaps)
         if (c.unread.commands == R.cmdSerial) rec::drop_copy(c.unread.at);
