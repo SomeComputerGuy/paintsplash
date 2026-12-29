@@ -833,17 +833,18 @@ struct FetchLast {
 };
 static FetchLast g_fetch_last;
 
+struct FetchAddrEntry {
+    uint64_t frame = ~0ull, key = 0;
+    uint32_t prog = 0, sizeWord = 0;
+    uint16_t strides[16] = {};
+    LatteFetchShader* fs = nullptr;
+};
+static FetchAddrEntry g_fetch_addr[512];
+
 static LatteFetchShader* get_fetch_shader(const uint32_t* regs, uint64_t* keyOut) {
     uint32_t prog = regs[mmSQ_PGM_START_FS] << 8;
     if (!prog) return nullptr;
     const uint32_t sizeWord = regs[mmSQ_PGM_START_FS + 1];
-    struct FetchAddrEntry {
-        uint64_t frame = ~0ull, key = 0;
-        uint32_t prog = 0, sizeWord = 0;
-        uint16_t strides[16] = {};
-        LatteFetchShader* fs = nullptr;
-    };
-    static FetchAddrEntry g_fetch_addr[512];
     FetchAddrEntry& ae = g_fetch_addr[(prog >> 6) & 511u];
     uint32_t strides[16];
     for (uint32_t b = 0; b < 16; b++) strides[b] = (regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + b * 7 + 2] >> 11) & 0xFFFF;
@@ -4166,9 +4167,9 @@ static StageBind prepare_stage(const uint32_t* regs, Shader* sh, bool vertex,
             uint32_t size = sh->varsRange;
             const uint32_t stage = vertex ? 0u : 1u;
             const bool skipDedup = vertex && sh->varsBufCount > 0 && !rp::enabled();
-            const bool canMemo = !skipDedup && sh->varsMemoOk && sh->gatherUnits == 0 && sh->effect == game_effects::NONE &&
+            const bool canMemo = !skipDedup && sh->varsMemoOk && sh->varsBufCount == 0 && sh->gatherUnits == 0 && sh->effect == game_effects::NONE &&
                                  effect == game_effects::NONE && regs == gx2::regs() && !rp::enabled() &&
-                                 !title_texts::watching() && (sh->varsBufCount == 0 || g_track_writes);
+                                 !title_texts::watching();
             uint64_t rescaleHash = 0;
             if (canMemo && sh->varsHasTexRescale) {
                 uint64_t h = 0x9E3779B97F4A7C15ull;
@@ -5120,6 +5121,7 @@ static ReplaySetup replay_setup(uint32_t* regs, bool vertex, const uint8_t* code
     if (fsSize) {
         g_program_hashes.erase(fsProg);
         program_hot(fsProg).addr = 0;
+        g_fetch_addr[(fsProg >> 6) & 511u].frame = ~0ull;
     }
     regs[vertex ? mmSQ_PGM_START_VS : mmSQ_PGM_START_PS] = prog >> 8;
     if (fsSize) regs[mmSQ_PGM_START_FS] = fsProg >> 8;
@@ -7423,6 +7425,8 @@ void reset_deferred_draws() {
     g_tv_page = {};
     g_corners = {};
     g_post_sh_epoch++;
+    g_fetch_last.frame = ~0ull;
+    for (auto& e : g_fetch_addr) e.frame = ~0ull;
 }
 
 static bool tall_picture() {
@@ -7676,7 +7680,8 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         }
     }
     if (!g_check_draws && regs == gx2::regs() && R.pass != VK_NULL_HANDLE &&
-        !rp::enabled() && !g_cov_valid && !pass_copy_hazard(R.passColor, R.passDepth) &&
+        !rp::enabled() && !g_cov_valid && !g_tv_page_target && !g_occlusion_asked && shadows() == 2 &&
+        !pass_copy_hazard(R.passColor, R.passDepth) &&
         g_pass_cache.epoch == g_post_sh_epoch && g_pass_cache.surfaces == R.surfaces.size() &&
         g_pass_cache.setEpoch == g_set_cache_epoch && g_pass_cache.fast == fast_shaders()) {
         const uint64_t fbHash = current_fb_hash(regs);
@@ -7829,7 +7834,8 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     if (g_tv_page_target && (units_reading(regs, vs, true, g_tv_page_target->addr) || units_reading(regs, ps, false, g_tv_page_target->addr))) draw_tv_page(g_tv_page_target->addr);
 
     if (!g_check_draws && regs == gx2::regs() && R.pass != VK_NULL_HANDLE &&
-        !rp::enabled() && !g_cov_valid && !pass_copy_hazard(R.passColor, R.passDepth) &&
+        !rp::enabled() && !g_cov_valid && !g_tv_page_target && !g_occlusion_asked && shadows() == 2 &&
+        !pass_copy_hazard(R.passColor, R.passDepth) &&
         g_post_sh_cache.epoch == g_post_sh_epoch && g_post_sh_cache.surfaces == R.surfaces.size() &&
         g_post_sh_cache.setEpoch == g_set_cache_epoch && g_post_sh_cache.fast == fast_shaders()) {
         const uint64_t fbHash = current_fb_hash(regs);
