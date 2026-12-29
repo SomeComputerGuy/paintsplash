@@ -3121,7 +3121,7 @@ static std::atomic<bool> g_edge_smoothing{true};
 bool edge_smoothing() { return g_edge_smoothing.load(std::memory_order_relaxed); }
 void set_edge_smoothing(bool v) { g_edge_smoothing = v; LOG("[gfx] edge smoothing %s", v ? "on" : "off"); }
 
-static std::atomic<bool> g_fast_shaders{getenv("PAINTSPLASH_FAST_SHADERS") && atoi(getenv("PAINTSPLASH_FAST_SHADERS")) != 0};
+static std::atomic<bool> g_fast_shaders{!getenv("PAINTSPLASH_SAFE_MODE") && getenv("PAINTSPLASH_FAST_SHADERS") && atoi(getenv("PAINTSPLASH_FAST_SHADERS")) != 0};
 bool fast_shaders() { return g_fast_shaders.load(std::memory_order_relaxed); }
 void set_fast_shaders(bool v) {
     g_fast_shaders.store(v, std::memory_order_relaxed);
