@@ -246,8 +246,10 @@ private:
         B.SetInsertPoint(ret);
         B.CreateRetVoid();
         B.SetInsertPoint(bad);
-        B.CreateCall(external("ppc_resume_failed"), {c});
-        B.CreateRetVoid();
+        llvm::Function* badFn = external("ppc_resume_failed");
+        badFn->addFnAttr(llvm::Attribute::NoReturn);
+        B.CreateCall(badFn, {c});
+        B.CreateUnreachable();
     }
 
     llvm::Module& M;
@@ -319,7 +321,8 @@ private:
         llvm::GlobalVariable* table = M.getGlobalVariable("g_ppc_text_table");
         if (!table)
             table = new llvm::GlobalVariable(M, ptrTy, false, llvm::GlobalValue::ExternalLinkage, nullptr, "g_ppc_text_table");
-        llvm::Value* base = B.CreateLoad(ptrTy, table);
+        llvm::LoadInst* base = B.CreateLoad(ptrTy, table);
+        base->setMetadata(llvm::LLVMContext::MD_invariant_load, llvm::MDNode::get(C, {}));
         llvm::Value* fn = B.CreateLoad(ptrTy, B.CreateInBoundsGEP(ptrTy, base, B.CreateZExt(idx, B.getInt64Ty())));
         llvm::Value* found = B.CreateAnd(inText, B.CreateICmpNE(fn, llvm::ConstantPointerNull::get(ptrTy)));
         llvm::Value* target = B.CreateSelect(found, fn, d);
@@ -571,8 +574,21 @@ std::string import_symbol(const Import& i) {
     return "imp_" + c_ident(lib) + "_" + c_ident(i.name);
 }
 
+static bool is_tiny_leaf(const Program& prog, const Hooks& hooks, uint32_t f, uint32_t maxBytes) {
+    const uint32_t end = prog.funcEnd(f);
+    if (end - f > maxBytes) return false;
+    for (uint32_t a = f; a < end; a += 4) {
+        if (hooks.sites.count(a) || prog.importCalls.count(a) || prog.undefCalls.count(a)) return false;
+        const uint32_t w = prog.word(a), op = w >> 26;
+        if (op == 18 && (w & 1)) return false;
+        if (op == 16 && (w & 1)) return false;
+        if (op == 19 && (((w >> 1) & 0x3FF) == 16 || ((w >> 1) & 0x3FF) == 528) && (w & 1)) return false;
+    }
+    return true;
+}
+
 std::vector<uint32_t> inline_copies(const Program& prog, const Hooks& hooks, const std::vector<uint32_t>& functions) {
-    constexpr uint32_t kMaxBytes = 128, kReach = 256 << 10;
+    constexpr uint32_t kMaxBytes = 128, kFarLeafBytes = 64, kReach = 256 << 10;
     std::set<uint32_t> seen(functions.begin(), functions.end());
     std::vector<uint32_t> work = functions, copies;
     while (!work.empty()) {
@@ -584,8 +600,11 @@ std::vector<uint32_t> inline_copies(const Program& prog, const Hooks& hooks, con
             const uint32_t t = (uint32_t)((op == 18 ? sext(w & 0x03FFFFFC, 26) : sext(w & 0xFFFC, 16)) + (w & 2 ? 0 : (int32_t)a));
             if (t >= f && t < end) continue;
             if (!std::binary_search(prog.entries.begin(), prog.entries.end(), t) || (t >= prog.caveLo && t < prog.caveHi)) continue;
-            if (t + kReach < functions.front() || t > functions.back() + kReach) continue;
-            if (prog.funcEnd(t) - t > kMaxBytes || hooks.functions.count(t) || !seen.insert(t).second) continue;
+            if (hooks.functions.count(t)) continue;
+            const bool near = !(t + kReach < functions.front() || t > functions.back() + kReach);
+            const uint32_t len = prog.funcEnd(t) - t;
+            if (near ? (len > kMaxBytes) : !is_tiny_leaf(prog, hooks, t, kFarLeafBytes)) continue;
+            if (!seen.insert(t).second) continue;
             copies.push_back(t);
             work.push_back(t);
         }

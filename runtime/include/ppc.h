@@ -200,12 +200,11 @@ static inline __attribute__((always_inline)) void crl_set_u_m(uint8_t* lt, uint8
 }
 static inline __attribute__((always_inline)) void crl_set_f_m(uint8_t* lt, uint8_t* gt, uint8_t* eq, uint8_t* so,
                                                               const Cpu* c, double a, double b, int m) {
-    int un = isnan(a) || isnan(b);
     (void)c;
-    if (m & 1) *lt = !un && a < b; else PPC_CRL_DEAD(lt);
-    if (m & 2) *gt = !un && a > b; else PPC_CRL_DEAD(gt);
-    if (m & 4) *eq = !un && a == b; else PPC_CRL_DEAD(eq);
-    if (m & 8) *so = (uint8_t)un; else PPC_CRL_DEAD(so);
+    if (m & 1) *lt = a < b; else PPC_CRL_DEAD(lt);
+    if (m & 2) *gt = a > b; else PPC_CRL_DEAD(gt);
+    if (m & 4) *eq = a == b; else PPC_CRL_DEAD(eq);
+    if (m & 8) *so = (uint8_t)(isnan(a) || isnan(b)); else PPC_CRL_DEAD(so);
 }
 static inline __attribute__((always_inline)) void crl0_rc_m(uint8_t* lt, uint8_t* gt, uint8_t* eq, uint8_t* so,
                                                             const Cpu* c, uint32_t v, int m) {
@@ -337,19 +336,17 @@ static inline double ppc_madd(double a, double c, double b, int sub, int neg) {
 }
 
 static inline void cr_set_f(Cpu* c, int f, double a, double b) {
-    int un = isnan(a) || isnan(b);
-    c->cr[4 * f + 0] = !un && a < b; c->cr[4 * f + 1] = !un && a > b;
-    c->cr[4 * f + 2] = !un && a == b; c->cr[4 * f + 3] = (uint8_t)un;
+    c->cr[4 * f + 0] = a < b; c->cr[4 * f + 1] = a > b;
+    c->cr[4 * f + 2] = a == b; c->cr[4 * f + 3] = (uint8_t)(isnan(a) || isnan(b));
     // FPSCR's FPCC (bits 12-15) is not updated: only mffs could read it, and the game compares through
     // CR. It cost ~10 instructions per compare (~1.3% of the game thread); Dolphin leaves it out as well
     // by default (FPRF emulation off).
 }
 static inline __attribute__((always_inline)) void cr_set_f_m(Cpu* c, int f, double a, double b, int m) {
-    int un = isnan(a) || isnan(b);
-    if (m & 1) c->cr[4 * f + 0] = !un && a < b; else PPC_CR_DEAD(c, 4 * f + 0);
-    if (m & 2) c->cr[4 * f + 1] = !un && a > b; else PPC_CR_DEAD(c, 4 * f + 1);
-    if (m & 4) c->cr[4 * f + 2] = !un && a == b; else PPC_CR_DEAD(c, 4 * f + 2);
-    if (m & 8) c->cr[4 * f + 3] = (uint8_t)un; else PPC_CR_DEAD(c, 4 * f + 3);
+    if (m & 1) c->cr[4 * f + 0] = a < b; else PPC_CR_DEAD(c, 4 * f + 0);
+    if (m & 2) c->cr[4 * f + 1] = a > b; else PPC_CR_DEAD(c, 4 * f + 1);
+    if (m & 4) c->cr[4 * f + 2] = a == b; else PPC_CR_DEAD(c, 4 * f + 2);
+    if (m & 8) c->cr[4 * f + 3] = (uint8_t)(isnan(a) || isnan(b)); else PPC_CR_DEAD(c, 4 * f + 3);
 }
 
 static inline uint64_t ppc_fctiwz(double d) {
@@ -401,13 +398,13 @@ static inline uint32_t psq_quant(double d, uint32_t type, uint32_t scale) {
 #ifndef PPC_GQR_STATIC_FLOAT
 #define PPC_GQR_STATIC_FLOAT 0
 #endif
-static inline __attribute__((always_inline)) void psq_load_l(Cpu* c, double* p0, double* p1, uint32_t ea, int w, int i) {
-    if (((PPC_GQR_STATIC_FLOAT >> i) & 1) || __builtin_expect(((c->gqr[i] >> 16) & 7) < 4, 1)) {
+static inline __attribute__((always_inline)) void psq_load_gqr(uint32_t g, double* p0, double* p1, uint32_t ea, int w) {
+    uint32_t type = (g >> 16) & 7, scale = (g >> 24) & 0x3F;
+    if (type < 4) {
         *p0 = ppc_lfs_value(ld32(ea));
         *p1 = w ? 1.0 : ppc_lfs_value(ld32(ea + 4));
         return;
     }
-    uint32_t g = c->gqr[i], type = (g >> 16) & 7, scale = (g >> 24) & 0x3F;
     int sz = (type == 4 || type == 6) ? 1 : (type == 5 || type == 7) ? 2 : 4;
     uint32_t d0 = sz == 1 ? ld8(ea) : sz == 2 ? ld16(ea) : ld32(ea);
     *p0 = psq_dequant(d0, type, scale);
@@ -417,16 +414,24 @@ static inline __attribute__((always_inline)) void psq_load_l(Cpu* c, double* p0,
         *p1 = psq_dequant(d1, type, scale);
     }
 }
+static inline __attribute__((always_inline)) void psq_load_l(Cpu* c, double* p0, double* p1, uint32_t ea, int w, int i) {
+    if (((PPC_GQR_STATIC_FLOAT >> i) & 1) || __builtin_expect(((c->gqr[i] >> 16) & 7) < 4, 1)) {
+        *p0 = ppc_lfs_value(ld32(ea));
+        *p1 = w ? 1.0 : ppc_lfs_value(ld32(ea + 4));
+        return;
+    }
+    psq_load_gqr(c->gqr[i], p0, p1, ea, w);
+}
 static inline __attribute__((always_inline)) void psq_load(Cpu* c, int fd, uint32_t ea, int w, int i) {
     psq_load_l(c, &c->f[fd].ps0, &c->f[fd].ps1, ea, w, i);
 }
-static inline __attribute__((always_inline)) void psq_store_l(Cpu* c, double v0, double v1, uint32_t ea, int w, int i) {
-    if (((PPC_GQR_STATIC_FLOAT >> i) & 1) || __builtin_expect((c->gqr[i] & 7) < 4, 1)) {
+static inline __attribute__((always_inline)) void psq_store_gqr(uint32_t g, double v0, double v1, uint32_t ea, int w) {
+    uint32_t type = g & 7, scale = (g >> 8) & 0x3F;
+    if (type < 4) {
         st32(ea, ppc_psq_bits(v0));
         if (!w) st32(ea + 4, ppc_psq_bits(v1));
         return;
     }
-    uint32_t g = c->gqr[i], type = g & 7, scale = (g >> 8) & 0x3F;
     int sz = (type == 4 || type == 6) ? 1 : (type == 5 || type == 7) ? 2 : 4;
     uint32_t d0 = psq_quant(v0, type, scale);
     if (sz == 1) st8(ea, d0); else if (sz == 2) st16(ea, d0); else st32(ea, d0);
@@ -434,6 +439,14 @@ static inline __attribute__((always_inline)) void psq_store_l(Cpu* c, double v0,
         uint32_t d1 = psq_quant(v1, type, scale);
         if (sz == 1) st8(ea + 1, d1); else if (sz == 2) st16(ea + 2, d1); else st32(ea + 4, d1);
     }
+}
+static inline __attribute__((always_inline)) void psq_store_l(Cpu* c, double v0, double v1, uint32_t ea, int w, int i) {
+    if (((PPC_GQR_STATIC_FLOAT >> i) & 1) || __builtin_expect((c->gqr[i] & 7) < 4, 1)) {
+        st32(ea, ppc_psq_bits(v0));
+        if (!w) st32(ea + 4, ppc_psq_bits(v1));
+        return;
+    }
+    psq_store_gqr(c->gqr[i], v0, v1, ea, w);
 }
 static inline __attribute__((always_inline)) void psq_store(Cpu* c, int fs, uint32_t ea, int w, int i) {
     psq_store_l(c, c->f[fs].ps0, c->f[fs].ps1, ea, w, i);

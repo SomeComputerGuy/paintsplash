@@ -79,6 +79,15 @@ struct SingleBitsPass : llvm::PassInfoMixin<SingleBitsPass> {
         using namespace llvm;
         if (auto* e = dyn_cast<FPExtInst>(v)) return e->getSrcTy()->getScalarType()->isFloatTy();
         if (auto* c = dyn_cast<ConstantFP>(v)) return !c->isNaN() && single(v, seen, 0);
+        if (auto* c = dyn_cast<Constant>(v); c && c->getType()->isVectorTy()) {
+            auto* vt = cast<FixedVectorType>(c->getType());
+            for (unsigned k = 0; k < vt->getNumElements(); k++) {
+                Constant* el = c->getAggregateElement(k);
+                if (!el || !(isa<UndefValue>(el) || (isa<ConstantFP>(el) && !cast<ConstantFP>(el)->isNaN() && fits_float(cast<ConstantFP>(el)))))
+                    return false;
+            }
+            return true;
+        }
         if (isa<PoisonValue>(v)) return true;
         if (seen.size() > 32) return false;
         if (!seen.insert(v).second) return true;
@@ -91,25 +100,6 @@ struct SingleBitsPass : llvm::PassInfoMixin<SingleBitsPass> {
         auto* p = dyn_cast<PHINode>(v);
         if (!p) return false;
         return all_of(p->incoming_values(), [&](Value* in) { return is_float(in, seen); });
-    }
-    static bool is_flushed(llvm::Value* v, llvm::SmallPtrSetImpl<llvm::Value*>& seen) {
-        using namespace llvm;
-        if (seen.size() > 32) return false;
-        if (!seen.insert(v).second) return true;
-        auto all = [&](auto&& of) { return all_of(of, [&](Value* in) { return is_flushed(in, seen); }); };
-        if (isa<PoisonValue>(v)) return true;
-        if (auto* e = dyn_cast<FPExtInst>(v)) return is_flushed(e->getOperand(0), seen);
-        if (auto* p = dyn_cast<PHINode>(v)) return all(p->incoming_values());
-        if (auto* e = dyn_cast<ExtractElementInst>(v)) return is_flushed(e->getVectorOperand(), seen);
-        if (auto* e = dyn_cast<InsertElementInst>(v)) return is_flushed(e->getOperand(0), seen) && is_flushed(e->getOperand(1), seen);
-        if (auto* e = dyn_cast<ShuffleVectorInst>(v)) return is_flushed(e->getOperand(0), seen) && is_flushed(e->getOperand(1), seen);
-        if (auto* u = dyn_cast<UnaryOperator>(v)) return is_flushed(u->getOperand(0), seen);
-        if (auto* b = dyn_cast<BinaryOperator>(v)) return b->getType()->getScalarType()->isFloatTy();
-        if (auto* c = dyn_cast<CallInst>(v); c && c->getType()->getScalarType()->isFloatTy()) {
-            if (c->getIntrinsicID() == Intrinsic::fabs) return is_flushed(c->getArgOperand(0), seen);
-            return c->getIntrinsicID() == Intrinsic::fma || (c->getCalledFunction() && c->getCalledFunction()->getName().starts_with("rare"));
-        }
-        return false;
     }
     static llvm::Value* as_float(llvm::Value* v, llvm::Instruction* use, llvm::DenseMap<llvm::Value*, llvm::Value*>& done) {
         using namespace llvm;
@@ -136,6 +126,13 @@ struct SingleBitsPass : llvm::PassInfoMixin<SingleBitsPass> {
             Value* lo = as_float(e->getOperand(0), e, done);
             return done[v] = b.CreateShuffleVector(lo, as_float(e->getOperand(1), e, done), e->getShuffleMask());
         }
+        if (auto* s = dyn_cast<SelectInst>(v)) {
+            Value* t = as_float(s->getTrueValue(), s, done);
+            return done[v] = b.CreateSelect(s->getCondition(), t, as_float(s->getFalseValue(), s, done));
+        }
+        if (auto* u = dyn_cast<UnaryOperator>(v); u && u->getOpcode() == Instruction::FNeg) {
+            return done[v] = b.CreateFNeg(as_float(u->getOperand(0), u, done));
+        }
         return done[v] = b.CreateFPTrunc(v, ty);
     }
     static bool narrow_phis(llvm::Function& f) {
@@ -143,7 +140,7 @@ struct SingleBitsPass : llvm::PassInfoMixin<SingleBitsPass> {
         SmallVector<FPTruncInst*, 32> cuts;
         for (BasicBlock& b : f)
             for (Instruction& i : b)
-                if (auto* t = dyn_cast<FPTruncInst>(&i); t && t->getType()->getScalarType()->isFloatTy() && isa<PHINode, ExtractElementInst, InsertElementInst, ShuffleVectorInst>(t->getOperand(0))) cuts.push_back(t);
+                if (auto* t = dyn_cast<FPTruncInst>(&i); t && t->getType()->getScalarType()->isFloatTy() && isa<PHINode, SelectInst, UnaryOperator, ExtractElementInst, InsertElementInst, ShuffleVectorInst>(t->getOperand(0))) cuts.push_back(t);
         DenseMap<Value*, Value*> done;
         bool changed = false;
         for (FPTruncInst* t : cuts) {
@@ -165,7 +162,7 @@ struct SingleBitsPass : llvm::PassInfoMixin<SingleBitsPass> {
                     const StringRef asks = q->getCalledFunction()->getName();
                     SmallPtrSet<Value*, 16> seen;
                     Value* v = q->getArgOperand(0);
-                    const bool yes = asks.starts_with("ppc_is_flushed") ? is_flushed(v, seen) : asks.starts_with("ppc_is_float") ? is_float(v, seen) : single(v, seen, 0);
+                    const bool yes = asks.starts_with("ppc_is_float") ? is_float(v, seen) : single(v, seen, 0);
                     q->replaceAllUsesWith(ConstantInt::get(q->getType(), yes));
                     q->eraseFromParent();
                     changed = true;
@@ -273,7 +270,11 @@ bool compile_module(const Program& prog, const Hooks& hooks, const std::vector<u
         passed += size.lookup(*f);
         progress.share = kEmitShare + kOptimizeShare * std::min(1.0, passed / (kPassesPerFunction * sizes));
     });
-    llvm::PassBuilder pb(tm.get(), llvm::PipelineTuningOptions(), std::nullopt, &callbacks);
+    llvm::PipelineTuningOptions pto;
+    pto.LoopVectorization = true;
+    pto.LoopInterleaving = true;
+    pto.SLPVectorization = true;
+    llvm::PassBuilder pb(tm.get(), pto, std::nullopt, &callbacks);
     pb.registerPeepholeEPCallback([](llvm::FunctionPassManager& fpm, llvm::OptimizationLevel) { fpm.addPass(SingleBitsPass()); });
     pb.registerModuleAnalyses(mam);
     pb.registerCGSCCAnalyses(cgam);
