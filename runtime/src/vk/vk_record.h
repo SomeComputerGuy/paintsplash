@@ -4,12 +4,50 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <vector>
+#include <cstdlib>
 
 namespace gfx::rec {
 
+struct ByteBuf {
+    uint8_t* ptr = nullptr;
+    size_t len = 0;
+    size_t cap = 0;
+
+    ByteBuf() = default;
+    ~ByteBuf() { std::free(ptr); }
+    ByteBuf(const ByteBuf&) = delete;
+    ByteBuf& operator=(const ByteBuf&) = delete;
+    ByteBuf(ByteBuf&& o) noexcept : ptr(o.ptr), len(o.len), cap(o.cap) { o.ptr = nullptr; o.len = o.cap = 0; }
+    ByteBuf& operator=(ByteBuf&& o) noexcept {
+        if (this != &o) {
+            std::free(ptr);
+            ptr = o.ptr; len = o.len; cap = o.cap;
+            o.ptr = nullptr; o.len = o.cap = 0;
+        }
+        return *this;
+    }
+    uint8_t* data() { return ptr; }
+    const uint8_t* data() const { return ptr; }
+    size_t size() const { return len; }
+    size_t capacity() const { return cap; }
+    void clear() { len = 0; }
+    void reserve(size_t want) {
+        if (want <= cap) return;
+        size_t nc = cap ? cap : 256 * 1024;
+        while (nc < want) nc *= 2;
+        uint8_t* np = (uint8_t*)std::realloc(ptr, nc);
+        if (!np) std::abort();
+        ptr = np;
+        cap = nc;
+    }
+    void resize_uninit(size_t n) {
+        if (n > cap) reserve(n);
+        len = n;
+    }
+};
+
 struct Stream {
-    std::vector<uint8_t> data;
+    ByteBuf data;
 };
 
 bool enabled();

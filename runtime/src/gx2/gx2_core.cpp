@@ -176,6 +176,11 @@ static void reg_stats(uint32 first, uint32 n, bool alu, bool unchanged) {
     g_rs_small[n <= 1 ? 0 : n <= 2 ? 1 : n <= 4 ? 2 : n <= 8 ? 3 : 4]++;
 }
 
+static const uint32* g_loaded_context = nullptr;
+static void flush_shadow() {
+    if (g_shadow && g_shadow == g_loaded_context) memcpy(g_shadow, g_regs, kNumRegs * sizeof(uint32));
+}
+
 __attribute__((always_inline)) static inline void apply_regs_now(uint32 first, const uint32* v, uint32 n) {
     if (first > kNumRegs || n > kNumRegs - first) return;
     g_register_blocks.touch(first, n);
@@ -183,7 +188,7 @@ __attribute__((always_inline)) static inline void apply_regs_now(uint32 first, c
     if (first >= mmSQ_ALU_CONSTANT0_0 && first + n <= mmSQ_ALU_CONSTANT0_0 + 0x1000) {
         if (g_gen_stats) reg_stats(first, n, true, false);
         copy_words(&g_regs[first], v, n);
-        if (g_shadow) copy_words(&g_shadow[first], v, n);
+        if (g_shadow && g_shadow != g_loaded_context) copy_words(&g_shadow[first], v, n);
         return;
     }
     const uint32* r = &g_regs[first];
@@ -191,7 +196,7 @@ __attribute__((always_inline)) static inline void apply_regs_now(uint32 first, c
     while (i < n && r[i] == v[i]) i++;
     if (g_gen_stats) reg_stats(first, n, false, i == n);
     if (i < n) apply_changed(first, v, n, i);
-    if (g_shadow) copy_words(&g_shadow[first], v, n);
+    if (g_shadow && g_shadow != g_loaded_context) copy_words(&g_shadow[first], v, n);
 }
 
 __attribute__((always_inline)) static inline void apply_regs(uint32 first, const uint32* v, uint32 n) {
@@ -428,19 +433,23 @@ void execute(const uint32* words, uint32 count) {
 // (apply_regs), so setting it again changes nothing. Skipping that saved the copy of every used
 // register block and, as no shader-relevant register changes, the shader key lookups after it
 // (~3% of the render thread at 60 fps). Unknown again after a new context or a loaded save state.
-static const uint32* g_loaded_context = nullptr;
 static void set_context(uint32 ctx) {
     if (g_gen_stats) g_gen_ctx_calls++;
     if (!ctx) {
+        flush_shadow();
         g_shadow = nullptr;
+        g_loaded_context = nullptr;
         return;
     }
     auto it = g_contexts.find(ctx);
     if (it == g_contexts.end()) {
+        flush_shadow();
         g_shadow = nullptr;
+        g_loaded_context = nullptr;
         return;
     }
     if (g_shadow == it->second.data() && g_loaded_context == g_shadow) return;
+    flush_shadow();
     g_shadow = it->second.data();
     g_register_blocks.touch(uint32(REGADDR::VGT_PRIMITIVE_TYPE), 1);
     if (g_register_blocks.restore(g_regs, g_shadow, [](uint32 reg, uint32 old, uint32 value) {
@@ -568,6 +577,7 @@ static void execute_one(Op op, const uint32* p, uint32 n) {
         gfx::swap();
         break;
     case OP_SETUP_CONTEXT:
+        flush_shadow();
         g_contexts[p[0]].assign(kNumRegs, 0);
         g_shadow = g_contexts[p[0]].data();
         g_loaded_context = nullptr;
@@ -876,46 +886,56 @@ static float farg(Cpu* c, int i) { return (float)c->f[1 + i].ps0; }
 // Struct parameters are copied into the command (as GX2 encodes them into the command buffer):
 // games reuse one GX2ColorBuffer/GX2DepthBuffer and change its view between calls, also while
 // recording display lists that run later.
-static void put_struct(std::vector<uint32>& p, uint32 addr, uint32 words) {
-    size_t at = p.size();
-    p.resize(at + words);
-    if (addr) memcpy(&p[at], mem::ptr(addr), words * 4);
+static inline void copy_struct(uint32* dst, uint32 addr, uint32 words) {
+    if (addr) memcpy(dst, mem::ptr(addr), words * 4);
+    else memset(dst, 0, words * 4);
 }
 HLE(gx2, GX2ClearColor) {
-    std::vector<uint32> p;
-    put_struct(p, arg(c, 0), kColorBufferWords);
-    for (int i = 0; i < 4; i++) p.push_back(fbits(farg(c, i)));
-    emit(OP_CLEAR_COLOR, p.data(), (uint32)p.size());
+    uint32 p[kColorBufferWords + 4];
+    copy_struct(p, arg(c, 0), kColorBufferWords);
+    for (int i = 0; i < 4; i++) p[kColorBufferWords + i] = fbits(farg(c, i));
+    emit(OP_CLEAR_COLOR, p, kColorBufferWords + 4);
 }
 HLE(gx2, GX2ClearDepthStencilEx) {
-    std::vector<uint32> p;
-    put_struct(p, arg(c, 0), kDepthBufferWords);
-    p.insert(p.end(), {fbits(farg(c, 0)), arg(c, 1) & 0xFF, arg(c, 2)});
-    emit(OP_CLEAR_DEPTH, p.data(), (uint32)p.size());
+    uint32 p[kDepthBufferWords + 3];
+    copy_struct(p, arg(c, 0), kDepthBufferWords);
+    p[kDepthBufferWords + 0] = fbits(farg(c, 0));
+    p[kDepthBufferWords + 1] = arg(c, 1) & 0xFF;
+    p[kDepthBufferWords + 2] = arg(c, 2);
+    emit(OP_CLEAR_DEPTH, p, kDepthBufferWords + 3);
 }
 HLE(gx2, GX2ClearBuffersEx) {
-    std::vector<uint32> p;
-    put_struct(p, arg(c, 0), kColorBufferWords);
-    put_struct(p, arg(c, 1), kDepthBufferWords);
-    p.insert(p.end(), {fbits(farg(c, 0)), fbits(farg(c, 1)), fbits(farg(c, 2)), fbits(farg(c, 3)), fbits(farg(c, 4)),
-                       arg(c, 2) & 0xFF, arg(c, 3)});
-    emit(OP_CLEAR_BUFFERS, p.data(), (uint32)p.size());
+    uint32 p[kColorBufferWords + kDepthBufferWords + 7];
+    copy_struct(p, arg(c, 0), kColorBufferWords);
+    copy_struct(p + kColorBufferWords, arg(c, 1), kDepthBufferWords);
+    uint32* q = p + kColorBufferWords + kDepthBufferWords;
+    q[0] = fbits(farg(c, 0)); q[1] = fbits(farg(c, 1)); q[2] = fbits(farg(c, 2)); q[3] = fbits(farg(c, 3));
+    q[4] = fbits(farg(c, 4)); q[5] = arg(c, 2) & 0xFF; q[6] = arg(c, 3);
+    emit(OP_CLEAR_BUFFERS, p, kColorBufferWords + kDepthBufferWords + 7);
 }
 HLE(gx2, GX2SetClearDepthStencil) {
     auto* db = (GX2::GX2DepthBuffer*)mem::ptr(arg(c, 0));
     db->clearDepth = farg(c, 0);
     db->clearStencil = arg(c, 1) & 0xFF;
 }
+static inline bool tile_is_gpu_tiled(uint32 tm) { return tm >= 2 && tm != 16; }
 HLE(gx2, GX2CopySurface) {
-    std::vector<uint32> p;
-    put_struct(p, arg(c, 0), kSurfaceWords);
-    p.insert(p.end(), {arg(c, 1), arg(c, 2)});
-    put_struct(p, arg(c, 3), kSurfaceWords);
-    p.insert(p.end(), {arg(c, 4), arg(c, 5)});
-    emit(OP_COPY_SURFACE, p.data(), (uint32)p.size());
+    uint32 p[kSurfaceWords * 2 + 4];
+    copy_struct(p, arg(c, 0), kSurfaceWords);
+    p[kSurfaceWords + 0] = arg(c, 1);
+    p[kSurfaceWords + 1] = arg(c, 2);
+    copy_struct(p + kSurfaceWords + 2, arg(c, 3), kSurfaceWords);
+    p[kSurfaceWords * 2 + 2] = arg(c, 4);
+    p[kSurfaceWords * 2 + 3] = arg(c, 5);
+    emit(OP_COPY_SURFACE, p, kSurfaceWords * 2 + 4);
     if (!recording()) {
-        BlockingScope b;
-        render_sync();
+        auto* s = (const GX2Surface*)mem::ptr(arg(c, 0));
+        auto* d = (const GX2Surface*)mem::ptr(arg(c, 3));
+        const bool gpuOnly = s && d && tile_is_gpu_tiled((uint32)s->tileMode.value()) && tile_is_gpu_tiled((uint32)d->tileMode.value());
+        if (!gpuOnly) {
+            BlockingScope b;
+            render_sync();
+        }
     }
 }
 HLE(gx2, GX2ConvertDepthBufferToTextureSurface) {
@@ -924,26 +944,27 @@ HLE(gx2, GX2ConvertDepthBufferToTextureSurface) {
     auto* dst = (GX2Surface*)mem::ptr(dstAddr);
     if ((uint32)db->surface.imagePtr == (uint32)dst->imagePtr) { ret(c, 0); return; }
     uint32 slices = std::max<uint32>((uint32)db->viewNumSlices, 1);
+    uint32 p[kSurfaceWords * 2 + 4];
+    copy_struct(p, depthAddr, kSurfaceWords);
+    copy_struct(p + kSurfaceWords + 2, dstAddr, kSurfaceWords);
     for (uint32 i = 0; i < slices; i++) {
-        std::vector<uint32> p;
-        put_struct(p, depthAddr, kSurfaceWords);
-        p.insert(p.end(), {(uint32)db->viewMip, (uint32)db->viewFirstSlice + i});
-        put_struct(p, dstAddr, kSurfaceWords);
-        p.insert(p.end(), {arg(c, 2), arg(c, 3) + i});
-        emit(OP_COPY_SURFACE, p.data(), (uint32)p.size());
-    }
-    if (!recording()) {
-        BlockingScope b;
-        render_sync();
+        p[kSurfaceWords + 0] = (uint32)db->viewMip;
+        p[kSurfaceWords + 1] = (uint32)db->viewFirstSlice + i;
+        p[kSurfaceWords * 2 + 2] = arg(c, 2);
+        p[kSurfaceWords * 2 + 3] = arg(c, 3) + i;
+        emit(OP_COPY_SURFACE, p, kSurfaceWords * 2 + 4);
     }
     ret(c, 0);
 }
 namespace gx2 {
 void title_picture(uint32_t colorBuffer, uint32_t kind, const float view[3]) {
-    std::vector<uint32> p;
-    put_struct(p, colorBuffer, kColorBufferWords);
-    p.insert(p.end(), {kind, f32_as_u32(view[0]), f32_as_u32(view[1]), f32_as_u32(view[2])});
-    emit(OP_TITLE_PICTURE, p.data(), (uint32)p.size());
+    uint32 p[kColorBufferWords + 4];
+    copy_struct(p, colorBuffer, kColorBufferWords);
+    p[kColorBufferWords + 0] = kind;
+    p[kColorBufferWords + 1] = f32_as_u32(view[0]);
+    p[kColorBufferWords + 2] = f32_as_u32(view[1]);
+    p[kColorBufferWords + 3] = f32_as_u32(view[2]);
+    emit(OP_TITLE_PICTURE, p, kColorBufferWords + 4);
 }
 }
 HLE(gx2, GX2CopyColorBufferToScanBuffer) {
@@ -955,12 +976,12 @@ HLE(gx2, GX2CopyColorBufferToScanBuffer) {
         flips = (int64_t)g_swap_count + g_count_offset + 2 - buffers;
     }
     if (target & 0xF) g_scan_copied = true;
-    std::vector<uint32> p;
-    put_struct(p, arg(c, 0), kColorBufferWords);
+    uint32 p[kColorBufferWords + 2];
+    copy_struct(p, arg(c, 0), kColorBufferWords);
     if ((target & 0xC) && title_view::blank(settings_button::scene())) emit(OP_DRC_BLACK, {});
-    p.push_back(target);
-    p.push_back((uint32)std::max<int64_t>(flips, 0));
-    emit(OP_COPY_TO_SCAN, p.data(), (uint32)p.size());
+    p[kColorBufferWords + 0] = target;
+    p[kColorBufferWords + 1] = (uint32)std::max<int64_t>(flips, 0);
+    emit(OP_COPY_TO_SCAN, p, kColorBufferWords + 2);
     if (flips > 0 && g_render_thread && !recording()) {
         std::lock_guard<std::mutex> lk(g_q_mutex);
         g_pending_reads = true;
@@ -1192,6 +1213,7 @@ void gx2_ss_drain() {
 }
 
 void gx2_ss_save(ss::Writer& w) {
+    flush_shadow();
     std::lock_guard<std::recursive_mutex> lk(g_exec_mutex);
     w.u32(kNumRegs);
     w.bytes(g_regs, sizeof g_regs);

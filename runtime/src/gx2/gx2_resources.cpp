@@ -309,8 +309,8 @@ namespace gfx::between { void drawn_from(const uint32_t* registers, uint32_t val
 
 // ---------------------------------------------------------------- uniforms and attribute buffers
 static void uniform_block(uint32 blockStart, uint32 index, uint32 addr, uint32 size) {
-    uint32 w[7] = {addr, size - 1, 0, 1, 0, 0, 0xC0000000};
-    set_regs(blockStart + index * 7, w, 7);
+    uint32 w[2] = {addr, size - 1};
+    set_regs(blockStart + index * 7, w, 2);
 }
 HLE(gx2, GX2SetVertexUniformBlock) {
 #ifdef ENABLE_VULKAN
@@ -334,8 +334,8 @@ HLE(gx2, GX2SetPixelUniformReg) { uniform_regs(0, arg(c, 0), arg(c, 1), arg(c, 2
 
 HLE(gx2, GX2SetAttribBuffer) {
     // (index, size, stride, data)
-    uint32 w[7] = {arg(c, 3), arg(c, 1) - 1, (arg(c, 2) & 0xFFFF) << 11, 0, 0, 0, 0xC0000000};
-    set_regs(mmSQ_VTX_ATTRIBUTE_BLOCK_START + arg(c, 0) * 7, w, 7);
+    uint32 w[3] = {arg(c, 3), arg(c, 1) - 1, (arg(c, 2) & 0xFFFF) << 11};
+    set_regs(mmSQ_VTX_ATTRIBUTE_BLOCK_START + arg(c, 0) * 7, w, 3);
 }
 
 // ---------------------------------------------------------------- shader queries

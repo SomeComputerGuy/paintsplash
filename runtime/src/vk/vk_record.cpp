@@ -41,17 +41,16 @@ size_t align_up(size_t n, size_t a) { return (n + a - 1) & ~(a - 1); }
 struct Writer {
     size_t start;
     size_t cursor;
-    std::vector<uint8_t>& data;
+    ByteBuf& data;
     explicit Writer(Op op, size_t payloadCapacity = 0)
         : start(g_stream.data.size()), cursor(start), data(g_stream.data) {
-        // Grow once per record. The default covers all fixed commands and common small arrays;
-        // variable-sized wrappers pass their exact payload size below.
-        data.resize(align_up(start + sizeof(Header) + payloadCapacity + 16, alignof(uint64_t)));
+        // Grow once per record without zero-initializing the scratch tail.
+        data.resize_uninit(align_up(start + sizeof(Header) + payloadCapacity + 16, alignof(uint64_t)));
         Header h{op, 0, 0};
         put(h);
     }
     void ensure(size_t end) {
-        if (end > data.size()) data.resize(align_up(end + 32, alignof(uint64_t)));
+        if (end > data.size()) data.resize_uninit(align_up(end + 32, alignof(uint64_t)));
     }
     template <class T> void put(const T& v) {
         static_assert(std::is_trivially_copyable_v<T>);
@@ -76,7 +75,7 @@ struct Writer {
     }
     ~Writer() {
         size_t end = align_up(cursor, alignof(uint64_t));
-        data.resize(end);
+        data.resize_uninit(end);
         reinterpret_cast<Header*>(data.data() + start)->size = static_cast<uint32_t>(end - start);
     }
 };

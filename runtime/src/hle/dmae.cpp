@@ -5,11 +5,29 @@
 
 namespace {
 
-void swap_bytes(uint8_t* d, const uint8_t* s, size_t n, uint32_t unit) {
-    for (size_t i = 0; i + unit <= n; i += unit) {
-        uint8_t tmp[4];
-        for (uint32_t j = 0; j < unit; j++) tmp[j] = s[i + j];
-        for (uint32_t j = 0; j < unit; j++) d[i + j] = tmp[unit - 1 - j];
+void swap32(uint8_t* d, const uint8_t* s, size_t words) {
+    if (d != s && (d < s + words * 4 && s < d + words * 4)) {
+        memmove(d, s, words * 4);
+        s = d;
+    }
+    for (size_t i = 0; i < words; i++) {
+        uint32_t v;
+        memcpy(&v, s + i * 4, 4);
+        v = __builtin_bswap32(v);
+        memcpy(d + i * 4, &v, 4);
+    }
+}
+
+void swap16(uint8_t* d, const uint8_t* s, size_t halfs) {
+    if (d != s && (d < s + halfs * 2 && s < d + halfs * 2)) {
+        memmove(d, s, halfs * 2);
+        s = d;
+    }
+    for (size_t i = 0; i < halfs; i++) {
+        uint16_t v;
+        memcpy(&v, s + i * 2, 2);
+        v = __builtin_bswap16(v);
+        memcpy(d + i * 2, &v, 2);
     }
 }
 
@@ -22,8 +40,8 @@ HLE(dmae, DMAECopyMem) {
     const uint8_t* s = mem::ptr(src);
     size_t bytes = (size_t)words * 4;
     if (endian == 0) memmove(d, s, bytes);
-    else if (endian == 2) swap_bytes(d, s, bytes, 4);
-    else if (endian == 1) swap_bytes(d, s, bytes, 2);
+    else if (endian == 2) swap32(d, s, words);
+    else if (endian == 1) swap16(d, s, (size_t)words * 2);
     else LOG("[dmae] DMAECopyMem unsupported endian %u", endian);
     if (words) memw::mark(dst, (uint32_t)bytes);
     ret64(c, timebase::guest_now());

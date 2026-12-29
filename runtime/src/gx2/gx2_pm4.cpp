@@ -113,9 +113,11 @@ struct Pm4Decoder {
                 if (!logged) { logged = true; LOG("[gx2] PM4 load-register packet out of range base %08X offset %08X count %u skipped", base, regOff, regCount); }
                 addr += 4 * regCount; continue;
             }
-            std::vector<uint32_t> buf(regCount);
+            uint32_t small[64];
+            std::vector<uint32_t> heap;
+            uint32_t* buf = regCount <= 64 ? small : (heap.resize(regCount), heap.data());
             for (uint32 f = 0; f < regCount; f++) { shadow[base + regOff + f] = addr + 4 * f; buf[f] = ld32(addr + 4 * f); }
-            if (regCount) apply_regs_exec(base + regOff, buf.data(), regCount);
+            if (regCount) apply_regs_exec(base + regOff, buf, regCount);
             addr += 4 * regCount;
         }
     }
