@@ -1462,10 +1462,34 @@ static void _analyzeDirectCubemaps(LatteDecompilerShaderContext* shaderContext)
 	if (!shaderContext->options->fastShaders || shaderContext->analyzer.hasLoops || !shaderContext->list_subroutines.empty() ||
 		!shaderContext->analyzer.hasRedcCUBE || !shaderContext->analyzer.hasCubeMapTexture)
 		return;
-	uint16 cubeFaceId[128][4]{};
+	enum class CubeKind : uint8 { None, T, S, Major, Face, InvMajorAbs, InvMajorSigned, CoordS, CoordT };
+	struct CubeTag { uint16 id{0}; CubeKind kind{CubeKind::None}; };
+	CubeTag gprTag[128][4]{};
+	CubeTag prevVec[4]{};
+	CubeTag prevScalar{};
 	LatteDecompilerALUInstruction* cubeInst[64]{};
 	uint16 nextId = 0;
-	auto clearAll = [&]() { std::memset(cubeFaceId, 0, sizeof(cubeFaceId)); };
+	auto clearAll = [&]() {
+		std::memset(gprTag, 0, sizeof(gprTag));
+		std::memset(prevVec, 0, sizeof(prevVec));
+		prevScalar = {};
+	};
+	auto readTag = [&](const LatteDecompilerALUInstruction& inst, int opIdx) -> CubeTag {
+		const auto& op = inst.sourceOperand[opIdx];
+		if (op.rel)
+			return {};
+		if (GPU7_ALU_SRC_IS_GPR(op.sel) && op.sel < 128)
+			return gprTag[op.sel][op.chan & 3];
+		if (GPU7_ALU_SRC_IS_PV(op.sel))
+			return prevVec[op.chan & 3];
+		if (GPU7_ALU_SRC_IS_PS(op.sel))
+			return prevScalar;
+		return {};
+	};
+	auto isLiteral1_5 = [&](const LatteDecompilerALUInstruction& inst, int opIdx) -> bool {
+		const auto& op = inst.sourceOperand[opIdx];
+		return !op.abs && !op.neg && !op.rel && GPU7_ALU_SRC_IS_LITERAL(op.sel) && inst.literalData.w[op.chan & 3] == 0x3FC00000u;
+	};
 	for (auto& cf : shaderContext->cfInstructions)
 	{
 		if (cf.activeStackDepth > 0 || cf.type == GPU7_CF_INST_ELSE || cf.type == GPU7_CF_INST_ALU_ELSE_AFTER ||
@@ -1478,54 +1502,117 @@ static void _analyzeDirectCubemaps(LatteDecompilerShaderContext* shaderContext)
 		}
 		if (!cf.instructionsALU.empty())
 		{
+			std::memset(prevVec, 0, sizeof(prevVec));
+			prevScalar = {};
 			auto& a = cf.instructionsALU;
 			for (size_t i = 0; i < a.size();)
 			{
 				size_t end = i;
 				while (end < a.size() && a[end].instructionGroupIndex == a[i].instructionGroupIndex)
 					end++;
-				if (end - i == 4 && !a[i].isOP3 && a[i].opcode == ALU_OP2_INST_CUBE)
+				bool killsPred = false;
+				for (size_t k = i; k < end; k++)
+				{
+					const auto& inst = a[k];
+					if (!inst.isOP3 && (inst.opcode == ALU_OP2_INST_PRED_SETE || inst.opcode == ALU_OP2_INST_PRED_SETGT ||
+						inst.opcode == ALU_OP2_INST_PRED_SETGE || inst.opcode == ALU_OP2_INST_PRED_SETNE ||
+						inst.opcode == ALU_OP2_INST_PRED_SETE_INT || inst.opcode == ALU_OP2_INST_PRED_SETGT_INT ||
+						inst.opcode == ALU_OP2_INST_PRED_SETGE_INT || inst.opcode == ALU_OP2_INST_PRED_SETNE_INT))
+					{
+						killsPred = true;
+						break;
+					}
+				}
+				if (killsPred)
+				{
+					clearAll();
+					i = end;
+					continue;
+				}
+				CubeTag nextVec[4]{};
+				CubeTag nextScalar{};
+				struct PendingWrite { uint32 gpr, elem; CubeTag tag; bool rel; };
+				PendingWrite writes[8];
+				size_t nw = 0;
+				size_t start = i;
+				if (end - i >= 4 && !a[i].isOP3 && a[i].opcode == ALU_OP2_INST_CUBE &&
+					!a[i + 1].isOP3 && a[i + 1].opcode == ALU_OP2_INST_CUBE &&
+					!a[i + 2].isOP3 && a[i + 2].opcode == ALU_OP2_INST_CUBE &&
+					!a[i + 3].isOP3 && a[i + 3].opcode == ALU_OP2_INST_CUBE)
 				{
 					uint16 id = (nextId < 63) ? ++nextId : 0;
 					if (id)
 						cubeInst[id] = &a[i];
-					for (size_t k = i; k < end; k++)
+					static constexpr CubeKind kCubeKinds[4] = {CubeKind::T, CubeKind::S, CubeKind::Major, CubeKind::Face};
+					for (size_t f = 0; f < 4; f++)
 					{
-						if (a[k].writeMask)
-						{
-							if (a[k].destRel)
-								clearAll();
-							else if (a[k].destGpr < 128 && a[k].destElem < 4)
-								cubeFaceId[a[k].destGpr][a[k].destElem] = (k == i + 3) ? id : 0;
-						}
+						const auto& inst = a[i + f];
+						CubeTag tag = (id && !inst.omod && !inst.destClamp) ? CubeTag{id, kCubeKinds[f]} : CubeTag{};
+						if (inst.aluUnit < 4)
+							nextVec[inst.aluUnit] = tag;
+						if (inst.writeMask && nw < 8)
+							writes[nw++] = {inst.destGpr, inst.destElem, tag, inst.destRel != 0};
 					}
-					i = end;
-					continue;
+					start = i + 4;
 				}
-				struct PendingWrite { uint32 gpr, elem; uint16 val; bool rel; };
-				PendingWrite writes[8];
-				size_t nw = 0;
-				for (size_t k = i; k < end && nw < 8; k++)
+				for (size_t k = start; k < end; k++)
 				{
 					const auto& inst = a[k];
-					if (!inst.writeMask)
-						continue;
-					uint16 val = 0;
-					if (!inst.isOP3 && inst.opcode == ALU_OP2_INST_MOV && !inst.omod && !inst.destClamp &&
-						!inst.sourceOperand[0].abs && !inst.sourceOperand[0].neg && !inst.sourceOperand[0].rel &&
-						GPU7_ALU_SRC_IS_GPR(inst.sourceOperand[0].sel) && inst.sourceOperand[0].sel < 128)
+					CubeTag tag{};
+					if (!inst.isOP3 && !inst.omod && !inst.destClamp)
 					{
-						val = cubeFaceId[inst.sourceOperand[0].sel][inst.sourceOperand[0].chan & 3];
+						if (inst.opcode == ALU_OP2_INST_MOV && !inst.sourceOperand[0].abs && !inst.sourceOperand[0].neg)
+						{
+							tag = readTag(inst, 0);
+						}
+						else if (inst.opcode == ALU_OP2_INST_RECIP_IEEE || inst.opcode == ALU_OP2_INST_RECIP_FF || inst.opcode == ALU_OP2_INST_RECIP_CLAMPED)
+						{
+							CubeTag src0 = readTag(inst, 0);
+							if (src0.id && src0.kind == CubeKind::Major && !inst.sourceOperand[0].neg)
+								tag = {src0.id, inst.sourceOperand[0].abs ? CubeKind::InvMajorAbs : CubeKind::InvMajorSigned};
+						}
 					}
-					writes[nw++] = {inst.destGpr, inst.destElem, val, inst.destRel != 0};
+					else if (inst.isOP3 && !inst.destClamp &&
+						(inst.opcode == ALU_OP3_INST_MULADD || inst.opcode == ALU_OP3_INST_MULADD_IEEE) &&
+						isLiteral1_5(inst, 2))
+					{
+						CubeTag t0 = readTag(inst, 0);
+						CubeTag t1 = readTag(inst, 1);
+						auto matchMulAdd = [&](CubeTag minor, const auto& minorOp, CubeTag inv, const auto& invOp) -> CubeKind {
+							if (!minor.id || minor.id != inv.id || minorOp.abs || minorOp.neg || invOp.neg)
+								return CubeKind::None;
+							const bool invOk = (inv.kind == CubeKind::InvMajorAbs) ||
+								(inv.kind == CubeKind::InvMajorSigned && invOp.abs);
+							if (!invOk)
+								return CubeKind::None;
+							if (minor.kind == CubeKind::S)
+								return CubeKind::CoordS;
+							if (minor.kind == CubeKind::T)
+								return CubeKind::CoordT;
+							return CubeKind::None;
+						};
+						CubeKind ck = matchMulAdd(t0, inst.sourceOperand[0], t1, inst.sourceOperand[1]);
+						if (ck == CubeKind::None)
+							ck = matchMulAdd(t1, inst.sourceOperand[1], t0, inst.sourceOperand[0]);
+						if (ck != CubeKind::None)
+							tag = {t0.id, ck};
+					}
+					if (inst.aluUnit < 4)
+						nextVec[inst.aluUnit] = tag;
+					else
+						nextScalar = tag;
+					if ((inst.isOP3 || inst.writeMask) && nw < 8)
+						writes[nw++] = {inst.destGpr, inst.destElem, tag, inst.destRel != 0};
 				}
 				for (size_t w = 0; w < nw; w++)
 				{
 					if (writes[w].rel)
-						clearAll();
+						std::memset(gprTag, 0, sizeof(gprTag));
 					else if (writes[w].gpr < 128 && writes[w].elem < 4)
-						cubeFaceId[writes[w].gpr][writes[w].elem] = writes[w].val;
+						gprTag[writes[w].gpr][writes[w].elem] = writes[w].tag;
 				}
+				std::memcpy(prevVec, nextVec, sizeof(prevVec));
+				prevScalar = nextScalar;
 				i = end;
 			}
 		}
@@ -1535,14 +1622,23 @@ static void _analyzeDirectCubemaps(LatteDecompilerShaderContext* shaderContext)
 			{
 				const bool isSample = tex.opcode == GPU7_TEX_INST_SAMPLE || tex.opcode == GPU7_TEX_INST_SAMPLE_L ||
 					tex.opcode == GPU7_TEX_INST_SAMPLE_LB || tex.opcode == GPU7_TEX_INST_SAMPLE_LZ ||
-					tex.opcode == GPU7_TEX_INST_SAMPLE_G || tex.opcode == GPU7_TEX_INST_SAMPLE_C ||
-					tex.opcode == GPU7_TEX_INST_SAMPLE_C_L || tex.opcode == GPU7_TEX_INST_SAMPLE_C_LZ;
+					tex.opcode == GPU7_TEX_INST_SAMPLE_G;
 				if (isSample && tex.textureFetch.textureIndex >= 0 && tex.textureFetch.textureIndex < LATTE_NUM_MAX_TEX_UNITS &&
 					shaderContext->shader->textureUnitDim[tex.textureFetch.textureIndex] == Latte::E_DIM::DIM_CUBEMAP &&
-					tex.srcGpr >= 0 && tex.srcGpr < 128 && tex.textureFetch.srcSel[2] >= 0 && tex.textureFetch.srcSel[2] < 4)
+					!shaderContext->shader->textureUsesDepthCompare[tex.textureFetch.textureIndex] &&
+					tex.srcGpr >= 0 && tex.srcGpr < 128 &&
+					tex.textureFetch.srcSel[0] >= 0 && tex.textureFetch.srcSel[0] < 4 &&
+					tex.textureFetch.srcSel[1] >= 0 && tex.textureFetch.srcSel[1] < 4 &&
+					tex.textureFetch.srcSel[2] >= 0 && tex.textureFetch.srcSel[2] < 4)
 				{
-					const uint16 id = cubeFaceId[tex.srcGpr][tex.textureFetch.srcSel[2]];
-					if (id > 0 && id < 64 && cubeInst[id])
+					const CubeTag ts = gprTag[tex.srcGpr][tex.textureFetch.srcSel[0]];
+					const CubeTag tt = gprTag[tex.srcGpr][tex.textureFetch.srcSel[1]];
+					const CubeTag tf = gprTag[tex.srcGpr][tex.textureFetch.srcSel[2]];
+					const uint16 id = tf.id;
+					if (id > 0 && id < 64 && cubeInst[id] &&
+						tf.kind == CubeKind::Face &&
+						ts.id == id && ts.kind == CubeKind::CoordS &&
+						tt.id == id && tt.kind == CubeKind::CoordT)
 					{
 						tex.directCubeId = id;
 						cubeInst[id]->directCubeId = id;
@@ -1555,7 +1651,7 @@ static void _analyzeDirectCubemaps(LatteDecompilerShaderContext* shaderContext)
 				{
 					for (int c = 0; c < 4; c++)
 						if (tex.dstSel[c] != 7)
-							cubeFaceId[tex.dstGpr][c] = 0;
+							gprTag[tex.dstGpr][c] = {};
 				}
 			}
 		}

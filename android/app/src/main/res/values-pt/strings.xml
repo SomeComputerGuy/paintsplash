@@ -30,6 +30,8 @@
     <string name="opt_interp_hint">Nativo: o jogo desenha cada fotograma. Interpolado e Lossless (o teu Lossless.dll): são calculados fotogramas intermédios</string>
     <string name="opt_aniso">Texturas inclinadas mais nítidas</string>
     <string name="opt_aniso_hint">Chão e paredes ficam nítidos vistos de lado</string>
+    <string name="opt_fast_shaders">Shaders mais rápidos</string>
+    <string name="opt_fast_shaders_hint">Acelera o sombreamento da GPU com cálculos mais leves de iluminação e reflexos. A imagem pode diferir ligeiramente do Wii U.</string>
     <string name="opt_bloom">Força do bloom</string>
     <string name="opt_bloom_hint">Brilho à volta das áreas claras. 100% corresponde ao jogo original.</string>
     <string name="opt_depth_of_field">Profundidade de campo</string>

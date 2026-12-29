@@ -150,6 +150,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (!taskPerfLoaded) setenv("PAINTSPLASH_CS_TASK_PERF", "0");
             if (!prefs.getBoolean("skip_fade", true)) setenv("PAINTSPLASH_SKIP_FADE", "0");
             if (prefs.getBoolean("low_latency_audio", false)) setenv("PAINTSPLASH_AUDIO_LOW_LATENCY", "1");
+            setenv("PAINTSPLASH_FAST_SHADERS", SafeStart.used("fast_shaders", prefs.getBoolean("fast_shaders", false) ? 1 : 0) != 0 ? "1" : "0");
             // little RAM (4 GB devices report ~3.6-3.8 GB): no shader pipelines made ahead, a budget for them (vk_draw.cpp)
             if (GraphicsPresets.ramMb(this) < LOW_MEMORY_MB) setenv("PAINTSPLASH_LOW_MEMORY", "1");
             if (isTv(this)) setenv("PAINTSPLASH_TV", "1");

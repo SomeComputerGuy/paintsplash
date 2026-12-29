@@ -2541,25 +2541,18 @@ void _emitTEXSampleTextureCode(LatteDecompilerShaderContext* shaderContext, Latt
 			}
 			else if (texDim == Latte::E_DIM::DIM_CUBEMAP)
 			{
-				if (texInstruction->directCubeId > 0)
+				// 2 coords + faceId
+				if (texInstruction->textureFetch.srcSel[0] >= 4 || texInstruction->textureFetch.srcSel[1] >= 4)
 				{
-					src->addFmt("vec4(cubeDir_{},cubeMapArrayIndex{})", texInstruction->directCubeId, texInstruction->textureFetch.textureIndex);
+					debugBreakpoint();
 				}
-				else
-				{
-					// 2 coords + faceId
-					if (texInstruction->textureFetch.srcSel[0] >= 4 || texInstruction->textureFetch.srcSel[1] >= 4)
-					{
-						debugBreakpoint();
-					}
-					src->add("vec4(");
-					src->addFmt("redcCUBEReverse({},", _getTexGPRAccess(shaderContext, texInstruction->srcGpr, LATTE_DECOMPILER_DTYPE_FLOAT, texInstruction->textureFetch.srcSel[0], texInstruction->textureFetch.srcSel[1], -1, -1, tempBuffer0));
-					src->add("int(");
-					_emitTEXSampleCoordInputComponent(shaderContext, texInstruction, 2, LATTE_DECOMPILER_DTYPE_FLOAT);
-					src->add(")");
-					src->addFmt(")");
-					src->addFmt(",cubeMapArrayIndex{})", texInstruction->textureFetch.textureIndex); // cubemap index
-				}
+				src->add("vec4(");
+				src->addFmt("redcCUBEReverse({},", _getTexGPRAccess(shaderContext, texInstruction->srcGpr, LATTE_DECOMPILER_DTYPE_FLOAT, texInstruction->textureFetch.srcSel[0], texInstruction->textureFetch.srcSel[1], -1, -1, tempBuffer0));
+				src->add("int(");
+				_emitTEXSampleCoordInputComponent(shaderContext, texInstruction, 2, LATTE_DECOMPILER_DTYPE_FLOAT);
+				src->add(")");
+				src->addFmt(")");
+				src->addFmt(",cubeMapArrayIndex{})", texInstruction->textureFetch.textureIndex); // cubemap index
 			}
 			else if (texDim == Latte::E_DIM::DIM_1D)
 			{

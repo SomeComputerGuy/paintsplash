@@ -30,6 +30,8 @@
     <string name="opt_interp_hint">Native: het spel tekent elk beeld zelf. Geïnterpoleerd en Lossless (je Lossless.dll): tussenbeelden worden berekend</string>
     <string name="opt_aniso">Scherpere schuine texturen</string>
     <string name="opt_aniso_hint">Vloeren en muren blijven scherp onder een schuine hoek</string>
+    <string name="opt_fast_shaders">Snellere shaders</string>
+    <string name="opt_fast_shaders_hint">Versnelt GPU-shading met lichtere belichtings- en reflectieberekeningen. Het beeld kan iets afwijken van de Wii U.</string>
     <string name="opt_bloom">Bloomsterkte</string>
     <string name="opt_bloom_hint">Gloed rond lichte delen. 100% komt overeen met het originele spel.</string>
     <string name="opt_depth_of_field">Scherptediepte</string>

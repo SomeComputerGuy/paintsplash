@@ -8,4 +8,6 @@
     <string name="opt_cheat_copies_hint">Consigue el mismo objeto o muestra tantas veces como quieras: en Exprimático, con el vendedor del Mesón Mandarina, en la Tómbola de cartas y en su lugar del nivel, donde reaparece cada vez que vuelves.</string>
     <string name="opt_cheat_spin_things">Objetos reales en la Tómbola</string>
     <string name="opt_cheat_spin_things_hint">La Tómbola de cartas te da el objeto real en lugar de su muestra, pero sin pintar. Mientras aún tengas ese objeto, recibes la muestra, salvo si «Objetos sin límite» está activado.</string>
+    <string name="opt_fast_shaders">Sombreadores rápidos</string>
+    <string name="opt_fast_shaders_hint">Acelera el sombreado de la GPU con cálculos más ligeros de iluminación y reflejos. La imagen puede diferir ligeramente de la Wii U.</string>
 </resources>

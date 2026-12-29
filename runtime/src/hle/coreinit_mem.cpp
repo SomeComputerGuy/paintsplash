@@ -198,6 +198,12 @@ constexpr bool kGivesBack = false;
 constexpr bool kGivesBack = true;
 #endif
 
+static bool periodic_give_back() {
+    static const bool on = kGivesBack && getenv("PAINTSPLASH_LOW_MEMORY") != nullptr &&
+                           (!getenv("PAINTSPLASH_SAFE_MODE") || atoi(getenv("PAINTSPLASH_SAFE_MODE")) == 0);
+    return on;
+}
+
 void note_freed(uint32_t heap, uint32_t start, uint32_t end) {
     if (!kGivesBack || start < mem::kMem2Start || end > mem::kMem2End || start >= end) return;
     const uint32_t sw = g_swaps.load(std::memory_order_relaxed);
@@ -283,7 +289,7 @@ uint32_t exp_take(uint32_t heap, uint32_t fb, uint32_t mem, uint32_t size, bool 
 }
 
 uint32_t exp_alloc_locked(uint32_t heap, uint32_t size, int32_t align) {
-    if (!align) return 0;
+    if (!align || size > 0xFFFFFFECu) return 0;
     size = ((size ? size : 1) + 3) & ~3u;
     bool first = !(ld16(heap + 0x52) & 1);
     uint32_t found = 0, mem = 0, best = 0xFFFFFFFF, a = (uint32_t)(align < 0 ? -align : align);
@@ -595,7 +601,7 @@ void mem_setup_heaps(uint32_t data_end, uint32_t mem2_end) {
 }
 
 void mem_on_swap() {
-    if (!kGivesBack) return;
+    if (!periodic_give_back() || !g_lists) return;
     uint32_t sw = g_swaps.fetch_add(1, std::memory_order_relaxed) + 1;
     if (sw % kGiveBackSwaps || g_heap_lost.load(std::memory_order_relaxed)) return;
     MemLock lk;
@@ -604,7 +610,7 @@ void mem_on_swap() {
 }
 
 void mem_on_leave() {
-    if (!kGivesBack || g_heap_lost.load(std::memory_order_relaxed) || !g_mem_tree_mutex.try_lock()) return;
+    if (!kGivesBack || !g_lists || g_heap_lost.load(std::memory_order_relaxed) || !g_mem_tree_mutex.try_lock()) return;
     uint32_t left = UINT32_MAX;
     for (uint32_t h = ld32(g_lists + 0x18); h; h = ld32(h + 8)) give_back_free(h, left, 0);
     g_mem_tree_mutex.unlock();

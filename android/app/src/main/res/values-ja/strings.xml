@@ -33,6 +33,8 @@
     <string name="opt_interp_hint">「ネイティブ」はゲームが全フレームを描きます。「補間」と「Lossless」（Lossless.dll）は間のフレームを計算して補います。</string>
     <string name="opt_aniso">ななめ面のくっきり表示</string>
     <string name="opt_aniso_hint">ななめから見た床や壁の模様もくっきり表示します。</string>
+    <string name="opt_fast_shaders">高速シェーダー</string>
+    <string name="opt_fast_shaders_hint">照明や反射の計算を軽量化してGPU処理を高速化します。Wii Uの画面とわずかに異なる場合があります。</string>
     <string name="opt_bloom">光の広がり</string>
     <string name="opt_bloom_hint">明るい部分の光の広がり具合です。100%で元のゲームと同じになります。</string>
     <string name="opt_depth_of_field">背景のぼかし</string>

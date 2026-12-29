@@ -33,6 +33,8 @@
     <string name="opt_interp_hint">Нативно: игра сама рисует каждый кадр. Интерполяция и Lossless (ваш Lossless.dll): промежуточные кадры вычисляются</string>
     <string name="opt_aniso">Чёткие текстуры под углом</string>
     <string name="opt_aniso_hint">Пол и стены остаются чёткими под острым углом</string>
+    <string name="opt_fast_shaders">Быстрые шейдеры</string>
+    <string name="opt_fast_shaders_hint">Ускоряет работу GPU за счёт упрощённого расчёта освещения и отражений. Изображение может слегка отличаться от Wii U.</string>
     <string name="opt_bloom">Сила блуминга</string>
     <string name="opt_bloom_hint">Свечение вокруг ярких участков. 100% — как в оригинальной игре.</string>
     <string name="opt_depth_of_field">Глубина резкости</string>

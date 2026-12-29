@@ -278,7 +278,7 @@ struct LatteDecompilerOptions
 	bool strictMul{}; // if true, 0*anything=0 rule is emulated
 	bool finiteColorOutputs{ false };
 	bool checkedInputs{ false };
-	bool fastShaders{ false }; // non-bit-exact GPU shader approximations (Mods > Faster shaders)
+	bool fastShaders{ false }; // non-bit-exact GPU shader approximations (Settings > Picture quality > Faster shaders)
 	// Vulkan-specific
 	bool useTFViaSSBO{ false };
 	struct

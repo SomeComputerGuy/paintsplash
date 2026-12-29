@@ -176,7 +176,7 @@
     <string name="opt_instant_text">Instant text</string>
     <string name="opt_instant_text_hint">Speech bubbles show all their text at once.</string>
     <string name="opt_fast_shaders">Faster shaders</string>
-    <string name="opt_fast_shaders_hint">Uses faster GPU approximations for cubemaps, half-precision shading, and unused render targets. May differ slightly from the Wii U picture.</string>
+    <string name="opt_fast_shaders_hint">Speeds up GPU shading using lighter lighting and reflection math. The picture may differ slightly from the Wii U.</string>
     <string name="opt_unused_cards">Keep unused cards</string>
     <string name="opt_unused_cards_hint">Battle cards you chose but did not use come back to your deck, with their paint.</string>
     <string name="opt_card_upgrades">Card upgrades</string>

@@ -9,4 +9,6 @@
         <item>Bottom centre</item>
         <item>Bottom right</item>
     </string-array>
+    <string name="opt_fast_shaders">Faster shaders</string>
+    <string name="opt_fast_shaders_hint">Speeds up GPU shading using lighter lighting and reflection maths. The picture may differ slightly from the Wii U.</string>
 </resources>

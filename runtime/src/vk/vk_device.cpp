@@ -1260,10 +1260,7 @@ static void save_pipeline_cache_work() {
         contents.assign(g_cached_pipelines.begin(), g_cached_pipelines.end());
     }
     {
-        const bool serial = serial_pipelines();
-        std::unique_lock<std::shared_mutex> ulk(g_pipeline_mutex, std::defer_lock);
-        std::shared_lock<std::shared_mutex> slk(g_pipeline_mutex, std::defer_lock);
-        if (serial) ulk.lock(); else slk.lock();
+        std::unique_lock<std::shared_mutex> lk(g_pipeline_mutex);
         size_t n = 0;
         if (vkGetPipelineCacheData(R.device, R.pipelineCache, &n, nullptr) != VK_SUCCESS || n < 16 + VK_UUID_SIZE ||
             (n == g_pipeline_cache_saved.load(std::memory_order_relaxed) && contents.size() == g_cached_pipelines_saved.load(std::memory_order_relaxed))) return;
@@ -2499,7 +2496,7 @@ void present_drc_window() {
     if (!covered && g_cut_white > 0) clear.color = {{g_cut_white, g_cut_white, g_cut_white, 1}};
     const VkExtent2D out = turned(sc.extent, sc.turn);
     const bool drcNoClear = !page && !covered && sc.passNoClear && sc.pipelineNoClear && idx < sc.fbsNoClear.size() &&
-                            (entry || (right && (around || paper || shown.fill)));
+                            ((entry && shown.tall <= 1.0f) || (right && (around || paper || shown.fill)));
     VkRenderPassBeginInfo bi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
     bi.renderPass = drcNoClear ? sc.passNoClear : sc.pass;
     bi.framebuffer = drcNoClear ? sc.fbsNoClear[idx] : sc.fbs[idx];
@@ -3154,6 +3151,7 @@ void drop_composed() {
         if (g_fg_dpool) vkResetDescriptorPool(R.device, g_fg_dpool, 0);
     }
     destroy_composite();
+    rp::forget_window_views();
     for (auto& set : g_fg_own)
         for (FgOwn& own : set) {
             if (own.view) vkDestroyImageView(R.device, own.view, nullptr);

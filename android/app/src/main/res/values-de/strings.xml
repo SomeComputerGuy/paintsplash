@@ -33,6 +33,8 @@
     <string name="opt_interp_hint">Nativ: Das Spiel zeichnet jedes Bild selbst. Interpoliert und Lossless (deine Lossless.dll): Zwischenbilder werden berechnet</string>
     <string name="opt_aniso">Schärfere schräge Texturen</string>
     <string name="opt_aniso_hint">Böden und Wände bleiben auch bei flachem Blickwinkel scharf</string>
+    <string name="opt_fast_shaders">Schnellere Shader</string>
+    <string name="opt_fast_shaders_hint">Beschleunigt die GPU-Darstellung durch einfachere Licht- und Spiegelungsberechnungen. Das Bild kann leicht von der Wii U abweichen.</string>
     <string name="opt_bloom">Bloom-Stärke</string>
     <string name="opt_bloom_hint">Leuchten um helle Bereiche. 100% entspricht dem Originalspiel.</string>
     <string name="opt_depth_of_field">Tiefenunschärfe</string>

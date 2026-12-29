@@ -38,7 +38,7 @@ inline size_t add_relaxed_precision(std::vector<uint32_t>& words) {
 
     constexpr uint32_t kOpExtInstImport = 11, kOpExtInst = 12;
     constexpr uint32_t kOpTypeFloat = 22, kOpTypeVector = 23;
-    constexpr uint32_t kOpFunction = 54, kOpFunctionEnd = 56;
+    constexpr uint32_t kOpFunction = 54, kOpFunctionEnd = 56, kOpFunctionCall = 57;
     constexpr uint32_t kOpVariable = 59, kOpLoad = 61, kOpStore = 62;
     constexpr uint32_t kOpAccessChain = 65, kOpInBoundsAccessChain = 66;
     constexpr uint32_t kOpDecorate = 71;
@@ -57,6 +57,10 @@ inline size_t add_relaxed_precision(std::vector<uint32_t>& words) {
     uint32_t glslStdId = 0;
     size_t insertPos = 5;
     bool foundInsert = false, inFunc = false;
+
+    auto is_safe_glsl_ext = [](uint32_t e) {
+        return e == 4u || e == 37u || e == 40u || e == 43u || e == 46u;  // FAbs, FMin, FMax, FClamp, FMix
+    };
 
     for (size_t i = 5; i < words.size();) {
         const uint32_t count = words[i] >> 16, op = words[i] & 0xFFFFu;
@@ -107,13 +111,23 @@ inline size_t add_relaxed_precision(std::vector<uint32_t>& words) {
                 defOp[res] = (uint16_t)op;
                 defType[res] = words[i + 1];
                 add_op(res, root_of(words[i + 3]));
+            } else if (op == kOpFunctionCall && count >= 4) {
+                // Taint all helper call inputs (mul_nonIEEE, clampFI32, paintsplash_finite, redcCUBE, etc.)
+                if (words[i + 2] < bound) tainted[words[i + 2]] = 1;
+                for (uint32_t k = 4; k < count; ++k)
+                    if (words[i + k] < bound) tainted[words[i + k]] = 1;
             } else if (op == kOpExtInst && count >= 5 && words[i + 2] < bound) {
                 const uint32_t res = words[i + 2];
                 defOp[res] = (uint16_t)op;
                 defType[res] = words[i + 1];
                 defExtSet[res] = words[i + 3];
                 defExtOp[res] = words[i + 4];
-                for (uint32_t k = 5; k < count; ++k) add_op(res, words[i + k]);
+                const bool safe = glslStdId && words[i + 3] == glslStdId && is_safe_glsl_ext(words[i + 4]);
+                for (uint32_t k = 5; k < count; ++k) {
+                    add_op(res, words[i + k]);
+                    if (!safe && words[i + k] < bound) tainted[words[i + k]] = 1;
+                }
+                if (!safe) tainted[res] = 1;
             } else if (op == kOpVectorShuffle && count >= 5 && words[i + 2] < bound) {
                 const uint32_t res = words[i + 2];
                 defOp[res] = (uint16_t)op;
@@ -135,16 +149,18 @@ inline size_t add_relaxed_precision(std::vector<uint32_t>& words) {
                 const uint32_t start = (op == 99) ? 1u : 3u;
                 for (uint32_t k = start; k < count; ++k)
                     if (words[i + k] < bound) tainted[words[i + k]] = 1;
-            } else if (op == kOpFDiv || op == kOpFRem || op == kOpFMod || op == kOpConvertFToU || op == kOpConvertFToS ||
-                       op == kOpIsNan || op == kOpIsInf || (op >= 180 && op <= 191)) {
+            } else if (op == kOpFDiv || op == kOpFRem || op == kOpFMod || op == kOpDot || op == kOpConvertFToU || op == kOpConvertFToS ||
+                       op == kOpIsNan || op == kOpIsInf || (op >= 170 && op <= 206)) {
+                // Divisions, dot products, comparisons, conversions, and integer/bitwise ops keep full FP32 inputs
                 if (count >= 3 && words[i + 2] < bound) {
                     defOp[words[i + 2]] = (uint16_t)op;
                     defType[words[i + 2]] = words[i + 1];
+                    tainted[words[i + 2]] = 1;
                 }
                 for (uint32_t k = 3; k < count; ++k)
                     if (words[i + k] < bound) tainted[words[i + k]] = 1;
             } else if (op == kOpBitcast || op == kOpCompositeConstruct || op == kOpSelect || op == kOpFNegate ||
-                       op == kOpFAdd || op == kOpFSub || op == kOpFMul || op == kOpVectorTimesScalar || op == kOpDot) {
+                       op == kOpFAdd || op == kOpFSub || op == kOpFMul || op == kOpVectorTimesScalar) {
                 if (count >= 3 && words[i + 2] < bound) {
                     const uint32_t res = words[i + 2];
                     defOp[res] = (uint16_t)op;
@@ -181,11 +197,9 @@ inline size_t add_relaxed_precision(std::vector<uint32_t>& words) {
     for (uint32_t id = 1; id < bound; ++id) {
         if (tainted[id] || alreadyRelaxed[id] || !defType[id] || defType[id] >= bound || !isFloat32Type[defType[id]]) continue;
         const uint16_t op = defOp[id];
-        bool ok = (op == kOpFAdd || op == kOpFSub || op == kOpFMul || op == kOpFNegate || op == kOpVectorTimesScalar || op == kOpDot);
-        if (!ok && op == kOpExtInst && glslStdId && defExtSet[id] == glslStdId) {
-            const uint32_t e = defExtOp[id];
-            ok = (e == 4u || e == 37u || e == 40u || e == 43u || e == 46u);  // FAbs, FMin, FMax, FClamp, FMix
-        }
+        bool ok = (op == kOpFAdd || op == kOpFSub || op == kOpFMul || op == kOpFNegate || op == kOpVectorTimesScalar);
+        if (!ok && op == kOpExtInst && glslStdId && defExtSet[id] == glslStdId)
+            ok = is_safe_glsl_ext(defExtOp[id]);
         if (ok) add.push_back(id);
     }
     if (add.empty()) return 0;

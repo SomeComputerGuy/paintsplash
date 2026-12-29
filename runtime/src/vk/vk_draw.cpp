@@ -588,7 +588,7 @@ static void swap_vertices(LatteFetchShader* fs, const uint32_t* strides) {
                     for (uint32_t k = 0; k < n32; k++) s32.push_back(a->offset + k * 4);
                     a->cpuSwapped = true;
                 }
-            } else if (const uint32_t n16 = swappable_u16_count(*a)) {
+            } else if (!swaps_bytes()) if (const uint32_t n16 = swappable_u16_count(*a)) {
                 if (a->offset + n16 * 2 <= stride && !overlaps_other(a, n16 * 2)) {
                     for (uint32_t k = 0; k < n16; k++) s16.push_back(a->offset + k * 2);
                     a->cpuSwapped = true;
@@ -777,19 +777,20 @@ struct Shader {
 static const std::atomic<int>& shader_state(const Shader* s) { return s->mod ? s->mod->state : s->state; }
 static std::unordered_map<uint64_t, Module*> g_modules;  // by hash of the translated source; render thread
 static size_t g_module_cache_hits;
-static std::unordered_map<uint64_t, Shader*> g_shaders;
-// The shader cache fills g_shaders with ~200k keys: a lookup there misses the CPU caches two or three
+static std::unordered_map<uint64_t, Shader*> g_shaders_map[2];
+static inline std::unordered_map<uint64_t, Shader*>& active_shaders() { return g_shaders_map[fast_shaders() ? 1 : 0]; }
+// The shader cache fills active_shaders() with ~200k keys: a lookup there misses the CPU caches two or three
 // times (~8% of the render thread with ~2000 lookups a frame). The frame's keys are found here
 // first, one cache line each. Shaders are never freed, so an entry stays valid.
 // Two slots per key: its own, else the one not used last (alternating).
-struct ShaderHot { uint64_t key = 0; Shader* s = nullptr; };
+struct ShaderHot { uint64_t key = 0; Shader* s = nullptr; bool fast = false; };
 static ShaderHot g_shader_hot[4096];
 static uint8_t g_shader_hot_last[2048];  // per pair: the slot used last
 static uint64_t g_shader_lookups = 0, g_shader_map_lookups = 0;
-static ShaderHot& shader_hot(uint64_t key) {
+static ShaderHot& shader_hot(uint64_t key, bool fast) {
     uint32_t set = key >> 53;
     ShaderHot* p = &g_shader_hot[set * 2];
-    uint32_t i = p[0].s && p[0].key == key ? 0 : p[1].s && p[1].key == key ? 1 : g_shader_hot_last[set] ^ 1;
+    uint32_t i = p[0].s && p[0].key == key && p[0].fast == fast ? 0 : p[1].s && p[1].key == key && p[1].fast == fast ? 1 : g_shader_hot_last[set] ^ 1;
     g_shader_hot_last[set] = i;
     return p[i];
 }
@@ -1132,8 +1133,8 @@ static uint32_t stage_state_words(const uint32_t* regs, uint32_t texBase, uint32
     // texture types and formats
     for (int t = 0; t < 18; t++) {
         const uint32_t* w = &regs[texBase + t * 7];
-        buf[n++] = (w[0] & 7) | (w[4] & 0x300);
-        buf[n++] = w[1] & 0x3F00000;
+        buf[n++] = (w[0] & 7) | (w[4] & 0x3FF);
+        buf[n++] = w[1] & 0xFC000000;
         uint32_t fb = 0, base = w[2] << 8;
         if (base)
             for (int i = 0; i < 8; i++)
@@ -1229,9 +1230,9 @@ static bool shader_reg_relevant(uint32_t reg, uint32_t oldv, uint32_t newv) {
         if (reg < tb || reg >= tb + 18 * 7) continue;
         switch ((reg - tb) % 7) {
         case 0: return (d & 7) != 0;
-        case 1: return (d & 0x3F00000) != 0;
+        case 1: return (d & 0xFC000000) != 0;
         case 2: return isColorBuffer(oldv << 8) || isColorBuffer(newv << 8);  // a texture is (no longer) a color buffer
-        case 4: return (d & 0x300) != 0;
+        case 4: return (d & 0x3FF) != 0;
         default: return false;
         }
     }
@@ -1314,8 +1315,8 @@ inline uint32_t fb_index(const uint32_t* regs, uint32_t word2) {
 void update_unit(const uint32_t* regs, int stage, uint32_t t) {
     const uint32_t* w = &regs[tex_base_reg(stage) + t * 7];
     const uint32_t slot = 0x20000 + stage * 0x100 + t * 3;
-    set(g.tex[stage], g.texVal[stage][t * 3 + 0], slot + 0, (w[0] & 7) | (w[4] & 0x300));
-    set(g.tex[stage], g.texVal[stage][t * 3 + 1], slot + 1, w[1] & 0x3F00000);
+    set(g.tex[stage], g.texVal[stage][t * 3 + 0], slot + 0, (w[0] & 7) | (w[4] & 0x3FF));
+    set(g.tex[stage], g.texVal[stage][t * 3 + 1], slot + 1, w[1] & 0xFC000000);
     set(g.tex[stage], g.texVal[stage][t * 3 + 2], slot + 2, fb_index(regs, w[2]));
 }
 void update_reg(const uint32_t* regs, uint32_t r) {
@@ -1578,7 +1579,6 @@ static uint64_t shader_key(const uint32_t* regs, bool vertex, uint64_t fsKey, co
     key = stage_state_hash(regs, key, vertex ? REGADDR::SQ_TEX_RESOURCE_WORD0_N_VS : REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS);
     if (vertex) key ^= fsKey * 31;
     else key ^= link.key * 37;  // 0 when every input is fed: the same translation as unlinked
-    if (fast_shaders()) key ^= 0x4641535453484452ull;
     return key;
 }
 
@@ -1730,7 +1730,8 @@ struct ProgramUnits {
     uint32_t outputs = 0;  // vertex: exported parameters (outputParameterMask)
 };
 static std::unordered_map<uint64_t, ProgramUnits> g_program_units;  // by the key's program part
-static std::unordered_map<uint64_t, Shader*> g_narrow;               // by narrow key: the first translation
+static std::unordered_map<uint64_t, Shader*> g_narrow_map[2];         // by narrow key: the first translation
+static inline std::unordered_map<uint64_t, Shader*>& active_narrow() { return g_narrow_map[fast_shaders() ? 1 : 0]; }
 static uint64_t g_narrow_reused = 0, g_narrow_checked = 0, g_narrow_differ = 0, g_translations = 0;
 
 struct NarrowParts {
@@ -1782,6 +1783,9 @@ static uint32_t narrow_words(const uint32_t* regs, bool vertex, const ProgramUni
         put(REGADDR::PA_CL_VTE_CNTL, 1);
         put(REGADDR::PA_CL_CLIP_CNTL, 1);
         put(REGADDR::SQ_CONFIG, 1);
+        put(REGADDR::VGT_PRIMITIVE_TYPE, 1);
+        put(mmVGT_STRMOUT_EN, 1);
+        put(mmVGT_STRMOUT_VTX_STRIDE_0, 4);
         P.mark("vs registers");
     } else {
         put(mmSPI_PS_IN_CONTROL_0, 2);
@@ -1816,8 +1820,8 @@ static uint32_t narrow_words(const uint32_t* regs, bool vertex, const ProgramUni
         const uint32_t t = u.unit[j];
         const uint32_t* w = &regs[texBase + t * 7];
         buf[n++] = t;
-        buf[n++] = (w[0] & 7) | (w[4] & 0x300);
-        buf[n++] = w[1] & 0x3F00000;
+        buf[n++] = (w[0] & 7) | (w[4] & 0x3FF);
+        buf[n++] = w[1] & 0xFC000000;
         uint32_t fb = 0, tb = w[2] << 8;
         if (tb)
             for (int i = 0; i < 8; i++)
@@ -1835,7 +1839,6 @@ static uint64_t narrow_key(const uint32_t* regs, bool vertex, const ProgramUnits
     NarrowParts P;
     const uint32_t n = narrow_words(regs, vertex, u, fs, buf, P);
     uint64_t key = hash_bytes(buf, n * 4, base ^ 0x6E6172726F77ull);
-    if (fast_shaders()) key ^= 0x4641535453484452ull;
     return vertex ? key : key ^ link.key * 37;
 }
 
@@ -1875,13 +1878,16 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
     uint64_t key = shader_key(regs, vertex, fsKey, link, &base);
     if (!key) return nullptr;
     if (anyInputs) key ^= kAnyInputs;
-    ShaderHot& hot = shader_hot(key);
+    const bool fast = fast_shaders();
+    auto& shaders = active_shaders();
+    auto& narrow = active_narrow();
+    ShaderHot& hot = shader_hot(key, fast);
     g_shader_lookups++;
-    if (hot.s && hot.key == key) { mark_used(hot.s); return hot.s; }
+    if (hot.s && hot.key == key && hot.fast == fast) { mark_used(hot.s); return hot.s; }
     g_shader_map_lookups++;
-    auto it = g_shaders.find(key);
-    if (it != g_shaders.end()) {
-        hot = {key, it->second};
+    auto it = shaders.find(key);
+    if (it != shaders.end()) {
+        hot = {key, it->second, fast};
         mark_used(it->second);
         return it->second;
     }
@@ -1890,7 +1896,7 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
     if (g_narrow_mode) {
         if (auto pu = g_program_units.find(base); pu != g_program_units.end()) {
             nkey = narrow_key(regs, vertex, pu->second, fs, base, link) ^ (anyInputs ? kAnyInputs : 0);
-            if (auto ni = g_narrow.find(nkey); ni != g_narrow.end()) twin = ni->second;
+            if (auto ni = narrow.find(nkey); ni != narrow.end()) twin = ni->second;
         }
         if (twin && g_narrow_mode == 1) {
             // a shader of its own (its key in records, pipelines and exports as before) sharing the
@@ -1904,6 +1910,7 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
             a->dsl = twin->dsl;
             a->bindings = twin->bindings;
             a->dynamicUbos = twin->dynamicUbos;
+            a->texResInfoMask = twin->texResInfoMask;
             a->varsRange = twin->varsRange;
             memcpy(a->blockRange, twin->blockRange, sizeof a->blockRange);
             memcpy(a->activeUbos, twin->activeUbos, sizeof a->activeUbos);
@@ -1920,8 +1927,8 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
             a->effect = twin->effect;
             a->splitAttrs = twin->splitAttrs;
             a->spareBones = twin->spareBones;
-            g_shaders[key] = a;
-            hot = {key, a};
+            shaders[key] = a;
+            hot = {key, a, fast};
             mark_used(a);
             cache_record_shader(regs, vertex, link, anyInputs);
             g_narrow_reused++;
@@ -1934,8 +1941,8 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
     s->key = key;
     s->vertex = vertex;
     s->takesAnyInputs = anyInputs;
-    g_shaders[key] = s;
-    hot = {key, s};
+    shaders[key] = s;
+    hot = {key, s, fast};
     mark_used(s);
     double t0 = now_ms();
     LatteShader_UpdatePSInputs((uint32*)regs);
@@ -2004,7 +2011,7 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
                 }
             }
         }
-        g_narrow.emplace(nkey, s);  // (the first translation stays)
+        narrow.emplace(nkey, s);  // (the first translation stays)
     }
     create_set_layout(s);
     cache_record_shader(regs, vertex, link, anyInputs);
@@ -3192,6 +3199,9 @@ static bool take_copied_target(Image& target, Image& copy) {
     if (!copy.contents || copy.contents != target.contents || !copy.unreadCopy.commands || copy.unreadCopy.commands != R.cmdSerial ||
         !interchangeable(target, copy))
         return false;
+    if (g_color_copy.waits && (&target == &g_color_copy.from->img || &target == &g_color_copy.to->img ||
+                               &copy == &g_color_copy.from->img || &copy == &g_color_copy.to->img))
+        make_color_copy();
     end_pass();
     g_copy_swaps.push_back({&target, &copy, copy.unreadCopy});
     before_write(copy);
@@ -3224,6 +3234,7 @@ static Surface* feedback_copy(Surface* s, bool replaced) {
     Surface* c = s->feedbackCopy;
     c->knownFinite = s->knownFinite;
     if (replaced && interchangeable(s->img, c->img)) {
+        if (g_color_copy.waits && (s == g_color_copy.from || s == g_color_copy.to)) make_color_copy();
         end_pass();
         swap_images(s->img, c->img);
         g_feedback_swaps.emplace_back(s, c);
@@ -4721,9 +4732,10 @@ static void make_changed_pipelines() {
     const bool renew = g_modules_new * 2 > g_modules.size();
     size_t fresh = 0;
     for (const PipelineRecipe& r : g_pending_pipelines) {
-        const auto vs = g_shaders.find(r.vsKey), ps = g_shaders.find(r.psKey);
+        auto& shaders = active_shaders();
+        const auto vs = shaders.find(r.vsKey), ps = shaders.find(r.psKey);
         const auto fs = g_fetch.find(r.fsKey);
-        if (vs == g_shaders.end() || ps == g_shaders.end() || fs == g_fetch.end() || !fs->second || !vs->second->mod || !ps->second->mod ||
+        if (vs == shaders.end() || ps == shaders.end() || fs == g_fetch.end() || !fs->second || !vs->second->mod || !ps->second->mod ||
             r.st.topology == 0x11)
             continue;
         const uint64_t content = cached_content(r, vs->second, ps->second);
@@ -4928,14 +4940,15 @@ static void cache_load() {
     if (getenv("PAINTSPLASH_MEM_LOG")) {
         std::unordered_set<const LatteDecompilerShader*> decs;
         size_t bindings = 0;
-        for (auto& [key, sh] : g_shaders) {
+        auto& shaders = active_shaders();
+        for (auto& [key, sh] : shaders) {
             if (sh->dec) decs.insert(sh->dec);
             bindings += sh->bindings.capacity() * sizeof(VkDescriptorSetLayoutBinding);
         }
         LOG("[mem] shader cache replay: native heap +%zu MB; %zu shaders (%zu B each, bindings %zu MB), %zu translations "
             "(LatteDecompilerShader %zu B each), %zu modules, g_shaders buckets %zu",
-            (heap_used() - heap0) >> 20, g_shaders.size(), sizeof(Shader), bindings >> 20, decs.size(),
-            sizeof(LatteDecompilerShader), g_modules.size(), g_shaders.bucket_count());
+            (heap_used() - heap0) >> 20, shaders.size(), sizeof(Shader), bindings >> 20, decs.size(),
+            sizeof(LatteDecompilerShader), g_modules.size(), shaders.bucket_count());
     }
 }
 
@@ -4959,9 +4972,10 @@ static void build_pending_pipelines(int budget, int maxInFlight) {
         if (i >= g_pending_pipelines.size()) i = 0;  // wrap around to the start
         cursor = i;
         PipelineRecipe& r = g_pending_pipelines[i];
-        auto vi = g_shaders.find(r.vsKey), pi = g_shaders.find(r.psKey);
+        auto& shaders = active_shaders();
+        auto vi = shaders.find(r.vsKey), pi = shaders.find(r.psKey);
         auto fi = g_fetch.find(r.fsKey);
-        if (vi == g_shaders.end() || pi == g_shaders.end() || fi == g_fetch.end() || !fi->second ||
+        if (vi == shaders.end() || pi == shaders.end() || fi == g_fetch.end() || !fi->second ||
             shader_state(vi->second) == CS_FAILED || shader_state(pi->second) == CS_FAILED || r.st.topology == 0x11) {
             g_pending_pipelines[i] = g_pending_pipelines.back();  // unusable recipe
             g_pending_pipelines.pop_back();
@@ -5071,7 +5085,7 @@ void report_stats(double frames) {
     }
     LOG("[gfx] %zu shaders (%zu distinct modules, %zu SPIR-V from disk, %zu freed, %zu made again), %zu pipelines; ms decompile "
         "%.0f, spirv %.0f, pipeline %.0f",
-        g_shaders.size(), g_modules.size(), g_spv_disk_hits.load(), g_modules_freed, g_modules_remade, g_pipelines.size(), g_t_decompile,
+        active_shaders().size(), g_modules.size(), g_spv_disk_hits.load(), g_modules_freed, g_modules_remade, g_pipelines.size(), g_t_decompile,
         g_t_spirv_us / 1000.0,
         g_t_pipeline_us / 1000.0);
     {  // where compile stutter comes from: the game's compiles waiting in the queue, or render thread time
@@ -6873,7 +6887,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
                    (g_draw_dirty_mask & ~(kSgPsTex | kSgVsTex | kSgScissor)) == 0 &&
                    !g_tv_page_target && !rp::enabled() && g_prep.ps->effect == game_effects::NONE &&
                    checked_uniforms_hold(g_prep.ps->dec, regs) &&
-                   (!(g_draw_dirty_mask & kSgPsTex) || fixed_point_textures_hold(regs, g_prep.ps))) {
+                   (!(g_draw_dirty_mask & kSgPsTex) || (fixed_point_textures_hold(regs, g_prep.ps) && finite_float_textures_hold(regs, g_prep.ps)))) {
             const uint32_t dirty = g_draw_dirty_mask;
             uint32_t sx = g_prep.sx, sy = g_prep.sy, ex = g_prep.ex, ey = g_prep.ey;
             bool ok = true;
@@ -6934,7 +6948,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
             ps->anyInputs = get_shader_uncached(regs, false, fs, fsKey, ps_link(regs, vs), true);
             if (platform::detailed_log())
                 LOG("[gfx] pixel shader %016llx is drawn without assumptions: %s", (unsigned long long)ps->key,
-                    vs && vs->fromPack ? "vertex shader from a pack" : !fixed_point_textures_hold(regs, ps) ? "texture format" : "uniform value");
+                    vs && vs->fromPack ? "vertex shader from a pack" : !fixed_point_textures_hold(regs, ps) ? "texture format" : !finite_float_textures_hold(regs, ps) ? "finite float texture" : "uniform value");
         }
         ps = ps->anyInputs;
     }
@@ -6996,21 +7010,6 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         }
     }
     if (shadows() < 2 && skip_shadow(regs, ps, colors[0])) { g_skip[SK_SHADOW]++; return; }
-    if (fast_shaders() && !rp::enabled() && colors[0]) {
-        for (int i = 1; i < 8; i++) {
-            Surface* c = colors[i];
-            if (!c || !c->addr) continue;
-            if (c->tileMode == (uint32_t)Latte::E_HWTILEMODE::TM_LINEAR_GENERAL ||
-                c->tileMode == (uint32_t)Latte::E_HWTILEMODE::TM_LINEAR_ALIGNED)
-                continue;
-            if (c == g_game_copy.first || c == g_color_copy.from || c == g_tv_page_target) continue;
-            if (c->writeStreak >= 8 && !c->sampledSinceWrite &&
-                (c->lastSampledFrame == 0 || R.frame > c->lastSampledFrame + 120)) {
-                c->lastWriteFrame = R.frame;
-                colors[i] = nullptr;
-            }
-        }
-    }
     uint32_t absentColors = 0;
     {
         if (R.pass && colors[0] && R.passColor[0] == colors[0] && R.passColorSlice[0] == colorSlices[0]) {

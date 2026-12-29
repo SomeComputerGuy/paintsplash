@@ -104,7 +104,12 @@ ProtEntry g_user_prot[kMaxVoices];
 int g_user_prot_n = 0;
 ProtEntry g_voice_prot[kMaxVoices];
 uint64_t g_voice_seq[kMaxVoices] = {}, g_voice_seq_next = 1;
-std::atomic<bool> g_frame_active{false};
+thread_local bool t_in_ax_callback = false;
+struct AxCallbackGuard {
+    bool prev;
+    AxCallbackGuard() : prev(t_in_ax_callback) { t_in_ax_callback = true; }
+    ~AxCallbackGuard() { t_in_ax_callback = prev; }
+};
 uint32_t g_frame_cb = 0;
 uint32_t g_ax_core = 0;
 uint32_t g_default_mixer = 1;
@@ -369,6 +374,7 @@ void run_aux_callbacks(Cpu* c) {
         for (int ch = 0; ch < kTvChannels; ch++) st32(G.aux_ptrs + 4 * ch, buf + 4 * ch * kSamples);
         st32(G.aux_info, kTvChannels);
         st32(G.aux_info + 4, kSamples);
+        AxCallbackGuard cbGuard;
         guest_call(c, tv_cb[b], {G.aux_ptrs, tv_user[b], G.aux_info});
     }
 }
@@ -419,14 +425,24 @@ void call_final_mix(Cpu* c, uint32_t cb, uint32_t param, uint32_t ptrs, uint32_t
     st16(param + 0xA, channels);
     if (cb) {
         bool took = threads::ensure_core();
-        guest_call(c, cb, {param});
+        {
+            AxCallbackGuard cbGuard;
+            guest_call(c, cb, {param});
+        }
         if (took) threads::release_core();
     }
 }
 
-void output_frame(Cpu* c, uint32_t final_mix_cb, bool before) {
+void output_frame(Cpu* c) {
     static int32_t tv[kTvChannels][kSamples];
     merge_tv(tv);
+    uint32_t final_mix_cb = 0;
+    bool before = true;
+    {
+        std::lock_guard<std::mutex> lk(g_ax_mutex);
+        final_mix_cb = g_final_mix_cb[0];
+        before = g_upsample_stage[0] == 0;
+    }
     int n = before ? kSamples48 : kSamples;
     // final mix input: s16-range int32 per channel
     for (int ch = 0; ch < kTvChannels; ch++) {
@@ -497,26 +513,27 @@ void frame_thread() {
         next += std::chrono::microseconds((int64_t)(3000 * stretch));
         threads::service_begin();  // a save state waits until the frame is done (voices, callbacks)
         uint32_t cbs[64];
-        uint32_t frame_cb = 0, final_mix_cb = 0;
-        bool upsample_before = true;
+        uint32_t frame_cb = 0;
         {
             std::lock_guard<std::mutex> lk(g_ax_mutex);
             process_voices();
             memcpy(cbs, g_app_frame_cb, sizeof cbs);
             frame_cb = g_frame_cb;
-            final_mix_cb = g_final_mix_cb[0];
-            upsample_before = g_upsample_stage[0] == 0;
         }
         bool took = threads::ensure_core();  // callbacks run guest code
-        g_frame_active = true;
         run_aux_callbacks(c);
-        if (frame_cb) guest_call(c, frame_cb);
+        if (frame_cb) {
+            AxCallbackGuard cbGuard;
+            guest_call(c, frame_cb);
+        }
         for (uint32_t cb : cbs)
-            if (cb) guest_call(c, cb);
+            if (cb) {
+                AxCallbackGuard cbGuard;
+                guest_call(c, cb);
+            }
         if (took) threads::release_core();
         store_aux_input();
-        output_frame(c, final_mix_cb, upsample_before);
-        g_frame_active = false;
+        output_frame(c);
         g_aux_frame = 1 - g_aux_frame;
         threads::service_end();
         if (fast_scene::on()) fast_scene::wait_for_sound(next);
@@ -534,7 +551,7 @@ Voice* voice(uint32_t vpb) {
 }
 
 void mark_voice(Voice* v) {
-    if (g_user_prot_n > 0 && !g_frame_active.load(std::memory_order_relaxed) && !g_voice_prot[v - g_voices].thread) g_voice_prot[v - g_voices].thread = threads::current_thread();
+    if (g_user_prot_n > 0 && !t_in_ax_callback && !g_voice_prot[v - g_voices].thread) g_voice_prot[v - g_voices].thread = threads::current_thread();
 }
 
 Voice* voice_set(uint32_t vpb) { Voice* v = voice(vpb); if (v) mark_voice(v); return v; }
@@ -705,7 +722,7 @@ HLE(snd_core, AXQuit) {
 }
 HLE(snd_core, AXUserBegin) {
     std::lock_guard<std::mutex> lk(g_ax_mutex);
-    if (g_frame_active.load(std::memory_order_relaxed)) { ret(c, (uint32_t)-2); return; }
+    if (t_in_ax_callback) { ret(c, (uint32_t)-2); return; }
     uint32_t thread = threads::current_thread();
     int i = user_prot_find(thread);
     if (i >= 0) { g_user_prot[i].count++; ret(c, (uint32_t)g_user_prot[i].count); return; }
@@ -717,7 +734,7 @@ HLE(snd_core, AXUserBegin) {
 }
 HLE(snd_core, AXUserEnd) {
     std::lock_guard<std::mutex> lk(g_ax_mutex);
-    if (g_frame_active.load(std::memory_order_relaxed)) { ret(c, (uint32_t)-2); return; }
+    if (t_in_ax_callback) { ret(c, (uint32_t)-2); return; }
     uint32_t thread = threads::current_thread();
     int i = user_prot_find(thread);
     if (i < 0) { ret(c, (uint32_t)-3); return; }
@@ -1049,7 +1066,7 @@ HLE(snd_core, AXVoiceBegin) {
     std::lock_guard<std::mutex> lk(g_ax_mutex);
     int idx = voice_index(arg(c, 0));
     if (idx < 0 || ld32(arg(c, 0)) >= (uint32_t)kMaxVoices) { ret(c, (uint32_t)-1); return; }
-    if (g_frame_active.load(std::memory_order_relaxed)) { ret(c, (uint32_t)-2); return; }
+    if (t_in_ax_callback) { ret(c, (uint32_t)-2); return; }
     uint32_t thread = threads::current_thread();
     ProtEntry& e = g_voice_prot[idx];
     if (!e.thread) { e.thread = thread; e.count = 1; ret(c, 1); }
@@ -1060,7 +1077,7 @@ HLE(snd_core, AXVoiceEnd) {
     std::lock_guard<std::mutex> lk(g_ax_mutex);
     int idx = voice_index(arg(c, 0));
     if (idx < 0) { ret(c, (uint32_t)-1); return; }
-    if (g_frame_active.load(std::memory_order_relaxed)) { ret(c, (uint32_t)-2); return; }
+    if (t_in_ax_callback) { ret(c, (uint32_t)-2); return; }
     uint32_t thread = threads::current_thread();
     ProtEntry& e = g_voice_prot[idx];
     if (e.thread == thread) { if (e.count > 0) e.count--; if (e.count == 0 && user_prot_find(thread) < 0) e = ProtEntry{}; ret(c, (uint32_t)e.count); }
@@ -1071,8 +1088,7 @@ HLE(snd_core, AXVoiceIsProtected) {
     int idx = voice_index(arg(c, 0));
     if (idx < 0) { ret(c, 0); return; }
     const ProtEntry& e = g_voice_prot[idx];
-    bool frame = g_frame_active.load(std::memory_order_relaxed);
-    ret(c, e.thread != 0 && (frame || e.thread != threads::current_thread()) ? 1 : 0);
+    ret(c, e.thread != 0 && (t_in_ax_callback || e.thread != threads::current_thread()) ? 1 : 0);
 }
 HLE(snd_core, AXCheckVoiceOffsets) {
     uint32_t o = arg(c, 0);
@@ -1133,7 +1149,9 @@ void ax_set_voice_tv_mix(uint32_t vpb, const uint16_t vol[6][4], const int16_t d
 }
 HLE(snd_core, AXSetVoiceVe) {
     // AXPBVE: +0 currentVolume u16, +2 currentDelta s16
-    ax_set_voice_ve(arg(c, 0), ld16(arg(c, 1)), (int16_t)ld16(arg(c, 1) + 2));
+    uint32_t vpb = arg(c, 0), ve = arg(c, 1);
+    if (!vpb || !ve) return;
+    ax_set_voice_ve(vpb, ld16(ve), (int16_t)ld16(ve + 2));
 }
 HLE(snd_core, AXSetVoiceDeviceMix) {
     ax_stat(10);

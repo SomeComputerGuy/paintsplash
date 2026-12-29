@@ -865,6 +865,7 @@ VkPipeline pipeline_for(const char* src, VkRenderPass pass, uint32_t outputs = 1
 
 void release_order() {
     if (!S.order.image) return;
+    forget_window_views();
     on_complete([img = S.order, view = S.orderView] {
         vkDestroyImageView(R.device, view, nullptr);
         vmaDestroyImage(R.vma, img.image, img.alloc);

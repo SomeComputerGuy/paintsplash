@@ -932,11 +932,7 @@ HLE(gx2, GX2GetCurrentDisplayList) {
 
 // ---------------------------------------------------------------- draws
 HLE(gx2, GX2DrawEx) {
-    uint32_t prim = arg(c, 0), count = arg(c, 1);
-    // Color Splash's fullscreen quad helper submits 4 strip-ordered vertices with GX2_PRIMITIVE_MODE_RECTS (0x11).
-    // Draw them directly as TRIANGLE_STRIP (6) to avoid compiling and running a Geometry Shader.
-    if (prim == 0x11 && count == 4 && c->lr == release::code(0x02708A40)) prim = 6;
-    emit(OP_DRAW, {prim, count, arg(c, 2), arg(c, 3)});
+    emit(OP_DRAW, {arg(c, 0), arg(c, 1), arg(c, 2), arg(c, 3)});
 }
 HLE(gx2, GX2DrawIndexedEx) { emit(OP_DRAW_INDEXED, {arg(c, 0), arg(c, 1), arg(c, 2), arg(c, 3), arg(c, 4), arg(c, 5)}); }
 
