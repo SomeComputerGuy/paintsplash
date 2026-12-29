@@ -73,10 +73,8 @@ void on_swap(Cpu* c) {
         if (name < mem::kMem2Start || name > mem::kMem2End - 0x400 || ld32(part + 0x34) != kPicture) continue;
         Part p{(const char*)ppc_ptr(name), 0, 0, (float)ldf32(part + 0x58), (float)ldf32(part + 0x5C)};
         if (ld8(part + 0x170)) {
-            guest_call(c, kFrame, {part + 0x78, 0});
-            p.frame = (float)c->f[1].ps0;
-            guest_call(c, kFrames, {part + 0x78, 0});
-            p.frames = (float)c->f[1].ps0;
+            p.frame = guest_call_f32(c, kFrame, {part + 0x78, 0});
+            p.frames = guest_call_f32(c, kFrames, {part + 0x78, 0});
         }
         add(s, p);
     }

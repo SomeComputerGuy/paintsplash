@@ -602,7 +602,7 @@ private:
             uint32_t tgt = (uint32_t)(sext(w & 0x03FFFFFC, 26) + (w & 2 ? 0 : (int32_t)a));
             if (w & 1) {
                 resume_point(a);
-                store32(offsetof(Cpu, lr), a + 4);
+                if (!P.noLinkCalls.count(a)) store32(offsetof(Cpu, lr), a + 4);
                 call(a, tgt);
             } else {
                 branch(a, tgt);

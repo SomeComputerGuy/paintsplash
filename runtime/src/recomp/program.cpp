@@ -137,6 +137,15 @@ bool Program::load(const std::vector<uint8_t>& file, std::string& err, Program* 
         std::set<uint32_t> all(entries.begin(), entries.end());
         all.insert(base.entries.begin(), base.entries.end());
         entries.assign(all.begin(), all.end());
+        for (const auto& [addr, slot] : importCalls) {
+            if (addr >= base.textLo && addr < base.textHi) {
+                const uint32_t ow = base.word(addr);
+                const uint32_t op = ow >> 26;
+                const uint32_t xo = (ow >> 1) & 1023u;
+                const bool wasLink = (ow & 1u) && (op == 18 || op == 16 || (op == 19 && (xo == 16 || xo == 528)));
+                if (!wasLink) noLinkCalls.insert(addr);
+            }
+        }
         if (baseOut) *baseOut = std::move(base);
     }
     discover();

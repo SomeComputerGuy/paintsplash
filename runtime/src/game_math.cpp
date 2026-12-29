@@ -1098,6 +1098,7 @@ extern "C" uint32_t hook_021EAA98(Cpu* c) {
     if (!buckets || !in_guest(buckets, 341u * 16u)) return 0;
     const uint8_t* bp = ppc_ptr(bPtr);
     const uint32_t b0 = bp[0], b1 = bp[1], b2 = bp[2], b3 = bp[3];
+    if ((b0 | b1 | b2 | b3) >= 16u) return 0;
     static constexpr uint16_t kSpread[16] = {
         0x00, 0x01, 0x04, 0x05, 0x10, 0x11, 0x14, 0x15,
         0x40, 0x41, 0x44, 0x45, 0x50, 0x51, 0x54, 0x55
@@ -1107,7 +1108,7 @@ extern "C" uint32_t hook_021EAA98(Cpu* c) {
     uint32_t nCells = 0;
     for (int lv = 0; lv < 5; lv++) {
         const uint32_t sh = (uint32_t)(4 - lv);
-        const uint32_t mask = (1u << (2 * lv)) - 1u;
+        const uint32_t mask = (1u << lv) - 1u;
         const uint32_t x1 = (b0 >> sh) & mask;
         const uint32_t x0 = (b1 >> sh) & mask;
         const uint32_t y1 = (b2 >> sh) & mask;

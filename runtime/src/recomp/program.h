@@ -54,6 +54,7 @@ struct Program {
 
     std::map<uint32_t, Import> imports;                   // slot address -> import
     std::map<uint32_t, uint32_t> importCalls;             // call site -> slot (REL24 into an import)
+    std::set<uint32_t> noLinkCalls;
     std::set<uint32_t> undefCalls;                        // calls to $UNDEF
     std::map<uint32_t, uint16_t> immOverride;             // instruction -> relocated 16-bit immediate
     struct JumpTable { uint32_t table, count, size; };

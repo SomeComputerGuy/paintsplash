@@ -224,7 +224,8 @@ HLE(lzma920, LzmaDec_DecodeToDic) {
         sync_all_from_guest(s->dec, ea);
         uint32_t dic_ea = ld32(ea + kOffDic);
         uint32_t dic_buf_size = ld32(ea + kOffDicBufSize);
-        bool dic_ok = !dic_ea || (valid_guest_range(dic_ea, dic_limit) && valid_guest_range(dic_ea, dic_buf_size));
+        bool dic_ok = !dic_ea || (dic_limit <= dic_buf_size && s->dec.dicPos <= dic_limit &&
+                                  valid_guest_range(dic_ea, dic_buf_size));
         hasProbs = s->dec.probs != nullptr && dic_ok;
         if (hasProbs) {
             size_t prev = s->dec.dicPos;
@@ -312,7 +313,8 @@ HLE(lzma920, Lzma2Dec_DecodeToDic) {
         sync2_extra_from_guest(s->dec2, ea);
         uint32_t dic_ea = ld32(ea + kOffDic);
         uint32_t dic_buf_size = ld32(ea + kOffDicBufSize);
-        bool dic_ok = !dic_ea || (valid_guest_range(dic_ea, dic_limit) && valid_guest_range(dic_ea, dic_buf_size));
+        bool dic_ok = !dic_ea || (dic_limit <= dic_buf_size && s->dec2.decoder.dicPos <= dic_limit &&
+                                  valid_guest_range(dic_ea, dic_buf_size));
         hasProbs = s->dec2.decoder.probs != nullptr && dic_ok;
         if (hasProbs) {
             size_t prev = s->dec2.decoder.dicPos;

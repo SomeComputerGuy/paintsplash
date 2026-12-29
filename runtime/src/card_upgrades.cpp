@@ -146,12 +146,29 @@ lwz r0, 4(r1)
 mtlr r0
 blr
 _ShopTrades:
+stwu r1, -32(r1)
+stw r0, 12(r1)
+mflr r0
+stw r0, 16(r1)
+mfcr r0
+stw r0, 20(r1)
+stw r3, 24(r1)
 bl import.paintsplash.ShopTrades
 cmpwi r3, 0
 bne _ShopSells
+lwz r3, 24(r1)
+lwz r0, 20(r1)
+mtcr r0
+lwz r0, 16(r1)
+mtlr r0
+lwz r0, 12(r1)
+addi r1, r1, 32
 lbz r9, 0x144(r31)
 b @02623734
 _ShopSells:
+lwz r0, 16(r1)
+mtlr r0
+addi r1, r1, 32
 li r0, 5
 stw r0, 0x38(r31)
 addi r25, r31, 0x134

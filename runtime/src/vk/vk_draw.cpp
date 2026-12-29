@@ -689,9 +689,10 @@ struct WideVertices {
     void init_lut() {
         hasLut = false;
         if (!stride || !wideStride || stride > 254) return;
-        srcIdx.assign(wideStride, 0xFFu);
-        fixedVal[0].assign(wideStride, 0);
-        fixedVal[1].assign(wideStride, 0);
+        const uint32_t padded = (wideStride + 15u) & ~15u;
+        srcIdx.assign(padded, 0xFFu);
+        fixedVal[0].assign(padded, 0);
+        fixedVal[1].assign(padded, 0);
         for (uint32_t i = 0; i < stride; i++) srcIdx[i] = (uint8_t)i;
         const uint32_t added = wideStride - (uint32_t)bytes.size() * 4;
         for (size_t i = 0; i < bytes.size(); i++) {
@@ -727,6 +728,29 @@ struct WideVertices {
         if (hasLut) {
             const uint8_t* idx = srcIdx.data();
             const uint8_t* fix = fixedVal[spare ? 1 : 0].data();
+#if defined(__aarch64__) || defined(_M_ARM64)
+            if (stride <= 64u && wideStride >= 16u) {
+                const uint32_t tail = wideStride - 16u;
+                const bool hasTail = (wideStride & 15u) != 0;
+                for (; at + 64u <= size; at += stride, out += wideStride) {
+                    const uint8_t* src = in + at;
+                    uint8x16x4_t tab = {{
+                        vld1q_u8(src),
+                        stride > 16u ? vld1q_u8(src + 16u) : vdupq_n_u8(0),
+                        stride > 32u ? vld1q_u8(src + 32u) : vdupq_n_u8(0),
+                        stride > 48u ? vld1q_u8(src + 48u) : vdupq_n_u8(0),
+                    }};
+                    for (uint32_t j = 0; j + 16u <= wideStride; j += 16u) {
+                        uint8x16_t v = vorrq_u8(vqtbl4q_u8(tab, vld1q_u8(idx + j)), vld1q_u8(fix + j));
+                        vst1q_u8(out + j, v);
+                    }
+                    if (hasTail) {
+                        uint8x16_t v = vorrq_u8(vqtbl4q_u8(tab, vld1q_u8(idx + tail)), vld1q_u8(fix + tail));
+                        vst1q_u8(out + tail, v);
+                    }
+                }
+            }
+#endif
             for (; at + stride <= size; at += stride, out += wideStride) {
                 const uint8_t* src = in + at;
                 for (uint32_t j = 0; j < wideStride; j++) {
@@ -934,15 +958,15 @@ constexpr uint32_t kFetchOurs = 0x57574653;
 // the previous draw's fetch shader (draws in a row mostly share it): within a frame, for the same
 // program address, size word and strides (the cache replay's scratch programs reset it)
 struct FetchLast {
-    uint64_t frame = ~0ull, key = 0;
-    uint32_t prog = 0, sizeWord = 0, strides[16] = {};
+    uint64_t frame = ~0ull, key = 0, gen = 0;
+    uint32_t prog = 0, sizeWord = 0, byteSize = 0, strides[16] = {};
     LatteFetchShader* fs = nullptr;
 };
 static FetchLast g_fetch_last;
 
 struct FetchAddrEntry {
-    uint64_t frame = ~0ull, key = 0;
-    uint32_t prog = 0, sizeWord = 0;
+    uint64_t frame = ~0ull, key = 0, gen = 0;
+    uint32_t prog = 0, sizeWord = 0, byteSize = 0;
     uint16_t strides[16] = {};
     LatteFetchShader* fs = nullptr;
 };
@@ -955,7 +979,8 @@ static LatteFetchShader* get_fetch_shader(const uint32_t* regs, uint64_t* keyOut
     FetchAddrEntry& ae = g_fetch_addr[(prog >> 6) & 511u];
     uint32_t strides[16];
     for (uint32_t b = 0; b < 16; b++) strides[b] = (regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + b * 7 + 2] >> 11) & 0xFFFF;
-    if (ae.frame == R.frame && ae.prog == prog && ae.sizeWord == sizeWord && ae.fs) {
+    if (ae.frame == R.frame && ae.prog == prog && ae.sizeWord == sizeWord && ae.fs &&
+        (!g_track_writes || memw::unchanged_since(prog, ae.byteSize, ae.gen))) {
         bool ok = true;
         for (uint32_t b = 0; b < 16; b++)
             if (ae.strides[b] != (uint16_t)strides[b]) { ok = false; break; }
@@ -965,10 +990,12 @@ static LatteFetchShader* get_fetch_shader(const uint32_t* regs, uint64_t* keyOut
         }
     }
     FetchLast& L = g_fetch_last;
-    if (L.frame == R.frame && L.prog == prog && L.sizeWord == sizeWord && !memcmp(L.strides, strides, sizeof strides)) {
+    if (L.frame == R.frame && L.prog == prog && L.sizeWord == sizeWord && !memcmp(L.strides, strides, sizeof strides) &&
+        (!g_track_writes || memw::unchanged_since(prog, L.byteSize, L.gen))) {
         *keyOut = L.key;
         return L.fs;
     }
+    const uint64_t gen = memw::now();
     const bool ours = ld32(prog) == kFetchOurs;
     uint32_t size = ours ? 16 + ld32(prog + 4) * 16 : sizeWord << 3;
     if (size > 0x1000) return nullptr;
@@ -994,15 +1021,19 @@ static LatteFetchShader* get_fetch_shader(const uint32_t* regs, uint64_t* keyOut
     }
     L.frame = R.frame;
     L.key = h;
+    L.gen = gen;
     L.prog = prog;
     L.sizeWord = sizeWord;
+    L.byteSize = size;
     memcpy(L.strides, strides, sizeof strides);
     L.fs = fs;
     if (fs) {
         ae.frame = R.frame;
         ae.key = h;
+        ae.gen = gen;
         ae.prog = prog;
         ae.sizeWord = sizeWord;
+        ae.byteSize = size;
         for (uint32_t b = 0; b < 16; b++) ae.strides[b] = (uint16_t)strides[b];
         ae.fs = fs;
     }
@@ -2197,7 +2228,12 @@ static uint32_t narrow_words(const uint32_t* regs, bool vertex, const ProgramUni
                         uint32_t slot = 0xFF;
                         for (uint32_t f = 0; f < 32; f++)
                             if (regs[mmSQ_VTX_SEMANTIC_0 + f] == g.attrib[a].semanticId) { slot = f; break; }
-                        buf[n++] = slot;
+                        const auto& at = g.attrib[a];
+                        buf[n++] = slot | ((uint32_t)at.format << 8) | ((uint32_t)at.endianSwap << 16) |
+                                   ((uint32_t)at.nfa << 20) | (at.isSigned ? (1u << 22) : 0u) |
+                                   (at.cpuSwapped ? (1u << 23) : 0u) | (at.words ? (1u << 24) : 0u);
+                        buf[n++] = ((uint32_t)at.ds[0]) | ((uint32_t)at.ds[1] << 3) |
+                                   ((uint32_t)at.ds[2] << 6) | ((uint32_t)at.ds[3] << 9);
                     }
         P.mark("attribute slots");
         for (uint32_t i = 0; i < 32; i++) {
@@ -7584,9 +7620,9 @@ static bool same_layout(const uint32_t* regs) {
 struct PassPrepSlot {
     uint64_t epoch = 0;
     uint64_t fbHash = 0;
-    uint64_t checkedFrame = ~0ull;
+    uint64_t checkedFrame = ~0ull, fsGen = 0;
     uint64_t vsDigest = 0, psDigest = 0;
-    uint32_t prim = 0, vsAddr = 0, vsSize = 0, psAddr = 0, psSize = 0, fsAddr = 0, fsSize = 0;
+    uint32_t prim = 0, vsAddr = 0, vsSize = 0, psAddr = 0, psSize = 0, fsAddr = 0, fsSize = 0, fsByteSize = 0;
     uint32_t depthControl = 0, colorControl = 0, targetMask = 0, scMode = 0, clipCntl = 0;
     uint32_t blend[8] = {};
     uint8_t strideCount = 0;
@@ -7809,7 +7845,8 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         if (slotMatch && slot.checkedFrame != R.frame) slotMatch = false;
         if (slotMatch) {
             bool fsOk = false;
-            if (slot.fsAddr == fsAddr && slot.fsSize == fsSize) {
+            if (slot.fsAddr == fsAddr && slot.fsSize == fsSize &&
+                (!g_track_writes || !slot.fsByteSize || memw::unchanged_since(fsAddr << 8, slot.fsByteSize, slot.fsGen))) {
                 fsOk = true;
                 for (uint8_t k = 0; k < slot.strideCount; k++) {
                     if (((regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + slot.strideIdx[k] * 7 + 2] >> 11) & 0xFFFFu) != slot.strides[k]) {
@@ -8458,6 +8495,10 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         slot.vsAddr = vsAddr; slot.vsSize = regs[mmSQ_PGM_START_VS + 1];
         slot.psAddr = psAddr; slot.psSize = regs[mmSQ_PGM_START_PS + 1];
         slot.fsAddr = fsAddr; slot.fsSize = regs[mmSQ_PGM_START_FS + 1];
+        const uint32_t fsProg = fsAddr << 8;
+        const bool fsOurs = fsProg && ld32(fsProg) == kFetchOurs;
+        slot.fsByteSize = fsProg ? (fsOurs ? 16u + ld32(fsProg + 4) * 16u : (slot.fsSize << 3)) : 0u;
+        slot.fsGen = memw::now();
         slot.vsDigest = vsDig;
         slot.psDigest = psDig;
         slot.depthControl = depthCtl;

@@ -1,5 +1,6 @@
 // GX2 resources: surfaces, render targets, textures, samplers, shaders,
 // uniforms and vertex attribute buffers.
+#include "../mem_writes.h"
 #include "../packs.h"
 #include "Cafe/HW/Latte/Core/FetchShader.h"
 #include "gx2.h"
@@ -218,6 +219,8 @@ HLE(gx2, GX2SetComputeShader) {
 // Our fetch "program": header (magic, count) followed by 16 bytes per attribute:
 //   +0 location | buffer << 8 | indexType << 16 | endianSwap << 24
 //   +4 offset, +8 format | aluDivisor << 16, +C destSel
+void LatteShader_calculateFSKey(LatteFetchShader* fetchShader);
+
 namespace gx2 {
 constexpr uint32 kFetchMagic = 0x57574653;
 
@@ -275,7 +278,8 @@ LatteFetchShader* build_fetch_shader(uint32 program) {
         fs->attributeBufferMask |= 1u << b;
     }
     delete[] attrs;
-    fs->key = program;
+    LatteShader_calculateFSKey(fs);
+    fs->CalculateFetchShaderVkHash();
     return fs;
 }
 }  // namespace gx2
@@ -299,6 +303,8 @@ HLE(gx2, GX2InitFetchShaderEx) {
     st32(fs + 0x08, 16 + n * 16);  // shaderSize
     st32(fs + 0x0C, prog);         // shaderPtr
     st32(fs + 0x10, n);            // attribCount
+    memw::mark(prog, 16 + n * 16);
+    memw::mark(fs, 0x20);
 }
 
 HLE(gx2, GX2SetFetchShader) {

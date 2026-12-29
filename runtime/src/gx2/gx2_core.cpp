@@ -427,12 +427,20 @@ static std::atomic<Gx2Batch*> g_batch_owner{nullptr};
 
 struct Gx2Batch {
     static constexpr uint32 kCap = 256;
-    std::mutex mu;
+    std::atomic_flag lock = ATOMIC_FLAG_INIT;
     uint32 words[kCap];
     uint32 count = 0;
     bool hasReads = false;
     uint32 opsMask = 0;
     bool registered = false;
+
+    void lock_batch() {
+        while (lock.test_and_set(std::memory_order_acquire)) {}
+    }
+
+    void unlock_batch() {
+        lock.clear(std::memory_order_release);
+    }
 
     void ensure_registered() {
         if (registered) return;
@@ -443,8 +451,11 @@ struct Gx2Batch {
     }
 
     void flush_locked(bool wake) {
-        std::lock_guard<std::mutex> mlk(mu);
-        if (!count) return;
+        lock_batch();
+        if (!count) {
+            unlock_batch();
+            return;
+        }
         if (hasReads) {
             g_pending_reads = true;
             g_pending_ops |= opsMask;
@@ -455,6 +466,7 @@ struct Gx2Batch {
         count = 0;
         hasReads = false;
         opsMask = 0;
+        unlock_batch();
         if (wake && g_q_waiting) g_q_cv.notify_one();
     }
 
@@ -466,15 +478,18 @@ struct Gx2Batch {
     ~Gx2Batch() {
         Gx2Batch* expected = this;
         g_batch_owner.compare_exchange_strong(expected, nullptr, std::memory_order_acq_rel);
+        std::lock_guard<std::mutex> blk(g_batches_mu);
+        {
+            std::lock_guard<std::mutex> qlk(g_q_mutex);
+            flush_locked(true);
+        }
         if (registered) {
-            std::lock_guard<std::mutex> lk(g_batches_mu);
             auto it = std::find(g_batches.begin(), g_batches.end(), this);
             if (it != g_batches.end()) {
                 g_batches.erase(it);
                 g_batch_threads.fetch_sub(1, std::memory_order_release);
             }
         }
-        flush(true);
     }
 };
 
@@ -503,27 +518,23 @@ static void enqueue2(Op op, bool hasHead, uint32 head, const uint32* payload, ui
     if (batchable_op(op) && need <= Gx2Batch::kCap && owner == &b && g_batch_threads.load(std::memory_order_acquire) <= 1) {
         b.ensure_registered();
         if (g_batch_threads.load(std::memory_order_acquire) <= 1) {
-            bool needFlush = false;
-            {
-                std::lock_guard<std::mutex> mlk(b.mu);
-                if (b.count + need > Gx2Batch::kCap) needFlush = true;
+            b.lock_batch();
+            if (b.count + need > Gx2Batch::kCap) {
+                b.unlock_batch();
+                b.flush(true);
+                b.lock_batch();
             }
-            if (needFlush) b.flush(true);
-            bool wakeFlush = false;
-            {
-                std::lock_guard<std::mutex> mlk(b.mu);
-                uint32* w = b.words + b.count;
-                *w++ = op | (total << 8);
-                if (hasHead) *w++ = head;
-                copy_words(w, payload, n);
-                b.count += need;
-                if (reads_guest(op)) {
-                    b.hasReads = true;
-                    b.opsMask |= 1u << (op & 31);
-                }
-                if (g_q_waiting_atomic.load(std::memory_order_relaxed) && (op != OP_SET_REGS || b.count >= 64))
-                    wakeFlush = true;
+            uint32* w = b.words + b.count;
+            *w++ = op | (total << 8);
+            if (hasHead) *w++ = head;
+            copy_words(w, payload, n);
+            b.count += need;
+            if (reads_guest(op)) {
+                b.hasReads = true;
+                b.opsMask |= 1u << (op & 31);
             }
+            const bool wakeFlush = g_q_waiting_atomic.load(std::memory_order_relaxed) && (op != OP_SET_REGS || b.count >= 64);
+            b.unlock_batch();
             if (wakeFlush) b.flush(true);
             return;
         }
@@ -1108,6 +1119,8 @@ HLE(gx2, GX2SetupContextStateEx) {
     uint32* w = (uint32*)mem::ptr(dl);
     w[0] = OP_SET_CONTEXT | (1u << 8);
     w[1] = ctx;
+    memw::mark(dl, 8);
+    gx2::note_host_dl(dl, 8);
 }
 HLE(gx2, GX2SetContextState) { emit(OP_SET_CONTEXT, {arg(c, 0)}); }
 HLE(gx2, GX2GetContextStateDisplayList) {
@@ -1136,7 +1149,10 @@ HLE(gx2, GX2EndDisplayList) {
                                                                                           old == 31 ? " (no more of these lines)" : "");
         }
         release_rec(r);
-        if (size) gx2::note_host_dl(start, size);
+        if (size) {
+            memw::mark(start, size);
+            gx2::note_host_dl(start, size);
+        }
     }
     ret(c, size);
 }

@@ -221,6 +221,9 @@ private:
         llvm::Function* f = cb->getCalledFunction();
         if (!f) return !cb->isInlineAsm();  // the emitter's inline dispatch (a game function or ppc_dispatch)
         llvm::StringRef n = f->getName();
+        if (n.starts_with("imp_paintsplash_") || n.starts_with("imp_drc_") || n.starts_with("imp_under_page_") ||
+            n.starts_with("imp_cut_top_") || n.starts_with("imp_battle_marks_") || n.starts_with("imp_builder_"))
+            return false;
         return n.starts_with("f_") || n.starts_with("imp_") || n.starts_with("hook_") || n == "ppc_dispatch";
     }
     Slots writeback(llvm::CallBase* cb, const Slots& liveAfterCall) {

@@ -73,6 +73,7 @@ struct HostName {
 
 // call a guest function from host code (on the current guest thread)
 uint32_t guest_call(Cpu* c, uint32_t fn, std::initializer_list<uint32_t> args = {});
+float guest_call_f32(Cpu* c, uint32_t fn, std::initializer_list<uint32_t> args = {});
 uint32_t guest_call_preserving(Cpu* c, uint32_t fn, std::initializer_list<uint32_t> args = {});
 
 struct GuestVolatileGuard {

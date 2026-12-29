@@ -465,11 +465,11 @@ void pm4_ss_load_copies(const uint32_t* p, uint32_t n) {
 }
 struct HostDlSlot {
     std::atomic<uint32_t> seq{0};
-    uint32_t addr = 0;
-    uint32_t size = 0;
-    uint32_t firstWord = 0;
-    uint32_t lastWord = 0;
-    uint64_t gen = 0;
+    std::atomic<uint32_t> addr{0};
+    std::atomic<uint32_t> size{0};
+    std::atomic<uint32_t> firstWord{0};
+    std::atomic<uint32_t> lastWord{0};
+    std::atomic<uint64_t> gen{0};
 };
 constexpr uint32_t kHostDlSlots = 2048;
 static HostDlSlot g_host_dl_cache[kHostDlSlots];
@@ -492,11 +492,11 @@ void note_host_dl(uint32_t addr, uint32_t size) {
     memcpy(&lastW, mem::ptr(addr + size - 4), 4);
     HostDlSlot& slot = g_host_dl_cache[host_dl_idx(addr)];
     const uint32_t s = host_dl_lock(slot);
-    slot.addr = addr;
-    slot.size = size;
-    slot.firstWord = firstW;
-    slot.lastWord = lastW;
-    slot.gen = memw::now();
+    slot.addr.store(addr, std::memory_order_relaxed);
+    slot.size.store(size, std::memory_order_relaxed);
+    slot.firstWord.store(firstW, std::memory_order_relaxed);
+    slot.lastWord.store(lastW, std::memory_order_relaxed);
+    slot.gen.store(memw::now(), std::memory_order_relaxed);
     slot.seq.store(s + 2u, std::memory_order_release);
 }
 
@@ -504,7 +504,7 @@ void forget_host_dl(uint32_t addr) {
     if (!addr) return;
     HostDlSlot& slot = g_host_dl_cache[host_dl_idx(addr)];
     const uint32_t s = host_dl_lock(slot);
-    if (slot.addr == addr) slot.addr = 0;
+    if (slot.addr.load(std::memory_order_relaxed) == addr) slot.addr.store(0, std::memory_order_relaxed);
     slot.seq.store(s + 2u, std::memory_order_release);
 }
 
@@ -512,7 +512,7 @@ void clear_host_dl_cache() {
     for (uint32_t i = 0; i < kHostDlSlots; i++) {
         HostDlSlot& slot = g_host_dl_cache[i];
         const uint32_t s = host_dl_lock(slot);
-        slot.addr = 0;
+        slot.addr.store(0, std::memory_order_relaxed);
         slot.seq.store(s + 2u, std::memory_order_release);
     }
 }
@@ -531,8 +531,11 @@ static bool looks_like_host_dl(uint32 addr, uint32 size) {
         const HostDlSlot& slot = g_host_dl_cache[host_dl_idx(addr)];
         const uint32_t s0 = slot.seq.load(std::memory_order_acquire);
         if (!(s0 & 1u)) {
-            const uint32_t ca = slot.addr, cs = slot.size, cf = slot.firstWord, cl = slot.lastWord;
-            const uint64_t cg = slot.gen;
+            const uint32_t ca = slot.addr.load(std::memory_order_relaxed);
+            const uint32_t cs = slot.size.load(std::memory_order_relaxed);
+            const uint32_t cf = slot.firstWord.load(std::memory_order_relaxed);
+            const uint32_t cl = slot.lastWord.load(std::memory_order_relaxed);
+            const uint64_t cg = slot.gen.load(std::memory_order_relaxed);
             std::atomic_thread_fence(std::memory_order_acquire);
             const uint32_t s1 = slot.seq.load(std::memory_order_relaxed);
             if (s0 == s1 && ca == addr && cs == size && cf == w0 && cl == wLast &&

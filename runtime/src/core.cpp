@@ -410,7 +410,7 @@ extern "C" void ppc_dispatch(Cpu* c) {
     MUSTTAIL return f(c);
 }
 
-uint32_t guest_call(Cpu* c, uint32_t fn, std::initializer_list<uint32_t> args) {
+static uint32_t guest_call_raw(Cpu* c, uint32_t fn, std::initializer_list<uint32_t> args) {
     uint32_t save_lr = c->lr, save_ctr = c->ctr, save_sp = c->r[1];
     // open a minimal frame so the callee's LR save slot doesn't clobber our caller's frame
     c->r[1] -= 0x40;
@@ -454,8 +454,18 @@ GuestVolatileGuard::~GuestVolatileGuard() {
     c->res_val = res_val;
 }
 
-uint32_t guest_call_preserving(Cpu* c, uint32_t fn, std::initializer_list<uint32_t> args) {
+uint32_t guest_call(Cpu* c, uint32_t fn, std::initializer_list<uint32_t> args) {
     GuestVolatileGuard guard(c);
+    return guest_call_raw(c, fn, args);
+}
+
+float guest_call_f32(Cpu* c, uint32_t fn, std::initializer_list<uint32_t> args) {
+    GuestVolatileGuard guard(c);
+    guest_call_raw(c, fn, args);
+    return (float)c->f[1].ps0;
+}
+
+uint32_t guest_call_preserving(Cpu* c, uint32_t fn, std::initializer_list<uint32_t> args) {
     return guest_call(c, fn, args);
 }
 

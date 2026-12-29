@@ -420,7 +420,11 @@ HLE(paintsplash, ShopRuns) {
     if (ld32(shop_task + kShopState) >= kShopOpens && prices_change(g_shop_free, g_shop_loads)) show_prices(c, shop_task);
 }
 
-HLE(paintsplash, ShopShows) { c->r[10] = shop_price(c->r[12]); }
+HLE(paintsplash, ShopShows) {
+    g_shop_free = shop();
+    g_shop_loads = ss::load_count();
+    c->r[10] = shop_price(c->r[12]);
+}
 HLE(paintsplash, ShopChecks) { c->r[9] = shop_price(c->r[7]); }
 HLE(paintsplash, ShopTakes) { c->r[7] = shop_price(c->r[6]); }
 
@@ -429,7 +433,11 @@ HLE(paintsplash, DealerRuns) {
     if (ld32(dealer + kDealerState) >= kDealerOpens && prices_change(g_dealer_free, g_dealer_loads)) show_dealer_prices(c, dealer);
 }
 
-HLE(paintsplash, DealerShows) { c->r[5] = shop_price(c->r[25]); }
+HLE(paintsplash, DealerShows) {
+    g_dealer_free = shop();
+    g_dealer_loads = ss::load_count();
+    c->r[5] = shop_price(c->r[25]);
+}
 HLE(paintsplash, DealerAsks) { c->r[0] = shop_price(c->r[24]); }
 
 HLE(paintsplash, SpinPrices) {
