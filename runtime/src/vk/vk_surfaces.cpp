@@ -888,38 +888,60 @@ static Surface* with_mip_chain(Surface* s, const SurfaceDesc& d, uint32_t maxLev
         b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, from - 1, 0, 1};
         vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1, &b);
     }
+    uint32_t inSrc = from >= 2 ? ((1u << (from - 1)) - 1) : 0;
     uint32_t fromGame = 0;
     for (uint32_t l = from; l < need; l++) {
-        to_src(l - 1);
-        VkImageBlit b{};
-        b.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, l, 0, 1};
-        b.dstOffsets[1] = {(int32_t)std::max(w >> l, 1u), (int32_t)std::max(h >> l, 1u), 1};
+        const uint32_t dw = std::max(w >> l, 1u), dh = std::max(h >> l, 1u);
         Surface* g = l < 16 ? levels[l] : nullptr;
-        if (g) {  // the game's own level (blitted: its image size may differ by rounding)
-            b.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-            b.srcOffsets[1] = {(int32_t)g->img.width, (int32_t)g->img.height, 1};
-            vkCmdBlitImage(cmd, g->img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, s->img.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
-                           &b, VK_FILTER_LINEAR);
+        if (g) {  // the game's own level (independent source: no barrier on level l-1 needed)
+            if (g->img.width == dw && g->img.height == dh && g->img.format == s->img.format) {
+                VkImageCopy cp{};
+                cp.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+                cp.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, l, 0, 1};
+                cp.extent = {dw, dh, 1};
+                vkCmdCopyImage(cmd, g->img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, s->img.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &cp);
+            } else {
+                VkImageBlit b{};
+                b.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+                b.srcOffsets[1] = {(int32_t)g->img.width, (int32_t)g->img.height, 1};
+                b.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, l, 0, 1};
+                b.dstOffsets[1] = {(int32_t)dw, (int32_t)dh, 1};
+                vkCmdBlitImage(cmd, g->img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, s->img.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
+                               &b, VK_FILTER_LINEAR);
+            }
             fromGame++;
         } else {
+            if (!(inSrc & (1u << (l - 1)))) {
+                to_src(l - 1);
+                inSrc |= 1u << (l - 1);
+            }
+            VkImageBlit b{};
             b.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, l - 1, 0, 1};
             b.srcOffsets[1] = {(int32_t)std::max(w >> (l - 1), 1u), (int32_t)std::max(h >> (l - 1), 1u), 1};
+            b.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, l, 0, 1};
+            b.dstOffsets[1] = {(int32_t)dw, (int32_t)dh, 1};
             vkCmdBlitImage(cmd, s->img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, s->img.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
                            &b, VK_FILTER_LINEAR);
         }
     }
-    to_src(need - 1);
-    if (need < mips) {  // the levels not built: the same layout as the rest (one layout per image)
-        VkImageMemoryBarrier b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+    VkImageMemoryBarrier tail[16];
+    uint32_t nTail = 0;
+    for (uint32_t l = 0; l < mips;) {
+        if (l < 32 && (inSrc & (1u << l))) { l++; continue; }
+        uint32_t start = l;
+        while (l < mips && !(l < 32 && (inSrc & (1u << l)))) l++;
+        VkImageMemoryBarrier& b = tail[nTail++];
+        b = {VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
         b.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
         b.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
         b.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
         b.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
         b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
         b.image = s->img.image;
-        b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, need, mips - need, 0, 1};
-        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1, &b);
+        b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, start, l - start, 0, 1};
     }
+    if (nTail)
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, nTail, tail);
     s->img.layout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;  // every level is now a transfer source
     s->img.use = Use::COPY_SRC;
     static int logged = 0;

@@ -120,4 +120,10 @@ inline bool quad_covers_clip_space(const float (&v)[4][4]) {
     return true;
 }
 
+inline bool strip_covers_clip_space(const float (&v)[4][4]) {
+    float q[4][4];
+    for (int k = 0; k < 4; k++) { q[0][k] = v[0][k]; q[1][k] = v[1][k]; q[2][k] = v[3][k]; q[3][k] = v[2][k]; }
+    return quad_covers_clip_space(q);
+}
+
 }

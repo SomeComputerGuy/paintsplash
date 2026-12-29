@@ -560,6 +560,7 @@ struct Shader {
     std::vector<SplitAttr> splitAttrs;
     bool spareBones = false;
     bool discards = true;
+    bool writesDepth = true;
     bool fromPack = false;
     Shader* anyInputs = nullptr;
     bool takesAnyInputs = false;
@@ -1666,6 +1667,7 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
             a->lateMod = twin->lateMod;
             a->gatherUnits = twin->gatherUnits;
             a->discards = twin->discards;
+            a->writesDepth = twin->writesDepth;
             a->fromPack = twin->fromPack;
             a->takesAnyInputs = twin->takesAnyInputs;
             a->effect = twin->effect;
@@ -1718,6 +1720,7 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
         s->effect = game_effects::of_pixel_program(cemu_program_hash(addr, size));
     }
     s->discards = strstr(out.shader->strBuf_shaderSource->c_str(), "discard") != nullptr;
+    s->writesDepth = strstr(out.shader->strBuf_shaderSource->c_str(), "gl_FragDepth") != nullptr;
     s->dec = FinishDecompiledShader(out);
     {
         LATTE_PA_CL_CLIP_CNTL clip;
@@ -1888,10 +1891,19 @@ static VkRenderPass get_render_pass(const PassFormats& pf, uint32_t clears = 0) 
     sp.pColorAttachments = colorRefs;
     sp.pDepthStencilAttachment = pf.depth ? &depthRef : nullptr;
     static const bool broad = getenv("PAINTSPLASH_BROAD_BARRIERS") != nullptr;
-    const VkPipelineStageFlags att = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT |
-                                     VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
-    const VkAccessFlags attWrite = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
-    const VkAccessFlags attAll = attWrite | VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT;
+    VkPipelineStageFlags att = 0;
+    VkAccessFlags attWrite = 0, attAll = 0;
+    if (colorCount > 0) {
+        att |= VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+        attWrite |= VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+        attAll |= VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_COLOR_ATTACHMENT_READ_BIT;
+    }
+    if (pf.depth) {
+        att |= VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
+        attWrite |= VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+        attAll |= VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT;
+    }
+    if (!att) att = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
     VkSubpassDependency deps[2] = {{VK_SUBPASS_EXTERNAL, 0, att, att, attWrite, attAll, 0}, {0, VK_SUBPASS_EXTERNAL, att, att, attWrite, attAll, 0}};
     if (pf.depth && !g_store_none) {
         deps[0].dstStageMask |= VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
@@ -1983,6 +1995,7 @@ struct Pipeline {
     uint64_t content = 0;
     uint32_t users = 1;
     bool ahead = false;
+    bool noPs = false;
 };
 static std::unordered_map<uint64_t, Pipeline*> g_pipelines;
 static std::unordered_map<uint64_t, Pipeline*> g_pipelines_by_content;
@@ -2014,7 +2027,7 @@ static VkPipelineLayout get_pipeline_layout(Shader* vs, Shader* ps) {
         VkDescriptorSetLayoutCreateInfo ci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
         VK_CHECK(vkCreateDescriptorSetLayout(R.device, &ci, nullptr, &empty));
     }
-    VkDescriptorSetLayout sets[2] = {vs->dsl ? vs->dsl : empty, ps->dsl ? ps->dsl : empty};
+    VkDescriptorSetLayout sets[2] = {vs->dsl ? vs->dsl : empty, (ps && ps->dsl) ? ps->dsl : empty};
     uint64_t h = hash_bytes(sets, sizeof sets);
     auto it = cache.find(h);
     if (it != cache.end()) return it->second;
@@ -2370,13 +2383,17 @@ static void add_vertex_input(PipelineDesc& d, const uint32_t* regs, const Shader
 }
 
 static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, LatteFetchShader* fs, uint64_t fsKey, const PipelineState& st) {
-    Module* pm = pixel_module(ps, st);
-    if (pm != ps->mod) {
+    uint32_t colorCount = 0;
+    for (int i = 0; i < 8; i++)
+        if (st.pass.color[i]) colorCount = i + 1;
+    const bool noPs = colorCount == 0 && st.pass.depth != 0 && !ps->discards && !ps->writesDepth && !hud_cov_slot(st);
+    Module* pm = noPs ? nullptr : pixel_module(ps, st);
+    if (pm && pm != ps->mod) {
         start_module(pm);
         if (unfinished(pm)) needed_now(pm->ahead, pm);
         if (hud_cov_slot(st)) wait_compiled(pm->state);
     }
-    if (hud_cov_slot(st) && !coverage_module(pm, hud_cov_slot(st) & kTwinSlot).module) return nullptr;  // (never a pipeline without its module)
+    if (hud_cov_slot(st) && (!pm || !coverage_module(pm, hud_cov_slot(st) & kTwinSlot).module)) return nullptr;  // (never a pipeline without its module)
     // depth clamp emulated (depth_clamp_variant): the variant pair, once compiled; else as before
     Module* vm = vs->mod;
     if (st.depthClamp && !R.features.depthClamp && vs->clampMod) {
@@ -2391,7 +2408,8 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     Module* mods[2] = {vm, pm};
     uint64_t h = hash_bytes(mods, sizeof mods);
     h = hash_bytes(&vs->dsl, sizeof(vs->dsl), h);
-    h = hash_bytes(&ps->dsl, sizeof(ps->dsl), h);
+    VkDescriptorSetLayout psDsl = noPs ? VK_NULL_HANDLE : ps->dsl;
+    h = hash_bytes(&psDsl, sizeof(psDsl), h);
     h ^= fsKey;
     h = hash_bytes(&st, sizeof st, h);
     if (Pipeline** p = g_pipe_hot.find(h)) {
@@ -2404,8 +2422,8 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
         it->second->lastUse = R.frame;
         return pipeline_usable(it->second) ? it->second : nullptr;
     }
-    const bool early = unfinished(vm) || unfinished(pm);
-    if ((!unfinished(vm) && !ensure_module(vm)) || (!unfinished(pm) && !ensure_module(pm))) return nullptr;  // (freed: made again from the disk cache)
+    const bool early = unfinished(vm) || (pm && unfinished(pm));
+    if ((!unfinished(vm) && !ensure_module(vm)) || (pm && !unfinished(pm) && !ensure_module(pm))) return nullptr;  // (freed: made again from the disk cache)
     VkShaderModule gsMod = VK_NULL_HANDLE;
     if (st.topology == 0x11) {
         if (!R.features.geometryShader || g_building_ahead) return nullptr;
@@ -2420,18 +2438,23 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
         }
     auto* pl = new Pipeline();
     pl->lastUse = R.frame;
+    pl->noPs = noPs;
     pl->recipe = recipe_hash(regs, vs, ps, fsKey, st);
     g_pipelines[h] = pl;
     g_pipe_hot.put(h, pl);
     if (g_pipes_freed.empty() || !g_pipes_freed.count(h)) cache_record_pipeline(regs, vs, ps, fsKey, st);
     else g_pipes_remade++;
-    pl->layout = get_pipeline_layout(vs, ps);
+    pl->layout = get_pipeline_layout(vs, noPs ? nullptr : ps);
 
     auto d = std::make_shared<PipelineDesc>();
     d->stages[0] = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_VERTEX_BIT, early ? VK_NULL_HANDLE : vm->module, "main", nullptr};
-    d->stages[1] = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_FRAGMENT_BIT,
-                    hud_cov_slot(st) ? coverage_module(pm, hud_cov_slot(st) & kTwinSlot).module : early ? VK_NULL_HANDLE : pm->module, "main", nullptr};
-    if (gsMod) d->stages[2] = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_GEOMETRY_BIT, gsMod, "main", nullptr};
+    if (noPs) {
+        if (gsMod) d->stages[1] = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_GEOMETRY_BIT, gsMod, "main", nullptr};
+    } else {
+        d->stages[1] = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_FRAGMENT_BIT,
+                        hud_cov_slot(st) ? coverage_module(pm, hud_cov_slot(st) & kTwinSlot).module : early ? VK_NULL_HANDLE : pm->module, "main", nullptr};
+        if (gsMod) d->stages[2] = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_GEOMETRY_BIT, gsMod, "main", nullptr};
+    }
     add_vertex_input(*d, regs, vs, fs);
     log_vertex_layout(*d, std::any_of(fs->bufferGroups.begin(), fs->bufferGroups.end(), [](auto& g) { return g.wide; }));
     describe_vertex_input(*d);
@@ -2472,9 +2495,6 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
         }
     }
 
-    uint32_t colorCount = 0;
-    for (int i = 0; i < 8; i++)
-        if (st.pass.color[i]) colorCount = i + 1;
     uint32_t blendMask = (st.colorControl >> 8) & 0xFF;
     int firstUsed = -1;
     for (uint32_t i = 0; i < colorCount; i++) {
@@ -2532,7 +2552,7 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     d->dyn[7] = VK_DYNAMIC_STATE_LINE_WIDTH;
     d->dy.dynamicStateCount = 8;
     d->dy.pDynamicStates = d->dyn;
-    d->pi.stageCount = gsMod ? 3 : 2;
+    d->pi.stageCount = (noPs ? 1 : 2) + (gsMod ? 1 : 0);
     d->pi.pStages = d->stages;
     d->pi.pVertexInputState = &d->vi;
     d->pi.pInputAssemblyState = &d->ia;
@@ -2564,19 +2584,20 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
 
     static std::unordered_set<uint64_t> pairs;
     const Module* const pair[] = {vm, pm};
-    const bool newPair = pairs.insert(hash_bytes(pair, sizeof pair)).second, newShader = !vm->built || !pm->built;
-    vm->built = pm->built = true;
+    const bool newPair = pairs.insert(hash_bytes(pair, sizeof pair)).second, newShader = !vm->built || (pm && !pm->built);
+    vm->built = true;
+    if (pm) pm->built = true;
     const BuiltKind kind = newShader ? kNewShader : newPair ? kNewPair : kKnownPair;
     const uint64_t known = gsMod || hud_cov_slot(st) ? 0 : cached_content(regs, vs, ps, fsKey, st);
-    auto build = [pl, d, vsKey = vs->key, psKey = ps->key, vm, pm, early, kind, known] {
+    auto build = [pl, d, vsKey = vs->key, psKey = noPs ? 0ull : ps->key, vm, pm, noPs, early, kind, known] {
         if (early) {
-            if (vm->state.load(std::memory_order_acquire) != CS_READY || pm->state.load(std::memory_order_acquire) != CS_READY) {
+            if (vm->state.load(std::memory_order_acquire) != CS_READY || (pm && pm->state.load(std::memory_order_acquire) != CS_READY)) {
                 pl->status.store(CS_FAILED, std::memory_order_release);
                 compile_done();
                 return;
             }
             d->stages[0].module = vm->module;
-            if (!d->stages[1].module) d->stages[1].module = pm->module;
+            if (!noPs && !d->stages[1].module) d->stages[1].module = pm->module;
         }
         if (compile_journal::left_out(compile_journal::kPipeline, pl->recipe)) {
             static std::atomic<int> logged{0};
@@ -2621,7 +2642,7 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     bool waits = false;
     if (early) {
         std::lock_guard<std::mutex> lk(g_compile_m);
-        WaitingBuild waiting{{&vm->state, &pm->state}, job, pl};
+        WaitingBuild waiting = pm ? WaitingBuild{{&vm->state, &pm->state}, job, pl} : WaitingBuild{{&vm->state}, job, pl};
         waits = !waiting.ready();
         if (waits) g_waiting_builds.push_back(std::move(waiting));
     }
@@ -5046,7 +5067,7 @@ static uint32_t units_reading(const uint32_t* regs, const Shader* sh, bool verte
     return n;
 }
 
-static uint32_t replaced_targets(const uint32_t* regs, bool rect, Shader* vs, const Shader* ps, const LatteFetchShader* fs, uint32_t indexType,
+static uint32_t replaced_targets(const uint32_t* regs, uint32_t coverKind, Shader* vs, const Shader* ps, const LatteFetchShader* fs, uint32_t indexType,
                                  uint32_t indexAddr, uint32_t baseVertex, Surface* const* colors, uint32_t targetMask, uint32_t w,
                                  uint32_t h, float k, float ky, bool traced = true) {
     const uint32_t colorControl = regs[REGADDR::CB_COLOR_CONTROL];
@@ -5070,8 +5091,11 @@ static uint32_t replaced_targets(const uint32_t* regs, bool rect, Shader* vs, co
     if (!(vp.x <= 0 && vp.x + vp.width >= (float)w && top <= 0 && bottom >= (float)h)) return 0;
     if (!traced) return replaced;
     float corners[4][4];
-    if (!quad_corners(regs, vs, fs, indexType, indexAddr, baseVertex, rect ? 3 : 4, corners)) return 0;
-    return (rect ? rect_covers_clip_space(corners) : quad_covers_clip_space(corners)) ? replaced : 0;
+    if (!quad_corners(regs, vs, fs, indexType, indexAddr, baseVertex, coverKind == 1 ? 3 : 4, corners)) return 0;
+    const bool covers = coverKind == 1 ? rect_covers_clip_space(corners)
+                      : coverKind == 2 ? strip_covers_clip_space(corners)
+                                       : quad_covers_clip_space(corners);
+    return covers ? replaced : 0;
 }
 
 static void note_title_text(const uint32_t* regs, const Shader* ps, const StageTextures& textures) {
@@ -6200,7 +6224,7 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
         }
     }
     bind_stage(cmd, pipe->layout, regs, vs, true, vtex, targetScale, targetScaleY, ps->effect);
-    bind_stage(cmd, pipe->layout, regs, ps, false, ptex, targetScale, targetScaleY, ps->effect);
+    if (!pipe->noPs) bind_stage(cmd, pipe->layout, regs, ps, false, ptex, targetScale, targetScaleY, ps->effect);
     g_any_input_draws += ps->takesAnyInputs;
 
     static uint64_t drawInFrame = 0, lastFrame = 0;
@@ -6529,7 +6553,9 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     const uint32_t depthControl = regs[REGADDR::DB_DEPTH_CONTROL];
     const bool writesDepth =
         depth && !borrowedDepth && depth->addr && ((depthControl & 4) || ((depthControl & 1) && depth->fmt.stencil));
-    if (!module_usable(vs) || !module_usable(ps)) {
+    const bool hasColors = std::any_of(colors, colors + 8, [](const Surface* c) { return c != nullptr; });
+    const bool noPs = !hasColors && depth != nullptr && !ps->discards && !ps->writesDepth && !hudCov;
+    if (!module_usable(vs) || (!noPs && !module_usable(ps))) {
         g_draws_left_out++;
         g_skip[SK_COMPILING]++;
         return;
@@ -6566,9 +6592,11 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     const bool untested = !hudCov && !sx && !sy && ex == w && ey == h && (!depth || borrowedDepth || !(depthControl & 3));
     const bool everywhere = instances == 1 && untested;
     const bool page = everywhere && prim == 4 && count == 6 && mask == 1 && colors[0] && shown_copy_waits(colors[0]) &&
-                      replaced_targets(regs, false, vs, ps, fs, indexType, indexAddr, baseVertex, colors, targetMask, w, h, k, ky, false) == 0x101;
-    if (everywhere && !cf && !cb && (prim == 0x13 ? count == 4 : prim == 0x11 && (count == 3 || count == 4)))
-        replaced = replaced_targets(regs, prim == 0x11, vs, ps, fs, indexType, indexAddr, baseVertex, colors, targetMask, w, h, k, ky);
+                      replaced_targets(regs, 0, vs, ps, fs, indexType, indexAddr, baseVertex, colors, targetMask, w, h, k, ky, false) == 0x101;
+    if (everywhere && !cf && !cb && ((prim == 0x13 || prim == 6) ? count == 4 : prim == 0x11 && (count == 3 || count == 4))) {
+        const uint32_t coverKind = prim == 0x11 ? 1 : prim == 6 ? 2 : 0;
+        replaced = replaced_targets(regs, coverKind, vs, ps, fs, indexType, indexAddr, baseVertex, colors, targetMask, w, h, k, ky);
+    }
     uint32_t twinSlot = 0;
     if ((replaced & 1) && mask == 1 && ps->effect == game_effects::EDGE_SMOOTHING && g_twin.asked == &colors[0]->img && !scene_unseen() && ps->mod &&
         colors[0]->fmt.kind == FormatInfo::FLOAT && std::none_of(colors + 1, colors + 8, [](const Surface* c) { return c != nullptr; }))
@@ -6596,13 +6624,14 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     FeedbackSwapScope unswap;
     if (page && take_copied_target(colors[0]->img, R.drc.img)) R.drc.viewed = VK_NULL_HANDLE;
     resolve_textures(regs, vs, true, colors, depth, replaced, vtex);
-    resolve_textures(regs, ps, false, colors, depth, replaced, ptex);
+    if (!noPs) resolve_textures(regs, ps, false, colors, depth, replaced, ptex);
+    else ptex.count = 0;
     note_pass_reads(vtex, VK_PIPELINE_STAGE_VERTEX_SHADER_BIT);
-    note_pass_reads(ptex, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
+    if (!noPs) note_pass_reads(ptex, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
     between::watch(regs, vs, ps, colors, depth, depth && !borrowedDepth ? regs[REGADDR::DB_DEPTH_CONTROL] : 0, ptex, fs, indexAddr, count);
     prepare_sampled(vtex, true);
-    const bool depthRead = depth && std::find(ptex.sampled, ptex.sampled + ptex.count, &depth->img) != ptex.sampled + ptex.count;
-    prepare_sampled(ptex, false, depthRead ? &depth->img : nullptr);
+    const bool depthRead = !noPs && depth && std::find(ptex.sampled, ptex.sampled + ptex.count, &depth->img) != ptex.sampled + ptex.count;
+    if (!noPs) prepare_sampled(ptex, false, depthRead ? &depth->img : nullptr);
 
     PipelineState st;
     for (int i = 0; i < 8; i++)
