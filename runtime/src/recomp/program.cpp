@@ -130,6 +130,14 @@ bool Program::load(const std::string& path, std::string& err) {
 
 bool Program::load(const std::vector<uint8_t>& file, std::string& err) {
     if (!parse(file, err)) return false;
+    if (patch) {
+        Program base;
+        base.patch = nullptr;
+        if (!base.load(file, err)) return false;
+        std::set<uint32_t> all(entries.begin(), entries.end());
+        all.insert(base.entries.begin(), base.entries.end());
+        entries.assign(all.begin(), all.end());
+    }
     discover();
     return true;
 }
