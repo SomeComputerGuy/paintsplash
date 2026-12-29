@@ -345,6 +345,7 @@ Surface* rescaled(Surface* s) {
     target_shape(s, ax, ay);
     if (std::fabs(s->rscale - want) < 1e-3f && s->ax == ax && s->ay == ay) return s;
     forget_depth_copy();
+    forget_color_copy();
     before_write(s->img);
     if (s->ax != 1.0f || s->ay != 1.0f || ax != 1.0f || ay != 1.0f) {
         if (g_shape_lasted && (s->ax != ax || s->ay != ay)) g_preComplete = false;
@@ -1196,6 +1197,7 @@ static void free_overwritten_targets(bool all) {
     }
     if (drop.empty()) return;
     forget_depth_copy();
+    forget_color_copy();
     std::vector<Image> imgs;
     uint64_t bytes = 0;
     for (Surface* s : drop) {
@@ -1228,6 +1230,7 @@ static std::vector<GivenBack> g_given_back;
 void give_back_redrawn() {
     std::vector<Image> imgs;
     forget_depth_copy();
+    forget_color_copy();
     release_all_spares();
     for (auto& [a, sp] : R.surfaces) {
         Surface* s = sp.get();
@@ -2037,7 +2040,12 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
         src->sampledSinceWrite = true;
         const ProfName name("made by the game", sbase);
         if (g_depth_copy.to == src) g_depth_copy.usedOtherwise = true;
-        const bool copied = (src->isDepth && leave_depth_copy(src, dst)) || copy_whole(src->img, dst->img);
+        if (g_color_copy.waits && (src == g_color_copy.to || dst == g_color_copy.from)) make_color_copy();
+        const bool linearDst = dst->tileMode == (uint32_t)Latte::E_HWTILEMODE::TM_LINEAR_GENERAL ||
+                               dst->tileMode == (uint32_t)Latte::E_HWTILEMODE::TM_LINEAR_ALIGNED;
+        const bool copied = (src->isDepth && leave_depth_copy(src, dst)) ||
+                            (!src->isDepth && !linearDst && srcSlice == 0 && dstSlice == 0 && leave_color_copy(src, dst)) ||
+                            copy_whole(src->img, dst->img);
         if (copied) g_game_copy = {src, dst};
         if (!copied) {
             prepare(src->img, Use::COPY_SRC);
@@ -2181,6 +2189,7 @@ static void log_left_out(const std::vector<Surface*>& v, size_t from, const char
 }
 
 void ss_save_surfaces(ss::Writer& w) {
+    forget_color_copy();
     std::vector<Surface*> all, keep, unsampled;
     for (auto& [a, s] : R.surfaces)
         if (state_picture_shape(s.get()) && !replaced_by_cpu(s.get())) {

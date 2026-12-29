@@ -3396,6 +3396,12 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
                 s = g_depth_copy.from;
             }
         }
+        if (g_color_copy.waits && s == g_color_copy.to) {
+            bool attached = false;
+            for (int c = 0; c < 8; c++) attached |= colors[c] == g_color_copy.from;
+            if (attached) make_color_copy();
+            else s = g_color_copy.from;
+        }
         if (s && !shared) {
             bool attached = s == depth;
             bool kept = attached;

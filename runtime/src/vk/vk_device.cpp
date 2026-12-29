@@ -769,6 +769,21 @@ static Image* same_elsewhere(const Image& img) {
 
 void before_write(Image& img, bool replaced) {
     if (replaced && g_depth_copy.waits && &img == &g_depth_copy.from->img) make_depth_copy();
+    if (g_color_copy.waits) {
+        if (&img == &g_color_copy.from->img) {
+            if (replaced) {
+                end_pass();
+                swap_images(g_color_copy.from->img, g_color_copy.to->img);
+                g_color_copy.from->img.contents = g_color_copy.to->img.contents = 0;
+                g_color_copy.waits = false;
+            } else {
+                make_color_copy();
+            }
+        } else if (&img == &g_color_copy.to->img) {
+            if (replaced) g_color_copy.waits = false;
+            else make_color_copy();
+        }
+    }
     Image* const twin = g_twin.of == &img ? &g_twin.target.img : nullptr;
     if (twin) g_twin.of = nullptr;
     std::vector<KeptImage*> waiting;
@@ -897,9 +912,39 @@ void forget_depth_copy() {
     g_depth_copy.made = false;
 }
 
+ColorCopy g_color_copy;
+
+bool leave_color_copy(Surface* from, Surface* to) {
+    if (from->isDepth || to->isDepth || from->img.pendingClear.on || !interchangeable(from->img, to->img)) return false;
+    if (to->img.contents && to->img.contents == from->img.contents) return false;
+    if (g_color_copy.waits) {
+        if (g_color_copy.to == to) g_color_copy.waits = false;
+        else make_color_copy();
+    }
+    before_write(to->img, true);
+    drop_unread_copy(to->img);
+    to->img.pendingClear = {};
+    to->img.contents = 0;
+    g_color_copy = {from, to, true};
+    return true;
+}
+
+void make_color_copy() {
+    if (!g_color_copy.waits) return;
+    Surface* from = g_color_copy.from;
+    Surface* to = g_color_copy.to;
+    g_color_copy.waits = false;
+    const ProfName name("made by the game", from->addr);
+    copy_whole(from->img, to->img);
+}
+
+void forget_color_copy() { make_color_copy(); }
+
 static void transition(Image& img, Use use, VkPipelineStageFlags readStages) {
     if (!img.image) return;
     if (g_depth_copy.waits && (&img == &g_depth_copy.to->img || (&img == &g_depth_copy.from->img && use == Use::COPY_DST))) make_depth_copy();
+    if (g_color_copy.waits && (&img == &g_color_copy.to->img || (&img == &g_color_copy.from->img && (use == Use::COLOR || use == Use::COPY_DST))))
+        make_color_copy();
     if (use == Use::COLOR || use == Use::COPY_DST) before_write(img);
     if (use == Use::COPY_DST && g_depth_copy.made && (&img == &g_depth_copy.from->img || &img == &g_depth_copy.to->img)) g_depth_copy.made = false;
     first_use(img, false);

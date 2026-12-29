@@ -245,6 +245,11 @@ struct DepthCopy {
     bool waits = false, usedOtherwise = false, made = false;
 };
 extern DepthCopy g_depth_copy;
+struct ColorCopy {
+    Surface *from = nullptr, *to = nullptr;
+    bool waits = false;
+};
+extern ColorCopy g_color_copy;
 struct PictureTwin {
     Surface target;
     const Image *of = nullptr, *asked = nullptr;
@@ -253,6 +258,9 @@ extern PictureTwin g_twin;
 bool leave_depth_copy(Surface* from, Surface* to);
 void make_depth_copy();
 void forget_depth_copy();
+bool leave_color_copy(Surface* from, Surface* to);
+void make_color_copy();
+void forget_color_copy();
 bool depth_read_while_attached(VkFormat f);
 bool interchangeable(const Image& a, const Image& b);
 struct KeptImage {
