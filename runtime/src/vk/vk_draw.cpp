@@ -7287,14 +7287,24 @@ static bool tv_page_conflicts_pass(Surface* const* colors, Surface* depth) {
     if (!g_tv_page_target) return false;
     const uint32_t tAddr = g_tv_page_target->addr;
     auto hits = [&](uint32_t addr) {
-        if (addr == tAddr) return true;
-        for (uint32_t i = 0; i < g_tv_page_input_count; i++)
-            if (g_tv_page_inputs[i] == addr) return true;
+        if (((addr ^ tAddr) & ~0x7FFu) == 0) return true;
+        for (int i = 0; i < g_tv_page_input_count; i++)
+            if (((g_tv_page_inputs[i] ^ addr) & ~0x7FFu) == 0) return true;
         return false;
     };
     for (int i = 0; i < 8; i++)
         if (colors[i] && hits(colors[i]->addr)) return true;
     return depth && hits(depth->addr);
+}
+
+static bool pass_copy_hazard(Surface* const* colors, Surface* depth) {
+    if (g_color_copy.waits) {
+        for (int i = 0; i < 8; i++)
+            if (colors[i] && (colors[i] == g_color_copy.from || colors[i] == g_color_copy.to)) return true;
+    }
+    if (g_depth_copy.waits && depth && depth == g_depth_copy.to) return true;
+    if (colors[0] && (shown_copy_waits(colors[0]) || pad_left_out(colors[0]))) return true;
+    return tv_page_conflicts_pass(colors, depth);
 }
 
 void reset_deferred_draws() {
@@ -7491,7 +7501,9 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     if (g_prep_key.valid && g_prep_key.prim == prim &&
         g_prep_key.frame == R.frame && g_prep_key.writeSeq == write_seq() && g_prep_key.surfaces == R.surfaces.size() &&
         g_prep_key.pass == g_pass_serial && R.pass != VK_NULL_HANDLE && g_prep_key.kept == g_keeps &&
-        g_prep_key.occlusion == g_occlusion_asked && g_prep_key.fast == fast_shaders() && same_layout(regs)) {
+        g_prep_key.occlusion == g_occlusion_asked && g_prep_key.fast == fast_shaders() && same_layout(regs) &&
+        !pass_copy_hazard(g_prep.colors, g_prep.depth) &&
+        !(g_depth_copy.waits && (g_prep.depthControl & 4) && g_prep.depth == g_depth_copy.from)) {
         if (g_prep_key.gen == g_draw_state_gen) {
             const bool prof = g_draw_prof;
             const uint64_t ti0 = prof ? dprof_ns() : 0;
@@ -7508,7 +7520,6 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
             }
         } else if (g_prep_key.shaderGen == g_shader_state_gen &&
                    (g_draw_dirty_mask & ~(kSgPsTex | kSgVsTex | kSgScissor)) == 0 &&
-                   !tv_page_conflicts_pass(g_prep.colors, g_prep.depth) &&
                    (!g_tv_page_target || (!units_reading(regs, g_prep.vs, true, g_tv_page_target->addr) && !units_reading(regs, g_prep.ps, false, g_tv_page_target->addr))) &&
                    !rp::enabled() && g_prep.ps->effect == game_effects::NONE &&
                    checked_uniforms_hold(g_prep.ps->dec, regs) &&
@@ -7555,7 +7566,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         }
     }
     if (!g_check_draws && regs == gx2::regs() && R.pass != VK_NULL_HANDLE &&
-        !rp::enabled() && !g_cov_valid && !tv_page_conflicts_pass(R.passColor, R.passDepth) &&
+        !rp::enabled() && !g_cov_valid && !pass_copy_hazard(R.passColor, R.passDepth) &&
         g_pass_cache.epoch == g_post_sh_epoch && g_pass_cache.surfaces == R.surfaces.size() &&
         g_pass_cache.setEpoch == g_set_cache_epoch && g_pass_cache.fast == fast_shaders()) {
         const uint64_t fbHash = current_fb_hash(regs);
@@ -7708,7 +7719,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     if (g_tv_page_target && (units_reading(regs, vs, true, g_tv_page_target->addr) || units_reading(regs, ps, false, g_tv_page_target->addr))) draw_tv_page(g_tv_page_target->addr);
 
     if (!g_check_draws && regs == gx2::regs() && R.pass != VK_NULL_HANDLE &&
-        !rp::enabled() && !g_cov_valid && !tv_page_conflicts_pass(R.passColor, R.passDepth) &&
+        !rp::enabled() && !g_cov_valid && !pass_copy_hazard(R.passColor, R.passDepth) &&
         g_post_sh_cache.epoch == g_post_sh_epoch && g_post_sh_cache.surfaces == R.surfaces.size() &&
         g_post_sh_cache.setEpoch == g_set_cache_epoch && g_post_sh_cache.fast == fast_shaders()) {
         const uint64_t fbHash = current_fb_hash(regs);
@@ -8197,7 +8208,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     g_prep_key = {g_draw_state_gen, g_shader_state_gen, R.frame, write_seq(), R.surfaces.size(), g_pass_serial, g_keeps, prim, regs[mmSQ_PGM_START_FS], g_occlusion_asked, fast_shaders(), true};
     g_draw_dirty_mask = 0;
     if (!g_check_draws && regs == gx2::regs() && R.pass != VK_NULL_HANDLE &&
-        !rp::enabled() && !g_cov_valid && !tv_page_conflicts_pass(colors, depth) &&
+        !rp::enabled() && !g_cov_valid && !pass_copy_hazard(colors, depth) &&
         (!untested || count > 4) && !hudCov && !twinSlot && !replaced && ps->effect == game_effects::NONE && !vtex.ownTarget && !ptex.ownTarget &&
         !vs->fromPack && !ps->fromPack && pipe->status.load(std::memory_order_acquire) == CS_READY) {
         if (g_post_sh_cache.epoch != g_post_sh_epoch || g_post_sh_cache.surfaces != R.surfaces.size() ||
