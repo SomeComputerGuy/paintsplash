@@ -104,6 +104,8 @@ constexpr uint32_t kAffinity = 0x304;
 enum State : uint8_t { NONE = 0, READY = 1, RUNNING = 2, WAITING = 4, MORIBUND = 8 };
 }  // namespace osthread
 
+struct HMutex;
+
 struct HostThread {
     uint32_t guest = 0;
     Cpu cpu{};
@@ -159,6 +161,9 @@ struct HostThread {
     uint32_t forward_to = 0;                      // after the chain: the function to enter (not one on the way)
     bool rejoin = false;                          // re-entering its saved wait: registered there already
     threads::ShortWaits quick;
+    struct MutexCacheEntry { uint32_t addr = 0; HMutex* mx = nullptr; };
+    MutexCacheEntry mx_cache[16];
+    MutexCacheEntry fmx_cache[16];
     bool woken_from_own_core = false;
     uint8_t stage = 0;
     bool pending_exit = false;
@@ -1370,28 +1375,32 @@ HLE(coreinit, OSSwapAtomic64) {
 // an insert-only open-addressing table; a claimed slot publishes its object with a release store.
 template <typename T>
 struct ObjTable {
-    static constexpr uint32_t kSlots = 1u << 16;  // far more than the game creates
-    std::atomic<uint32_t> keys[kSlots] = {};
-    std::atomic<T*> vals[kSlots] = {};
+    static constexpr uint32_t kBits = 13;
+    static constexpr uint32_t kSlots = 1u << kBits;
+    struct Slot {
+        std::atomic<uint32_t> key{0};
+        std::atomic<T*> val{nullptr};
+    };
+    Slot slots[kSlots];
     std::mutex overflow_m;
     std::unordered_map<uint32_t, T*> overflow;  // only if the table ever fills up
 
     T* get(uint32_t addr) {
-        uint32_t i = (addr * 0x9E3779B1u) >> 16;
+        uint32_t i = (addr * 0x9E3779B1u) >> (32 - kBits);
         for (uint32_t n = 0; n < kSlots / 2; n++, i = (i + 1) & (kSlots - 1)) {
-            uint32_t k = keys[i].load(std::memory_order_acquire);
+            uint32_t k = slots[i].key.load(std::memory_order_acquire);
             if (k == 0) {
                 uint32_t expected = 0;
-                if (keys[i].compare_exchange_strong(expected, addr, std::memory_order_acq_rel)) {
+                if (slots[i].key.compare_exchange_strong(expected, addr, std::memory_order_acq_rel)) {
                     T* obj = new T();
-                    vals[i].store(obj, std::memory_order_release);
+                    slots[i].val.store(obj, std::memory_order_release);
                     return obj;
                 }
                 k = expected;  // another thread claimed the slot first
             }
             if (k == addr) {
                 T* obj;
-                while (!(obj = vals[i].load(std::memory_order_acquire))) std::this_thread::yield();  // being published
+                while (!(obj = slots[i].val.load(std::memory_order_acquire))) std::this_thread::yield();  // being published
                 return obj;
             }
         }
@@ -1402,8 +1411,8 @@ struct ObjTable {
     }    // every object (save states); objects being created concurrently may be missed
     template <typename F> void for_each(F f) {
         for (uint32_t i = 0; i < kSlots; i++) {
-            uint32_t k = keys[i].load(std::memory_order_acquire);
-            T* obj = k ? vals[i].load(std::memory_order_acquire) : nullptr;
+            uint32_t k = slots[i].key.load(std::memory_order_acquire);
+            T* obj = k ? slots[i].val.load(std::memory_order_acquire) : nullptr;
             if (obj) f(k, obj);
         }
         std::lock_guard<std::mutex> lk(overflow_m);
@@ -1418,58 +1427,139 @@ struct WaiterGuard {
     ~WaiterGuard() { n--; }
 };
 
-// OSMutex: recursive, owned by a thread
+// OSMutex: recursive, owned by a thread. Fast path is lock-free atomic CAS on `state`
+// (owner pointer in upper bits, kContended in bit 0); slow path parks on m/cv.
 struct HMutex {
+    static constexpr uintptr_t kContended = 1;
+    std::atomic<uintptr_t> state{0};
+    int count = 0;
     std::mutex m;
     std::condition_variable cv;
-    const void* owner = nullptr;
-    int count = 0;
     std::atomic<int> waiters{0};
-};
-static ObjTable<HMutex> g_mutexes;
 
-static void mutex_lock(uint32_t addr) {
-    HMutex* mx = g_mutexes.get(addr);
-    const void* self = t_self ? (const void*)t_self : (const void*)&t_cpu;
-    std::unique_lock<std::mutex> lk(mx->m);
-    if (mx->owner == self) { mx->count++; return; }
-    if (mx->owner != nullptr) {
-        WaiterGuard wg(mx->waiters);
-        park_wait(lk, mx->cv, [&] { return mx->owner == nullptr; }, W_MUTEX, addr);
+    const void* owner_ptr() const { return (const void*)(state.load(std::memory_order_acquire) & ~kContended); }
+};
+static_assert(alignof(HostThread) >= 2 && alignof(Cpu*) >= 2);
+static ObjTable<HMutex> g_mutexes;
+static ObjTable<HMutex> g_fastmutexes;
+
+static inline HMutex* lookup_mutex(uint32_t addr) {
+    if (HostThread* t = t_self) {
+        auto& e = t->mx_cache[(addr * 0x9E3779B1u) >> 28];
+        if (e.addr == addr && e.mx) return e.mx;
+        HMutex* mx = g_mutexes.get(addr);
+        e = {addr, mx};
+        return mx;
     }
-    mx->owner = self;
-    mx->count = 1;
+    return g_mutexes.get(addr);
 }
-static bool mutex_trylock(uint32_t addr) {
-    HMutex* mx = g_mutexes.get(addr);
-    const void* self = t_self ? (const void*)t_self : (const void*)&t_cpu;
-    std::lock_guard<std::mutex> lk(mx->m);
-    if (mx->owner == self) { mx->count++; return true; }
-    if (mx->owner) return false;
-    mx->owner = self;
-    mx->count = 1;
-    return true;
+
+static inline HMutex* lookup_fastmutex(uint32_t addr) {
+    if (HostThread* t = t_self) {
+        auto& e = t->fmx_cache[(addr * 0x9E3779B1u) >> 28];
+        if (e.addr == addr && e.mx) return e.mx;
+        HMutex* mx = g_fastmutexes.get(addr);
+        e = {addr, mx};
+        return mx;
+    }
+    return g_fastmutexes.get(addr);
 }
-static void mutex_unlock(uint32_t addr) {
-    HMutex* mx = g_mutexes.get(addr);
-    const void* self = t_self ? (const void*)t_self : (const void*)&t_cpu;
+
+static inline uintptr_t mutex_self_bits() {
+    return (uintptr_t)(t_self ? (const void*)t_self : (const void*)&t_cpu);
+}
+
+static void mutex_lock_slow(HMutex* mx, uint32_t addr, uintptr_t self_bits, bool fast) {
+    std::unique_lock<std::mutex> lk(mx->m);
+    for (;;) {
+        uintptr_t cur = mx->state.load(std::memory_order_acquire);
+        if ((cur & ~HMutex::kContended) == 0) {
+            uintptr_t want = self_bits | (mx->waiters.load(std::memory_order_relaxed) > 0 ? HMutex::kContended : 0);
+            if (mx->state.compare_exchange_strong(cur, want, std::memory_order_acq_rel, std::memory_order_acquire)) {
+                mx->count = 1;
+                return;
+            }
+            continue;
+        }
+        if ((cur & ~HMutex::kContended) == self_bits) {
+            mx->count++;
+            return;
+        }
+        if (!(cur & HMutex::kContended)) {
+            if (!mx->state.compare_exchange_strong(cur, cur | HMutex::kContended, std::memory_order_acq_rel, std::memory_order_acquire))
+                continue;
+        }
+        bool contended = fast && t_self != nullptr;
+        if (contended) st32(t_self->guest + 0x66C, addr);
+        WaiterGuard wg(mx->waiters);
+        try {
+            park_wait(lk, mx->cv, [&] {
+                uintptr_t s = mx->state.load(std::memory_order_acquire);
+                while ((s & ~HMutex::kContended) != 0 && !(s & HMutex::kContended)) {
+                    if (mx->state.compare_exchange_weak(s, s | HMutex::kContended, std::memory_order_acq_rel, std::memory_order_acquire))
+                        return false;
+                }
+                return (s & ~HMutex::kContended) == 0;
+            }, W_MUTEX, addr);
+        } catch (const ThreadRetire&) {
+            if (contended) st32(t_self->guest + 0x66C, 0);
+            throw;
+        }
+        if (contended) st32(t_self->guest + 0x66C, 0);
+    }
+}
+
+static void mutex_unlock_slow(HMutex* mx) {
     bool notify = false;
     {
         std::lock_guard<std::mutex> lk(mx->m);
-        if (mx->owner != self) return;
-        if (--mx->count > 0) return;
-        mx->owner = nullptr;
-        mx->count = 0;
-        notify = mx->waiters > 0;
+        mx->state.store(0, std::memory_order_release);
+        notify = mx->waiters.load(std::memory_order_relaxed) > 0;
     }
     if (notify) mx->cv.notify_one();
 }
 
+static void mutex_lock(uint32_t addr) {
+    HMutex* mx = lookup_mutex(addr);
+    const uintptr_t self_bits = mutex_self_bits();
+    uintptr_t cur = mx->state.load(std::memory_order_relaxed);
+    if ((cur & ~HMutex::kContended) == self_bits) { mx->count++; return; }
+    uintptr_t expected = 0;
+    if (mx->state.compare_exchange_strong(expected, self_bits, std::memory_order_acquire, std::memory_order_relaxed)) {
+        mx->count = 1;
+        return;
+    }
+    mutex_lock_slow(mx, addr, self_bits, false);
+}
+static bool mutex_trylock(uint32_t addr) {
+    HMutex* mx = lookup_mutex(addr);
+    const uintptr_t self_bits = mutex_self_bits();
+    uintptr_t cur = mx->state.load(std::memory_order_relaxed);
+    if ((cur & ~HMutex::kContended) == self_bits) { mx->count++; return true; }
+    if (cur != 0) return false;
+    uintptr_t expected = 0;
+    if (mx->state.compare_exchange_strong(expected, self_bits, std::memory_order_acquire, std::memory_order_relaxed)) {
+        mx->count = 1;
+        return true;
+    }
+    return false;
+}
+static void mutex_unlock(uint32_t addr) {
+    HMutex* mx = lookup_mutex(addr);
+    const uintptr_t self_bits = mutex_self_bits();
+    uintptr_t cur = mx->state.load(std::memory_order_relaxed);
+    if ((cur & ~HMutex::kContended) != self_bits) return;
+    if (--mx->count > 0) return;
+    uintptr_t expected = self_bits;
+    if (mx->state.compare_exchange_strong(expected, 0, std::memory_order_release, std::memory_order_relaxed)) return;
+    mutex_unlock_slow(mx);
+}
+
 void ghs_os_mutex_init(uint32_t addr) {
-    HMutex* mx = g_mutexes.get(addr);
+    HMutex* mx = lookup_mutex(addr);
     {
         std::lock_guard<std::mutex> lk(mx->m);
-        mx->owner = nullptr;
+        mx->state.store(0, std::memory_order_release);
         mx->count = 0;
     }
     mx->cv.notify_all();
@@ -1484,68 +1574,63 @@ HLE(coreinit, OSInitMutex) { ghs_os_mutex_init(arg(c, 0)); }
 HLE(coreinit, OSLockMutex) { mutex_lock(arg(c, 0)); }
 HLE(coreinit, OSTryLockMutex) { ret(c, mutex_trylock(arg(c, 0))); }
 HLE(coreinit, OSUnlockMutex) { mutex_unlock(arg(c, 0)); }
-static ObjTable<HMutex> g_fastmutexes;
-static void fastmutex_mirror(uint32_t addr, HMutex* mx) {
-    st32(addr + 0x1C, mx->owner && t_self && mx->owner == (const void*)t_self ? t_self->guest : 0);
-    st32(addr + 0x20, (uint32_t)mx->count);
+static inline void fastmutex_mirror_owned(uint32_t addr, int count) {
+    st32(addr + 0x1C, t_self ? t_self->guest : 0);
+    st32(addr + 0x20, (uint32_t)count);
+}
+static inline void fastmutex_mirror_clear(uint32_t addr) {
+    st32(addr + 0x1C, 0);
+    st32(addr + 0x20, 0);
 }
 static void fastmutex_lock(uint32_t addr) {
-    HMutex* mx = g_fastmutexes.get(addr);
-    const void* self = t_self ? (const void*)t_self : (const void*)&t_cpu;
-    std::unique_lock<std::mutex> lk(mx->m);
-    if (mx->owner == self) {
+    HMutex* mx = lookup_fastmutex(addr);
+    const uintptr_t self_bits = mutex_self_bits();
+    uintptr_t cur = mx->state.load(std::memory_order_relaxed);
+    if ((cur & ~HMutex::kContended) == self_bits) {
         mx->count++;
-        fastmutex_mirror(addr, mx);
+        fastmutex_mirror_owned(addr, mx->count);
         return;
     }
-    if (mx->owner != nullptr) {
-        bool contended = t_self != nullptr;
-        if (contended) st32(t_self->guest + 0x66C, addr);
-        WaiterGuard wg(mx->waiters);
-        try {
-            park_wait(lk, mx->cv, [&] { return mx->owner == nullptr; }, W_MUTEX, addr);
-        } catch (const ThreadRetire&) {
-            if (contended) st32(t_self->guest + 0x66C, 0);
-            throw;
-        }
-        if (contended) st32(t_self->guest + 0x66C, 0);
+    uintptr_t expected = 0;
+    if (mx->state.compare_exchange_strong(expected, self_bits, std::memory_order_acquire, std::memory_order_relaxed)) {
+        mx->count = 1;
+        fastmutex_mirror_owned(addr, 1);
+        return;
     }
-    mx->owner = self;
-    mx->count = 1;
-    fastmutex_mirror(addr, mx);
+    mutex_lock_slow(mx, addr, self_bits, true);
+    fastmutex_mirror_owned(addr, mx->count);
 }
 static bool fastmutex_trylock(uint32_t addr) {
-    HMutex* mx = g_fastmutexes.get(addr);
-    const void* self = t_self ? (const void*)t_self : (const void*)&t_cpu;
-    std::lock_guard<std::mutex> lk(mx->m);
-    if (mx->owner == self) {
+    HMutex* mx = lookup_fastmutex(addr);
+    const uintptr_t self_bits = mutex_self_bits();
+    uintptr_t cur = mx->state.load(std::memory_order_relaxed);
+    if ((cur & ~HMutex::kContended) == self_bits) {
         mx->count++;
-        fastmutex_mirror(addr, mx);
+        fastmutex_mirror_owned(addr, mx->count);
         return true;
     }
-    if (mx->owner) return false;
-    mx->owner = self;
-    mx->count = 1;
-    fastmutex_mirror(addr, mx);
-    return true;
+    if (cur != 0) return false;
+    uintptr_t expected = 0;
+    if (mx->state.compare_exchange_strong(expected, self_bits, std::memory_order_acquire, std::memory_order_relaxed)) {
+        mx->count = 1;
+        fastmutex_mirror_owned(addr, 1);
+        return true;
+    }
+    return false;
 }
 static void fastmutex_unlock(uint32_t addr) {
-    HMutex* mx = g_fastmutexes.get(addr);
-    const void* self = t_self ? (const void*)t_self : (const void*)&t_cpu;
-    bool notify = false;
-    {
-        std::lock_guard<std::mutex> lk(mx->m);
-        if (mx->owner != self) return;
-        if (--mx->count > 0) {
-            fastmutex_mirror(addr, mx);
-            return;
-        }
-        mx->owner = nullptr;
-        mx->count = 0;
-        fastmutex_mirror(addr, mx);
-        notify = mx->waiters > 0;
+    HMutex* mx = lookup_fastmutex(addr);
+    const uintptr_t self_bits = mutex_self_bits();
+    uintptr_t cur = mx->state.load(std::memory_order_relaxed);
+    if ((cur & ~HMutex::kContended) != self_bits) return;
+    if (--mx->count > 0) {
+        fastmutex_mirror_owned(addr, mx->count);
+        return;
     }
-    if (notify) mx->cv.notify_one();
+    fastmutex_mirror_clear(addr);
+    uintptr_t expected = self_bits;
+    if (mx->state.compare_exchange_strong(expected, 0, std::memory_order_release, std::memory_order_relaxed)) return;
+    mutex_unlock_slow(mx);
 }
 HLE(coreinit, OSFastMutex_Init) {
     uint32_t m = arg(c, 0);
@@ -1560,10 +1645,10 @@ HLE(coreinit, OSFastMutex_Init) {
     st32(m + 0x20, 0);
     st32(m + 0x24, 0);
     st32(m + 0x28, 0);
-    HMutex* mx = g_fastmutexes.get(m);
+    HMutex* mx = lookup_fastmutex(m);
     {
         std::lock_guard<std::mutex> lk(mx->m);
-        mx->owner = nullptr;
+        mx->state.store(0, std::memory_order_release);
         mx->count = 0;
     }
     mx->cv.notify_all();
@@ -2309,7 +2394,7 @@ bool threads_ss_save(ss::Writer& w, std::string& why) {
     for (auto& [a, m] : mx) {
         std::lock_guard<std::mutex> l(m->m);
         w.u32(a);
-        w.u32(owner_guest(m->owner, ok));
+        w.u32(owner_guest(m->owner_ptr(), ok));
         w.u32((uint32_t)m->count);
         if (!ok) { why = "a guest mutex is held by a host thread"; return false; }
     }
@@ -2378,7 +2463,7 @@ bool threads_ss_save(ss::Writer& w, std::string& why) {
     for (auto& [a, m] : fm) {
         std::lock_guard<std::mutex> l(m->m);
         w.u32(a);
-        w.u32(owner_guest(m->owner, ok));
+        w.u32(owner_guest(m->owner_ptr(), ok));
         w.u32((uint32_t)m->count);
         if (!ok) { why = "a guest fast mutex is held by a host thread"; return false; }
     }
@@ -2749,15 +2834,16 @@ void threads_ss_load(ss::Reader& r) {
     }
     for (auto& [a, m] : sorted<HMutex>(g_mutexes)) {
         std::lock_guard<std::mutex> l(m->m);
-        m->owner = nullptr;
+        m->state.store(0, std::memory_order_release);
         m->count = 0;
     }
     for (auto& [a, v] : mxs) {
         HMutex* m = g_mutexes.get(a);
         std::lock_guard<std::mutex> l(m->m);
         std::lock_guard<std::mutex> lk(g_threads_mutex);
-        m->owner = owner_host(v.first);
-        m->count = m->owner ? v.second : 0;
+        const void* o = owner_host(v.first);
+        m->state.store((uintptr_t)o, std::memory_order_release);
+        m->count = o ? v.second : 0;
     }
     cnt = r.u32();
     for (auto& [a, e] : sorted<HEvent>(g_events)) {
@@ -2874,15 +2960,16 @@ void threads_ss_load(ss::Reader& r) {
         }
         for (auto& [a, m] : sorted<HMutex>(g_fastmutexes)) {
             std::lock_guard<std::mutex> l(m->m);
-            m->owner = nullptr;
+            m->state.store(0, std::memory_order_release);
             m->count = 0;
         }
         for (auto& [a, v] : fxs) {
             HMutex* m = g_fastmutexes.get(a);
             std::lock_guard<std::mutex> l(m->m);
             std::lock_guard<std::mutex> lk(g_threads_mutex);
-            m->owner = owner_host(v.first);
-            m->count = m->owner ? v.second : 0;
+            const void* o = owner_host(v.first);
+            m->state.store((uintptr_t)o, std::memory_order_release);
+            m->count = o ? v.second : 0;
         }
     }
     uint8_t flocks[100];
