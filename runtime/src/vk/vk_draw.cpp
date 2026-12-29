@@ -86,6 +86,9 @@ constexpr uint32_t kSgPsTex = 1u << 1, kSgVsTex = 1u << 2, kSgScissor = 1u << 3;
 #elif defined(__aarch64__) && defined(__APPLE__)
 #include <arm_acle.h>
 #define HAS_CRC32 1
+#elif defined(__x86_64__) && defined(__SSE4_2__)
+#include <nmmintrin.h>
+#define HAS_X86_CRC32 1
 #endif
 
 LatteDecompilerShader* FinishDecompiledShader(LatteDecompilerOutput_t& decompilerOutput);
@@ -183,11 +186,34 @@ __attribute__((target("crc"))) static uint64_t fast_hash_crc(const void* data, s
     uint64_t r = ((uint64_t)a << 32) | b;
     return r * 0x9E3779B97F4A7C15ull ^ (r >> 31);
 }
+#elif defined(HAS_X86_CRC32)
+static uint64_t fast_hash_crc_x86(const void* data, size_t n, uint64_t h) {
+    const uint8_t* p = (const uint8_t*)data;
+    uint64_t a = (uint32_t)h, b = (uint32_t)(h >> 32);
+    size_t i = 0;
+    for (; i + 16 <= n; i += 16) {
+        uint64_t w0, w1;
+        memcpy(&w0, p + i, 8);
+        memcpy(&w1, p + i + 8, 8);
+        a = _mm_crc32_u64(a, w0);
+        b = _mm_crc32_u64(b, w1);
+    }
+    for (; i + 8 <= n; i += 8) {
+        uint64_t w;
+        memcpy(&w, p + i, 8);
+        a = _mm_crc32_u64(a, w);
+    }
+    for (; i < n; i++) a = _mm_crc32_u8((uint32_t)a, p[i]);
+    uint64_t r = (a << 32) | (b & 0xFFFFFFFFull);
+    return r * 0x9E3779B97F4A7C15ull ^ (r >> 31);
+}
 #endif
 
 static uint64_t fast_hash_bytes(const void* data, size_t n, uint64_t h = 0x9E3779B97F4A7C15ull) {
 #ifdef HAS_CRC32
     if (g_draw_has_crc) return fast_hash_crc(data, n, h);
+#elif defined(HAS_X86_CRC32)
+    return fast_hash_crc_x86(data, n, h);
 #endif
     return hash_bytes(data, n, h);
 }
@@ -577,6 +603,33 @@ struct SwapVertices {
                     _mm_storeu_si128(reinterpret_cast<__m128i*>(dst + at + 16),
                                      _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(src + at + 16)), p1));
                 }
+            } else if (stride == 48) {
+                const __m128i p0 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(perm));
+                const __m128i p1 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(perm + 16));
+                const __m128i p2 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(perm + 32));
+                for (; at + 48 <= size; at += 48) {
+                    _mm_storeu_si128(reinterpret_cast<__m128i*>(dst + at),
+                                     _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(src + at)), p0));
+                    _mm_storeu_si128(reinterpret_cast<__m128i*>(dst + at + 16),
+                                     _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(src + at + 16)), p1));
+                    _mm_storeu_si128(reinterpret_cast<__m128i*>(dst + at + 32),
+                                     _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(src + at + 32)), p2));
+                }
+            } else if (stride == 64) {
+                const __m128i p0 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(perm));
+                const __m128i p1 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(perm + 16));
+                const __m128i p2 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(perm + 32));
+                const __m128i p3 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(perm + 48));
+                for (; at + 64 <= size; at += 64) {
+                    _mm_storeu_si128(reinterpret_cast<__m128i*>(dst + at),
+                                     _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(src + at)), p0));
+                    _mm_storeu_si128(reinterpret_cast<__m128i*>(dst + at + 16),
+                                     _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(src + at + 16)), p1));
+                    _mm_storeu_si128(reinterpret_cast<__m128i*>(dst + at + 32),
+                                     _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(src + at + 32)), p2));
+                    _mm_storeu_si128(reinterpret_cast<__m128i*>(dst + at + 48),
+                                     _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(src + at + 48)), p3));
+                }
             }
             if (at == size) return;
 #endif
@@ -628,14 +681,66 @@ struct WideVertices {
     std::vector<Byte> bytes;
     std::vector<uint32_t> pairs;
     std::vector<uint32_t> words32;
+    std::vector<uint8_t> srcIdx;
+    std::vector<uint8_t> fixedVal[2];
+    bool hasLut = false;
     SubmissionCopies copies[2];
 
+    void init_lut() {
+        hasLut = false;
+        if (!stride || !wideStride || stride > 254) return;
+        srcIdx.assign(wideStride, 0xFFu);
+        fixedVal[0].assign(wideStride, 0);
+        fixedVal[1].assign(wideStride, 0);
+        for (uint32_t i = 0; i < stride; i++) srcIdx[i] = (uint8_t)i;
+        const uint32_t added = wideStride - (uint32_t)bytes.size() * 4;
+        for (size_t i = 0; i < bytes.size(); i++) {
+            for (int k = 0; k < 4; k++) {
+                const uint32_t pos = added + (uint32_t)i * 4 + (uint32_t)k;
+                if (bytes[i].from_byte[k]) {
+                    srcIdx[pos] = (uint8_t)bytes[i].from;
+                } else {
+                    srcIdx[pos] = 0xFFu;
+                    fixedVal[0][pos] = bytes[i].fixed[k];
+                    fixedVal[1][pos] = 0;
+                }
+            }
+        }
+        auto swap_pos = [&](uint32_t a, uint32_t b) {
+            std::swap(srcIdx[a], srcIdx[b]);
+            std::swap(fixedVal[0][a], fixedVal[0][b]);
+            std::swap(fixedVal[1][a], fixedVal[1][b]);
+        };
+        for (uint32_t p : pairs) {
+            swap_pos(p, p + 1);
+            swap_pos(p + 2, p + 3);
+        }
+        for (uint32_t o : words32) {
+            swap_pos(o, o + 3);
+            swap_pos(o + 1, o + 2);
+        }
+        hasLut = true;
+    }
+
     void convert(const uint8_t* in, uint32_t size, uint8_t* out, bool spare) const {
+        uint32_t at = 0;
+        if (hasLut) {
+            const uint8_t* idx = srcIdx.data();
+            const uint8_t* fix = fixedVal[spare ? 1 : 0].data();
+            for (; at + stride <= size; at += stride, out += wideStride) {
+                const uint8_t* src = in + at;
+                for (uint32_t j = 0; j < wideStride; j++) {
+                    const uint8_t s = idx[j];
+                    out[j] = s != 0xFFu ? src[s] : fix[j];
+                }
+            }
+            if (at >= size) return;
+        }
         uint8_t stackBuf[256];
         std::vector<uint8_t> heapBuf;
         uint8_t* vertex = wideStride <= sizeof(stackBuf) ? stackBuf : (heapBuf.resize(wideStride), heapBuf.data());
         const uint32_t added = wideStride - (uint32_t)bytes.size() * 4;
-        for (uint32_t at = 0; at < size; at += stride, out += wideStride) {
+        for (; at < size; at += stride, out += wideStride) {
             memset(vertex, 0, wideStride);
             memcpy(vertex, in + at, std::min(stride, size - at));
             for (size_t i = 0; i < bytes.size(); i++)
@@ -739,6 +844,7 @@ static void swap_vertices(LatteFetchShader* fs, const uint32_t* strides) {
                 for (uint32_t k = 0; k < n32; k++) g.wide->words32.push_back(a->offset + k * 4);
                 a->cpuSwapped = true;
             }
+            g.wide->init_lut();
             continue;
         }
         std::vector<uint32_t> s32, s16;
@@ -818,6 +924,7 @@ static void widen_vertices(LatteFetchShader* fs, const uint32_t* strides) {
             w->wideStride += 4;
             w->bytes.push_back(b);
         }
+        w->init_lut();
         g.wide = w;
     }
 }
@@ -4063,6 +4170,7 @@ struct DrawState {
     uint32_t vbGuestSize[16] = {};
     const SwapVertices* vbSwap[16] = {};
     const WideVertices* vbWide[16] = {};
+    bool vbSpareBones[16] = {};
     uint64_t vbGen[16] = {};
     uint64_t vbSerial = ~0ull;
     uint64_t dynGen = 0;
@@ -4110,6 +4218,7 @@ struct StageBind {
     VkDescriptorSet set = VK_NULL_HANDLE;
     uint32_t nd = 0;
     uint32_t offs[LATTE_NUM_MAX_UNIFORM_BUFFERS + 1];
+    bool hasVars = false;
 };
 
 static bool stage_bind_needed(VkPipelineLayout layout, uint32_t stage, const StageBind& b) {
@@ -4163,11 +4272,11 @@ static StageBind prepare_stage(const uint32_t* regs, Shader* sh, bool vertex,
     for (uint32_t k = 0; k < sh->activeUboCount; k++) {
         const uint8_t slot = sh->activeUbos[k].slot;
         if (slot == 0xFF) {
+            out.hasVars = true;
             const uint64_t t0 = prof ? dprof_ns() : 0;
             uint32_t size = sh->varsRange;
             const uint32_t stage = vertex ? 0u : 1u;
-            const bool skipDedup = vertex && sh->varsBufCount > 0 && !rp::enabled();
-            const bool canMemo = !skipDedup && sh->varsMemoOk && sh->varsBufCount == 0 && sh->gatherUnits == 0 && sh->effect == game_effects::NONE &&
+            const bool canMemo = sh->varsMemoOk && sh->varsBufCount == 0 && sh->gatherUnits == 0 && sh->effect == game_effects::NONE &&
                                  effect == game_effects::NONE && regs == gx2::regs() && !rp::enabled() &&
                                  !title_texts::watching();
             uint64_t rescaleHash = 0;
@@ -4219,19 +4328,9 @@ static StageBind prepare_stage(const uint32_t* regs, Shader* sh, bool vertex,
             }
             if (memoHit) continue;
             const uint64_t memoGen = (canMemo && sh->varsBufCount > 0) ? memw::now() : 0;
-            const bool directWrite = skipDedup && sh->effect == game_effects::NONE && effect == game_effects::NONE &&
-                                     sh->gatherUnits == 0 && !title_texts::watching();
-            Upload directU{};
             uint8_t varsStack[2048];
             static std::vector<uint8_t> varsHeap;
-            uint8_t* varsPtr;
-            if (directWrite) {
-                directU = upload_alloc(size, uboAlign);
-                varsPtr = (uint8_t*)directU.ptr;
-                g_bytes_vars += size;
-            } else {
-                varsPtr = size <= sizeof(varsStack) ? varsStack : (varsHeap.size() < size ? varsHeap.resize(size) : void(), varsHeap.data());
-            }
+            uint8_t* varsPtr = size <= sizeof(varsStack) ? varsStack : (varsHeap.size() < size ? varsHeap.resize(size) : void(), varsHeap.data());
             uint32_t regAt = size, regEnd = size;
             if (dec->uniform.loc_uniformRegister >= 0) {
                 regAt = std::min<uint32_t>((uint32_t)dec->uniform.loc_uniformRegister & ~3u, size);
@@ -4324,20 +4423,14 @@ static StageBind prepare_stage(const uint32_t* regs, Shader* sh, bool vertex,
                 at(e.uniformLocation)[1] = known ? tex.unitScaleY[e.texUnit] : 1.0f;
             }
             Upload u{};
-            if (directWrite) {
-                u = directU;
-            } else if (skipDedup) {
-                u = upload_alloc(size, uboAlign);
-                memcpy(u.ptr, varsPtr, size);
-                g_bytes_vars += size;
-            } else {
+            {
                 const bool directCmp = R.uploadCached && !rp::enabled();
                 const uint64_t h = fast_hash_bytes(varsPtr, size);
                 bool hit = false;
                 for (uint32_t s = 0; s < kLastVarsSlots; s++) {
                     const LastVars& lv = g_last_vars[stage][s];
                     if (lv.serial != R.cmdSerial || lv.size != size || lv.hash != h) continue;
-                    const void* cmpPtr = directCmp ? lv.u.ptr : (const void*)lv.data.data();
+                    const void* cmpPtr = directCmp ? lv.u.ptr : (lv.data.size() == size ? (const void*)lv.data.data() : nullptr);
                     if (cmpPtr && memcmp(cmpPtr, varsPtr, size) == 0) {
                         u = lv.u;
                         g_last_vars_cur[stage] = s;
@@ -7232,9 +7325,10 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
         uint32_t size = regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + g.attributeBufferIndex * 7 + 1] + 1;
         if (!addr || addr + (uint64_t)size > 0x100000000ull) continue;
         uint32_t slot = (uint32_t)g.attributeBufferIndex;
-        if (slot < 16 && g_track_writes && !g.wide && g_ds.vb[slot] != VK_NULL_HANDLE &&
+        if (slot < 16 && g_track_writes && g_ds.vb[slot] != VK_NULL_HANDLE &&
             g_ds.vbGuestAddr[slot] == addr && g_ds.vbGuestSize[slot] == size &&
-            g_ds.vbSwap[slot] == g.swapped && g_ds.vbWide[slot] == nullptr &&
+            g_ds.vbSwap[slot] == g.swapped && g_ds.vbWide[slot] == g.wide &&
+            (!g.wide || g_ds.vbSpareBones[slot] == vs->spareBones) &&
             memw::unchanged_since(addr, size, g_ds.vbGen[slot])) {
             g_bytes_vtx_reused += size;
             continue;
@@ -7252,6 +7346,7 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
             g_ds.vbGuestSize[slot] = size;
             g_ds.vbSwap[slot] = g.swapped;
             g_ds.vbWide[slot] = g.wide;
+            g_ds.vbSpareBones[slot] = vs->spareBones;
             g_ds.vbGen[slot] = vbGenNow;
         } else {
             vkCmdBindVertexBuffers(cmd, slot, 1, &u.buf, &off);
@@ -7287,7 +7382,8 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
     }
     prof_draw(regs[mmSQ_PGM_START_PS] << 8);
     if (prof) g_dprof.recCmd += dprof_ns() - tc0;
-    if (rp::enabled()) moving::note(regs, P, prim, count, indexType, indexAddr, baseVertex, instances, indices.type, vp, g_last_vars[0][g_last_vars_cur[0]].data);
+    static const std::vector<uint8_t> kEmptyVars;
+    if (rp::enabled()) moving::note(regs, P, prim, count, indexType, indexAddr, baseVertex, instances, indices.type, vp, vsBind.hasVars ? g_last_vars[0][g_last_vars_cur[0]].data : kEmptyVars);
     if (rp::enabled()) between::note(regs, P, prim, count, indexType, indexAddr, baseVertex, instances, vp);
     if (title_texts::watching()) note_title_text(regs, ps, ptex);
     static uint64_t dumpFrame = ~0ull;
@@ -7489,7 +7585,6 @@ struct PassPrepSlot {
     uint64_t epoch = 0;
     uint64_t fbHash = 0;
     uint64_t checkedFrame = ~0ull;
-    uint64_t progGen = 0;
     uint64_t vsDigest = 0, psDigest = 0;
     uint32_t prim = 0, vsAddr = 0, vsSize = 0, psAddr = 0, psSize = 0, fsAddr = 0, fsSize = 0;
     uint32_t depthControl = 0, colorControl = 0, targetMask = 0, scMode = 0, clipCntl = 0;
@@ -7738,25 +7833,28 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
                     ey = std::min<uint32_t>((uint32_t)lroundf(((br >> 16) & 0x7FFF) * slot.ky), slot.h);
                     if (ex <= sx || ey <= sy) { g_skip[SK_SCISSOR]++; return; }
                 }
+                const bool untestedNow = !sx && !sy && ex == slot.w && ey == slot.h && (!slot.depth || !(slot.pipeDepthControl & 3));
+                bool ok = !(untestedNow && instances == 1 && count <= 4);
                 const uint64_t wsBefore = write_seq();
                 const uint64_t passNow = g_pass_serial;
-                g_prep.fs = slot.fs;
-                g_prep.vs = slot.vs;
-                g_prep.ps = slot.ps;
-                memcpy(g_prep.colors, slot.colors, sizeof g_prep.colors);
-                g_prep.depth = slot.depth;
-                g_prep.depthSlice = slot.depthSlice;
-                g_prep.w = slot.w; g_prep.h = slot.h;
-                g_prep.targetScale = slot.targetScale; g_prep.targetScaleY = slot.targetScaleY;
-                g_prep.k = slot.k; g_prep.ky = slot.ky;
-                g_prep.sx = sx; g_prep.sy = sy; g_prep.ex = ex; g_prep.ey = ey;
-                g_prep.pipe = slot.pipe;
-                g_prep.depthControl = slot.pipeDepthControl;
-                g_prep.anyMesh = slot.anyMesh;
-                g_prep.vtex.count = 0;
-                g_prep.ptex.count = 0;
-                bool ok = true;
-                if (g_prep.vs->dec->resourceMapping.getTextureCount() > 0) {
+                if (ok) {
+                    g_prep.fs = slot.fs;
+                    g_prep.vs = slot.vs;
+                    g_prep.ps = slot.ps;
+                    memcpy(g_prep.colors, slot.colors, sizeof g_prep.colors);
+                    g_prep.depth = slot.depth;
+                    g_prep.depthSlice = slot.depthSlice;
+                    g_prep.w = slot.w; g_prep.h = slot.h;
+                    g_prep.targetScale = slot.targetScale; g_prep.targetScaleY = slot.targetScaleY;
+                    g_prep.k = slot.k; g_prep.ky = slot.ky;
+                    g_prep.sx = sx; g_prep.sy = sy; g_prep.ex = ex; g_prep.ey = ey;
+                    g_prep.pipe = slot.pipe;
+                    g_prep.depthControl = slot.pipeDepthControl;
+                    g_prep.anyMesh = slot.anyMesh;
+                    g_prep.vtex.count = 0;
+                    g_prep.ptex.count = 0;
+                }
+                if (ok && g_prep.vs->dec->resourceMapping.getTextureCount() > 0) {
                     resolve_textures(regs, g_prep.vs, true, g_prep.colors, g_prep.depth, 0, g_prep.vtex);
                     note_pass_reads(g_prep.vtex, VK_PIPELINE_STAGE_VERTEX_SHADER_BIT);
                     prepare_sampled(g_prep.vtex, true);
@@ -7870,20 +7968,23 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
                 ey = std::min<uint32_t>((uint32_t)lroundf(((br >> 16) & 0x7FFF) * slot.ky), slot.h);
                 if (ex <= sx || ey <= sy) { g_skip[SK_SCISSOR]++; return; }
             }
+            const bool untestedNow = !sx && !sy && ex == slot.w && ey == slot.h && (!slot.depth || !(slot.pipeDepthControl & 3));
+            bool ok = !(untestedNow && instances == 1 && count <= 4);
             const uint64_t wsBefore = write_seq();
             const uint64_t passNow = g_pass_serial;
-            g_prep.fs = fs; g_prep.vs = vs; g_prep.ps = ps;
-            memcpy(g_prep.colors, slot.colors, sizeof g_prep.colors);
-            g_prep.depth = slot.depth; g_prep.depthSlice = slot.depthSlice;
-            g_prep.w = slot.w; g_prep.h = slot.h;
-            g_prep.targetScale = slot.targetScale; g_prep.targetScaleY = slot.targetScaleY;
-            g_prep.k = slot.k; g_prep.ky = slot.ky;
-            g_prep.sx = sx; g_prep.sy = sy; g_prep.ex = ex; g_prep.ey = ey;
-            g_prep.pipe = slot.pipe; g_prep.depthControl = slot.pipeDepthControl;
-            g_prep.anyMesh = slot.anyMesh;
-            g_prep.vtex.count = 0; g_prep.ptex.count = 0;
-            bool ok = true;
-            if (vs->dec->resourceMapping.getTextureCount() > 0) {
+            if (ok) {
+                g_prep.fs = fs; g_prep.vs = vs; g_prep.ps = ps;
+                memcpy(g_prep.colors, slot.colors, sizeof g_prep.colors);
+                g_prep.depth = slot.depth; g_prep.depthSlice = slot.depthSlice;
+                g_prep.w = slot.w; g_prep.h = slot.h;
+                g_prep.targetScale = slot.targetScale; g_prep.targetScaleY = slot.targetScaleY;
+                g_prep.k = slot.k; g_prep.ky = slot.ky;
+                g_prep.sx = sx; g_prep.sy = sy; g_prep.ex = ex; g_prep.ey = ey;
+                g_prep.pipe = slot.pipe; g_prep.depthControl = slot.pipeDepthControl;
+                g_prep.anyMesh = slot.anyMesh;
+                g_prep.vtex.count = 0; g_prep.ptex.count = 0;
+            }
+            if (ok && vs->dec->resourceMapping.getTextureCount() > 0) {
                 resolve_textures(regs, vs, true, g_prep.colors, g_prep.depth, 0, g_prep.vtex);
                 note_pass_reads(g_prep.vtex, VK_PIPELINE_STAGE_VERTEX_SHADER_BIT);
                 prepare_sampled(g_prep.vtex, true);
@@ -7917,7 +8018,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
                     const uint32_t vsAddr = regs[mmSQ_PGM_START_VS], psAddr = regs[mmSQ_PGM_START_PS], fsAddr = regs[mmSQ_PGM_START_FS];
                     const uint64_t vsDig = kd::stage_digest(true), psDig = kd::stage_digest(false);
                     PassPrepSlot& pp = g_pass_cache.slots[pass_prep_index(fbHash, vsAddr, psAddr, psDig, prim, depthCtl, scMode)];
-                    pp.epoch = g_post_sh_epoch; pp.fbHash = fbHash; pp.checkedFrame = R.frame; pp.progGen = memw::now();
+                    pp.epoch = g_post_sh_epoch; pp.fbHash = fbHash; pp.checkedFrame = R.frame;
                     pp.prim = prim; pp.vsAddr = vsAddr; pp.vsSize = regs[mmSQ_PGM_START_VS + 1];
                     pp.psAddr = psAddr; pp.psSize = regs[mmSQ_PGM_START_PS + 1];
                     pp.fsAddr = fsAddr; pp.fsSize = regs[mmSQ_PGM_START_FS + 1];
@@ -8353,7 +8454,6 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         slot.epoch = g_post_sh_epoch;
         slot.fbHash = fbHash;
         slot.checkedFrame = R.frame;
-        slot.progGen = memw::now();
         slot.prim = prim;
         slot.vsAddr = vsAddr; slot.vsSize = regs[mmSQ_PGM_START_VS + 1];
         slot.psAddr = psAddr; slot.psSize = regs[mmSQ_PGM_START_PS + 1];
