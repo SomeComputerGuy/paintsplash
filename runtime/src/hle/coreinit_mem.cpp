@@ -3,7 +3,6 @@
 #include <cstdlib>
 #include <iterator>
 #include <mutex>
-#include <shared_mutex>
 #include <unordered_map>
 
 #include "../mem_writes.h"
@@ -43,39 +42,78 @@ struct ExpHint {
 constexpr uint32_t kHeapStripes = 64;
 struct alignas(64) HeapStripe {
     std::recursive_mutex m;
-    std::unordered_map<uint32_t, ExpHint> hints;
+    struct InlineHint {
+        uint32_t heap = 0;
+        ExpHint hint;
+    };
+    InlineHint inline_hints[4]{};
+    std::unordered_map<uint32_t, ExpHint> overflow;
+
+    ExpHint* find_or_create(uint32_t heap) {
+        int empty = -1;
+        for (int i = 0; i < 4; i++) {
+            if (inline_hints[i].heap == heap) return &inline_hints[i].hint;
+            if (empty < 0 && inline_hints[i].heap == 0) empty = i;
+        }
+        if (!overflow.empty()) {
+            auto it = overflow.find(heap);
+            if (it != overflow.end()) return &it->second;
+        }
+        if (empty >= 0) {
+            inline_hints[empty].heap = heap;
+            inline_hints[empty].hint.reset();
+            return &inline_hints[empty].hint;
+        }
+        return &overflow[heap];
+    }
+
+    void erase(uint32_t heap) {
+        for (int i = 0; i < 4; i++) {
+            if (inline_hints[i].heap == heap) {
+                inline_hints[i].heap = 0;
+                inline_hints[i].hint.reset();
+                return;
+            }
+        }
+        overflow.erase(heap);
+    }
+
+    void clear_all() {
+        for (int i = 0; i < 4; i++) {
+            inline_hints[i].heap = 0;
+            inline_hints[i].hint.reset();
+        }
+        overflow.clear();
+    }
 };
 HeapStripe g_stripes[kHeapStripes];
-std::shared_mutex g_mem_tree_mutex;
-thread_local int t_tree_unique_depth = 0;
+thread_local int t_mem_lock_depth = 0;
 
 inline uint32_t heap_stripe(uint32_t heap) { return (heap * 0x9E3779B1u) >> 26; }
 
 struct MemLock {
     MemLock() {
-        if (t_tree_unique_depth++ > 0) return;
-        if (g_mem_tree_mutex.try_lock()) return;
-        threads::block_begin();
-        g_mem_tree_mutex.lock();
-        threads::block_end();
+        if (t_mem_lock_depth++ > 0) return;
+        for (uint32_t i = 0; i < kHeapStripes; i++) {
+            if (!g_stripes[i].m.try_lock()) {
+                threads::block_begin();
+                g_stripes[i].m.lock();
+                threads::block_end();
+            }
+        }
     }
     ~MemLock() {
-        if (--t_tree_unique_depth == 0) g_mem_tree_mutex.unlock();
+        if (--t_mem_lock_depth == 0) {
+            for (int i = (int)kHeapStripes - 1; i >= 0; i--) g_stripes[i].m.unlock();
+        }
     }
 };
 
 struct HeapLock {
     HeapStripe* stripe = nullptr;
-    bool tree_shared = false;
-    explicit HeapLock(uint32_t heap) : stripe(&g_stripes[heap_stripe(heap)]) {
-        if (t_tree_unique_depth == 0) {
-            if (!g_mem_tree_mutex.try_lock_shared()) {
-                threads::block_begin();
-                g_mem_tree_mutex.lock_shared();
-                threads::block_end();
-            }
-            tree_shared = true;
-        }
+    explicit HeapLock(uint32_t heap) {
+        if (t_mem_lock_depth > 0) return;
+        stripe = &g_stripes[heap_stripe(heap)];
         if (!stripe->m.try_lock()) {
             threads::block_begin();
             stripe->m.lock();
@@ -83,16 +121,15 @@ struct HeapLock {
         }
     }
     ~HeapLock() {
-        stripe->m.unlock();
-        if (tree_shared) g_mem_tree_mutex.unlock_shared();
+        if (stripe) stripe->m.unlock();
     }
 };
 
 ExpHint* exp_hint(uint32_t heap) {
-    return &g_stripes[heap_stripe(heap)].hints[heap];
+    return g_stripes[heap_stripe(heap)].find_or_create(heap);
 }
 void exp_hint_reset(uint32_t heap) {
-    g_stripes[heap_stripe(heap)].hints.erase(heap);
+    g_stripes[heap_stripe(heap)].erase(heap);
 }
 uint32_t g_default_heap = 0, g_mem1_heap = 0, g_fg_heap = 0, g_alloc_func = 0, g_lists = 0;
 
@@ -620,16 +657,25 @@ void mem_on_swap() {
 }
 
 void mem_on_leave() {
-    if (!low_memory_enabled() || !g_lists || g_heap_lost.load(std::memory_order_relaxed) || !g_mem_tree_mutex.try_lock()) return;
+    if (!low_memory_enabled() || !g_lists || g_heap_lost.load(std::memory_order_relaxed)) return;
+    uint32_t locked = 0;
+    if (t_mem_lock_depth == 0) {
+        for (; locked < kHeapStripes; locked++) {
+            if (!g_stripes[locked].m.try_lock()) {
+                while (locked--) g_stripes[locked].m.unlock();
+                return;
+            }
+        }
+    }
     uint32_t left = UINT32_MAX;
     for (uint32_t h = ld32(g_lists + 0x18); h; h = ld32(h + 8)) give_back_free(h, left, 0);
-    g_mem_tree_mutex.unlock();
+    while (locked--) g_stripes[locked].m.unlock();
 }
 
 void mem_restored() {
     const uint32_t sw = g_swaps.load(std::memory_order_relaxed);
     for (auto& a : g_freed_at) a.store(sw, std::memory_order_relaxed);
-    for (auto& st : g_stripes) st.hints.clear();
+    for (auto& st : g_stripes) st.clear_all();
 }
 
 uint32_t mem2_heap_start() { return g_default_heap; }

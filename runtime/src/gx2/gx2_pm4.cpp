@@ -5,6 +5,7 @@
 #elif defined(__x86_64__) || defined(_M_X64)
 #include <immintrin.h>
 #endif
+#include <atomic>
 #include <cstring>
 #include <mutex>
 #include <thread>
@@ -462,9 +463,83 @@ void pm4_ss_load_copies(const uint32_t* p, uint32_t n) {
     g_pm4_copy_next = next > max_id ? next : max_id + 1;
     if (!g_pm4_copy_next) g_pm4_copy_next = 1;
 }
+struct HostDlSlot {
+    std::atomic<uint32_t> seq{0};
+    uint32_t addr = 0;
+    uint32_t size = 0;
+    uint32_t firstWord = 0;
+    uint32_t lastWord = 0;
+    uint64_t gen = 0;
+};
+constexpr uint32_t kHostDlSlots = 2048;
+static HostDlSlot g_host_dl_cache[kHostDlSlots];
+
+static inline uint32_t host_dl_idx(uint32_t addr) {
+    return ((addr >> 2) * 0x9E3779B1u) >> 21;
+}
+
+static inline uint32_t host_dl_lock(HostDlSlot& slot) {
+    uint32_t s = slot.seq.load(std::memory_order_relaxed) & ~1u;
+    while (!slot.seq.compare_exchange_weak(s, s + 1u, std::memory_order_acquire, std::memory_order_relaxed))
+        s &= ~1u;
+    return s;
+}
+
+void note_host_dl(uint32_t addr, uint32_t size) {
+    if (!addr || size < 4 || (size & 3)) return;
+    uint32_t firstW = 0, lastW = 0;
+    memcpy(&firstW, mem::ptr(addr), 4);
+    memcpy(&lastW, mem::ptr(addr + size - 4), 4);
+    HostDlSlot& slot = g_host_dl_cache[host_dl_idx(addr)];
+    const uint32_t s = host_dl_lock(slot);
+    slot.addr = addr;
+    slot.size = size;
+    slot.firstWord = firstW;
+    slot.lastWord = lastW;
+    slot.gen = memw::now();
+    slot.seq.store(s + 2u, std::memory_order_release);
+}
+
+void forget_host_dl(uint32_t addr) {
+    if (!addr) return;
+    HostDlSlot& slot = g_host_dl_cache[host_dl_idx(addr)];
+    const uint32_t s = host_dl_lock(slot);
+    if (slot.addr == addr) slot.addr = 0;
+    slot.seq.store(s + 2u, std::memory_order_release);
+}
+
+void clear_host_dl_cache() {
+    for (uint32_t i = 0; i < kHostDlSlots; i++) {
+        HostDlSlot& slot = g_host_dl_cache[i];
+        const uint32_t s = host_dl_lock(slot);
+        slot.addr = 0;
+        slot.seq.store(s + 2u, std::memory_order_release);
+    }
+}
+
 static bool looks_like_host_dl(uint32 addr, uint32 size) {
     uint32 count = size / 4;
-    uint32 i = 0;
+    if (!count) return true;
+    uint32 w0;
+    memcpy(&w0, mem::ptr(addr), 4);
+    uint32 op0 = w0 & 0xFF, n0 = w0 >> 8;
+    if (op0 >= OP_COUNT || (w0 >> 30) >= 2 || 1 + n0 > count) return false;
+    uint32 wLast;
+    memcpy(&wLast, mem::ptr(addr + size - 4), 4);
+    {
+        const HostDlSlot& slot = g_host_dl_cache[host_dl_idx(addr)];
+        const uint32_t s0 = slot.seq.load(std::memory_order_acquire);
+        if (!(s0 & 1u)) {
+            const uint32_t ca = slot.addr, cs = slot.size, cf = slot.firstWord, cl = slot.lastWord;
+            const uint64_t cg = slot.gen;
+            std::atomic_thread_fence(std::memory_order_acquire);
+            const uint32_t s1 = slot.seq.load(std::memory_order_relaxed);
+            if (s0 == s1 && ca == addr && cs == size && cf == w0 && cl == wLast &&
+                memw::unchanged_since(addr, size, cg))
+                return true;
+        }
+    }
+    uint32 i = 1 + n0;
     while (i < count) {
         uint32 w;
         memcpy(&w, mem::ptr(addr + 4 * i), 4);
@@ -472,7 +547,11 @@ static bool looks_like_host_dl(uint32 addr, uint32 size) {
         if (op >= OP_COUNT || (w >> 30) >= 2 || i + 1 + n > count) return false;
         i += 1 + n;
     }
-    return i == count;
+    if (i == count) {
+        note_host_dl(addr, size);
+        return true;
+    }
+    return false;
 }
 }
 HLE(gx2, GX2GetDisplayListWriteStatus) { ret(c, gx2::display_list_recording() ? 1 : 0); }

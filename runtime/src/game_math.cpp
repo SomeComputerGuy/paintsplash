@@ -783,3 +783,306 @@ extern "C" uint32_t hook_026A7570(Cpu* c) {
     return 0;
 #endif
 }
+
+#if defined(__x86_64__)
+__attribute__((target("sse4.1,fma")))
+static inline float sqrtf_sse(float x) {
+    const double xd = (double)x;
+    const double y0 = ppc_frsqrte(xd);
+    const float t = (float)(y0 * (double)(x * 0.5f));
+    const float diff = (float)(-_mm_cvtsd_f64(_mm_fmadd_sd(_mm_set_sd(y0), _mm_set_sd((double)t), _mm_set_sd(-1.5))));
+    const float y1 = (float)(y0 * (double)diff);
+    float s = x * y1;
+    const float s_next = u32_as_f32(f32_as_u32(s) + 1u);
+    if (s * s_next < x) s = s_next;
+    return s;
+}
+
+__attribute__((target("sse4.1,fma")))
+static bool proj_point_sse(uint32_t p, uint32_t m) {
+    const float x = ldf(p), y = ldf(p + 4), z = ldf(p + 8);
+    const __m128 xyxy = _mm_setr_ps(x, y, x, y);
+    const __m128 z1z1 = _mm_setr_ps(z, 1.0f, z, 1.0f);
+    const __m128 r0 = ld_f4_sse(m);
+    const __m128 r1 = ld_f4_sse(m + 16);
+    const __m128 r2 = ld_f4_sse(m + 32);
+    const __m128 r3 = ld_f4_sse(m + 48);
+    const __m128 s01 = _mm_fmadd_ps(_mm_movehl_ps(r1, r0), z1z1, _mm_mul_ps(_mm_movelh_ps(r0, r1), xyxy));
+    const __m128 s23 = _mm_fmadd_ps(_mm_movehl_ps(r3, r2), z1z1, _mm_mul_ps(_mm_movelh_ps(r2, r3), xyxy));
+    const __m128 sums = _mm_hadd_ps(s01, s23);
+    float out[4];
+    _mm_storeu_ps(out, sums);
+    if (!std::isfinite(out[0]) || !std::isfinite(out[1]) || !std::isfinite(out[2]) || !std::isfinite(out[3]) || out[3] == 0.0f) return false;
+    const float invW = 1.0f / out[3];
+    const float nx = out[0] * invW, ny = out[1] * invW, nz = out[2] * invW;
+    if (!std::isfinite(nx) || !std::isfinite(ny) || !std::isfinite(nz)) return false;
+    stf(p, nx);
+    stf(p + 4, ny);
+    stf(p + 8, nz);
+    return true;
+}
+
+__attribute__((target("sse4.1,fma")))
+static void bone_euler_sse(uint32_t localBase, uint32_t srcBase, uint32_t mapPtr, uint32_t count) {
+    constexpr float kScale = 5.960464477539063e-08f;
+    constexpr double kBias = 3145728.0;
+    constexpr double kInvPi = 0.3183098861837907;
+    constexpr uint32_t kLut = 0x1009EFECu;
+    const __m128d vInvPi = _mm_set_sd(kInvPi);
+    const __m128d vBias = _mm_set_sd(kBias);
+    auto trig = [&](float a, float& s_out, float& c_out) {
+        const double d = _mm_cvtsd_f64(_mm_fmadd_sd(_mm_set_sd((double)a), vInvPi, vBias));
+        uint64_t du;
+        memcpy(&du, &d, 8);
+        const uint32_t lo = (uint32_t)du;
+        const float frac = (float)(lo & 0x00FFFFFFu) * kScale;
+        const __m128 e = ld_f4_sse(kLut + ((lo >> 24) & 0xFFu) * 16u);
+        float ef[4];
+        _mm_storeu_ps(ef, e);
+        s_out = _mm_cvtss_f32(_mm_fmadd_ss(_mm_set_ss(ef[2]), _mm_set_ss(frac), _mm_set_ss(ef[0])));
+        c_out = _mm_cvtss_f32(_mm_fmadd_ss(_mm_set_ss(ef[3]), _mm_set_ss(frac), _mm_set_ss(ef[1])));
+    };
+    for (uint32_t i = 0; i < count; i++) {
+        const uint32_t idxRaw = ld32(mapPtr + i * 4u);
+        if ((int32_t)idxRaw < 0) continue;
+        const uint32_t src = srcBase + i * 48u;
+        const uint32_t dst = localBase + (idxRaw & 0x7FFFu) * 64u;
+        const uint32_t sFlags = ld32(src);
+        st32(dst, (ld32(dst) & ~0x0F800000u) | (sFlags & 0x0F800000u));
+        memcpy(ppc_ptr(dst + 4u), ppc_ptr(src + 4u), 12);
+        st32(dst + 0x1Cu, ld32(src + 0x10u));
+        st32(dst + 0x2Cu, ld32(src + 0x14u));
+        st32(dst + 0x3Cu, ld32(src + 0x18u));
+        float sx, cx, sy, cy, sz, cz;
+        trig(ldf(src + 0x20u), sx, cx);
+        trig(ldf(src + 0x24u), sy, cy);
+        trig(ldf(src + 0x28u), sz, cz);
+        const float sx_sy = sx * sy, cx_cz = cx * cz, cx_sz = cx * sz;
+        const float sx_sz = sx * sz, sx_cz = sx * cz;
+        stf(dst + 0x10u, cy * cz);
+        stf(dst + 0x14u, _mm_cvtss_f32(_mm_fmsub_ss(_mm_set_ss(sx_sy), _mm_set_ss(cz), _mm_set_ss(cx_sz))));
+        stf(dst + 0x18u, _mm_cvtss_f32(_mm_fmadd_ss(_mm_set_ss(cx_cz), _mm_set_ss(sy), _mm_set_ss(sx_sz))));
+        stf(dst + 0x20u, cy * sz);
+        stf(dst + 0x24u, _mm_cvtss_f32(_mm_fmadd_ss(_mm_set_ss(sx_sy), _mm_set_ss(sz), _mm_set_ss(cx_cz))));
+        stf(dst + 0x28u, _mm_cvtss_f32(_mm_fmsub_ss(_mm_set_ss(cx_sz), _mm_set_ss(sy), _mm_set_ss(sx_cz))));
+        stf(dst + 0x30u, -sy);
+        stf(dst + 0x34u, sx * cy);
+        stf(dst + 0x38u, cx * cy);
+    }
+}
+#endif
+
+extern "C" uint32_t hook_0274C924(Cpu* c) {
+    if (c->preempt || !in_guest(c->r[1], 8)) return 0;
+    const float x = (float)c->f[1].ps0;
+    const uint32_t u = f32_as_u32(x);
+    if ((u & 0x7FFFFFFFu) == 0u) {
+        st32(c->r[1] + 4u, c->lr);
+        c->f[1].ps0 = c->f[1].ps1 = 0.0;
+        return 1;
+    }
+    if (u < 0x01000000u || u >= 0x7F000000u) return 0;
+#if defined(__aarch64__)
+    const double xd = (double)x;
+    const double y0 = ppc_frsqrte(xd);
+    const float t = (float)(y0 * (double)(x * 0.5f));
+    const float diff = (float)(-std::fma(y0, (double)t, -1.5));
+    const float y1 = (float)(y0 * (double)diff);
+    float s = x * y1;
+    const float s_next = u32_as_f32(f32_as_u32(s) + 1u);
+    if (s * s_next < x) s = s_next;
+    st32(c->r[1] + 4u, c->lr);
+    c->f[1].ps0 = c->f[1].ps1 = (double)s;
+    return 1;
+#elif defined(__x86_64__)
+    if (!host_has_sse41_fma()) return 0;
+    const float s = sqrtf_sse(x);
+    st32(c->r[1] + 4u, c->lr);
+    c->f[1].ps0 = c->f[1].ps1 = (double)s;
+    return 1;
+#else
+    return 0;
+#endif
+}
+
+extern "C" uint32_t hook_023B66FC(Cpu* c) {
+    if (c->preempt) return 0;
+    const uint32_t p = c->r[3], m = c->r[4];
+    if (!in_guest(p, 12) || !in_guest(m, 64)) return 0;
+#if defined(__aarch64__)
+    const float x = ldf(p), y = ldf(p + 4), z = ldf(p + 8);
+    const float xyArr[4] = {x, y, x, y};
+    const float z1Arr[4] = {z, 1.0f, z, 1.0f};
+    const float32x4_t xyxy = vld1q_f32(xyArr);
+    const float32x4_t z1z1 = vld1q_f32(z1Arr);
+    const float32x4_t r0 = ld_f4(m);
+    const float32x4_t r1 = ld_f4(m + 16);
+    const float32x4_t r2 = ld_f4(m + 32);
+    const float32x4_t r3 = ld_f4(m + 48);
+    const float32x4_t lo01 = vcombine_f32(vget_low_f32(r0), vget_low_f32(r1));
+    const float32x4_t hi01 = vcombine_f32(vget_high_f32(r0), vget_high_f32(r1));
+    const float32x4_t s01 = vfmaq_f32(vmulq_f32(lo01, xyxy), hi01, z1z1);
+    const float32x4_t lo23 = vcombine_f32(vget_low_f32(r2), vget_low_f32(r3));
+    const float32x4_t hi23 = vcombine_f32(vget_high_f32(r2), vget_high_f32(r3));
+    const float32x4_t s23 = vfmaq_f32(vmulq_f32(lo23, xyxy), hi23, z1z1);
+    const float32x4_t sums = vpaddq_f32(s01, s23);
+    float out[4];
+    vst1q_f32(out, sums);
+    if (!std::isfinite(out[0]) || !std::isfinite(out[1]) || !std::isfinite(out[2]) || !std::isfinite(out[3]) || out[3] == 0.0f) return 0;
+    const float invW = 1.0f / out[3];
+    const float nx = out[0] * invW, ny = out[1] * invW, nz = out[2] * invW;
+    if (!std::isfinite(nx) || !std::isfinite(ny) || !std::isfinite(nz)) return 0;
+    stf(p, nx);
+    stf(p + 4, ny);
+    stf(p + 8, nz);
+    return 1;
+#elif defined(__x86_64__)
+    if (!host_has_sse41_fma()) return 0;
+    return proj_point_sse(p, m) ? 1 : 0;
+#else
+    return 0;
+#endif
+}
+
+extern "C" uint32_t hook_026AAB50(Cpu* c) {
+    if (c->preempt) return 0;
+    const uint32_t anim = c->r[3], skel = c->r[4];
+    if (!in_guest(anim, 0x54u) || !in_guest(skel, 0x10u)) return 0;
+    const uint32_t count = ld16(anim + 0x40u);
+    if (count == 0u) {
+        st16(skel + 4u, (uint16_t)(ld16(skel + 4u) | 4u));
+        st32(anim + 0x50u, ld32(anim + 0x50u) | 8u);
+        return 1;
+    }
+    const uint32_t localBase = ld32(skel + 0xCu);
+    const uint32_t srcBase = ld32(anim + 0x2Cu);
+    const uint32_t mapPtr = ld32(anim + 0x38u);
+    const uint32_t srcBytes = count * 48u;
+    const uint32_t mapBytes = count * 4u;
+    if (!in_guest(srcBase, srcBytes) || !in_guest(mapPtr, mapBytes)) return 0;
+    uint32_t maxIdx = 0;
+    bool anyActive = false;
+    for (uint32_t i = 0; i < count; i++) {
+        const uint32_t idxRaw = ld32(mapPtr + i * 4u);
+        if ((int32_t)idxRaw < 0) continue;
+        anyActive = true;
+        const uint32_t bIdx = idxRaw & 0x7FFFu;
+        if (bIdx > maxIdx) maxIdx = bIdx;
+        const uint32_t src = srcBase + i * 48u;
+        const float ax = ldf(src + 0x20u), ay = ldf(src + 0x24u), az = ldf(src + 0x28u);
+        if (!std::isfinite(ax) || !std::isfinite(ay) || !std::isfinite(az) ||
+            std::fabs(ax) >= 1048576.0f || std::fabs(ay) >= 1048576.0f || std::fabs(az) >= 1048576.0f)
+            return 0;
+    }
+    if (anyActive) {
+        const uint32_t localBytes = (maxIdx + 1u) * 64u;
+        if (!in_guest(localBase, localBytes)) return 0;
+        if (!apart(localBase, anim, localBytes, 0x54u) || !apart(localBase, skel, localBytes, 0x10u) ||
+            !apart(localBase, srcBase, localBytes, srcBytes) || !apart(localBase, mapPtr, localBytes, mapBytes) ||
+            !apart(localBase, 0x1009EFECu, localBytes, 4096u))
+            return 0;
+    }
+#if defined(__aarch64__)
+    st16(skel + 4u, (uint16_t)(ld16(skel + 4u) | 4u));
+    st32(anim + 0x50u, ld32(anim + 0x50u) | 8u);
+    if (!anyActive) return 1;
+    constexpr float kScale = 5.960464477539063e-08f;
+    constexpr double kBias = 3145728.0;
+    constexpr double kInvPi = 0.3183098861837907;
+    constexpr uint32_t kLut = 0x1009EFECu;
+    auto trig = [&](float a, float& s_out, float& c_out) {
+        const double d = std::fma((double)a, kInvPi, kBias);
+        uint64_t du;
+        memcpy(&du, &d, 8);
+        const uint32_t lo = (uint32_t)du;
+        const float frac = (float)(lo & 0x00FFFFFFu) * kScale;
+        const float32x4_t e = ld_f4(kLut + ((lo >> 24) & 0xFFu) * 16u);
+        const float32x2_t res = vfma_n_f32(vget_low_f32(e), vget_high_f32(e), frac);
+        s_out = vget_lane_f32(res, 0);
+        c_out = vget_lane_f32(res, 1);
+    };
+    for (uint32_t i = 0; i < count; i++) {
+        const uint32_t idxRaw = ld32(mapPtr + i * 4u);
+        if ((int32_t)idxRaw < 0) continue;
+        const uint32_t src = srcBase + i * 48u;
+        const uint32_t dst = localBase + (idxRaw & 0x7FFFu) * 64u;
+        st32(dst, (ld32(dst) & ~0x0F800000u) | (ld32(src) & 0x0F800000u));
+        memcpy(ppc_ptr(dst + 4u), ppc_ptr(src + 4u), 12);
+        st32(dst + 0x1Cu, ld32(src + 0x10u));
+        st32(dst + 0x2Cu, ld32(src + 0x14u));
+        st32(dst + 0x3Cu, ld32(src + 0x18u));
+        float sx, cx, sy, cy, sz, cz;
+        trig(ldf(src + 0x20u), sx, cx);
+        trig(ldf(src + 0x24u), sy, cy);
+        trig(ldf(src + 0x28u), sz, cz);
+        const float sx_sy = sx * sy, cx_cz = cx * cz, cx_sz = cx * sz;
+        const float sx_sz = sx * sz, sx_cz = sx * cz;
+        stf(dst + 0x10u, cy * cz);
+        stf(dst + 0x14u, std::fmaf(sx_sy, cz, -cx_sz));
+        stf(dst + 0x18u, std::fmaf(cx_cz, sy, sx_sz));
+        stf(dst + 0x20u, cy * sz);
+        stf(dst + 0x24u, std::fmaf(sx_sy, sz, cx_cz));
+        stf(dst + 0x28u, std::fmaf(cx_sz, sy, -sx_cz));
+        stf(dst + 0x30u, -sy);
+        stf(dst + 0x34u, sx * cy);
+        stf(dst + 0x38u, cx * cy);
+    }
+    return 1;
+#elif defined(__x86_64__)
+    if (!host_has_sse41_fma()) return 0;
+    st16(skel + 4u, (uint16_t)(ld16(skel + 4u) | 4u));
+    st32(anim + 0x50u, ld32(anim + 0x50u) | 8u);
+    if (!anyActive) return 1;
+    bone_euler_sse(localBase, srcBase, mapPtr, count);
+    return 1;
+#else
+    return 0;
+#endif
+}
+
+extern "C" uint32_t hook_0259FBF0(Cpu* c) {
+    if (c->preempt) return 0;
+    const uint32_t obj = ld32(0x10165C7Cu);
+    if (!obj || !in_guest(obj, 0x84u)) return 0;
+    const int32_t fftSize = (int32_t)ld32(obj + 0x1Cu);
+    const int32_t half = fftSize / 2;
+    if (half > 2) {
+        const int32_t minDb = (int32_t)ld32(obj + 0x80u);
+        if (minDb > -100) return 0;
+        const uint32_t magPtr = ld32(obj + 0x28u);
+        const uint32_t bins = (uint32_t)(half - 2);
+        if (!magPtr || !in_guest(magPtr + 4u, bins * 4u)) return 0;
+        const uint8_t* p = ppc_ptr(magPtr + 4u);
+        uint32_t i = 0;
+#if defined(__aarch64__)
+        uint32x4_t acc = vdupq_n_u32(0);
+        for (; i + 4u <= bins; i += 4u) acc = vorrq_u32(acc, vld1q_u32((const uint32_t*)(p + i * 4u)));
+        if (vmaxvq_u32(acc) != 0u) return 0;
+#elif defined(__x86_64__)
+        __m128i acc = _mm_setzero_si128();
+        for (; i + 4u <= bins; i += 4u) acc = _mm_or_si128(acc, _mm_loadu_si128((const __m128i*)(p + i * 4u)));
+        if (_mm_movemask_epi8(_mm_cmpeq_epi32(acc, _mm_setzero_si128())) != 0xFFFF) return 0;
+#endif
+        for (; i < bins; i++) {
+            uint32_t w;
+            memcpy(&w, p + i * 4u, 4);
+            if (w != 0u) return 0;
+        }
+        const float fMinDb = (float)minDb;
+        for (uint32_t k = 0; k < 8u; k++) {
+            const uint32_t tPtr = ld32(0x10165B7Cu + k * 8u);
+            if (!tPtr || !in_guest(tPtr, 32u)) return 0;
+            for (uint32_t j = 0; j < 8u; j++) {
+                const float th = ldf(tPtr + j * 4u);
+                if (th >= 0.0f) break;
+                if (!(fMinDb < th)) return 0;
+            }
+        }
+    }
+    for (uint32_t k = 0; k < 8u; k++) {
+        st32(0x10165B3Cu + k * 8u, (uint32_t)-100);
+        st32(0x10165C3Cu + k * 8u, (uint32_t)-100);
+    }
+    if (in_guest(c->r[1], 8u)) st32(c->r[1] + 4u, c->lr);
+    return 1;
+}

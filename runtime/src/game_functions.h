@@ -9,7 +9,8 @@ constexpr const char* kReplaced =
     "0267FD70\n0267FA34\n026806C0\n"
     "0259D500\n0259D674\n"
     "0269BC08\n0269C92C\n0269BF24\n0269BD08\n0269C994\n023B824C\n"
-    "026A70A8\n026A7570\n";
+    "026A70A8\n026A7570\n"
+    "0274C924\n023B66FC\n026AAB50\n0259FBF0\n";
 }
 
 extern "C" {
@@ -27,4 +28,8 @@ uint32_t hook_0269C994(Cpu* c);
 uint32_t hook_023B824C(Cpu* c);
 uint32_t hook_026A70A8(Cpu* c);
 uint32_t hook_026A7570(Cpu* c);
+uint32_t hook_0274C924(Cpu* c);
+uint32_t hook_023B66FC(Cpu* c);
+uint32_t hook_026AAB50(Cpu* c);
+uint32_t hook_0259FBF0(Cpu* c);
 }

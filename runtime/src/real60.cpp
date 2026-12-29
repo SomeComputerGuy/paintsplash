@@ -1127,9 +1127,15 @@ HLE(paintsplash, Real60SlowingTicks) {
     const double ticks = ldf32(c->r[12] + 136), first = starts_late(c->r[31] + 68) ? 2 : 1;
     c->f[30].ps0 = c->f[30].ps1 = (float)(splits() && g_mid ? ticks * (first + kPotKeeps * (g_step - 1)) / g_step : ticks);
 }
+inline double int_pow(double base, int n) {
+    if (n == 0) return 1.0;
+    if (n == 1) return base;
+    if (n == 2) return base * base;
+    return std::pow(base, n);
+}
 HLE(paintsplash, Real60SlowAfter_9_10) {
     const bool first = std::fabs(c->f[8].ps0 + 1 - c->f[30].ps0 / 2) < 0.001;
-    c->f[9].ps0 = c->f[9].ps1 = (float)(c->f[9].ps0 * (!splits() ? c->f[10].ps0 : first ? std::pow(c->f[10].ps0, g_wholes) : 1));
+    c->f[9].ps0 = c->f[9].ps1 = (float)(c->f[9].ps0 * (!splits() ? c->f[10].ps0 : first ? int_pow(c->f[10].ps0, g_wholes) : 1));
 }
 HLE(paintsplash, Real60PotWay) {
     const uint32_t at = c->r[31] + 20;
@@ -1481,7 +1487,7 @@ struct PushHalf {
 // The share of the push that this picture gives, and how much of it only shows the half of a whole step.
 void from_walls(Cpu* c, double x, double z, double share) {
     const int wholes = (g_step + g_mid) / 2;
-    const double left = splits() ? std::pow(1 - share, wholes) : 1 - share, shown = splits() && g_open ? left * share / 2 : 0;
+    const double left = splits() ? int_pow(1 - share, wholes) : 1 - share, shown = splits() && g_open ? left * share / 2 : 0;
     PushHalf& p = g_from_walls;
     if (p.figure != c->r[31] || p.picture != g_picture) p = {c->r[31], g_picture};
     p.x += x * shown, p.z += z * shown;
@@ -2096,7 +2102,7 @@ REAL60_ADD_FROM(13, 13, 1, 31, 20)
     }
 #define REAL60_DAMP_FIRST(to, now, kept, base, offset)                                        \
     HLE(paintsplash, Real60DampFirst_##to##_##now##_##kept##_##base##_##offset) {             \
-        c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[now].ps0 * std::pow(c->f[kept].ps0, turns(c->r[base] + offset))); \
+        c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[now].ps0 * int_pow(c->f[kept].ps0, turns(c->r[base] + offset))); \
     }
 #define REAL60_UP_ONCE(to, now, base, offset)                                                 \
     HLE(paintsplash, Real60UpOnce_##to##_##now##_##base##_##offset) { c->r[to] = c->r[now] + turns(c->r[base] + offset); }

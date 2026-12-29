@@ -365,6 +365,8 @@ static NoDestroy<std::vector<uint32>> g_q_pending_store, g_q_work_store;
 static std::vector<uint32>& g_q_pending = g_q_pending_store.value;
 static std::vector<uint32>& g_q_work = g_q_work_store.value;
 static bool g_q_waiting = false;
+static std::atomic<bool> g_q_waiting_atomic{false};
+static std::atomic<bool> g_render_started{false};
 static uint64_t g_fence_issued = 0, g_fence_done = 0;
 static bool g_gx2_prof = false;
 
@@ -377,9 +379,11 @@ static void render_thread_main() {
         {
             std::unique_lock<std::mutex> lk(g_q_mutex);
             g_q_waiting = true;
+            g_q_waiting_atomic.store(true, std::memory_order_release);
             const frame_log::Timed timed(frame_log::g_commands);
             g_q_cv.wait(lk, [] { return !g_q_pending.empty(); });
             g_q_waiting = false;
+            g_q_waiting_atomic.store(false, std::memory_order_relaxed);
             g_q_work.swap(g_q_pending);
         }
         {
@@ -390,30 +394,123 @@ static void render_thread_main() {
     }
 }
 
-static bool g_pending_reads = true;  // (under g_q_mutex)
+static bool g_pending_reads = true;
 static uint32 g_pending_ops = 0;
 static bool reads_guest(Op op) {
     switch (op) {
     case OP_NOP: case OP_SET_REGS: case OP_COPY_TO_SCAN: case OP_SET_CONTEXT: case OP_FLUSH:
     case OP_DRAW_DONE: case OP_SWAP: case OP_SETUP_CONTEXT: case OP_FENCE: case OP_WARM: case OP_VTX_SEMANTICS: case OP_TITLE_SHOW: case OP_TITLE_PICTURE: case OP_TITLE_SHAPE: case OP_DRC_BLACK:
     case OP_FRAMEGEN_CAMERA: case OP_SHOW_AGAIN: case OP_SHOW_PAGE: case OP_LEAVE: case OP_COME_BACK: case OP_SHADOW_BLOCKS:
-    case OP_INVALIDATE:  // marks surfaces for a check at their next use (a draw, behind a later wait)
-        return false;  // their payload carries what they need (or host state only)
+    case OP_INVALIDATE:
+        return false;
     default:
         return true;
     }
 }
-static void enqueue2(Op op, bool hasHead, uint32 head, const uint32* payload, uint32 n) {
+
+static void ensure_render_thread() {
+    if (g_render_started.load(std::memory_order_acquire)) return;
     static std::once_flag once;
-    std::call_once(once, [] { pthread_detach(platform::deep_thread(render_thread_main)); });
-    uint32 total = n + (hasHead ? 1 : 0);
+    std::call_once(once, [] {
+        pthread_detach(platform::deep_thread(render_thread_main));
+        g_render_started.store(true, std::memory_order_release);
+    });
+}
+
+struct Gx2Batch;
+static NoDestroy<std::mutex> g_batches_mu_store;
+static std::mutex& g_batches_mu = g_batches_mu_store.value;
+static NoDestroy<std::vector<Gx2Batch*>> g_batches_store;
+static std::vector<Gx2Batch*>& g_batches = g_batches_store.value;
+
+struct Gx2Batch {
+    static constexpr uint32 kCap = 256;
+    uint32 words[kCap];
+    uint32 count = 0;
+    bool hasReads = false;
+    uint32 opsMask = 0;
+    bool registered = false;
+
+    void ensure_registered() {
+        if (registered) return;
+        std::lock_guard<std::mutex> lk(g_batches_mu);
+        g_batches.push_back(this);
+        registered = true;
+    }
+
+    void flush_locked(bool wake) {
+        if (!count) return;
+        if (hasReads) {
+            g_pending_reads = true;
+            g_pending_ops |= opsMask;
+        }
+        const size_t at = g_q_pending.size();
+        g_q_pending.resize(at + count);
+        memcpy(g_q_pending.data() + at, words, count * 4);
+        count = 0;
+        hasReads = false;
+        opsMask = 0;
+        if (wake && g_q_waiting) g_q_cv.notify_one();
+    }
+
+    void flush(bool wake = true) {
+        if (!count) return;
+        std::lock_guard<std::mutex> lk(g_q_mutex);
+        flush_locked(wake);
+    }
+
+    ~Gx2Batch() {
+        if (count) flush(true);
+        if (registered) {
+            std::lock_guard<std::mutex> lk(g_batches_mu);
+            auto it = std::find(g_batches.begin(), g_batches.end(), this);
+            if (it != g_batches.end()) g_batches.erase(it);
+        }
+    }
+};
+
+static thread_local Gx2Batch t_gx2_batch;
+
+static void flush_all_batches() {
+    std::lock_guard<std::mutex> blk(g_batches_mu);
+    std::lock_guard<std::mutex> qlk(g_q_mutex);
+    for (Gx2Batch* b : g_batches) b->flush_locked(false);
+    if (g_q_waiting && !g_q_pending.empty()) g_q_cv.notify_one();
+}
+
+static inline bool batchable_op(Op op) {
+    return op == OP_SET_REGS || op == OP_VTX_SEMANTICS || op == OP_SET_CONTEXT;
+}
+
+static void enqueue2(Op op, bool hasHead, uint32 head, const uint32* payload, uint32 n) {
+    ensure_render_thread();
+    const uint32 total = n + (hasHead ? 1 : 0);
+    const uint32 need = 1 + total;
+    Gx2Batch& b = t_gx2_batch;
+    if (batchable_op(op) && need <= Gx2Batch::kCap) {
+        b.ensure_registered();
+        if (b.count + need > Gx2Batch::kCap) b.flush(true);
+        uint32* w = b.words + b.count;
+        *w++ = op | (total << 8);
+        if (hasHead) *w++ = head;
+        copy_words(w, payload, n);
+        b.count += need;
+        if (reads_guest(op)) {
+            b.hasReads = true;
+            b.opsMask |= 1u << (op & 31);
+        }
+        if (g_q_waiting_atomic.load(std::memory_order_relaxed) && (op != OP_SET_REGS || b.count >= 64))
+            b.flush(true);
+        return;
+    }
     std::lock_guard<std::mutex> lk(g_q_mutex);
+    if (b.count) b.flush_locked(false);
     if (reads_guest(op)) {
         g_pending_reads = true;
         g_pending_ops |= 1u << (op & 31);
     }
     size_t at = g_q_pending.size();
-    g_q_pending.resize(at + 1 + total);
+    g_q_pending.resize(at + need);
     uint32* w = g_q_pending.data() + at;
     *w++ = op | (total << 8);
     if (hasHead) *w++ = head;
@@ -422,14 +519,14 @@ static void enqueue2(Op op, bool hasHead, uint32 head, const uint32* payload, ui
 }
 static void enqueue(Op op, const uint32* payload, uint32 n) { enqueue2(op, false, 0, payload, n); }
 
-// block the game thread until the render thread has executed everything queued so far
 static void render_sync() {
     if (!g_render_thread) return;
+    t_gx2_batch.flush(false);
     uint64_t id;
     {
         std::lock_guard<std::mutex> lk(g_q_mutex);
         id = ++g_fence_issued;
-        g_pending_reads = false;  // everything queued so far is done once the fence is
+        g_pending_reads = false;
     }
     uint32 w = (uint32)id;
     enqueue(OP_FENCE, &w, 1);
@@ -985,20 +1082,26 @@ HLE(gx2, GX2GetContextStateDisplayList) {
 
 // ---------------------------------------------------------------- display lists
 static void begin_display_list(Cpu* c) {
-    if (Recording* r = claim_rec()) { r->start = r->pos = arg(c, 0); r->end = arg(c, 0) + arg(c, 1); }
+    if (Recording* r = claim_rec()) {
+        r->start = r->pos = arg(c, 0);
+        r->end = arg(c, 0) + arg(c, 1);
+        gx2::forget_host_dl(r->start);
+    }
 }
 HLE(gx2, GX2BeginDisplayListEx) { begin_display_list(c); }
 HLE(gx2, GX2BeginDisplayList) { begin_display_list(c); }
 HLE(gx2, GX2EndDisplayList) {
     uint32 size = 0;
     if (Recording* r = recording()) {
-        size = r->pos - r->start;
+        const uint32 start = r->start;
+        size = r->pos - start;
         if (r->dropped) {
             static std::atomic<unsigned> said{0};
             if (unsigned old = said.fetch_add(1, std::memory_order_relaxed); old < 32) LOG("[gx2] display list overflow at %08X (%u bytes): %u bytes of commands dropped%s", r->start, r->end - r->start, r->dropped,
                                                                                           old == 31 ? " (no more of these lines)" : "");
         }
         release_rec(r);
+        if (size) gx2::note_host_dl(start, size);
     }
     ret(c, size);
 }
@@ -1333,6 +1436,7 @@ void ss_load_surfaces(ss::FileReader& r);
 // the game is frozen between frames: finish all queued GPU work and let pending flips execute, so no
 // command reads guest memory while it is replaced and the swap/flip counts agree
 void gx2_ss_drain() {
+    flush_all_batches();
     emit_host(OP_DRAW_DONE, {1});
     render_sync();
     for (int i = 0; i < 300; i++) {
@@ -1395,6 +1499,7 @@ bool gx2_ss_check(ss::Reader r, std::string& why) {
 }
 
 void gx2_ss_load(ss::Reader& r) {
+    gx2::clear_host_dl_cache();
     std::lock_guard<std::recursive_mutex> lk(g_exec_mutex);
     r.u32();
     r.bytes(g_regs, sizeof g_regs);
