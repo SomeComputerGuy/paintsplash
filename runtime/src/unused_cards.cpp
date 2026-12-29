@@ -41,7 +41,9 @@ std::vector<uint32_t> numbers(uint32_t list) {
 
 std::vector<uint32_t> deck() {
     std::vector<uint32_t> v;
-    for (uint32_t i = 0, at = ld32(kPouch) + kDeck; i < kDeckLimit; i++)
+    const uint32_t pouch = ld32(kPouch);
+    if (!ok(pouch, kDeck + 2 * kDeckLimit)) return v;
+    for (uint32_t i = 0, at = pouch + kDeck; i < kDeckLimit; i++)
         if (const uint32_t n = ld16(at + 2 * i)) v.push_back(n);
     return v;
 }
@@ -61,7 +63,9 @@ std::vector<uint32_t> gone(uint32_t hand) {
 }
 
 void paint_in_deck(uint32_t plain, uint32_t colored) {
-    for (uint32_t i = 0, at = ld32(kPouch) + kDeck; i < kDeckLimit; i++)
+    const uint32_t pouch = ld32(kPouch);
+    if (!ok(pouch, kDeck + 2 * kDeckLimit)) return;
+    for (uint32_t i = 0, at = pouch + kDeck; i < kDeckLimit; i++)
         if (ld16(at + 2 * i) == plain) return st16(at + 2 * i, colored);
 }
 

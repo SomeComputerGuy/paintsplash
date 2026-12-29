@@ -26,6 +26,7 @@ const Code kSites[] = {
     {0x0211A5F0, "b _Real60First"}, {0x0211A71C, "b _Real60Last"}, {0x02116288, "b _Real60ScriptStep"},
     {0x0228DBE4, "bla import.paintsplash.Real60ItemMeets"}, {0x022604C8, "bla import.paintsplash.Real60ItemDecides"},
     {0x02280224, "bla import.paintsplash.Real60ItemFloor"}, {0x0228DAB8, "bla import.paintsplash.Real60FigureMeets"},
+    {0x022C42C8, "bla import.paintsplash.Real60ItemBorn"},
     {0x02415DD0, "bla import.paintsplash.Real60Up_0_12"},
     {0x02415E60, "bla import.paintsplash.Real60Up_0_12"},
     {0x0243B528, "bla import.paintsplash.Real60Down_12_7"},
@@ -919,8 +920,8 @@ void swap_last_place(uint32_t item, Item& i) {
 bool new_to_jump(uint32_t item) {
     const auto i = g_items.find(item);
     if (i == g_items.end() || i->second.picture + 1 < g_picture || (int32_t)(g_ticks - g_step - i->second.ready) >= 0) return false;
-    const uint32_t motion = ld32(item + kItemMotion);
-    return motion && !ld8(motion + kFalls) && ld32(motion + kJumpTicks) == ld32(ld32(motion + kJumpKind) + kFirstCount);
+    const uint32_t motion = ld32(item + kItemMotion), kind = motion ? ld32(motion + kJumpKind) : 0;
+    return kind && !ld8(motion + kFalls) && ld32(motion + kJumpTicks) == ld32(kind + kFirstCount);
 }
 // Calls it with the time of the whole steps that end in this picture.
 void with_whole_steps(Cpu* c, uint32_t function, std::initializer_list<uint32_t> with) {
@@ -1024,6 +1025,10 @@ HLE(paintsplash, Real60FigureMeets) {
 std::vector<uint32_t> called() { return {kObjectOf, kMoveAlong, kMeets, kDecides, kFigureMeets}; }
 
 // A new item stands still for one picture before it jumps: here to the end of the whole step that made it.
+HLE(paintsplash, Real60ItemBorn) {
+    if (!splits() || !new_to_jump(c->r[3])) st8(c->r[3] + 2435, (uint8_t)c->r[11]);
+}
+
 HLE(paintsplash, Real60ItemMoves) {
     const bool waits = splits() && new_to_jump(c->r[3]);
     cr_set_s(c, 0, !waits, 0);

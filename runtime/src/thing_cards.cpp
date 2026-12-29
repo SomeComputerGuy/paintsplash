@@ -15,7 +15,7 @@
 namespace thing_cards {
 namespace {
 constexpr uint32_t kItemNumber = 80, kItemMarks = 84, kReplicaMark = 0x80, kMostName = 64;
-constexpr uint32_t kHandFirst = 1644, kHandEnd = 1648, kCardNumber = 224;
+constexpr uint32_t kHandFirst = 1644, kHandEnd = 1648, kCardNumber = 224, kCardBaseNumber = 220, kMaxHand = 198;
 constexpr std::string_view kReplicaWeapon = "ROBJ_SAMPLE_", kRealWeapon = "ROBJ_", kReplicaCard = "PNL_SMPL_", kRealCard = "PNL_", kPainted = "_100";
 constexpr std::string_view kHasThing = "GF_REAL_", kThing = "REAL_";
 constexpr std::string_view kPlacesThing[] = {"item_real_obj_init", "is_droppable_tarai", "can_appear_mirror_ball", "InitRobj", "Init_WasherGetEvent", "GimmickInit"};
@@ -44,11 +44,20 @@ uint32_t real_card(Cpu* c, uint32_t item) {
     return found ? found : item;
 }
 
+bool ok(uint32_t p, uint32_t size) { return p >= mem::kMem2Start && p <= mem::kMem2End - size && !(p & 3); }
+
 // the deck in the save is only written after the battle, the hand is what the player has now
 bool in_hand(uint32_t number) {
-    const uint32_t ui = ld32(kBattleUi), end = ld32(ui + kHandEnd);
-    for (uint32_t at = ld32(ui + kHandFirst); at && at < end; at += 4)
-        if (ld32(ld32(at) + kCardNumber) == number) return true;
+    const uint32_t ui = ld32(kBattleUi);
+    if (!ok(ui, kHandEnd + 4)) return false;
+    const uint32_t end = ld32(ui + kHandEnd);
+    uint32_t count = 0;
+    for (uint32_t at = ld32(ui + kHandFirst); at && at < end && count < kMaxHand; at += 4, count++) {
+        if (!ok(at, 4)) break;
+        const uint32_t card = ld32(at);
+        if (!ok(card, kCardNumber + 4)) continue;
+        if (ld32(card + kCardNumber) == number || ld32(card + kCardBaseNumber) == number) return true;
+    }
     return false;
 }
 

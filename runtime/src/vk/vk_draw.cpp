@@ -1179,7 +1179,7 @@ static void journal_open(const std::string& dir) {
 }
 static void spirv_cache_open_local(const std::string& dir) {
     journal_open(dir);
-    uint64_t fp = hash_bytes("ps-spirv2", 9) ^ (uint64_t(GLSLANG_VERSION_MAJOR) << 48) ^
+    uint64_t fp = hash_bytes("ps-spirv3", 9) ^ (uint64_t(GLSLANG_VERSION_MAJOR) << 48) ^
                   (uint64_t(GLSLANG_VERSION_MINOR) << 32) ^ (uint64_t(GLSLANG_VERSION_PATCH) << 16);
     if (vk_full_precision()) fp ^= 0x465550525243ull;
     spirv_cache_open(dir, fp);
@@ -4176,6 +4176,15 @@ void drop_descriptor_sets() {
     });
 }
 
+void drop_descriptor_sets_now() {
+    g_set_cache.clear();
+    g_set_hot.clear();
+    g_set_cache_epoch++;
+    std::vector<VkDescriptorPool> pools = g_set_pools.drop();
+    for (VkDescriptorPool p : pools) vkResetDescriptorPool(R.device, p, 0);
+    g_set_pools.reuse(pools);
+}
+
 // frame boundary (swap): bound the cache's memory by starting over when it gets large (rare)
 void descriptor_cache_trim() {
     if (g_set_cache.size() < 32768) return;
@@ -4312,7 +4321,7 @@ static StageBind prepare_stage(const uint32_t* regs, Shader* sh, bool vertex,
             const uint64_t t0 = prof ? dprof_ns() : 0;
             uint32_t size = sh->varsRange;
             const uint32_t stage = vertex ? 0u : 1u;
-            const bool canMemo = sh->varsMemoOk && sh->varsBufCount == 0 && sh->gatherUnits == 0 && sh->effect == game_effects::NONE &&
+            const bool canMemo = g_track_writes && sh->varsMemoOk && sh->varsBufCount == 0 && sh->gatherUnits == 0 && sh->effect == game_effects::NONE &&
                                  effect == game_effects::NONE && regs == gx2::regs() && !rp::enabled() &&
                                  !title_texts::watching();
             uint64_t rescaleHash = 0;

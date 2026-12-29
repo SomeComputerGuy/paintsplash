@@ -106,23 +106,41 @@ int weaker(Cpu* c, uint32_t number) {
     return slot;
 }
 
-uint32_t offered(Cpu* c, uint32_t shop) { return ld32(guest_call(c, kShopCard, {shop + kShopCards, ld32(shop + kShopCursor)})); }
+uint32_t offered(Cpu* c, uint32_t shop) {
+    const uint32_t ptr = guest_call(c, kShopCard, {shop + kShopCards, ld32(shop + kShopCursor)});
+    if (!ok(ptr, 4)) return 0;
+    const uint32_t off = ld32(ptr);
+    return ok(off, 20) ? off : 0;
+}
 
 Trade trade(Cpu* c, uint32_t shop) {
-    const int slot = weaker(c, ld32(offered(c, shop) + 12));
-    if (slot < 0) return {};
-    const int coins = half(guest_call(c, kItem, {ld16(slot_at(slot))}) + kItemSells);
+    const uint32_t off = offered(c, shop);
+    if (!off) return {};
+    const int slot = weaker(c, ld32(off + 12));
+    if (slot < 0 || !pouch()) return {};
+    const uint32_t item = guest_call(c, kItem, {ld16(slot_at(slot))});
+    if (!ok(item, kItemSize)) return {};
+    const int coins = half(item + kItemSells);
     return coins > 0 ? Trade{slot, (uint32_t)coins} : Trade{};
 }
 
-bool can_pay(Cpu* c, uint32_t shop) { return (int32_t)ld32(pouch() + kCoins) >= cheats::shop_price(ld32(offered(c, shop) + 16)); }
+bool can_pay(Cpu* c, uint32_t shop) {
+    const uint32_t p = pouch(), off = offered(c, shop);
+    if (!p || !off) return false;
+    const uint32_t item = ld32(off + 16);
+    return ok(item, kItemSize) && (int32_t)ld32(p + kCoins) >= cheats::shop_price(item);
+}
 
 void ask(Cpu* c, const Trade& t) {
-    const char16_t* const* question = kQuestions[system_language()];
+    uint32_t lang = system_language();
+    if (lang >= std::size(kQuestions) || !kQuestions[lang][0]) lang = 1;
+    const char16_t* const* question = kQuestions[lang];
     g_question = question[0];
     g_question += u'\n';
-    const uint32_t name = guest_call(c, kText, {ld32(kTexts), ld32(guest_call(c, kItem, {ld16(slot_at(t.slot))}) + kItemName)});
-    for (uint32_t p = name; g_question.size() < kLongest / 2 && ld16(p); p += 2) g_question += (char16_t)ld16(p);
+    const uint32_t item = pouch() ? guest_call(c, kItem, {ld16(slot_at(t.slot))}) : 0;
+    const uint32_t name = ok(item, kItemSize) ? guest_call(c, kText, {ld32(kTexts), ld32(item + kItemName)}) : 0;
+    if (name >= mem::kMem2Start && name < mem::kMem2End - 2 && !(name & 1))
+        for (uint32_t p = name; p < mem::kMem2End - 2 && g_question.size() < kLongest / 2 && ld16(p); p += 2) g_question += (char16_t)ld16(p);
     g_question += u'\n';
     g_question += question[1];
     for (char d : std::to_string(t.coins)) g_question += (char16_t)d;
@@ -158,7 +176,7 @@ cmpwi r3, 0
 bne _ShopSells
 lwz r3, 24(r1)
 lwz r0, 20(r1)
-mtcr r0
+mtcrf 0xFF, r0
 lwz r0, 16(r1)
 mtlr r0
 lwz r0, 12(r1)

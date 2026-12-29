@@ -89,7 +89,7 @@ OP(rlwimi) { UNUSED; uint32_t m = ppc_mask(CC, (w >> 1) & 31); c->r[A] = (rotl32
 OP(rlwnm) { UNUSED; c->r[A] = rotl32(c->r[D], c->r[B] & 31) & ppc_mask(CC, (w >> 1) & 31); rc0(c, w, c->r[A]); }
 
 /* ---- integer loads / stores, D-form ---- */
-#define DP(off) (PPC_MEM_BASE + (uint64_t)RA0 + (int64_t)(int32_t)(off))
+#define DP(off) (PPC_MEM_BASE + (uint32_t)(RA0 + (uint32_t)(int32_t)(off)))
 static inline uint32_t ld32p(const uint8_t* p) { uint32_t v; memcpy(&v, p, 4); return __builtin_bswap32(v); }
 static inline uint16_t ld16p(const uint8_t* p) { uint16_t v; memcpy(&v, p, 2); return __builtin_bswap16(v); }
 static inline uint64_t ld64p(const uint8_t* p) { uint64_t v; memcpy(&v, p, 8); return __builtin_bswap64(v); }
@@ -190,8 +190,8 @@ INLINE void psq_st_at(Cpu* c, int fs, uint8_t* p, uint32_t ea, int w, int i) {
 #define psq_ld(c, fd, ea, w, i) psq_ld_at(c, fd, ppc_ptr(ea), ea, w, i)
 #define psq_st(c, fs, ea, w, i) psq_st_at(c, fs, ppc_ptr(ea), ea, w, i)
 /* D-form (as DP above) */
-#define psq_ld_d(c, fd, ra, off, w, i) psq_ld_at(c, fd, PPC_MEM_BASE + (uint64_t)(ra) + (int64_t)(off), (ra) + (uint32_t)(off), w, i)
-#define psq_st_d(c, fs, ra, off, w, i) psq_st_at(c, fs, PPC_MEM_BASE + (uint64_t)(ra) + (int64_t)(off), (ra) + (uint32_t)(off), w, i)
+#define psq_ld_d(c, fd, ra, off, w, i) do { uint32_t ea_ = (uint32_t)((ra) + (uint32_t)(off)); psq_ld_at(c, fd, PPC_MEM_BASE + ea_, ea_, w, i); } while (0)
+#define psq_st_d(c, fs, ra, off, w, i) do { uint32_t ea_ = (uint32_t)((ra) + (uint32_t)(off)); psq_st_at(c, fs, PPC_MEM_BASE + ea_, ea_, w, i); } while (0)
 OP(psq_l) { UNUSED; psq_ld_d(c, D, RA0, (int32_t)PSQ_OFF, (w >> 15) & 1, (w >> 12) & 7); }
 OP(psq_lu) { UNUSED; uint32_t ea = c->r[A] + PSQ_OFF; psq_ld(c, D, ea, (w >> 15) & 1, (w >> 12) & 7); c->r[A] = ea; }
 OP(psq_st) { UNUSED; psq_st_d(c, D, RA0, (int32_t)PSQ_OFF, (w >> 15) & 1, (w >> 12) & 7); }

@@ -6,6 +6,7 @@
 #include <immintrin.h>
 #endif
 #include <atomic>
+#include <cstdlib>
 #include <cstring>
 #include <mutex>
 #include <thread>
@@ -36,6 +37,14 @@ static inline void pm4_pause() {
 #elif defined(__x86_64__) || defined(_M_X64)
     _mm_pause();
 #endif
+}
+
+static bool track_writes_enabled() {
+    static const bool on = [] {
+        const char* e = getenv("PAINTSPLASH_TRACK_WRITES");
+        return !e || atoi(e) != 0;
+    }();
+    return on;
 }
 
 static inline void pm4_load_be32(uint32_t* dst, const uint8_t* src, uint32_t count) {
@@ -361,7 +370,7 @@ struct Pm4Decoder {
     }
     void decode_guest(uint32_t addr, uint32_t count) {
         if (!count || (uint64_t)addr + (uint64_t)count * 4ull > 0x100000000ull) return;
-        if (ctx_control0 != 0x80000077 && count <= 4096) {
+        if (track_writes_enabled() && ctx_control0 != 0x80000077 && count <= 4096) {
             if (list_cache_.empty()) list_cache_.resize(kPm4CacheSlots);
             const uint32_t slot = ((addr >> 2) ^ (count * 2654435761u)) & (kPm4CacheSlots - 1);
             Pm4CachedList& e = list_cache_[slot];
@@ -526,7 +535,7 @@ static bool looks_like_host_dl(uint32 addr, uint32 size) {
     if (op0 >= OP_COUNT || (w0 >> 30) >= 2 || 1 + n0 > count) return false;
     uint32 wLast;
     memcpy(&wLast, mem::ptr(addr + size - 4), 4);
-    {
+    if (track_writes_enabled()) {
         const HostDlSlot& slot = g_host_dl_cache[host_dl_idx(addr)];
         const uint32_t s0 = slot.seq.load(std::memory_order_acquire);
         if (!(s0 & 1u)) {

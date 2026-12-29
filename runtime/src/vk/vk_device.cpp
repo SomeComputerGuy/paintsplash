@@ -106,12 +106,13 @@ VkDescriptorPool g_pool_cur = VK_NULL_HANDLE;
 }  // namespace
 
 void drop_descriptor_sets();
+void drop_descriptor_sets_now();
 
 static void trim_upload_chunks() {
     const VkDeviceSize usual = low_memory() ? kNextChunk : 32ull << 20, keep = 4 * usual;
     if (R.frame % 300) return;
     std::sort(g_chunk_free.begin(), g_chunk_free.end(), [](const Chunk* a, const Chunk* b) { return a->size < b->size; });
-    size_t freed = 0;
+    std::vector<Chunk*> doomed;
     VkDeviceSize bytes = 0, held = 0;
     for (const Chunk* c : g_chunk_free) held += c->size;
     while (!g_chunk_free.empty() && (held > keep || g_chunk_free.back()->size > usual)) {
@@ -119,12 +120,18 @@ static void trim_upload_chunks() {
         held -= c->size;
         g_chunk_free.pop_back();
         bytes += c->size;
-        vmaDestroyBuffer(R.vma, c->buf, c->alloc);
-        delete c;
-        freed++;
+        doomed.push_back(c);
     }
-    if (freed) drop_descriptor_sets();
-    if (freed) LOG("[vk] gave back %zu upload chunks (%llu MB)", freed, (unsigned long long)(bytes >> 20));
+    if (!doomed.empty()) {
+        drop_descriptor_sets();
+        on_complete([doomed] {
+            for (Chunk* c : doomed) {
+                vmaDestroyBuffer(R.vma, c->buf, c->alloc);
+                delete c;
+            }
+        });
+        LOG("[vk] gave back %zu upload chunks (%llu MB)", doomed.size(), (unsigned long long)(bytes >> 20));
+    }
 }
 
 Upload upload_alloc(VkDeviceSize size, VkDeviceSize align) {
@@ -4547,12 +4554,12 @@ void leave() {
     }
     wait_idle();
     give_back_kept_buffers();
+    if (low || !g_chunk_free.empty()) drop_descriptor_sets_now();
     for (Chunk* c : g_chunk_free) {
         vmaDestroyBuffer(R.vma, c->buf, c->alloc);
         delete c;
     }
     g_chunk_free.clear();
-    if (low) drop_descriptor_sets();
     platform::trim_heap();
     LOG("[gfx] left the front: %llu of %llu MB of graphics memory given back in %.0f ms", (unsigned long long)(before - held()),
         (unsigned long long)before, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());

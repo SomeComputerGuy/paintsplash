@@ -53,7 +53,8 @@ struct Thing {
 };
 bool g_shop_free = false, g_dealer_free = false;
 unsigned g_shop_loads = 0, g_dealer_loads = 0;
-bool g_free_spin = false, g_spin_shown_free = false;
+std::atomic<bool> g_free_spin{false};
+bool g_spin_shown_free = false;
 unsigned g_spin_loads = 0;
 int g_healed = 0;
 int g_seen_coins = 0;
@@ -361,7 +362,7 @@ bool replicas_are_real() { return g_on.load(std::memory_order_relaxed) && g_repl
 void on_swap() {
     using namespace game_state;
     set_rating();
-    g_free_spin = g_on.load(std::memory_order_relaxed) && g_spin.load(std::memory_order_relaxed);
+    g_free_spin.store(g_on.load(std::memory_order_relaxed) && g_spin.load(std::memory_order_relaxed), std::memory_order_relaxed);
     const uint32_t state = now(), pouch = ld32(kPouch);
     if (state & kTitle || !ok(pouch, kPouchSize)) return;
     if (coins() && state & (kPlaying | kBattle | kWorldMap)) {
@@ -442,7 +443,7 @@ HLE(paintsplash, DealerAsks) { c->r[0] = shop_price(c->r[24]); }
 
 HLE(paintsplash, SpinPrices) {
     c->r[0] = ld32(c->r[1] + 0x14);
-    if (!g_free_spin) return;
+    if (!g_free_spin.load(std::memory_order_relaxed)) return;
     static const uint32_t free = mem::host_alloc(kNumbersSize);
     for (uint32_t at = 0; at < kNumbersSize; at += 4)
         st32(free + at, at == kSpinPrice || at == kFacesPrice || at == kSlowPrice ? 0 : ld32(c->r[3] + at));
@@ -451,15 +452,16 @@ HLE(paintsplash, SpinPrices) {
 
 HLE(paintsplash, SpinRuns) {
     const uint32_t spin = c->r[29];
-    if ((g_free_spin != g_spin_shown_free || g_spin_loads != ss::load_count()) && ld8(spin + kButtonsReady)) {
-        g_spin_shown_free = g_free_spin;
+    const bool free_spin = g_free_spin.load(std::memory_order_relaxed);
+    if ((free_spin != g_spin_shown_free || g_spin_loads != ss::load_count()) && ld8(spin + kButtonsReady)) {
+        g_spin_shown_free = free_spin;
         g_spin_loads = ss::load_count();
         show_spin_prices(c, ld32(kBattleUi) + kBattleButtons, spin + kSpinButtons);
     }
     c->r[0] = 0;
 }
 
-HLE(paintsplash, HueyPays) { c->r[31] = g_free_spin && spin_lesson() ? kHueysCoins : c->r[3]; }
+HLE(paintsplash, HueyPays) { c->r[31] = g_free_spin.load(std::memory_order_relaxed) && spin_lesson() ? kHueysCoins : c->r[3]; }
 
 HLE(paintsplash, CoinsSeen) { c->r[3] = (g_seen_coins = ld32(c->r[12] + kCoins)) + (buying() ? kPlenty : 0); }
 HLE(paintsplash, CoinsLeft) { c->r[4] = (int)c->r[3] >= kPlenty / 2 ? std::max((int)c->r[3] - kPlenty, g_seen_coins) : c->r[3]; }
