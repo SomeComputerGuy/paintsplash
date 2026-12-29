@@ -14,39 +14,59 @@ uint32_t g_axfx_alloc_hook = 0, g_axfx_free_hook = 0;
 bool g_axfx_hooks_set = false;
 std::recursive_mutex g_axfx_mutex;
 struct ShadowLine {
-    std::vector<uint32_t> words;
+    bool is_float = false;
+    std::vector<float> f32;
+    std::vector<int32_t> s32;
 };
 std::unordered_map<uint32_t, ShadowLine> g_shadows;
-uint32_t* shadow_words(uint32_t addr, uint32_t count) {
+float* shadow_f32(uint32_t addr, uint32_t count) {
     if (!addr || !count) return nullptr;
     auto it = g_shadows.find(addr);
-    if (it != g_shadows.end()) {
-        if (it->second.words.size() < count) {
-            size_t old = it->second.words.size();
-            it->second.words.resize(count);
-            for (size_t i = old; i < count; i++) it->second.words[i] = ld32(addr + (uint32_t)(i * 4));
+    if (it != g_shadows.end() && it->second.is_float) {
+        if (it->second.f32.size() < count) {
+            size_t old = it->second.f32.size();
+            it->second.f32.resize(count);
+            for (size_t i = old; i < count; i++) it->second.f32[i] = (float)ldf32(addr + (uint32_t)(i * 4));
         }
-        return it->second.words.data();
+        return it->second.f32.data();
     }
     ShadowLine& sl = g_shadows[addr];
-    sl.words.resize(count);
-    for (uint32_t i = 0; i < count; i++) sl.words[i] = ld32(addr + i * 4);
-    return sl.words.data();
+    sl.is_float = true;
+    sl.s32.clear();
+    sl.f32.resize(count);
+    for (uint32_t i = 0; i < count; i++) sl.f32[i] = (float)ldf32(addr + i * 4);
+    return sl.f32.data();
 }
-float* shadow_f32(uint32_t addr, uint32_t count) { return reinterpret_cast<float*>(shadow_words(addr, count)); }
-int32_t* shadow_s32(uint32_t addr, uint32_t count) { return reinterpret_cast<int32_t*>(shadow_words(addr, count)); }
+int32_t* shadow_s32(uint32_t addr, uint32_t count) {
+    if (!addr || !count) return nullptr;
+    auto it = g_shadows.find(addr);
+    if (it != g_shadows.end() && !it->second.is_float && !it->second.s32.empty()) {
+        if (it->second.s32.size() < count) {
+            size_t old = it->second.s32.size();
+            it->second.s32.resize(count);
+            for (size_t i = old; i < count; i++) it->second.s32[i] = (int32_t)ld32(addr + (uint32_t)(i * 4));
+        }
+        return it->second.s32.data();
+    }
+    ShadowLine& sl = g_shadows[addr];
+    sl.is_float = false;
+    sl.f32.clear();
+    sl.s32.resize(count);
+    for (uint32_t i = 0; i < count; i++) sl.s32[i] = (int32_t)ld32(addr + i * 4);
+    return sl.s32.data();
+}
 void zero_line(uint32_t addr, uint32_t count) {
     if (!addr || !count) return;
     memset(mem::ptr(addr), 0, (size_t)count * 4);
-    auto it = g_shadows.find(addr);
-    if (it != g_shadows.end()) {
-        if (it->second.words.size() < count) it->second.words.resize(count);
-        memset(it->second.words.data(), 0, (size_t)count * 4);
-    }
+    g_shadows.erase(addr);
 }
 void flush_shadows_to_guest() {
-    for (const auto& [addr, sl] : g_shadows)
-        for (size_t i = 0; i < sl.words.size(); i++) st32(addr + (uint32_t)(i * 4), sl.words[i]);
+    for (const auto& [addr, sl] : g_shadows) {
+        if (sl.is_float)
+            for (size_t i = 0; i < sl.f32.size(); i++) stf32(addr + (uint32_t)(i * 4), sl.f32[i]);
+        else
+            for (size_t i = 0; i < sl.s32.size(); i++) st32(addr + (uint32_t)(i * 4), (uint32_t)sl.s32[i]);
+    }
 }
 float ap_stage_p(float* line, uint32_t pos, float sum, float coef) {
     if (!line) return -sum * coef;
@@ -102,7 +122,7 @@ float rev_lpf(float v) { float c = 1.0f - v; return c > 0.95f ? 0.95f : c; }
 bool alloc_slot(Cpu* c, uint32_t fx, uint32_t slot, uint32_t size) {
     uint32_t p = axfx_alloc(c, size);
     st32(fx + slot, p);
-    if (p && size >= 4) g_shadows[p].words.assign(size / 4, 0);
+    if (p) g_shadows.erase(p);
     return p != 0;
 }
 void free_slot(Cpu* c, uint32_t fx, uint32_t slot) {

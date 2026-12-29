@@ -180,7 +180,7 @@ int32_t next_sample(Voice& v) {
         v.yn1 = (int16_t)s;
         uint32_t end = v.end_abs;
         if ((end & 15) < 2) end += 2 - (end & 15);  // unreachable header position (see Cemu)
-        if (off >= end) voice_end(v);
+        if (off == end) voice_end(v);
         else v.cur_abs = off + 1;
         return s;
     }
@@ -188,7 +188,7 @@ int32_t next_sample(Voice& v) {
     case PCM8: s = (int8_t)*mem::ptr(v.cur_abs) << 8; break;
     default: v.state = 0; return 0;
     }
-    if (v.cur_abs >= v.end_abs) voice_end(v);
+    if (v.cur_abs == v.end_abs) voice_end(v);
     else v.cur_abs++;
     return s;
 }
