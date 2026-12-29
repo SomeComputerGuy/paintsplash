@@ -3236,9 +3236,12 @@ void retire_images(const std::vector<Image>& olds) {
     end_pass();
     std::vector<VkImageView> views;
     std::unordered_set<VkImage> images;
+    bool anyAttach = false;
     for (const Image& old : olds) {
         forget_image(old);
         images.insert(old.image);
+        if (!old.attachViews.empty() || (old.usage & (VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT)))
+            anyAttach = true;
         for (VkImageView v : old.attachViews)
             if (v) views.push_back(v);
     }
@@ -3250,14 +3253,19 @@ void retire_images(const std::vector<Image>& olds) {
             ++it;
         }
     }
-    g_views_hot.clear();
     std::vector<VkFramebuffer> fbs;
-    for (auto& [k, fb] : g_framebuffers) fbs.push_back(fb);
-    g_framebuffers.clear();
-    g_set_cache.clear();
-    g_set_hot.clear();
-    g_set_cache_epoch++;
-    std::vector<VkDescriptorPool> pools = g_set_pools.drop();
+    if (anyAttach) {
+        for (auto& [k, fb] : g_framebuffers) fbs.push_back(fb);
+        g_framebuffers.clear();
+    }
+    std::vector<VkDescriptorPool> pools;
+    if (!views.empty()) {
+        g_views_hot.clear();
+        g_set_cache.clear();
+        g_set_hot.clear();
+        g_set_cache_epoch++;
+        pools = g_set_pools.drop();
+    }
     std::vector<Image> imgs = olds;
     on_complete([imgs, views, fbs, pools] {
         for (VkDescriptorPool p : pools) vkResetDescriptorPool(R.device, p, 0);
@@ -4917,8 +4925,12 @@ static void pipeline_budget_step() {
     static const size_t budget = getenv("PAINTSPLASH_PIPELINE_BUDGET") ? (size_t)atoi(getenv("PAINTSPLASH_PIPELINE_BUDGET")) : 3000;
     if (g_trim && g_compiles_in_flight == 0) {
         g_trim = false;
-        size_t n = evict_pipelines(0, 300);
-        LOG("[gfx] memory low: %zu pipelines unused for 10 s freed, %zu kept", n, g_pipelines.size());
+        const int headroom = memory_headroom();
+        const bool critical = headroom >= 0 && headroom < 64;
+        const size_t keep = critical ? 0 : (low_memory() ? 750 : 1500);
+        const uint64_t age = critical ? 300 : 900;
+        size_t n = evict_pipelines(keep, age);
+        LOG("[gfx] memory low: %zu pipelines freed (keep %zu), %zu kept", n, keep, g_pipelines.size());
         return;
     }
     if (!low_memory() || R.frame % 300 != 0) return;

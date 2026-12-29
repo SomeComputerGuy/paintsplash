@@ -1247,9 +1247,10 @@ void evict_unused_textures(bool all) {
     static const uint64_t idle = getenv("PAINTSPLASH_TEXTURE_IDLE_FRAMES") ? strtoull(getenv("PAINTSPLASH_TEXTURE_IDLE_FRAMES"), nullptr, 10) : 7200;
     static const uint64_t budget = texture_budget();
     if (!all && (!idle || R.frame % 300)) return;
-    static const int pressureLine = getenv("PAINTSPLASH_TEXTURE_HEADROOM_MB") ? atoi(getenv("PAINTSPLASH_TEXTURE_HEADROOM_MB")) : 768;
+    static const int pressureLine = getenv("PAINTSPLASH_TEXTURE_HEADROOM_MB") ? atoi(getenv("PAINTSPLASH_TEXTURE_HEADROOM_MB")) : (low_memory() ? 256 : 768);
     const int headroom = memory_headroom();
-    const uint64_t limit = headroom >= 0 && headroom < pressureLine ? 0 : budget;
+    const uint64_t floorBytes = headroom >= 0 && headroom < 96 ? 0 : std::min<uint64_t>(budget / 2, 64ull << 20);
+    const uint64_t limit = headroom >= 0 && headroom < pressureLine ? floorBytes : budget;
     auto bytes_of = [](const Surface* s) -> uint64_t {
         if (!s->img.alloc) return 0;
         VmaAllocationInfo ai;
