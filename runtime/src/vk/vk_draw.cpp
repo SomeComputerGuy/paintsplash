@@ -7,6 +7,7 @@ extern "C" uint64_t g_draw_state_gen;
 extern "C" uint32_t g_draw_dirty_mask;
 extern "C" uint64_t g_target_state_gen;
 extern "C" uint64_t g_fb_state_gen;
+extern "C" uint64_t g_dyn_state_gen;
 extern "C" uint64_t g_alu_const_gen[2];
 constexpr uint32_t kSgPsTex = 1u << 1, kSgVsTex = 1u << 2, kSgScissor = 1u << 3;
 // Draw calls on Vulkan: shader translation (Cemu decompiler, GLSL -> SPIR-V), pipelines, resource
@@ -193,8 +194,10 @@ static uint64_t fast_hash_bytes(const void* data, size_t n, uint64_t h = 0x9E377
 
 struct DrawProf {
     uint64_t slowSh = 0, slowTgt = 0, indices = 0, recState = 0, recVars = 0, recUbo = 0, recDesc = 0, recCmd = 0;
+    uint64_t psHit = 0, psNoPass = 0, psCond = 0, psMissKey = 0, psMissTgt = 0, psTexFail = 0;
+    uint64_t vmHit = 0, vmMiss = 0, vmNoMemo = 0, tcHit = 0, tcMiss = 0, tcSkip = 0;
 };
-static const bool g_draw_prof = getenv("PAINTSPLASH_DRAW_PROF") != nullptr;
+static bool g_draw_prof = false;
 static DrawProf g_dprof;
 static inline uint64_t dprof_ns() {
     timespec ts{};
@@ -858,7 +861,6 @@ static LatteFetchShader* get_fetch_shader(const uint32_t* regs, uint64_t* keyOut
         *keyOut = L.key;
         return L.fs;
     }
-    // our compact encoding (from GX2InitFetchShaderEx) or real fetch shader microcode
     const bool ours = ld32(prog) == kFetchOurs;
     uint32_t size = ours ? 16 + ld32(prog + 4) * 16 : sizeWord << 3;
     if (size > 0x1000) return nullptr;
@@ -951,12 +953,24 @@ struct Shader {
     bool discards = true;
     bool writesDepth = true;
     bool fromPack = false;
-    bool varsNoIndirect = false;
-    uint64_t varsSerial = ~0ull;
-    uint64_t varsAluGen = 0;
-    uint32_t varsAlphaRef = 0, varsPointSize = 0, varsVport0 = 0, varsVport1 = 0;
-    float varsScaleX = 0.0f, varsScaleY = 0.0f;
-    Upload varsUpload{};
+    struct VarsMemo {
+        uint64_t serial = ~0ull;
+        uint64_t aluGen = 0;
+        uint64_t rescaleHash = 0;
+        uint32_t alphaRef = 0, pointSize = 0, vport0 = 0, vport1 = 0;
+        float scaleX = 0.0f, scaleY = 0.0f;
+        uint32_t addr[8] = {};
+        uint64_t gen[8] = {};
+        Upload upload{};
+    };
+    bool varsMemoOk = false;
+    bool varsUsesAlu = false;
+    bool varsHasTexRescale = false;
+    uint8_t varsBufCount = 0;
+    uint8_t varsMemoNext = 0;
+    uint32_t varsBufRegOff[8] = {};
+    uint32_t varsBufEnd[8] = {};
+    VarsMemo varsMemo[2];
     Shader* anyInputs = nullptr;
     bool takesAnyInputs = false;
     bool positionTraced = false;
@@ -1254,7 +1268,20 @@ static void create_set_layout(Shader* sh) {
     sh->activeUboCount = 0;
     if (rm.uniformVarsBufferBindingPoint >= 0) {
         sh->varsRange = (std::max<uint32_t>(dec->uniform.uniformRangeSize, 16) + 15) & ~15u;
-        sh->varsNoIndirect = dec->list_remappedUniformEntries_bufferGroups.empty() && dec->uniform.list_ufTexRescale.empty();
+        sh->varsUsesAlu = dec->uniform.loc_uniformRegister >= 0 || !dec->list_remappedUniformEntries_register.empty();
+        sh->varsHasTexRescale = !dec->uniform.list_ufTexRescale.empty();
+        bool memoOk = dec->list_remappedUniformEntries_bufferGroups.size() <= 8;
+        sh->varsBufCount = 0;
+        if (memoOk) {
+            for (const auto& g : dec->list_remappedUniformEntries_bufferGroups) {
+                uint32_t end = 0;
+                for (const auto& e : g.entries) end = std::max<uint32_t>(end, e.indexOffset + 16);
+                sh->varsBufRegOff[sh->varsBufCount] = g.kcacheBankIdOffset / 4;
+                sh->varsBufEnd[sh->varsBufCount] = end;
+                sh->varsBufCount++;
+            }
+        }
+        sh->varsMemoOk = memoOk;
         sh->activeUbos[sh->activeUboCount++] = {0xFF, (uint8_t)rm.uniformVarsBufferBindingPoint};
         ubos++;
     }
@@ -1564,10 +1591,52 @@ void rebuild(const uint32_t* regs) {
     g.bulk = g_shader_bulk_gen;
 }
 void regs_changed(uint32_t first, uint32_t n) {
-    if (g.bulk != g_shader_bulk_gen) return;  // rebuilt at the next lookup anyway
+    if (g.bulk != g_shader_bulk_gen) return;
     const uint32_t* regs = gx2::regs();
-    for (uint32_t r = first; r < first + n; r++)
-        if (g_shader_reg_kind[r] != kShaderRegNever) update_reg(regs, r);
+    const uint32_t sb = REGADDR::SQ_TEX_SAMPLER_WORD0_0;
+    const uint32_t tbVs = REGADDR::SQ_TEX_RESOURCE_WORD0_N_VS;
+    const uint32_t tbPs = REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS;
+    uint32_t texDirty[2] = {0, 0};
+    bool cbDirty = false;
+    for (uint32_t r = first, end = first + n; r < end; r++) {
+        if (g_shader_reg_kind[r] == kShaderRegNever) continue;
+        if (uint16_t k = g_key_slot[r]) {
+            set(g.common, g.keyVal[k - 1], r, regs[r]);
+            continue;
+        }
+        if (r >= mmCB_COLOR0_BASE && r < mmCB_COLOR0_BASE + 8) {
+            set(g.common, g.cbVal[r - mmCB_COLOR0_BASE], 0x10000 + (r - mmCB_COLOR0_BASE), (regs[r] & ~0xFFu) != 0);
+            cbDirty = true;
+            continue;
+        }
+        if (r == REGADDR::DB_DEPTH_CONTROL) {
+            set(g.common, g.depthVal, 0x10010, regs[r] & 0x83);
+            continue;
+        }
+        if (r >= sb && r < sb + 54 * 3) {
+            if ((r - sb) % 3 == 0) set(g.common, g.samplerVal[(r - sb) / 3], r, regs[r] & 0xF8000000);
+            continue;
+        }
+        if (r >= tbVs && r < tbVs + 18 * 7) {
+            uint32_t k = (r - tbVs) % 7;
+            if (k == 0 || k == 1 || k == 2 || k == 4) texDirty[0] |= 1u << ((r - tbVs) / 7);
+            continue;
+        }
+        if (r >= tbPs && r < tbPs + 18 * 7) {
+            uint32_t k = (r - tbPs) % 7;
+            if (k == 0 || k == 1 || k == 2 || k == 4) texDirty[1] |= 1u << ((r - tbPs) / 7);
+            continue;
+        }
+    }
+    if (cbDirty) {
+        for (int stage = 0; stage < 2; stage++)
+            for (uint32_t t = 0; t < 18; t++) update_unit(regs, stage, t);
+    } else {
+        for (int stage = 0; stage < 2; stage++) {
+            for (uint32_t m = texDirty[stage]; m; m &= m - 1)
+                update_unit(regs, stage, (uint32_t)std::countr_zero(m));
+        }
+    }
 }
 const bool g_hooked = (g_shader_regs_changed = &regs_changed, true);
 // the digest of a stage's state (current registers)
@@ -1637,6 +1706,15 @@ static bool fixed_point_textures_hold(const uint32_t* regs, const Shader* ps) {
 }
 
 static bool finite_float_textures_hold(const uint32_t* regs, const Shader* ps) {
+    struct FiniteMemo {
+        uint32_t addr = 0, w = 0, h = 0;
+        uint64_t writeSeq = ~0ull;
+        size_t surfaces = 0;
+        Surface* best = nullptr;
+    };
+    static FiniteMemo memo[8];
+    const uint64_t curWs = write_seq();
+    const size_t curSurf = R.surfaces.size();
     for (uint32_t units = ps->dec->finiteFloatTextures; units; units &= units - 1) {
         const uint32_t* tw = &regs[REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS + std::countr_zero(units) * 7];
         if (LatteDecompiler_isFixedPointTexture(tw)) continue;
@@ -1645,6 +1723,11 @@ static bool finite_float_textures_hold(const uint32_t* regs, const Shader* ps) {
         if (!addr) return false;
         const uint32_t w = ((tw[0] >> 19) & 0x1FFF) + 1;
         const uint32_t h = (tw[1] & 0x1FFF) + 1;
+        FiniteMemo& m = memo[(addr >> 8) & 7u];
+        if (m.addr == addr && m.w == w && m.h == h && m.writeSeq == curWs && m.surfaces == curSurf) {
+            if (!m.best || m.best->evicted || !m.best->knownFinite) return false;
+            continue;
+        }
         Surface* best = nullptr;
         auto range = R.surfaces.equal_range(addr);
         for (auto it = range.first; it != range.second; ++it) {
@@ -1652,6 +1735,7 @@ static bool finite_float_textures_hold(const uint32_t* regs, const Shader* ps) {
             if (!o->gpuWritten || o->isDepth || o->width != w || o->height != h) continue;
             if (!best || o->writeSeq > best->writeSeq) best = o;
         }
+        m = {addr, w, h, curWs, curSurf, best};
         if (!best || !best->knownFinite) return false;
     }
     return true;
@@ -1713,7 +1797,7 @@ static Shader* get_shader(const uint32_t* regs, bool vertex, LatteFetchShader* f
              (vertex ? fsKey * 0xC2B2AE3D27D4EB4Full : (uint64_t)(uintptr_t)vs * 0x165667B19E3779F9ull);
         if (DigestHit* hit = D.m.find(dk)) {
             if (hit->frame != R.frame && (!addr || !size || program_hash(addr << 8, size << 3) != hit->prog)) {
-                hit = nullptr;  // (looked up again below)
+                hit = nullptr;
             } else {
                 hit->frame = R.frame;
                 L = Last{g_shader_state_gen, R.frame, fsKey, addr, size, vs, hit->s, fast};
@@ -3573,11 +3657,12 @@ static bool filters_linear(VkFormat f) {
 }
 
 static uint64_t g_set_cache_epoch = 0;
+static uint64_t g_post_sh_epoch = 1;
 struct TexUnitCache {
     uint32_t tw[7] = {}, sw[3] = {};
     uint32_t dim = 0, reach = 0;
     bool depthCmp = false, aniso = false, valid = false;
-    uint64_t frame = ~0ull, writeSeq = ~0ull, setEpoch = ~0ull, swapGen = ~0ull;
+    uint64_t frame = ~0ull, writeSeq = ~0ull, invalGen = ~0ull, setEpoch = ~0ull, swapGen = ~0ull;
     size_t surfaces = 0;
     Surface* s = nullptr;
     Image* sampled = nullptr;
@@ -3586,7 +3671,7 @@ struct TexUnitCache {
     float scaleX = 1.0f, scaleY = 1.0f;
     uint32_t w = 0, h = 0;
 };
-constexpr uint32_t kTexUnitCacheWays = 4;
+constexpr uint32_t kTexUnitCacheWays = 8;
 static TexUnitCache g_tex_unit_cache[2][LATTE_NUM_MAX_TEX_UNITS][kTexUnitCacheWays];
 static uint8_t g_tex_unit_next[2][LATTE_NUM_MAX_TEX_UNITS];
 
@@ -3605,7 +3690,9 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
     out.count = rm.getTextureCount();
     out.ownTarget = false;
     static const uint32_t kDefaultSampler[3] = {};
-    const bool cacheOk = !g_check_draws && !g_depth_copy.waits && !g_color_copy.waits && !replaced && !log_this_frame();
+    const bool cacheOk = !g_check_draws && !replaced && !log_this_frame();
+    const uint32_t depthCopyTo = g_depth_copy.waits ? g_depth_copy.to->addr : ~0u;
+    const uint32_t colorCopyTo = g_color_copy.waits ? g_color_copy.to->addr : ~0u;
     const uint64_t curWriteSeq = write_seq();
     const size_t curSurfaces = R.surfaces.size();
     const bool curAniso = aniso_enabled();
@@ -3622,19 +3709,23 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
         if (unit < 0) continue;
         const uint32_t* tw = &regs[texBase + unit * 7];
         uint32_t samplerIdx = dec->textureUnitSamplerAssignment[unit];
-        if (samplerIdx >= LATTE_NUM_MAX_TEX_UNITS) samplerIdx = LATTE_NUM_MAX_TEX_UNITS;  // none assigned
+        if (samplerIdx >= LATTE_NUM_MAX_TEX_UNITS) samplerIdx = LATTE_NUM_MAX_TEX_UNITS;
         const uint32_t* sw = samplerIdx < LATTE_NUM_MAX_TEX_UNITS ? &regs[REGADDR::SQ_TEX_SAMPLER_WORD0_0 + (samplerIdx + samplerBase) * 3]
                                                                  : kDefaultSampler;
-        if (cacheOk) {
+        const uint32_t texAddr = tw[2] << 8;
+        const bool copyTarget = (g_depth_copy.waits && texAddr == depthCopyTo) || (g_color_copy.waits && texAddr == colorCopyTo);
+        if (cacheOk && !copyTarget) {
             const uint32_t dim = (uint32_t)dec->textureUnitDim[unit];
             const bool depthCmp = dec->textureUsesDepthCompare[unit];
             bool hit = false;
             for (uint32_t way = 0; way < kTexUnitCacheWays; way++) {
                 const TexUnitCache& uc = g_tex_unit_cache[stageIdx][unit][way];
-                if (!uc.valid || uc.tw[2] != tw[2] || uc.sw[0] != sw[0] || uc.frame != R.frame || uc.writeSeq != curWriteSeq || uc.surfaces != curSurfaces ||
-                    uc.setEpoch != g_set_cache_epoch || uc.swapGen != g_image_swap_gen || uc.aniso != curAniso ||
-                    uc.dim != dim || uc.depthCmp != depthCmp ||
-                    !uc.s || uc.s->evicted || uc.s == depth || memcmp(uc.tw, tw, sizeof uc.tw) != 0 || memcmp(uc.sw, sw, sizeof uc.sw) != 0)
+                if (!uc.valid || uc.tw[2] != tw[2] || uc.sw[0] != sw[0] || uc.frame != R.frame ||
+                    !uc.s || uc.s->evicted || uc.s == depth ||
+                    (uc.s->gpuWritten ? uc.writeSeq != curWriteSeq : uc.invalGen != g_inval_gen) ||
+                    uc.surfaces != curSurfaces || uc.setEpoch != g_set_cache_epoch || uc.swapGen != g_image_swap_gen ||
+                    uc.aniso != curAniso || uc.dim != dim || uc.depthCmp != depthCmp ||
+                    memcmp(uc.tw, tw, sizeof uc.tw) != 0 || memcmp(uc.sw, sw, sizeof uc.sw) != 0)
                     continue;
                 bool attached = false;
                 for (int c = 0; c < maxColor; c++) attached |= colors[c] == uc.s;
@@ -3648,9 +3739,13 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
                 out.unitW[unit] = uc.w;
                 out.unitH[unit] = uc.h;
                 hit = true;
+                if (g_draw_prof) g_dprof.tcHit++;
                 break;
             }
             if (hit) continue;
+            if (g_draw_prof) g_dprof.tcMiss++;
+        } else if (g_draw_prof) {
+            g_dprof.tcSkip++;
         }
         uint32_t reach = 16;
         if (samplerIdx < LATTE_NUM_MAX_TEX_UNITS) {
@@ -3666,7 +3761,7 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
         bool shared = false;
         if (g_depth_copy.waits && s == g_depth_copy.to) {
             shared = g_depth_copy.from == depth;
-            if ((rp::enabled() && (vertex || !depth_read_while_attached(g_depth_copy.from->img.format))) || shared && (vertex || !depth_read_while_attached(depth->img.format))) {
+            if ((rp::enabled() && (vertex || !depth_read_while_attached(g_depth_copy.from->img.format))) || (shared && (vertex || !depth_read_while_attached(depth->img.format)))) {
                 make_depth_copy();
                 shared = false;
             } else {
@@ -3719,8 +3814,8 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
         out.sampler[i] = get_sampler(sw, s && !s->gpuWritten && s->mips > 1, integer, linearSupported, pack, sharp != nullptr);
         const bool linearGpu = s && s->gpuWritten && (s->tileMode == (uint32_t)Latte::E_HWTILEMODE::TM_LINEAR_GENERAL ||
                                                       s->tileMode == (uint32_t)Latte::E_HWTILEMODE::TM_LINEAR_ALIGNED);
-        if (cacheOk && s && out.surf[i] && !wasAttached && !shared && !linearGpu &&
-            !g_depth_copy.waits && !g_color_copy.waits) {
+        if (cacheOk && !copyTarget && s && out.surf[i] && !wasAttached && !shared && !linearGpu &&
+            (!g_depth_copy.waits || s != g_depth_copy.to) && (!g_color_copy.waits || s != g_color_copy.to)) {
             TexUnitCache& uc = g_tex_unit_cache[stageIdx][unit][g_tex_unit_next[stageIdx][unit]++ & (kTexUnitCacheWays - 1)];
             memcpy(uc.tw, tw, sizeof uc.tw);
             memcpy(uc.sw, sw, sizeof uc.sw);
@@ -3730,6 +3825,7 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
             uc.aniso = curAniso;
             uc.frame = R.frame;
             uc.writeSeq = write_seq();
+            uc.invalGen = g_inval_gen;
             uc.surfaces = R.surfaces.size();
             uc.setEpoch = g_set_cache_epoch;
             uc.swapGen = g_image_swap_gen;
@@ -3841,6 +3937,7 @@ void retire_images(const std::vector<Image>& olds) {
     if (anyAttach) {
         for (auto& [k, fb] : g_framebuffers) fbs.push_back(fb);
         g_framebuffers.clear();
+        g_post_sh_epoch++;
     }
     std::vector<VkDescriptorPool> pools;
     if (!views.empty()) {
@@ -3897,6 +3994,15 @@ struct DrawState {
     VkRect2D scissor{};
     VkBuffer vb[16] = {};
     VkDeviceSize vbOffset[16] = {};
+    uint32_t vbGuestAddr[16] = {};
+    uint32_t vbGuestSize[16] = {};
+    const SwapVertices* vbSwap[16] = {};
+    const WideVertices* vbWide[16] = {};
+    uint64_t vbGen[16] = {};
+    uint64_t vbSerial = ~0ull;
+    uint64_t dynGen = 0;
+    uint32_t dynDepthCtl = 0, dynScMode = 0, dynClipCtl = 0;
+    float dynK = 0.0f, dynKy = 0.0f;
     VkBuffer ib = VK_NULL_HANDLE;
     VkIndexType ibType = VK_INDEX_TYPE_UINT32;
     VkPipelineLayout dsLayout[2] = {};
@@ -3928,7 +4034,7 @@ struct LastVars {
     Upload u{};
     std::vector<uint8_t> data;
 };
-constexpr uint32_t kLastVarsSlots = 8;
+constexpr uint32_t kLastVarsSlots = 4;
 static LastVars g_last_vars[2][kLastVarsSlots];
 static uint32_t g_last_vars_next[2] = {};
 static uint32_t g_last_vars_cur[2] = {};
@@ -3995,23 +4101,59 @@ static StageBind prepare_stage(const uint32_t* regs, Shader* sh, bool vertex,
             const uint64_t t0 = prof ? dprof_ns() : 0;
             uint32_t size = sh->varsRange;
             const uint32_t stage = vertex ? 0u : 1u;
-            const bool simpleVars = sh->varsNoIndirect && sh->gatherUnits == 0 && sh->effect == game_effects::NONE &&
-                                    effect == game_effects::NONE && regs == gx2::regs() && !rp::enabled();
-            if (simpleVars && sh->varsSerial == R.cmdSerial && sh->varsAluGen == g_alu_const_gen[stage]) {
-                bool same = true;
-                if (dec->uniform.loc_alphaTestRef >= 0) same = same && regs[REGADDR::SX_ALPHA_REF] == sh->varsAlphaRef;
-                if (dec->uniform.loc_pointSize >= 0) same = same && regs[REGADDR::PA_SU_POINT_SIZE] == sh->varsPointSize;
-                if (dec->uniform.loc_windowSpaceToClipSpaceTransform >= 0)
-                    same = same && regs[REGADDR::PA_CL_VPORT_XSCALE] == sh->varsVport0 && regs[REGADDR::PA_CL_VPORT_YSCALE] == sh->varsVport1;
-                if (dec->uniform.loc_fragCoordScale >= 0) same = same && targetScale == sh->varsScaleX && targetScaleY == sh->varsScaleY;
-                if (same) {
-                    const Upload u = sh->varsUpload;
-                    buffers[nb++] = {u.buf, dyn ? 0 : u.offset, size};
-                    if (dyn) out.offs[out.nd++] = (uint32_t)u.offset;
-                    if (prof) g_dprof.recVars += dprof_ns() - t0;
-                    continue;
+            const bool skipDedup = vertex && sh->varsBufCount > 0 && !rp::enabled();
+            const bool canMemo = !skipDedup && sh->varsMemoOk && sh->gatherUnits == 0 && sh->effect == game_effects::NONE &&
+                                 effect == game_effects::NONE && regs == gx2::regs() && !rp::enabled() &&
+                                 !title_texts::watching() && (sh->varsBufCount == 0 || g_track_writes);
+            uint64_t rescaleHash = 0;
+            if (canMemo && sh->varsHasTexRescale) {
+                uint64_t h = 0x9E3779B97F4A7C15ull;
+                for (const auto& e : dec->uniform.list_ufTexRescale) {
+                    const bool known = e.texUnit < LATTE_NUM_MAX_TEX_UNITS;
+                    uint32_t sx, sy;
+                    const float fx = known ? tex.unitScale[e.texUnit] : 1.0f;
+                    const float fy = known ? tex.unitScaleY[e.texUnit] : 1.0f;
+                    memcpy(&sx, &fx, 4);
+                    memcpy(&sy, &fy, 4);
+                    h = (h ^ ((uint64_t)sx << 32 | sy)) * 0xBF58476D1CE4E5B9ull;
                 }
+                rescaleHash = h;
             }
+            bool memoHit = false;
+            if (canMemo) {
+                for (uint32_t ms = 0; ms < 2; ms++) {
+                    const Shader::VarsMemo& m = sh->varsMemo[ms];
+                    if (m.serial != R.cmdSerial) continue;
+                    if (sh->varsUsesAlu && m.aluGen != g_alu_const_gen[stage]) continue;
+                    if (sh->varsHasTexRescale && m.rescaleHash != rescaleHash) continue;
+                    if (dec->uniform.loc_alphaTestRef >= 0 && regs[REGADDR::SX_ALPHA_REF] != m.alphaRef) continue;
+                    if (dec->uniform.loc_pointSize >= 0 && regs[REGADDR::PA_SU_POINT_SIZE] != m.pointSize) continue;
+                    if (dec->uniform.loc_windowSpaceToClipSpaceTransform >= 0 &&
+                        (regs[REGADDR::PA_CL_VPORT_XSCALE] != m.vport0 || regs[REGADDR::PA_CL_VPORT_YSCALE] != m.vport1)) continue;
+                    if (dec->uniform.loc_fragCoordScale >= 0 && (targetScale != m.scaleX || targetScaleY != m.scaleY)) continue;
+                    bool bufsSame = true;
+                    for (uint8_t j = 0; j < sh->varsBufCount; j++) {
+                        const uint32_t ba = regs[blockBase + sh->varsBufRegOff[j]];
+                        if (ba != m.addr[j] || (ba && !memw::unchanged_since(ba, sh->varsBufEnd[j], m.gen[j]))) {
+                            bufsSame = false;
+                            break;
+                        }
+                    }
+                    if (bufsSame) {
+                        const Upload u = m.upload;
+                        buffers[nb++] = {u.buf, dyn ? 0 : u.offset, size};
+                        if (dyn) out.offs[out.nd++] = (uint32_t)u.offset;
+                        if (prof) { g_dprof.recVars += dprof_ns() - t0; g_dprof.vmHit++; }
+                        memoHit = true;
+                        break;
+                    }
+                }
+                if (!memoHit && prof) g_dprof.vmMiss++;
+            } else if (prof) {
+                g_dprof.vmNoMemo++;
+            }
+            if (memoHit) continue;
+            const uint64_t memoGen = (canMemo && sh->varsBufCount > 0) ? memw::now() : 0;
             uint8_t varsStack[2048];
             static std::vector<uint8_t> varsHeap;
             uint8_t* varsPtr = size <= sizeof(varsStack) ? varsStack : (varsHeap.size() < size ? varsHeap.resize(size) : void(), varsHeap.data());
@@ -4088,47 +4230,59 @@ static StageBind prepare_stage(const uint32_t* regs, Shader* sh, bool vertex,
                 at(e.uniformLocation)[0] = known ? tex.unitScale[e.texUnit] : 1.0f;
                 at(e.uniformLocation)[1] = known ? tex.unitScaleY[e.texUnit] : 1.0f;
             }
-            const bool directCmp = R.uploadCached && !rp::enabled();
-            const uint64_t h = fast_hash_bytes(varsPtr, size);
             Upload u{};
-            bool hit = false;
-            for (uint32_t s = 0; s < kLastVarsSlots; s++) {
-                const LastVars& lv = g_last_vars[stage][s];
-                if (lv.serial != R.cmdSerial || lv.size != size || lv.hash != h) continue;
-                const void* cmpPtr = directCmp ? lv.u.ptr : (const void*)lv.data.data();
-                if (cmpPtr && memcmp(cmpPtr, varsPtr, size) == 0) {
-                    u = lv.u;
-                    g_last_vars_cur[stage] = s;
-                    hit = true;
-                    break;
-                }
-            }
-            if (!hit) {
-                const uint32_t idx = g_last_vars_next[stage]++ & (kLastVarsSlots - 1);
-                LastVars& lv = g_last_vars[stage][idx];
-                lv.u = upload_alloc(size, uboAlign);
-                memcpy(lv.u.ptr, varsPtr, size);
+            if (skipDedup) {
+                u = upload_alloc(size, uboAlign);
+                memcpy(u.ptr, varsPtr, size);
                 g_bytes_vars += size;
-                lv.serial = R.cmdSerial;
-                lv.hash = h;
-                lv.size = size;
-                if (!directCmp) {
-                    lv.data.resize(size);
-                    memcpy(lv.data.data(), varsPtr, size);
+            } else {
+                const bool directCmp = R.uploadCached && !rp::enabled();
+                const uint64_t h = fast_hash_bytes(varsPtr, size);
+                bool hit = false;
+                for (uint32_t s = 0; s < kLastVarsSlots; s++) {
+                    const LastVars& lv = g_last_vars[stage][s];
+                    if (lv.serial != R.cmdSerial || lv.size != size || lv.hash != h) continue;
+                    const void* cmpPtr = directCmp ? lv.u.ptr : (const void*)lv.data.data();
+                    if (cmpPtr && memcmp(cmpPtr, varsPtr, size) == 0) {
+                        u = lv.u;
+                        g_last_vars_cur[stage] = s;
+                        hit = true;
+                        break;
+                    }
                 }
-                g_last_vars_cur[stage] = idx;
-                u = lv.u;
+                if (!hit) {
+                    const uint32_t idx = g_last_vars_next[stage]++ & (kLastVarsSlots - 1);
+                    LastVars& lv = g_last_vars[stage][idx];
+                    lv.u = upload_alloc(size, uboAlign);
+                    memcpy(lv.u.ptr, varsPtr, size);
+                    g_bytes_vars += size;
+                    lv.serial = R.cmdSerial;
+                    lv.hash = h;
+                    lv.size = size;
+                    if (!directCmp) {
+                        lv.data.resize(size);
+                        memcpy(lv.data.data(), varsPtr, size);
+                    }
+                    g_last_vars_cur[stage] = idx;
+                    u = lv.u;
+                }
             }
-            if (simpleVars) {
-                sh->varsSerial = R.cmdSerial;
-                sh->varsAluGen = g_alu_const_gen[stage];
-                sh->varsUpload = u;
-                sh->varsAlphaRef = regs[REGADDR::SX_ALPHA_REF];
-                sh->varsPointSize = regs[REGADDR::PA_SU_POINT_SIZE];
-                sh->varsVport0 = regs[REGADDR::PA_CL_VPORT_XSCALE];
-                sh->varsVport1 = regs[REGADDR::PA_CL_VPORT_YSCALE];
-                sh->varsScaleX = targetScale;
-                sh->varsScaleY = targetScaleY;
+            if (canMemo) {
+                Shader::VarsMemo& m = sh->varsMemo[sh->varsMemoNext++ & 1u];
+                m.serial = R.cmdSerial;
+                m.aluGen = g_alu_const_gen[stage];
+                m.rescaleHash = rescaleHash;
+                m.upload = u;
+                m.alphaRef = regs[REGADDR::SX_ALPHA_REF];
+                m.pointSize = regs[REGADDR::PA_SU_POINT_SIZE];
+                m.vport0 = regs[REGADDR::PA_CL_VPORT_XSCALE];
+                m.vport1 = regs[REGADDR::PA_CL_VPORT_YSCALE];
+                m.scaleX = targetScale;
+                m.scaleY = targetScaleY;
+                for (uint8_t j = 0; j < sh->varsBufCount; j++) {
+                    m.addr[j] = regs[blockBase + sh->varsBufRegOff[j]];
+                    m.gen[j] = memoGen;
+                }
             }
             buffers[nb++] = {u.buf, dyn ? 0 : u.offset, size};
             if (dyn) out.offs[out.nd++] = (uint32_t)u.offset;
@@ -5396,6 +5550,10 @@ void report_stats(double frames) {
         LOG("[gfx] draw cpu ms/frame: slowSh %.2f slowTgt %.2f idx %.2f recState+vb %.2f vars %.2f ubo %.2f desc %.2f cmd %.2f",
             g_dprof.slowSh * inv, g_dprof.slowTgt * inv, g_dprof.indices * inv, g_dprof.recState * inv,
             g_dprof.recVars * inv, g_dprof.recUbo * inv, g_dprof.recDesc * inv, g_dprof.recCmd * inv);
+        LOG("[gfx] cache/f: postSh hit=%.0f noPass=%.0f cond=%.0f key=%.0f tgt=%.0f tex=%.0f | varsMemo hit=%.0f miss=%.0f off=%.0f | texCache hit=%.0f miss=%.0f skip=%.0f",
+            g_dprof.psHit / frames, g_dprof.psNoPass / frames, g_dprof.psCond / frames, g_dprof.psMissKey / frames,
+            g_dprof.psMissTgt / frames, g_dprof.psTexFail / frames, g_dprof.vmHit / frames, g_dprof.vmMiss / frames,
+            g_dprof.vmNoMemo / frames, g_dprof.tcHit / frames, g_dprof.tcMiss / frames, g_dprof.tcSkip / frames);
         g_dprof = {};
     }
     {
@@ -6885,71 +7043,106 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
         g_ds.pipeline = pipe->pipeline;
     }
 
-    LATTE_DB_STENCILREFMASK sf;
-    LATTE_DB_STENCILREFMASK_BF sbk;
-    uint32_t rf = regs[REGADDR::DB_STENCILREFMASK], rb = regs[REGADDR::DB_STENCILREFMASK_BF];
-    memcpy(&sf, &rf, 4);
-    memcpy(&sbk, &rb, 4);
-    LATTE_DB_DEPTH_CONTROL dc;
-    memcpy(&dc, &stDepthControl, 4);
-    bool backSeparate = dc.get_BACK_STENCIL_ENABLE();
-    const uint32_t stencil[6] = {sf.get_STENCILREF_F(), sbk.get_STENCILREF_B(), sf.get_STENCILMASK_F(), sf.get_STENCILWRITEMASK_F(),
-                                 backSeparate ? sbk.get_STENCILMASK_B() : sf.get_STENCILMASK_F(),
-                                 backSeparate ? sbk.get_STENCILWRITEMASK_B() : sf.get_STENCILWRITEMASK_F()};
-    if (!g_ds.valid || memcmp(stencil, g_ds.stencil, sizeof stencil) != 0) {
-        vkCmdSetStencilReference(cmd, VK_STENCIL_FACE_FRONT_BIT, stencil[0]);
-        vkCmdSetStencilReference(cmd, VK_STENCIL_FACE_BACK_BIT, stencil[1]);
-        vkCmdSetStencilCompareMask(cmd, VK_STENCIL_FACE_FRONT_BIT, stencil[2]);
-        vkCmdSetStencilWriteMask(cmd, VK_STENCIL_FACE_FRONT_BIT, stencil[3]);
-        vkCmdSetStencilCompareMask(cmd, VK_STENCIL_FACE_BACK_BIT, stencil[4]);
-        vkCmdSetStencilWriteMask(cmd, VK_STENCIL_FACE_BACK_BIT, stencil[5]);
-        memcpy(g_ds.stencil, stencil, sizeof stencil);
+    const uint32_t clipCtlNow = regs[REGADDR::PA_CL_CLIP_CNTL];
+    const bool dynSame = g_ds.valid && regs == gx2::regs() && g_ds.dynGen == g_dyn_state_gen &&
+                         g_ds.dynDepthCtl == stDepthControl && g_ds.dynScMode == pmr &&
+                         g_ds.dynClipCtl == clipCtlNow && g_ds.dynK == k && g_ds.dynKy == ky;
+    if (!dynSame) {
+        LATTE_DB_STENCILREFMASK sf;
+        LATTE_DB_STENCILREFMASK_BF sbk;
+        uint32_t rf = regs[REGADDR::DB_STENCILREFMASK], rb = regs[REGADDR::DB_STENCILREFMASK_BF];
+        memcpy(&sf, &rf, 4);
+        memcpy(&sbk, &rb, 4);
+        LATTE_DB_DEPTH_CONTROL dc;
+        memcpy(&dc, &stDepthControl, 4);
+        bool backSeparate = dc.get_BACK_STENCIL_ENABLE();
+        const uint32_t stencil[6] = {sf.get_STENCILREF_F(), sbk.get_STENCILREF_B(), sf.get_STENCILMASK_F(), sf.get_STENCILWRITEMASK_F(),
+                                     backSeparate ? sbk.get_STENCILMASK_B() : sf.get_STENCILMASK_F(),
+                                     backSeparate ? sbk.get_STENCILWRITEMASK_B() : sf.get_STENCILWRITEMASK_F()};
+        if (!g_ds.valid || memcmp(stencil, g_ds.stencil, sizeof stencil) != 0) {
+            vkCmdSetStencilReference(cmd, VK_STENCIL_FACE_FRONT_BIT, stencil[0]);
+            vkCmdSetStencilReference(cmd, VK_STENCIL_FACE_BACK_BIT, stencil[1]);
+            vkCmdSetStencilCompareMask(cmd, VK_STENCIL_FACE_FRONT_BIT, stencil[2]);
+            vkCmdSetStencilWriteMask(cmd, VK_STENCIL_FACE_FRONT_BIT, stencil[3]);
+            vkCmdSetStencilCompareMask(cmd, VK_STENCIL_FACE_BACK_BIT, stencil[4]);
+            vkCmdSetStencilWriteMask(cmd, VK_STENCIL_FACE_BACK_BIT, stencil[5]);
+            memcpy(g_ds.stencil, stencil, sizeof stencil);
+        }
+        if (!g_ds.valid || memcmp(&regs[REGADDR::CB_BLEND_RED], g_ds.blend, sizeof g_ds.blend) != 0) {
+            vkCmdSetBlendConstants(cmd, (const float*)&regs[REGADDR::CB_BLEND_RED]);
+            memcpy(g_ds.blend, &regs[REGADDR::CB_BLEND_RED], sizeof g_ds.blend);
+        }
+        float bias[3] = {0, 0, 0};
+        if (pm.get_OFFSET_FRONT_ENABLED()) {
+            bias[2] = gx2::bitsf(regs[REGADDR::PA_SU_POLY_OFFSET_FRONT_SCALE]) / 16.0f;
+            bias[0] = gx2::bitsf(regs[REGADDR::PA_SU_POLY_OFFSET_FRONT_OFFSET]);
+            bias[1] = R.features.depthBiasClamp ? gx2::bitsf(regs[REGADDR::PA_SU_POLY_OFFSET_CLAMP]) : 0.0f;
+        }
+        if (!g_ds.valid || memcmp(bias, g_ds.bias, sizeof bias) != 0) {
+            vkCmdSetDepthBias(cmd, bias[0], bias[1], bias[2]);
+            memcpy(g_ds.bias, bias, sizeof bias);
+        }
+        const float lineWidth = line_width(regs[mmPA_SU_LINE_CNTL], k);
+        if (!g_ds.valid || lineWidth != g_ds.lineWidth) {
+            vkCmdSetLineWidth(cmd, lineWidth);
+            g_ds.lineWidth = lineWidth;
+        }
+        const VkViewport vpNow = guest_viewport(regs, k, ky);
+        if (!g_ds.valid || memcmp(&vpNow, &g_ds.viewport, sizeof vpNow) != 0) {
+            vkCmdSetViewport(cmd, 0, 1, &vpNow);
+            g_ds.viewport = vpNow;
+        }
+        if (regs == gx2::regs()) {
+            g_ds.dynGen = g_dyn_state_gen;
+            g_ds.dynDepthCtl = stDepthControl;
+            g_ds.dynScMode = pmr;
+            g_ds.dynClipCtl = clipCtlNow;
+            g_ds.dynK = k;
+            g_ds.dynKy = ky;
+        } else {
+            g_ds.dynGen = 0;
+        }
     }
-    if (!g_ds.valid || memcmp(&regs[REGADDR::CB_BLEND_RED], g_ds.blend, sizeof g_ds.blend) != 0) {
-        vkCmdSetBlendConstants(cmd, (const float*)&regs[REGADDR::CB_BLEND_RED]);
-        memcpy(g_ds.blend, &regs[REGADDR::CB_BLEND_RED], sizeof g_ds.blend);
-    }
-    float bias[3] = {0, 0, 0};  // constant, clamp, slope
-    if (pm.get_OFFSET_FRONT_ENABLED()) {
-        bias[2] = gx2::bitsf(regs[REGADDR::PA_SU_POLY_OFFSET_FRONT_SCALE]) / 16.0f;
-        bias[0] = gx2::bitsf(regs[REGADDR::PA_SU_POLY_OFFSET_FRONT_OFFSET]);
-        bias[1] = R.features.depthBiasClamp ? gx2::bitsf(regs[REGADDR::PA_SU_POLY_OFFSET_CLAMP]) : 0.0f;
-    }
-    if (!g_ds.valid || memcmp(bias, g_ds.bias, sizeof bias) != 0) {
-        vkCmdSetDepthBias(cmd, bias[0], bias[1], bias[2]);
-        memcpy(g_ds.bias, bias, sizeof bias);
-    }
-    const float lineWidth = line_width(regs[mmPA_SU_LINE_CNTL], k);
-    if (!g_ds.valid || lineWidth != g_ds.lineWidth) {
-        vkCmdSetLineWidth(cmd, lineWidth);
-        g_ds.lineWidth = lineWidth;
-    }
-
-    const VkViewport vp = guest_viewport(regs, k, ky);
-    if (!g_ds.valid || memcmp(&vp, &g_ds.viewport, sizeof vp) != 0) {
-        vkCmdSetViewport(cmd, 0, 1, &vp);
-        g_ds.viewport = vp;
-    }
+    const VkViewport& vp = g_ds.viewport;
     VkRect2D scissor{{(int32_t)sx, (int32_t)sy}, {ex - sx, ey - sy}};
     if (!g_ds.valid || memcmp(&scissor, &g_ds.scissor, sizeof scissor) != 0) {
         vkCmdSetScissor(cmd, 0, 1, &scissor);
         g_ds.scissor = scissor;
     }
-    g_ds.valid = true;  // all dynamic state above is now set in this pass
+    g_ds.valid = true;
 
-    // vertex buffers
+    if (g_ds.vbSerial != R.cmdSerial) {
+        memset(g_ds.vbGuestAddr, 0, sizeof g_ds.vbGuestAddr);
+        g_ds.vbSerial = R.cmdSerial;
+    }
     for (auto& g : fs->bufferGroups) {
         uint32_t addr = regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + g.attributeBufferIndex * 7];
         uint32_t size = regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + g.attributeBufferIndex * 7 + 1] + 1;
         if (!addr || addr + (uint64_t)size > 0x100000000ull) continue;
+        uint32_t slot = (uint32_t)g.attributeBufferIndex;
+        if (slot < 16 && g_track_writes && !g.wide && g_ds.vb[slot] != VK_NULL_HANDLE &&
+            g_ds.vbGuestAddr[slot] == addr && g_ds.vbGuestSize[slot] == size &&
+            g_ds.vbSwap[slot] == g.swapped && g_ds.vbWide[slot] == nullptr &&
+            memw::unchanged_since(addr, size, g_ds.vbGen[slot])) {
+            g_bytes_vtx_reused += size;
+            continue;
+        }
+        const uint64_t vbGenNow = g_track_writes ? memw::now() : 0;
         Upload u = g.wide ? wide_vertex_buffer(*g.wide, addr, size, vs->spareBones) : vertex_buffer(addr, size, g.swapped);
         VkDeviceSize off = u.offset;
-        uint32_t slot = (uint32_t)g.attributeBufferIndex;
-        if (slot < 16 && g_ds.vb[slot] == u.buf && g_ds.vbOffset[slot] == off) continue;
-        vkCmdBindVertexBuffers(cmd, slot, 1, &u.buf, &off);
         if (slot < 16) {
-            g_ds.vb[slot] = u.buf;
-            g_ds.vbOffset[slot] = off;
+            if (g_ds.vb[slot] != u.buf || g_ds.vbOffset[slot] != off) {
+                vkCmdBindVertexBuffers(cmd, slot, 1, &u.buf, &off);
+                g_ds.vb[slot] = u.buf;
+                g_ds.vbOffset[slot] = off;
+            }
+            g_ds.vbGuestAddr[slot] = addr;
+            g_ds.vbGuestSize[slot] = size;
+            g_ds.vbSwap[slot] = g.swapped;
+            g_ds.vbWide[slot] = g.wide;
+            g_ds.vbGen[slot] = vbGenNow;
+        } else {
+            vkCmdBindVertexBuffers(cmd, slot, 1, &u.buf, &off);
         }
     }
     if (prof) g_dprof.recState += dprof_ns() - tr0;
@@ -7090,11 +7283,26 @@ void draw_tv_page(uint32_t addr) {
     redraw(g_tv_page);
 }
 
+static bool tv_page_conflicts_pass(Surface* const* colors, Surface* depth) {
+    if (!g_tv_page_target) return false;
+    const uint32_t tAddr = g_tv_page_target->addr;
+    auto hits = [&](uint32_t addr) {
+        if (addr == tAddr) return true;
+        for (uint32_t i = 0; i < g_tv_page_input_count; i++)
+            if (g_tv_page_inputs[i] == addr) return true;
+        return false;
+    };
+    for (int i = 0; i < 8; i++)
+        if (colors[i] && hits(colors[i]->addr)) return true;
+    return depth && hits(depth->addr);
+}
+
 void reset_deferred_draws() {
     g_tv_page_target = nullptr;
     g_tv_page_input_count = 0;
     g_tv_page = {};
     g_corners = {};
+    g_post_sh_epoch++;
 }
 
 static bool tall_picture() {
@@ -7154,7 +7362,10 @@ static bool same_layout(const uint32_t* regs) {
 }
 
 struct PassPrepSlot {
-    uint64_t passSerial = ~0ull;
+    uint64_t epoch = 0;
+    uint64_t fbHash = 0;
+    uint64_t checkedFrame = ~0ull;
+    uint64_t progGen = 0;
     uint64_t vsDigest = 0, psDigest = 0;
     uint32_t prim = 0, vsAddr = 0, vsSize = 0, psAddr = 0, psSize = 0, fsAddr = 0, fsSize = 0;
     uint32_t depthControl = 0, colorControl = 0, targetMask = 0, scMode = 0, clipCntl = 0;
@@ -7164,12 +7375,14 @@ struct PassPrepSlot {
     uint16_t strides[16] = {};
     uint32_t tl = 0, br = 0;
     uint8_t clearsKnownFinite = 0;
+    uint8_t writesColorMask = 0;
     bool writesDepth = false;
     bool anyMesh = false;
     LatteFetchShader* fs = nullptr;
     Shader* vs = nullptr;
     Shader* ps = nullptr;
     Surface* colors[8] = {};
+    uint32_t colorSlices[8] = {};
     Surface* depth = nullptr;
     uint32_t depthSlice = 0;
     uint32_t w = 0, h = 0, sx = 0, sy = 0, ex = 0, ey = 0;
@@ -7178,16 +7391,76 @@ struct PassPrepSlot {
     uint32_t pipeDepthControl = 0;
 };
 struct PassPrepCache {
-    static constexpr uint32_t kSlots = 256;
-    uint64_t passSerial = ~0ull, frame = ~0ull, fbGen = ~0ull, writeSeq = ~0ull, swapGen = ~0ull, keeps = ~0ull;
+    static constexpr uint32_t kSlots = 1024;
+    uint64_t epoch = 0, setEpoch = ~0ull;
     size_t surfaces = 0;
     bool fast = false;
     PassPrepSlot slots[kSlots];
 };
 static PassPrepCache g_pass_cache;
 
-static inline uint32_t pass_prep_index(uint32_t vsAddr, uint32_t psAddr, uint64_t psDigest, uint32_t prim, uint32_t depthControl, uint32_t scMode) {
-    uint64_t h = (uint64_t)vsAddr ^ ((uint64_t)psAddr * 2654435761ull) ^ psDigest ^ ((uint64_t)prim * 3266489917ull) ^
+struct PostShaderSlot {
+    uint64_t epoch = 0;
+    uint64_t fbHash = 0;
+    const LatteFetchShader* fs = nullptr;
+    Shader* vs = nullptr;
+    Shader* ps = nullptr;
+    uint32_t prim = 0, depthControl = 0, colorControl = 0, targetMask = 0, scMode = 0, clipCntl = 0;
+    uint32_t blend[8] = {};
+    uint32_t tl = 0, br = 0;
+    uint8_t clearsKnownFinite = 0;
+    uint8_t writesColorMask = 0;
+    bool writesDepth = false;
+    bool anyMesh = false;
+    Surface* colors[8] = {};
+    uint32_t colorSlices[8] = {};
+    Surface* depth = nullptr;
+    uint32_t depthSlice = 0;
+    uint32_t w = 0, h = 0, sx = 0, sy = 0, ex = 0, ey = 0;
+    float targetScale = 1.0f, targetScaleY = 1.0f, k = 1.0f, ky = 1.0f;
+    Pipeline* pipe = nullptr;
+    uint32_t pipeDepthControl = 0;
+};
+struct PostShaderPassCache {
+    static constexpr uint32_t kSlots = 1024;
+    uint64_t epoch = 0, setEpoch = ~0ull;
+    size_t surfaces = 0;
+    bool fast = false;
+    PostShaderSlot slots[kSlots];
+};
+static PostShaderPassCache g_post_sh_cache;
+
+static inline uint64_t current_fb_hash(const uint32_t* regs) {
+    static uint64_t lastGen = ~0ull, lastHash = 0;
+    if (lastGen == g_fb_state_gen) return lastHash;
+    uint32_t buf[8 * 6 + 6];
+    memcpy(buf + 0, &regs[mmCB_COLOR0_BASE], 32);
+    memcpy(buf + 8, &regs[mmCB_COLOR0_SIZE], 32);
+    memcpy(buf + 16, &regs[mmCB_COLOR0_VIEW], 32);
+    memcpy(buf + 24, &regs[mmCB_COLOR0_INFO], 32);
+    memcpy(buf + 32, &regs[mmCB_COLOR0_TILE], 32);
+    memcpy(buf + 40, &regs[mmCB_COLOR0_FRAG], 32);
+    buf[48] = regs[mmDB_DEPTH_SIZE];
+    buf[49] = regs[mmDB_DEPTH_VIEW];
+    buf[50] = regs[mmDB_DEPTH_BASE];
+    buf[51] = regs[mmDB_DEPTH_INFO];
+    buf[52] = regs[mmDB_HTILE_DATA_BASE];
+    buf[53] = regs[gx2::kDepthSlicesReg];
+    lastGen = g_fb_state_gen;
+    lastHash = fast_hash_bytes(buf, sizeof buf);
+    return lastHash;
+}
+
+static inline uint32_t post_sh_index(uint64_t fbHash, const LatteFetchShader* fs, const Shader* vs, const Shader* ps, uint32_t prim, uint32_t depthCtl, uint32_t scMode, uint32_t tMask, uint32_t blend0) {
+    uint64_t h = fbHash ^ (uintptr_t)fs ^ ((uintptr_t)vs * 0x9E3779B97F4A7C15ull) ^ ((uintptr_t)ps * 0xBF58476D1CE4E5B9ull) ^
+                 ((uint64_t)prim << 32) ^ ((uint64_t)depthCtl * 2654435761ull) ^ ((uint64_t)tMask * 3266489917ull) ^ ((uint64_t)blend0 << 3) ^ scMode;
+    h ^= h >> 33;
+    h *= 0xff51afd7ed558ccdull;
+    return (uint32_t)(h >> 32) & (PostShaderPassCache::kSlots - 1);
+}
+
+static inline uint32_t pass_prep_index(uint64_t fbHash, uint32_t vsAddr, uint32_t psAddr, uint64_t psDigest, uint32_t prim, uint32_t depthControl, uint32_t scMode) {
+    uint64_t h = fbHash ^ (uint64_t)vsAddr ^ ((uint64_t)psAddr * 2654435761ull) ^ psDigest ^ ((uint64_t)prim * 3266489917ull) ^
                  ((uint64_t)depthControl * 668265263ull) ^ scMode;
     h ^= h >> 33;
     h *= 0xff51afd7ed558ccdull;
@@ -7196,7 +7469,7 @@ static inline uint32_t pass_prep_index(uint32_t vsAddr, uint32_t psAddr, uint64_
 
 void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexType, uint32_t indexAddr, uint32_t baseVertex,
           uint32_t instances) {
-    static bool cacheLoaded = (cache_load(), true);
+    static bool cacheLoaded = (g_draw_prof = getenv("PAINTSPLASH_DRAW_PROF") != nullptr, cache_load(), true);
     (void)cacheLoaded;
     R.drawCount++;
     draws_since_commit()++;
@@ -7235,7 +7508,9 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
             }
         } else if (g_prep_key.shaderGen == g_shader_state_gen &&
                    (g_draw_dirty_mask & ~(kSgPsTex | kSgVsTex | kSgScissor)) == 0 &&
-                   !g_tv_page_target && !rp::enabled() && g_prep.ps->effect == game_effects::NONE &&
+                   !tv_page_conflicts_pass(g_prep.colors, g_prep.depth) &&
+                   (!g_tv_page_target || (!units_reading(regs, g_prep.vs, true, g_tv_page_target->addr) && !units_reading(regs, g_prep.ps, false, g_tv_page_target->addr))) &&
+                   !rp::enabled() && g_prep.ps->effect == game_effects::NONE &&
                    checked_uniforms_hold(g_prep.ps->dec, regs) &&
                    (!(g_draw_dirty_mask & kSgPsTex) || (fixed_point_textures_hold(regs, g_prep.ps) && finite_float_textures_hold(regs, g_prep.ps)))) {
             const uint32_t dirty = g_draw_dirty_mask;
@@ -7280,10 +7555,10 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         }
     }
     if (!g_check_draws && regs == gx2::regs() && R.pass != VK_NULL_HANDLE &&
-        !rp::enabled() && !g_tv_page_target && !g_occlusion_asked && !g_cov_valid &&
-        g_pass_cache.passSerial == g_pass_serial && g_pass_cache.frame == R.frame && g_pass_cache.fbGen == g_fb_state_gen &&
-        g_pass_cache.writeSeq == write_seq() && g_pass_cache.surfaces == R.surfaces.size() && g_pass_cache.swapGen == g_image_swap_gen &&
-        g_pass_cache.keeps == g_keeps && g_pass_cache.fast == fast_shaders()) {
+        !rp::enabled() && !g_cov_valid && !tv_page_conflicts_pass(R.passColor, R.passDepth) &&
+        g_pass_cache.epoch == g_post_sh_epoch && g_pass_cache.surfaces == R.surfaces.size() &&
+        g_pass_cache.setEpoch == g_set_cache_epoch && g_pass_cache.fast == fast_shaders()) {
+        const uint64_t fbHash = current_fb_hash(regs);
         const uint32_t vsAddr = regs[mmSQ_PGM_START_VS], vsSize = regs[mmSQ_PGM_START_VS + 1];
         const uint32_t psAddr = regs[mmSQ_PGM_START_PS], psSize = regs[mmSQ_PGM_START_PS + 1];
         const uint32_t fsAddr = regs[mmSQ_PGM_START_FS], fsSize = regs[mmSQ_PGM_START_FS + 1];
@@ -7291,15 +7566,27 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         const uint32_t tMask = regs[REGADDR::CB_TARGET_MASK], scMode = regs[REGADDR::PA_SU_SC_MODE_CNTL] & 0x7u;
         const uint32_t clipCtl = regs[REGADDR::PA_CL_CLIP_CNTL];
         const uint64_t vsDig = kd::stage_digest(true), psDig = kd::stage_digest(false);
-        const uint32_t slotIdx = pass_prep_index(vsAddr, psAddr, psDig, prim, depthCtl, scMode);
+        const uint32_t slotIdx = pass_prep_index(fbHash, vsAddr, psAddr, psDig, prim, depthCtl, scMode);
         PassPrepSlot& slot = g_pass_cache.slots[slotIdx];
-        if (slot.passSerial == g_pass_serial && slot.prim == prim && slot.vsAddr == vsAddr && slot.vsSize == vsSize &&
-            slot.psAddr == psAddr && slot.psSize == psSize &&
-            slot.depthControl == depthCtl && slot.colorControl == colorCtl && slot.targetMask == tMask &&
-            slot.scMode == scMode && slot.clipCntl == clipCtl &&
-            memcmp(slot.blend, &regs[REGADDR::CB_BLEND0_CONTROL], sizeof slot.blend) == 0 &&
-            slot.vsDigest == vsDig && slot.psDigest == psDig &&
-            !(g_depth_copy.waits && slot.writesDepth && slot.depth == g_depth_copy.from)) {
+        const Surface* szRef = slot.colors[0] ? slot.colors[0] : slot.depth;
+        bool slotMatch = slot.epoch == g_post_sh_epoch && slot.fbHash == fbHash && slot.prim == prim &&
+                         slot.vsAddr == vsAddr && slot.vsSize == vsSize && slot.psAddr == psAddr && slot.psSize == psSize &&
+                         slot.depthControl == depthCtl && slot.colorControl == colorCtl && slot.targetMask == tMask &&
+                         slot.scMode == scMode && slot.clipCntl == clipCtl &&
+                         slot.vsDigest == vsDig && slot.psDigest == psDig &&
+                         R.passDepth == slot.depth && (!slot.depth || R.passDepthSlice == slot.depthSlice) &&
+                         szRef && szRef->img.width == slot.w && szRef->img.height == slot.h &&
+                         memcmp(slot.blend, &regs[REGADDR::CB_BLEND0_CONTROL], sizeof slot.blend) == 0 &&
+                         !(g_depth_copy.waits && slot.writesDepth && slot.depth == g_depth_copy.from);
+        if (slotMatch) {
+            for (int i = 0; i < 8; i++)
+                if (R.passColor[i] != slot.colors[i] || (slot.colors[i] && R.passColorSlice[i] != slot.colorSlices[i])) {
+                    slotMatch = false;
+                    break;
+                }
+        }
+        if (slotMatch && slot.checkedFrame != R.frame) slotMatch = false;
+        if (slotMatch) {
             bool fsOk = false;
             if (slot.fsAddr == fsAddr && slot.fsSize == fsSize) {
                 fsOk = true;
@@ -7313,7 +7600,8 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
                 uint64_t fsk = 0;
                 fsOk = get_fetch_shader(regs, &fsk) == slot.fs;
             }
-            if (fsOk && checked_uniforms_hold(slot.ps->dec, regs) &&
+            if (fsOk && (!g_tv_page_target || (!units_reading(regs, slot.vs, true, g_tv_page_target->addr) && !units_reading(regs, slot.ps, false, g_tv_page_target->addr))) &&
+                checked_uniforms_hold(slot.ps->dec, regs) &&
                 fixed_point_textures_hold(regs, slot.ps) && finite_float_textures_hold(regs, slot.ps)) {
                 uint32_t sx = slot.sx, sy = slot.sy, ex = slot.ex, ey = slot.ey;
                 const uint32_t tl = regs[REGADDR::PA_SC_GENERIC_SCISSOR_TL], br = regs[REGADDR::PA_SC_GENERIC_SCISSOR_BR];
@@ -7324,6 +7612,8 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
                     ey = std::min<uint32_t>((uint32_t)lroundf(((br >> 16) & 0x7FFF) * slot.ky), slot.h);
                     if (ex <= sx || ey <= sy) { g_skip[SK_SCISSOR]++; return; }
                 }
+                const uint64_t wsBefore = write_seq();
+                const uint64_t passNow = g_pass_serial;
                 g_prep.fs = slot.fs;
                 g_prep.vs = slot.vs;
                 g_prep.ps = slot.ps;
@@ -7353,13 +7643,20 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
                     if (depthRead != R.passDepthRead || g_prep.ptex.ownTarget) ok = false;
                     else prepare_sampled(g_prep.ptex, false, depthRead ? &g_prep.depth->img : nullptr);
                 }
-                if (ok && R.pass != VK_NULL_HANDLE && g_pass_serial == g_pass_cache.passSerial &&
-                    R.surfaces.size() == g_pass_cache.surfaces && write_seq() == g_pass_cache.writeSeq) {
+                if (ok && R.pass != VK_NULL_HANDLE && g_pass_serial == passNow &&
+                    R.surfaces.size() == g_pass_cache.surfaces && write_seq() == wsBefore) {
                     if (slot.clearsKnownFinite) {
                         for (int i = 0; i < 8; i++)
                             if ((slot.clearsKnownFinite >> i) & 1) g_prep.colors[i]->knownFinite = false;
                     }
-                    if (slot.writesDepth && g_prep.depth) g_prep.depth->img.contents = 0;
+                    if (slot.writesColorMask) {
+                        for (int i = 0; i < 8; i++)
+                            if ((slot.writesColorMask >> i) & 1) g_prep.colors[i]->lastDrawFrame = R.frame;
+                    }
+                    if (slot.writesDepth && g_prep.depth) {
+                        g_prep.depth->img.contents = 0;
+                        g_prep.depth->lastDrawFrame = R.frame;
+                    }
                     DrawIndices indices;
                     if (!draw_indices(prim, count, indexType, indexAddr, indices)) { g_skip[SK_PRIM]++; return; }
                     g_prep_key = {g_draw_state_gen, g_shader_state_gen, R.frame, write_seq(), R.surfaces.size(), g_pass_serial, g_keeps, prim, fsAddr, g_occlusion_asked, fast_shaders(), true};
@@ -7409,6 +7706,130 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     const uint64_t tt0 = prof ? dprof_ns() : 0;
     if (prof) g_dprof.slowSh += tt0 - ts0;
     if (g_tv_page_target && (units_reading(regs, vs, true, g_tv_page_target->addr) || units_reading(regs, ps, false, g_tv_page_target->addr))) draw_tv_page(g_tv_page_target->addr);
+
+    if (!g_check_draws && regs == gx2::regs() && R.pass != VK_NULL_HANDLE &&
+        !rp::enabled() && !g_cov_valid && !tv_page_conflicts_pass(R.passColor, R.passDepth) &&
+        g_post_sh_cache.epoch == g_post_sh_epoch && g_post_sh_cache.surfaces == R.surfaces.size() &&
+        g_post_sh_cache.setEpoch == g_set_cache_epoch && g_post_sh_cache.fast == fast_shaders()) {
+        const uint64_t fbHash = current_fb_hash(regs);
+        const uint32_t depthCtl = regs[REGADDR::DB_DEPTH_CONTROL], colorCtl = regs[REGADDR::CB_COLOR_CONTROL];
+        const uint32_t tMask = regs[REGADDR::CB_TARGET_MASK], scMode = regs[REGADDR::PA_SU_SC_MODE_CNTL] & 0x7u;
+        const uint32_t clipCtl = regs[REGADDR::PA_CL_CLIP_CNTL];
+        PostShaderSlot& slot = g_post_sh_cache.slots[post_sh_index(fbHash, fs, vs, ps, prim, depthCtl, scMode, tMask, regs[REGADDR::CB_BLEND0_CONTROL])];
+        bool keyMatch = slot.epoch == g_post_sh_epoch && slot.fbHash == fbHash && slot.fs == fs && slot.vs == vs && slot.ps == ps && slot.prim == prim &&
+                        slot.depthControl == depthCtl && slot.colorControl == colorCtl && slot.targetMask == tMask &&
+                        slot.scMode == scMode && slot.clipCntl == clipCtl &&
+                        memcmp(slot.blend, &regs[REGADDR::CB_BLEND0_CONTROL], sizeof slot.blend) == 0 &&
+                        !(g_depth_copy.waits && slot.writesDepth && slot.depth == g_depth_copy.from);
+        const Surface* szRef = slot.colors[0] ? slot.colors[0] : slot.depth;
+        bool targetsMatch = keyMatch && R.passDepth == slot.depth && (!slot.depth || R.passDepthSlice == slot.depthSlice) &&
+                            szRef && szRef->img.width == slot.w && szRef->img.height == slot.h;
+        if (targetsMatch) {
+            for (int i = 0; i < 8; i++)
+                if (R.passColor[i] != slot.colors[i] || (slot.colors[i] && R.passColorSlice[i] != slot.colorSlices[i])) {
+                    targetsMatch = false;
+                    break;
+                }
+        }
+        if (prof && !keyMatch) g_dprof.psMissKey++;
+        else if (prof && !targetsMatch) g_dprof.psMissTgt++;
+        if (targetsMatch) {
+            uint32_t sx = slot.sx, sy = slot.sy, ex = slot.ex, ey = slot.ey;
+            const uint32_t tl = regs[REGADDR::PA_SC_GENERIC_SCISSOR_TL], br = regs[REGADDR::PA_SC_GENERIC_SCISSOR_BR];
+            if (tl != slot.tl || br != slot.br) {
+                sx = std::min<uint32_t>((uint32_t)lroundf((tl & 0x7FFF) * slot.k), slot.w);
+                sy = std::min<uint32_t>((uint32_t)lroundf(((tl >> 16) & 0x7FFF) * slot.ky), slot.h);
+                ex = std::min<uint32_t>((uint32_t)lroundf((br & 0x7FFF) * slot.k), slot.w);
+                ey = std::min<uint32_t>((uint32_t)lroundf(((br >> 16) & 0x7FFF) * slot.ky), slot.h);
+                if (ex <= sx || ey <= sy) { g_skip[SK_SCISSOR]++; return; }
+            }
+            const uint64_t wsBefore = write_seq();
+            const uint64_t passNow = g_pass_serial;
+            g_prep.fs = fs; g_prep.vs = vs; g_prep.ps = ps;
+            memcpy(g_prep.colors, slot.colors, sizeof g_prep.colors);
+            g_prep.depth = slot.depth; g_prep.depthSlice = slot.depthSlice;
+            g_prep.w = slot.w; g_prep.h = slot.h;
+            g_prep.targetScale = slot.targetScale; g_prep.targetScaleY = slot.targetScaleY;
+            g_prep.k = slot.k; g_prep.ky = slot.ky;
+            g_prep.sx = sx; g_prep.sy = sy; g_prep.ex = ex; g_prep.ey = ey;
+            g_prep.pipe = slot.pipe; g_prep.depthControl = slot.pipeDepthControl;
+            g_prep.anyMesh = slot.anyMesh;
+            g_prep.vtex.count = 0; g_prep.ptex.count = 0;
+            bool ok = true;
+            if (vs->dec->resourceMapping.getTextureCount() > 0) {
+                resolve_textures(regs, vs, true, g_prep.colors, g_prep.depth, 0, g_prep.vtex);
+                note_pass_reads(g_prep.vtex, VK_PIPELINE_STAGE_VERTEX_SHADER_BIT);
+                prepare_sampled(g_prep.vtex, true);
+                if (g_prep.vtex.ownTarget) ok = false;
+            }
+            if (ok && !g_prep.pipe->noPs && ps->dec->resourceMapping.getTextureCount() > 0) {
+                resolve_textures(regs, ps, false, g_prep.colors, g_prep.depth, 0, g_prep.ptex);
+                note_pass_reads(g_prep.ptex, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
+                const bool depthRead = g_prep.depth && std::find(g_prep.ptex.sampled, g_prep.ptex.sampled + g_prep.ptex.count, &g_prep.depth->img) != g_prep.ptex.sampled + g_prep.ptex.count;
+                if (depthRead != R.passDepthRead || g_prep.ptex.ownTarget) ok = false;
+                else prepare_sampled(g_prep.ptex, false, depthRead ? &g_prep.depth->img : nullptr);
+            }
+            if (ok && R.pass != VK_NULL_HANDLE && g_pass_serial == passNow &&
+                R.surfaces.size() == g_post_sh_cache.surfaces && write_seq() == wsBefore) {
+                if (slot.clearsKnownFinite) {
+                    for (int i = 0; i < 8; i++)
+                        if ((slot.clearsKnownFinite >> i) & 1) g_prep.colors[i]->knownFinite = false;
+                }
+                if (slot.writesColorMask) {
+                    for (int i = 0; i < 8; i++)
+                        if ((slot.writesColorMask >> i) & 1) g_prep.colors[i]->lastDrawFrame = R.frame;
+                }
+                if (slot.writesDepth && g_prep.depth) {
+                    g_prep.depth->img.contents = 0;
+                    g_prep.depth->lastDrawFrame = R.frame;
+                }
+                DrawIndices indices;
+                if (!draw_indices(prim, count, indexType, indexAddr, indices)) { g_skip[SK_PRIM]++; return; }
+                if (g_pass_cache.epoch == g_post_sh_epoch && g_pass_cache.surfaces == R.surfaces.size() &&
+                    g_pass_cache.setEpoch == g_set_cache_epoch && g_pass_cache.fast == fast_shaders()) {
+                    const uint32_t vsAddr = regs[mmSQ_PGM_START_VS], psAddr = regs[mmSQ_PGM_START_PS], fsAddr = regs[mmSQ_PGM_START_FS];
+                    const uint64_t vsDig = kd::stage_digest(true), psDig = kd::stage_digest(false);
+                    PassPrepSlot& pp = g_pass_cache.slots[pass_prep_index(fbHash, vsAddr, psAddr, psDig, prim, depthCtl, scMode)];
+                    pp.epoch = g_post_sh_epoch; pp.fbHash = fbHash; pp.checkedFrame = R.frame; pp.progGen = memw::now();
+                    pp.prim = prim; pp.vsAddr = vsAddr; pp.vsSize = regs[mmSQ_PGM_START_VS + 1];
+                    pp.psAddr = psAddr; pp.psSize = regs[mmSQ_PGM_START_PS + 1];
+                    pp.fsAddr = fsAddr; pp.fsSize = regs[mmSQ_PGM_START_FS + 1];
+                    pp.vsDigest = vsDig; pp.psDigest = psDig;
+                    pp.depthControl = depthCtl; pp.colorControl = colorCtl; pp.targetMask = tMask;
+                    pp.scMode = scMode; pp.clipCntl = clipCtl;
+                    memcpy(pp.blend, slot.blend, sizeof pp.blend);
+                    pp.strideCount = 0;
+                    for (const auto& g : fs->bufferGroups) {
+                        if (pp.strideCount < 16 && g.attributeBufferIndex < 16) {
+                            pp.strideIdx[pp.strideCount] = (uint8_t)g.attributeBufferIndex;
+                            pp.strides[pp.strideCount] = (uint16_t)((regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + g.attributeBufferIndex * 7 + 2] >> 11) & 0xFFFFu);
+                            pp.strideCount++;
+                        }
+                    }
+                    pp.tl = tl; pp.br = br; pp.clearsKnownFinite = slot.clearsKnownFinite;
+                    pp.writesColorMask = slot.writesColorMask; pp.writesDepth = slot.writesDepth; pp.anyMesh = slot.anyMesh;
+                    pp.fs = fs; pp.vs = vs; pp.ps = ps;
+                    memcpy(pp.colors, slot.colors, sizeof pp.colors);
+                    memcpy(pp.colorSlices, slot.colorSlices, sizeof pp.colorSlices);
+                    pp.depth = slot.depth; pp.depthSlice = slot.depthSlice;
+                    pp.w = slot.w; pp.h = slot.h; pp.sx = sx; pp.sy = sy; pp.ex = ex; pp.ey = ey;
+                    pp.targetScale = slot.targetScale; pp.targetScaleY = slot.targetScaleY;
+                    pp.k = slot.k; pp.ky = slot.ky; pp.pipe = slot.pipe; pp.pipeDepthControl = slot.pipeDepthControl;
+                }
+                g_prep_key = {g_draw_state_gen, g_shader_state_gen, R.frame, write_seq(), R.surfaces.size(), g_pass_serial, g_keeps, prim, regs[mmSQ_PGM_START_FS], g_occlusion_asked, fast_shaders(), true};
+                g_draw_dirty_mask = 0;
+                g_fast_draws++;
+                if (prof) g_dprof.psHit++;
+                record_draw(regs, g_prep, prim, count, indexType, indexAddr, baseVertex, instances, indices);
+                return;
+            } else if (prof) {
+                g_dprof.psTexFail++;
+            }
+        }
+    } else if (prof) {
+        if (R.pass == VK_NULL_HANDLE) g_dprof.psNoPass++;
+        else g_dprof.psCond++;
+    }
 
     const LatteContextRegister& lcr = *(const LatteContextRegister*)regs;
     Surface* colors[8] = {};
@@ -7775,28 +8196,37 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     // state after ensure_pass: it may have begun the render pass and marked targets written
     g_prep_key = {g_draw_state_gen, g_shader_state_gen, R.frame, write_seq(), R.surfaces.size(), g_pass_serial, g_keeps, prim, regs[mmSQ_PGM_START_FS], g_occlusion_asked, fast_shaders(), true};
     g_draw_dirty_mask = 0;
-    if (!g_check_draws && regs == gx2::regs() && R.pass != VK_NULL_HANDLE && passBefore == g_pass_serial &&
-        !rp::enabled() && !g_tv_page_target && !g_occlusion_asked && !g_cov_valid &&
+    if (!g_check_draws && regs == gx2::regs() && R.pass != VK_NULL_HANDLE &&
+        !rp::enabled() && !g_cov_valid && !tv_page_conflicts_pass(colors, depth) &&
         (!untested || count > 4) && !hudCov && !twinSlot && !replaced && ps->effect == game_effects::NONE && !vtex.ownTarget && !ptex.ownTarget &&
         !vs->fromPack && !ps->fromPack && pipe->status.load(std::memory_order_acquire) == CS_READY) {
-        if (g_pass_cache.passSerial != g_pass_serial || g_pass_cache.frame != R.frame ||
-            g_pass_cache.fbGen != g_fb_state_gen || g_pass_cache.writeSeq != write_seq() ||
-            g_pass_cache.surfaces != R.surfaces.size() || g_pass_cache.swapGen != g_image_swap_gen ||
-            g_pass_cache.keeps != g_keeps || g_pass_cache.fast != fast_shaders()) {
-            g_pass_cache.passSerial = g_pass_serial;
-            g_pass_cache.frame = R.frame;
-            g_pass_cache.fbGen = g_fb_state_gen;
-            g_pass_cache.writeSeq = write_seq();
+        if (g_post_sh_cache.epoch != g_post_sh_epoch || g_post_sh_cache.surfaces != R.surfaces.size() ||
+            g_post_sh_cache.setEpoch != g_set_cache_epoch || g_post_sh_cache.fast != fast_shaders()) {
+            g_post_sh_epoch++;
+            g_post_sh_cache.epoch = g_post_sh_epoch;
+            g_post_sh_cache.surfaces = R.surfaces.size();
+            g_post_sh_cache.setEpoch = g_set_cache_epoch;
+            g_post_sh_cache.fast = fast_shaders();
+            g_pass_cache.epoch = g_post_sh_epoch;
             g_pass_cache.surfaces = R.surfaces.size();
-            g_pass_cache.swapGen = g_image_swap_gen;
-            g_pass_cache.keeps = g_keeps;
+            g_pass_cache.setEpoch = g_set_cache_epoch;
             g_pass_cache.fast = fast_shaders();
         }
+        const uint64_t fbHash = current_fb_hash(regs);
         const uint32_t vsAddr = regs[mmSQ_PGM_START_VS], psAddr = regs[mmSQ_PGM_START_PS], fsAddr = regs[mmSQ_PGM_START_FS];
         const uint32_t depthCtl = regs[REGADDR::DB_DEPTH_CONTROL], scMode = regs[REGADDR::PA_SU_SC_MODE_CNTL] & 0x7u;
         const uint64_t vsDig = kd::stage_digest(true), psDig = kd::stage_digest(false);
-        PassPrepSlot& slot = g_pass_cache.slots[pass_prep_index(vsAddr, psAddr, psDig, prim, depthCtl, scMode)];
-        slot.passSerial = g_pass_serial;
+        uint8_t ckf = 0, wcm = 0;
+        for (int i = 0; i < 8; i++) {
+            if (writes_color(i)) wcm |= (uint8_t)(1u << i);
+            if (colors[i] && colors[i]->addr && ((st.targetMask >> (4 * i)) & 0xF) && colors[i]->fmt.kind == FormatInfo::FLOAT && !colors[i]->knownFinite)
+                ckf |= (uint8_t)(1u << i);
+        }
+        PassPrepSlot& slot = g_pass_cache.slots[pass_prep_index(fbHash, vsAddr, psAddr, psDig, prim, depthCtl, scMode)];
+        slot.epoch = g_post_sh_epoch;
+        slot.fbHash = fbHash;
+        slot.checkedFrame = R.frame;
+        slot.progGen = memw::now();
         slot.prim = prim;
         slot.vsAddr = vsAddr; slot.vsSize = regs[mmSQ_PGM_START_VS + 1];
         slot.psAddr = psAddr; slot.psSize = regs[mmSQ_PGM_START_PS + 1];
@@ -7820,16 +8250,14 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         slot.tl = tl;
         slot.br = br;
         slot.writesDepth = depth && (st.depthControl & 5);
-        uint8_t ckf = 0;
-        for (int i = 0; i < 8; i++)
-            if (colors[i] && colors[i]->addr && ((st.targetMask >> (4 * i)) & 0xF) && colors[i]->fmt.kind == FormatInfo::FLOAT && !colors[i]->knownFinite)
-                ckf |= (uint8_t)(1u << i);
         slot.clearsKnownFinite = ckf;
+        slot.writesColorMask = wcm;
         slot.anyMesh = P.anyMesh;
         slot.fs = fs;
         slot.vs = vs;
         slot.ps = ps;
         memcpy(slot.colors, colors, sizeof slot.colors);
+        memcpy(slot.colorSlices, colorSlices, sizeof slot.colorSlices);
         slot.depth = depth;
         slot.depthSlice = depthSlice;
         slot.w = w; slot.h = h;
@@ -7838,6 +8266,31 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         slot.k = k; slot.ky = ky;
         slot.pipe = pipe;
         slot.pipeDepthControl = st.depthControl;
+
+        PostShaderSlot& psSlot = g_post_sh_cache.slots[post_sh_index(fbHash, fs, vs, ps, prim, depthCtl, scMode, regs[REGADDR::CB_TARGET_MASK], regs[REGADDR::CB_BLEND0_CONTROL])];
+        psSlot.epoch = g_post_sh_epoch;
+        psSlot.fbHash = fbHash;
+        psSlot.fs = fs; psSlot.vs = vs; psSlot.ps = ps; psSlot.prim = prim;
+        psSlot.depthControl = depthCtl;
+        psSlot.colorControl = slot.colorControl;
+        psSlot.targetMask = slot.targetMask;
+        psSlot.scMode = scMode;
+        psSlot.clipCntl = slot.clipCntl;
+        memcpy(psSlot.blend, slot.blend, sizeof psSlot.blend);
+        psSlot.tl = tl; psSlot.br = br;
+        psSlot.clearsKnownFinite = ckf;
+        psSlot.writesColorMask = wcm;
+        psSlot.writesDepth = slot.writesDepth;
+        psSlot.anyMesh = P.anyMesh;
+        memcpy(psSlot.colors, colors, sizeof psSlot.colors);
+        memcpy(psSlot.colorSlices, colorSlices, sizeof psSlot.colorSlices);
+        psSlot.depth = depth; psSlot.depthSlice = depthSlice;
+        psSlot.w = w; psSlot.h = h;
+        psSlot.sx = sx; psSlot.sy = sy; psSlot.ex = ex; psSlot.ey = ey;
+        psSlot.targetScale = targetScale; psSlot.targetScaleY = targetScaleY;
+        psSlot.k = k; psSlot.ky = ky;
+        psSlot.pipe = pipe;
+        psSlot.pipeDepthControl = st.depthControl;
     }
     g_slow_draws++;
     if (check) check->finish(P, passBefore == g_pass_serial || between::looks_at_mesh(regs, depth));  // (a shortcut leaves out the notes for see-through things, which may end the pass)

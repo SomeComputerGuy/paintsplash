@@ -897,10 +897,17 @@ static void* thread_main(void* p) {
     platform::set_thread_name(name.empty() ? "guest" : name.c_str());
     ht->self = pthread_self();
     ht->has_self = true;
-    platform::set_thread_high_priority();
-    if (ht->is_main) platform::prefer_big_cores();  // the game's main thread
+    const int base_prio = (int)ld32(ht->guest + osthread::kBasePrio);
+    if (ht->is_main) {
+        platform::set_critical_priority();
+        platform::prefer_big_cores();
+    } else if (base_prio < 24) {
+        platform::set_thread_high_priority();
+    } else {
+        platform::set_normal_priority();
+    }
     LOG("[thread] %s \"%s\" core %d prio %d affinity %X", ht->fate == FateRebuild ? "rebuild" : "start", name.c_str(), ht->core,
-        (int)ld32(ht->guest + osthread::kBasePrio), ld32(ht->guest + osthread::kAffinity));
+        base_prio, ld32(ht->guest + osthread::kAffinity));
     uint32_t jump = 0;
     bool jump_set = false;
     bool gated = ht->fate == FateRebuild;

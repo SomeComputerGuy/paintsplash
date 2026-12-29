@@ -449,6 +449,9 @@ void set_thread_high_priority() {
     set_priority(THREAD_PRIORITY_ABOVE_NORMAL);
     prefer_big_cores();
 }
+void set_critical_priority() { set_thread_high_priority(); }
+void set_record_priority() { set_priority(THREAD_PRIORITY_NORMAL); }
+void set_normal_priority() { set_priority(THREAD_PRIORITY_NORMAL); }
 int thread_id() { return (int)GetCurrentThreadId(); }
 void set_background_priority(int thread, bool background) {
     if (!may_change()) return;

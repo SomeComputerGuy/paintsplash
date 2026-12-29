@@ -44,14 +44,14 @@ struct Writer {
     size_t cursor;
     ByteBuf& data;
     explicit Writer(Op op, size_t payloadCapacity = 0)
-        : start(g_stream.data.size()), cursor(start), data(g_stream.data) {
+        : start(g_stream.data.size()), cursor(start + sizeof(Header)), data(g_stream.data) {
         g_last_draw_indexed = ~size_t(0);
-        data.resize_uninit(align_up(start + sizeof(Header) + payloadCapacity + 16, alignof(uint64_t)));
+        data.resize_uninit(align_up(start + sizeof(Header) + payloadCapacity, alignof(uint64_t)));
         Header h{op, 0, 0};
-        put(h);
+        memcpy(data.data() + start, &h, sizeof(Header));
     }
     void ensure(size_t end) {
-        if (end > data.size()) data.resize_uninit(align_up(end + 32, alignof(uint64_t)));
+        if (__builtin_expect(end > data.size(), 0)) data.resize_uninit(align_up(end + 32, alignof(uint64_t)));
     }
     template <class T> void put(const T& v) {
         static_assert(std::is_trivially_copyable_v<T>);
@@ -76,7 +76,7 @@ struct Writer {
     }
     ~Writer() {
         size_t end = align_up(cursor, alignof(uint64_t));
-        data.resize_uninit(end);
+        if (__builtin_expect(end != data.size(), 0)) data.resize_uninit(end);
         reinterpret_cast<Header*>(data.data() + start)->size = static_cast<uint32_t>(end - start);
     }
 };

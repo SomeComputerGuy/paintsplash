@@ -287,7 +287,7 @@ void start_frame_waiter();
 
 void record_thread_main() {
     platform::set_thread_name("GX2 record");
-    platform::set_thread_high_priority();  // also joins the performance hint session (Android)
+    platform::set_record_priority();
     std::deque<RecordFlight> flights;
     std::vector<VkFence> fences;
     std::vector<VkCommandBuffer> commands;
@@ -1578,7 +1578,9 @@ static bool open_device() {
         presentId.pNext = (void*)di.pNext;
         di.pNext = &presentWait;
     }
+    platform::set_record_priority();
     VkResult dr = vkCreateDevice(R.pd, &di, nullptr, &R.device);
+    platform::set_critical_priority();
     if (dr != VK_SUCCESS && custom_driver_runs()) return custom_driver_failed("vkCreateDevice", vk_result_text(dr));
     if (dr == VK_ERROR_DEVICE_LOST) vk_note_device_lost();
     if (dr != VK_SUCCESS) fatal("vkCreateDevice failed: VkResult %d", (int)dr);
@@ -4301,6 +4303,7 @@ std::vector<VkFence> g_fw_free;
 
 void frame_waiter_thread() {
     platform::set_thread_name("GX2 frame wait");
+    platform::set_record_priority();
     for (;;) {
         VkFence f;
         uint64_t record;
@@ -4669,6 +4672,8 @@ static bool g_inval_dirty = true;
 void surfaces_changed() { g_inval_dirty = true; }
 static uint32_t surface_extent(const Surface* s) { return std::max<uint32_t>(s->dataSize, s->pitch * s->height * 4); }
 
+uint64_t g_inval_gen = 1;
+
 void invalidate(uint32_t flags, uint32_t addr, uint32_t size) {
     g_stat_invalidates++;
     static int logged = 0;
@@ -4703,6 +4708,7 @@ void invalidate(uint32_t flags, uint32_t addr, uint32_t size) {
             s->lastCheckedFrame = ~0ull;
             s->dirty = true;
             g_stat_invalidated_surfaces++;
+            g_inval_gen++;
             next_write_seq();  // draws must check their textures again (draw's fast path)
         }
     }

@@ -82,6 +82,7 @@ extern "C" { uint64_t g_draw_state_gen = 1; }
 extern "C" { uint32_t g_draw_dirty_mask = 0; }
 extern "C" { uint64_t g_target_state_gen = 1; }
 extern "C" { uint64_t g_fb_state_gen = 1; }
+extern "C" { uint64_t g_dyn_state_gen = 1; }
 extern "C" { uint64_t g_alu_const_gen[2] = {1, 1}; }
 
 constexpr uint32_t kSgDynamic = 1u << 0;
@@ -229,6 +230,7 @@ __attribute__((noinline)) static void apply_changed(uint32 first, const uint32* 
         g_alu_const_gen[0]++;
         g_alu_const_gen[1]++;
     }
+    if (dirty & kSgDynamic) g_dyn_state_gen++;
     if (dirty & ~kSgDynamic) {
         g_draw_state_gen++;
         g_draw_dirty_mask |= (dirty & ~kSgDynamic);
@@ -256,7 +258,6 @@ static void flush_shadow() {
 __attribute__((always_inline)) static inline void apply_regs_now(uint32 first, const uint32* v, uint32 n) {
     if (first > kNumRegs || n > kNumRegs - first) return;
     g_register_blocks.touch(first, n);
-    // uniform constants (most of the register traffic): no draw or shader state, nothing to compare
     if (first >= mmSQ_ALU_CONSTANT0_0 && first + n <= mmSQ_ALU_CONSTANT0_0 + 0x1000) {
         if (g_gen_stats) reg_stats(first, n, true, false);
         if (first < mmSQ_ALU_CONSTANT0_0 + 0x400) g_alu_const_gen[1]++;
@@ -265,7 +266,27 @@ __attribute__((always_inline)) static inline void apply_regs_now(uint32 first, c
         if (g_shadow && g_shadow != g_loaded_context) copy_words(&g_shadow[first], v, n);
         return;
     }
-    const uint32* r = &g_regs[first];
+    if ((first >= mmSQ_VTX_UNIFORM_BLOCK_START && first + n <= mmSQ_VTX_UNIFORM_BLOCK_START + 112) ||
+        (first >= mmSQ_PS_UNIFORM_BLOCK_START && first + n <= mmSQ_PS_UNIFORM_BLOCK_START + 112) ||
+        (first >= mmSQ_GS_UNIFORM_BLOCK_START && first + n <= mmSQ_GS_UNIFORM_BLOCK_START + 112)) {
+        if (g_gen_stats) reg_stats(first, n, false, false);
+        copy_words(&g_regs[first], v, n);
+        if (g_shadow && g_shadow != g_loaded_context) copy_words(&g_shadow[first], v, n);
+        return;
+    }
+    if ((n == 3 || n == 7) && first >= mmSQ_VTX_ATTRIBUTE_BLOCK_START && first + n <= mmSQ_VTX_ATTRIBUTE_BLOCK_START + 112 &&
+        (first - mmSQ_VTX_ATTRIBUTE_BLOCK_START) % 7 == 0 && g_regs[first + 2] == v[2]) {
+        if (g_gen_stats) reg_stats(first, n, false, false);
+        copy_words(&g_regs[first], v, n);
+        if (g_shadow && g_shadow != g_loaded_context) copy_words(&g_shadow[first], v, n);
+        return;
+    }
+    uint32* r = &g_regs[first];
+    if (n == 1 && r[0] == v[0]) {
+        if (g_gen_stats) reg_stats(first, 1, false, true);
+        if (g_shadow && g_shadow != g_loaded_context) g_shadow[first] = v[0];
+        return;
+    }
     uint32 i = 0;
     while (i < n && r[i] == v[i]) i++;
     if (g_gen_stats) reg_stats(first, n, false, i == n);
@@ -345,10 +366,12 @@ static std::vector<uint32>& g_q_pending = g_q_pending_store.value;
 static std::vector<uint32>& g_q_work = g_q_work_store.value;
 static bool g_q_waiting = false;
 static uint64_t g_fence_issued = 0, g_fence_done = 0;
+static bool g_gx2_prof = false;
 
 static void render_thread_main() {
+    g_gx2_prof = getenv("PAINTSPLASH_DRAW_PROF") != nullptr;
     platform::set_thread_name("GX2 render");
-    platform::set_thread_high_priority();
+    platform::set_critical_priority();
     platform::prefer_big_cores();
     for (;;) {
         {
@@ -394,8 +417,8 @@ static void enqueue2(Op op, bool hasHead, uint32 head, const uint32* payload, ui
     uint32* w = g_q_pending.data() + at;
     *w++ = op | (total << 8);
     if (hasHead) *w++ = head;
-    memcpy(w, payload, n * 4);
-    if (g_q_waiting) g_q_cv.notify_one();
+    copy_words(w, payload, n);
+    if (g_q_waiting && (op != OP_SET_REGS || g_q_pending.size() >= 64)) g_q_cv.notify_one();
 }
 static void enqueue(Op op, const uint32* payload, uint32 n) { enqueue2(op, false, 0, payload, n); }
 
@@ -487,8 +510,19 @@ bool display_list_recording() { return recording() != nullptr; }
 // (no stack canary for the value passed by address: it is only read)
 __attribute__((no_stack_protector)) void set_reg(uint32 reg, uint32 value) { emit2(OP_SET_REGS, true, reg, &value, 1); }
 
+struct Gx2Prof {
+    uint64_t setRegs = 0, draw = 0, pm4 = 0, swap = 0, other = 0, setRegsCalls = 0, pm4Calls = 0, frames = 0;
+};
+static Gx2Prof g_gprof;
+static inline uint64_t gprof_ns() {
+    timespec ts{};
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
+}
+
 void execute(const uint32* words, uint32 count) {
     uint32 i = 0;
+    const bool prof = g_gx2_prof;
     while (i < count) {
         uint32 hdr = words[i];
         Op op = (Op)(hdr & 0xFF);
@@ -497,8 +531,32 @@ void execute(const uint32* words, uint32 count) {
             LOG("[gx2] corrupt display list command %08X", hdr);
             return;
         }
-        if (op == OP_SET_REGS && n) apply_regs(words[i + 1], &words[i + 2], n - 1);
-        else execute_one(op, &words[i + 1], n);
+        if (op == OP_SET_REGS && n) {
+            const uint64_t t0 = prof ? gprof_ns() : 0;
+            apply_regs(words[i + 1], &words[i + 2], n - 1);
+            if (prof) { g_gprof.setRegs += gprof_ns() - t0; g_gprof.setRegsCalls++; }
+        } else if (!prof) {
+            execute_one(op, &words[i + 1], n);
+        } else {
+            const uint64_t t0 = gprof_ns();
+            execute_one(op, &words[i + 1], n);
+            const uint64_t dt = gprof_ns() - t0;
+            if (op == OP_DRAW || op == OP_DRAW_INDEXED) g_gprof.draw += dt;
+            else if (op == OP_CALL_PM4) { g_gprof.pm4 += dt; g_gprof.pm4Calls++; }
+            else if (op == OP_SWAP) {
+                g_gprof.swap += dt;
+                if (++g_gprof.frames >= 300) {
+                    const double inv = 1.0 / (g_gprof.frames * 1e6);
+                    LOG("[gx2prof] render ms/frame: setRegs %.2f (%llu/f) draw %.2f pm4 %.2f (%llu/f) swap %.2f other %.2f",
+                        g_gprof.setRegs * inv, (unsigned long long)(g_gprof.setRegsCalls / g_gprof.frames),
+                        g_gprof.draw * inv, g_gprof.pm4 * inv, (unsigned long long)(g_gprof.pm4Calls / g_gprof.frames),
+                        g_gprof.swap * inv, g_gprof.other * inv);
+                    g_gprof = {};
+                }
+            } else if (op != OP_CALL) {
+                g_gprof.other += dt;
+            }
+        }
         i += 1 + n;
     }
 }
@@ -534,6 +592,7 @@ static void set_context(uint32 ctx) {
     g_draw_state_gen++;
     g_target_state_gen++;
     g_fb_state_gen++;
+    g_dyn_state_gen++;
     g_alu_const_gen[0]++;
     g_alu_const_gen[1]++;
     g_draw_dirty_mask |= kSgOther;
@@ -1359,6 +1418,7 @@ void gx2_ss_load(ss::Reader& r) {
     g_draw_state_gen++;
     g_target_state_gen++;
     g_fb_state_gen++;
+    g_dyn_state_gen++;
     g_alu_const_gen[0]++;
     g_alu_const_gen[1]++;
     g_draw_dirty_mask |= kSgOther;

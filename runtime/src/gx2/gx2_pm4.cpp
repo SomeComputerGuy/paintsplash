@@ -197,7 +197,17 @@ struct Pm4Decoder {
             switch (it) {
             case 0x69: case 0x74: set_generic(LATTE_REG_BASE_CONTEXT, data, nWords, fw + fr.count); break;
             case 0x6D: set_generic(LATTE_REG_BASE_RESOURCE, data, nWords); break;
-            case 0x6A: set_generic(LATTE_REG_BASE_ALU_CONST, data, nWords); break;
+            case 0x6A:
+                if (nWords > 1 && data[0] < 0x1000 && nWords - 1 <= 0x1000 - data[0]) {
+                    const uint32 first = LATTE_REG_BASE_ALU_CONST + data[0];
+                    const uint32 cnt = nWords - 1;
+                    apply_regs_exec(first, data + 1, cnt);
+                    if (ctx_control0 == 0x80000077)
+                        for (uint32 k = 0; k < cnt; k++) if (shadow[first + k]) st32(shadow[first + k], data[1 + k]);
+                } else {
+                    set_generic(LATTE_REG_BASE_ALU_CONST, data, nWords);
+                }
+                break;
             case 0x6E: set_generic(LATTE_REG_BASE_SAMPLER, data, nWords); break;
             case 0x68: set_generic(LATTE_REG_BASE_CONFIG, data, nWords); break;
             case 0x6F: set_generic(mmSQ_VTX_BASE_VTX_LOC, data, nWords); break;
@@ -270,6 +280,123 @@ struct Pm4Decoder {
             fr.i += 1 + nWords;
         }
     }
+    struct Pm4Op {
+        uint8_t kind = 0;
+        uint32_t regOrAddr = 0;
+        uint32_t offOrCnt = 0;
+        uint32_t cnt = 0;
+    };
+    struct Pm4CachedList {
+        uint32_t addr = 0, count = 0;
+        uint32_t firstRaw = 0, midRaw = 0, lastRaw = 0;
+        uint64_t gen = 0;
+        bool valid = false, compilable = false;
+        std::vector<uint32_t> words;
+        std::vector<Pm4Op> ops;
+    };
+    static constexpr uint32_t kPm4CacheSlots = 2048;
+    std::vector<Pm4CachedList> list_cache_;
+
+    void clear_list_cache() {
+        for (auto& e : list_cache_) e.valid = false;
+    }
+    bool try_compile_list(Pm4CachedList& e) {
+        e.ops.clear();
+        const uint32_t* fw = e.words.data();
+        const uint32_t count = e.count;
+        uint32_t i = 0;
+        while (i < count) {
+            const uint32_t w = fw[i];
+            const uint32_t type = w >> 30;
+            if (type == 2) { i++; continue; }
+            if (type != 3) return false;
+            const uint32_t it = (w >> 8) & 0xFF;
+            const uint32_t nWords = ((w >> 16) & 0x3FFF) + 1;
+            if (i + 1 + nWords > count) return false;
+            const uint32_t dataOff = i + 1;
+            const uint32_t* data = fw + dataOff;
+            auto add_set = [&](uint32_t base) -> bool {
+                if (!nWords) return true;
+                const uint32_t c = nWords - 1;
+                const uint64_t first64 = (uint64_t)base + data[0];
+                if (first64 >= kNumRegs || c > kNumRegs - (uint32_t)first64) return false;
+                const uint32_t first = (uint32_t)first64;
+                if (base == LATTE_REG_BASE_CONTEXT && c && first <= mmSQ_VTX_SEMANTIC_CLEAR && first + c > mmSQ_VTX_SEMANTIC_CLEAR) return false;
+                if (c) e.ops.push_back({0, first, dataOff + 1, c});
+                return true;
+            };
+            switch (it) {
+            case 0x69: case 0x74: if (!add_set(LATTE_REG_BASE_CONTEXT)) return false; break;
+            case 0x6D: if (!add_set(LATTE_REG_BASE_RESOURCE)) return false; break;
+            case 0x6A: if (!add_set(LATTE_REG_BASE_ALU_CONST)) return false; break;
+            case 0x6E: if (!add_set(LATTE_REG_BASE_SAMPLER)) return false; break;
+            case 0x68: if (!add_set(LATTE_REG_BASE_CONFIG)) return false; break;
+            case 0x6F: if (!add_set(mmSQ_VTX_BASE_VTX_LOC)) return false; break;
+            case 0x2A: if (nWords >= 1) e.ops.push_back({0, REGADDR::VGT_DMA_INDEX_TYPE, dataOff, 1}); break;
+            case 0x2F: if (nWords >= 1) e.ops.push_back({3, REGADDR::VGT_DMA_NUM_INSTANCES, data[0] ? data[0] : 1u, 1}); break;
+            case 0x27: if (nWords >= 5) e.ops.push_back({1, data[1], data[3], 0}); break;
+            case 0x2D: if (nWords >= 1) e.ops.push_back({2, 0, data[0], 0}); break;
+            default: return false;
+            }
+            i += 1 + nWords;
+        }
+        return true;
+    }
+    void run_compiled_list(const Pm4CachedList& e) {
+        const uint32_t* w = e.words.data();
+        for (const Pm4Op& op : e.ops) {
+            if (op.kind == 0) {
+                apply_regs_exec(op.regOrAddr, w + op.offOrCnt, op.cnt);
+            } else if (op.kind == 1) {
+                draw(reg(REGADDR::VGT_PRIMITIVE_TYPE), op.offOrCnt, idx_type(), op.regOrAddr, reg(mmSQ_VTX_BASE_VTX_LOC));
+            } else if (op.kind == 2) {
+                if (((reg(REGADDR::SQ_CONFIG) >> 24) & 0xFF) != 0xE4)
+                    draw(reg(REGADDR::VGT_PRIMITIVE_TYPE), op.offOrCnt, 0, 0, reg(mmSQ_VTX_BASE_VTX_LOC));
+            } else {
+                uint32_t n = op.offOrCnt;
+                apply_regs_exec(op.regOrAddr, &n, 1);
+            }
+        }
+    }
+    void decode_guest(uint32_t addr, uint32_t count) {
+        if (!count || (uint64_t)addr + (uint64_t)count * 4ull > 0x100000000ull) return;
+        if (ctx_control0 != 0x80000077 && count <= 4096) {
+            if (list_cache_.empty()) list_cache_.resize(kPm4CacheSlots);
+            const uint32_t slot = ((addr >> 2) ^ (count * 2654435761u)) & (kPm4CacheSlots - 1);
+            Pm4CachedList& e = list_cache_[slot];
+            const uint8_t* raw = mem::ptr(addr);
+            uint32_t firstRaw, midRaw, lastRaw;
+            memcpy(&firstRaw, raw, 4);
+            memcpy(&midRaw, raw + (count >> 1) * 4, 4);
+            memcpy(&lastRaw, raw + (count - 1) * 4, 4);
+            if (e.valid && e.addr == addr && e.count == count &&
+                e.firstRaw == firstRaw && e.midRaw == midRaw && e.lastRaw == lastRaw &&
+                memw::unchanged_since(addr, count * 4, e.gen)) {
+                if (e.compilable) run_compiled_list(e);
+                else decode(e.words.data(), count);
+                return;
+            }
+            const uint64_t gen = memw::now();
+            e.words.resize(count);
+            pm4_load_be32(e.words.data(), raw, count);
+            e.addr = addr;
+            e.count = count;
+            e.firstRaw = firstRaw;
+            e.midRaw = midRaw;
+            e.lastRaw = lastRaw;
+            e.gen = gen;
+            e.compilable = try_compile_list(e);
+            e.valid = true;
+            if (e.compilable) run_compiled_list(e);
+            else decode(e.words.data(), count);
+            return;
+        }
+        const size_t base = scratch_.size();
+        scratch_.resize(base + count);
+        pm4_load_be32(scratch_.data() + base, mem::ptr(addr), count);
+        decode(scratch_.data() + base, count);
+        scratch_.resize(base);
+    }
 };
 static Pm4Decoder& pm4_decoder() { static Pm4Decoder dec; return dec; }
 static std::mutex g_pm4_copy_mutex;
@@ -279,13 +406,14 @@ static uint32 g_pm4_copy_next = 1;
 void pm4_execute_payload(const uint32_t* p, uint32_t n) {
     if (!n) return;
     if (n > 2 && p[2] == 3) { pm4_decoder().decode(p + 3, n - 3); return; }
-    std::vector<uint32_t> words;
     if (n > 2 && p[2] == 1) {
         uint32 count = p[1] / 4;
         if (count > kPm4MaxWords) { LOG("[gx2] PM4 display list too large (%u words), truncated", count); count = kPm4MaxWords; }
-        words.resize(count);
-        for (uint32 k = 0; k < count; k++) words[k] = ld32(p[0] + 4 * k);
-    } else {
+        pm4_decoder().decode_guest(p[0], count);
+        return;
+    }
+    std::vector<uint32_t> words;
+    {
         std::lock_guard<std::mutex> lk(g_pm4_copy_mutex);
         auto it = g_pm4_copies.find(p[0]);
         if (it == g_pm4_copies.end()) { static bool logged = false; if (!logged) { logged = true; LOG("[gx2] PM4 copied display list %u no longer available", p[0]); } return; }
@@ -314,6 +442,7 @@ void pm4_ss_load_copies(const uint32_t* p, uint32_t n) {
     Pm4Decoder& dec = pm4_decoder();
     dec.ctx_control0 = 0;
     dec.shadow.assign(kNumRegs, 0);
+    dec.clear_list_cache();
     if (!p || n < 2) return;
     uint32 next = p[0], entries = p[1], max_id = 0;
     size_t i = 2;
@@ -357,7 +486,7 @@ HLE(gx2, GX2CopyDisplayList) {
         bool inline_copy = gx2::display_list_recording();
         uint32 at = inline_copy ? 3 : 0;
         std::vector<uint32_t> words(at + count);
-        for (uint32 k = 0; k < count; k++) words[at + k] = ld32(addr + 4 * k);
+        gx2::pm4_load_be32(words.data() + at, mem::ptr(addr), count);
         if (inline_copy) {
             words[2] = 3;
             gx2::emit(gx2::OP_CALL_PM4, words.data(), (uint32)words.size());

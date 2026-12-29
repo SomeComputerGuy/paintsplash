@@ -20,6 +20,9 @@ inline void set_detailed_log(bool on) { g_detailed_log = on || g_always_detailed
 // name of the calling thread, as shown by debuggers and profilers (truncated to 15 characters on Linux)
 void set_thread_name(const char* name);
 void set_thread_high_priority();
+void set_critical_priority();
+void set_record_priority();
+void set_normal_priority();
 void prefer_big_cores();
 int thread_id();
 void set_background_priority(int thread, bool background);

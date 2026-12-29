@@ -8,6 +8,11 @@
 #include "gx2_surface_calc.h"
 #include "gx2_texture_regs.h"
 #include "runtime.h"
+#if defined(__aarch64__) || defined(_M_ARM64)
+#include <arm_neon.h>
+#elif defined(__SSSE3__)
+#include <tmmintrin.h>
+#endif
 
 using namespace Latte;
 using gx2::set_reg;
@@ -325,8 +330,23 @@ static void uniform_regs(uint32 stageBase, uint32 offset, uint32 count, uint32 v
     if (offset & 0x8000) return;
     count &= ~3u;
     if (offset + count > 0x400) count = 0x400 - std::min<uint32>(offset, 0x400);
-    uint32 tmp[0x400];  // on the stack: per thread (several cores record display lists at once), no TLS lookup
-    for (uint32 i = 0; i < count; i++) tmp[i] = ld32(values + 4 * i);
+    if (!count || (uint64_t)values + (uint64_t)count * 4ull > 0x100000000ull) return;
+    uint32 tmp[0x400];
+    const uint8_t* src = mem::ptr(values);
+    uint32 i = 0;
+#if defined(__aarch64__) || defined(_M_ARM64)
+    for (; i + 4 <= count; i += 4) {
+        uint8x16_t v = vld1q_u8(src + i * 4);
+        vst1q_u8((uint8_t*)(tmp + i), vrev32q_u8(v));
+    }
+#elif defined(__SSSE3__)
+    const __m128i shuf = _mm_set_epi8(12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3);
+    for (; i + 4 <= count; i += 4) {
+        __m128i v = _mm_loadu_si128((const __m128i*)(src + i * 4));
+        _mm_storeu_si128((__m128i*)(tmp + i), _mm_shuffle_epi8(v, shuf));
+    }
+#endif
+    for (; i < count; i++) tmp[i] = ld32(values + 4 * i);
     set_regs(mmSQ_ALU_CONSTANT0_0 + stageBase + offset, tmp, count);
 }
 HLE(gx2, GX2SetVertexUniformReg) { uniform_regs(0x400, arg(c, 0), arg(c, 1), arg(c, 2)); }

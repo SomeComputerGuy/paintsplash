@@ -314,6 +314,40 @@ void set_thread_high_priority() {
 #endif
 }
 
+void set_critical_priority() {
+#ifdef __ANDROID__
+    perf_hint_add_thread();
+#endif
+    if (getenv("PAINTSPLASH_NO_QOS")) return;
+#ifdef __APPLE__
+    pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
+#else
+    const id_t tid = (id_t)syscall(SYS_gettid);
+    if (setpriority(PRIO_PROCESS, tid, -12) != 0) setpriority(PRIO_PROCESS, tid, -8);
+#endif
+}
+
+void set_record_priority() {
+#ifdef __ANDROID__
+    perf_hint_add_thread();
+#endif
+    if (getenv("PAINTSPLASH_NO_QOS")) return;
+#ifdef __APPLE__
+    pthread_set_qos_class_self_np(QOS_CLASS_USER_INITIATED, 0);
+#else
+    setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), -4);
+#endif
+}
+
+void set_normal_priority() {
+    if (getenv("PAINTSPLASH_NO_QOS")) return;
+#ifdef __APPLE__
+    pthread_set_qos_class_self_np(QOS_CLASS_DEFAULT, 0);
+#else
+    setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), 0);
+#endif
+}
+
 #ifdef __APPLE__
 int thread_id() { return 0; }
 void set_background_priority(int, bool) {}
