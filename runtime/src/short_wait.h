@@ -14,11 +14,11 @@ class ShortWaits {
     std::array<uint8_t, 64> score;
     uint8_t& at(uint32_t key) { return score[(key * 0x9E3779B1u) >> 26]; }
 public:
-    static constexpr std::chrono::microseconds kLimit{100};
     static std::chrono::microseconds limit() {
-        static const auto v = std::thread::hardware_concurrency() <= 4
-            ? std::chrono::microseconds(20)
-            : std::chrono::microseconds(100);
+        static const auto v = [] {
+            const unsigned hc = std::thread::hardware_concurrency();
+            return (hc > 0 && hc <= 4) ? std::chrono::microseconds(20) : std::chrono::microseconds(100);
+        }();
         return v;
     }
     ShortWaits() { score.fill(2); }

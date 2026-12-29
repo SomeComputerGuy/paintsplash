@@ -688,6 +688,12 @@ static void set_default_state() {
     clip.set_DX_LINEAR_ATTR_CLIP_ENA(true);
     set_reg(REGADDR::PA_CL_CLIP_CNTL, clip.getRawValue());
     set_reg(mmDB_DEPTH_CLEAR, fbits(1.0f));
+    for (uint32 base : {(uint32)mmSQ_VTX_UNIFORM_BLOCK_START, (uint32)mmSQ_PS_UNIFORM_BLOCK_START, (uint32)mmSQ_GS_UNIFORM_BLOCK_START})
+        for (uint32 i = 0; i < 16; i++) {
+            set_reg(base + i * 7 + 3, 1);
+            set_reg(base + i * 7 + 6, 0xC0000000u);
+        }
+    for (uint32 i = 0; i < 32; i++) set_reg(mmSQ_VTX_ATTRIBUTE_BLOCK_START + i * 7 + 6, 0xC0000000u);
     for (uint32 i = 0; i < std::size(g_special_state); i++) emit(OP_SPECIAL_STATE, {i, 0});
 }
 
@@ -1337,6 +1343,14 @@ void gx2_ss_load(ss::Reader& r) {
     g_loaded_context = nullptr;
     g_shader_state_gen++;
     g_draw_state_gen++;
+    g_target_state_gen++;
+    g_draw_dirty_mask |= kSgOther;
+    for (uint32 base : {(uint32)mmSQ_VTX_UNIFORM_BLOCK_START, (uint32)mmSQ_PS_UNIFORM_BLOCK_START, (uint32)mmSQ_GS_UNIFORM_BLOCK_START})
+        for (uint32 i = 0; i < 16; i++) {
+            g_regs[base + i * 7 + 3] = 1;
+            g_regs[base + i * 7 + 6] = 0xC0000000u;
+        }
+    for (uint32 i = 0; i < 32; i++) g_regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + i * 7 + 6] = 0xC0000000u;
     g_swap_interval = std::max<uint32>(r.u32(), 1);
     uint64_t guest_swaps = r.u64();
     {

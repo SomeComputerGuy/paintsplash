@@ -131,29 +131,6 @@ namespace LatteDecompiler
 			uniformOffsets.offset_texScale[t] = uniformCurrentOffset;
 			uniformCurrentOffset += 8;
 		}
-		for (sint32 t = 0; t < LATTE_NUM_MAX_TEX_UNITS; t++)
-		{
-			if (!decompilerContext->analyzer.texUnitUsesResInfo.test(t))
-				continue;
-			if (compatNeedFragCoordScalePadding)
-			{
-				if (rendererType == RendererAPI::OpenGL)
-				{
-					uniformCurrentOffset = (uniformCurrentOffset + 7)&~7;
-					shaderSrc->add("uniform vec2 uf_fragCoordScaleCompatPadding;" _CRLF); uniformCurrentOffset += 8;
-				}
-				else
-				{
-					uniformCurrentOffset = (uniformCurrentOffset + 15)&~15;
-					shaderSrc->add("uniform vec4 uf_fragCoordScaleCompatPadding;" _CRLF); uniformCurrentOffset += 16;
-				}
-				compatNeedFragCoordScalePadding = false;
-			}
-			uniformCurrentOffset = (uniformCurrentOffset + 15) & ~15;
-			shaderSrc->addFmt("uniform ivec4 uf_tex{}ResInfo;" _CRLF, t);
-			uniformOffsets.offset_texResInfo[t] = uniformCurrentOffset;
-			uniformCurrentOffset += 16;
-		}
 		// define uf_verticesPerInstance + uf_streamoutBufferBaseX
 		if (decompilerContext->analyzer.useSSBOForStreamout &&
 			(shader->shaderType == LatteConst::ShaderType::Vertex && decompilerContext->options->usesGeometryShader == false) ||

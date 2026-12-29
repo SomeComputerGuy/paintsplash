@@ -59,7 +59,7 @@ inline size_t add_relaxed_precision(std::vector<uint32_t>& words) {
     bool foundInsert = false, inFunc = false;
 
     auto is_safe_glsl_ext = [](uint32_t e) {
-        return e == 4u || e == 37u || e == 40u || e == 43u || e == 46u;  // FAbs, FMin, FMax, FClamp, FMix
+        return e == 4u || e == 37u || e == 40u || e == 43u || e == 46u;
     };
 
     for (size_t i = 5; i < words.size();) {
@@ -112,7 +112,6 @@ inline size_t add_relaxed_precision(std::vector<uint32_t>& words) {
                 defType[res] = words[i + 1];
                 add_op(res, root_of(words[i + 3]));
             } else if (op == kOpFunctionCall && count >= 4) {
-                // Taint all helper call inputs (mul_nonIEEE, clampFI32, paintsplash_finite, redcCUBE, etc.)
                 if (words[i + 2] < bound) tainted[words[i + 2]] = 1;
                 for (uint32_t k = 4; k < count; ++k)
                     if (words[i + k] < bound) tainted[words[i + k]] = 1;
@@ -145,13 +144,11 @@ inline size_t add_relaxed_precision(std::vector<uint32_t>& words) {
                 defType[res] = words[i + 1];
                 for (uint32_t k = 3; k + 1 < count; k += 2) add_op(res, words[i + k]);
             } else if ((op >= 87 && op <= 108) || (op >= 207 && op <= 215)) {
-                // Image sample/fetch/gather/query and derivative instructions: taint all inputs
                 const uint32_t start = (op == 99) ? 1u : 3u;
                 for (uint32_t k = start; k < count; ++k)
                     if (words[i + k] < bound) tainted[words[i + k]] = 1;
             } else if (op == kOpFDiv || op == kOpFRem || op == kOpFMod || op == kOpDot || op == kOpConvertFToU || op == kOpConvertFToS ||
                        op == kOpIsNan || op == kOpIsInf || (op >= 170 && op <= 206)) {
-                // Divisions, dot products, comparisons, conversions, and integer/bitwise ops keep full FP32 inputs
                 if (count >= 3 && words[i + 2] < bound) {
                     defOp[words[i + 2]] = (uint16_t)op;
                     defType[words[i + 2]] = words[i + 1];
@@ -210,7 +207,7 @@ inline size_t add_relaxed_precision(std::vector<uint32_t>& words) {
     for (uint32_t id : add) {
         out.push_back((3u << 16) | kOpDecorate);
         out.push_back(id);
-        out.push_back(0u);  // RelaxedPrecision
+        out.push_back(0u);
     }
     out.insert(out.end(), words.begin() + insertPos, words.end());
     words.swap(out);

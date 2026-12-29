@@ -660,6 +660,7 @@ struct State {
     struct CachedView { VkImage img; VkImageAspectFlags aspect; VkImageView view; };
     struct CachedFb { VkRenderPass pass; VkImageView v0, v1; uint32_t w, h; VkFramebuffer fb; };
     std::vector<CachedView> viewCache;
+    std::mutex fbMutex;
     std::vector<CachedFb> fbCache;
     uint64_t generated = 0, withCoverage = 0, skipped[SKIPS] = {};
     VkQueryPool queries = VK_NULL_HANDLE;
@@ -1503,19 +1504,22 @@ void record(VkCommandBuffer cmd, const Shown& to) {
         const VkRenderPass pass = found.count ? S.movingPass : S.pass;
         const VkImageView v0 = window[k], v1 = found.count ? S.orderView : VK_NULL_HANDLE;
         VkFramebuffer fb = VK_NULL_HANDLE;
-        for (const auto& c : S.fbCache)
-            if (c.pass == pass && c.v0 == v0 && c.v1 == v1 && c.w == w && c.h == h) { fb = c.fb; break; }
-        if (!fb) {
-            const VkImageView views[2] = {v0, v1};
-            VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
-            fi.renderPass = pass;
-            fi.attachmentCount = found.count ? 2 : 1;
-            fi.pAttachments = views;
-            fi.width = w;
-            fi.height = h;
-            fi.layers = 1;
-            VK_CHECK(vkCreateFramebuffer(R.device, &fi, nullptr, &fb));
-            S.fbCache.push_back({pass, v0, v1, w, h, fb});
+        {
+            std::lock_guard<std::mutex> lk(S.fbMutex);
+            for (const auto& c : S.fbCache)
+                if (c.pass == pass && c.v0 == v0 && c.v1 == v1 && c.w == w && c.h == h) { fb = c.fb; break; }
+            if (!fb) {
+                const VkImageView views[2] = {v0, v1};
+                VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
+                fi.renderPass = pass;
+                fi.attachmentCount = found.count ? 2 : 1;
+                fi.pAttachments = views;
+                fi.width = w;
+                fi.height = h;
+                fi.layers = 1;
+                VK_CHECK(vkCreateFramebuffer(R.device, &fi, nullptr, &fb));
+                S.fbCache.push_back({pass, v0, v1, w, h, fb});
+            }
         }
         begin(cmd, pass, fb, w, h);
         if (found.count) {
@@ -1553,18 +1557,25 @@ void forget_image(VkImage img) {
     }
 }
 
-void forget_window_views() {
-    if (S.fbCache.empty()) return;
-    auto old = std::move(S.fbCache);
-    S.fbCache.clear();
-    on_complete([old = std::move(old)] {
+void forget_window_views(bool immediate) {
+    decltype(S.fbCache) old;
+    {
+        std::lock_guard<std::mutex> lk(S.fbMutex);
+        if (S.fbCache.empty()) return;
+        old = std::move(S.fbCache);
+        S.fbCache.clear();
+    }
+    if (immediate) {
         for (const auto& c : old) vkDestroyFramebuffer(R.device, c.fb, nullptr);
-    });
+    } else {
+        on_complete([old = std::move(old)] {
+            for (const auto& c : old) vkDestroyFramebuffer(R.device, c.fb, nullptr);
+        });
+    }
 }
 
 void destroy() {
-    for (const auto& c : S.fbCache) vkDestroyFramebuffer(R.device, c.fb, nullptr);
-    S.fbCache.clear();
+    forget_window_views(true);
     for (const auto& c : S.viewCache) vkDestroyImageView(R.device, c.view, nullptr);
     S.viewCache.clear();
     release_order();

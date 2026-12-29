@@ -5,7 +5,7 @@
 namespace memw {
 namespace {
 constexpr uint32_t kPageBits = 12;
-constexpr uint32_t kCoarseBits = 18;  // 256 KiB per block -> 128 KiB table, L2-resident
+constexpr uint32_t kCoarseBits = 18;
 constexpr uint32_t kPagesPerCoarse = 1u << (kCoarseBits - kPageBits);
 std::atomic<uint64_t> g_coarse[1u << (32 - kCoarseBits)];
 std::atomic<uint64_t> g_pages[1u << (32 - kPageBits)];

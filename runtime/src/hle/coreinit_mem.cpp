@@ -198,9 +198,19 @@ constexpr bool kGivesBack = false;
 constexpr bool kGivesBack = true;
 #endif
 
+static bool low_memory_enabled() {
+    static const bool on = [] {
+        const char* e = getenv("PAINTSPLASH_LOW_MEMORY");
+        return kGivesBack && e && atoi(e) != 0;
+    }();
+    return on;
+}
+
 static bool periodic_give_back() {
-    static const bool on = kGivesBack && getenv("PAINTSPLASH_LOW_MEMORY") != nullptr &&
-                           (!getenv("PAINTSPLASH_SAFE_MODE") || atoi(getenv("PAINTSPLASH_SAFE_MODE")) == 0);
+    static const bool on = [] {
+        const char* s = getenv("PAINTSPLASH_SAFE_MODE");
+        return low_memory_enabled() && (!s || atoi(s) == 0);
+    }();
     return on;
 }
 
@@ -610,7 +620,7 @@ void mem_on_swap() {
 }
 
 void mem_on_leave() {
-    if (!kGivesBack || !g_lists || g_heap_lost.load(std::memory_order_relaxed) || !g_mem_tree_mutex.try_lock()) return;
+    if (!low_memory_enabled() || !g_lists || g_heap_lost.load(std::memory_order_relaxed) || !g_mem_tree_mutex.try_lock()) return;
     uint32_t left = UINT32_MAX;
     for (uint32_t h = ld32(g_lists + 0x18); h; h = ld32(h + 8)) give_back_free(h, left, 0);
     g_mem_tree_mutex.unlock();

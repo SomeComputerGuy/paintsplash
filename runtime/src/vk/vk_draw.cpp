@@ -6,7 +6,7 @@ extern "C" uint64_t g_shader_state_gen;  // gx2_core.cpp: bumped by shader-relev
 extern "C" uint64_t g_draw_state_gen;
 extern "C" uint32_t g_draw_dirty_mask;
 extern "C" uint64_t g_target_state_gen;
-constexpr uint32_t kSgPsTex = 1u << 1, kSgVsTex = 1u << 2, kSgScissor = 1u << 3;    // gx2_core.cpp: bumped by any non-data register change (draw fast path)
+constexpr uint32_t kSgPsTex = 1u << 1, kSgVsTex = 1u << 2, kSgScissor = 1u << 3;
 // Draw calls on Vulkan: shader translation (Cemu decompiler, GLSL -> SPIR-V), pipelines, resource
 // binding and primitive submission. Binding conventions are those of
 // the Vulkan GLSL the decompiler emits (one descriptor set per stage, as in Cemu's Vulkan renderer).
@@ -188,7 +188,6 @@ static Upload copy_deduped(SubmissionCopies& c, const void* src, uint32_t addr, 
         c.map[key] = {u, 0, 0, false};
         return u;
     }
-    // Uncached upload memory (dGPU / write-combined): compare against a cached host shadow copy.
     constexpr size_t kMaxShadowBytes = 8u << 20;
     if (SubmissionCopies::Copy* it = c.map.find(key)) {
         if (it->shadowOff + size <= c.shadow.size() && memcmp(c.shadow.data() + it->shadowOff, src, size) == 0) {
@@ -745,10 +744,9 @@ struct Shader {
     bool used = false;                            // a draw asked for it this session (mark_used)
     uint32_t varsRange = 0;                       // size of the uniform-variable block
     uint32_t gatherUnits = 0;
-    uint32_t texResInfoMask = 0;
     game_effects::Effect effect = game_effects::NONE;
     uint32_t blockRange[LATTE_NUM_MAX_UNIFORM_BUFFERS] = {};  // size bound for each uniform block
-    struct ActiveUbo { uint8_t slot; uint8_t binding; };      // sorted by binding; slot 0xFF = uniformVars
+    struct ActiveUbo { uint8_t slot; uint8_t binding; };
     ActiveUbo activeUbos[LATTE_NUM_MAX_UNIFORM_BUFFERS + 1] = {};
     uint8_t activeUboCount = 0;
     std::atomic<int> state{CS_PENDING};       // translation: CS_FAILED, CS_DEFERRED, else see mod
@@ -1079,9 +1077,6 @@ static void create_set_layout(Shader* sh) {
     }
     std::sort(sh->activeUbos, sh->activeUbos + sh->activeUboCount,
               [](const Shader::ActiveUbo& a, const Shader::ActiveUbo& b) { return a.binding < b.binding; });
-    sh->texResInfoMask = 0;
-    for (sint32 t = 0; t < LATTE_NUM_MAX_TEX_UNITS; t++)
-        if (dec->uniform.loc_texResInfo[t] >= 0) sh->texResInfoMask |= 1u << t;
     // the limit counts both stages of a pipeline layout
     sh->dynamicUbos = ubos <= R.props.limits.maxDescriptorSetUniformBuffersDynamic / 2;
     const VkDescriptorType uboType = sh->dynamicUbos ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC : VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
@@ -1910,7 +1905,6 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
             a->dsl = twin->dsl;
             a->bindings = twin->bindings;
             a->dynamicUbos = twin->dynamicUbos;
-            a->texResInfoMask = twin->texResInfoMask;
             a->varsRange = twin->varsRange;
             memcpy(a->blockRange, twin->blockRange, sizeof a->blockRange);
             memcpy(a->activeUbos, twin->activeUbos, sizeof a->activeUbos);
@@ -3273,7 +3267,6 @@ struct StageTextures {
     float unitScale[LATTE_NUM_MAX_TEX_UNITS];  // by texture unit: resolution scale of the bound surface (x)
     float unitScaleY[LATTE_NUM_MAX_TEX_UNITS]; // ... (y; the image sizes are rounded)
     uint32_t unitW[LATTE_NUM_MAX_TEX_UNITS], unitH[LATTE_NUM_MAX_TEX_UNITS];  // ... its guest size (0: none)
-    int32_t unitResInfo[LATTE_NUM_MAX_TEX_UNITS][4];  // base width, height/layers, layers/depth, mip levels
     Image* sampled[LATTE_NUM_MAX_TEX_UNITS];   // by binding: the image to prepare for sampling (prepare_sampled)
     Surface* surf[LATTE_NUM_MAX_TEX_UNITS];    // ... and the surface it belongs to (note_pass_reads)
     int count = 0;
@@ -3387,7 +3380,7 @@ static bool filters_linear(VkFormat f) {
     return ok;
 }
 
-static uint64_t g_set_cache_epoch = 0;  // bumped when cached sets/views are dropped
+static uint64_t g_set_cache_epoch = 0;
 struct TexUnitCache {
     uint32_t tw[7] = {}, sw[3] = {};
     uint32_t dim = 0, reach = 0;
@@ -3400,7 +3393,6 @@ struct TexUnitCache {
     VkSampler sampler = VK_NULL_HANDLE;
     float scaleX = 1.0f, scaleY = 1.0f;
     uint32_t w = 0, h = 0;
-    int32_t resInfo[4] = {1, 1, 1, 1};
 };
 static TexUnitCache g_tex_unit_cache[2][LATTE_NUM_MAX_TEX_UNITS];
 
@@ -3410,12 +3402,9 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
     auto& rm = dec->resourceMapping;
     const uint32_t texBase = vertex ? REGADDR::SQ_TEX_RESOURCE_WORD0_N_VS : REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS;
     const uint32_t samplerBase = vertex ? SAMPLER_BASE_INDEX_VERTEX : SAMPLER_BASE_INDEX_PIXEL;
-    const uint32_t resMask = sh->texResInfoMask;
     for (int u = 0; u < LATTE_NUM_MAX_TEX_UNITS; u++) {
         out.unitScale[u] = out.unitScaleY[u] = 1.0f;
         out.unitW[u] = out.unitH[u] = 0;
-        if (resMask & (1u << u))
-            out.unitResInfo[u][0] = out.unitResInfo[u][1] = out.unitResInfo[u][2] = out.unitResInfo[u][3] = 1;
     }
     out.count = rm.getTextureCount();
     out.ownTarget = false;
@@ -3463,7 +3452,6 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
                 out.unitScaleY[unit] = uc.scaleY;
                 out.unitW[unit] = uc.w;
                 out.unitH[unit] = uc.h;
-                if (resMask & (1u << unit)) memcpy(out.unitResInfo[unit], uc.resInfo, sizeof uc.resInfo);
                 continue;
             }
         }
@@ -3509,18 +3497,12 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
              regs[REGADDR::SQ_TEX_SAMPLER_WORD0_0 + (std::min<uint32_t>(samplerIdx, 17) + samplerBase) * 3 + 1],
              regs[REGADDR::SQ_TEX_SAMPLER_WORD0_0 + (std::min<uint32_t>(samplerIdx, 17) + samplerBase) * 3 + 2]);
         if (v) {
-            const Image& img = sharp ? *sharp : s->img;
             out.sampled[i] = sharp ? sharp : &s->img;  // prepared once the draw's textures are all resolved (prepare_sampled)
             out.surf[i] = s;
             out.unitScale[unit] = image_scale_x(s);
             out.unitScaleY[unit] = image_scale_y(s);
             out.unitW[unit] = s->width;
             out.unitH[unit] = s->height;
-            const auto dim = dec->textureUnitDim[unit];
-            out.unitResInfo[unit][0] = (int32_t)img.width;
-            out.unitResInfo[unit][1] = (int32_t)(dim == Latte::E_DIM::DIM_1D_ARRAY ? img.layers : img.height);
-            out.unitResInfo[unit][2] = (int32_t)(dim == Latte::E_DIM::DIM_2D_ARRAY ? img.layers : dim == Latte::E_DIM::DIM_3D ? img.depth : 0);
-            out.unitResInfo[unit][3] = (int32_t)img.mips;
         }
         else v = null_texture(type == VK_IMAGE_VIEW_TYPE_CUBE_ARRAY && !R.features.imageCubeArray ? VK_IMAGE_VIEW_TYPE_CUBE : type);
         out.view[i] = v;
@@ -3552,7 +3534,6 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
             uc.scaleY = out.unitScaleY[unit];
             uc.w = out.unitW[unit];
             uc.h = out.unitH[unit];
-            memcpy(uc.resInfo, out.unitResInfo[unit], sizeof uc.resInfo);
             uc.valid = true;
         }
     }
@@ -3875,10 +3856,6 @@ static StageBind prepare_stage(const uint32_t* regs, Shader* sh, bool vertex,
                 at(e.uniformLocation)[0] = known ? tex.unitScale[e.texUnit] : 1.0f;
                 at(e.uniformLocation)[1] = known ? tex.unitScaleY[e.texUnit] : 1.0f;
             }
-            for (uint32_t m = sh->texResInfoMask; m; m &= m - 1) {
-                const int t = std::countr_zero(m);
-                memcpy(at(dec->uniform.loc_texResInfo[t]), tex.unitResInfo[t], 16);
-            }
             LastVars& last = g_last_vars[vertex ? 0 : 1];
             if (last.serial != R.cmdSerial || last.size != size || memcmp(last.data.data(), vars.data(), size) != 0) {
                 last.u = upload_alloc(size, uboAlign);
@@ -3979,6 +3956,13 @@ static bool ensure_pass(Surface* const* colors, const uint32_t* colorSlices, Sur
     if (depth && depthWritten) {
         before_write(depth->img);
         if (depth == g_depth_copy.from) g_depth_copy.made = false;
+    }
+    if (g_color_copy.waits) {
+        for (int i = 0; i < 8; i++)
+            if (colors[i] && (colors[i] == g_color_copy.from || colors[i] == g_color_copy.to)) {
+                make_color_copy();
+                break;
+            }
     }
     if (R.pass) {
         bool same = R.passDepth == depth && (!depth || R.passDepthSlice == depthSlice) && !(R.passDepthRead ? depthWritten : depthRead);
@@ -7253,10 +7237,11 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         mark_gpu_written(colors[0]);
         return;
     }
-    for (int i = 0; i < 8; i++)
-        if ((replaced >> (8 + i)) & 1) before_write(colors[i]->img, true), first_use(colors[i]->img, true);
     // a pipeline still being made may fail, and its draw is then left out; a pack's program may cover less
     const bool whole = pipe->status.load(std::memory_order_acquire) == CS_READY && !vs->fromPack && !ps->fromPack;
+    if (whole)
+        for (int i = 0; i < 8; i++)
+            if ((replaced >> (8 + i)) & 1) before_write(colors[i]->img, true), first_use(colors[i]->img, true);
     const uint32_t anew = whole ? (replaced | replaced >> 8) & 0xFF : 0;
     if (!ensure_pass(colors, colorSlices, depth, depthSlice, w, h, st.pass, depthRead, depthWritten, anew)) { g_skip[SK_PASS]++; return; }
     {

@@ -204,7 +204,6 @@ struct LatteDecompilerShader
 		sint32 loc_framebufferFetchSize[LATTE_NUM_MAX_TEX_UNITS];
 		sint32 loc_texLodBias[LATTE_NUM_MAX_TEX_UNITS];
 		sint32 loc_texSharp[LATTE_NUM_MAX_TEX_UNITS];
-		sint32 loc_texResInfo[LATTE_NUM_MAX_TEX_UNITS];
 		std::vector<LatteUniformTextureScaleEntry_t> list_ufTexRescale; // list of mappings for uf_tex*Scale <-> uniform location
 		float ufCurrentValueAlphaTestRef;
 		float ufCurrentValueFragCoordScale[2];
@@ -244,7 +243,6 @@ struct LatteDecompilerOutputUniformOffsets
 	sint32 offset_texScale[LATTE_NUM_MAX_TEX_UNITS];
 	sint32 offset_texLodBias[LATTE_NUM_MAX_TEX_UNITS];
 	sint32 offset_texSharp[LATTE_NUM_MAX_TEX_UNITS];
-	sint32 offset_texResInfo[LATTE_NUM_MAX_TEX_UNITS];
 	sint32 offset_verticesPerInstance{-1};
 	sint32 offset_streamoutBufferBase[LATTE_NUM_STREAMOUT_BUFFER]{ -1, -1, -1, -1 };
 	sint32 offset_endOfBlock; // stores size of uniform variable block
@@ -264,7 +262,6 @@ struct LatteDecompilerOutputUniformOffsets
 			offset_texScale[i] = -1;
 			offset_texLodBias[i] = -1;
 			offset_texSharp[i] = -1;
-			offset_texResInfo[i] = -1;
 		}
 		offset_endOfBlock = 0;
 	}
@@ -278,7 +275,7 @@ struct LatteDecompilerOptions
 	bool strictMul{}; // if true, 0*anything=0 rule is emulated
 	bool finiteColorOutputs{ false };
 	bool checkedInputs{ false };
-	bool fastShaders{ false }; // non-bit-exact GPU shader approximations (Settings > Picture quality > Faster shaders)
+	bool fastShaders{ false };
 	// Vulkan-specific
 	bool useTFViaSSBO{ false };
 	struct

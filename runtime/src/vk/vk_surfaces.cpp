@@ -897,7 +897,7 @@ static Surface* with_mip_chain(Surface* s, const SurfaceDesc& d, uint32_t maxLev
     for (uint32_t l = from; l < need; l++) {
         const uint32_t dw = std::max(w >> l, 1u), dh = std::max(h >> l, 1u);
         Surface* g = l < 16 ? levels[l] : nullptr;
-        if (g) {  // the game's own level (independent source: no barrier on level l-1 needed)
+        if (g) {
             if (g->img.width == dw && g->img.height == dh && g->img.format == s->img.format) {
                 VkImageCopy cp{};
                 cp.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
@@ -1343,7 +1343,6 @@ static Surface* check_texture(Surface* s) {
     if (s && !s->gpuWritten && s->lastCheckedFrame != R.frame) {
         const bool forced = s->lastCheckedFrame == ~0ull;
         s->lastCheckedFrame = R.frame;
-        // full hash only when new, invalidated, when write tracking is off (every 64 frames), or when a sparse sample changed
         bool full = s->dirty || !s->dataSize || (!g_track_texture_writes && ((R.frame + (s->addr >> 12)) & 63) == 0);
         if (!full) {
             const bool verify = forced || ((R.frame + (s->addr >> 12)) & 255) == 0;

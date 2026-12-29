@@ -41,7 +41,6 @@ static void set_timed_still(bool on);
 namespace timebase {
 static const auto g_boot = std::chrono::steady_clock::now();
 static inline uint64_t ns_to_ticks(uint64_t ns) {
-    // 62156250 / 1000000000 == 1989 / 32000 == 1989 / (256 * 125) exactly.
     uint64_t q = (uint64_t)(((unsigned __int128)ns * 1989ull) >> 8);
     return q / 125ull;
 }
@@ -145,6 +144,7 @@ struct HostThread {
     // save states: whether the thread is parked at a point where its whole state is its Cpu plus
     // guest memory plus the HLE objects (see park_wait)
     std::atomic<int> wst{0};   // kRunning, kParked or kRequester
+    std::atomic<bool> unparking{false};
     uint8_t wait_kind = 0;     // WaitKind of the park
     uint32_t wait_obj = 0;     // guest address of the object waited on
     std::atomic<bool> woken{false};  // wakeup token of OSWaitEvent / OSSleepThread (guarded by the object's mutex)
@@ -664,10 +664,15 @@ static threads::detail::FreezeOwnership g_freeze_ownership;
 static const void* freeze_owner_tag() { return t_self ? static_cast<const void*>(t_self) : static_cast<const void*>(&t_cpu); }
 
 static void park_gate(HostThread* t) {
-    t->wst.store(kRunning, std::memory_order_seq_cst);
-    if (!g_frozen.load(std::memory_order_seq_cst) && !t->retire.load(std::memory_order_acquire))
-        return;
-    t->wst.store(kParked, std::memory_order_seq_cst);
+    if (!g_frozen.load(std::memory_order_acquire) && !t->retire.load(std::memory_order_acquire)) {
+        t->unparking.store(true, std::memory_order_seq_cst);
+        if (!g_frozen.load(std::memory_order_seq_cst) && !t->retire.load(std::memory_order_acquire)) {
+            t->wst.store(kRunning, std::memory_order_release);
+            t->unparking.store(false, std::memory_order_release);
+            return;
+        }
+        t->unparking.store(false, std::memory_order_release);
+    }
     std::unique_lock<std::mutex> l(g_frz_m);
     while (g_frozen.load(std::memory_order_acquire) && t != g_frz_owner && !t->retire.load(std::memory_order_acquire)) g_frz_cv.wait(l);
     if (t->retire.load(std::memory_order_acquire)) throw ThreadRetire{};  // a save state from elsewhere is loaded: leave this stack
@@ -1415,7 +1420,7 @@ struct ObjTable {
     std::atomic<uint32_t> keys[kSlots]{};
     std::atomic<T*> vals[kSlots]{};
     std::mutex overflow_m;
-    std::unordered_map<uint32_t, T*> overflow;  // only if a probe chain exceeds kProbeLimit
+    std::unordered_map<uint32_t, T*> overflow;
 
     T* get(uint32_t addr) {
         uint32_t i = (addr * 0x9E3779B1u) >> (32 - kBits);
@@ -1459,8 +1464,6 @@ struct WaiterGuard {
     ~WaiterGuard() { n--; }
 };
 
-// OSMutex: recursive, owned by a thread. Fast path is lock-free atomic CAS on `state`
-// (owner pointer in upper bits, kContended in bit 0); slow path parks on m/cv.
 struct HMutex {
     static constexpr uintptr_t kContended = 1;
     std::atomic<uintptr_t> state{0};
@@ -2273,7 +2276,7 @@ bool quiesce(int timeout_ms, std::string& busy, int entry_mode, int entry_after_
             std::lock_guard<std::mutex> lk(g_threads_mutex);
             for (auto& [g, t] : g_threads) {
                 if (t == me || !t->started || t->exited) continue;
-                if (t->wst.load() != kParked) {
+                if (t->wst.load(std::memory_order_seq_cst) != kParked || t->unparking.load(std::memory_order_seq_cst)) {
                     char buf[64];
                     snprintf(buf, sizeof buf, "(lr %08X)", t->cpu.lr);
                     busy += " " + thread_name(t) + buf;

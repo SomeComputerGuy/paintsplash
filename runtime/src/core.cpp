@@ -166,7 +166,7 @@ void init() {
     // guard ranges around the window: an access that runs past either end faults
     for (uint8_t* g : {PPC_MEM_BASE - 0x10000, PPC_MEM_BASE + 0x100000000ull}) {
         if (!platform::guard(g, 0x10000))
-            LOG("[mem] no guard range at %p (taken): an access wrapping past the guest window isn't caught", g);
+            fatal("cannot reserve guest guard range at %p", g);
     }
 }
 

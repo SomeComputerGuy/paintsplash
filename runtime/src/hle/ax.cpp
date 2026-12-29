@@ -512,16 +512,19 @@ void frame_thread() {
         double stretch = 1.0 + std::clamp(level * 0.05, -0.05, 0.05);
         next += std::chrono::microseconds((int64_t)(3000 * stretch));
         threads::service_begin();  // a save state waits until the frame is done (voices, callbacks)
+        {
+            std::lock_guard<std::mutex> lk(g_ax_mutex);
+            process_voices();
+        }
+        bool took = threads::ensure_core();  // callbacks run guest code
+        run_aux_callbacks(c);
         uint32_t cbs[64];
         uint32_t frame_cb = 0;
         {
             std::lock_guard<std::mutex> lk(g_ax_mutex);
-            process_voices();
             memcpy(cbs, g_app_frame_cb, sizeof cbs);
             frame_cb = g_frame_cb;
         }
-        bool took = threads::ensure_core();  // callbacks run guest code
-        run_aux_callbacks(c);
         if (frame_cb) {
             AxCallbackGuard cbGuard;
             guest_call(c, frame_cb);
@@ -1148,7 +1151,6 @@ void ax_set_voice_tv_mix(uint32_t vpb, const uint16_t vol[6][4], const int16_t d
     mark_voice(v);
 }
 HLE(snd_core, AXSetVoiceVe) {
-    // AXPBVE: +0 currentVolume u16, +2 currentDelta s16
     uint32_t vpb = arg(c, 0), ve = arg(c, 1);
     if (!vpb || !ve) return;
     ax_set_voice_ve(vpb, ld16(ve), (int16_t)ld16(ve + 2));

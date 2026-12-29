@@ -56,7 +56,6 @@ bool cb_begin(Cpu* c, uint32_t fx, uint32_t ao, uint32_t bio, uint32_t boo, uint
 float lrd(uint32_t line, uint32_t pos) { return line ? (float)ldf32(line + 4 * pos) : 0.0f; }
 void lwr(uint32_t line, uint32_t pos, float v) { if (line) stf32(line + 4 * pos, v); }
 uint32_t adv(uint32_t p, uint32_t len) { return p + 1 >= len ? 0 : p + 1; }
-void adv_ea(uint32_t ea, uint32_t len) { st32(ea, adv(ld32(ea), len)); }
 uint32_t clamp_len(float want, uint32_t mx) { return want <= 0.0f ? 0 : want >= (float)mx ? mx : (uint32_t)want; }
 float rev_lpf(float v) { float c = 1.0f - v; return c > 0.95f ? 0.95f : c; }
 bool alloc_slot(Cpu* c, uint32_t fx, uint32_t slot, uint32_t size) { uint32_t p = axfx_alloc(c, size); st32(fx + slot, p); return p != 0; }

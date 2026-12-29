@@ -343,8 +343,6 @@ void LatteDecompiler_analyzeTEXClause(LatteDecompilerShaderContext* shaderContex
 			if( texInstruction.textureFetch.samplerIndex != 0 )
 				debugBreakpoint(); // sampler is ignored and should be 0
 			shaderContext->output->textureUnitMask[texInstruction.textureFetch.textureIndex] = true;
-			if (texInstruction.opcode == GPU7_TEX_INST_GET_TEXTURE_RESINFO)
-				shaderContext->analyzer.texUnitUsesResInfo.set(texInstruction.textureFetch.textureIndex);
 		}
 		else if( texInstruction.opcode == GPU7_TEX_INST_SET_CUBEMAP_INDEX )
 		{
@@ -614,8 +612,6 @@ namespace LatteDecompiler
 				decompilerContext->hasUniformVarBlock = true; // uf_tex%dScale
 			}
 		}
-		if (decompilerContext->analyzer.texUnitUsesResInfo.any())
-			decompilerContext->hasUniformVarBlock = true; // uf_tex%dResInfo
 		// assign binding point to uniform var block
 		if (decompilerContext->hasUniformVarBlock)
 		{
@@ -1490,9 +1486,12 @@ static void _analyzeDirectCubemaps(LatteDecompilerShaderContext* shaderContext)
 		const auto& op = inst.sourceOperand[opIdx];
 		return !op.abs && !op.neg && !op.rel && GPU7_ALU_SRC_IS_LITERAL(op.sel) && inst.literalData.w[op.chan & 3] == 0x3FC00000u;
 	};
+	bool executionMasked = false;
 	for (auto& cf : shaderContext->cfInstructions)
 	{
-		if (cf.activeStackDepth > 0 || cf.type == GPU7_CF_INST_ELSE || cf.type == GPU7_CF_INST_ALU_ELSE_AFTER ||
+		if (cf.activeStackDepth == 0 && (cf.type == GPU7_CF_INST_ELSE || cf.type == GPU7_CF_INST_ALU_ELSE_AFTER))
+			executionMasked = true;
+		if (executionMasked || cf.activeStackDepth > 0 || cf.type == GPU7_CF_INST_ELSE || cf.type == GPU7_CF_INST_ALU_ELSE_AFTER ||
 			cf.type == GPU7_CF_INST_ALU_PUSH_BEFORE || cf.type == GPU7_CF_INST_POP || cf.type == GPU7_CF_INST_ALU_POP_AFTER ||
 			cf.type == GPU7_CF_INST_ALU_POP2_AFTER || cf.type == GPU7_CF_INST_JUMP || cf.type == GPU7_CF_INST_CALL ||
 			cf.type == GPU7_CF_INST_RETURN)
@@ -1514,20 +1513,20 @@ static void _analyzeDirectCubemaps(LatteDecompilerShaderContext* shaderContext)
 				for (size_t k = i; k < end; k++)
 				{
 					const auto& inst = a[k];
-					if (!inst.isOP3 && (inst.opcode == ALU_OP2_INST_PRED_SETE || inst.opcode == ALU_OP2_INST_PRED_SETGT ||
+					if (inst.updateExecuteMask || (!inst.isOP3 && (inst.opcode == ALU_OP2_INST_PRED_SETE || inst.opcode == ALU_OP2_INST_PRED_SETGT ||
 						inst.opcode == ALU_OP2_INST_PRED_SETGE || inst.opcode == ALU_OP2_INST_PRED_SETNE ||
 						inst.opcode == ALU_OP2_INST_PRED_SETE_INT || inst.opcode == ALU_OP2_INST_PRED_SETGT_INT ||
-						inst.opcode == ALU_OP2_INST_PRED_SETGE_INT || inst.opcode == ALU_OP2_INST_PRED_SETNE_INT))
+						inst.opcode == ALU_OP2_INST_PRED_SETGE_INT || inst.opcode == ALU_OP2_INST_PRED_SETNE_INT)))
 					{
 						killsPred = true;
+						executionMasked = true;
 						break;
 					}
 				}
 				if (killsPred)
 				{
 					clearAll();
-					i = end;
-					continue;
+					break;
 				}
 				CubeTag nextVec[4]{};
 				CubeTag nextScalar{};
@@ -1621,8 +1620,7 @@ static void _analyzeDirectCubemaps(LatteDecompilerShaderContext* shaderContext)
 			for (auto& tex : cf.instructionsTEX)
 			{
 				const bool isSample = tex.opcode == GPU7_TEX_INST_SAMPLE || tex.opcode == GPU7_TEX_INST_SAMPLE_L ||
-					tex.opcode == GPU7_TEX_INST_SAMPLE_LB || tex.opcode == GPU7_TEX_INST_SAMPLE_LZ ||
-					tex.opcode == GPU7_TEX_INST_SAMPLE_G;
+					tex.opcode == GPU7_TEX_INST_SAMPLE_LB || tex.opcode == GPU7_TEX_INST_SAMPLE_LZ;
 				if (isSample && tex.textureFetch.textureIndex >= 0 && tex.textureFetch.textureIndex < LATTE_NUM_MAX_TEX_UNITS &&
 					shaderContext->shader->textureUnitDim[tex.textureFetch.textureIndex] == Latte::E_DIM::DIM_CUBEMAP &&
 					!shaderContext->shader->textureUsesDepthCompare[tex.textureFetch.textureIndex] &&

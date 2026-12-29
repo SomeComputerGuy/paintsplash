@@ -33,6 +33,6 @@ struct Shown {
 };
 void record(VkCommandBuffer cmd, const Shown& to);
 void forget_image(VkImage img);
-void forget_window_views();
+void forget_window_views(bool immediate = false);
 void destroy();
 }  // namespace gfx::rp

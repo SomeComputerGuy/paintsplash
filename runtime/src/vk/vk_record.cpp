@@ -46,7 +46,6 @@ struct Writer {
     explicit Writer(Op op, size_t payloadCapacity = 0)
         : start(g_stream.data.size()), cursor(start), data(g_stream.data) {
         g_last_draw_indexed = ~size_t(0);
-        // Grow once per record without zero-initializing the scratch tail.
         data.resize_uninit(align_up(start + sizeof(Header) + payloadCapacity + 16, alignof(uint64_t)));
         Header h{op, 0, 0};
         put(h);

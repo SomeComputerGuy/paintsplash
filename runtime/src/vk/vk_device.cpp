@@ -1805,7 +1805,7 @@ VkPipeline create_present_pipeline(VkRenderPass pass, bool over = false, bool fa
 }
 
 void destroy_swapchain_objects(Swapchain& sc) {
-    rp::forget_window_views();
+    rp::forget_window_views(true);
     if (sc.acquirePending) {  // (an image acquired, not drawn yet: its fence settles first)
         if (vkWaitForFences(R.device, 1, &sc.acquireFence, VK_TRUE, 200 * 1000000ull) == VK_SUCCESS) {
             vkResetFences(R.device, 1, &sc.acquireFence);
@@ -2496,6 +2496,7 @@ void present_drc_window() {
     if (!covered && g_cut_white > 0) clear.color = {{g_cut_white, g_cut_white, g_cut_white, 1}};
     const VkExtent2D out = turned(sc.extent, sc.turn);
     const bool drcNoClear = !page && !covered && sc.passNoClear && sc.pipelineNoClear && idx < sc.fbsNoClear.size() &&
+                            shown.img.image && (!around || R.tv.img.image) &&
                             ((entry && shown.tall <= 1.0f) || (right && (around || paper || shown.fill)));
     VkRenderPassBeginInfo bi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
     bi.renderPass = drcNoClear ? sc.passNoClear : sc.pass;
@@ -3151,7 +3152,7 @@ void drop_composed() {
         if (g_fg_dpool) vkResetDescriptorPool(R.device, g_fg_dpool, 0);
     }
     destroy_composite();
-    rp::forget_window_views();
+    rp::forget_window_views(true);
     for (auto& set : g_fg_own)
         for (FgOwn& own : set) {
             if (own.view) vkDestroyImageView(R.device, own.view, nullptr);
