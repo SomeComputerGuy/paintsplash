@@ -3,8 +3,6 @@
 #include <cstdint>
 #include <cstring>
 #include <mutex>
-#include <unordered_map>
-#include <vector>
 #include "../runtime.h"
 #include "../savestate.h"
 uint32_t mem_default_alloc(uint32_t size, int32_t align);
@@ -13,67 +11,6 @@ namespace {
 uint32_t g_axfx_alloc_hook = 0, g_axfx_free_hook = 0;
 bool g_axfx_hooks_set = false;
 std::recursive_mutex g_axfx_mutex;
-struct ShadowLine {
-    bool is_float = false;
-    std::vector<float> f32;
-    std::vector<int32_t> s32;
-};
-std::unordered_map<uint32_t, ShadowLine> g_shadows;
-float* shadow_f32(uint32_t addr, uint32_t count) {
-    if (!addr || !count) return nullptr;
-    auto it = g_shadows.find(addr);
-    if (it != g_shadows.end() && it->second.is_float) {
-        if (it->second.f32.size() < count) {
-            size_t old = it->second.f32.size();
-            it->second.f32.resize(count);
-            for (size_t i = old; i < count; i++) it->second.f32[i] = (float)ldf32(addr + (uint32_t)(i * 4));
-        }
-        return it->second.f32.data();
-    }
-    ShadowLine& sl = g_shadows[addr];
-    sl.is_float = true;
-    sl.s32.clear();
-    sl.f32.resize(count);
-    for (uint32_t i = 0; i < count; i++) sl.f32[i] = (float)ldf32(addr + i * 4);
-    return sl.f32.data();
-}
-int32_t* shadow_s32(uint32_t addr, uint32_t count) {
-    if (!addr || !count) return nullptr;
-    auto it = g_shadows.find(addr);
-    if (it != g_shadows.end() && !it->second.is_float && !it->second.s32.empty()) {
-        if (it->second.s32.size() < count) {
-            size_t old = it->second.s32.size();
-            it->second.s32.resize(count);
-            for (size_t i = old; i < count; i++) it->second.s32[i] = (int32_t)ld32(addr + (uint32_t)(i * 4));
-        }
-        return it->second.s32.data();
-    }
-    ShadowLine& sl = g_shadows[addr];
-    sl.is_float = false;
-    sl.f32.clear();
-    sl.s32.resize(count);
-    for (uint32_t i = 0; i < count; i++) sl.s32[i] = (int32_t)ld32(addr + i * 4);
-    return sl.s32.data();
-}
-void zero_line(uint32_t addr, uint32_t count) {
-    if (!addr || !count) return;
-    memset(mem::ptr(addr), 0, (size_t)count * 4);
-    g_shadows.erase(addr);
-}
-void flush_shadows_to_guest() {
-    for (const auto& [addr, sl] : g_shadows) {
-        if (sl.is_float)
-            for (size_t i = 0; i < sl.f32.size(); i++) stf32(addr + (uint32_t)(i * 4), sl.f32[i]);
-        else
-            for (size_t i = 0; i < sl.s32.size(); i++) st32(addr + (uint32_t)(i * 4), (uint32_t)sl.s32[i]);
-    }
-}
-float ap_stage_p(float* line, uint32_t pos, float sum, float coef) {
-    if (!line) return -sum * coef;
-    float ao = line[pos], v = sum + ao * coef;
-    line[pos] = v;
-    return ao - v * coef;
-}
 int32_t s32rd(uint32_t ea) { return (int32_t)ld32(ea); }
 bool in_range(float v, float lo, float hi) { return !(v < lo || v > hi); }
 int32_t sat_s32(float v) { if (!std::isfinite(v)) return INT32_MIN; if (v >= 2147483648.0f) return INT32_MAX; if (v <= -2147483648.0f) return INT32_MIN; return (int32_t)v; }
@@ -116,22 +53,14 @@ bool cb_begin(Cpu* c, uint32_t fx, uint32_t ao, uint32_t bio, uint32_t boo, uint
     uint32_t a = ld32(fx + ao);
     if (a) { st32(fx + ao, a & ~2u); return false; }
     bus_ptrs(arg(c, 0), bus); bus_ptrs(ld32(fx + bio), bin); bus_ptrs(ld32(fx + boo), bout); return true; }
+float lrd(uint32_t line, uint32_t pos) { return line ? (float)ldf32(line + 4 * pos) : 0.0f; }
+void lwr(uint32_t line, uint32_t pos, float v) { if (line) stf32(line + 4 * pos, v); }
 uint32_t adv(uint32_t p, uint32_t len) { return p + 1 >= len ? 0 : p + 1; }
 uint32_t clamp_len(float want, uint32_t mx) { return want <= 0.0f ? 0 : want >= (float)mx ? mx : (uint32_t)want; }
 float rev_lpf(float v) { float c = 1.0f - v; return c > 0.95f ? 0.95f : c; }
-bool alloc_slot(Cpu* c, uint32_t fx, uint32_t slot, uint32_t size) {
-    uint32_t p = axfx_alloc(c, size);
-    st32(fx + slot, p);
-    if (p) g_shadows.erase(p);
-    return p != 0;
-}
-void free_slot(Cpu* c, uint32_t fx, uint32_t slot) {
-    uint32_t p = ld32(fx + slot);
-    if (p) g_shadows.erase(p);
-    axfx_free(c, p);
-    st32(fx + slot, 0);
-}
-void zero_slot(uint32_t fx, uint32_t slot, uint32_t n) { zero_line(ld32(fx + slot), n); }
+bool alloc_slot(Cpu* c, uint32_t fx, uint32_t slot, uint32_t size) { uint32_t p = axfx_alloc(c, size); st32(fx + slot, p); return p != 0; }
+void free_slot(Cpu* c, uint32_t fx, uint32_t slot) { axfx_free(c, ld32(fx + slot)); st32(fx + slot, 0); }
+void zero_slot(uint32_t fx, uint32_t slot, uint32_t n) { uint32_t p = ld32(fx + slot); if (p) memset(mem::ptr(p), 0, n * 4); }
 struct Bank { uint32_t line, mx; int stride, count, mode; bool pre; };
 uint32_t bank_mxi(const Bank& b, int ch, int s) { return b.mode == 2 ? (uint32_t)ch : b.mode == 1 ? (uint32_t)s : 0; }
 bool rev_alloc_banks(Cpu* c, uint32_t fx, const Bank* bs, int nb, void (*shut)(Cpu*, uint32_t)) {
@@ -143,6 +72,7 @@ bool rev_alloc_banks(Cpu* c, uint32_t fx, const Bank* bs, int nb, void (*shut)(C
     return true; }
 void rev_free_banks(Cpu* c, uint32_t fx, const Bank* bs, int nb) { for (int ch = 0; ch < 3; ch++) for (int g = 0; g < nb; g++) for (int s = 0; s < bs[g].count; s++) free_slot(c, fx, bs[g].line + 4 * (ch * bs[g].stride + s)); }
 void rev_zero_banks(uint32_t fx, const Bank* bs, int nb) { for (int ch = 0; ch < 3; ch++) for (int g = 0; g < nb; g++) for (int s = 0; s < bs[g].count; s++) zero_slot(fx, bs[g].line + 4 * (ch * bs[g].stride + s), ld32(fx + bs[g].mx + 4 * bank_mxi(bs[g], ch, s))); }
+float ap_stage(uint32_t line, uint32_t pos, float sum, float coef) { float ao = lrd(line, pos), v = sum + ao * coef; lwr(line, pos, v); return ao - v * coef; }
 void rev_comb(uint32_t fx, uint32_t po, uint32_t lo, uint32_t co, int n, const uint32_t* row, float ft) { for (int k = 0; k < n; k++) { uint32_t len = row[k]; st32(fx + po + 4 * k, 0); st32(fx + lo + 4 * k, len); stf32(fx + co + 4 * k, std::pow(10.0f, ((float)len * -3.0f) / (ft * 32000.0f))); } }
 void do_shutdown(Cpu* c, uint32_t fx, uint32_t ao, void (*fr)(Cpu*, uint32_t)) { if (!fx) return; st32(fx + ao, ld32(fx + ao) | 1); fr(c, fx); }
 bool do_settings(Cpu* c, uint32_t fx, uint32_t ao, bool (*init)(Cpu*, uint32_t), void (*shut)(Cpu*, uint32_t)) {
@@ -220,8 +150,7 @@ bool chorus_alloc_delay(Cpu* c, uint32_t fx) { st32(fx + kChSize, kChorusLineSam
     for (int ch = 0; ch < 3; ch++) if (!alloc_slot(c, fx, kChLine + 4 * ch, kChorusLineSamples * 4)) return false; return true; }
 void chorus_free_delay(Cpu* c, uint32_t fx) { for (int ch = 0; ch < 3; ch++) free_slot(c, fx, kChLine + 4 * ch); }
 bool chorus_init_delay(uint32_t fx) {
-    uint32_t sz = ld32(fx + kChSize);
-    for (int ch = 0; ch < 3; ch++) { uint32_t line = ld32(fx + kChLine + 4 * ch); if (!line) return false; zero_line(line, sz); }
+    for (int ch = 0; ch < 3; ch++) { uint32_t line = ld32(fx + kChLine + 4 * ch); if (!line) return false; memset(mem::ptr(line), 0, ld32(fx + kChSize) * 4); }
     st32(fx + kChInPos, 0);
     uint32_t out_pos = ld32(fx + kChSize) - (uint32_t)(int32_t)(32.0f * (float)ldf32(fx + kChDelayTime));
     out_pos <<= 16;
@@ -255,49 +184,36 @@ void chorus_callback(Cpu* c, uint32_t fx) { std::lock_guard<std::recursive_mutex
     uint32_t bus[3], bin[3], bout[3];
     if (!cb_begin(c, fx, kChActive, kChBusIn, kChBusOut, bus, bin, bout)) return;
     float feedback = (float)ldf32(fx + kChFeedback), out_gain = (float)ldf32(fx + kChOutGain), send_gain = (float)ldf32(fx + kChSendGain);
-    uint32_t line_size = ld32(fx + kChSize);
-    float* lines[3];
-    float hist[3][4];
-    for (int ch = 0; ch < 3; ch++) {
-        lines[ch] = shadow_f32(ld32(fx + kChLine + 4 * ch), line_size);
-        for (int k = 0; k < 4; k++) hist[ch][k] = (float)ldf32(fx + kChHistory + 16 * ch + 4 * k);
-    }
-    int32_t size_fp = (int32_t)ld32(fx + kChSizeFP);
-    uint32_t in_pos = ld32(fx + kChInPos), hist_index = ld32(fx + kChHistIndex);
-    int32_t out_pos_cur = (int32_t)ld32(fx + kChOutPos), last_pos_cur = (int32_t)ld32(fx + kChLastPos);
     for (uint32_t i = 0; i < 96; i++) {
-        int32_t lfo_val = chorus_lfo_next(fx);
-        int32_t out_pos = out_pos_cur + lfo_val;
+        int32_t lfo_val = chorus_lfo_next(fx), size_fp = (int32_t)ld32(fx + kChSizeFP);
+        int32_t out_pos = (int32_t)ld32(fx + kChOutPos) + lfo_val;
         if (out_pos >= size_fp) out_pos -= size_fp; else if (out_pos < 0) out_pos += size_fp;
-        int32_t last_pos = out_pos - last_pos_cur; if (last_pos < 0) last_pos += size_fp;
-        uint32_t steps = (uint32_t)(last_pos & 0xFFFF0000) >> 16, read_pos = (uint32_t)last_pos_cur >> 16;
+        int32_t last_pos = out_pos - (int32_t)ld32(fx + kChLastPos); if (last_pos < 0) last_pos += size_fp;
+        uint32_t steps = (uint32_t)(last_pos & 0xFFFF0000) >> 16, read_pos = ld32(fx + kChLastPos) >> 16, hist_index = ld32(fx + kChHistIndex), line_size = ld32(fx + kChSize);
         int32_t frac = last_pos & 0xFFFF;
         while (steps-- > 0) {
             for (int ch = 0; ch < 3; ch++) {
-                hist[ch][hist_index] = (lines[ch] && read_pos < line_size) ? lines[ch][read_pos] : 0.0f;
+                stf32(fx + kChHistory + 16 * ch + 4 * hist_index, lrd(ld32(fx + kChLine + 4 * ch), read_pos));
                 if (ch == 2) hist_index++;
             }
             read_pos++; hist_index &= 3; if (read_pos >= line_size) read_pos = 0;
         }
         uint32_t src_index = (uint32_t)(frac & 0xFE00) >> 9;
-        last_pos_cur = (int32_t)((uint32_t)out_pos & 0xFFFF0000u);
+        st32(fx + kChLastPos, (uint32_t)out_pos & 0xFFFF0000u);
         const float* coef = &src_coef_table()[src_index * 4];
+        uint32_t in_pos = ld32(fx + kChInPos);
         for (int ch = 0; ch < 3; ch++) {
             float acc = 0.0f;
-            for (int k = 0; k < 4; k++) { acc += coef[k] * hist[ch][hist_index]; hist_index = (hist_index + 1) & 3; }
+            for (int k = 0; k < 4; k++) { acc += coef[k] * (float)ldf32(fx + kChHistory + 16 * ch + 4 * hist_index); hist_index = (hist_index + 1) & 3; }
             float in = in_samp(bus, bin, ch, i);
-            if (lines[ch] && in_pos < line_size) lines[ch][in_pos] = in + acc * feedback;
+            uint32_t line = ld32(fx + kChLine + 4 * ch);
+            if (line) stf32(line + 4 * in_pos, in + acc * feedback);
             out_pair(bus, bout, ch, i, acc, out_gain, send_gain);
         }
-        in_pos++; if (in_pos >= line_size) in_pos = 0;
-        out_pos_cur += 0x10000; if (out_pos_cur >= size_fp) out_pos_cur = 0;
+        st32(fx + kChHistIndex, hist_index);
+        in_pos++; if (in_pos >= line_size) in_pos = 0; st32(fx + kChInPos, in_pos);
+        uint32_t next_out = ld32(fx + kChOutPos) + 0x10000; if ((int32_t)next_out >= size_fp) next_out = 0; st32(fx + kChOutPos, next_out);
     }
-    for (int ch = 0; ch < 3; ch++)
-        for (int k = 0; k < 4; k++) stf32(fx + kChHistory + 16 * ch + 4 * k, hist[ch][k]);
-    st32(fx + kChHistIndex, hist_index);
-    st32(fx + kChInPos, in_pos);
-    st32(fx + kChLastPos, (uint32_t)last_pos_cur);
-    st32(fx + kChOutPos, (uint32_t)out_pos_cur);
 }
 constexpr uint32_t kDlLineL = 0x00, kDlCurPos = 0x0C, kDlLength = 0x10, kDlMaxLength = 0x14, kDlFeedbackGain = 0x18, kDlLastLpf = 0x1C, kDlLpfCoef = 0x28, kDlOutGainCalc = 0x2C, kDlSendGainCalc = 0x30, kDlActive = 0x34, kDlMaxDelay = 0x38, kDlDelay = 0x3C, kDlFeedback = 0x40, kDlLpf = 0x44, kDlBusIn = 0x48, kDlBusOut = 0x4C, kDlOutGain = 0x50, kDlSendGain = 0x54;
 bool delay_init_params(uint32_t fx) {
@@ -307,7 +223,7 @@ bool delay_init_params(uint32_t fx) {
     if (delay > max_delay) return false;
     if (!in_range(feedback, 0.0f, 1.0f) || feedback >= 1.0f || !in_range(lpf, 0.0f, 1.0f) || !in_range(out_gain, 0.0f, 1.0f) || !in_range(send_gain, 0.0f, 1.0f)) return false;
     uint32_t max_len = ld32(fx + kDlMaxLength);
-    for (int ch = 0; ch < 3; ch++) { uint32_t line = ld32(fx + kDlLineL + 4 * ch); if (!line) return false; zero_line(line, max_len); }
+    for (int ch = 0; ch < 3; ch++) { uint32_t line = ld32(fx + kDlLineL + 4 * ch); if (!line) return false; memset(mem::ptr(line), 0, max_len * 4); }
     uint32_t len = clamp_len(32.0f * delay, max_len);
     if (len == 0) len = 1;
     st32(fx + kDlLength, len); st32(fx + kDlCurPos, 0); st32(fx + kDlFeedbackGain, (uint32_t)(int32_t)(128.0f * feedback));
@@ -332,18 +248,18 @@ void delay_callback(Cpu* c, uint32_t fx) { std::lock_guard<std::recursive_mutex>
     if (!cb_begin(c, fx, kDlActive, kDlBusIn, kDlBusOut, bus, bin, bout)) return;
     int32_t lpf_coef = (int32_t)ld32(fx + kDlLpfCoef), inverse = 128 - lpf_coef;
     int32_t fb = (int32_t)ld32(fx + kDlFeedbackGain), og = (int32_t)ld32(fx + kDlOutGainCalc), sg = (int32_t)ld32(fx + kDlSendGainCalc);
-    uint32_t len = ld32(fx + kDlLength), max_len = std::max(ld32(fx + kDlMaxLength), len), pos = ld32(fx + kDlCurPos);
-    int32_t* line[3];
-    for (int ch = 0; ch < 3; ch++) line[ch] = shadow_s32(ld32(fx + kDlLineL + 4 * ch), max_len);
+    uint32_t line[3];
+    for (int ch = 0; ch < 3; ch++) line[ch] = ld32(fx + kDlLineL + 4 * ch);
+    uint32_t len = ld32(fx + kDlLength), pos = ld32(fx + kDlCurPos);
     int32_t last_lpf[3];
     for (int ch = 0; ch < 3; ch++) last_lpf[ch] = (int32_t)ld32(fx + kDlLastLpf + 4 * ch);
     for (uint32_t i = 0; i < 96; i++) {
         for (int ch = 0; ch < 3; ch++) {
-            int32_t delayed = (line[ch] && pos < max_len) ? line[ch][pos] : 0;
+            int32_t delayed = line[ch] ? s32rd(line[ch] + 4 * pos) : 0;
             uint32_t in = (uint32_t)bus_sample(bus, ch, i) + (uint32_t)bus_sample(bin, ch, i);
             int32_t filtered = (int32_t)((uint32_t)inverse * in + (uint32_t)lpf_coef * (uint32_t)last_lpf[ch]) >> 7;
             last_lpf[ch] = filtered;
-            if (line[ch] && pos < max_len) { int32_t t = (int32_t)((uint32_t)delayed * (uint32_t)fb) >> 7; line[ch][pos] = (int32_t)((uint32_t)filtered + (uint32_t)t); }
+            if (line[ch]) { int32_t t = (int32_t)((uint32_t)delayed * (uint32_t)fb) >> 7; st32(line[ch] + 4 * pos, (uint32_t)filtered + (uint32_t)t); }
             bus_store(bus, ch, i, (int32_t)((uint32_t)delayed * (uint32_t)og) >> 7); bus_store(bout, ch, i, (int32_t)((uint32_t)delayed * (uint32_t)sg) >> 7);
         }
         pos++; if (pos >= len) pos = 0;
@@ -395,46 +311,41 @@ void reverb_std_callback(Cpu* c, uint32_t fx) { std::lock_guard<std::recursive_m
     float early_coef = (float)ldf32(fx + kRsEarlyCoef), comb_coef0 = (float)ldf32(fx + kRsCombCoef), comb_coef1 = (float)ldf32(fx + kRsCombCoef + 4);
     float allpass_coef = (float)ldf32(fx + kRsAllCoef), early_gain = 0.6f * (float)ldf32(fx + kRsEarlyGain), fused_gain = 0.6f * (float)ldf32(fx + kRsFusedGain);
     float out_gain = (float)ldf32(fx + kRsOutGain), send_gain = (float)ldf32(fx + kRsSendGain);
+    uint32_t early_line[3], pre_line[3], comb_line[3][2], all_line[3][2];
+    float last_lpf[3];
+    for (int ch = 0; ch < 3; ch++) {
+        early_line[ch] = ld32(fx + kStdEarlyLine + 4 * ch);
+        pre_line[ch] = ld32(fx + kRsPreLine + 4 * ch);
+        comb_line[ch][0] = ld32(fx + kRsCombLine + 4 * (ch * 2));
+        comb_line[ch][1] = ld32(fx + kRsCombLine + 4 * (ch * 2 + 1));
+        all_line[ch][0] = ld32(fx + kRsAllLine + 4 * (ch * 2));
+        all_line[ch][1] = ld32(fx + kRsAllLine + 4 * (ch * 2 + 1));
+        last_lpf[ch] = (float)ldf32(fx + kRsLastLpf + 4 * ch);
+    }
     uint32_t early_len = ld32(fx + kRsEarlyLen), pre_len = ld32(fx + kRsPreLen);
     uint32_t comb_len0 = ld32(fx + kRsCombLen), comb_len1 = ld32(fx + kRsCombLen + 4);
     uint32_t all_len0 = ld32(fx + kRsAllLen), all_len1 = ld32(fx + kRsAllLen + 4);
-    uint32_t early_max = std::max(ld32(fx + kRsEarlyMax), early_len), pre_max = std::max(ld32(fx + kRsPreMax), pre_len);
-    uint32_t comb_max0 = std::max(ld32(fx + kRsCombMax), comb_len0), comb_max1 = std::max(ld32(fx + kRsCombMax + 4), comb_len1);
-    uint32_t all_max0 = std::max(ld32(fx + kRsAllMax), all_len0), all_max1 = std::max(ld32(fx + kRsAllMax + 4), all_len1);
-    float* early_line[3]; float* pre_line[3]; float* comb_line[3][2]; float* all_line[3][2];
-    float last_lpf[3];
-    for (int ch = 0; ch < 3; ch++) {
-        early_line[ch] = shadow_f32(ld32(fx + kStdEarlyLine + 4 * ch), early_max);
-        pre_line[ch] = pre_len ? shadow_f32(ld32(fx + kRsPreLine + 4 * ch), pre_max) : nullptr;
-        comb_line[ch][0] = shadow_f32(ld32(fx + kRsCombLine + 4 * (ch * 2)), comb_max0);
-        comb_line[ch][1] = shadow_f32(ld32(fx + kRsCombLine + 4 * (ch * 2 + 1)), comb_max1);
-        all_line[ch][0] = shadow_f32(ld32(fx + kRsAllLine + 4 * (ch * 2)), all_max0);
-        all_line[ch][1] = shadow_f32(ld32(fx + kRsAllLine + 4 * (ch * 2 + 1)), all_max1);
-        last_lpf[ch] = (float)ldf32(fx + kRsLastLpf + 4 * ch);
-    }
     uint32_t early_pos = ld32(fx + kRsEarlyPos), pre_pos = ld32(fx + kRsPrePos);
     uint32_t comb_pos0 = ld32(fx + kRsCombPos), comb_pos1 = ld32(fx + kRsCombPos + 4);
     uint32_t all_pos0 = ld32(fx + kRsAllPos), all_pos1 = ld32(fx + kRsAllPos + 4);
     for (uint32_t i = 0; i < 96; i++) {
         for (int ch = 0; ch < 3; ch++) {
             float in = in_samp(bus, bin, ch, i);
-            float* line = early_line[ch];
-            float early_out = (line && early_pos < early_max) ? line[early_pos] : 0.0f;
-            if (line && early_pos < early_max) line[early_pos] = in + early_out * early_coef;
+            uint32_t line = early_line[ch];
+            float early_out = lrd(line, early_pos);
+            lwr(line, early_pos, in + early_out * early_coef);
             float pre_out = in;
             if (pre_len != 0) {
-                float* pl = pre_line[ch];
-                if (pl && pre_pos < pre_max) { pre_out = pl[pre_pos]; pl[pre_pos] = in; }
+                uint32_t pl = pre_line[ch];
+                if (pl) { pre_out = (float)ldf32(pl + 4 * pre_pos); stf32(pl + 4 * pre_pos, in); }
             }
-            float* comb0 = comb_line[ch][0]; float* comb1 = comb_line[ch][1];
-            float co0 = (comb0 && comb_pos0 < comb_max0) ? comb0[comb_pos0] : 0.0f;
-            float co1 = (comb1 && comb_pos1 < comb_max1) ? comb1[comb_pos1] : 0.0f;
-            if (comb0 && comb_pos0 < comb_max0) comb0[comb_pos0] = pre_out + co0 * comb_coef0;
-            if (comb1 && comb_pos1 < comb_max1) comb1[comb_pos1] = pre_out + co1 * comb_coef1;
-            float filtered = ap_stage_p(all_pos0 < all_max0 ? all_line[ch][0] : nullptr, all_pos0, co0 + co1, allpass_coef);
+            uint32_t comb0 = comb_line[ch][0], comb1 = comb_line[ch][1];
+            float co0 = lrd(comb0, comb_pos0), co1 = lrd(comb1, comb_pos1);
+            lwr(comb0, comb_pos0, pre_out + co0 * comb_coef0); lwr(comb1, comb_pos1, pre_out + co1 * comb_coef1);
+            float filtered = ap_stage(all_line[ch][0], all_pos0, co0 + co1, allpass_coef);
             float lpf_out = lpf_inv * filtered + lpf_coef * last_lpf[ch];
             last_lpf[ch] = lpf_out;
-            out_pair(bus, bout, ch, i, early_out * early_gain + ap_stage_p(all_pos1 < all_max1 ? all_line[ch][1] : nullptr, all_pos1, lpf_out, allpass_coef) * fused_gain, out_gain, send_gain);
+            out_pair(bus, bout, ch, i, early_out * early_gain + ap_stage(all_line[ch][1], all_pos1, lpf_out, allpass_coef) * fused_gain, out_gain, send_gain);
         }
         early_pos = adv(early_pos, early_len);
         if (pre_len != 0) pre_pos = adv(pre_pos, pre_len);
@@ -499,60 +410,48 @@ void reverb_hi_callback(Cpu* c, uint32_t fx) { std::lock_guard<std::recursive_mu
     for (int k = 0; k < 3; k++) early_coef[k] = (float)ldf32(fx + kHiEarlyCoefEa + 4 * k);
     for (int k = 0; k < 3; k++) comb_coef[k] = (float)ldf32(fx + kHiCombCoef + 4 * k);
     float out_gain = (float)ldf32(fx + kHiOutGain), send_gain = (float)ldf32(fx + kHiSendGain);
-    float* early_line[3]; float* pre_line[3]; float* comb_line[3][3]; float* all_line[3][2]; float* last_line[3];
-    uint32_t early_pos[3], comb_pos[3], comb_len[3], comb_max[3], all_pos[2], all_len[2], all_max[2], last_pos[3], last_len[3], last_max[3];
+    uint32_t early_line[3], pre_line[3], comb_line[3][3], all_line[3][2], last_line[3];
+    uint32_t early_pos[3], comb_pos[3], comb_len[3], all_pos[2], all_len[2], last_pos[3], last_len[3];
     float last_lpf[3];
     uint32_t early_len = ld32(fx + kHiEarlyLen), pre_pos = ld32(fx + kHiPrePos), pre_len = ld32(fx + kHiPreLen);
-    uint32_t early_max = std::max(ld32(fx + kHiEarlyMax), early_len), pre_max = std::max(ld32(fx + kHiPreMax), pre_len);
     for (int k = 0; k < 3; k++) {
         early_pos[k] = ld32(fx + kHiEarlyPos + 4 * k);
         comb_pos[k] = ld32(fx + kHiCombPos + 4 * k);
         comb_len[k] = ld32(fx + kHiCombLen + 4 * k);
-        comb_max[k] = std::max(ld32(fx + kHiCombMax + 4 * k), comb_len[k]);
     }
     for (int k = 0; k < 2; k++) {
         all_pos[k] = ld32(fx + kHiAllPos + 4 * k);
         all_len[k] = ld32(fx + kHiAllLen + 4 * k);
-        all_max[k] = std::max(ld32(fx + kHiAllMax + 4 * k), all_len[k]);
     }
     for (int ch = 0; ch < 3; ch++) {
+        early_line[ch] = ld32(fx + kHiEarlyLine + 4 * ch);
+        pre_line[ch] = ld32(fx + kHiPreLine + 4 * ch);
+        for (int k = 0; k < 3; k++) comb_line[ch][k] = ld32(fx + kHiCombLine + 4 * (ch * 3 + k));
+        for (int k = 0; k < 2; k++) all_line[ch][k] = ld32(fx + kHiAllLine + 4 * (ch * 2 + k));
+        last_line[ch] = ld32(fx + kHiLastLine + 4 * ch);
         last_pos[ch] = ld32(fx + kHiLastPos + 4 * ch);
         last_len[ch] = ld32(fx + kHiLastLen + 4 * ch);
-        last_max[ch] = std::max(ld32(fx + kHiLastMax + 4 * ch), last_len[ch]);
-        early_line[ch] = shadow_f32(ld32(fx + kHiEarlyLine + 4 * ch), early_max);
-        pre_line[ch] = pre_len ? shadow_f32(ld32(fx + kHiPreLine + 4 * ch), pre_max) : nullptr;
-        for (int k = 0; k < 3; k++) comb_line[ch][k] = shadow_f32(ld32(fx + kHiCombLine + 4 * (ch * 3 + k)), comb_max[k]);
-        for (int k = 0; k < 2; k++) all_line[ch][k] = shadow_f32(ld32(fx + kHiAllLine + 4 * (ch * 2 + k)), all_max[k]);
-        last_line[ch] = shadow_f32(ld32(fx + kHiLastLine + 4 * ch), last_max[ch]);
         last_lpf[ch] = (float)ldf32(fx + kHiLastLpf + 4 * ch);
     }
     for (uint32_t i = 0; i < 96; i++) {
         float mixed[3];
         for (int ch = 0; ch < 3; ch++) {
             float in = in_samp(bus, bin, ch, i);
-            float* el = early_line[ch];
+            uint32_t el = early_line[ch];
             float early_out = 0.0f;
-            if (el) {
-                for (int k = 0; k < 3; k++) if (early_pos[k] < early_max) early_out += early_coef[k] * el[early_pos[k]];
-                if (early_pos[2] < early_max) el[early_pos[2]] = in;
-            }
+            if (el) { for (int k = 0; k < 3; k++) early_out += early_coef[k] * lrd(el, early_pos[k]); lwr(el, early_pos[2], in); }
             float pre_out = in;
             if (pre_len != 0) {
-                float* pl = pre_line[ch];
-                if (pl && pre_pos < pre_max) { pre_out = pl[pre_pos]; pl[pre_pos] = in; }
+                uint32_t pl = pre_line[ch];
+                if (pl) { pre_out = (float)ldf32(pl + 4 * pre_pos); stf32(pl + 4 * pre_pos, in); }
             }
             float sum = 0.0f;
-            for (int k = 0; k < 3; k++) {
-                float* cl = comb_line[ch][k]; uint32_t pos = comb_pos[k];
-                float co = (cl && pos < comb_max[k]) ? cl[pos] : 0.0f;
-                if (cl && pos < comb_max[k]) cl[pos] = pre_out + co * comb_coef[k];
-                sum += co;
-            }
-            for (int k = 0; k < 2; k++) sum = ap_stage_p(all_pos[k] < all_max[k] ? all_line[ch][k] : nullptr, all_pos[k], sum, allpass_coef);
+            for (int k = 0; k < 3; k++) { uint32_t cl = comb_line[ch][k], pos = comb_pos[k]; float co = lrd(cl, pos); lwr(cl, pos, pre_out + co * comb_coef[k]); sum += co; }
+            for (int k = 0; k < 2; k++) sum = ap_stage(all_line[ch][k], all_pos[k], sum, allpass_coef);
             float lpf_out = lpf_inv * sum + lpf_coef * last_lpf[ch];
             last_lpf[ch] = lpf_out;
             uint32_t lp = last_pos[ch];
-            mixed[ch] = ap_stage_p(lp < last_max[ch] ? last_line[ch] : nullptr, lp, lpf_out, allpass_coef) * fused_gain + early_out;
+            mixed[ch] = ap_stage(last_line[ch], lp, lpf_out, allpass_coef) * fused_gain + early_out;
             last_pos[ch] = adv(lp, last_len[ch]);
         }
         float sums[3] = {mixed[1] + mixed[2], mixed[0] + mixed[2], mixed[0] + mixed[1]};
@@ -579,13 +478,9 @@ HLE(snduser2, AXFXSetHooks) {
     g_axfx_hooks_set = true; g_axfx_alloc_hook = arg(c, 0); g_axfx_free_hook = arg(c, 1);
 }
 void axfx_ss_save(ss::Writer& w) {
-    std::lock_guard<std::recursive_mutex> lk(g_axfx_mutex);
-    flush_shadows_to_guest();
     w.u8(g_axfx_hooks_set); w.u32(g_axfx_alloc_hook); w.u32(g_axfx_free_hook);
 }
 void axfx_ss_load(ss::Reader r) {
-    std::lock_guard<std::recursive_mutex> lk(g_axfx_mutex);
-    g_shadows.clear();
     bool set = r.u8() != 0; uint32_t alloc = r.u32(), free_ = r.u32();
     if (r.ok) { g_axfx_hooks_set = set; g_axfx_alloc_hook = alloc; g_axfx_free_hook = free_; }
 }

@@ -81,6 +81,8 @@ extern "C" { uint64_t g_shader_state_gen = 1; }
 extern "C" { uint64_t g_draw_state_gen = 1; }
 extern "C" { uint32_t g_draw_dirty_mask = 0; }
 extern "C" { uint64_t g_target_state_gen = 1; }
+extern "C" { uint64_t g_fb_state_gen = 1; }
+extern "C" { uint64_t g_alu_const_gen[2] = {1, 1}; }
 
 constexpr uint32_t kSgDynamic = 1u << 0;
 constexpr uint32_t kSgPsTex   = 1u << 1;
@@ -90,6 +92,7 @@ constexpr uint32_t kSgOther   = 1u << 4;
 
 static uint8_t g_reg_group[kNumRegs];
 static uint8_t g_is_target_reg[kNumRegs];
+static uint8_t g_is_fb_reg[kNumRegs];
 static const bool g_reg_group_filled = [] {
     for (uint32 r = 0; r < kNumRegs; r++) g_reg_group[r] = kSgOther;
     auto mark = [](uint32 first, uint32 count, uint8_t g) {
@@ -97,6 +100,12 @@ static const bool g_reg_group_filled = [] {
     };
     auto mark_target = [](uint32 first, uint32 count) {
         for (uint32 i = 0; i < count && first + i < kNumRegs; i++) g_is_target_reg[first + i] = 1;
+    };
+    auto mark_fb = [](uint32 first, uint32 count) {
+        for (uint32 i = 0; i < count && first + i < kNumRegs; i++) {
+            g_is_target_reg[first + i] = 1;
+            g_is_fb_reg[first + i] = 1;
+        }
     };
     mark(REGADDR::CB_BLEND_RED, 4, kSgDynamic);
     mark(REGADDR::DB_STENCILREFMASK, 2, kSgDynamic);
@@ -116,18 +125,18 @@ static const bool g_reg_group_filled = [] {
     mark_target(REGADDR::CB_TARGET_MASK, 1);
     mark_target(REGADDR::DB_DEPTH_CONTROL, 1);
     mark_target(REGADDR::PA_SC_GENERIC_SCISSOR_BR, 1);
-    mark_target(mmCB_COLOR0_BASE, 8);
-    mark_target(mmCB_COLOR0_SIZE, 8);
-    mark_target(mmCB_COLOR0_VIEW, 8);
-    mark_target(mmCB_COLOR0_INFO, 8);
-    mark_target(mmCB_COLOR0_TILE, 8);
-    mark_target(mmCB_COLOR0_FRAG, 8);
-    mark_target(mmDB_DEPTH_SIZE, 1);
-    mark_target(mmDB_DEPTH_VIEW, 1);
-    mark_target(mmDB_DEPTH_BASE, 1);
-    mark_target(mmDB_DEPTH_INFO, 1);
-    mark_target(mmDB_HTILE_DATA_BASE, 1);
-    mark_target(kDepthSlicesReg, 1);
+    mark_fb(mmCB_COLOR0_BASE, 8);
+    mark_fb(mmCB_COLOR0_SIZE, 8);
+    mark_fb(mmCB_COLOR0_VIEW, 8);
+    mark_fb(mmCB_COLOR0_INFO, 8);
+    mark_fb(mmCB_COLOR0_TILE, 8);
+    mark_fb(mmCB_COLOR0_FRAG, 8);
+    mark_fb(mmDB_DEPTH_SIZE, 1);
+    mark_fb(mmDB_DEPTH_VIEW, 1);
+    mark_fb(mmDB_DEPTH_BASE, 1);
+    mark_fb(mmDB_DEPTH_INFO, 1);
+    mark_fb(mmDB_HTILE_DATA_BASE, 1);
+    mark_fb(kDepthSlicesReg, 1);
     return true;
 }();
 
@@ -196,12 +205,13 @@ static bool shader_relevant(uint32 r, uint32 oldv, uint32 newv) {
 // a write that changes a register (from word i on): which generations it bumps, then the copy
 __attribute__((noinline)) static void apply_changed(uint32 first, const uint32* v, uint32 n, uint32 i) {
     uint32_t dirty = 0;
-    bool shader = false, target = false;
+    bool shader = false, target = false, fb = false;
     for (; i < n; i++) {
         const uint32 r = first + i;
         if (g_regs[r] == v[i] || g_irrelevant[r]) continue;
         dirty |= g_reg_group[r];
         target |= g_is_target_reg[r] != 0;
+        fb |= g_is_fb_reg[r] != 0;
         if (shader) continue;
         bool relevant = shader_relevant(r, g_regs[r], v[i]);
         if (relevant) {
@@ -214,6 +224,11 @@ __attribute__((noinline)) static void apply_changed(uint32 first, const uint32* 
     }
     if (shader) g_shader_state_gen++;
     if (target) g_target_state_gen++;
+    if (fb) g_fb_state_gen++;
+    if (first + n > mmSQ_ALU_CONSTANT0_0 && first < mmSQ_ALU_CONSTANT0_0 + 0x1000) {
+        g_alu_const_gen[0]++;
+        g_alu_const_gen[1]++;
+    }
     if (dirty & ~kSgDynamic) {
         g_draw_state_gen++;
         g_draw_dirty_mask |= (dirty & ~kSgDynamic);
@@ -244,6 +259,8 @@ __attribute__((always_inline)) static inline void apply_regs_now(uint32 first, c
     // uniform constants (most of the register traffic): no draw or shader state, nothing to compare
     if (first >= mmSQ_ALU_CONSTANT0_0 && first + n <= mmSQ_ALU_CONSTANT0_0 + 0x1000) {
         if (g_gen_stats) reg_stats(first, n, true, false);
+        if (first < mmSQ_ALU_CONSTANT0_0 + 0x400) g_alu_const_gen[1]++;
+        if (first + n > mmSQ_ALU_CONSTANT0_0 + 0x400) g_alu_const_gen[0]++;
         copy_words(&g_regs[first], v, n);
         if (g_shadow && g_shadow != g_loaded_context) copy_words(&g_shadow[first], v, n);
         return;
@@ -516,6 +533,9 @@ static void set_context(uint32 ctx) {
     g_shader_bulk_gen++;
     g_draw_state_gen++;
     g_target_state_gen++;
+    g_fb_state_gen++;
+    g_alu_const_gen[0]++;
+    g_alu_const_gen[1]++;
     g_draw_dirty_mask |= kSgOther;
     if (g_gen_stats) g_gen_ctx++;
 }
@@ -1338,6 +1358,9 @@ void gx2_ss_load(ss::Reader& r) {
     g_shader_state_gen++;
     g_draw_state_gen++;
     g_target_state_gen++;
+    g_fb_state_gen++;
+    g_alu_const_gen[0]++;
+    g_alu_const_gen[1]++;
     g_draw_dirty_mask |= kSgOther;
     g_swap_interval = std::max<uint32>(r.u32(), 1);
     uint64_t guest_swaps = r.u64();
