@@ -51,6 +51,7 @@ uint64_t now() { return g_safe_gen.load(std::memory_order_acquire); }
 bool unchanged_since(uint32_t addr, uint32_t size, uint64_t gen) {
     if ((uint64_t)addr + size > 0x100000000ull) return false;
     if (g_in_flight.load(std::memory_order_acquire) == 0 && g_counter.load(std::memory_order_acquire) == gen) return true;
+    if (g_in_flight.load(std::memory_order_acquire) != 0) return false;
     if (g_all.load(std::memory_order_acquire) > gen) return false;
     uint64_t end = (uint64_t)addr + (size ? size : 1) - 1;
     uint32_t firstPage = addr >> kPageBits;

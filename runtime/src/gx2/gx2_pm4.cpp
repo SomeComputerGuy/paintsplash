@@ -161,10 +161,10 @@ struct Pm4Decoder {
             addr += 4 * regCount;
         }
     }
-    void decode(const uint32_t* words, uint32_t count) {
+    void decode(const uint32_t* words, uint32_t count, bool fromScratch = false, uint32_t scratchBase = 0) {
         const size_t stackBase = stack_.size();
         const size_t scratchStart = scratch_.size();
-        stack_.push_back({words, count, 0, (uint32_t)scratchStart, false});
+        stack_.push_back({words, count, 0, fromScratch ? scratchBase : (uint32_t)scratchStart, fromScratch});
         while (stack_.size() > stackBase) {
             Frame& fr = stack_.back();
             const uint32_t* fw = fr.fromScratch ? scratch_.data() + fr.scratchBase : fr.words;
@@ -395,8 +395,7 @@ struct Pm4Decoder {
         const size_t base = scratch_.size();
         scratch_.resize(base + count);
         pm4_load_be32(scratch_.data() + base, mem::ptr(addr), count);
-        decode(scratch_.data() + base, count);
-        scratch_.resize(base);
+        decode(nullptr, count, true, (uint32_t)base);
     }
 };
 static Pm4Decoder& pm4_decoder() { static Pm4Decoder dec; return dec; }

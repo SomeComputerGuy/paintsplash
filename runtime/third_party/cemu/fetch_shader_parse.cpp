@@ -236,6 +236,7 @@ void _fetchShaderDecompiler_parseInstruction_VTX_SEMANTIC(LatteFetchShader* pars
 		attribGroup->attribCount = (groupAttribIndex + 1);
 		attribGroup->attrib = (LatteParsedFetchShaderAttribute*)realloc(attribGroup->attrib, sizeof(LatteParsedFetchShaderAttribute) * attribGroup->attribCount);
 	}
+	memset(&attribGroup->attrib[groupAttribIndex], 0, sizeof(LatteParsedFetchShaderAttribute));
 	attribGroup->attrib[groupAttribIndex].semanticId = semanticId;
 	attribGroup->attrib[groupAttribIndex].format = dataFormat;
 	attribGroup->attrib[groupAttribIndex].fetchType = fetchType;

@@ -245,7 +245,7 @@ LatteFetchShader* build_fetch_shader(uint32 program) {
         uint32 location = w0 & 0xFF, buffer = (w0 >> 8) & 0xFF, indexType = (w0 >> 16) & 0xFF, endian = w0 >> 24;
         uint32 fmt = w2 & 0xFFFF, divisor = w2 >> 16;
         LatteParsedFetchShaderAttribute& a = attrs[i];
-        a = {};
+        memset(&a, 0, sizeof(a));
         a.attributeBufferIndex = (uint8)buffer;
         a.semanticId = (uint8)location;
         a.format = (E_HWFMT)(kRawToFetchFormat[std::min<uint32>(fmt & 0x3F, 19)] & 0x3F);

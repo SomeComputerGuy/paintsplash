@@ -8059,6 +8059,10 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
                     pp.prim = prim; pp.vsAddr = vsAddr; pp.vsSize = regs[mmSQ_PGM_START_VS + 1];
                     pp.psAddr = psAddr; pp.psSize = regs[mmSQ_PGM_START_PS + 1];
                     pp.fsAddr = fsAddr; pp.fsSize = regs[mmSQ_PGM_START_FS + 1];
+                    const uint32_t ppFsProg = fsAddr << 8;
+                    const bool ppFsOurs = ppFsProg && ld32(ppFsProg) == kFetchOurs;
+                    pp.fsByteSize = ppFsProg ? (ppFsOurs ? 16u + ld32(ppFsProg + 4) * 16u : (pp.fsSize << 3)) : 0u;
+                    pp.fsGen = memw::now();
                     pp.vsDigest = vsDig; pp.psDigest = psDig;
                     pp.depthControl = depthCtl; pp.colorControl = colorCtl; pp.targetMask = tMask;
                     pp.scMode = scMode; pp.clipCntl = clipCtl;
