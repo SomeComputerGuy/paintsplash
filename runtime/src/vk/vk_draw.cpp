@@ -158,8 +158,9 @@ static uint64_t g_fast_draws, g_slow_draws;  // draws through the fast path (sta
 // byte-identical to an earlier copy in the same submission reuses it (the same mesh or uniform block
 // drawn many times). The comparison reads cached upload memory, much cheaper than another copy.
 struct SubmissionCopies {
-    struct Copy { Upload u; uint64_t gen; bool verified = false; };
+    struct Copy { Upload u; uint64_t gen; size_t shadowOff = 0; bool verified = false; };
     FlatTable<Copy> map;
+    std::vector<uint8_t> shadow;
     uint64_t serial = ~0ull;
 };
 static Upload copy_deduped(SubmissionCopies& c, const void* src, uint32_t addr, uint32_t size, VkDeviceSize align,
@@ -167,6 +168,7 @@ static Upload copy_deduped(SubmissionCopies& c, const void* src, uint32_t addr, 
     command_buffer();
     if (R.cmdSerial != c.serial) {  // transient memory is only valid within one submission
         c.map.clear();
+        c.shadow.clear();
         c.serial = R.cmdSerial;
     }
     uint64_t key = (uint64_t)addr << 32 | size;
@@ -176,11 +178,37 @@ static Upload copy_deduped(SubmissionCopies& c, const void* src, uint32_t addr, 
             reused += size;
             return it->u;
         }
+        Upload u = upload_alloc(size, align);
+        memcpy(u.ptr, src, size);
+        copied += size;
+        c.map[key] = {u, 0, 0, false};
+        return u;
+    }
+    // Uncached upload memory (dGPU / write-combined): compare against a cached host shadow copy.
+    constexpr size_t kMaxShadowBytes = 8u << 20;
+    if (SubmissionCopies::Copy* it = c.map.find(key)) {
+        if (it->shadowOff + size <= c.shadow.size() && memcmp(c.shadow.data() + it->shadowOff, src, size) == 0) {
+            reused += size;
+            return it->u;
+        }
+        Upload u = upload_alloc(size, align);
+        memcpy(u.ptr, src, size);
+        copied += size;
+        if (it->shadowOff + size <= c.shadow.size()) {
+            memcpy(c.shadow.data() + it->shadowOff, src, size);
+            it->u = u;
+        }
+        return u;
     }
     Upload u = upload_alloc(size, align);
     memcpy(u.ptr, src, size);
     copied += size;
-    if (R.uploadCached) c.map[key] = {u, 0};
+    if (c.shadow.size() + size <= kMaxShadowBytes) {
+        size_t off = c.shadow.size();
+        c.shadow.resize(off + size);
+        memcpy(c.shadow.data() + off, src, size);
+        c.map[key] = {u, 0, off, false};
+    }
     return u;
 }
 
@@ -545,6 +573,9 @@ struct Shader {
     uint32_t gatherUnits = 0;
     game_effects::Effect effect = game_effects::NONE;
     uint32_t blockRange[LATTE_NUM_MAX_UNIFORM_BUFFERS] = {};  // size bound for each uniform block
+    struct ActiveUbo { uint8_t slot; uint8_t binding; };      // sorted by binding; slot 0xFF = uniformVars
+    ActiveUbo activeUbos[LATTE_NUM_MAX_UNIFORM_BUFFERS + 1] = {};
+    uint8_t activeUboCount = 0;
     std::atomic<int> state{CS_PENDING};       // translation: CS_FAILED, CS_DEFERRED, else see mod
     // depth clamp emulated (devices without the feature, compile_shader): translated for a draw that
     // wants depth clamp, the shader also gets this variant
@@ -852,8 +883,10 @@ static void create_set_layout(Shader* sh) {
     // the shader can read)
     const uint32_t maxRange = R.props.limits.maxUniformBufferRange;
     uint32_t ubos = 0;
+    sh->activeUboCount = 0;
     if (rm.uniformVarsBufferBindingPoint >= 0) {
         sh->varsRange = (std::max<uint32_t>(dec->uniform.uniformRangeSize, 16) + 15) & ~15u;
+        sh->activeUbos[sh->activeUboCount++] = {0xFF, (uint8_t)rm.uniformVarsBufferBindingPoint};
         ubos++;
     }
     for (int i = 0; i < LATTE_NUM_MAX_UNIFORM_BUFFERS; i++) {
@@ -862,8 +895,11 @@ static void create_set_layout(Shader* sh) {
         for (auto& q : dec->list_quickBufferList)
             if (q.index == (uint32_t)i && q.size) size = q.size;
         sh->blockRange[i] = std::min<uint32_t>((size + 15) & ~15u, maxRange);
+        sh->activeUbos[sh->activeUboCount++] = {(uint8_t)i, (uint8_t)rm.uniformBuffersBindingPoint[i]};
         ubos++;
     }
+    std::sort(sh->activeUbos, sh->activeUbos + sh->activeUboCount,
+              [](const Shader::ActiveUbo& a, const Shader::ActiveUbo& b) { return a.binding < b.binding; });
     // the limit counts both stages of a pipeline layout
     sh->dynamicUbos = ubos <= R.props.limits.maxDescriptorSetUniformBuffersDynamic / 2;
     const VkDescriptorType uboType = sh->dynamicUbos ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC : VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
@@ -1661,6 +1697,8 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
             a->dynamicUbos = twin->dynamicUbos;
             a->varsRange = twin->varsRange;
             memcpy(a->blockRange, twin->blockRange, sizeof a->blockRange);
+            memcpy(a->activeUbos, twin->activeUbos, sizeof a->activeUbos);
+            a->activeUboCount = twin->activeUboCount;
             a->state.store(twin->state.load());
             a->clampWanted = twin->clampWanted;
             a->clampMod = twin->clampMod;
@@ -3211,7 +3249,8 @@ static HotCache<VkDescriptorSet, 1024> g_set_hot;  // the frame's sets first; cl
 static uint64_t g_set_cache_epoch = 0;  // bumped when cached sets are dropped (bind_stage's last-set check)
 static gfx::SetPools<VkDescriptorPool> g_set_pools;
 
-static VkDescriptorSet cached_descriptor_set(uint64_t key, VkDescriptorSetLayout dsl, VkWriteDescriptorSet* writes, uint32_t nw) {
+static VkDescriptorSet cached_descriptor_set_build(uint64_t key, const Shader* sh, const VkDescriptorImageInfo* images, uint32_t nt,
+                                                   const VkDescriptorBufferInfo* buffers, uint32_t nb) {
     if (VkDescriptorSet* hs = g_set_hot.find(key)) return *hs;
     auto it = g_set_cache.find(key);
     if (it != g_set_cache.end()) {
@@ -3224,7 +3263,7 @@ static VkDescriptorSet cached_descriptor_set(uint64_t key, VkDescriptorSetLayout
             VkDescriptorSetAllocateInfo ai{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
             ai.descriptorPool = cur;
             ai.descriptorSetCount = 1;
-            ai.pSetLayouts = &dsl;
+            ai.pSetLayouts = &sh->dsl;
             if (vkAllocateDescriptorSets(R.device, &ai, &set) == VK_SUCCESS) break;
             set = VK_NULL_HANDLE;
         }
@@ -3241,7 +3280,27 @@ static VkDescriptorSet cached_descriptor_set(uint64_t key, VkDescriptorSetLayout
         });
     }
     if (!set) fatal("cannot allocate a cached descriptor set");
-    for (uint32_t i = 0; i < nw; i++) writes[i].dstSet = set;
+    VkWriteDescriptorSet writes[LATTE_NUM_MAX_TEX_UNITS + LATTE_NUM_MAX_UNIFORM_BUFFERS + 1];
+    uint32_t nw = 0;
+    const uint32_t texBase = (uint32_t)sh->dec->resourceMapping.getTextureBaseBindingPoint();
+    for (uint32_t i = 0; i < nt; i++) {
+        VkWriteDescriptorSet& w = writes[nw++];
+        w = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+        w.dstSet = set;
+        w.dstBinding = texBase + i;
+        w.descriptorCount = 1;
+        w.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        w.pImageInfo = &images[i];
+    }
+    for (uint32_t k = 0; k < nb; k++) {
+        VkWriteDescriptorSet& w = writes[nw++];
+        w = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+        w.dstSet = set;
+        w.dstBinding = sh->activeUbos[k].binding;
+        w.descriptorCount = 1;
+        w.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC;
+        w.pBufferInfo = &buffers[k];
+    }
     vkUpdateDescriptorSets(R.device, nw, writes, 0, nullptr);
     g_set_cache[key] = set;
     g_set_hot.put(key, set);
@@ -3369,167 +3428,191 @@ static LastVars g_last_vars[2];
 
 constexpr uint32_t kCameraBlock = 7;
 
-// binds one stage's descriptor set: textures, support buffer (uniform registers, remapped
+struct StageBind {
+    VkDescriptorSet set = VK_NULL_HANDLE;
+    uint32_t nd = 0;
+    uint32_t offs[LATTE_NUM_MAX_UNIFORM_BUFFERS + 1];
+};
+
+static bool stage_bind_needed(VkPipelineLayout layout, uint32_t stage, const StageBind& b) {
+    if (!b.set) return false;
+    return !(g_ds.dsLayout[stage] == layout && g_ds.dsSet[stage] == b.set && g_ds.dsDynCount[stage] == b.nd &&
+             (!b.nd || memcmp(g_ds.dsDynOffsets[stage], b.offs, b.nd * sizeof(uint32_t)) == 0));
+}
+
+static void bind_draw_stages(VkCommandBuffer cmd, VkPipelineLayout layout, const StageBind& vs, const StageBind& ps) {
+    const bool need0 = stage_bind_needed(layout, 0, vs);
+    const bool need1 = stage_bind_needed(layout, 1, ps);
+    if (need0 && need1) {
+        VkDescriptorSet sets[2] = {vs.set, ps.set};
+        uint32_t combined[(LATTE_NUM_MAX_UNIFORM_BUFFERS + 1) * 2];
+        if (vs.nd) memcpy(combined, vs.offs, vs.nd * sizeof(uint32_t));
+        if (ps.nd) memcpy(combined + vs.nd, ps.offs, ps.nd * sizeof(uint32_t));
+        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 0, 2, sets, vs.nd + ps.nd, combined);
+        g_ds.dsLayout[0] = g_ds.dsLayout[1] = layout;
+        g_ds.dsSet[0] = vs.set; g_ds.dsSet[1] = ps.set;
+        g_ds.dsDynCount[0] = vs.nd; g_ds.dsDynCount[1] = ps.nd;
+        if (vs.nd) memcpy(g_ds.dsDynOffsets[0], vs.offs, vs.nd * sizeof(uint32_t));
+        if (ps.nd) memcpy(g_ds.dsDynOffsets[1], ps.offs, ps.nd * sizeof(uint32_t));
+    } else if (need0) {
+        bind_draw_set(cmd, layout, 0, vs.set, vs.nd, vs.offs);
+    } else if (need1) {
+        bind_draw_set(cmd, layout, 1, ps.set, ps.nd, ps.offs);
+    }
+}
+
+// prepares one stage's descriptor set: textures, support buffer (uniform registers, remapped
 // uniforms, helper values) and uniform blocks
-static void bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint32_t* regs, Shader* sh, bool vertex,
-                       const StageTextures& tex, float targetScale, float targetScaleY, game_effects::Effect effect) {
+static StageBind prepare_stage(const uint32_t* regs, Shader* sh, bool vertex,
+                               const StageTextures& tex, float targetScale, float targetScaleY, game_effects::Effect effect) {
+    StageBind out;
     const auto block = [&](uint32_t slot, uint32_t addr, uint32_t size) { return vertex && slot == kCameraBlock ? shadow_blocks::read_camera(addr, size) : mem::ptr(addr); };
-    if (!sh->dsl || sh->bindings.empty()) return;
+    if (!sh->dsl || sh->bindings.empty()) return out;
     LatteDecompilerShader* dec = sh->dec;
     auto& rm = dec->resourceMapping;
     const bool dyn = sh->dynamicUbos;
-    VkDescriptorSet set = dyn ? VK_NULL_HANDLE : alloc_descriptor_set(sh->dsl);
-    const VkDescriptorType uboType = dyn ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC : VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-    struct Dyn { uint32_t binding, offset; } dynOffsets[LATTE_NUM_MAX_UNIFORM_BUFFERS + 1];
-    uint32_t nd = 0;
-    VkWriteDescriptorSet writes[LATTE_NUM_MAX_TEX_UNITS + LATTE_NUM_MAX_UNIFORM_BUFFERS + 1];
     VkDescriptorImageInfo images[LATTE_NUM_MAX_TEX_UNITS];
     VkDescriptorBufferInfo buffers[LATTE_NUM_MAX_UNIFORM_BUFFERS + 1];
-    uint32_t nw = 0, nb = 0;
-    auto write = [&](uint32_t binding, VkDescriptorType type, VkDescriptorImageInfo* ii, VkDescriptorBufferInfo* bi) {
-        VkWriteDescriptorSet& w = writes[nw++];
-        w = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
-        w.dstSet = set;
-        w.dstBinding = binding;
-        w.descriptorCount = 1;
-        w.descriptorType = type;
-        w.pImageInfo = ii;
-        w.pBufferInfo = bi;
-    };
-    for (sint32 i = 0; i < rm.getTextureCount(); i++) {
+    const uint32_t nt = (uint32_t)rm.getTextureCount();
+    for (uint32_t i = 0; i < nt; i++) {
         const bool attached = tex.sampled[i] && tex.sampled[i]->use == Use::DEPTH_READ;
         images[i] = {tex.sampler[i], tex.view[i], attached ? VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_STENCIL_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
-        write((uint32_t)(rm.getTextureBaseBindingPoint() + i), VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &images[i], nullptr);
     }
     const VkDeviceSize uboAlign = std::max<VkDeviceSize>(R.props.limits.minUniformBufferOffsetAlignment, 16);
-    const uint32_t maxRange = R.props.limits.maxUniformBufferRange;
-
-    if (rm.uniformVarsBufferBindingPoint >= 0) {
-        uint32_t size = sh->varsRange;
-        // assembled in cached memory, then copied in one go: clearing the upload memory (uncached on
-        // some GPUs, e.g. Adreno) and writing it in scattered 16-byte pieces cost ~4% of the render thread
-        static std::vector<uint8_t> vars;  // (draws run one at a time, under gx2's execution lock: no TLS lookup)
-        if (vars.size() < size) vars.resize(size);
-        // cleared except the uniform registers' range, copied whole below
-        uint32_t regAt = size, regEnd = size;
-        if (dec->uniform.loc_uniformRegister >= 0) {
-            regAt = std::min<uint32_t>((uint32_t)dec->uniform.loc_uniformRegister & ~3u, size);
-            regEnd = std::min<uint32_t>(regAt + dec->uniform.count_uniformRegister * 16, size);
-        }
-        memset(vars.data(), 0, regAt);
-        memset(vars.data() + regEnd, 0, size - regEnd);
-        float* f = (float*)vars.data();
-        auto at = [&](sint32 loc) { return f + loc / 4; };
-        if (dec->uniform.loc_alphaTestRef >= 0) {
-            LATTE_SX_ALPHA_REF ref;
-            uint32_t raw = regs[REGADDR::SX_ALPHA_REF];
-            memcpy(&ref, &raw, 4);
-            *at(dec->uniform.loc_alphaTestRef) = ref.get_ALPHA_TEST_REF();
-        }
-        if (dec->uniform.loc_pointSize >= 0) {
-            float pw = (float)(regs[REGADDR::PA_SU_POINT_SIZE] & 0xFFFF) / 8.0f;
-            *at(dec->uniform.loc_pointSize) = pw == 0 ? 1.0f / 8.0f : pw;
-        }
-        uint32_t aluBase = mmSQ_ALU_CONSTANT0_0 + (vertex ? 0x400 : 0);
-        uint32_t blockBase = vertex ? mmSQ_VTX_UNIFORM_BLOCK_START : mmSQ_PS_UNIFORM_BLOCK_START;
-        if (dec->uniform.loc_remapped >= 0) {
-            uint8_t* dst = (uint8_t*)at(dec->uniform.loc_remapped);
-            // the decompiler fills only the list matching the shader's uniform mode
-            for (auto& e : dec->list_remappedUniformEntries_register)
-                memcpy(dst + e.mappedIndexOffset, &regs[aluBase + e.indexOffset / 4], 16);
-            for (auto& g : dec->list_remappedUniformEntries_bufferGroups) {
-                uint32_t addr = regs[blockBase + g.kcacheBankIdOffset / 4];
-                if (!addr) continue;
-                uint32_t end = 0;
-                for (auto& e : g.entries) end = std::max<uint32_t>(end, e.indexOffset + 16);
-                const uint8_t* from = block(g.kcacheBankIdOffset / 28, addr, end);
-                for (auto& e : g.entries) memcpy(dst + e.mappedIndexOffset, from + e.indexOffset, 16);
-                if (title_texts::watching())
-                    for (auto& e : g.entries) title_texts::note_entry(addr, e.indexOffset, dst + e.mappedIndexOffset);
+    const uint32_t blockBase = vertex ? mmSQ_VTX_UNIFORM_BLOCK_START : mmSQ_PS_UNIFORM_BLOCK_START;
+    uint32_t nb = 0;
+    for (uint32_t k = 0; k < sh->activeUboCount; k++) {
+        const uint8_t slot = sh->activeUbos[k].slot;
+        if (slot == 0xFF) {
+            uint32_t size = sh->varsRange;
+            static std::vector<uint8_t> vars;
+            if (vars.size() < size) vars.resize(size);
+            uint32_t regAt = size, regEnd = size;
+            if (dec->uniform.loc_uniformRegister >= 0) {
+                regAt = std::min<uint32_t>((uint32_t)dec->uniform.loc_uniformRegister & ~3u, size);
+                regEnd = std::min<uint32_t>(regAt + dec->uniform.count_uniformRegister * 16, size);
             }
-            if (sh->effect == game_effects::BLOOM_EXTRACT && (uint32_t)dec->uniform.loc_remapped + 2 * 4 <= size)
-                game_effects::scale_bloom((float*)dst, bloom_strength());
-            if ((effect == game_effects::GLOW_BLUR && !vertex) || effect == game_effects::EDGE_SMOOTHING) {
-                float wide, up, down;
-                tv_shape(wide, up, down);
-                if ((uint32_t)dec->uniform.loc_remapped + 4 * 4 <= size) game_effects::scale_texel_steps((float*)dst, effect, wide, (up + down) / 2);
+            memset(vars.data(), 0, regAt);
+            memset(vars.data() + regEnd, 0, size - regEnd);
+            float* f = (float*)vars.data();
+            auto at = [&](sint32 loc) { return f + loc / 4; };
+            if (dec->uniform.loc_alphaTestRef >= 0) {
+                LATTE_SX_ALPHA_REF ref;
+                uint32_t raw = regs[REGADDR::SX_ALPHA_REF];
+                memcpy(&ref, &raw, 4);
+                *at(dec->uniform.loc_alphaTestRef) = ref.get_ALPHA_TEST_REF();
             }
-            // the half-size light buffer's grid on an upscaled buffer (area_sample.h scale_gather_grid)
-            for (uint32_t units = sh->gatherUnits; units; units &= units - 1) {
-                const int unit = std::countr_zero(units);
-                if (unit < LATTE_NUM_MAX_TEX_UNITS)
-                    vk_area_sample::scale_gather_grid((float*)dst, (size - (uint32_t)dec->uniform.loc_remapped) / 16, tex.unitW[unit],
-                                                      tex.unitH[unit], tex.unitScale[unit], tex.unitScaleY[unit]);
+            if (dec->uniform.loc_pointSize >= 0) {
+                float pw = (float)(regs[REGADDR::PA_SU_POINT_SIZE] & 0xFFFF) / 8.0f;
+                *at(dec->uniform.loc_pointSize) = pw == 0 ? 1.0f / 8.0f : pw;
             }
-        }
-        if (dec->uniform.loc_uniformRegister >= 0) memcpy(vars.data() + regAt, &regs[aluBase], regEnd - regAt);
-        if (dec->uniform.loc_windowSpaceToClipSpaceTransform >= 0) {
-            float vw = 2.0f * gx2::bitsf(regs[REGADDR::PA_CL_VPORT_XSCALE]);
-            float vh = -2.0f * gx2::bitsf(regs[REGADDR::PA_CL_VPORT_YSCALE]);
-            float* v = at(dec->uniform.loc_windowSpaceToClipSpaceTransform);
-            v[0] = vw != 0 ? 2.0f / vw : 0;
-            v[1] = vh != 0 ? 2.0f / vh : 0;
-        }
-        if (dec->uniform.loc_fragCoordScale >= 0) {
-            float* v = at(dec->uniform.loc_fragCoordScale);
-            v[0] = 1.0f / targetScale;  // xy: render target pixels -> guest pixels; zw origin (Vulkan layout)
-            v[1] = 1.0f / targetScaleY;
-            v[2] = v[3] = 0.0f;
-        }
-        for (auto& e : dec->uniform.list_ufTexRescale) {  // texel coordinates: guest texels -> image texels
-            bool known = e.texUnit < LATTE_NUM_MAX_TEX_UNITS;
-            at(e.uniformLocation)[0] = known ? tex.unitScale[e.texUnit] : 1.0f;
-            at(e.uniformLocation)[1] = known ? tex.unitScaleY[e.texUnit] : 1.0f;
-        }
-        LastVars& last = g_last_vars[vertex ? 0 : 1];
-        if (last.serial != R.cmdSerial || last.size != size || memcmp(last.data.data(), vars.data(), size) != 0) {
-            last.u = upload_alloc(size, uboAlign);
-            memcpy(last.u.ptr, vars.data(), size);
-            g_bytes_vars += size;
-            last.serial = R.cmdSerial;
-            last.size = size;
-            last.data.swap(vars);
-        }
-        const Upload u = last.u;
-        buffers[nb] = {u.buf, dyn ? 0 : u.offset, size};
-        if (dyn) dynOffsets[nd++] = {(uint32_t)rm.uniformVarsBufferBindingPoint, (uint32_t)u.offset};
-        write((uint32_t)rm.uniformVarsBufferBindingPoint, uboType, nullptr, &buffers[nb++]);
-    }
-
-    // uniform blocks: snapshot at draw time. The GPU runs after the CPU built the frame, and games
-    // rewrite uniform memory between draws.
-    uint32_t blockBase = vertex ? mmSQ_VTX_UNIFORM_BLOCK_START : mmSQ_PS_UNIFORM_BLOCK_START;
-    for (int i = 0; i < LATTE_NUM_MAX_UNIFORM_BUFFERS; i++) {
-        sint32 binding = rm.uniformBuffersBindingPoint[i];
-        if (binding < 0) continue;
-        uint32_t addr = regs[blockBase + i * 7];
-        // the shader's declared array size (reading past the game's block in guest memory is harmless)
-        uint32_t size = sh->blockRange[i];
-        // shaders that index a block dynamically (skinning palettes) declare 64 KiB: the game's own
-        // block size bounds what they can read (GX2Set*UniformBlock, word 1 = size - 1). Rounded to
-        // a power of two so the cached descriptor sets keep matching.
-        if (uint32_t game = regs[blockBase + i * 7 + 1] + 1; game > 16 && game < size) {
-            uint32_t p = 256;
-            while (p < game) p <<= 1;
-            size = std::min(size, p);
-        }
-        static SubmissionCopies blocks;
-        Upload u;
-        if (addr && addr + (uint64_t)size <= 0x100000000ull) {
-            u = copy_deduped(blocks, block(i, addr, size), addr, size, uboAlign, g_bytes_ubo, g_bytes_ubo_reused);
+            uint32_t aluBase = mmSQ_ALU_CONSTANT0_0 + (vertex ? 0x400 : 0);
+            if (dec->uniform.loc_remapped >= 0) {
+                uint8_t* dst = (uint8_t*)at(dec->uniform.loc_remapped);
+                for (auto& e : dec->list_remappedUniformEntries_register)
+                    memcpy(dst + e.mappedIndexOffset, &regs[aluBase + e.indexOffset / 4], 16);
+                for (auto& g : dec->list_remappedUniformEntries_bufferGroups) {
+                    uint32_t addr = regs[blockBase + g.kcacheBankIdOffset / 4];
+                    if (!addr) continue;
+                    uint32_t end = 0;
+                    for (auto& e : g.entries) end = std::max<uint32_t>(end, e.indexOffset + 16);
+                    const uint8_t* from = block(g.kcacheBankIdOffset / 28, addr, end);
+                    for (auto& e : g.entries) memcpy(dst + e.mappedIndexOffset, from + e.indexOffset, 16);
+                    if (title_texts::watching())
+                        for (auto& e : g.entries) title_texts::note_entry(addr, e.indexOffset, dst + e.mappedIndexOffset);
+                }
+                if (sh->effect == game_effects::BLOOM_EXTRACT && (uint32_t)dec->uniform.loc_remapped + 2 * 4 <= size)
+                    game_effects::scale_bloom((float*)dst, bloom_strength());
+                if ((effect == game_effects::GLOW_BLUR && !vertex) || effect == game_effects::EDGE_SMOOTHING) {
+                    float wide, up, down;
+                    tv_shape(wide, up, down);
+                    if ((uint32_t)dec->uniform.loc_remapped + 4 * 4 <= size) game_effects::scale_texel_steps((float*)dst, effect, wide, (up + down) / 2);
+                }
+                for (uint32_t units = sh->gatherUnits; units; units &= units - 1) {
+                    const int unit = std::countr_zero(units);
+                    if (unit < LATTE_NUM_MAX_TEX_UNITS)
+                        vk_area_sample::scale_gather_grid((float*)dst, (size - (uint32_t)dec->uniform.loc_remapped) / 16, tex.unitW[unit],
+                                                          tex.unitH[unit], tex.unitScale[unit], tex.unitScaleY[unit]);
+                }
+            }
+            if (dec->uniform.loc_uniformRegister >= 0) memcpy(vars.data() + regAt, &regs[aluBase], regEnd - regAt);
+            if (dec->uniform.loc_windowSpaceToClipSpaceTransform >= 0) {
+                float vw = 2.0f * gx2::bitsf(regs[REGADDR::PA_CL_VPORT_XSCALE]);
+                float vh = -2.0f * gx2::bitsf(regs[REGADDR::PA_CL_VPORT_YSCALE]);
+                float* v = at(dec->uniform.loc_windowSpaceToClipSpaceTransform);
+                v[0] = vw != 0 ? 2.0f / vw : 0;
+                v[1] = vh != 0 ? 2.0f / vh : 0;
+            }
+            if (dec->uniform.loc_fragCoordScale >= 0) {
+                float* v = at(dec->uniform.loc_fragCoordScale);
+                v[0] = 1.0f / targetScale;
+                v[1] = 1.0f / targetScaleY;
+                v[2] = v[3] = 0.0f;
+            }
+            for (auto& e : dec->uniform.list_ufTexRescale) {
+                bool known = e.texUnit < LATTE_NUM_MAX_TEX_UNITS;
+                at(e.uniformLocation)[0] = known ? tex.unitScale[e.texUnit] : 1.0f;
+                at(e.uniformLocation)[1] = known ? tex.unitScaleY[e.texUnit] : 1.0f;
+            }
+            LastVars& last = g_last_vars[vertex ? 0 : 1];
+            if (last.serial != R.cmdSerial || last.size != size || memcmp(last.data.data(), vars.data(), size) != 0) {
+                last.u = upload_alloc(size, uboAlign);
+                memcpy(last.u.ptr, vars.data(), size);
+                g_bytes_vars += size;
+                last.serial = R.cmdSerial;
+                last.size = size;
+                last.data.swap(vars);
+            }
+            const Upload u = last.u;
+            buffers[nb++] = {u.buf, dyn ? 0 : u.offset, size};
+            if (dyn) out.offs[out.nd++] = (uint32_t)u.offset;
         } else {
-            u = upload_alloc(size, uboAlign);
-            memset(u.ptr, 0, size);
+            uint32_t addr = regs[blockBase + slot * 7];
+            uint32_t size = sh->blockRange[slot];
+            if (uint32_t game = regs[blockBase + slot * 7 + 1] + 1; game > 16 && game < size) {
+                uint32_t p = 256;
+                while (p < game) p <<= 1;
+                size = std::min(size, p);
+            }
+            static SubmissionCopies blocks;
+            Upload u;
+            if (addr && addr + (uint64_t)size <= 0x100000000ull) {
+                u = copy_deduped(blocks, block(slot, addr, size), addr, size, uboAlign, g_bytes_ubo, g_bytes_ubo_reused);
+            } else {
+                u = upload_alloc(size, uboAlign);
+                memset(u.ptr, 0, size);
+            }
+            if (title_texts::watching()) title_texts::note_block(addr, size, u.ptr);
+            buffers[nb++] = {u.buf, dyn ? 0 : u.offset, size};
+            if (dyn) out.offs[out.nd++] = (uint32_t)u.offset;
         }
-        if (title_texts::watching()) title_texts::note_block(addr, size, u.ptr);
-        buffers[nb] = {u.buf, dyn ? 0 : u.offset, size};
-        if (dyn) dynOffsets[nd++] = {(uint32_t)binding, (uint32_t)u.offset};
-        write((uint32_t)binding, uboType, nullptr, &buffers[nb++]);
     }
     if (!dyn) {
+        VkDescriptorSet set = alloc_descriptor_set(sh->dsl);
+        VkWriteDescriptorSet writes[LATTE_NUM_MAX_TEX_UNITS + LATTE_NUM_MAX_UNIFORM_BUFFERS + 1];
+        uint32_t nw = 0;
+        const uint32_t texBase = (uint32_t)rm.getTextureBaseBindingPoint();
+        for (uint32_t i = 0; i < nt; i++) {
+            VkWriteDescriptorSet& w = writes[nw++];
+            w = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+            w.dstSet = set;
+            w.dstBinding = texBase + i;
+            w.descriptorCount = 1;
+            w.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+            w.pImageInfo = &images[i];
+        }
+        for (uint32_t k = 0; k < nb; k++) {
+            VkWriteDescriptorSet& w = writes[nw++];
+            w = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+            w.dstSet = set;
+            w.dstBinding = sh->activeUbos[k].binding;
+            w.descriptorCount = 1;
+            w.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+            w.pBufferInfo = &buffers[k];
+        }
         vkUpdateDescriptorSets(R.device, nw, writes, 0, nullptr);
-        bind_draw_set(cmd, layout, vertex ? 0 : 1, set, 0, nullptr);
-        return;
+        out.set = set;
+        return out;
     }
     // cached set: identified by its layout and contents (offsets are dynamic). Consecutive draws of a
     // stage mostly use the same textures and buffers: compare with the previous one before hashing
@@ -3543,30 +3626,24 @@ static void bind_stage(VkCommandBuffer cmd, VkPipelineLayout layout, const uint3
     };
     static LastSet lastSet[2];
     LastSet& L = lastSet[vertex ? 0 : 1];
-    const uint32_t nt = (uint32_t)rm.getTextureCount();
     if (L.epoch == g_set_cache_epoch && L.dsl == sh->dsl && L.nt == nt && L.nb == nb &&
         memcmp(L.images, images, nt * sizeof(VkDescriptorImageInfo)) == 0 &&
         memcmp(L.buffers, buffers, nb * sizeof(VkDescriptorBufferInfo)) == 0) {
-        set = L.set;
+        out.set = L.set;
     } else {
         uint64_t key = hash_bytes(&sh->dsl, sizeof(sh->dsl));
         for (uint32_t i = 0; i < nt; i++) key = hash_bytes(&images[i], 2 * sizeof(void*) + sizeof(VkImageLayout), key);
         for (uint32_t i = 0; i < nb; i++) key = hash_bytes(&buffers[i], sizeof(VkBuffer) + sizeof(VkDeviceSize) * 2, key);
-        set = cached_descriptor_set(key, sh->dsl, writes, nw);
+        out.set = cached_descriptor_set_build(key, sh, images, nt, buffers, nb);
         L.dsl = sh->dsl;
         L.nt = nt;
         L.nb = nb;
         memcpy(L.images, images, nt * sizeof(VkDescriptorImageInfo));
         memcpy(L.buffers, buffers, nb * sizeof(VkDescriptorBufferInfo));
-        L.set = set;
+        L.set = out.set;
         L.epoch = g_set_cache_epoch;
     }
-    // dynamic offsets go in binding order
-    for (uint32_t i = 1; i < nd; i++)
-        for (uint32_t j = i; j > 0 && dynOffsets[j - 1].binding > dynOffsets[j].binding; j--) std::swap(dynOffsets[j - 1], dynOffsets[j]);
-    uint32_t offs[LATTE_NUM_MAX_UNIFORM_BUFFERS + 1];
-    for (uint32_t i = 0; i < nd; i++) offs[i] = dynOffsets[i].offset;
-    bind_draw_set(cmd, layout, vertex ? 0 : 1, set, nd, offs);
+    return out;
 }
 
 // ---------------------------------------------------------------- render pass
@@ -6224,8 +6301,9 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
             g_ds.vbOffset[slot] = off;
         }
     }
-    bind_stage(cmd, pipe->layout, regs, vs, true, vtex, targetScale, targetScaleY, ps->effect);
-    if (!pipe->noPs) bind_stage(cmd, pipe->layout, regs, ps, false, ptex, targetScale, targetScaleY, ps->effect);
+    StageBind vsBind = prepare_stage(regs, vs, true, vtex, targetScale, targetScaleY, ps->effect);
+    StageBind psBind = pipe->noPs ? StageBind{} : prepare_stage(regs, ps, false, ptex, targetScale, targetScaleY, ps->effect);
+    bind_draw_stages(cmd, pipe->layout, vsBind, psBind);
     g_any_input_draws += ps->takesAnyInputs;
 
     static uint64_t drawInFrame = 0, lastFrame = 0;

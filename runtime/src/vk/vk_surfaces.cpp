@@ -688,18 +688,18 @@ Surface* color_target(const uint32_t* regs, int i, uint32_t* slice, bool adopt) 
     uint32_t base = regs[mmCB_COLOR0_BASE + i];
     if (!base) return nullptr;
     uint32_t size = regs[mmCB_COLOR0_SIZE + i], info = regs[mmCB_COLOR0_INFO + i];
-    uint32_t pitch = ((size & 0x3FF) + 1) * 8;
-    uint32_t height = (((size >> 10) & 0xFFFFF) + 1) * 64 / pitch;
     // our convention (GX2SetColorBuffer): TILE = width | array slices << 16, FRAG = height
     uint32_t w = regs[mmCB_COLOR0_TILE + i] & 0xFFFF, h = regs[mmCB_COLOR0_FRAG + i];
     uint32_t slices = std::max<uint32_t>(regs[mmCB_COLOR0_TILE + i] >> 16, 1);
     if (slice) *slice = slices > 1 ? std::min<uint32_t>(regs[mmCB_COLOR0_VIEW + i] & 0x7FF, slices - 1) : 0;
     static const uint32_t numberBits[8] = {0, 0x200, 0, 0, 0x100, 0x300, 0x400, 0x800};
     Surface* s = target_of(g_target_lookups[i], {base, size, info, w, h, slices}, [&] {
+        uint32_t pitch = ((size & 0x3FF) + 1) * 8;
+        uint32_t height = h ? h : (((size >> 10) & 0xFFFFF) + 1) * 64 / pitch;
         SurfaceDesc d;
         d.addr = base;
         d.width = w ? w : pitch;
-        d.height = h ? h : height;
+        d.height = height;
         d.pitch = pitch;
         d.format = ((info >> 2) & 0x3F) | numberBits[(info >> 12) & 7];
         d.tileMode = (info >> 8) & 0xF;
@@ -716,15 +716,15 @@ Surface* depth_target(const uint32_t* regs, uint32_t* slice) {
     uint32_t slices = std::max<uint32_t>(regs[gx2::kDepthSlicesReg], 1);
     if (slice) *slice = slices > 1 ? std::min<uint32_t>(regs[mmDB_DEPTH_VIEW] & 0x7FF, slices - 1) : 0;
     uint32_t size = regs[mmDB_DEPTH_SIZE], info = regs[mmDB_DEPTH_INFO];
-    uint32_t pitch = ((size & 0x3FF) + 1) * 8;
-    uint32_t height = (((size >> 10) & 0xFFFFF) + 1) * 64 / pitch;
     uint32_t wh = regs[mmDB_HTILE_DATA_BASE];  // our convention: width << 16 | height
     static const uint32_t fmts[8] = {0, 0x005, 0, 0x011, 0, 0x811, 0x80E, 0x81C};
     return target_of(g_target_lookups[8], {base, size, info, wh, slices}, [&] {
+        uint32_t pitch = ((size & 0x3FF) + 1) * 8;
+        uint32_t height = wh ? (wh & 0xFFFF) : (((size >> 10) & 0xFFFFF) + 1) * 64 / pitch;
         SurfaceDesc d;
         d.addr = base;
         d.width = wh ? (wh >> 16) : pitch;
-        d.height = wh ? (wh & 0xFFFF) : height;
+        d.height = height;
         d.pitch = pitch;
         d.format = fmts[info & 7];
         d.isDepth = true;
@@ -1089,7 +1089,8 @@ Surface* sampled_texture(const uint32_t* w, bool isDepthSampler, uint32_t maxLev
             tl.writeSeq = g_write_seq;
             tl.surfaces = R.surfaces.size();
             tl.s = renderedDepth;
-            tl.aliased = tl.rendered = true;
+            tl.aliased = R.surfaces.count(d.addr) > 1;
+            tl.rendered = true;
             tl.used = true;
             return renderedDepth;
         }
@@ -1545,6 +1546,23 @@ static bool bc_self_test() {
 // Decodes one mip level into `out` in host layout: texels, or 4x4 blocks if the host image is
 // block compressed (or if `rawBC`: BC blocks left for the GPU decoder). outW/outH are the level's
 // texel size.
+template <uint32_t B>
+static inline void detile_row_macro(uint8_t* dst, const uint8_t* src, uint32_t bw, uint32_t y, LatteAddrLib::CachedSurfaceAddrInfo& ci) {
+    for (uint32_t x = 0; x < bw; x++) {
+        uint32_t off = LatteAddrLib::ComputeSurfaceAddrFromCoordMacroTiledCached(x, y, &ci);
+        memcpy(dst + x * B, src + off, B);
+    }
+}
+
+template <uint32_t B>
+static inline void detile_row_micro(uint8_t* dst, const uint8_t* src, uint32_t bw, uint32_t y, uint32_t z, uint32_t bpp, uint32_t pitch, uint32_t height,
+                                    Latte::E_HWTILEMODE tm, bool depthData) {
+    for (uint32_t x = 0; x < bw; x++) {
+        uint32_t off = LatteAddrLib::ComputeSurfaceAddrFromCoordMicroTiled(x, y, z, bpp, pitch, height, tm, depthData);
+        memcpy(dst + x * B, src + off, B);
+    }
+}
+
 static void decode_level(Surface* s, uint32_t level, const texture_levels::Level& at, std::vector<uint8_t>& out, uint32_t& outW,
                          uint32_t& outH, uint32_t& outSlices, bool rawBC) {
     const FormatInfo& f = s->fmt;
@@ -1555,11 +1573,9 @@ static void decode_level(Surface* s, uint32_t level, const texture_levels::Level
     outH = h;
     outSlices = slices;
     const bool decodeBC = is_bc_decode(f.convert) && !rawBC;
-    // host row pitch and rows per slice
     const uint32_t hostRowBytes = rawBC ? bw * f.bytesPerBlock : decodeBC ? bw * 4 * f.hostBytesPerBlock : bw * f.hostBytesPerBlock;
     const uint32_t hostRows = decodeBC ? bh * 4 : bh;
 
-    // level geometry from the address library
     LatteAddrLib::AddrSurfaceInfo_OUT info{};
     LatteAddrLib::GX2CalculateSurfaceInfo((Latte::E_GX2SURFFMT)s->format, s->width, s->height, s->slices,
                                           (Latte::E_DIM)s->dim, Latte::MakeGX2TileMode((Latte::E_HWTILEMODE)s->tileMode),
@@ -1568,33 +1584,53 @@ static void decode_level(Surface* s, uint32_t level, const texture_levels::Level
     auto tm = (Latte::E_HWTILEMODE)info.hwTileMode;
     uint32_t bpp = f.bytesPerBlock * 8;
     const bool depthData = (f.depth && f.convert != Convert::RGBA8_DEPTH) || f.convert == Convert::D24_R32F;
-    // level 0 is tiled with the base pointer's swizzle, the mip chain with the mip pointer's (texture_levels.h)
     uint32_t pipeSwizzle = (at.swizzle >> 8) & 1, bankSwizzle = (at.swizzle >> 9) & 3;
-    out.assign((size_t)hostRowBytes * hostRows * slices, 0);
-    std::vector<uint8_t> row(bw * f.bytesPerBlock);
+    const size_t totalBytes = (size_t)hostRowBytes * hostRows * slices;
+    out.resize(totalBytes);
+    const bool directCopy = !decodeBC && (f.convert == Convert::NONE || rawBC);
+    const bool linear = tm == Latte::E_HWTILEMODE::TM_LINEAR_GENERAL || tm == Latte::E_HWTILEMODE::TM_LINEAR_ALIGNED;
+    const bool macro = !linear && Latte::TM_IsMacroTiled(tm);
+    std::vector<uint8_t> row;
+    if (!directCopy) row.resize(bw * f.bytesPerBlock);
     const uint8_t* src = mem::ptr(at.address);
+    const uint32_t rowSrcBytes = bw * f.bytesPerBlock;
     for (uint32_t z = 0; z < slices; z++) {
         LatteAddrLib::CachedSurfaceAddrInfo ci;
-        bool macro = Latte::TM_IsMacroTiled(tm);
         if (macro)
             LatteAddrLib::SetupCachedSurfaceAddrInfo(&ci, z, 0, bpp, pitch, height, slices, 1, tm, depthData, pipeSwizzle, bankSwizzle);
         for (uint32_t y = 0; y < bh; y++) {
-            for (uint32_t x = 0; x < bw; x++) {
-                uint32_t off;
-                if (tm == Latte::E_HWTILEMODE::TM_LINEAR_GENERAL || tm == Latte::E_HWTILEMODE::TM_LINEAR_ALIGNED)
-                    off = LatteAddrLib::ComputeSurfaceAddrFromCoordLinear(x, y, z, 0, bpp, pitch, height, slices);
-                else if (!macro)
-                    off = LatteAddrLib::ComputeSurfaceAddrFromCoordMicroTiled(x, y, z, bpp, pitch, height, tm, depthData);
-                else
-                    off = LatteAddrLib::ComputeSurfaceAddrFromCoordMacroTiledCached(x, y, &ci);
-                memcpy(&row[x * f.bytesPerBlock], src + off, f.bytesPerBlock);
-            }
-            if (decodeBC) {
-                uint8_t* dst = &out[((size_t)z * hostRows + y * 4) * hostRowBytes];
-                convert_row(f.convert, row.data(), dst, bw, hostRowBytes);
+            uint8_t* dst = &out[((size_t)z * hostRows + (decodeBC ? y * 4 : y)) * hostRowBytes];
+            uint8_t* rowDst = directCopy ? dst : row.data();
+            if (linear) {
+                uint32_t off = LatteAddrLib::ComputeSurfaceAddrFromCoordLinear(0, y, z, 0, bpp, pitch, height, slices);
+                memcpy(rowDst, src + off, rowSrcBytes);
+            } else if (macro) {
+                switch (f.bytesPerBlock) {
+                case 1: detile_row_macro<1>(rowDst, src, bw, y, ci); break;
+                case 2: detile_row_macro<2>(rowDst, src, bw, y, ci); break;
+                case 4: detile_row_macro<4>(rowDst, src, bw, y, ci); break;
+                case 8: detile_row_macro<8>(rowDst, src, bw, y, ci); break;
+                case 16: detile_row_macro<16>(rowDst, src, bw, y, ci); break;
+                default:
+                    for (uint32_t x = 0; x < bw; x++)
+                        memcpy(rowDst + x * f.bytesPerBlock, src + LatteAddrLib::ComputeSurfaceAddrFromCoordMacroTiledCached(x, y, &ci), f.bytesPerBlock);
+                    break;
+                }
             } else {
-                uint8_t* dst = &out[((size_t)z * hostRows + y) * hostRowBytes];
-                if (f.convert == Convert::NONE || rawBC) memcpy(dst, row.data(), row.size());
+                switch (f.bytesPerBlock) {
+                case 1: detile_row_micro<1>(rowDst, src, bw, y, z, bpp, pitch, height, tm, depthData); break;
+                case 2: detile_row_micro<2>(rowDst, src, bw, y, z, bpp, pitch, height, tm, depthData); break;
+                case 4: detile_row_micro<4>(rowDst, src, bw, y, z, bpp, pitch, height, tm, depthData); break;
+                case 8: detile_row_micro<8>(rowDst, src, bw, y, z, bpp, pitch, height, tm, depthData); break;
+                case 16: detile_row_micro<16>(rowDst, src, bw, y, z, bpp, pitch, height, tm, depthData); break;
+                default:
+                    for (uint32_t x = 0; x < bw; x++)
+                        memcpy(rowDst + x * f.bytesPerBlock, src + LatteAddrLib::ComputeSurfaceAddrFromCoordMicroTiled(x, y, z, bpp, pitch, height, tm, depthData), f.bytesPerBlock);
+                    break;
+                }
+            }
+            if (!directCopy) {
+                if (decodeBC) convert_row(f.convert, row.data(), dst, bw, hostRowBytes);
                 else convert_row(f.convert, row.data(), dst, convert_count(f, bw));
             }
         }
