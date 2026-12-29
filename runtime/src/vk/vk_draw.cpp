@@ -325,7 +325,8 @@ struct WaitingBuild {
     std::function<void()> fn;
     const void* what;
     bool ready() const {
-        return parts[0]->load(std::memory_order_acquire) != CS_PENDING && parts[1]->load(std::memory_order_acquire) != CS_PENDING;
+        return (!parts[0] || parts[0]->load(std::memory_order_acquire) != CS_PENDING) &&
+               (!parts[1] || parts[1]->load(std::memory_order_acquire) != CS_PENDING);
     }
 };
 static std::vector<WaitingBuild> g_waiting_builds;
@@ -2883,7 +2884,7 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     bool waits = false;
     if (early) {
         std::lock_guard<std::mutex> lk(g_compile_m);
-        WaitingBuild waiting = pm ? WaitingBuild{{&vm->state, &pm->state}, job, pl} : WaitingBuild{{&vm->state}, job, pl};
+        WaitingBuild waiting = pm ? WaitingBuild{{&vm->state, &pm->state}, job, pl} : WaitingBuild{{&vm->state, nullptr}, job, pl};
         waits = !waiting.ready();
         if (waits) g_waiting_builds.push_back(std::move(waiting));
     }
