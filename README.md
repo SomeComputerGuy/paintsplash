@@ -319,7 +319,6 @@ See the [full list](docs/FEATURES.md) for every feature.
 - Lower the rendering resolution
 - Set the shadows to **Near only** or **Off**
 - Turn on **Dynamic resolution**
-- On Android: lower the output resolution
 
 **Already set up for you** (**Settings > Graphics > Profile** brings it back)
 

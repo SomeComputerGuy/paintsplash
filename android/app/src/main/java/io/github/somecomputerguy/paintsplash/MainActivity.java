@@ -2848,41 +2848,17 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // render targets switch to the new size as the game next draws into them
     void setResolution(int i) {
         if (RES_SCALES[i].equals(prefs.getString("res_scale", "auto"))) return;
-        int out = prefs.getInt("output_res", 0), lines = renderLines(RES_SCALES[i]);
-        SharedPreferences.Editor e = prefs.edit().putString("res_scale", RES_SCALES[i]);
-        if (out > 0 && lines > out) e.putInt("output_res", MenuRules.output(out, lines, fullLines()));
-        e.commit();
+        prefs.edit().putString("res_scale", RES_SCALES[i]).commit();
         SafeStart.option("res_scale", scalePercent(RES_SCALES[i]));
         updateBufferSize();
         controls.resetPerfAverage();
     }
 
-    void setOutput(int lines) {
-        if (lines == prefs.getInt("output_res", 0)) return;
-        prefs.edit().putInt("output_res", lines).commit();
-        updateBufferSize();
-        controls.resetPerfAverage();
-    }
-
-    static int renderLines(String scale) { return 720 * scalePercent(scale) / 100; }
-
-    int renderLines() { return renderLines(prefs.getString("res_scale", "auto")); }
-
-    int fullLines() {
-        if (surfaceW <= 0 || surfaceH <= 0) return pictureLines(false);
-        return fullLines(Math.max(surfaceW, surfaceH), Math.min(surfaceW, surfaceH));
-    }
-
-    private int fullLines(int w, int h) {
-        int lines = Math.min(h, w * 9 / 16);
-        return GraphicsPresets.ramMb(this) < VERY_LOW_MEMORY_MB ? Math.min(1080, lines) : lines;
-    }
-
-    int outputLines(int full) { return MenuRules.output(SafeStart.used("output_res", prefs.getInt("output_res", 0)), renderLines(), full); }
+    private int renderLines() { return 720 * SafeStart.used("res_scale", scalePercent(prefs.getString("res_scale", "auto"))) / 100; }
 
     private float outputScale() {
-        int lines = outputLines(fullLines(surfaceW, surfaceH));
-        return lines == 0 ? 1 : lines / Math.min(surfaceH, surfaceW * 9 / 16f);
+        int lines = renderLines();
+        return lines == 0 || surfaceW <= 0 || surfaceH <= 0 ? 1 : lines / Math.min(surfaceH, surfaceW * 9 / 16f);
     }
 
     private int output(int size) { return scaled(size, outputScale()); }

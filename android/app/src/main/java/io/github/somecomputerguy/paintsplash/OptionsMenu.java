@@ -1331,7 +1331,7 @@ final class OptionsMenu extends Dialog {
         group(R.string.opt_group_picture);
         String[] profiles = {a.getString(R.string.preset_custom), a.getString(R.string.profile_ayn_thor), a.getString(R.string.profile_shield_pro), a.getString(R.string.profile_pixel_pro), a.getString(R.string.profile_pixel), a.getString(R.string.profile_orange_pi)};
         choice(R.string.opt_profile, R.string.opt_profile_hint, profiles, Profiles.current(a.prefs), i -> Profiles.apply(a, i));
-        pageRow(R.string.opt_page_res, outputHere() ? R.string.opt_page_res_hint_output : R.string.opt_page_res_hint,
+        pageRow(R.string.opt_page_res, R.string.opt_page_res_hint,
                 a.resolutionLabel(MainActivity.RES_SCALES[indexOf(MainActivity.RES_SCALES, a.prefs.getString("res_scale", "auto"), 0)], 720), this::resolutionPage);
         if (a.aspectMatters())
             choice(a.onePicture() ? R.string.opt_aspect : a.padOnSecond() ? R.string.opt_aspect_top : R.string.opt_aspect_tv, R.string.opt_aspect_hint, a.getResources().getStringArray(R.array.aspect_modes),
@@ -1372,26 +1372,10 @@ final class OptionsMenu extends Dialog {
         indentNext = true;
         toggle(R.string.opt_dyn_res, canDyn ? R.string.opt_dyn_res_hint : R.string.opt_dyn_res_none, canDyn && a.prefs.getInt("dyn_res_min", 0) > 0, a::setDynRes);
         if (!canDyn) dimLast();
-        if (outputHere() && !a.screenRemote()) outputRow();
         if (!one) {
             group(two ? R.string.res_group_bottom : R.string.res_group_pad);
             resolutionRow("res_scale_drc", 480, a.pictureLines(true), a::setDrcResolution);
         }
-        if (outputHere() && a.screenRemote()) outputRow();
-    }
-
-    private boolean outputHere() { return MenuRules.outputs(0, a.fullLines()).length > 1; }
-
-    private void outputRow() {
-        int full = a.fullLines(), cur = 0;
-        int[] shown = MenuRules.outputs(a.renderLines(), full);
-        String[] names = new String[shown.length];
-        for (int i = 0; i < shown.length; i++) {
-            names[i] = shown[i] == 0 ? a.getString(R.string.res_auto) + " (" + full + "p)" : shown[i] + "p";
-            if (shown[i] == a.outputLines(full)) cur = i;
-        }
-        choice(R.string.opt_output, R.string.opt_output_hint, names, cur, i -> a.setOutput(shown[i]));
-        if (shown.length == 1) dimLast();
     }
 
     private void resolutionRow(String key, int guestLines, int pictureLines, IntSetter set) {

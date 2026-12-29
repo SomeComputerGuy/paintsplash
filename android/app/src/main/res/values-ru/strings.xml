@@ -381,13 +381,10 @@
     <string name="res_original">Исходное %1$s</string>
     <string name="res_auto">Авто</string>
     <string name="opt_resolution_hint">Авто подстраивается под экран. Выше — чётче, но тяжелее.</string>
-    <string name="opt_output">Разрешение вывода</string>
-    <string name="opt_output_hint">Размер готового изображения; экран увеличивает его. Ниже — меньше нагрузки, но мягче. Не бывает ниже разрешения рендера.</string>
     <string name="res_group_tv">Изображение телевизора</string>
     <string name="res_group_pad">Изображение GamePad</string>
     <string name="res_group_top">Верхний экран</string>
     <string name="res_group_bottom">Нижний экран</string>
-    <string name="opt_page_res_hint_output">Разрешение рендера, разрешение вывода, динамическое разрешение</string>
     <string name="res_restart_now">Перезапустить</string>
     <string name="res_restart_later">Позже</string>
     <string name="backup_title">Резервная копия и восстановление</string>

@@ -11,7 +11,7 @@ final class Profiles {
     static final int CUSTOM = 0, AYN_THOR = 1, SHIELD_PRO = 2, PIXEL_PRO = 3, PIXEL_BASE = 4, ORANGE_PI = 5, COUNT = 6;
 
     static final Object[][] THOR = {
-            {"output_res", 0}, {"res_scale", "1.5"}, {"res_scale_drc", "auto"}, {"dyn_res_min", 0},
+            {"res_scale", "1.5"}, {"res_scale_drc", "auto"}, {"dyn_res_min", 0},
             {"edge_smoothing", false}, {"depth_of_field", true}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", true}, {"fast_shaders", false},
             {"fps_generated", true}, {"fg_enabled", false}, {"fg_flow_scale", "1"},
             {"drc_shape", DrcShape.EXTEND}, {"cut_top", true}, {"tv_aspect", 0},
@@ -20,25 +20,25 @@ final class Profiles {
     };
 
     static final Object[][] SHIELD = {
-            {"output_res", 720}, {"res_scale", "1"}, {"res_scale_drc", "auto"}, {"dyn_res_min", 0},
+            {"res_scale", "1"}, {"res_scale_drc", "auto"}, {"dyn_res_min", 0},
             {"edge_smoothing", false}, {"depth_of_field", true}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", true}, {"fast_shaders", false},
             {"fps_generated", true}, {"fg_enabled", false},
     };
 
     static final Object[][] PRO = {
-            {"output_res", 0}, {"res_scale", "2"}, {"res_scale_drc", "auto"}, {"dyn_res_min", 0},
+            {"res_scale", "2"}, {"res_scale_drc", "auto"}, {"dyn_res_min", 0},
             {"edge_smoothing", false}, {"depth_of_field", true}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", true}, {"fast_shaders", false},
             {"fps_generated", true}, {"fg_enabled", false},
     };
 
     static final Object[][] PIXEL = {
-            {"output_res", 0}, {"res_scale", "1.5"}, {"res_scale_drc", "auto"}, {"dyn_res_min", 0},
+            {"res_scale", "1.5"}, {"res_scale_drc", "auto"}, {"dyn_res_min", 0},
             {"edge_smoothing", false}, {"depth_of_field", true}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", true}, {"fast_shaders", false},
             {FrameRate.KEY_120, true}, {"fps_generated", true}, {"fg_enabled", false},
     };
 
     static final Object[][] ORANGE = {
-            {"output_res", 720}, {"res_scale", "1"}, {"res_scale_drc", "1"}, {"dyn_res_min", 0},
+            {"res_scale", "1"}, {"res_scale_drc", "1"}, {"dyn_res_min", 0},
             {"edge_smoothing", true}, {"depth_of_field", true}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", false}, {"fast_shaders", false},
             {"fps_generated", false}, {"fg_enabled", false}, {"tv_aspect", 0},
     };
@@ -164,7 +164,7 @@ final class Profiles {
             p.edit().putString(OWN, p.getString(OWN, "").replaceFirst("(?m)^" + key + "=.*\n", "") + key + '=' + (v != null ? v : fallback(key, k -> 0)) + '\n').apply();
     }
 
-    static final String[] COSTLY = {"res_scale", "output_res", "res_scale_drc", "dyn_res_min", "fps_generated", FrameRate.KEY_120, FrameRate.KEY_60, "fg_enabled", "fg_multiplier", "fg_quality", "fg_flow_scale"};
+    static final String[] COSTLY = {"res_scale", "res_scale_drc", "dyn_res_min", "fps_generated", FrameRate.KEY_120, FrameRate.KEY_60, "fg_enabled", "fg_multiplier", "fg_quality", "fg_flow_scale"};
 
     static void resetPicture(SharedPreferences p, int device) {
         java.util.List<String> costly = java.util.Arrays.asList(COSTLY);
@@ -209,7 +209,6 @@ final class Profiles {
         for (Object[] kv : to.values()) {
             Object v = kv[1];
             switch ((String) kv[0]) {
-                case "output_res": a.setOutput((Integer) v); break;
                 case "res_scale": a.setResolution(Math.max(0, java.util.Arrays.asList(MainActivity.RES_SCALES).indexOf(v))); break;
                 case "res_scale_drc": a.setDrcResolution(Math.max(0, java.util.Arrays.asList(MainActivity.RES_SCALES).indexOf(v))); break;
                 case "dyn_res_min": a.setDynRes((Integer) v > 0); break;

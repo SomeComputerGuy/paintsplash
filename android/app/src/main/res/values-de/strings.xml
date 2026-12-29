@@ -395,13 +395,10 @@
     <string name="res_original">Original %1$s</string>
     <string name="res_auto">Automatisch</string>
     <string name="opt_resolution_hint">Automatisch passt zum Bildschirm. Höher ist schärfer und anspruchsvoller.</string>
-    <string name="opt_output">Ausgabeauflösung</string>
-    <string name="opt_output_hint">Größe des fertigen Bildes; der Bildschirm vergrößert es. Niedriger ist weniger Arbeit und weicher. Nie unter der Renderauflösung.</string>
     <string name="res_group_tv">TV-Bild</string>
     <string name="res_group_pad">GamePad-Bild</string>
     <string name="res_group_top">Oberer Bildschirm</string>
     <string name="res_group_bottom">Unterer Bildschirm</string>
-    <string name="opt_page_res_hint_output">Renderauflösung, Ausgabeauflösung, dynamische Auflösung</string>
     <string name="res_restart_now">Jetzt neu starten</string>
     <string name="res_restart_later">Später</string>
     <string name="backup_title">Sichern und wiederherstellen</string>

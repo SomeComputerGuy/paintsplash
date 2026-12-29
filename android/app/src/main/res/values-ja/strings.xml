@@ -390,13 +390,10 @@
     <string name="res_original">オリジナル（%1$s）</string>
     <string name="res_auto">自動</string>
     <string name="opt_resolution_hint">「自動」は画面に合わせます。高いほどくっきりしますが負荷も上がります。</string>
-    <string name="opt_output">出力解像度</string>
-    <string name="opt_output_hint">完成した映像の大きさです。画面側で大きく表示されます。低いほど負荷が下がり、やわらかい映像になります。描画解像度より低くはなりません。</string>
     <string name="res_group_tv">テレビ画面</string>
     <string name="res_group_pad">GamePad画面</string>
     <string name="res_group_top">上画面</string>
     <string name="res_group_bottom">下画面</string>
-    <string name="opt_page_res_hint_output">描画解像度、出力解像度、動的解像度</string>
     <string name="res_restart_now">今すぐ再起動</string>
     <string name="res_restart_later">あとで</string>
     <string name="backup_title">バックアップと復元</string>
