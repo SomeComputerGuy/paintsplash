@@ -133,7 +133,15 @@ inline size_t add_relaxed_precision(std::vector<uint32_t>& words) {
                 defType[res] = words[i + 1];
                 add_op(res, words[i + 3]);
                 add_op(res, words[i + 4]);
-            } else if (op == kOpCompositeExtract && count >= 4 && words[i + 2] < bound) {
+            } else if ((op == 77u || op == 78u || op == 82u) && count >= 5 && words[i + 2] < bound) {
+                const uint32_t res = words[i + 2];
+                defOp[res] = (uint16_t)op;
+                defType[res] = words[i + 1];
+                add_op(res, words[i + 3]);
+                add_op(res, words[i + 4]);
+                if (op == 78u && count >= 6 && words[i + 5] < bound) tainted[words[i + 5]] = 1;
+                if (op == 77u && words[i + 4] < bound) tainted[words[i + 4]] = 1;
+            } else if ((op == kOpCompositeExtract || op == 83u || op == 84u) && count >= 4 && words[i + 2] < bound) {
                 const uint32_t res = words[i + 2];
                 defOp[res] = (uint16_t)op;
                 defType[res] = words[i + 1];
@@ -144,11 +152,14 @@ inline size_t add_relaxed_precision(std::vector<uint32_t>& words) {
                 defType[res] = words[i + 1];
                 for (uint32_t k = 3; k + 1 < count; k += 2) add_op(res, words[i + k]);
             } else if ((op >= 87 && op <= 108) || (op >= 207 && op <= 215)) {
+                if (op >= 207 && op <= 215 && count >= 3 && words[i + 2] < bound) tainted[words[i + 2]] = 1;
                 const uint32_t start = (op == 99) ? 1u : 3u;
                 for (uint32_t k = start; k < count; ++k)
                     if (words[i + k] < bound) tainted[words[i + k]] = 1;
             } else if (op == kOpFDiv || op == kOpFRem || op == kOpFMod || op == kOpDot || op == kOpConvertFToU || op == kOpConvertFToS ||
-                       op == kOpIsNan || op == kOpIsInf || (op >= 170 && op <= 206)) {
+                       op == kOpIsNan || op == kOpIsInf || (op >= 170 && op <= 206) ||
+                       op == 126u || op == 128u || op == 130u || op == 132u || (op >= 134u && op <= 139u) ||
+                       (op >= 142u && op <= 147u) || (op >= 164u && op <= 169u)) {
                 if (count >= 3 && words[i + 2] < bound) {
                     defOp[words[i + 2]] = (uint16_t)op;
                     defType[words[i + 2]] = words[i + 1];

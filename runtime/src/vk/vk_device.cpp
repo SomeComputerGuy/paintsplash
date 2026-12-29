@@ -1805,7 +1805,7 @@ VkPipeline create_present_pipeline(VkRenderPass pass, bool over = false, bool fa
 }
 
 void destroy_swapchain_objects(Swapchain& sc) {
-    rp::forget_window_views(true);
+    if (&sc == &g_sc) rp::forget_window_views(true);
     if (sc.acquirePending) {  // (an image acquired, not drawn yet: its fence settles first)
         if (vkWaitForFences(R.device, 1, &sc.acquireFence, VK_TRUE, 200 * 1000000ull) == VK_SUCCESS) {
             vkResetFences(R.device, 1, &sc.acquireFence);
@@ -3562,6 +3562,7 @@ static void show_soon(uint32_t window) {
 }
 
 static void replace_window(ANativeWindow* w) {
+    fg_wait_present(true);
     std::lock_guard<std::mutex> wl(g_window_mutex);
     if (w == g_sc.window) {
         g_sc.stale = true;  // same window, new size
@@ -3997,8 +3998,16 @@ void copy_to_scan(uint32_t cb, uint32_t target) {
             LOG("[hidden tv] TV copy waits while no output shows the TV picture (%llu)", (unsigned long long)deferred);
         return;
     }
+    if (target & 1) draw_tv_page(s->addr);
     record_scan_copy(s, target);
     if (!(target & 1)) g_pad_from = guest_place(s);
+}
+
+void reset_deferred_device_state() {
+    g_color_copy = {};
+    g_depth_copy = {};
+    g_pending_tv_s = nullptr;
+    g_shown_copy = {};
 }
 
 bool tv_copy_waits(const Surface* s) { return s == g_pending_tv_s; }

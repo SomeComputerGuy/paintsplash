@@ -945,7 +945,7 @@ static void compile_shader(Shader* sh, bool defer = false) {
 static size_t g_modules_new;
 static Module* module_for(std::string src, uint64_t key, bool vertex, bool defer, bool optional, bool relaxed) {
     uint64_t hash = hash_bytes(src.data(), src.size(), vertex ? 0x5653ull : 0x5053ull) ^ src.size();
-    if (relaxed) hash ^= 0x52454C4158454431ull;
+    if (relaxed) hash ^= 0x52454C4158454432ull;
     auto it = g_modules.find(hash);
     if (it != g_modules.end()) {
         g_module_cache_hits++;
@@ -1128,7 +1128,7 @@ static uint32_t stage_state_words(const uint32_t* regs, uint32_t texBase, uint32
     // texture types and formats
     for (int t = 0; t < 18; t++) {
         const uint32_t* w = &regs[texBase + t * 7];
-        buf[n++] = (w[0] & 7) | (w[4] & 0x3FF);
+        buf[n++] = ((w[0] & 7) << 10) | (w[4] & 0x3FF);
         buf[n++] = w[1] & 0xFC000000;
         uint32_t fb = 0, base = w[2] << 8;
         if (base)
@@ -1310,7 +1310,7 @@ inline uint32_t fb_index(const uint32_t* regs, uint32_t word2) {
 void update_unit(const uint32_t* regs, int stage, uint32_t t) {
     const uint32_t* w = &regs[tex_base_reg(stage) + t * 7];
     const uint32_t slot = 0x20000 + stage * 0x100 + t * 3;
-    set(g.tex[stage], g.texVal[stage][t * 3 + 0], slot + 0, (w[0] & 7) | (w[4] & 0x3FF));
+    set(g.tex[stage], g.texVal[stage][t * 3 + 0], slot + 0, ((w[0] & 7) << 10) | (w[4] & 0x3FF));
     set(g.tex[stage], g.texVal[stage][t * 3 + 1], slot + 1, w[1] & 0xFC000000);
     set(g.tex[stage], g.texVal[stage][t * 3 + 2], slot + 2, fb_index(regs, w[2]));
 }
@@ -1815,7 +1815,7 @@ static uint32_t narrow_words(const uint32_t* regs, bool vertex, const ProgramUni
         const uint32_t t = u.unit[j];
         const uint32_t* w = &regs[texBase + t * 7];
         buf[n++] = t;
-        buf[n++] = (w[0] & 7) | (w[4] & 0x3FF);
+        buf[n++] = ((w[0] & 7) << 10) | (w[4] & 0x3FF);
         buf[n++] = w[1] & 0xFC000000;
         uint32_t fb = 0, tb = w[2] << 8;
         if (tb)
@@ -6775,6 +6775,12 @@ void draw_tv_page(uint32_t addr) {
     redraw(g_tv_page);
 }
 
+void reset_deferred_draws() {
+    g_tv_page_target = nullptr;
+    g_tv_page = {};
+    g_corners = {};
+}
+
 static bool tall_picture() {
     float wide, up, down;
     tv_shape(wide, up, down);
@@ -7136,7 +7142,10 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     }
     for (int i = 0; i < 8; i++) {
         if (!(mask >> i & 1) || !colors[i]) continue;
-        if (g_tv_page_target && colors[i]->addr == g_tv_page_target->addr) g_tv_page_target = nullptr;
+        if (g_tv_page_target && colors[i]->addr == g_tv_page_target->addr) {
+            if ((replaced >> (8 + i)) & 1) g_tv_page_target = nullptr;
+            else draw_tv_page(colors[i]->addr);
+        }
         if (!(replaced >> (8 + i) & 1)) adopt_newer_alias(colors[i]);
     }
     if (const Surface* c = g_game_copy.second; replaced && c) g_copy_read_too = units_reading(regs, vs, true, c->addr) || units_reading(regs, ps, false, c->addr);

@@ -366,6 +366,8 @@ bool tv_copy_waits(const Surface* s);
 bool tv_page_unseen(const Surface* s);
 bool shown_copy_waits(const Surface* s);
 void draw_tv_page(uint32_t addr);
+void reset_deferred_draws();
+void reset_deferred_device_state();
 float dynres_scale(float setting);
 int dynamic_resolution_level();
 int dynamic_resolution_lowest();

@@ -16,6 +16,7 @@
 #include <atomic>
 #include <chrono>
 #include <filesystem>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <unordered_map>
@@ -43,10 +44,15 @@ enum FSStatus : int32_t {
 };
 
 struct OpenFile {
-    FILE* f;
-    std::string path;  // guest path
+    FILE* f = nullptr;
+    std::string path;
     std::string mode;
-    std::string final_host, part; bool failed = false;
+    std::string final_host, part;
+    bool failed = false;
+    std::mutex io_mu;
+    ~OpenFile() {
+        if (f) fclose(f);
+    }
 };
 std::atomic<uint32_t> g_parts{0};
 std::atomic<int> g_save_failures{0};
@@ -75,18 +81,22 @@ std::string prepare_temp(const std::string& final_host, bool keep_contents) {
 }
 
 struct OpenDir {
-    DIR* d;  // null: a folder only mod packs have
-    std::string path;  // host path
+    DIR* d = nullptr;
+    std::string path;
     std::string gpath;
-    uint32_t read = 0;  // entries returned so far
-    std::vector<packs::DirEntry> extra;  // the mod packs' entries, after the folder's own
+    uint32_t read = 0;
+    std::vector<packs::DirEntry> extra;
     size_t extraPos = 0;
-    std::vector<std::string> seen;  // lower-case names returned (pack files replacing game files)
+    std::vector<std::string> seen;
+    std::mutex io_mu;
+    ~OpenDir() {
+        if (d) closedir(d);
+    }
 };
 
 std::mutex g_fs_mutex;
-std::unordered_map<uint32_t, OpenFile> g_files;
-std::unordered_map<uint32_t, OpenDir> g_dirs;
+std::unordered_map<uint32_t, std::shared_ptr<OpenFile>> g_files;
+std::unordered_map<uint32_t, std::shared_ptr<OpenDir>> g_dirs;
 uint32_t g_next_handle = 1;
 int g_committing = 0;
 std::chrono::steady_clock::time_point g_last_commit;
@@ -287,21 +297,27 @@ int32_t open_file(const std::string& gpath, const std::string& mode, uint32_t ou
     if (err != FS_OK) return err;
     std::lock_guard<std::mutex> lk(g_fs_mutex);
     uint32_t h = g_next_handle++;
-    g_files[h] = {f, gpath, m, final_host, part};
+    auto of = std::make_shared<OpenFile>();
+    of->f = f;
+    of->path = gpath;
+    of->mode = m;
+    of->final_host = final_host;
+    of->part = part;
+    g_files[h] = std::move(of);
     st32(out_handle, h);
     return FS_OK;
 }
 
-FILE* file(uint32_t h) {
+std::shared_ptr<OpenFile> file_entry(uint32_t h) {
     std::lock_guard<std::mutex> lk(g_fs_mutex);
     auto it = g_files.find(h);
-    return it == g_files.end() ? nullptr : it->second.f;
+    return it == g_files.end() ? nullptr : it->second;
 }
 
-std::string guest_path(uint32_t h) {
+std::shared_ptr<OpenDir> dir_entry(uint32_t h) {
     std::lock_guard<std::mutex> lk(g_fs_mutex);
-    auto it = g_files.find(h);
-    return it == g_files.end() ? "" : it->second.path;
+    auto it = g_dirs.find(h);
+    return it == g_dirs.end() ? nullptr : it->second;
 }
 
 int32_t stat_path(const std::string& gpath, uint32_t out) {
@@ -337,7 +353,12 @@ int32_t open_dir(const std::string& gpath, uint32_t out_handle) {
     if (err != FS_OK) return err;
     std::lock_guard<std::mutex> lk(g_fs_mutex);
     uint32_t h = g_next_handle++;
-    g_dirs[h] = {d, hp, gpath, 0, std::move(extra)};
+    auto od = std::make_shared<OpenDir>();
+    od->d = d;
+    od->path = hp;
+    od->gpath = gpath;
+    od->extra = std::move(extra);
+    g_dirs[h] = std::move(od);
     st32(out_handle, h);
     return FS_OK;
 }
@@ -426,24 +447,25 @@ int32_t complete_async(Cpu* c, uint32_t client, uint32_t cmdBlock, uint32_t para
 }
 
 int32_t do_get_pos_file(uint32_t, uint32_t handle, uint32_t out) {
-    FILE* f = file(handle);
-    if (!f) return -0x400;
+    auto of = file_entry(handle);
+    if (!of) return -0x400;
     if (!out) return FS_ACCESS_ERROR;
-    long pos = ftello(f);
+    std::lock_guard<std::mutex> lk(of->io_mu);
+    if (!of->f) return -0x400;
+    long pos = ftello(of->f);
     if (pos < 0) return FS_ACCESS_ERROR;
     st32(out, (uint32_t)pos);
     return FS_OK;
 }
 
 int32_t do_rewind_dir(uint32_t, uint32_t handle) {
-    std::lock_guard<std::mutex> lk(g_fs_mutex);
-    auto it = g_dirs.find(handle);
-    if (it == g_dirs.end()) return -0x400;
-    OpenDir& od = it->second;
-    if (od.d) rewinddir(od.d);
-    od.read = 0;
-    od.extraPos = 0;
-    od.seen.clear();
+    auto od = dir_entry(handle);
+    if (!od) return -0x400;
+    std::lock_guard<std::mutex> lk(od->io_mu);
+    if (od->d) rewinddir(od->d);
+    od->read = 0;
+    od->extraPos = 0;
+    od->seen.clear();
     return FS_OK;
 }
 
@@ -545,26 +567,32 @@ HLE(coreinit, FSOpenFile) {
 
 HLE(coreinit, FSCloseFile) {
     if (!arg(c, 0) || !cmd_ok(arg(c, 1))) { ret(c, 0); return; }
-    OpenFile of{};
+    std::shared_ptr<OpenFile> of;
     int32_t status = -0x400;
     {
         std::lock_guard<std::mutex> lk(g_fs_mutex);
         auto it = g_files.find(arg(c, 2));
-        if (it != g_files.end()) { of = it->second; g_files.erase(it); status = FS_OK; g_committing += !of.final_host.empty(); }
+        if (it != g_files.end()) { of = std::move(it->second); g_files.erase(it); status = FS_OK; g_committing += !of->final_host.empty(); }
     }
     if (status == FS_OK) {
         BlockingScope b;
-        bool ok = !of.failed && (of.final_host.empty() || (fflush(of.f) == 0 && fsync(fileno(of.f)) == 0));
-        ok = fclose(of.f) == 0 && ok;
-        if (!of.final_host.empty() && ok && rename(of.part.c_str(), of.final_host.c_str()) == 0) {
-            if (int d = open(of.final_host.substr(0, of.final_host.rfind('/')).c_str(), O_RDONLY | O_DIRECTORY); d >= 0) { fsync(d); close(d); }
-        } else if (!of.final_host.empty()) {
-            unlink(of.part.c_str());
-            LOG("[fs] writing %s failed; the save is unchanged", of.final_host.c_str());
-            note_save_failure(of.final_host);
+        bool ok = false;
+        {
+            std::lock_guard<std::mutex> flk(of->io_mu);
+            FILE* f = of->f;
+            of->f = nullptr;
+            ok = !of->failed && f && (of->final_host.empty() || (fflush(f) == 0 && fsync(fileno(f)) == 0));
+            ok = f && fclose(f) == 0 && ok;
+        }
+        if (!of->final_host.empty() && ok && rename(of->part.c_str(), of->final_host.c_str()) == 0) {
+            if (int d = open(of->final_host.substr(0, of->final_host.rfind('/')).c_str(), O_RDONLY | O_DIRECTORY); d >= 0) { fsync(d); close(d); }
+        } else if (!of->final_host.empty()) {
+            unlink(of->part.c_str());
+            LOG("[fs] writing %s failed; the save is unchanged", of->final_host.c_str());
+            note_save_failure(of->final_host);
             status = FS_MEDIA_ERROR;
         }
-        if (!of.final_host.empty()) {
+        if (!of->final_host.empty()) {
             std::lock_guard<std::mutex> lk(g_fs_mutex);
             g_committing--;
             g_last_commit = std::chrono::steady_clock::now();
@@ -574,38 +602,45 @@ HLE(coreinit, FSCloseFile) {
 }
 
 uint32_t do_read_into(uint32_t handle, uint32_t dst, size_t bytes) {
-    FILE* f = file(handle);
-    if (!f) return 0;
-    if (!dst) {
-        size_t done = 0;
-        char buf[8192];
-        for (size_t got; done < bytes && (got = fread(buf, 1, bytes - done < sizeof buf ? bytes - done : sizeof buf, f)) > 0;) done += got;
-        return (uint32_t)done;
-    }
-    size_t n;
+    auto of = file_entry(handle);
+    if (!of) return 0;
+    size_t n = 0;
     {
-        BlockingScope b;  // the calling thread waits for the disc; others on its core run
+        BlockingScope b;
+        std::lock_guard<std::mutex> flk(of->io_mu);
+        if (!of->f) return 0;
+        if (!dst) {
+            char buf[8192];
+            for (size_t got; n < bytes && (got = fread(buf, 1, bytes - n < sizeof buf ? bytes - n : sizeof buf, of->f)) > 0;) n += got;
+            return (uint32_t)n;
+        }
         platform::touch(mem::ptr(dst), bytes);
-        n = fread(mem::ptr(dst), 1, bytes, f);
-        one_picture::after_read(guest_path(handle), mem::ptr(dst), n);
-        memw::mark(dst, (uint32_t)n);  // DMA on the console: no flush follows
+        n = fread(mem::ptr(dst), 1, bytes, of->f);
+        one_picture::after_read(of->path, mem::ptr(dst), n);
+        memw::mark(dst, (uint32_t)n);
     }
     return (uint32_t)n;
 }
 
 int32_t do_read_with_pos(uint32_t, uint32_t handle, uint32_t dst, size_t bytes, uint32_t pos, uint32_t size) {
-    FILE* f = file(handle);
-    if (!f) return -0x400; if (!size) return 0;
-    size_t done = 0; { BlockingScope b;
+    auto of = file_entry(handle);
+    if (!of) return -0x400; if (!size) return 0;
+    size_t done = 0;
+    {
+        BlockingScope b;
+        std::lock_guard<std::mutex> flk(of->io_mu);
+        if (!of->f) return -0x400;
+        int fd = fileno(of->f);
         while (done < bytes) {
             char buf[8192]; void* out = dst ? (void*)(mem::ptr(dst) + done) : (void*)buf;
             size_t want = dst ? bytes - done : bytes - done < sizeof buf ? bytes - done : sizeof buf;
             ssize_t n;
-            do n = pread(fileno(f), out, want, (off_t)(pos + done)); while (n < 0 && errno == EINTR);
+            do n = pread(fd, out, want, (off_t)(pos + done)); while (n < 0 && errno == EINTR);
             if (n <= 0) break; done += (size_t)n;
         }
-        if (dst && done && !pos) one_picture::after_read(guest_path(handle), mem::ptr(dst), done);
-        if (dst && done) memw::mark(dst, (uint32_t)done); fseeko(f, (off_t)(pos + done), SEEK_SET);
+        if (dst && done && !pos) one_picture::after_read(of->path, mem::ptr(dst), done);
+        if (dst && done) memw::mark(dst, (uint32_t)done);
+        fseeko(of->f, (off_t)(pos + done), SEEK_SET);
     }
     return (int32_t)(done / size);
 }
@@ -614,7 +649,7 @@ HLE(coreinit, FSReadFile) {
     if (!arg(c, 0) || !cmd_ok(arg(c, 1))) { ret(c, 0); return; }
     uint32_t dst = arg(c, 2), size = arg(c, 3), count = arg(c, 4);
     if ((uint64_t)size * count >= 0x80000000 || ((dst & 63) && size && count)) { ret(c, 0); return; }
-    if (!file(arg(c, 5))) { ret_cmd(c, arg(c, 1), (uint32_t)-0x400); return; }
+    if (!file_entry(arg(c, 5))) { ret_cmd(c, arg(c, 1), (uint32_t)-0x400); return; }
     if (!size) { ret_cmd(c, arg(c, 1), 0); return; }
     ret_cmd(c, arg(c, 1), do_read_into(arg(c, 5), dst, (size_t)size * count) / size);
 }
@@ -639,38 +674,45 @@ HLE(coreinit, FSWriteFile) {
     if (!arg(c, 0) || !cmd_ok(arg(c, 1))) { ret(c, 0); return; }
     uint32_t src = arg(c, 2), size = arg(c, 3), count = arg(c, 4);
     if ((uint64_t)size * count >= 0x80000000 || ((src & 63) && size && count)) { ret(c, 0); return; }
-    FILE* f = file(arg(c, 5));
-    if (!f) { ret_cmd(c, arg(c, 1), (uint32_t)-0x400); return; }
-    if ((fcntl(fileno(f), F_GETFL) & O_ACCMODE) == O_RDONLY) { ret_cmd(c, arg(c, 1), (uint32_t)FS_ACCESS_ERROR); return; }
-    if (!size) { ret_cmd(c, arg(c, 1), 0); return; }
+    auto of = file_entry(arg(c, 5));
+    if (!of) { ret_cmd(c, arg(c, 1), (uint32_t)-0x400); return; }
     size_t total = (size_t)size * count;
-    size_t n;
+    size_t n = 0;
+    int32_t err = 0;
     {
         BlockingScope b;
-        if (src) {
-            std::vector<uint8_t> own = one_picture::for_file(guest_path(arg(c, 5)), mem::ptr(src), total);
-            platform::touch(mem::ptr(src), total);
-            n = fwrite(own.empty() ? mem::ptr(src) : own.data(), 1, total, f);
-        } else {
-            static const char zeros[8192] = {};
-            n = 0;
-            while (n < total) {
-                size_t w = fwrite(zeros, 1, total - n < sizeof zeros ? total - n : sizeof zeros, f);
-                if (!w) break;
-                n += w;
+        std::lock_guard<std::mutex> flk(of->io_mu);
+        if (!of->f) err = -0x400;
+        else if ((fcntl(fileno(of->f), F_GETFL) & O_ACCMODE) == O_RDONLY) err = FS_ACCESS_ERROR;
+        else if (size) {
+            if (src) {
+                std::vector<uint8_t> own = one_picture::for_file(of->path, mem::ptr(src), total);
+                platform::touch(mem::ptr(src), total);
+                n = fwrite(own.empty() ? mem::ptr(src) : own.data(), 1, total, of->f);
+            } else {
+                static const char zeros[8192] = {};
+                while (n < total) {
+                    size_t w = fwrite(zeros, 1, total - n < sizeof zeros ? total - n : sizeof zeros, of->f);
+                    if (!w) break;
+                    n += w;
+                }
             }
+            bool flushed = fflush(of->f) == 0;
+            if (n != total || !flushed) of->failed = true;
         }
-        bool flushed = fflush(f) == 0;
-        if (n != total || !flushed) { std::lock_guard<std::mutex> lk(g_fs_mutex); auto it = g_files.find(arg(c, 5)); if (it != g_files.end()) it->second.failed = true; }
     }
+    if (err) { ret_cmd(c, arg(c, 1), (uint32_t)err); return; }
+    if (!size) { ret_cmd(c, arg(c, 1), 0); return; }
     ret_cmd(c, arg(c, 1), (uint32_t)(n / size));
 }
 
 HLE(coreinit, FSSetPosFile) {
     if (!arg(c, 0) || !cmd_ok(arg(c, 1))) { ret(c, 0); return; }
-    FILE* f = file(arg(c, 2));
-    if (!f) { ret_cmd(c, arg(c, 1), (uint32_t)-0x400); return; }
-    int32_t s = fseek(f, arg(c, 3), SEEK_SET) == 0 ? FS_OK : FS_ACCESS_ERROR;
+    auto of = file_entry(arg(c, 2));
+    if (!of) { ret_cmd(c, arg(c, 1), (uint32_t)-0x400); return; }
+    std::lock_guard<std::mutex> flk(of->io_mu);
+    if (!of->f) { ret_cmd(c, arg(c, 1), (uint32_t)-0x400); return; }
+    int32_t s = fseek(of->f, arg(c, 3), SEEK_SET) == 0 ? FS_OK : FS_ACCESS_ERROR;
     ret_cmd(c, arg(c, 1), (uint32_t)s);
 }
 
@@ -683,12 +725,13 @@ HLE(coreinit, FSGetStat) {
 
 HLE(coreinit, FSGetStatFile) {
     if (!arg(c, 0) || !cmd_ok(arg(c, 1))) { ret(c, 0); return; }
-    FILE* f = file(arg(c, 2));
+    auto of = file_entry(arg(c, 2));
     struct stat st;
     int rc = -1;
-    if (f) {
+    if (of) {
         BlockingScope b;
-        rc = fstat(fileno(f), &st);
+        std::lock_guard<std::mutex> flk(of->io_mu);
+        if (of->f) rc = fstat(fileno(of->f), &st);
     }
     if (rc != 0) {
         ret_cmd(c, arg(c, 1), (uint32_t)FS_NOT_FOUND);
@@ -711,41 +754,38 @@ HLE(coreinit, FSReadDir) {
     struct stat st{};
     std::string name;
     int32_t status = FS_END;
-    {
+    auto od = dir_entry(arg(c, 2));
+    if (!od) {
+        status = -0x400;
+    } else {
         BlockingScope b;
-        std::lock_guard<std::mutex> lk(g_fs_mutex);
-        auto it = g_dirs.find(arg(c, 2));
-        if (it == g_dirs.end()) {
-            status = -0x400;
-        } else {
-            OpenDir& od = it->second;
-            auto lower = [](std::string s) {
-                for (char& ch : s) ch = (char)tolower((unsigned char)ch);
-                return s;
-            };
-            struct dirent* de;
-            while (od.d && (de = readdir(od.d))) {
-                if (hidden(de->d_name)) continue;
-                if (stat((od.path + "/" + de->d_name).c_str(), &st) != 0) continue;
-                if (!od.extra.empty()) {  // a pack's file of the same name stands in for it
-                    od.seen.push_back(lower(de->d_name));
-                    for (auto& e : od.extra)
-                        if (lower(e.name) == od.seen.back()) stat(e.host.c_str(), &st);
-                }
-                name = de->d_name;
-                od.read++;
-                status = FS_OK;
-                break;
+        std::lock_guard<std::mutex> dlk(od->io_mu);
+        auto lower = [](std::string s) {
+            for (char& ch : s) ch = (char)tolower((unsigned char)ch);
+            return s;
+        };
+        struct dirent* de;
+        while (od->d && (de = readdir(od->d))) {
+            if (hidden(de->d_name)) continue;
+            if (stat((od->path + "/" + de->d_name).c_str(), &st) != 0) continue;
+            if (!od->extra.empty()) {
+                od->seen.push_back(lower(de->d_name));
+                for (auto& e : od->extra)
+                    if (lower(e.name) == od->seen.back()) stat(e.host.c_str(), &st);
             }
-            while (status != FS_OK && od.extraPos < od.extra.size()) {  // then what only the mod packs have
-                const packs::DirEntry& e = od.extra[od.extraPos++];
-                if (std::find(od.seen.begin(), od.seen.end(), lower(e.name)) != od.seen.end()) continue;
-                if (stat(e.host.c_str(), &st) != 0) continue;
-                name = e.name;
-                od.read++;
-                status = FS_OK;
-                break;
-            }
+            name = de->d_name;
+            od->read++;
+            status = FS_OK;
+            break;
+        }
+        while (status != FS_OK && od->extraPos < od->extra.size()) {
+            const packs::DirEntry& e = od->extra[od->extraPos++];
+            if (std::find(od->seen.begin(), od->seen.end(), lower(e.name)) != od->seen.end()) continue;
+            if (stat(e.host.c_str(), &st) != 0) continue;
+            name = e.name;
+            od->read++;
+            status = FS_OK;
+            break;
         }
     }
     if (status == FS_OK) {
@@ -757,14 +797,24 @@ HLE(coreinit, FSReadDir) {
 
 HLE(coreinit, FSCloseDir) {
     if (!arg(c, 0) || !cmd_ok(arg(c, 1))) { ret(c, 0); return; }
-    std::lock_guard<std::mutex> lk(g_fs_mutex);
-    auto it = g_dirs.find(arg(c, 2));
-    bool found = it != g_dirs.end();
-    if (found) {
-        if (it->second.d) closedir(it->second.d);
-        g_dirs.erase(it);
+    std::shared_ptr<OpenDir> od;
+    {
+        std::lock_guard<std::mutex> lk(g_fs_mutex);
+        auto it = g_dirs.find(arg(c, 2));
+        if (it != g_dirs.end()) {
+            od = std::move(it->second);
+            g_dirs.erase(it);
+        }
     }
-    ret_cmd(c, arg(c, 1), found ? FS_OK : (uint32_t)-0x400);
+    if (od) {
+        BlockingScope b;
+        std::lock_guard<std::mutex> dlk(od->io_mu);
+        if (od->d) {
+            closedir(od->d);
+            od->d = nullptr;
+        }
+    }
+    ret_cmd(c, arg(c, 1), od ? FS_OK : (uint32_t)-0x400);
 }
 
 // ---------------------------------------------------------------- nn_save
@@ -783,9 +833,17 @@ static bool save_slot_arg(Cpu* c, int idx, uint32_t& slot) {
     ret(c, FS_NOT_FOUND);
     return false;
 }
-static void save_flush_files_locked(const std::string& prefix) {
-    for (auto& kv : g_files)
-        if (kv.second.path.rfind(prefix, 0) == 0) fflush(kv.second.f);
+static void save_flush_files(const std::string& prefix) {
+    std::vector<std::shared_ptr<OpenFile>> list;
+    {
+        std::lock_guard<std::mutex> lk(g_fs_mutex);
+        for (auto& kv : g_files)
+            if (kv.second->path.rfind(prefix, 0) == 0) list.push_back(kv.second);
+    }
+    for (auto& of : list) {
+        std::lock_guard<std::mutex> flk(of->io_mu);
+        if (of->f) fflush(of->f);
+    }
 }
 
 HLE(nn_save, SAVEInit) {
@@ -796,8 +854,8 @@ HLE(nn_save, SAVEInit) {
     ret(c, 0);
 }
 HLE(nn_save, SAVEShutdown) {
+    save_flush_files("/vol/save");
     std::lock_guard<std::mutex> lk(g_fs_mutex);
-    save_flush_files_locked("/vol/save");
     g_save_initialized = false;
     ret(c, 0);
 }
@@ -810,8 +868,7 @@ HLE(nn_save, SAVEInitSaveDir) {
 HLE(nn_save, SAVEFlushQuota) {
     uint32_t slot;
     if (!save_slot_arg(c, 2, slot)) return;
-    std::lock_guard<std::mutex> lk(g_fs_mutex);
-    save_flush_files_locked(slot == 0xFF ? "/vol/save/common" : "/vol/save/user");
+    save_flush_files(slot == 0xFF ? "/vol/save/common" : "/vol/save/user");
     ret(c, 0);
 }
 HLE(nn_save, SAVEOpenFile) {
@@ -834,7 +891,7 @@ HLE(nn_save, SAVEOpenDir) {
 
 static int save_writes_locked() {
     int n = g_committing;
-    for (auto& [h, f] : g_files) n += !f.final_host.empty();
+    for (auto& [h, f] : g_files) n += !f->final_host.empty();
     return n;
 }
 
@@ -878,7 +935,7 @@ void fs_ss_save(ss::Writer& w) {
     std::sort(keys.begin(), keys.end());
     w.u32((uint32_t)keys.size());
     for (uint32_t h : keys) {
-        OpenFile& f = g_files[h];
+        OpenFile& f = *g_files[h];
         w.u32(h);
         w.str(f.path);
         w.str(f.mode);
@@ -890,8 +947,8 @@ void fs_ss_save(ss::Writer& w) {
     w.u32((uint32_t)keys.size());
     for (uint32_t h : keys) {
         w.u32(h);
-        w.str(g_dirs[h].gpath);
-        w.u32(g_dirs[h].read);
+        w.str(g_dirs[h]->gpath);
+        w.u32(g_dirs[h]->read);
     }
     keys.clear();
     for (auto& [cl, st] : g_clients) keys.push_back(cl);
@@ -908,10 +965,13 @@ void fs_ss_save(ss::Writer& w) {
 void fs_ss_load(ss::Reader& r) {
     std::lock_guard<std::mutex> lk(g_fs_mutex);
     uint32_t next = r.u32();
-    for (auto& [h, f] : g_files) { fclose(f.f); unlink(f.part.c_str()); }
+    for (auto& [h, f] : g_files) {
+        if (f->f) { fclose(f->f); f->f = nullptr; }
+        unlink(f->part.c_str());
+    }
     g_files.clear();
     for (auto& [h, d] : g_dirs)
-        if (d.d) closedir(d.d);
+        if (d->d) { closedir(d->d); d->d = nullptr; }
     g_dirs.clear();
     uint32_t n = r.u32();
     for (uint32_t i = 0; i < n && r.ok; i++) {
@@ -929,7 +989,10 @@ void fs_ss_load(ss::Reader& r) {
             f = fopen(host.c_str(), writer ? "r+b" : "rb");
         }
         if (!f) { LOG("[savestate] cannot reopen %s", gp.c_str()); continue; }
-        fseeko(f, (off_t)pos, SEEK_SET); g_files[h] = {f, gp, mode, final_host, part, !final_host.empty()};
+        fseeko(f, (off_t)pos, SEEK_SET);
+        auto of = std::make_shared<OpenFile>();
+        of->f = f; of->path = gp; of->mode = mode; of->final_host = final_host; of->part = part; of->failed = !final_host.empty();
+        g_files[h] = std::move(of);
     }
     n = r.u32();
     for (uint32_t i = 0; i < n && r.ok; i++) {
@@ -942,21 +1005,22 @@ void fs_ss_load(ss::Reader& r) {
                                            : rel.empty() ? std::vector<packs::DirEntry>{} : packs::content_entries(rel);
         DIR* d = opendir(hp.c_str());
         if (!d && extra.empty()) continue;
-        OpenDir od{d, hp, gp, 0, std::move(extra)};
+        auto od = std::make_shared<OpenDir>();
+        od->d = d; od->path = hp; od->gpath = gp; od->extra = std::move(extra);
         auto lower = [](std::string s) {
             for (char& ch : s) ch = (char)tolower((unsigned char)ch);
             return s;
         };
         struct stat st;
-        for (struct dirent* de; d && od.read < read && (de = readdir(d));) {
+        for (struct dirent* de; d && od->read < read && (de = readdir(d));) {
             if (hidden(de->d_name) || stat((hp + "/" + de->d_name).c_str(), &st) != 0) continue;
-            if (!od.extra.empty()) od.seen.push_back(lower(de->d_name));
-            od.read++;
+            if (!od->extra.empty()) od->seen.push_back(lower(de->d_name));
+            od->read++;
         }
-        while (od.read < read && od.extraPos < od.extra.size()) {
-            const packs::DirEntry& e = od.extra[od.extraPos++];
-            if (std::find(od.seen.begin(), od.seen.end(), lower(e.name)) != od.seen.end() || stat(e.host.c_str(), &st) != 0) continue;
-            od.read++;
+        while (od->read < read && od->extraPos < od->extra.size()) {
+            const packs::DirEntry& e = od->extra[od->extraPos++];
+            if (std::find(od->seen.begin(), od->seen.end(), lower(e.name)) != od->seen.end() || stat(e.host.c_str(), &st) != 0) continue;
+            od->read++;
         }
         g_dirs[h] = std::move(od);
     }

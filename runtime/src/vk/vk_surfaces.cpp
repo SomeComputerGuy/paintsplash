@@ -654,6 +654,7 @@ Surface* adopt_newer_alias(Surface* s) {
     vkCmdCopyImage(command_buffer(), newest->img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, s->img.image,
                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, n, regions);
     mark_gpu_written(s);
+    s->knownFinite = (s->format == newest->format) ? newest->knownFinite : false;
     static int logged = 0;
     if (logged++ < 8) LOG("[gfx] %08X: format %X view takes the texels of format %X", s->addr, s->format, newest->format);
     return s;
@@ -2132,11 +2133,23 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
     memw::mark(dbase, (uint32_t)std::min<uint64_t>(di.surfSize, 0xFFFFFFFFu));  // (kept vertex copies, vk_draw.cpp)
     // force re-upload of any texture made from the destination
     auto dr = R.surfaces.equal_range(dbase);
-    for (auto it = dr.first; it != dr.second; ++it) it->second->lastCheckedFrame = ~0ull;
+    for (auto it = dr.first; it != dr.second; ++it) {
+        Surface* ds = it->second.get();
+        if (g_color_copy.waits) {
+            if (g_color_copy.from == ds) make_color_copy();
+            else if (g_color_copy.to == ds) g_color_copy.waits = false;
+        }
+        ds->gpuWritten = false;
+        ds->dirty = true;
+        ds->lastCheckedFrame = ~0ull;
+    }
+    next_write_seq();
 }
 
 // a save state was loaded: every surface may differ from guest memory now
 void ss_reset_surfaces() {
+    reset_deferred_draws();
+    reset_deferred_device_state();
     for (auto& [a, s] : R.surfaces) {
         s->dirty = true;
         s->knownFinite = false;

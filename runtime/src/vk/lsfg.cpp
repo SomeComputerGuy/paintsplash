@@ -658,11 +658,11 @@ void run(VkCommandBuffer cmd, const std::vector<Pass>& passes, std::vector<const
                 mb.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
                 vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &mb, 0, nullptr, 0,
                                      nullptr);
+                written.clear();
             } else {
                 vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 0, nullptr, 0, nullptr, 0,
                                      nullptr);
             }
-            written.clear();
             read.clear();
         }
         const Pipe& pp = g_pipes[p.shader];
