@@ -55,6 +55,7 @@ void cache_warm_held();          // the game holds without frames: more of the s
 bool target_is_tv(uint32_t w, uint32_t h);
 uint64_t frames_completed();
 void wait_frames_completed(uint64_t frames, std::chrono::microseconds longest);
+bool wait_frames_completed_parked(uint64_t frames, std::chrono::steady_clock::time_point deadline);
 void set_tv_format(uint32_t gx2Format, bool tv);  // GX2SetTVBuffer / GX2SetDRCBuffer
 void invalidate(uint32_t flags, uint32_t addr, uint32_t size);
 void flush();                    // submit queued GPU work

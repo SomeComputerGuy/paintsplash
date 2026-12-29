@@ -255,15 +255,20 @@ static void note_contention() {
     }
 }
 
+static const bool g_sched_stats = getenv("PAINTSPLASH_SCHED_STATS") != nullptr;
+
 static void core_wait(HostThread* t, std::unique_lock<std::mutex>& lk, uint32_t fn, bool park) {
     static std::once_flag tick;
     std::call_once(tick, [] {
         std::thread(sched_tick_thread).detach();
         if (getenv("PAINTSPLASH_WATCH_MEM")) std::thread(mem_watch_thread).detach();
     });
-    auto start = std::chrono::steady_clock::now();
-    t->acquired = start;
-    t->ready_since = start;
+    std::chrono::steady_clock::time_point start{};
+    bool has_start = false;
+    if (g_sched_stats) {
+        start = std::chrono::steady_clock::now();
+        has_start = true;
+    }
     bool warned = false;
     t->queued = false;
     for (;;) {
@@ -282,7 +287,8 @@ static void core_wait(HostThread* t, std::unique_lock<std::mutex>& lk, uint32_t 
                     std::erase(g_sched[t->held_core].ready, t);
                     throw;
                 }
-                start = std::chrono::steady_clock::now();
+                if (g_sched_stats) { start = std::chrono::steady_clock::now(); has_start = true; }
+                else has_start = false;
                 lk = std::unique_lock<std::mutex>(g_sched[t->held_core].m);
                 wake_ready(g_sched[t->held_core]);
                 continue;
@@ -292,6 +298,7 @@ static void core_wait(HostThread* t, std::unique_lock<std::mutex>& lk, uint32_t 
         const uint32_t core = t->held_core;
         CoreSched& k = g_sched[core];
         if (!k.owner && best_ready(k) == t) break;
+        if (!has_start) { start = std::chrono::steady_clock::now(); has_start = true; }
         if (!t->queued) {
             t->queued = true;
             note_contention(k);
@@ -326,7 +333,8 @@ static void core_wait(HostThread* t, std::unique_lock<std::mutex>& lk, uint32_t 
     note_contention(k);
     t->holds_core = true;
     auto now = std::chrono::steady_clock::now();
-    t->wait_ns += (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(now - start).count();
+    if (g_sched_stats && has_start)
+        t->wait_ns += (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(now - start).count();
     t->acquired = now;
     t->cpu.core = core;
     HostThread* next = best_ready(k);
@@ -352,7 +360,8 @@ static void core_leave(CoreSched& k, HostThread* t) {
     if (k.owner == t) k.owner = nullptr;
     note_contention(k);
     t->holds_core = false;
-    t->held_ns += (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t->acquired).count();
+    if (g_sched_stats)
+        t->held_ns += (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t->acquired).count();
     g_core_preempt[t->held_core] = g_ppc_trace;
     set_cpu_preempt(t->cpu, g_ppc_trace || t->resuming);
 }
@@ -541,7 +550,7 @@ static void sched_tick_thread() {
     static const bool timed_stats = getenv("PAINTSPLASH_SCHED_STATS") && atoi(getenv("PAINTSPLASH_SCHED_STATS")) == 2;
     auto next_report = std::chrono::steady_clock::now() + std::chrono::seconds(5);
     for (;;) {
-        if (!g_tick.wait_idle()) std::this_thread::sleep_for(kSlice);
+        if (!g_tick.wait_idle(timed_stats)) std::this_thread::sleep_for(kSlice);
         if (timed_stats && std::chrono::steady_clock::now() >= next_report) {
             next_report += std::chrono::seconds(5);
             threads::report_sched();
@@ -642,16 +651,20 @@ static NoDestroy<std::mutex> g_frz_m_store;
 static std::mutex& g_frz_m = g_frz_m_store.value;
 static NoDestroy<std::condition_variable> g_frz_cv_store;
 static std::condition_variable& g_frz_cv = g_frz_cv_store.value;
-static bool g_frozen = false;
+static std::atomic<bool> g_frozen{false};
 static HostThread* g_frz_owner = nullptr;
 static threads::detail::FreezeOwnership g_freeze_ownership;
 static const void* freeze_owner_tag() { return t_self ? static_cast<const void*>(t_self) : static_cast<const void*>(&t_cpu); }
 
 static void park_gate(HostThread* t) {
+    t->wst.store(kRunning, std::memory_order_seq_cst);
+    if (!g_frozen.load(std::memory_order_seq_cst) && !t->retire.load(std::memory_order_acquire))
+        return;
+    t->wst.store(kParked, std::memory_order_seq_cst);
     std::unique_lock<std::mutex> l(g_frz_m);
-    while (g_frozen && t != g_frz_owner && !t->retire.load()) g_frz_cv.wait(l);
-    if (t->retire.load()) throw ThreadRetire{};  // a save state from elsewhere is loaded: leave this stack
-    t->wst.store(kRunning);
+    while (g_frozen.load(std::memory_order_acquire) && t != g_frz_owner && !t->retire.load(std::memory_order_acquire)) g_frz_cv.wait(l);
+    if (t->retire.load(std::memory_order_acquire)) throw ThreadRetire{};  // a save state from elsewhere is loaded: leave this stack
+    t->wst.store(kRunning, std::memory_order_release);
 }
 
 // wait on a host condition with the core given up; `lk` is held on entry and exit. The predicate is
@@ -770,7 +783,7 @@ void park_sleep_until(std::chrono::steady_clock::time_point tp, bool precise,
                         wakes = 0;
                     }
                 }
-                while (std::chrono::steady_clock::now() < tp && !t->retire.load()) {}
+                while (std::chrono::steady_clock::now() < tp && !t->retire.load(std::memory_order_relaxed)) threads::relax();
                 if (t->retire.load()) throw ThreadRetire{};
             } else {
                 std::unique_lock<std::mutex> l(t->m);
@@ -786,6 +799,12 @@ void park_sleep_until(std::chrono::steady_clock::time_point tp, bool precise,
     }
     if (before_resume) before_resume();
     block_end();
+}
+bool park_wait_until(std::mutex& m, std::condition_variable& cv,
+                     std::chrono::steady_clock::time_point deadline,
+                     bool (*pred)(void*), void* ctx) {
+    std::unique_lock<std::mutex> lk(m);
+    return park_wait(lk, cv, [&] { return pred(ctx); }, W_SLEEP, 0, &deadline);
 }
 void service_begin() {
     if (!t_self) return;
@@ -1361,10 +1380,18 @@ HLE(coreinit, OSRestoreInterrupts) {
 }
 HLE(coreinit, OSMemoryBarrier) { __atomic_thread_fence(__ATOMIC_SEQ_CST); }
 HLE(coreinit, OSSwapAtomic64) {
+    uint32_t addr = arg(c, 0);
+    if ((addr & 7) == 0) {
+        uint64_t* p = (uint64_t*)mem::ptr(addr);
+        uint64_t val = __builtin_bswap64(arg64(c, 5));
+        uint64_t old = __atomic_exchange_n(p, val, __ATOMIC_SEQ_CST);
+        ret64(c, __builtin_bswap64(old));
+        return;
+    }
     static std::mutex m;
     std::lock_guard<std::mutex> lk(m);
-    uint64_t old = ld64(arg(c, 0));
-    st64(arg(c, 0), arg64(c, 5));
+    uint64_t old = ld64(addr);
+    st64(addr, arg64(c, 5));
     ret64(c, old);
 }
 
@@ -1661,6 +1688,7 @@ struct HSemaphore {
     std::mutex m;
     std::condition_variable cv;
     int32_t count = 0;
+    std::atomic<int> waiters{0};
 };
 static ObjTable<HSemaphore> g_semaphores;
 
@@ -1685,7 +1713,10 @@ HLE(coreinit, OSInitSemaphore) { sem_init(c, 0); }
 HLE(coreinit, OSWaitSemaphore) {
     HSemaphore* sm = g_semaphores.get(arg(c, 0));
     std::unique_lock<std::mutex> lk(sm->m);
-    while (sm->count <= 0) park_wait(lk, sm->cv, [&] { return sm->count > 0; }, W_SEMA, arg(c, 0));
+    if (sm->count <= 0) {
+        WaiterGuard wg(sm->waiters);
+        while (sm->count <= 0) park_wait(lk, sm->cv, [&] { return sm->count > 0; }, W_SEMA, arg(c, 0));
+    }
     int32_t prev = sm->count--;
     st32(arg(c, 0) + 0xC, (uint32_t)sm->count);
     ret(c, (uint32_t)prev);
@@ -1703,12 +1734,14 @@ HLE(coreinit, OSTryWaitSemaphore) {
 HLE(coreinit, OSSignalSemaphore) {
     HSemaphore* sm = g_semaphores.get(arg(c, 0));
     int32_t prev;
+    bool notify = false;
     {
         std::lock_guard<std::mutex> lk(sm->m);
         prev = sm->count++;
         st32(arg(c, 0) + 0xC, (uint32_t)sm->count);
+        notify = sm->waiters.load(std::memory_order_relaxed) > 0;
     }
-    sm->cv.notify_all();
+    if (notify) sm->cv.notify_one();
     ret(c, (uint32_t)prev);
 }
 HLE(coreinit, OSGetSemaphoreCount) {
@@ -1770,27 +1803,28 @@ static bool event_wait(uint32_t addr, const std::chrono::steady_clock::time_poin
     }
     t->woken = false;
     ev->waiters.push_back(t);
-    const uint32_t place = t->cpu.lr;
+    const uint32_t place = t->cpu.lr ^ addr;
+    const auto limit = threads::ShortWaits::limit();
     const auto began = std::chrono::steady_clock::now();
     if (!deadline && t->holds_core && t->quick.likely(place)) {
         lk.unlock();
         bool woken;
         {
-            woken = threads::spin_until(t->woken, began + threads::ShortWaits::kLimit,
+            woken = threads::spin_until(t->woken, began + limit,
                                         [&] { return __atomic_load_n(&t->cpu.preempt, __ATOMIC_RELAXED) != 0; });
         }
         if (woken) {
-            frame_log::g_spins++;
+            if (platform::detailed_log()) frame_log::g_spins.fetch_add(1, std::memory_order_relaxed);
             t->quick.note(place, true);
             return true;
         }
         lk.lock();
     }
-    frame_log::g_sleeps++;
+    if (platform::detailed_log()) frame_log::g_sleeps.fetch_add(1, std::memory_order_relaxed);
     {
         WaiterGuard wg(ev->cv_waiters);
         if (park_wait(lk, ev->cv, [&] { return t->woken.load(); }, W_EVENT, addr, deadline, simulation_deadline)) {
-            if (!deadline) t->quick.note(place, !t->woken_from_own_core && std::chrono::steady_clock::now() - began < threads::ShortWaits::kLimit);
+            if (!deadline) t->quick.note(place, !t->woken_from_own_core && std::chrono::steady_clock::now() - began < limit);
             return true;
         }
     }
@@ -2189,12 +2223,12 @@ bool quiesce(int timeout_ms, std::string& busy, int entry_mode, int entry_after_
     {
         std::lock_guard<std::mutex> l(g_frz_m);
         auto& claim = legacy_freeze_attempts.back();
-        if (g_frozen && me && g_frz_owner == me) return true;
-        if (g_frozen || !g_freeze_ownership.claim(detail::FreezeKind::Legacy, freeze_owner_tag(), claim)) {
+        if (g_frozen.load(std::memory_order_acquire) && me && g_frz_owner == me) return true;
+        if (g_frozen.load(std::memory_order_acquire) || !g_freeze_ownership.claim(detail::FreezeKind::Legacy, freeze_owner_tag(), claim)) {
             busy = "another freeze already owns the requester";
             return false;
         }
-        g_frozen = true;
+        g_frozen.store(true, std::memory_order_seq_cst);
         g_frz_owner = me;
     }
     if (me) me->wst.store(kRequester);
@@ -2260,7 +2294,7 @@ void thaw() {
         if (!g_freeze_ownership.release(claim)) return;
         g_entry_parks = 0;
         queue_by_core();
-        g_frozen = false;
+        g_frozen.store(false, std::memory_order_release);
         g_frz_owner = nullptr;
     }
     g_frz_cv.notify_all();
@@ -2992,6 +3026,10 @@ void threads_ss_load(ss::Reader& r) {
     wake(g_semaphores);
     std::lock_guard<std::mutex> lk(g_threads_mutex);
     for (auto& [g, t] : g_threads) {
+        if (t->park_m && t->park_cv && t->park_m != &t->m) {
+            { std::lock_guard<std::mutex> l(*t->park_m); }
+            t->park_cv->notify_all();
+        }
         { std::lock_guard<std::mutex> l(t->m); }
         t->cv.notify_all();
     }

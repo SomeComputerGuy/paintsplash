@@ -1,8 +1,10 @@
 // Internal runtime API shared by the loader, dispatcher, threads and HLE libraries.
 #pragma once
 #include <chrono>
+#include <condition_variable>
 #include <cstdint>
 #include <cstdio>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -107,6 +109,9 @@ void service_end();
 // a blocking sleep that counts as parked for save states (OSSleepTicks, GX2WaitForVsync)
 void park_sleep_until(std::chrono::steady_clock::time_point t,
                       bool precise = false, void (*before_resume)() = nullptr);
+bool park_wait_until(std::mutex& m, std::condition_variable& cv,
+                     std::chrono::steady_clock::time_point deadline,
+                     bool (*pred)(void*), void* ctx);
 
 // ---- save states (savestate.cpp) ----
 // Freeze every other guest thread at a parked point; the caller (the game's main thread, between

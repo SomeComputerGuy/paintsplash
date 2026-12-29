@@ -26,12 +26,12 @@ public:
         { std::lock_guard<std::mutex> lock(mutex); ++generation; }
         cv.notify_one();
     }
-    bool wait_idle() {
+    bool wait_idle(bool timed_stats = false) {
         if (ready.load()) return false;
         std::unique_lock<std::mutex> lock(mutex);
         if (ready.load()) return false;
         auto before = generation;
-        if (still.load()) cv.wait(lock, [&] { return ready.load() || generation != before; });
+        if (still.load() || !timed_stats) cv.wait(lock, [&] { return ready.load() || generation != before; });
         else cv.wait_for(lock, std::chrono::milliseconds(100), [&] { return ready.load() || generation != before; });
         return true;
     }

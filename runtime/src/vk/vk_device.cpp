@@ -1143,7 +1143,7 @@ VkResult create_graphics_pipeline(const VkGraphicsPipelineCreateInfo* ci, VkPipe
     return vkCreateGraphicsPipelines(R.device, R.pipelineCache, 1, ci, nullptr, out);
 }
 
-static size_t g_pipeline_cache_saved = 0, g_cached_pipelines_saved = 0;
+static std::atomic<size_t> g_pipeline_cache_saved{0}, g_cached_pipelines_saved{0};
 static std::mutex g_cached_pipelines_mutex;
 static std::unordered_set<uint64_t> g_cached_pipelines;
 bool pipeline_cached(uint64_t content) {
@@ -1212,9 +1212,13 @@ static void save_pipeline_cache_work() {
         contents.assign(g_cached_pipelines.begin(), g_cached_pipelines.end());
     }
     {
-        std::unique_lock lk(g_pipeline_mutex);
+        const bool serial = serial_pipelines();
+        std::unique_lock<std::shared_mutex> ulk(g_pipeline_mutex, std::defer_lock);
+        std::shared_lock<std::shared_mutex> slk(g_pipeline_mutex, std::defer_lock);
+        if (serial) ulk.lock(); else slk.lock();
         size_t n = 0;
-        if (vkGetPipelineCacheData(R.device, R.pipelineCache, &n, nullptr) != VK_SUCCESS || n < 16 + VK_UUID_SIZE || (n == g_pipeline_cache_saved && contents.size() == g_cached_pipelines_saved)) return;
+        if (vkGetPipelineCacheData(R.device, R.pipelineCache, &n, nullptr) != VK_SUCCESS || n < 16 + VK_UUID_SIZE ||
+            (n == g_pipeline_cache_saved.load(std::memory_order_relaxed) && contents.size() == g_cached_pipelines_saved.load(std::memory_order_relaxed))) return;
         if (n > kPcMaxBytes) {
             LOG("[vk] pipeline cache too large (%zu MB): the next start makes a new one", n >> 20);
             remove(path.c_str());
@@ -4172,6 +4176,10 @@ static std::condition_variable g_completed_cv;
 void wait_frames_completed(uint64_t frames, std::chrono::microseconds longest) {
     std::unique_lock<std::mutex> lk(g_completed_mutex);
     g_completed_cv.wait_for(lk, longest, [=] { return frames_completed() >= frames; });
+}
+bool wait_frames_completed_parked(uint64_t frames, std::chrono::steady_clock::time_point deadline) {
+    auto pred = [](void* ctx) -> bool { return frames_completed() >= *(const uint64_t*)ctx; };
+    return threads::park_wait_until(g_completed_mutex, g_completed_cv, deadline, pred, &frames);
 }
 static void count_frame(std::atomic<uint64_t>& frames) {
     {

@@ -700,23 +700,24 @@ static bool late_flip_pending() {
     return flip_due() <= vsync_index() && gfx::frames_completed() < front.swap;
 }
 static bool wait_for_late_flip(std::chrono::steady_clock::time_point deadline) {
-    uint64_t flips;
-    {
+    for (;;) {
+        uint64_t flips, target = 0;
+        {
+            std::lock_guard<std::mutex> lk(g_flip_mutex);
+            flips = g_flip_count;
+            update_flips();
+            if (g_flip_count != flips) return true;
+            if (!late_flip_pending()) return false;
+            target = g_pending_flips.front().swap;
+        }
+        if (std::chrono::steady_clock::now() >= deadline) return false;
+        gfx::wait_frames_completed_parked(target, deadline);
         std::lock_guard<std::mutex> lk(g_flip_mutex);
-        flips = g_flip_count;
         update_flips();
         if (g_flip_count != flips) return true;
         if (!late_flip_pending()) return false;
+        if (std::chrono::steady_clock::now() >= deadline) return false;
     }
-    constexpr auto kStep = std::chrono::microseconds(250);
-    for (auto now = std::chrono::steady_clock::now(); now < deadline; now = std::chrono::steady_clock::now()) {
-        threads::park_sleep_until(std::min(deadline, now + kStep));
-        std::lock_guard<std::mutex> lk(g_flip_mutex);
-        update_flips();
-        if (g_flip_count != flips) return true;
-        if (!late_flip_pending()) return false;
-    }
-    return false;
 }
 
 template <class Reached>
@@ -731,10 +732,12 @@ static bool wait_for_flips(Reached reached, uint64_t until, bool guest) {
             const uint64_t now = vsync_index(), due = flip_due();
             if (now >= until) return false;
             if (due <= now && !g_pending_flips.empty()) unfinished = g_pending_flips.front().swap;
-            next = !gx2::uncapped() && due > now ? vsync_time(due) : std::chrono::steady_clock::now() + std::chrono::microseconds(250);
+            next = !gx2::uncapped() && due > now ? vsync_time(due) : std::chrono::steady_clock::now() + std::chrono::milliseconds(1);
         }
-        if (guest) threads::park_sleep_until(next);
-        else if (unfinished) gfx::wait_frames_completed(unfinished, std::chrono::milliseconds(1));
+        if (guest) {
+            if (unfinished) gfx::wait_frames_completed_parked(unfinished, next);
+            else threads::park_sleep_until(next);
+        } else if (unfinished) gfx::wait_frames_completed(unfinished, std::chrono::milliseconds(1));
         else std::this_thread::sleep_until(next);
     }
 }

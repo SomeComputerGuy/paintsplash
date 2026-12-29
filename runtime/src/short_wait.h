@@ -4,20 +4,27 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <thread>
 #if defined(__x86_64__) || defined(_M_X64)
 #include <immintrin.h>
 #endif
 
 namespace threads {
 class ShortWaits {
-    std::array<uint8_t, 16> score;
-    uint8_t& at(uint32_t place) { return score[place >> 2 & 15]; }
+    std::array<uint8_t, 64> score;
+    uint8_t& at(uint32_t key) { return score[(key * 0x9E3779B1u) >> 26]; }
 public:
     static constexpr std::chrono::microseconds kLimit{100};
+    static std::chrono::microseconds limit() {
+        static const auto v = std::thread::hardware_concurrency() <= 4
+            ? std::chrono::microseconds(20)
+            : std::chrono::microseconds(100);
+        return v;
+    }
     ShortWaits() { score.fill(2); }
-    bool likely(uint32_t place) { return at(place) >= 2; }
-    void note(uint32_t place, bool quick) {
-        uint8_t& s = at(place);
+    bool likely(uint32_t key) { return at(key) >= 2; }
+    void note(uint32_t key, bool quick) {
+        uint8_t& s = at(key);
         if (quick) s = s < 3 ? s + 1 : 3;
         else s = s ? s - 1 : 0;
     }
