@@ -254,35 +254,37 @@ void fill_stat(uint32_t out, const struct stat& st) {
 }
 
 int32_t open_file(const std::string& gpath, const std::string& mode, uint32_t out_handle) {
-    std::string hp = host_path(gpath);
-    struct stat st;
-    if (stat(hp.c_str(), &st) == 0 && S_ISDIR(st.st_mode)) return FS_NOT_FILE;
-    const bool writable = mode.find_first_of("wa+") != std::string::npos;
-    const bool save = gpath.rfind("/vol/save/", 0) == 0;
-    if (writable) {
-        make_parent_dirs(hp);
-        if (!save) own_file_for_writing(hp);
-    }
-    std::string final_host, part;
-    if (writable && save) {
-        fast_scene::stop();
-        unlink((hp + ".own").c_str());
-        if ((part = prepare_temp(final_host = hp, mode[0] != 'w')).empty()) {
-            note_save_failure(final_host);
-            return FS_ACCESS_ERROR;
-        }
-        hp = part;
-    }
-    std::string m = mode;
+    std::string final_host, part, m = mode;
     if (m.find('b') == std::string::npos) m += "b";
-    FILE* f = fopen(hp.c_str(), m.c_str());
-    TRACE("[fs] open %s (%s) -> %s", gpath.c_str(), mode.c_str(), f ? "ok" : "not found");
-    if (!f) { unlink(part.c_str()); note_save_failure(final_host); return FS_NOT_FOUND; }
-    // a written file (the saves): group read/write plus read for others, so a sync tool's copy of it stays readable
-    // for this app (issue #70; no other app can enter files/ anyway)
-    if (mode.find_first_of("wa+") != std::string::npos && fstat(fileno(f), &st) == 0 && st.st_uid == getuid() &&
-        (st.st_mode & 0664) != 0664)
-        fchmod(fileno(f), (st.st_mode & 07777) | 0664);
+    FILE* f = nullptr;
+    int32_t err = FS_OK;
+    {
+        BlockingScope b;
+        std::string hp = host_path(gpath);
+        struct stat st;
+        if (stat(hp.c_str(), &st) == 0 && S_ISDIR(st.st_mode)) return FS_NOT_FILE;
+        const bool writable = mode.find_first_of("wa+") != std::string::npos;
+        const bool save = gpath.rfind("/vol/save/", 0) == 0;
+        if (writable) {
+            make_parent_dirs(hp);
+            if (!save) own_file_for_writing(hp);
+        }
+        if (writable && save) {
+            fast_scene::stop();
+            unlink((hp + ".own").c_str());
+            if ((part = prepare_temp(final_host = hp, mode[0] != 'w')).empty()) {
+                note_save_failure(final_host);
+                return FS_ACCESS_ERROR;
+            }
+            hp = part;
+        }
+        f = fopen(hp.c_str(), m.c_str());
+        TRACE("[fs] open %s (%s) -> %s", gpath.c_str(), mode.c_str(), f ? "ok" : "not found");
+        if (!f) { unlink(part.c_str()); note_save_failure(final_host); err = FS_NOT_FOUND; }
+        else if (writable && fstat(fileno(f), &st) == 0 && st.st_uid == getuid() && (st.st_mode & 0664) != 0664)
+            fchmod(fileno(f), (st.st_mode & 07777) | 0664);
+    }
+    if (err != FS_OK) return err;
     std::lock_guard<std::mutex> lk(g_fs_mutex);
     uint32_t h = g_next_handle++;
     g_files[h] = {f, gpath, m, final_host, part};
@@ -304,21 +306,35 @@ std::string guest_path(uint32_t h) {
 
 int32_t stat_path(const std::string& gpath, uint32_t out) {
     struct stat st;
-    std::string hp = host_path(gpath);
-    if (stat(hp.c_str(), &st) != 0) return FS_NOT_FOUND;
+    int rc;
+    {
+        BlockingScope b;
+        std::string hp = host_path(gpath);
+        rc = stat(hp.c_str(), &st);
+    }
+    if (rc != 0) return FS_NOT_FOUND;
     fill_stat(out, st);
     return FS_OK;
 }
 
 int32_t open_dir(const std::string& gpath, uint32_t out_handle) {
-    std::string hp = host_path(gpath), rel = content_rel(gpath);
-    while (!rel.empty() && rel.back() == '/') rel.pop_back();
-    std::vector<packs::DirEntry> extra = gpath == "/vol/content" || gpath == "/vol/content/" ? packs::content_entries("")
-                                       : rel.empty() ? std::vector<packs::DirEntry>{} : packs::content_entries(rel);
-    DIR* d = opendir(hp.c_str());
-    TRACE("[fs] opendir %s -> %s", gpath.c_str(), d ? "ok" : extra.empty() ? "not found" : "mod packs only");
-    struct stat st;
-    if (!d && extra.empty()) return stat(hp.c_str(), &st) == 0 && !S_ISDIR(st.st_mode) ? FS_NOT_DIR : FS_NOT_FOUND;
+    std::string hp;
+    std::vector<packs::DirEntry> extra;
+    DIR* d = nullptr;
+    int32_t err = FS_OK;
+    {
+        BlockingScope b;
+        hp = host_path(gpath);
+        std::string rel = content_rel(gpath);
+        while (!rel.empty() && rel.back() == '/') rel.pop_back();
+        extra = gpath == "/vol/content" || gpath == "/vol/content/" ? packs::content_entries("")
+              : rel.empty() ? std::vector<packs::DirEntry>{} : packs::content_entries(rel);
+        d = opendir(hp.c_str());
+        TRACE("[fs] opendir %s -> %s", gpath.c_str(), d ? "ok" : extra.empty() ? "not found" : "mod packs only");
+        struct stat st;
+        if (!d && extra.empty()) err = stat(hp.c_str(), &st) == 0 && !S_ISDIR(st.st_mode) ? FS_NOT_DIR : FS_NOT_FOUND;
+    }
+    if (err != FS_OK) return err;
     std::lock_guard<std::mutex> lk(g_fs_mutex);
     uint32_t h = g_next_handle++;
     g_dirs[h] = {d, hp, gpath, 0, std::move(extra)};
@@ -328,6 +344,7 @@ int32_t open_dir(const std::string& gpath, uint32_t out_handle) {
 
 int32_t do_make_dir(uint32_t client, const std::string& path) {
     std::string resolved = resolve_guest(client, path);
+    BlockingScope b;
     std::string hp = host_path(resolved);
     while (hp.size() > 1 && hp.back() == '/') hp.pop_back();
     struct stat st;
@@ -668,7 +685,12 @@ HLE(coreinit, FSGetStatFile) {
     if (!arg(c, 0) || !cmd_ok(arg(c, 1))) { ret(c, 0); return; }
     FILE* f = file(arg(c, 2));
     struct stat st;
-    if (!f || fstat(fileno(f), &st) != 0) {
+    int rc = -1;
+    if (f) {
+        BlockingScope b;
+        rc = fstat(fileno(f), &st);
+    }
+    if (rc != 0) {
         ret_cmd(c, arg(c, 1), (uint32_t)FS_NOT_FOUND);
         return;
     }
@@ -686,45 +708,51 @@ HLE(coreinit, FSOpenDir) {
 HLE(coreinit, FSReadDir) {
     if (!arg(c, 0) || !cmd_ok(arg(c, 1))) { ret(c, 0); return; }
     uint32_t out = arg(c, 3);
-    std::lock_guard<std::mutex> lk(g_fs_mutex);
-    auto it = g_dirs.find(arg(c, 2));
-    if (it == g_dirs.end()) {
-        ret_cmd(c, arg(c, 1), (uint32_t)-0x400);
-        return;
-    }
-    OpenDir& od = it->second;
-    auto lower = [](std::string s) {
-        for (char& ch : s) ch = (char)tolower((unsigned char)ch);
-        return s;
-    };
-    struct dirent* de;
-    while (od.d && (de = readdir(od.d))) {
-        if (hidden(de->d_name)) continue;
-        struct stat st;
-        if (stat((od.path + "/" + de->d_name).c_str(), &st) != 0) continue;
-        if (!od.extra.empty()) {  // a pack's file of the same name stands in for it
-            od.seen.push_back(lower(de->d_name));
-            for (auto& e : od.extra)
-                if (lower(e.name) == od.seen.back()) stat(e.host.c_str(), &st);
+    struct stat st{};
+    std::string name;
+    int32_t status = FS_END;
+    {
+        BlockingScope b;
+        std::lock_guard<std::mutex> lk(g_fs_mutex);
+        auto it = g_dirs.find(arg(c, 2));
+        if (it == g_dirs.end()) {
+            status = -0x400;
+        } else {
+            OpenDir& od = it->second;
+            auto lower = [](std::string s) {
+                for (char& ch : s) ch = (char)tolower((unsigned char)ch);
+                return s;
+            };
+            struct dirent* de;
+            while (od.d && (de = readdir(od.d))) {
+                if (hidden(de->d_name)) continue;
+                if (stat((od.path + "/" + de->d_name).c_str(), &st) != 0) continue;
+                if (!od.extra.empty()) {  // a pack's file of the same name stands in for it
+                    od.seen.push_back(lower(de->d_name));
+                    for (auto& e : od.extra)
+                        if (lower(e.name) == od.seen.back()) stat(e.host.c_str(), &st);
+                }
+                name = de->d_name;
+                od.read++;
+                status = FS_OK;
+                break;
+            }
+            while (status != FS_OK && od.extraPos < od.extra.size()) {  // then what only the mod packs have
+                const packs::DirEntry& e = od.extra[od.extraPos++];
+                if (std::find(od.seen.begin(), od.seen.end(), lower(e.name)) != od.seen.end()) continue;
+                if (stat(e.host.c_str(), &st) != 0) continue;
+                name = e.name;
+                od.read++;
+                status = FS_OK;
+                break;
+            }
         }
-        fill_stat(out, st);
-        mem::write_cstr(out + 0x64, de->d_name, 256);
-        od.read++;
-        ret_cmd(c, arg(c, 1), FS_OK);
-        return;
     }
-    while (od.extraPos < od.extra.size()) {  // then what only the mod packs have
-        const packs::DirEntry& e = od.extra[od.extraPos++];
-        if (std::find(od.seen.begin(), od.seen.end(), lower(e.name)) != od.seen.end()) continue;
-        struct stat st;
-        if (stat(e.host.c_str(), &st) != 0) continue;
+    if (status == FS_OK) {
         fill_stat(out, st);
-        mem::write_cstr(out + 0x64, e.name.c_str(), 256);
-        od.read++;
-        ret_cmd(c, arg(c, 1), FS_OK);
-        return;
+        mem::write_cstr(out + 0x64, name.c_str(), 256);
     }
-    ret_cmd(c, arg(c, 1), (uint32_t)FS_END);
+    ret_cmd(c, arg(c, 1), (uint32_t)status);
 }
 
 HLE(coreinit, FSCloseDir) {

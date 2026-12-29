@@ -40,9 +40,14 @@ static void set_timed_still(bool on);
 // ---------------------------------------------------------------- time
 namespace timebase {
 static const auto g_boot = std::chrono::steady_clock::now();
+static inline uint64_t ns_to_ticks(uint64_t ns) {
+    // 62156250 / 1000000000 == 1989 / 32000 == 1989 / (256 * 125) exactly.
+    uint64_t q = (uint64_t)(((unsigned __int128)ns * 1989ull) >> 8);
+    return q / 125ull;
+}
 uint64_t now() {
-    auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - g_boot).count();
-    return (uint64_t)((unsigned __int128)ns * kTicksPerSec / 1000000000ull);
+    auto ns = (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - g_boot).count();
+    return ns_to_ticks(ns);
 }
 static std::atomic<int64_t> g_guest_offset{0};
 static std::atomic<uint64_t> g_still{0};
@@ -51,7 +56,7 @@ static uint64_t running_now() {
     if (!game_clock::shifted()) return now();
     const auto s = game_clock::sample();
     const auto boot = std::chrono::duration_cast<std::chrono::nanoseconds>(g_boot.time_since_epoch()).count();
-    return uint64_t((unsigned __int128)(s.guest - boot) * kTicksPerSec / 1000000000ull);
+    return ns_to_ticks((uint64_t)(s.guest - boot));
 }
 uint64_t simulation_now() {
     if (const uint64_t at = g_still_at.load(std::memory_order_acquire)) return at;
@@ -2166,8 +2171,10 @@ HLE(coreinit, OSGetAlarmUserData) { ret(c, ld32(arg(c, 0) + 0x38)); }
 
 namespace os_time {
 static std::atomic<int64_t> g_bias{0};
+static std::atomic<bool> g_bias_ready{false};
 static std::once_flag g_bias_once;
 static void init_bias() {
+    if (g_bias_ready.load(std::memory_order_acquire)) return;
     std::call_once(g_bias_once, [] {
         const char* why = nullptr;
         g_bias = start_bias(getenv("PAINTSPLASH_OS_TIME"), fixed_seed::enabled(), host_now(), timebase::guest_now(), &why);
@@ -2175,6 +2182,7 @@ static void init_bias() {
         const Calendar t = to_calendar(g_bias.load() + (int64_t)timebase::guest_now());
         LOG("[time] calendar clock (OSGetTime): %04d-%02d-%02d %02d:%02d:%02d (%s)", t.year, t.mon + 1, t.mday, t.hour, t.min,
             t.sec, getenv("PAINTSPLASH_OS_TIME") && *getenv("PAINTSPLASH_OS_TIME") ? "PAINTSPLASH_OS_TIME" : fixed_seed::enabled() ? "fixed: PAINTSPLASH_TEST_FIXED_SEED" : "host clock");
+        g_bias_ready.store(true, std::memory_order_release);
     });
 }
 int64_t bias() {

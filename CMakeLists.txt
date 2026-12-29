@@ -34,7 +34,7 @@ add_library(cemu_latte STATIC ${CEMU_SOURCES})
 target_include_directories(cemu_latte PUBLIC ${CEMU_DIR} ${CEMU_DIR}/Cafe ${CMAKE_SOURCE_DIR}/runtime/third_party/fmt/include)
 target_compile_options(cemu_latte PRIVATE "SHELL:-include ${CEMU_DIR}/cemu_shim.h")
 target_compile_definitions(cemu_latte PUBLIC ENABLE_VULKAN=1)
-target_compile_options(cemu_latte PRIVATE -w -O2)
+target_compile_options(cemu_latte PRIVATE -w -O3)
 
 # ---- vendored zstd 1.6.0 (BSD): Cemu .wua archives (runtime/src/disc/wua.cpp) and save states
 # (savestate.cpp); without its multithreaded compressor
@@ -43,12 +43,12 @@ file(GLOB ZSTD_SOURCES CONFIGURE_DEPENDS ${ZSTD_DIR}/common/*.c ${ZSTD_DIR}/deco
 add_library(zstd_dec STATIC ${ZSTD_SOURCES})
 target_include_directories(zstd_dec PUBLIC ${ZSTD_DIR})
 target_compile_definitions(zstd_dec PRIVATE ZSTD_DISABLE_ASM ZSTD_LEGACY_SUPPORT=0)
-target_compile_options(zstd_dec PRIVATE -w -O2)
+target_compile_options(zstd_dec PRIVATE -w -O3)
 
 set(LZMA920_DIR ${CMAKE_SOURCE_DIR}/runtime/third_party/lzma920)
 add_library(lzma920_dec STATIC ${LZMA920_DIR}/LzmaDec.c ${LZMA920_DIR}/Lzma2Dec.c)
 target_include_directories(lzma920_dec PUBLIC ${LZMA920_DIR})
-target_compile_options(lzma920_dec PRIVATE -w -O2)
+target_compile_options(lzma920_dec PRIVATE -w -O3)
 
 set(PAINTSPLASH_VERSION "" CACHE STRING "release version shown in reports and logs (default: from git describe)")
 set(PAINTSPLASH_COMMIT "" CACHE STRING "commit reported by the build (default: from git, -dirty with local changes)")

@@ -206,9 +206,12 @@ HLE(lzma920, LzmaDec_DecodeToDic) {
         ret(c, (uint32_t)SZ_ERROR_PARAM);
         return;
     }
-    std::lock_guard<std::recursive_mutex> lk(g_mu);
-    auto s = dec_state(ea);
-    sync_all_from_guest(*s, ea);
+    std::shared_ptr<CLzmaDec> s;
+    {
+        std::lock_guard<std::recursive_mutex> lk(g_mu);
+        s = dec_state(ea);
+        sync_all_from_guest(*s, ea);
+    }
     if (!s->probs) {
         if (status_ptr) st32(status_ptr, (uint32_t)LZMA_STATUS_NOT_SPECIFIED);
         ret(c, (uint32_t)SZ_ERROR_PARAM);
@@ -216,11 +219,18 @@ HLE(lzma920, LzmaDec_DecodeToDic) {
     }
     SizeT src_len = ld32(src_len_ptr);
     ELzmaStatus status = LZMA_STATUS_NOT_SPECIFIED;
-    SRes r = LzmaDec_DecodeToDic(s.get(), dic_limit, src ? mem::ptr(src) : nullptr, &src_len,
-                                 (ELzmaFinishMode)finish_mode, &status);
+    SRes r;
+    {
+        BlockingScope b;
+        r = LzmaDec_DecodeToDic(s.get(), dic_limit, src ? mem::ptr(src) : nullptr, &src_len,
+                                (ELzmaFinishMode)finish_mode, &status);
+    }
     st32(src_len_ptr, (uint32_t)src_len);
     if (status_ptr) st32(status_ptr, (uint32_t)status);
-    sync_to_guest(*s, ea);
+    {
+        std::lock_guard<std::recursive_mutex> lk(g_mu);
+        sync_to_guest(*s, ea);
+    }
     ret(c, (uint32_t)r);
 }
 
@@ -270,10 +280,13 @@ HLE(lzma920, Lzma2Dec_DecodeToDic) {
         ret(c, (uint32_t)SZ_ERROR_PARAM);
         return;
     }
-    std::lock_guard<std::recursive_mutex> lk(g_mu);
-    auto s = dec2_state(ea);
-    sync_all_from_guest(s->decoder, ea);
-    sync2_extra_from_guest(*s, ea);
+    std::shared_ptr<CLzma2Dec> s;
+    {
+        std::lock_guard<std::recursive_mutex> lk(g_mu);
+        s = dec2_state(ea);
+        sync_all_from_guest(s->decoder, ea);
+        sync2_extra_from_guest(*s, ea);
+    }
     if (!s->decoder.probs) {
         if (status_ptr) st32(status_ptr, (uint32_t)LZMA_STATUS_NOT_SPECIFIED);
         ret(c, (uint32_t)SZ_ERROR_PARAM);
@@ -281,11 +294,18 @@ HLE(lzma920, Lzma2Dec_DecodeToDic) {
     }
     SizeT src_len = ld32(src_len_ptr);
     ELzmaStatus status = LZMA_STATUS_NOT_SPECIFIED;
-    SRes r = Lzma2Dec_DecodeToDic(s.get(), dic_limit, src ? mem::ptr(src) : nullptr, &src_len,
-                                  (ELzmaFinishMode)finish_mode, &status);
+    SRes r;
+    {
+        BlockingScope b;
+        r = Lzma2Dec_DecodeToDic(s.get(), dic_limit, src ? mem::ptr(src) : nullptr, &src_len,
+                                 (ELzmaFinishMode)finish_mode, &status);
+    }
     st32(src_len_ptr, (uint32_t)src_len);
     if (status_ptr) st32(status_ptr, (uint32_t)status);
-    sync_to_guest(s->decoder, ea);
-    sync2_extra_to_guest(*s, ea);
+    {
+        std::lock_guard<std::recursive_mutex> lk(g_mu);
+        sync_to_guest(s->decoder, ea);
+        sync2_extra_to_guest(*s, ea);
+    }
     ret(c, (uint32_t)r);
 }

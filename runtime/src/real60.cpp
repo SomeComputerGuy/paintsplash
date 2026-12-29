@@ -529,7 +529,9 @@ uint32_t countDownTest(Cpu* c, uint32_t v) {
 }
 double part(double share) {
     const float n = each();
-    return n == 1.0f ? share : 1 - std::pow(1 - share, n);
+    if (n == 1.0f) return share;
+    if (n == 0.5f && share <= 1.0) return 1.0 - std::sqrt(1.0 - share);
+    return 1 - std::pow(1 - share, n);
 }
 float factor() { return 2.0f * std::max(g_rounds, 1) / g_step; }
 
@@ -1820,7 +1822,10 @@ HLE(paintsplash, Real60NearlyThere) {
     if (splits()) {
         std::lock_guard lock(g_lock);
         const auto s = g_smooths.find(at);
-        if (s != g_smooths.end() && kept_from_half(s->second.picture) && s->second.left == ldf32(at)) gap = std::pow(c->f[31].ps0 - s->second.from, 2);
+        if (s != g_smooths.end() && kept_from_half(s->second.picture) && s->second.left == ldf32(at)) {
+            const double d = c->f[31].ps0 - s->second.from;
+            gap = d * d;
+        }
     }
     cr_set_f(c, 0, gap, c->f[12].ps0);
 }
@@ -2021,7 +2026,12 @@ REAL60_ADD_LATER(0, 13, 0)
     }
 // A push that keeps 3/4 of its speed after every whole step: two half steps together go as far as the whole one.
 namespace {
-double kept_after(double kept, double steps) { return steps == 1 ? kept : std::pow(kept, steps); }
+double kept_after(double kept, double steps) {
+    if (steps == 1.0) return kept;
+    if (steps == 0.5 && kept >= 0.0) return std::sqrt(kept);
+    if (steps == 0.0) return 1.0;
+    return std::pow(kept, steps);
+}
 double slowing_way(Cpu* c) {
     constexpr double kKeeps = 0.75;
     return c->f[0].ps0 * c->f[31].ps0 * (1 - kept_after(kKeeps, units(c->r[31] + 12))) / ((1 - kKeeps) * each());
