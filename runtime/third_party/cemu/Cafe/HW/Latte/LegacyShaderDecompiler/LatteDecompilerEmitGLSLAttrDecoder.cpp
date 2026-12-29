@@ -124,19 +124,20 @@ void LatteDecompiler_emitAttributeDecodeGLSL(LatteDecompilerShader* shaderContex
 	}
 
 	uint32 attributeInputIndex = attrib->semanticId;
-	if (attrib->words && attrib->nfa == 2 && (attrib->format == Latte::E_HWFMT::HWFMT_16_16_16_16_FLOAT || attrib->format == Latte::E_HWFMT::HWFMT_16_16_FLOAT))
+	const auto endianSwap = attrib->cpuSwapped ? LatteConst::VertexFetchEndianMode::SWAP_NONE : attrib->endianSwap;
+	if (!attrib->cpuSwapped && attrib->words && attrib->nfa == 2 && (attrib->format == Latte::E_HWFMT::HWFMT_16_16_16_16_FLOAT || attrib->format == Latte::E_HWFMT::HWFMT_16_16_FLOAT))
 	{
 		const bool four = attrib->format == Latte::E_HWFMT::HWFMT_16_16_16_16_FLOAT;
 		_readSwappedHalfWords(src, attributeInputIndex, four);
 		src->add(four ? "attrDecoder.xyzw = floatBitsToUint(vec4(unpackHalf2x16(attrDecoder.x),unpackHalf2x16(attrDecoder.y)));" _CRLF
 		              : "attrDecoder.xyzw = uvec4(floatBitsToUint(unpackHalf2x16(attrDecoder.x)),0,0);" _CRLF);
 	}
-	else if (attrib->words && attrib->nfa == 0 && attrib->isSigned == 0 && attrib->format == Latte::E_HWFMT::HWFMT_16_16)
+	else if (!attrib->cpuSwapped && attrib->words && attrib->nfa == 0 && attrib->isSigned == 0 && attrib->format == Latte::E_HWFMT::HWFMT_16_16)
 	{
 		_readSwappedHalfWords(src, attributeInputIndex, false);
 		src->add("attrDecoder.xyzw = uvec4(floatBitsToUint(unpackUnorm2x16(attrDecoder.x)),0,0);" _CRLF);
 	}
-	else if( attrib->endianSwap == LatteConst::VertexFetchEndianMode::SWAP_U32 )
+	else if( endianSwap == LatteConst::VertexFetchEndianMode::SWAP_U32 )
 	{
 		if( attrib->format == Latte::E_HWFMT::HWFMT_32_32_32_32_FLOAT && attrib->nfa == 2 )
 		{
@@ -232,7 +233,7 @@ void LatteDecompiler_emitAttributeDecodeGLSL(LatteDecompilerShader* shaderContex
 			cemu_assert_unimplemented();
 		}
 	}
-	else if( attrib->endianSwap == LatteConst::VertexFetchEndianMode::SWAP_NONE )
+	else if( endianSwap == LatteConst::VertexFetchEndianMode::SWAP_NONE )
 	{
 		if( attrib->format == Latte::E_HWFMT::HWFMT_32_32_32_32_FLOAT && attrib->nfa == 2 )
 		{
@@ -247,20 +248,89 @@ void LatteDecompiler_emitAttributeDecodeGLSL(LatteDecompilerShader* shaderContex
 			// seen in Cities of Gold
 			_readLittleEndianAttributeU32x2(shaderContext, src, attributeInputIndex);
 		}
-		else if (attrib->format == Latte::E_HWFMT::HWFMT_32 && attrib->nfa == 1 && attrib->isSigned == 0)
+		else if (attrib->format == Latte::E_HWFMT::HWFMT_32_FLOAT && attrib->nfa == 2)
+		{
+			_readLittleEndianAttributeU32x1(shaderContext, src, attributeInputIndex);
+		}
+		else if (attrib->format == Latte::E_HWFMT::HWFMT_32_32_32_32 && attrib->nfa == 1 && attrib->isSigned == 0)
+		{
+			_readLittleEndianAttributeU32x4(shaderContext, src, attributeInputIndex);
+		}
+		else if (attrib->format == Latte::E_HWFMT::HWFMT_32_32_32 && attrib->nfa == 1 && attrib->isSigned == 0)
+		{
+			_readLittleEndianAttributeU32x3(shaderContext, src, attributeInputIndex);
+		}
+		else if (attrib->format == Latte::E_HWFMT::HWFMT_32_32 && attrib->nfa == 1 && attrib->isSigned == 0)
+		{
+			_readLittleEndianAttributeU32x2(shaderContext, src, attributeInputIndex);
+		}
+		else if (attrib->format == Latte::E_HWFMT::HWFMT_32 && attrib->nfa == 1)
 		{
 			// seen in Nano Assault Neo
 			_readLittleEndianAttributeU32x1(shaderContext, src, attributeInputIndex);
 		}
-		else if (attrib->format == Latte::E_HWFMT::HWFMT_2_10_10_10 && attrib->nfa == 0 && attrib->isSigned == 0)
+		else if (attrib->format == Latte::E_HWFMT::HWFMT_2_10_10_10 && attrib->nfa == 0)
 		{
 			// seen in Fast Racing Neo
 			_readLittleEndianAttributeU32x1(shaderContext, src, attributeInputIndex);
 			src->add("attrDecoder.xyzw = uvec4((attrDecoder.x>>0)&0x3FF,(attrDecoder.x>>10)&0x3FF,(attrDecoder.x>>20)&0x3FF,(attrDecoder.x>>30)&0x3);" _CRLF);
-			src->add("attrDecoder.x = floatBitsToUint(max(float(int(attrDecoder.x))/1023.0,-1.0));" _CRLF);
-			src->add("attrDecoder.y = floatBitsToUint(max(float(int(attrDecoder.y))/1023.0,-1.0));" _CRLF);
-			src->add("attrDecoder.z = floatBitsToUint(max(float(int(attrDecoder.z))/1023.0,-1.0));" _CRLF);
+			if (attrib->isSigned != 0)
+			{
+				src->add("if( (attrDecoder.x&0x200) != 0 ) attrDecoder.x |= 0xFFFFFC00;" _CRLF);
+				src->add("if( (attrDecoder.y&0x200) != 0 ) attrDecoder.y |= 0xFFFFFC00;" _CRLF);
+				src->add("if( (attrDecoder.z&0x200) != 0 ) attrDecoder.z |= 0xFFFFFC00;" _CRLF);
+				src->add("attrDecoder.x = floatBitsToUint(max(float(int(attrDecoder.x))/511.0,-1.0));" _CRLF);
+				src->add("attrDecoder.y = floatBitsToUint(max(float(int(attrDecoder.y))/511.0,-1.0));" _CRLF);
+				src->add("attrDecoder.z = floatBitsToUint(max(float(int(attrDecoder.z))/511.0,-1.0));" _CRLF);
+			}
+			else
+			{
+				src->add("attrDecoder.x = floatBitsToUint(max(float(int(attrDecoder.x))/1023.0,-1.0));" _CRLF);
+				src->add("attrDecoder.y = floatBitsToUint(max(float(int(attrDecoder.y))/1023.0,-1.0));" _CRLF);
+				src->add("attrDecoder.z = floatBitsToUint(max(float(int(attrDecoder.z))/1023.0,-1.0));" _CRLF);
+			}
 			src->add("attrDecoder.w = floatBitsToUint(float(attrDecoder.w) * (1.0 / 3.0));" _CRLF);
+		}
+		else if (attrib->format == Latte::E_HWFMT::HWFMT_16_16_16_16 && attrib->nfa == 0 && attrib->isSigned == 0)
+		{
+			src->addFmt("attrDecoder.xyzw = floatBitsToUint(vec4(attrDataSem{}.xyzw)/65535.0);" _CRLF, attributeInputIndex);
+		}
+		else if (attrib->format == Latte::E_HWFMT::HWFMT_16_16_16_16 && attrib->nfa == 1 && attrib->isSigned == 0)
+		{
+			_readLittleEndianAttributeU16x4(shaderContext, src, attributeInputIndex);
+		}
+		else if (attrib->format == Latte::E_HWFMT::HWFMT_16_16_16_16 && attrib->nfa == 1 && attrib->isSigned != 0)
+		{
+			_readLittleEndianAttributeU16x4(shaderContext, src, attributeInputIndex);
+			src->add("if( (attrDecoder.x&0x8000) != 0 ) attrDecoder.x |= 0xFFFF0000;" _CRLF);
+			src->add("if( (attrDecoder.y&0x8000) != 0 ) attrDecoder.y |= 0xFFFF0000;" _CRLF);
+			src->add("if( (attrDecoder.z&0x8000) != 0 ) attrDecoder.z |= 0xFFFF0000;" _CRLF);
+			src->add("if( (attrDecoder.w&0x8000) != 0 ) attrDecoder.w |= 0xFFFF0000;" _CRLF);
+		}
+		else if (attrib->format == Latte::E_HWFMT::HWFMT_16_16 && attrib->nfa == 1 && attrib->isSigned == 0)
+		{
+			_readLittleEndianAttributeU16x2(shaderContext, src, attributeInputIndex);
+		}
+		else if (attrib->format == Latte::E_HWFMT::HWFMT_16_16 && attrib->nfa == 1 && attrib->isSigned != 0)
+		{
+			_readLittleEndianAttributeU16x2(shaderContext, src, attributeInputIndex);
+			src->add("if( (attrDecoder.x&0x8000) != 0 ) attrDecoder.x |= 0xFFFF0000;" _CRLF);
+			src->add("if( (attrDecoder.y&0x8000) != 0 ) attrDecoder.y |= 0xFFFF0000;" _CRLF);
+			src->add("attrDecoder.zw = uvec2(0);" _CRLF);
+		}
+		else if (attrib->format == Latte::E_HWFMT::HWFMT_16_16 && attrib->nfa == 2 && attrib->isSigned == 0)
+		{
+			_readLittleEndianAttributeU16x2(shaderContext, src, attributeInputIndex);
+			src->add("attrDecoder.xy = floatBitsToUint(vec2(float(attrDecoder.x), float(attrDecoder.y)));" _CRLF);
+			src->add("attrDecoder.zw = uvec2(0);" _CRLF);
+		}
+		else if (attrib->format == Latte::E_HWFMT::HWFMT_16_16 && attrib->nfa == 2 && attrib->isSigned != 0)
+		{
+			_readLittleEndianAttributeU16x2(shaderContext, src, attributeInputIndex);
+			src->add("if( (attrDecoder.x&0x8000) != 0 ) attrDecoder.x |= 0xFFFF0000;" _CRLF);
+			src->add("if( (attrDecoder.y&0x8000) != 0 ) attrDecoder.y |= 0xFFFF0000;" _CRLF);
+			src->add("attrDecoder.xy = floatBitsToUint(vec2(float(int(attrDecoder.x)), float(int(attrDecoder.y))));" _CRLF);
+			src->add("attrDecoder.zw = uvec2(0);" _CRLF);
 		}
 		else if (attrib->format == Latte::E_HWFMT::HWFMT_16_16_16_16 && attrib->nfa == 0 && attrib->isSigned != 0)
 		{
@@ -425,7 +495,7 @@ void LatteDecompiler_emitAttributeDecodeGLSL(LatteDecompilerShader* shaderContex
 			cemu_assert_debug(false);
 		}
 	}
-	else if( attrib->endianSwap == LatteConst::VertexFetchEndianMode::SWAP_U16 )
+	else if( endianSwap == LatteConst::VertexFetchEndianMode::SWAP_U16 )
 	{
 		if( attrib->format == Latte::E_HWFMT::HWFMT_16_16_16_16_FLOAT && attrib->nfa == 2 )
 		{

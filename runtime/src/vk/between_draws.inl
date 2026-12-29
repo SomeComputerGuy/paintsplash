@@ -661,9 +661,18 @@ void again(VkCommandBuffer cmd, const Again& a, const Mixed* m) {
         const LatteParsedFetchShaderBufferGroup* group = nullptr;
         for (auto& g : a.fs->bufferGroups)
             if ((uint32_t)g.attributeBufferIndex == a.vertices[k].slot) group = &g;
-        const Upload u = (int)k == a.rowsIn ? upload(m ? m->rows.data() : g_now.bytes.data() + a.rows, a.vertices[k].size, 16)
-                         : a.vertices[k].at != ~0u && !(group && group->wide) ? upload(g_now.bytes.data() + a.vertices[k].at, a.vertices[k].size, 16)
-                         : group && group->wide ? wide_vertex_buffer(*group->wide, a.vertices[k].addr, a.vertices[k].size, a.stage[0].sh->spareBones) : vertex_buffer(a.vertices[k].addr, a.vertices[k].size);
+        auto upload_swapped = [&](const void* src, uint32_t size) -> Upload {
+            if (group && group->swapped) {
+                Upload u = upload_alloc(size, 16);
+                group->swapped->copy_and_apply((const uint8_t*)src, size, (uint8_t*)u.ptr);
+                return u;
+            }
+            return upload(src, size, 16);
+        };
+        const Upload u = (int)k == a.rowsIn ? upload_swapped(m ? m->rows.data() : g_now.bytes.data() + a.rows, a.vertices[k].size)
+                         : a.vertices[k].at != ~0u && !(group && group->wide) ? upload_swapped(g_now.bytes.data() + a.vertices[k].at, a.vertices[k].size)
+                         : group && group->wide ? wide_vertex_buffer(*group->wide, a.vertices[k].addr, a.vertices[k].size, a.stage[0].sh->spareBones)
+                         : vertex_buffer(a.vertices[k].addr, a.vertices[k].size, group ? group->swapped : nullptr);
         vkCmdBindVertexBuffers(cmd, a.vertices[k].slot, 1, &u.buf, &u.offset);
     }
     for (int s = 0; s < 2; s++) bind(cmd, a, s, m);

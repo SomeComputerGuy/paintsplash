@@ -408,11 +408,65 @@ static void push_ready_build(WaitingBuild&& build) { push_job(std::move(build.fn
 static std::unordered_map<uint64_t, LatteFetchShader*> g_fetch;
 static HotCache<LatteFetchShader*, 256> g_fetch_hot;
 
+struct SwapVertices {
+    uint32_t stride = 0;
+    uint64_t sig = 0;
+    std::vector<uint32_t> swap32;
+    std::vector<uint32_t> swap16;
+
+    void copy_and_apply(const uint8_t* src, uint32_t size, uint8_t* dst) const {
+        if (!stride) {
+            memcpy(dst, src, size);
+            return;
+        }
+        uint8_t stackBuf[512];
+        std::vector<uint8_t> heapBuf;
+        uint8_t* tmp = stride <= sizeof(stackBuf) ? stackBuf : (heapBuf.resize(stride), heapBuf.data());
+        uint32_t at = 0;
+        for (; at + stride <= size; at += stride) {
+            memcpy(tmp, src + at, stride);
+            for (uint32_t o : swap32) {
+                uint32_t v;
+                memcpy(&v, tmp + o, 4);
+                v = __builtin_bswap32(v);
+                memcpy(tmp + o, &v, 4);
+            }
+            for (uint32_t o : swap16) {
+                uint16_t v;
+                memcpy(&v, tmp + o, 2);
+                v = __builtin_bswap16(v);
+                memcpy(tmp + o, &v, 2);
+            }
+            memcpy(dst + at, tmp, stride);
+        }
+        if (at < size) {
+            const uint32_t rem = size - at;
+            memcpy(tmp, src + at, rem);
+            for (uint32_t o : swap32) {
+                if (o + 4 > rem) continue;
+                uint32_t v;
+                memcpy(&v, tmp + o, 4);
+                v = __builtin_bswap32(v);
+                memcpy(tmp + o, &v, 4);
+            }
+            for (uint32_t o : swap16) {
+                if (o + 2 > rem) continue;
+                uint16_t v;
+                memcpy(&v, tmp + o, 2);
+                v = __builtin_bswap16(v);
+                memcpy(tmp + o, &v, 2);
+            }
+            memcpy(dst + at, tmp, rem);
+        }
+    }
+};
+
 struct WideVertices {
     struct Byte { uint32_t from; uint8_t from_byte[4], fixed[4]; };
     uint32_t stride = 0, wideStride = 0;
     std::vector<Byte> bytes;
     std::vector<uint32_t> pairs;
+    std::vector<uint32_t> words32;
     SubmissionCopies copies[2];
 
     void convert(const uint8_t* in, uint32_t size, uint8_t* out, bool spare) const {
@@ -424,6 +478,12 @@ struct WideVertices {
             for (size_t i = 0; i < bytes.size(); i++)
                 for (int k = 0; k < 4; k++) vertex[added + i * 4 + k] = bytes[i].from_byte[k] ? vertex[bytes[i].from] : spare ? 0 : bytes[i].fixed[k];
             for (uint32_t p : pairs) std::swap(vertex[p], vertex[p + 1]), std::swap(vertex[p + 2], vertex[p + 3]);
+            for (uint32_t o : words32) {
+                uint32_t v;
+                memcpy(&v, vertex.data() + o, 4);
+                v = __builtin_bswap32(v);
+                memcpy(vertex.data() + o, &v, 4);
+            }
             memcpy(out, vertex.data(), wideStride);
         }
     }
@@ -439,6 +499,113 @@ static bool swaps_bytes() {
     return on;
 }
 
+static uint32_t attrib_byte_size(Latte::E_HWFMT fmt) {
+    using enum Latte::E_HWFMT;
+    switch (fmt) {
+    case HWFMT_8: return 1;
+    case HWFMT_8_8:
+    case HWFMT_16:
+    case HWFMT_16_FLOAT: return 2;
+    case HWFMT_8_8_8_8:
+    case HWFMT_16_16:
+    case HWFMT_16_16_FLOAT:
+    case HWFMT_32:
+    case HWFMT_32_FLOAT:
+    case HWFMT_2_10_10_10:
+    case HWFMT_10_10_10_2: return 4;
+    case HWFMT_16_16_16_16:
+    case HWFMT_16_16_16_16_FLOAT:
+    case HWFMT_32_32:
+    case HWFMT_32_32_FLOAT: return 8;
+    case HWFMT_32_32_32:
+    case HWFMT_32_32_32_FLOAT: return 12;
+    case HWFMT_32_32_32_32:
+    case HWFMT_32_32_32_32_FLOAT: return 16;
+    default: return 16;
+    }
+}
+
+static uint32_t swappable_u32_count(const LatteParsedFetchShaderAttribute& a) {
+    using enum Latte::E_HWFMT;
+    if (a.endianSwap != LatteConst::VertexFetchEndianMode::SWAP_U32 || a.cpuSwapped) return 0;
+    if (a.nfa == 2) {
+        if (a.format == HWFMT_32_32_32_32_FLOAT) return 4;
+        if (a.format == HWFMT_32_32_32_FLOAT) return 3;
+        if (a.format == HWFMT_32_32_FLOAT) return 2;
+        if (a.format == HWFMT_32_FLOAT) return 1;
+    } else if (a.nfa == 1) {
+        if (a.format == HWFMT_32_32_32_32 && !a.isSigned) return 4;
+        if (a.format == HWFMT_32_32_32 && !a.isSigned) return 3;
+        if (a.format == HWFMT_32_32 && !a.isSigned) return 2;
+        if (a.format == HWFMT_32) return 1;
+    } else if (a.nfa == 0 && a.format == HWFMT_2_10_10_10) {
+        return 1;
+    }
+    return 0;
+}
+
+static uint32_t swappable_u16_count(const LatteParsedFetchShaderAttribute& a) {
+    using enum Latte::E_HWFMT;
+    if (a.endianSwap != LatteConst::VertexFetchEndianMode::SWAP_U16 || a.cpuSwapped) return 0;
+    if (a.format == HWFMT_16_16_16_16_FLOAT && a.nfa == 2) return 4;
+    if (a.format == HWFMT_16_16_FLOAT && a.nfa == 2) return 2;
+    if (a.format == HWFMT_16_16_16_16 && (a.nfa == 0 || a.nfa == 1 || (a.nfa == 2 && a.isSigned))) return 4;
+    if (a.format == HWFMT_16_16 && (a.nfa == 0 || a.nfa == 1 || a.nfa == 2)) return 2;
+    return 0;
+}
+
+static void swap_vertices(LatteFetchShader* fs, const uint32_t* strides) {
+    static const bool on = !getenv("PAINTSPLASH_NO_CPU_VTX_SWAP");
+    if (!on) return;
+    for (auto& g : fs->bufferGroups) {
+        const uint32_t stride = strides[g.attributeBufferIndex];
+        if (!stride) continue;
+        LatteParsedFetchShaderAttribute* const end = g.attrib + g.attribCount;
+        auto overlaps_other = [&](const LatteParsedFetchShaderAttribute* a, uint32_t bytes) {
+            for (const auto* b = g.attrib; b != end; b++) {
+                if (b == a) continue;
+                const uint32_t bbytes = attrib_byte_size(b->format);
+                if (a->offset < b->offset + bbytes && b->offset < a->offset + bytes) return true;
+            }
+            return false;
+        };
+        if (g.wide) {
+            for (auto* a = g.attrib; a != end; a++) {
+                const uint32_t n32 = swappable_u32_count(*a);
+                if (!n32 || a->offset + n32 * 4 > stride || overlaps_other(a, n32 * 4)) continue;
+                for (uint32_t k = 0; k < n32; k++) g.wide->words32.push_back(a->offset + k * 4);
+                a->cpuSwapped = true;
+            }
+            continue;
+        }
+        std::vector<uint32_t> s32, s16;
+        for (auto* a = g.attrib; a != end; a++) {
+            if (const uint32_t n32 = swappable_u32_count(*a)) {
+                if (a->offset + n32 * 4 <= stride && !overlaps_other(a, n32 * 4)) {
+                    for (uint32_t k = 0; k < n32; k++) s32.push_back(a->offset + k * 4);
+                    a->cpuSwapped = true;
+                }
+            } else if (const uint32_t n16 = swappable_u16_count(*a)) {
+                if (a->offset + n16 * 2 <= stride && !overlaps_other(a, n16 * 2)) {
+                    for (uint32_t k = 0; k < n16; k++) s16.push_back(a->offset + k * 2);
+                    a->cpuSwapped = true;
+                }
+            }
+        }
+        if (s32.empty() && s16.empty()) continue;
+        auto* sw = new SwapVertices;
+        sw->stride = stride;
+        sw->swap32 = std::move(s32);
+        sw->swap16 = std::move(s16);
+        uint64_t sig = 0x5357415056545831ull ^ ((uint64_t)stride << 32);
+        if (!sw->swap32.empty()) sig = hash_bytes(sw->swap32.data(), sw->swap32.size() * 4, sig);
+        sig ^= 0x9E3779B97F4A7C15ull;
+        if (!sw->swap16.empty()) sig = hash_bytes(sw->swap16.data(), sw->swap16.size() * 4, sig);
+        sw->sig = sig ? sig : 1;
+        g.swapped = sw;
+    }
+}
+
 static void fetch_words(LatteFetchShader* fs, const uint32_t* strides) {
     for (auto& g : fs->bufferGroups)
         for (int i = 0; i < g.attribCount; i++) {
@@ -446,7 +613,7 @@ static void fetch_words(LatteFetchShader* fs, const uint32_t* strides) {
             const bool half = a.nfa == 2 && (a.format == Latte::E_HWFMT::HWFMT_16_16_16_16_FLOAT || a.format == Latte::E_HWFMT::HWFMT_16_16_FLOAT);
             const bool unorm = a.nfa == 0 && !a.isSigned && a.format == Latte::E_HWFMT::HWFMT_16_16;
             const uint32_t stride = g.wide ? g.wide->wideStride : strides[g.attributeBufferIndex];
-            a.words = swaps_bytes() && a.endianSwap == LatteConst::VertexFetchEndianMode::SWAP_U16 && (half || unorm) && a.offset % 4 == 0 && stride % 4 == 0;
+            a.words = !a.cpuSwapped && swaps_bytes() && a.endianSwap == LatteConst::VertexFetchEndianMode::SWAP_U16 && (half || unorm) && a.offset % 4 == 0 && stride % 4 == 0;
         }
 }
 
@@ -531,6 +698,7 @@ static LatteFetchShader* get_fetch_shader(const uint32_t* regs, uint64_t* keyOut
                   : LatteShaderRecompiler_createFetchShader(h, (uint32*)regs, (uint32*)mem::ptr(prog), size);
         if (fs) {
             widen_vertices(fs, strides);
+            swap_vertices(fs, strides);
             fetch_words(fs, strides);
         }
         g_fetch[h] = fs;
@@ -4862,7 +5030,7 @@ void report_stats(double frames) {
 
 static const bool g_keep_vertices = g_track_writes && (!getenv("PAINTSPLASH_KEEP_VERTICES") || atoi(getenv("PAINTSPLASH_KEEP_VERTICES")) != 0);
 namespace keepvtx {
-struct Kept { VkBuffer buf; VmaAllocation alloc; uint8_t* ptr; uint64_t gen, used; };
+struct Kept { VkBuffer buf; VmaAllocation alloc; uint8_t* ptr; uint64_t gen, used, srcHash; uint32_t size; bool isSwapped; };
 struct Seen { uint64_t gen, frame; uint8_t drops; };
 FlatTable<Kept> kept;
 std::unordered_map<uint64_t, Seen> seen;
@@ -4873,7 +5041,7 @@ void drop(const Kept& k) {  // (the caller updates the counts)
 }
 }  // namespace keepvtx
 
-static Upload kept_vertex_buffer(uint32_t addr, uint32_t size, bool& handled) {
+static Upload kept_vertex_buffer(uint32_t addr, uint32_t size, const SwapVertices* swap, bool& handled) {
     handled = false;
     const bool on = g_keep_vertices;
     if (!on || size < 1024) return {};
@@ -4882,9 +5050,9 @@ static Upload kept_vertex_buffer(uint32_t addr, uint32_t size, bool& handled) {
     constexpr uint64_t kMaxBytes = 96ull << 20;
     if (R.frame - lastSweep >= 256) {  // unused for ~20 s: freed; old candidates forgotten
         lastSweep = R.frame;
-        kept.erase_if([](uint64_t key, const Kept& k) {
+        kept.erase_if([](uint64_t, const Kept& k) {
             if (R.frame - k.used <= 600) return false;
-            g_keep_bytes -= (uint32_t)key;
+            g_keep_bytes -= k.size;
             g_keep_count--;
             drop(k);
             return true;
@@ -4892,12 +5060,15 @@ static Upload kept_vertex_buffer(uint32_t addr, uint32_t size, bool& handled) {
         for (auto it = seen.begin(); it != seen.end();)
             it = R.frame - it->second.frame > 600 && it->second.drops < 2 ? seen.erase(it) : std::next(it);
     }
-    const uint64_t key = (uint64_t)addr << 32 | size;
+    uint64_t key = (uint64_t)addr << 32 | size;
+    if (swap) key = FlatTable<Kept>::mix(key ^ swap->sig);
     if (Kept* k = kept.find(key)) {
         bool same = memw::unchanged_since(addr, size, k->gen);
         if (same && R.uploadCached && k->used != R.frame && ((addr >> 6) + R.frame) % 16 == 0) {
             const uint64_t gen = memw::now();
-            if (memcmp(k->ptr, mem::ptr(addr), size) != 0) {
+            const bool diff = k->isSwapped ? content_hash(mem::ptr(addr), size) != k->srcHash
+                                           : memcmp(k->ptr, mem::ptr(addr), size) != 0;
+            if (diff) {
                 g_stale_reuses++;
                 same = false;
             } else {
@@ -4911,7 +5082,7 @@ static Upload kept_vertex_buffer(uint32_t addr, uint32_t size, bool& handled) {
             return Upload{k->buf, 0, k->ptr};
         }
         drop(*k);  // rewritten: transient copies again until it proves stable
-        g_keep_bytes -= size;
+        g_keep_bytes -= k->size;
         g_keep_count--;
         kept.erase(key);
         Seen& s = seen[key];
@@ -4941,8 +5112,15 @@ static Upload kept_vertex_buffer(uint32_t addr, uint32_t size, bool& handled) {
     VmaAllocationInfo info{};
     if (vmaCreateBuffer(R.vma, &bi, &ai, &n.buf, &n.alloc, &info) != VK_SUCCESS) return {};
     n.ptr = (uint8_t*)info.pMappedData;
+    n.size = size;
+    n.isSwapped = swap != nullptr;
     n.gen = memw::now();  // before the copy: a write during it makes the next use copy again
-    memcpy(n.ptr, mem::ptr(addr), size);
+    if (swap) {
+        n.srcHash = R.uploadCached ? content_hash(mem::ptr(addr), size) : 0;
+        swap->copy_and_apply(mem::ptr(addr), size, n.ptr);
+    } else {
+        memcpy(n.ptr, mem::ptr(addr), size);
+    }
     n.used = R.frame;
     g_bytes_vtx += size;
     g_keep_bytes += size;
@@ -4970,32 +5148,59 @@ static Upload wide_vertex_buffer(WideVertices& w, uint32_t addr, uint32_t size, 
     return u;
 }
 
-static Upload vertex_buffer(uint32_t addr, uint32_t size) {
+static Upload vertex_buffer(uint32_t addr, uint32_t size, const SwapVertices* swap = nullptr) {
     struct Shared { Upload u; uint64_t gen; };
     static std::unordered_map<uint64_t, Shared> shared;
     static uint64_t sharedSerial = ~0ull;
     bool kept;
-    Upload ku = kept_vertex_buffer(addr, size, kept);
+    Upload ku = kept_vertex_buffer(addr, size, swap, kept);
     if (kept) return ku;
-    if (size < 64 * 1024) {
+    if (!swap && size < 64 * 1024) {
         static SubmissionCopies small;
         if (g_track_writes) return copy_tracked(small, addr, size, 16, g_bytes_vtx, g_bytes_vtx_reused);
         return copy_deduped(small, mem::ptr(addr), addr, size, 16, g_bytes_vtx, g_bytes_vtx_reused);
     }
     command_buffer();
+    if (swap && size < 64 * 1024) {
+        static SubmissionCopies smallSwapped;
+        if (R.cmdSerial != smallSwapped.serial) {
+            smallSwapped.map.clear();
+            smallSwapped.serial = R.cmdSerial;
+        }
+        const uint64_t key = FlatTable<SubmissionCopies::Copy>::mix(((uint64_t)addr << 32 | size) ^ swap->sig);
+        if (g_track_writes) {
+            if (SubmissionCopies::Copy* it = smallSwapped.map.find(key); it && memw::unchanged_since(addr, size, it->gen)) {
+                g_bytes_vtx_reused += size;
+                return it->u;
+            }
+        }
+        const uint64_t gen = memw::now();
+        Upload u = upload_alloc(size, 16);
+        swap->copy_and_apply(mem::ptr(addr), size, (uint8_t*)u.ptr);
+        g_bytes_vtx += size;
+        smallSwapped.map[key] = {u, gen};
+        return u;
+    }
     if (R.cmdSerial != sharedSerial) {  // transient memory is only valid within one submission
         shared.clear();
         sharedSerial = R.cmdSerial;
     }
     uint64_t key = (uint64_t)addr << 32 | size;
+    if (swap) key = FlatTable<SubmissionCopies::Copy>::mix(key ^ swap->sig);
     auto it = shared.find(key);
     if (it != shared.end()) {
         bool same = g_track_writes ? memw::unchanged_since(addr, size, it->second.gen)
-                                   : R.uploadCached && memcmp(it->second.u.ptr, mem::ptr(addr), size) == 0;
+                                   : !swap && R.uploadCached && memcmp(it->second.u.ptr, mem::ptr(addr), size) == 0;
         if (same) return it->second.u;
     }
     uint64_t gen = memw::now();  // before the copy: a write during it makes the next use copy again
-    Upload u = upload(mem::ptr(addr), size, 16);
+    Upload u;
+    if (swap) {
+        u = upload_alloc(size, 16);
+        swap->copy_and_apply(mem::ptr(addr), size, (uint8_t*)u.ptr);
+    } else {
+        u = upload(mem::ptr(addr), size, 16);
+    }
     g_bytes_vtx_shared += size;
     shared[key] = {u, gen};
     return u;
@@ -6183,7 +6388,8 @@ static void draw_one(VkCommandBuffer cmd, VkDescriptorSet inputs, const Push& pu
         const LatteParsedFetchShaderBufferGroup* group = nullptr;
         for (auto& g : t.fs->bufferGroups)
             if ((uint32_t)g.attributeBufferIndex == t.vertices[k].slot) group = &g;
-        const Upload u = group && group->wide ? wide_vertex_buffer(*group->wide, t.vertices[k].addr, t.vertices[k].size, t.maker->vs->spareBones) : vertex_buffer(t.vertices[k].addr, t.vertices[k].size);
+        const Upload u = group && group->wide ? wide_vertex_buffer(*group->wide, t.vertices[k].addr, t.vertices[k].size, t.maker->vs->spareBones)
+                                              : vertex_buffer(t.vertices[k].addr, t.vertices[k].size, group ? group->swapped : nullptr);
         vkCmdBindVertexBuffers(cmd, t.vertices[k].slot, 1, &u.buf, &u.offset);
     }
     if (indices.n) {
@@ -6331,7 +6537,7 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
         uint32_t addr = regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + g.attributeBufferIndex * 7];
         uint32_t size = regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + g.attributeBufferIndex * 7 + 1] + 1;
         if (!addr || addr + (uint64_t)size > 0x100000000ull) continue;
-        Upload u = g.wide ? wide_vertex_buffer(*g.wide, addr, size, vs->spareBones) : vertex_buffer(addr, size);
+        Upload u = g.wide ? wide_vertex_buffer(*g.wide, addr, size, vs->spareBones) : vertex_buffer(addr, size, g.swapped);
         VkDeviceSize off = u.offset;
         uint32_t slot = (uint32_t)g.attributeBufferIndex;
         if (slot < 16 && g_ds.vb[slot] == u.buf && g_ds.vbOffset[slot] == off) continue;
