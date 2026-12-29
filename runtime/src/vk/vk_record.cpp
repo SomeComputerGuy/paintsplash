@@ -33,6 +33,7 @@ static_assert(sizeof(Header) == 8);
 // stream non-TLS avoids Android's dynamic TLS resolver on every vkCmd wrapper (thousands/frame).
 Stream g_stream;
 size_t g_last_copy = 0;
+size_t g_last_draw_indexed = ~size_t(0);
 std::mutex g_free_mutex;
 std::vector<Stream> g_free_streams;
 
@@ -44,6 +45,7 @@ struct Writer {
     ByteBuf& data;
     explicit Writer(Op op, size_t payloadCapacity = 0)
         : start(g_stream.data.size()), cursor(start), data(g_stream.data) {
+        g_last_draw_indexed = ~size_t(0);
         // Grow once per record without zero-initializing the scratch tail.
         data.resize_uninit(align_up(start + sizeof(Header) + payloadCapacity + 16, alignof(uint64_t)));
         Header h{op, 0, 0};
@@ -146,6 +148,7 @@ void begin() {
         g_free_streams.pop_back();
     }
     g_stream.data.clear();
+    g_last_draw_indexed = ~size_t(0);
     if (g_stream.data.capacity() < 256 * 1024) g_stream.data.reserve(256 * 1024);
 }
 Stream finish() { Stream out = std::move(g_stream); g_stream = {}; return out; }
@@ -250,6 +253,27 @@ void CmdDrawIndexed(VkCommandBuffer cmd, uint32_t indices, uint32_t instances, u
                     int32_t vertexOffset, uint32_t firstInstance) {
     if (!deferred(cmd)) return vkCmdDrawIndexed(cmd, indices, instances, firstIndex, vertexOffset, firstInstance);
     Writer w(Op::DrawIndexed, sizeof(DrawIndexed)); w.put(DrawIndexed{indices, instances, firstIndex, vertexOffset, firstInstance});
+}
+void CmdDrawIndexedCoalesce(VkCommandBuffer cmd, uint32_t indices, uint32_t instances, uint32_t firstIndex,
+                            int32_t vertexOffset, uint32_t firstInstance, bool canMerge) {
+    if (!deferred(cmd)) return vkCmdDrawIndexed(cmd, indices, instances, firstIndex, vertexOffset, firstInstance);
+    if (canMerge && instances == 1 && firstInstance == 0 && g_last_draw_indexed != ~size_t(0) && !crumbs_enabled()) {
+        size_t payload = align_up(g_last_draw_indexed + sizeof(Header), alignof(DrawIndexed));
+        DrawIndexed prev;
+        memcpy(&prev, g_stream.data.data() + payload, sizeof(prev));
+        if (prev.instances == 1 && prev.firstInstance == 0 && prev.vertexOffset == vertexOffset &&
+            prev.firstIndex + prev.indices == firstIndex) {
+            prev.indices += indices;
+            memcpy(g_stream.data.data() + payload, &prev, sizeof(prev));
+            return;
+        }
+    }
+    size_t start = g_stream.data.size();
+    {
+        Writer w(Op::DrawIndexed, sizeof(DrawIndexed));
+        w.put(DrawIndexed{indices, instances, firstIndex, vertexOffset, firstInstance});
+    }
+    if (canMerge && instances == 1 && firstInstance == 0) g_last_draw_indexed = start;
 }
 void CmdDispatch(VkCommandBuffer cmd, uint32_t x, uint32_t y, uint32_t z) {
     prof_op_begin(cmd, "dispatch", x * 8, y * 8);

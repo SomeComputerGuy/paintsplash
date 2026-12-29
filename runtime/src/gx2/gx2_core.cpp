@@ -79,6 +79,36 @@ extern "C" { uint64_t g_shader_state_gen = 1; }
 // any register change outside shader_irrelevant (the draw fast path in vk_draw.cpp: the shader
 // filter leaves out texture addresses and the like, which a draw must resolve again)
 extern "C" { uint64_t g_draw_state_gen = 1; }
+extern "C" { uint32_t g_draw_dirty_mask = 0; }
+
+constexpr uint32_t kSgDynamic = 1u << 0;
+constexpr uint32_t kSgPsTex   = 1u << 1;
+constexpr uint32_t kSgVsTex   = 1u << 2;
+constexpr uint32_t kSgScissor = 1u << 3;
+constexpr uint32_t kSgOther   = 1u << 4;
+
+static uint8_t g_reg_group[kNumRegs];
+static const bool g_reg_group_filled = [] {
+    for (uint32 r = 0; r < kNumRegs; r++) g_reg_group[r] = kSgOther;
+    auto mark = [](uint32 first, uint32 count, uint8_t g) {
+        for (uint32 i = 0; i < count && first + i < kNumRegs; i++) g_reg_group[first + i] = g;
+    };
+    mark(REGADDR::CB_BLEND_RED, 4, kSgDynamic);
+    mark(REGADDR::DB_STENCILREFMASK, 2, kSgDynamic);
+    mark(REGADDR::PA_SU_POLY_OFFSET_CLAMP, 5, kSgDynamic);
+    mark(mmPA_SU_LINE_CNTL, 1, kSgDynamic);
+    mark(REGADDR::SX_ALPHA_REF, 1, kSgDynamic);
+    mark(REGADDR::PA_SU_POINT_SIZE, 1, kSgDynamic);
+    mark(REGADDR::PA_CL_VPORT_XSCALE, 6, kSgDynamic);
+    mark(REGADDR::PA_SC_GENERIC_SCISSOR_TL, 2, kSgScissor);
+    mark(REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS, 7 * 18, kSgPsTex);
+    mark(REGADDR::SQ_TEX_SAMPLER_WORD0_0 + SAMPLER_BASE_INDEX_PIXEL * 3, 3 * 18, kSgPsTex);
+    mark(REGADDR::TD_PS_SAMPLER0_BORDER_RED, 4 * 18, kSgPsTex);
+    mark(REGADDR::SQ_TEX_RESOURCE_WORD0_N_VS, 7 * 18, kSgVsTex);
+    mark(REGADDR::SQ_TEX_SAMPLER_WORD0_0 + SAMPLER_BASE_INDEX_VERTEX * 3, 3 * 18, kSgVsTex);
+    mark(REGADDR::TD_VS_SAMPLER0_BORDER_RED, 4 * 18, kSgVsTex);
+    return true;
+}();
 
 static bool shader_irrelevant(uint32 reg) {
     if (reg == mmSQ_PGM_START_FS) return true;  // the draw fast path compares it itself
@@ -144,11 +174,12 @@ static bool shader_relevant(uint32 r, uint32 oldv, uint32 newv) {
 }
 // a write that changes a register (from word i on): which generations it bumps, then the copy
 __attribute__((noinline)) static void apply_changed(uint32 first, const uint32* v, uint32 n, uint32 i) {
-    bool draw = false, shader = false;
-    for (; i < n && !(draw && shader); i++) {
+    uint32_t dirty = 0;
+    bool shader = false;
+    for (; i < n; i++) {
         const uint32 r = first + i;
         if (g_regs[r] == v[i] || g_irrelevant[r]) continue;
-        draw = true;  // any state a draw resolves (textures, samplers, targets, ...)
+        dirty |= g_reg_group[r];
         if (shader) continue;
         bool relevant = shader_relevant(r, g_regs[r], v[i]);
         if (relevant) {
@@ -160,7 +191,10 @@ __attribute__((noinline)) static void apply_changed(uint32 first, const uint32* 
         }
     }
     if (shader) g_shader_state_gen++;
-    if (draw) g_draw_state_gen++;
+    if (dirty & ~kSgDynamic) {
+        g_draw_state_gen++;
+        g_draw_dirty_mask |= (dirty & ~kSgDynamic);
+    }
     copy_words(&g_regs[first], v, n);
     if (shader && g_shader_regs_changed) g_shader_regs_changed(first, n);
 }
@@ -458,6 +492,7 @@ static void set_context(uint32 ctx) {
     g_loaded_context = g_shadow;
     g_shader_bulk_gen++;
     g_draw_state_gen++;
+    g_draw_dirty_mask |= kSgOther;
     if (g_gen_stats) g_gen_ctx++;
 }
 

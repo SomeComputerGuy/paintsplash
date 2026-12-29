@@ -3,7 +3,9 @@
 #include <chrono>
 #include <glslang/build_info.h>
 extern "C" uint64_t g_shader_state_gen;  // gx2_core.cpp: bumped by shader-relevant register changes
-extern "C" uint64_t g_draw_state_gen;    // gx2_core.cpp: bumped by any non-data register change (draw fast path)
+extern "C" uint64_t g_draw_state_gen;
+extern "C" uint32_t g_draw_dirty_mask;
+constexpr uint32_t kSgPsTex = 1u << 1, kSgVsTex = 1u << 2, kSgScissor = 1u << 3;    // gx2_core.cpp: bumped by any non-data register change (draw fast path)
 // Draw calls on Vulkan: shader translation (Cemu decompiler, GLSL -> SPIR-V), pipelines, resource
 // binding and primitive submission. Binding conventions are those of
 // the Vulkan GLSL the decompiler emits (one descriptor set per stage, as in Cemu's Vulkan renderer).
@@ -4979,7 +4981,7 @@ struct Prepared {
 };
 static Prepared g_prep;
 static struct PrepKey {
-    uint64_t gen, frame, writeSeq;
+    uint64_t gen, shaderGen, frame, writeSeq;
     size_t surfaces;
     uint64_t pass, kept;
     uint32_t prim, layout;
@@ -6324,7 +6326,8 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
             g_ds.ib = u.buf;
             g_ds.ibType = indices.indexType;
         }
-        vkCmdDrawIndexed(cmd, indices.n, instances, (uint32_t)(u.offset / indices.elem), (int32_t)baseVertex, 0);
+        const bool canMerge = indices.type == VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST && instances == 1 && !g_occlusion_asked && !rp::enabled();
+        rec::CmdDrawIndexedCoalesce(cmd, indices.n, instances, (uint32_t)(u.offset / indices.elem), (int32_t)baseVertex, 0, canMerge);
     }
     prof_draw(regs[mmSQ_PGM_START_PS] << 8);
     if (rp::enabled()) moving::note(regs, P, prim, count, indexType, indexAddr, baseVertex, instances, indices.type, vp, g_last_vars[0].data);
@@ -6488,19 +6491,65 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     // the same object with different matrices: grass, trees, crowds)
     std::optional<DrawCheck> check;
     const uint64_t passBefore = g_pass_serial;
-    if (g_prep_key.valid && g_prep_key.gen == g_draw_state_gen && g_prep_key.prim == prim &&
+    if (g_prep_key.valid && g_prep_key.prim == prim &&
         g_prep_key.frame == R.frame && g_prep_key.writeSeq == write_seq() && g_prep_key.surfaces == R.surfaces.size() &&
         g_prep_key.pass == g_pass_serial && R.pass != VK_NULL_HANDLE && g_prep_key.kept == g_keeps &&
         g_prep_key.occlusion == g_occlusion_asked && same_layout(regs)) {
-        DrawIndices indices;
-        if (!draw_indices(prim, count, indexType, indexAddr, indices)) { g_skip[SK_PRIM]++; return; }
-        if (checked_uniforms_hold(g_prep.ps->dec, regs)) {
-            if (!g_check_draws) {
-                g_fast_draws++;
-                record_draw(regs, g_prep, prim, count, indexType, indexAddr, baseVertex, instances, indices);
-                return;
+        if (g_prep_key.gen == g_draw_state_gen) {
+            DrawIndices indices;
+            if (!draw_indices(prim, count, indexType, indexAddr, indices)) { g_skip[SK_PRIM]++; return; }
+            if (checked_uniforms_hold(g_prep.ps->dec, regs)) {
+                if (!g_check_draws) {
+                    g_fast_draws++;
+                    record_draw(regs, g_prep, prim, count, indexType, indexAddr, baseVertex, instances, indices);
+                    return;
+                }
+                check.emplace();
             }
-            check.emplace();
+        } else if (g_prep_key.shaderGen == g_shader_state_gen &&
+                   (g_draw_dirty_mask & ~(kSgPsTex | kSgVsTex | kSgScissor)) == 0 &&
+                   !g_tv_page_target && !rp::enabled() && g_prep.ps->effect == game_effects::NONE &&
+                   checked_uniforms_hold(g_prep.ps->dec, regs) &&
+                   (!(g_draw_dirty_mask & kSgPsTex) || fixed_point_textures_hold(regs, g_prep.ps))) {
+            const uint32_t dirty = g_draw_dirty_mask;
+            uint32_t sx = g_prep.sx, sy = g_prep.sy, ex = g_prep.ex, ey = g_prep.ey;
+            bool ok = true;
+            if (dirty & kSgScissor) {
+                uint32_t tl = regs[REGADDR::PA_SC_GENERIC_SCISSOR_TL], br = regs[REGADDR::PA_SC_GENERIC_SCISSOR_BR];
+                sx = std::min<uint32_t>((uint32_t)lroundf((tl & 0x7FFF) * g_prep.k), g_prep.w);
+                sy = std::min<uint32_t>((uint32_t)lroundf(((tl >> 16) & 0x7FFF) * g_prep.ky), g_prep.h);
+                ex = std::min<uint32_t>((uint32_t)lroundf((br & 0x7FFF) * g_prep.k), g_prep.w);
+                ey = std::min<uint32_t>((uint32_t)lroundf(((br >> 16) & 0x7FFF) * g_prep.ky), g_prep.h);
+                if (ex <= sx || ey <= sy) { g_skip[SK_SCISSOR]++; return; }
+            }
+            if (dirty & kSgVsTex) {
+                resolve_textures(regs, g_prep.vs, true, g_prep.colors, g_prep.depth, 0, g_prep.vtex);
+                note_pass_reads(g_prep.vtex, VK_PIPELINE_STAGE_VERTEX_SHADER_BIT);
+                prepare_sampled(g_prep.vtex, true);
+                if (g_prep.vtex.ownTarget) g_prep.anyMesh = false;
+            }
+            if ((dirty & kSgPsTex) && !g_prep.pipe->noPs) {
+                resolve_textures(regs, g_prep.ps, false, g_prep.colors, g_prep.depth, 0, g_prep.ptex);
+                note_pass_reads(g_prep.ptex, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
+                const bool depthRead = g_prep.depth && std::find(g_prep.ptex.sampled, g_prep.ptex.sampled + g_prep.ptex.count, &g_prep.depth->img) != g_prep.ptex.sampled + g_prep.ptex.count;
+                if (depthRead != R.passDepthRead) ok = false;
+                else prepare_sampled(g_prep.ptex, false, depthRead ? &g_prep.depth->img : nullptr);
+                if (g_prep.ptex.ownTarget) g_prep.anyMesh = false;
+            }
+            if (ok && R.pass != VK_NULL_HANDLE && g_pass_serial == g_prep_key.pass &&
+                R.surfaces.size() == g_prep_key.surfaces && write_seq() == g_prep_key.writeSeq) {
+                g_prep.sx = sx; g_prep.sy = sy; g_prep.ex = ex; g_prep.ey = ey;
+                g_prep_key.gen = g_draw_state_gen;
+                g_draw_dirty_mask = 0;
+                DrawIndices indices;
+                if (!draw_indices(prim, count, indexType, indexAddr, indices)) { g_skip[SK_PRIM]++; return; }
+                if (!g_check_draws) {
+                    g_fast_draws++;
+                    record_draw(regs, g_prep, prim, count, indexType, indexAddr, baseVertex, instances, indices);
+                    return;
+                }
+                check.emplace();
+            }
         }
     }
     g_prep_key.valid = false;
@@ -6823,7 +6872,8 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     P.depthControl = st.depthControl;
     P.anyMesh = !untested && ps->effect == game_effects::NONE && !vtex.ownTarget && !ptex.ownTarget && !between::looks_at_mesh(regs, depth);
     // state after ensure_pass: it may have begun the render pass and marked targets written
-    g_prep_key = {g_draw_state_gen, R.frame, write_seq(), R.surfaces.size(), g_pass_serial, g_keeps, prim, regs[mmSQ_PGM_START_FS], g_occlusion_asked, true};
+    g_prep_key = {g_draw_state_gen, g_shader_state_gen, R.frame, write_seq(), R.surfaces.size(), g_pass_serial, g_keeps, prim, regs[mmSQ_PGM_START_FS], g_occlusion_asked, true};
+    g_draw_dirty_mask = 0;
     g_slow_draws++;
     if (check) check->finish(P, passBefore == g_pass_serial || between::looks_at_mesh(regs, depth));  // (a shortcut leaves out the notes for see-through things, which may end the pass)
     // a new command buffer since the indices were uploaded (render pass changes): upload them again
