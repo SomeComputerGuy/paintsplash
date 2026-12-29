@@ -963,13 +963,26 @@ struct Shader {
         uint64_t gen[8] = {};
         Upload upload{};
     };
+    struct RemapRun {
+        uint16_t dstOff;
+        uint16_t srcOff;
+        uint16_t bytes;
+    };
+    struct RemapGroup {
+        uint16_t regOff;
+        uint16_t camEnd;
+        uint8_t slot;
+        std::vector<RemapRun> runs;
+    };
     bool varsMemoOk = false;
     bool varsUsesAlu = false;
     bool varsHasTexRescale = false;
+    bool varsNeedZero = true;
     uint8_t varsBufCount = 0;
     uint8_t varsMemoNext = 0;
     uint32_t varsBufRegOff[8] = {};
     uint32_t varsBufEnd[8] = {};
+    std::vector<RemapGroup> varsRemapGroups;
     VarsMemo varsMemo[2];
     Shader* anyInputs = nullptr;
     bool takesAnyInputs = false;
@@ -1282,6 +1295,49 @@ static void create_set_layout(Shader* sh) {
             }
         }
         sh->varsMemoOk = memoOk;
+        sh->varsRemapGroups.clear();
+        sh->varsRemapGroups.reserve(dec->list_remappedUniformEntries_bufferGroups.size());
+        for (const auto& g : dec->list_remappedUniformEntries_bufferGroups) {
+            Shader::RemapGroup rg{};
+            rg.regOff = (uint16_t)(g.kcacheBankIdOffset / 4);
+            rg.slot = (uint8_t)(g.kcacheBankIdOffset / 28);
+            uint32_t end = 0;
+            for (const auto& e : g.entries) {
+                end = std::max<uint32_t>(end, e.indexOffset + 16);
+                if (!rg.runs.empty()) {
+                    auto& prev = rg.runs.back();
+                    if ((uint32_t)prev.dstOff + prev.bytes == (uint32_t)e.mappedIndexOffset &&
+                        (uint32_t)prev.srcOff + prev.bytes == (uint32_t)e.indexOffset &&
+                        prev.bytes <= 65500u) {
+                        prev.bytes += 16;
+                        continue;
+                    }
+                }
+                rg.runs.push_back({(uint16_t)e.mappedIndexOffset, (uint16_t)e.indexOffset, 16});
+            }
+            rg.camEnd = (uint16_t)std::min<uint32_t>(end, 65535u);
+            sh->varsRemapGroups.push_back(std::move(rg));
+        }
+        std::vector<uint8_t> cov(sh->varsRange / 4, 0);
+        auto markCov = [&](int32_t byteOff, uint32_t bytes) {
+            if (byteOff < 0) return;
+            uint32_t s = (uint32_t)byteOff / 4, e = std::min<uint32_t>(((uint32_t)byteOff + bytes) / 4, (uint32_t)cov.size());
+            for (uint32_t i = s; i < e; i++) cov[i] = 1;
+        };
+        if (dec->uniform.loc_alphaTestRef >= 0) markCov(dec->uniform.loc_alphaTestRef, 4);
+        if (dec->uniform.loc_pointSize >= 0) markCov(dec->uniform.loc_pointSize, 4);
+        if (dec->uniform.loc_remapped >= 0) {
+            const int32_t base = dec->uniform.loc_remapped;
+            for (const auto& e : dec->list_remappedUniformEntries_register) markCov(base + (int32_t)e.mappedIndexOffset, 16);
+            for (const auto& g : dec->list_remappedUniformEntries_bufferGroups)
+                for (const auto& e : g.entries) markCov(base + (int32_t)e.mappedIndexOffset, 16);
+        }
+        if (dec->uniform.loc_uniformRegister >= 0)
+            markCov((int32_t)((uint32_t)dec->uniform.loc_uniformRegister & ~3u), dec->uniform.count_uniformRegister * 16);
+        if (dec->uniform.loc_windowSpaceToClipSpaceTransform >= 0) markCov(dec->uniform.loc_windowSpaceToClipSpaceTransform, 8);
+        if (dec->uniform.loc_fragCoordScale >= 0) markCov(dec->uniform.loc_fragCoordScale, 16);
+        for (const auto& e : dec->uniform.list_ufTexRescale) markCov(e.uniformLocation, 8);
+        sh->varsNeedZero = std::any_of(cov.begin(), cov.end(), [](uint8_t v) { return v == 0; });
         sh->activeUbos[sh->activeUboCount++] = {0xFF, (uint8_t)rm.uniformVarsBufferBindingPoint};
         ubos++;
     }
@@ -2182,6 +2238,14 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
             a->bindings = twin->bindings;
             a->dynamicUbos = twin->dynamicUbos;
             a->varsRange = twin->varsRange;
+            a->varsMemoOk = twin->varsMemoOk;
+            a->varsUsesAlu = twin->varsUsesAlu;
+            a->varsHasTexRescale = twin->varsHasTexRescale;
+            a->varsNeedZero = twin->varsNeedZero;
+            a->varsBufCount = twin->varsBufCount;
+            memcpy(a->varsBufRegOff, twin->varsBufRegOff, sizeof a->varsBufRegOff);
+            memcpy(a->varsBufEnd, twin->varsBufEnd, sizeof a->varsBufEnd);
+            a->varsRemapGroups = twin->varsRemapGroups;
             memcpy(a->blockRange, twin->blockRange, sizeof a->blockRange);
             memcpy(a->activeUbos, twin->activeUbos, sizeof a->activeUbos);
             a->activeUboCount = twin->activeUboCount;
@@ -4154,16 +4218,34 @@ static StageBind prepare_stage(const uint32_t* regs, Shader* sh, bool vertex,
             }
             if (memoHit) continue;
             const uint64_t memoGen = (canMemo && sh->varsBufCount > 0) ? memw::now() : 0;
+            const bool directWrite = skipDedup && sh->effect == game_effects::NONE && effect == game_effects::NONE &&
+                                     sh->gatherUnits == 0 && !title_texts::watching();
+            Upload directU{};
             uint8_t varsStack[2048];
             static std::vector<uint8_t> varsHeap;
-            uint8_t* varsPtr = size <= sizeof(varsStack) ? varsStack : (varsHeap.size() < size ? varsHeap.resize(size) : void(), varsHeap.data());
+            uint8_t* varsPtr;
+            if (directWrite) {
+                directU = upload_alloc(size, uboAlign);
+                varsPtr = (uint8_t*)directU.ptr;
+                g_bytes_vars += size;
+            } else {
+                varsPtr = size <= sizeof(varsStack) ? varsStack : (varsHeap.size() < size ? varsHeap.resize(size) : void(), varsHeap.data());
+            }
             uint32_t regAt = size, regEnd = size;
             if (dec->uniform.loc_uniformRegister >= 0) {
                 regAt = std::min<uint32_t>((uint32_t)dec->uniform.loc_uniformRegister & ~3u, size);
                 regEnd = std::min<uint32_t>(regAt + dec->uniform.count_uniformRegister * 16, size);
             }
-            memset(varsPtr, 0, regAt);
-            memset(varsPtr + regEnd, 0, size - regEnd);
+            bool needZero = sh->varsNeedZero;
+            if (!needZero) {
+                for (const auto& rg : sh->varsRemapGroups) {
+                    if (!regs[blockBase + rg.regOff]) { needZero = true; break; }
+                }
+            }
+            if (needZero) {
+                if (regAt) memset(varsPtr, 0, regAt);
+                if (size > regEnd) memset(varsPtr + regEnd, 0, size - regEnd);
+            }
             float* f = (float*)varsPtr;
             auto at = [&](sint32 loc) { return f + loc / 4; };
             if (dec->uniform.loc_alphaTestRef >= 0) {
@@ -4181,21 +4263,31 @@ static StageBind prepare_stage(const uint32_t* regs, Shader* sh, bool vertex,
                 uint8_t* dst = (uint8_t*)at(dec->uniform.loc_remapped);
                 for (auto& e : dec->list_remappedUniformEntries_register)
                     memcpy(dst + e.mappedIndexOffset, &regs[aluBase + e.indexOffset / 4], 16);
-                for (auto& g : dec->list_remappedUniformEntries_bufferGroups) {
-                    uint32_t addr = regs[blockBase + g.kcacheBankIdOffset / 4];
-                    if (!addr) continue;
-                    const uint32_t slot = g.kcacheBankIdOffset / 28;
-                    const uint8_t* from;
-                    if (vertex && slot == kCameraBlock) {
-                        uint32_t end = 0;
-                        for (auto& e : g.entries) end = std::max<uint32_t>(end, e.indexOffset + 16);
-                        from = shadow_blocks::read_camera(addr, end);
-                    } else {
-                        from = mem::ptr(addr);
+                if (!title_texts::watching()) {
+                    for (const auto& rg : sh->varsRemapGroups) {
+                        const uint32_t addr = regs[blockBase + rg.regOff];
+                        if (!addr) continue;
+                        const uint8_t* from = (vertex && rg.slot == kCameraBlock) ? shadow_blocks::read_camera(addr, rg.camEnd) : mem::ptr(addr);
+                        for (const auto& r : rg.runs) memcpy(dst + r.dstOff, from + r.srcOff, r.bytes);
                     }
-                    for (auto& e : g.entries) memcpy(dst + e.mappedIndexOffset, from + e.indexOffset, 16);
-                    if (title_texts::watching())
-                        for (auto& e : g.entries) title_texts::note_entry(addr, e.indexOffset, dst + e.mappedIndexOffset);
+                } else {
+                    for (auto& g : dec->list_remappedUniformEntries_bufferGroups) {
+                        uint32_t addr = regs[blockBase + g.kcacheBankIdOffset / 4];
+                        if (!addr) continue;
+                        const uint32_t slot = g.kcacheBankIdOffset / 28;
+                        const uint8_t* from;
+                        if (vertex && slot == kCameraBlock) {
+                            uint32_t end = 0;
+                            for (auto& e : g.entries) end = std::max<uint32_t>(end, e.indexOffset + 16);
+                            from = shadow_blocks::read_camera(addr, end);
+                        } else {
+                            from = mem::ptr(addr);
+                        }
+                        for (auto& e : g.entries) {
+                            memcpy(dst + e.mappedIndexOffset, from + e.indexOffset, 16);
+                            title_texts::note_entry(addr, e.indexOffset, dst + e.mappedIndexOffset);
+                        }
+                    }
                 }
                 if (sh->effect == game_effects::BLOOM_EXTRACT && (uint32_t)dec->uniform.loc_remapped + 2 * 4 <= size)
                     game_effects::scale_bloom((float*)dst, bloom_strength());
@@ -4231,7 +4323,9 @@ static StageBind prepare_stage(const uint32_t* regs, Shader* sh, bool vertex,
                 at(e.uniformLocation)[1] = known ? tex.unitScaleY[e.texUnit] : 1.0f;
             }
             Upload u{};
-            if (skipDedup) {
+            if (directWrite) {
+                u = directU;
+            } else if (skipDedup) {
                 u = upload_alloc(size, uboAlign);
                 memcpy(u.ptr, varsPtr, size);
                 g_bytes_vars += size;
@@ -4348,19 +4442,33 @@ static StageBind prepare_stage(const uint32_t* regs, Shader* sh, bool vertex,
         VkDescriptorSet set = VK_NULL_HANDLE;
         uint64_t epoch = ~0ull;
     };
-    constexpr uint32_t kLastSetSlots = 4;
+    constexpr uint32_t kLastSetSlots = 8;
     static LastSet lastSet[2][kLastSetSlots];
+    static uint32_t lastSetCur[2] = {};
     static uint32_t lastSetNext[2] = {};
     const uint32_t stg = vertex ? 0u : 1u;
     bool setHit = false;
-    for (uint32_t s = 0; s < kLastSetSlots; s++) {
-        const LastSet& L = lastSet[stg][s];
+    {
+        const LastSet& L = lastSet[stg][lastSetCur[stg]];
         if (L.epoch == g_set_cache_epoch && L.dsl == sh->dsl && L.nt == nt && L.nb == nb &&
             memcmp(L.images, images, nt * sizeof(VkDescriptorImageInfo)) == 0 &&
             memcmp(L.buffers, buffers, nb * sizeof(VkDescriptorBufferInfo)) == 0) {
             out.set = L.set;
             setHit = true;
-            break;
+        }
+    }
+    if (!setHit) {
+        for (uint32_t s = 0; s < kLastSetSlots; s++) {
+            if (s == lastSetCur[stg]) continue;
+            const LastSet& L = lastSet[stg][s];
+            if (L.epoch == g_set_cache_epoch && L.dsl == sh->dsl && L.nt == nt && L.nb == nb &&
+                memcmp(L.images, images, nt * sizeof(VkDescriptorImageInfo)) == 0 &&
+                memcmp(L.buffers, buffers, nb * sizeof(VkDescriptorBufferInfo)) == 0) {
+                out.set = L.set;
+                lastSetCur[stg] = s;
+                setHit = true;
+                break;
+            }
         }
     }
     if (!setHit) {
@@ -4368,7 +4476,8 @@ static StageBind prepare_stage(const uint32_t* regs, Shader* sh, bool vertex,
         for (uint32_t i = 0; i < nt; i++) key = fast_hash_bytes(&images[i], 2 * sizeof(void*) + sizeof(VkImageLayout), key);
         for (uint32_t i = 0; i < nb; i++) key = fast_hash_bytes(&buffers[i], sizeof(VkBuffer) + sizeof(VkDeviceSize) * 2, key);
         out.set = cached_descriptor_set_build(key, sh, images, nt, buffers, nb);
-        LastSet& L = lastSet[stg][lastSetNext[stg]++ & (kLastSetSlots - 1)];
+        const uint32_t idx = lastSetNext[stg]++ & (kLastSetSlots - 1);
+        LastSet& L = lastSet[stg][idx];
         L.dsl = sh->dsl;
         L.nt = nt;
         L.nb = nb;
@@ -4376,6 +4485,7 @@ static StageBind prepare_stage(const uint32_t* regs, Shader* sh, bool vertex,
         memcpy(L.buffers, buffers, nb * sizeof(VkDescriptorBufferInfo));
         L.set = out.set;
         L.epoch = g_set_cache_epoch;
+        lastSetCur[stg] = idx;
     }
     if (prof) g_dprof.recDesc += dprof_ns() - td0;
     return out;

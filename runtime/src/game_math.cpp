@@ -3,6 +3,7 @@
 #include <cstring>
 
 #include "game_functions.h"
+#include "mem_writes.h"
 #include "runtime.h"
 
 #if defined(__aarch64__)
@@ -1085,4 +1086,213 @@ extern "C" uint32_t hook_0259FBF0(Cpu* c) {
     }
     if (in_guest(c->r[1], 8u)) st32(c->r[1] + 4u, c->lr);
     return 1;
+}
+
+extern "C" uint32_t hook_021EAA98(Cpu* c) {
+    if (c->preempt) return 0;
+    const uint32_t tree = c->r[3], bPtr = c->r[4], elem = c->r[5];
+    if (!in_guest(tree, 8u) || !in_guest(bPtr, 4u)) return 0;
+    const uint32_t buckets = ld32(tree + 4u);
+    if (!buckets || !in_guest(buckets, 341u * 16u)) return 0;
+    const uint8_t* bp = ppc_ptr(bPtr);
+    const uint32_t b0 = bp[0], b1 = bp[1], b2 = bp[2], b3 = bp[3];
+    static constexpr uint16_t kSpread[16] = {
+        0x00, 0x01, 0x04, 0x05, 0x10, 0x11, 0x14, 0x15,
+        0x40, 0x41, 0x44, 0x45, 0x50, 0x51, 0x54, 0x55
+    };
+    static constexpr uint32_t kBase[5] = {0u, 1u, 5u, 21u, 85u};
+    uint32_t cells[256];
+    uint32_t nCells = 0;
+    for (int lv = 0; lv < 5; lv++) {
+        const uint32_t sh = (uint32_t)(4 - lv);
+        const uint32_t mask = (1u << (2 * lv)) - 1u;
+        const uint32_t x1 = (b0 >> sh) & mask;
+        const uint32_t x0 = (b1 >> sh) & mask;
+        const uint32_t y1 = (b2 >> sh) & mask;
+        const uint32_t y0 = (b3 >> sh) & mask;
+        if (x0 > x1 || y0 > y1) continue;
+        for (uint32_t x = x0; x <= x1; x++) {
+            const uint32_t sx = (uint32_t)kSpread[x & 0xFu] | ((uint32_t)kSpread[(x >> 4) & 0xFu] << 8);
+            for (uint32_t y = y0; y <= y1; y++) {
+                const uint32_t sy = (uint32_t)kSpread[y & 0xFu] | ((uint32_t)kSpread[(y >> 4) & 0xFu] << 8);
+                const uint32_t idx = kBase[lv] + (sx | (sy << 1));
+                if (idx >= 341u || nCells >= 256u) return 0;
+                const uint32_t vec = buckets + idx * 16u;
+                const uint32_t beg = ld32(vec + 4u), end = ld32(vec + 8u), cap = ld32(vec + 12u);
+                if (!beg || end >= cap || !in_guest(end, 4u)) return 0;
+                cells[nCells++] = vec;
+            }
+        }
+    }
+    for (uint32_t i = 0; i < nCells; i++) {
+        const uint32_t vec = cells[i];
+        const uint32_t end = ld32(vec + 8u);
+        st32(end, elem);
+        st32(vec + 8u, end + 4u);
+    }
+    if (in_guest(c->r[1], 8u)) st32(c->r[1] + 4u, c->lr);
+    return 1;
+}
+
+#if defined(__aarch64__)
+inline void mul34_le_neon(uint32_t dst, uint32_t a, uint32_t b) {
+    static constexpr float kZeroOneArr[2] = {0.0f, 1.0f};
+    const float32x2_t kZeroOne = vld1_f32(kZeroOneArr);
+    const float32x4_t a0 = ld_f4(a), a1 = ld_f4(a + 16), a2 = ld_f4(a + 32);
+    const float32x4_t b0 = ld_f4(b), b1 = ld_f4(b + 16), b2 = ld_f4(b + 32);
+    float32x4_t c0 = vmulq_laneq_f32(b0, a0, 0);
+    c0 = vfmaq_laneq_f32(c0, b1, a0, 1);
+    c0 = vfmaq_laneq_f32(c0, b2, a0, 2);
+    c0 = vcombine_f32(vget_low_f32(c0), vfma_laneq_f32(vget_high_f32(c0), kZeroOne, a0, 3));
+    float32x4_t c1 = vmulq_laneq_f32(b0, a1, 0);
+    c1 = vfmaq_laneq_f32(c1, b1, a1, 1);
+    c1 = vfmaq_laneq_f32(c1, b2, a1, 2);
+    c1 = vcombine_f32(vget_low_f32(c1), vfma_laneq_f32(vget_high_f32(c1), kZeroOne, a1, 3));
+    float32x4_t c2 = vmulq_laneq_f32(b0, a2, 0);
+    c2 = vfmaq_laneq_f32(c2, b1, a2, 1);
+    c2 = vfmaq_laneq_f32(c2, b2, a2, 2);
+    c2 = vcombine_f32(vget_low_f32(c2), vfma_laneq_f32(vget_high_f32(c2), kZeroOne, a2, 3));
+    uint8_t* dp = ppc_ptr(dst);
+    vst1q_u8(dp, vreinterpretq_u8_f32(c0));
+    vst1q_u8(dp + 16, vreinterpretq_u8_f32(c1));
+    vst1q_u8(dp + 32, vreinterpretq_u8_f32(c2));
+}
+
+inline void copy34_le_neon(uint32_t dst, uint32_t src) {
+    const uint8_t* sp = ppc_ptr(src);
+    uint8_t* dp = ppc_ptr(dst);
+    vst1q_u8(dp, vrev32q_u8(vld1q_u8(sp)));
+    vst1q_u8(dp + 16, vrev32q_u8(vld1q_u8(sp + 16)));
+    vst1q_u8(dp + 32, vrev32q_u8(vld1q_u8(sp + 32)));
+}
+#elif defined(__x86_64__)
+__attribute__((target("sse4.1,fma")))
+static void skin_mtx_sse(uint32_t dst, uint32_t worldBase, uint32_t invBindBase, uint32_t mtxToBone,
+                         uint32_t smoothCount, uint32_t rigidCount, bool swapEndian) {
+    const __m128 kZeroOne = _mm_setr_ps(0.0f, 0.0f, 0.0f, 1.0f);
+    const __m128i shuf = _mm_setr_epi8(3, 2, 1, 0, 7, 6, 5, 4, 11, 10, 9, 8, 15, 14, 13, 12);
+    for (uint32_t i = 0; i < smoothCount; i++) {
+        const uint32_t bIdx = (uint32_t)(int16_t)ld16(mtxToBone + i * 2u);
+        const uint32_t a = worldBase + bIdx * 48u;
+        const uint32_t b = invBindBase + i * 48u;
+        const uint32_t d = dst + i * 48u;
+        const __m128 b0 = ld_f4_sse(b), b1 = ld_f4_sse(b + 16), b2 = ld_f4_sse(b + 32);
+        const __m128 c0 = mul34_row_sse(ld_f4_sse(a), b0, b1, b2, kZeroOne);
+        const __m128 c1 = mul34_row_sse(ld_f4_sse(a + 16), b0, b1, b2, kZeroOne);
+        const __m128 c2 = mul34_row_sse(ld_f4_sse(a + 32), b0, b1, b2, kZeroOne);
+        if (swapEndian) {
+            uint8_t* dp = ppc_ptr(d);
+            _mm_storeu_ps((float*)dp, c0);
+            _mm_storeu_ps((float*)(dp + 16), c1);
+            _mm_storeu_ps((float*)(dp + 32), c2);
+        } else {
+            st_f4_sse(d, c0);
+            st_f4_sse(d + 16, c1);
+            st_f4_sse(d + 32, c2);
+        }
+    }
+    for (uint32_t i = 0; i < rigidCount; i++) {
+        const uint32_t idx = smoothCount + i;
+        const uint32_t bIdx = (uint32_t)(int16_t)ld16(mtxToBone + idx * 2u);
+        const uint32_t src = worldBase + bIdx * 48u;
+        const uint32_t d = dst + idx * 48u;
+        if (swapEndian) {
+            const uint8_t* sp = ppc_ptr(src);
+            uint8_t* dp = ppc_ptr(d);
+            _mm_storeu_si128((__m128i*)dp, _mm_shuffle_epi8(_mm_loadu_si128((const __m128i*)sp), shuf));
+            _mm_storeu_si128((__m128i*)(dp + 16), _mm_shuffle_epi8(_mm_loadu_si128((const __m128i*)(sp + 16)), shuf));
+            _mm_storeu_si128((__m128i*)(dp + 32), _mm_shuffle_epi8(_mm_loadu_si128((const __m128i*)(sp + 32)), shuf));
+        } else {
+            copy34(d, src);
+        }
+    }
+}
+#endif
+
+extern "C" uint32_t hook_0269A260(Cpu* c) {
+    if (c->preempt) return 0;
+    const uint32_t skel = c->r[3], bufIdx = c->r[4];
+    if (!in_guest(skel, 0x40u)) return 0;
+    const uint32_t bufSize = ld32(skel + 0x1Cu);
+    if (bufSize == 0u) return 1;
+    const uint32_t res = ld32(skel);
+    if (!res || !in_guest(res, 0x20u)) return 0;
+    const uint32_t smoothCount = ld16(res + 0xAu);
+    const uint32_t rigidCount = ld16(res + 0xCu);
+    const uint32_t totalCount = smoothCount + rigidCount;
+    const uint32_t off18 = ld32(res + 0x18u);
+    const uint32_t off1C = ld32(res + 0x1Cu);
+    const uint32_t mtxToBone = off18 ? (res + 0x18u + off18) : 0u;
+    const uint32_t invBindBase = off1C ? (res + 0x1Cu + off1C) : 0u;
+    const uint32_t worldBase = ld32(skel + 0x10u);
+    const uint32_t extDst = ld32(skel + 0x3Cu);
+    const uint64_t dst64 = extDst ? (uint64_t)extDst : ((uint64_t)ld32(skel + 0x18u) + (uint64_t)bufSize * (uint64_t)bufIdx);
+    if (dst64 >= 0x100000000ull) return 0;
+    const uint32_t dst = (uint32_t)dst64;
+    const uint32_t outBytes = totalCount * 48u;
+    const bool dcRange = (extDst == 0u);
+    if (dcRange && dst64 + (uint64_t)bufSize + 31ull >= 0x100000000ull) return 0;
+    const uint32_t dcBeg = dst & ~31u;
+    const uint32_t dcEnd = (dst + bufSize + 31u) & ~31u;
+    const uint32_t dcLen = dcEnd - dcBeg;
+    const bool dcValid = dcRange && !((dst >= 0xE8000000u && dst < 0xEC000000u) ||
+                                      ((dst + bufSize - 1u) >= 0xE8000000u && (dst + bufSize - 1u) < 0xEC000000u));
+    const uint32_t writeStart = dcValid ? std::min(dcBeg, dst) : dst;
+    const uint32_t writeEnd = dcValid ? std::max(dcEnd, dst + outBytes) : (dst + outBytes);
+    const uint32_t writeLen = writeEnd - writeStart;
+    if (writeEnd < writeStart || !in_guest(writeStart, writeLen)) return 0;
+    if (!apart(writeStart, skel, writeLen, 0x40u) || !apart(writeStart, res, writeLen, 0x20u)) return 0;
+    if (totalCount > 0u) {
+        if (!mtxToBone || !in_guest(mtxToBone, totalCount * 2u)) return 0;
+        if (smoothCount > 0u && (!invBindBase || !in_guest(invBindBase, smoothCount * 48u))) return 0;
+        int32_t maxBone = -1;
+        for (uint32_t i = 0; i < totalCount; i++) {
+            const int32_t bi = (int16_t)ld16(mtxToBone + i * 2u);
+            if (bi < 0) return 0;
+            if (bi > maxBone) maxBone = bi;
+        }
+        const uint32_t worldBytes = (uint32_t)(maxBone + 1) * 48u;
+        if (!worldBase || !in_guest(worldBase, worldBytes)) return 0;
+        if (!apart(writeStart, worldBase, writeLen, worldBytes) ||
+            !apart(writeStart, mtxToBone, writeLen, totalCount * 2u) ||
+            (smoothCount > 0u && !apart(writeStart, invBindBase, writeLen, smoothCount * 48u)))
+            return 0;
+    }
+#if defined(__aarch64__) || defined(__x86_64__)
+#if defined(__x86_64__)
+    if (!host_has_sse41_fma()) return 0;
+#endif
+    const uint16_t flags = (uint16_t)(ld16(skel + 4u) | 0x10u);
+    st16(skel + 4u, flags);
+    const bool swapEndian = (flags & 2u) != 0u;
+    if (dcValid) {
+        if (dst > dcBeg) memset(ppc_ptr(dcBeg), 0, dst - dcBeg);
+        if (dcEnd > dst + outBytes) memset(ppc_ptr(dst + outBytes), 0, dcEnd - (dst + outBytes));
+    }
+#if defined(__aarch64__)
+    for (uint32_t i = 0; i < smoothCount; i++) {
+        const uint32_t bIdx = (uint32_t)(int16_t)ld16(mtxToBone + i * 2u);
+        const uint32_t a = worldBase + bIdx * 48u;
+        const uint32_t b = invBindBase + i * 48u;
+        const uint32_t d = dst + i * 48u;
+        if (swapEndian) mul34_le_neon(d, a, b);
+        else mul34(d, a, b);
+    }
+    for (uint32_t i = 0; i < rigidCount; i++) {
+        const uint32_t idx = smoothCount + i;
+        const uint32_t bIdx = (uint32_t)(int16_t)ld16(mtxToBone + idx * 2u);
+        const uint32_t src = worldBase + bIdx * 48u;
+        const uint32_t d = dst + idx * 48u;
+        if (swapEndian) copy34_le_neon(d, src);
+        else copy34(d, src);
+    }
+#else
+    skin_mtx_sse(dst, worldBase, invBindBase, mtxToBone, smoothCount, rigidCount, swapEndian);
+#endif
+    if (dcRange) memw::mark(dcBeg, dcLen);
+    if (in_guest(c->r[1], 8u)) st32(c->r[1] + 4u, c->lr);
+    return 1;
+#else
+    return 0;
+#endif
 }
