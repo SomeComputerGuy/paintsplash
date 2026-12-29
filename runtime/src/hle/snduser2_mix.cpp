@@ -6,8 +6,8 @@
 #include <cstring>
 #include <mutex>
 
-extern "C" void imp_snd_core_AXSetVoiceDeviceMix(Cpu* c);
-extern "C" void imp_snd_core_AXSetVoiceVe(Cpu* c);
+void ax_set_voice_ve(uint32_t vpb, uint16_t vol, int16_t delta);
+void ax_set_voice_tv_mix(uint32_t vpb, const uint16_t vol[6][4], const int16_t delta[6][4]);
 
 namespace {
 
@@ -192,8 +192,6 @@ int g_max_voices = 0;
 int g_tv_sound_mode = kMono;
 int g_drc_sound_mode = kMono;
 int g_rmt_sound_mode = kMono;
-uint32_t g_mix_buf = 0;
-uint32_t g_ve_buf = 0;
 
 uint16_t translate_volume(int32_t input) {
     if (input <= -904) return 0;
@@ -278,37 +276,20 @@ void reset_channel(MixChannel& ch) {
     for (int i = 0; i < kMaxRmt; i++) reset_rmt(ch, i);
 }
 
-void ensure_scratch() {
-    if (g_mix_buf) return;
-    g_mix_buf = mem::host_alloc(4 * kTvChannels * kBuses + 16, 16);
-    g_ve_buf = g_mix_buf + 4 * kTvChannels * kBuses;
-}
-
 void apply_ve(uint32_t vpb, uint16_t vol, int16_t delta) {
-    ensure_scratch();
-    st16(g_ve_buf, vol);
-    st16(g_ve_buf + 2, (uint16_t)delta);
-    Cpu fc{};
-    fc.r[3] = vpb;
-    fc.r[4] = g_ve_buf;
-    imp_snd_core_AXSetVoiceVe(&fc);
+    ax_set_voice_ve(vpb, vol, delta);
 }
 
 void apply_tv_mix(uint32_t vpb, MixChannel& ch) {
-    ensure_scratch();
+    uint16_t vol[kTvChannels][kBuses];
+    int16_t delta[kTvChannels][kBuses];
     for (int bus = 0; bus < kBuses; bus++)
         for (int c = 0; c < kTvChannels; c++) {
-            uint32_t e = g_mix_buf + 4 * (c * kBuses + bus);
             const VolumeData& v = ch.tv_volume[bus][c];
-            st16(e, v.volume);
-            st16(e + 2, (uint16_t)(int16_t)(((int32_t)v.target - (int32_t)v.volume) / kSamplesPerFrame));
+            vol[c][bus] = v.volume;
+            delta[c][bus] = (int16_t)(((int32_t)v.target - (int32_t)v.volume) / kSamplesPerFrame);
         }
-    Cpu fc{};
-    fc.r[3] = vpb;
-    fc.r[4] = kDevTv;
-    fc.r[5] = 0;
-    fc.r[6] = g_mix_buf;
-    imp_snd_core_AXSetVoiceDeviceMix(&fc);
+    ax_set_voice_tv_mix(vpb, vol, delta);
 }
 
 void update_tv(MixChannel& ch) {

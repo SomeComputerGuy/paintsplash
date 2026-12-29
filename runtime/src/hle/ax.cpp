@@ -410,25 +410,34 @@ void upsample(const int32_t* in, int32_t* out, float& hist, int shift) {
     hist = prev;
 }
 
-void call_final_mix(Cpu* c, int dev, uint32_t param, uint32_t ptrs, uint32_t data, int channels, int devices, int samples) {
+void call_final_mix(Cpu* c, uint32_t cb, uint32_t param, uint32_t ptrs, uint32_t data, int channels, int devices, int samples) {
     for (int i = 0; i < channels * devices; i++) st32(ptrs + 4 * i, data + 4 * i * samples);
     st32(param + 0, ptrs);
     st16(param + 4, channels);
     st16(param + 6, samples);
     st16(param + 8, devices);
     st16(param + 0xA, channels);
-    uint32_t cb;
-    { std::lock_guard<std::mutex> lk(g_ax_mutex); cb = g_final_mix_cb[dev]; }
-    if (cb) guest_call(c, cb, {param});
+    if (cb) {
+        bool took = threads::ensure_core();
+        guest_call(c, cb, {param});
+        if (took) threads::release_core();
+    }
 }
 
-void output_frame(Cpu* c) {
+void output_frame(Cpu* c, uint32_t final_mix_cb, bool before) {
     static int32_t tv[kTvChannels][kSamples];
     merge_tv(tv);
-    bool before; { std::lock_guard<std::mutex> lk(g_ax_mutex); before = g_upsample_stage[0] == 0; }
     int n = before ? kSamples48 : kSamples;
     // final mix input: s16-range int32 per channel
     for (int ch = 0; ch < kTvChannels; ch++) {
+        bool zero = ch >= 2 && g_up_hist[ch] == 0.0f;
+        if (zero)
+            for (int i = 0; i < kSamples; i++)
+                if (tv[ch][i] != 0) { zero = false; break; }
+        if (zero) {
+            memset(mem::ptr(G.tv48 + 4 * ch * n), 0, (size_t)n * 4);
+            continue;
+        }
         if (before) {
             int32_t tmp[kSamples48];
             upsample(tv[ch], tmp, g_up_hist[ch], 8);
@@ -437,7 +446,7 @@ void output_frame(Cpu* c) {
             for (int i = 0; i < n; i++) st32(G.tv48 + 4 * (ch * n + i), (uint32_t)(tv[ch][i] >> 8));
         }
     }
-    call_final_mix(c, 0, G.tv_param, G.tv_ptrs, G.tv48, kTvChannels, 1, n);
+    call_final_mix(c, final_mix_cb, G.tv_param, G.tv_ptrs, G.tv48, kTvChannels, 1, n);
 
     // stereo out at 48 kHz (TV mode is stereo: front left/right)
     int16_t pcm[kSamples48 * 2];
@@ -487,22 +496,27 @@ void frame_thread() {
         double stretch = 1.0 + std::clamp(level * 0.05, -0.05, 0.05);
         next += std::chrono::microseconds((int64_t)(3000 * stretch));
         threads::service_begin();  // a save state waits until the frame is done (voices, callbacks)
+        uint32_t cbs[64];
+        uint32_t frame_cb = 0, final_mix_cb = 0;
+        bool upsample_before = true;
         {
             std::lock_guard<std::mutex> lk(g_ax_mutex);
             process_voices();
+            memcpy(cbs, g_app_frame_cb, sizeof cbs);
+            frame_cb = g_frame_cb;
+            final_mix_cb = g_final_mix_cb[0];
+            upsample_before = g_upsample_stage[0] == 0;
         }
         bool took = threads::ensure_core();  // callbacks run guest code
         g_frame_active = true;
         run_aux_callbacks(c);
-        uint32_t cbs[64]; uint32_t frame_cb = 0;
-        { std::lock_guard<std::mutex> lk(g_ax_mutex); memcpy(cbs, g_app_frame_cb, sizeof cbs); frame_cb = g_frame_cb; }
         if (frame_cb) guest_call(c, frame_cb);
         for (uint32_t cb : cbs)
             if (cb) guest_call(c, cb);
-        store_aux_input();
-        output_frame(c);
-        g_frame_active = false;
         if (took) threads::release_core();
+        store_aux_input();
+        output_frame(c, final_mix_cb, upsample_before);
+        g_frame_active = false;
         g_aux_frame = 1 - g_aux_frame;
         threads::service_end();
         if (fast_scene::on()) fast_scene::wait_for_sound(next);
@@ -1097,14 +1111,29 @@ HLE(snd_core, AXSetVoiceSrcType) {
         v->filter = t == 0 ? FILTER_NONE : t == 1 ? FILTER_LINEAR : FILTER_TAP;
     }
 }
-HLE(snd_core, AXSetVoiceVe) {
+void ax_set_voice_ve(uint32_t vpb, uint16_t vol, int16_t delta) {
     ax_stat(9);
-    // AXPBVE: +0 currentVolume u16, +2 currentDelta s16
     std::lock_guard<std::mutex> lk(g_ax_mutex);
-    if (Voice* v = voice_set(arg(c, 0))) {
-        v->ve_vol = ld16(arg(c, 1));
-        v->ve_delta = (int16_t)ld16(arg(c, 1) + 2);
+    if (Voice* v = voice_set(vpb)) {
+        v->ve_vol = vol;
+        v->ve_delta = delta;
     }
+}
+void ax_set_voice_tv_mix(uint32_t vpb, const uint16_t vol[6][4], const int16_t delta[6][4]) {
+    ax_stat(10);
+    std::lock_guard<std::mutex> lk(g_ax_mutex);
+    Voice* v = voice(vpb);
+    if (!v) return;
+    for (int ch = 0; ch < kTvChannels; ch++)
+        for (int b = 0; b < kBuses; b++) {
+            v->tv[ch][b].vol = vol[ch][b];
+            v->tv[ch][b].delta = delta[ch][b];
+        }
+    mark_voice(v);
+}
+HLE(snd_core, AXSetVoiceVe) {
+    // AXPBVE: +0 currentVolume u16, +2 currentDelta s16
+    ax_set_voice_ve(arg(c, 0), ld16(arg(c, 1)), (int16_t)ld16(arg(c, 1) + 2));
 }
 HLE(snd_core, AXSetVoiceDeviceMix) {
     ax_stat(10);
