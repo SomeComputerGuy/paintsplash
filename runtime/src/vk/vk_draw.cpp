@@ -5,6 +5,7 @@
 extern "C" uint64_t g_shader_state_gen;  // gx2_core.cpp: bumped by shader-relevant register changes
 extern "C" uint64_t g_draw_state_gen;
 extern "C" uint32_t g_draw_dirty_mask;
+extern "C" uint64_t g_target_state_gen;
 constexpr uint32_t kSgPsTex = 1u << 1, kSgVsTex = 1u << 2, kSgScissor = 1u << 3;    // gx2_core.cpp: bumped by any non-data register change (draw fast path)
 // Draw calls on Vulkan: shader translation (Cemu decompiler, GLSL -> SPIR-V), pipelines, resource
 // binding and primitive submission. Binding conventions are those of
@@ -744,6 +745,7 @@ struct Shader {
     bool used = false;                            // a draw asked for it this session (mark_used)
     uint32_t varsRange = 0;                       // size of the uniform-variable block
     uint32_t gatherUnits = 0;
+    uint32_t texResInfoMask = 0;
     game_effects::Effect effect = game_effects::NONE;
     uint32_t blockRange[LATTE_NUM_MAX_UNIFORM_BUFFERS] = {};  // size bound for each uniform block
     struct ActiveUbo { uint8_t slot; uint8_t binding; };      // sorted by binding; slot 0xFF = uniformVars
@@ -1076,6 +1078,9 @@ static void create_set_layout(Shader* sh) {
     }
     std::sort(sh->activeUbos, sh->activeUbos + sh->activeUboCount,
               [](const Shader::ActiveUbo& a, const Shader::ActiveUbo& b) { return a.binding < b.binding; });
+    sh->texResInfoMask = 0;
+    for (sint32 t = 0; t < LATTE_NUM_MAX_TEX_UNITS; t++)
+        if (dec->uniform.loc_texResInfo[t] >= 0) sh->texResInfoMask |= 1u << t;
     // the limit counts both stages of a pipeline layout
     sh->dynamicUbos = ubos <= R.props.limits.maxDescriptorSetUniformBuffersDynamic / 2;
     const VkDescriptorType uboType = sh->dynamicUbos ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC : VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
@@ -3371,19 +3376,44 @@ static bool filters_linear(VkFormat f) {
     return ok;
 }
 
+static uint64_t g_set_cache_epoch = 0;  // bumped when cached sets/views are dropped
+struct TexUnitCache {
+    uint32_t tw[7] = {}, sw[3] = {};
+    uint32_t dim = 0, reach = 0;
+    bool depthCmp = false, aniso = false, valid = false;
+    uint64_t frame = ~0ull, writeSeq = ~0ull, setEpoch = ~0ull, swapGen = ~0ull;
+    size_t surfaces = 0;
+    Surface* s = nullptr;
+    Image* sampled = nullptr;
+    VkImageView view = VK_NULL_HANDLE;
+    VkSampler sampler = VK_NULL_HANDLE;
+    float scaleX = 1.0f, scaleY = 1.0f;
+    uint32_t w = 0, h = 0;
+    int32_t resInfo[4] = {1, 1, 1, 1};
+};
+static TexUnitCache g_tex_unit_cache[2][LATTE_NUM_MAX_TEX_UNITS];
+
 static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surface* const* colors, Surface* depth, uint32_t replaced,
                              StageTextures& out) {
     LatteDecompilerShader* dec = sh->dec;
     auto& rm = dec->resourceMapping;
-    uint32_t texBase = vertex ? REGADDR::SQ_TEX_RESOURCE_WORD0_N_VS : REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS;
-    uint32_t samplerBase = vertex ? SAMPLER_BASE_INDEX_VERTEX : SAMPLER_BASE_INDEX_PIXEL;
+    const uint32_t texBase = vertex ? REGADDR::SQ_TEX_RESOURCE_WORD0_N_VS : REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS;
+    const uint32_t samplerBase = vertex ? SAMPLER_BASE_INDEX_VERTEX : SAMPLER_BASE_INDEX_PIXEL;
+    const uint32_t resMask = sh->texResInfoMask;
     for (int u = 0; u < LATTE_NUM_MAX_TEX_UNITS; u++) {
         out.unitScale[u] = out.unitScaleY[u] = 1.0f;
         out.unitW[u] = out.unitH[u] = 0;
-        out.unitResInfo[u][0] = out.unitResInfo[u][1] = out.unitResInfo[u][2] = out.unitResInfo[u][3] = 1;
+        if (resMask & (1u << u))
+            out.unitResInfo[u][0] = out.unitResInfo[u][1] = out.unitResInfo[u][2] = out.unitResInfo[u][3] = 1;
     }
     out.count = rm.getTextureCount();
     out.ownTarget = false;
+    static const uint32_t kDefaultSampler[3] = {};
+    const bool cacheOk = !g_check_draws && !g_depth_copy.waits && !g_color_copy.waits && !replaced && !log_this_frame();
+    const uint64_t curWriteSeq = write_seq();
+    const size_t curSurfaces = R.surfaces.size();
+    const bool curAniso = aniso_enabled();
+    const int stageIdx = vertex ? 0 : 1;
     for (sint32 i = 0; i < rm.getTextureCount(); i++) {
         out.view[i] = VK_NULL_HANDLE;
         out.sampler[i] = VK_NULL_HANDLE;
@@ -3391,19 +3421,42 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
         out.surf[i] = nullptr;
         sint32 unit = rm.getRelativeTextureUnitFromRelativeBindingPoint(i);
         if (unit < 0) continue;
-        VkImageViewType type = shader_view_type(dec->textureUnitDim[unit]);
         const uint32_t* tw = &regs[texBase + unit * 7];
+        uint32_t samplerIdx = dec->textureUnitSamplerAssignment[unit];
+        if (samplerIdx >= LATTE_NUM_MAX_TEX_UNITS) samplerIdx = LATTE_NUM_MAX_TEX_UNITS;  // none assigned
+        const uint32_t* sw = samplerIdx < LATTE_NUM_MAX_TEX_UNITS ? &regs[REGADDR::SQ_TEX_SAMPLER_WORD0_0 + (samplerIdx + samplerBase) * 3]
+                                                                 : kDefaultSampler;
         // the levels its sampler reaches (get_sampler: no mips -> the base level; else up to MAX_LOD)
         uint32_t reach = 16;
-        if (uint32_t si = dec->textureUnitSamplerAssignment[unit]; si < LATTE_NUM_MAX_TEX_UNITS) {
-            const uint32_t* smp = &regs[REGADDR::SQ_TEX_SAMPLER_WORD0_0 + (si + samplerBase) * 3];
+        if (samplerIdx < LATTE_NUM_MAX_TEX_UNITS) {
             LATTE_SQ_TEX_SAMPLER_WORD0_0 s0;
             LATTE_SQ_TEX_SAMPLER_WORD1_0 s1;
-            memcpy(&s0, &smp[0], 4);
-            memcpy(&s1, &smp[1], 4);
+            memcpy(&s0, &sw[0], 4);
+            memcpy(&s1, &sw[1], 4);
             if ((uint32_t)s0.get_MIP_FILTER() == 0) reach = 1;
             else reach = std::max((uint32_t)s1.get_MIN_LOD(), (uint32_t)s1.get_MAX_LOD()) / 64 + 2;
         }
+        TexUnitCache& uc = g_tex_unit_cache[stageIdx][unit];
+        if (cacheOk && uc.valid && uc.frame == R.frame && uc.writeSeq == curWriteSeq && uc.surfaces == curSurfaces &&
+            uc.setEpoch == g_set_cache_epoch && uc.swapGen == g_image_swap_gen && uc.aniso == curAniso &&
+            uc.dim == (uint32_t)dec->textureUnitDim[unit] && uc.depthCmp == dec->textureUsesDepthCompare[unit] && uc.reach == reach &&
+            uc.s && !uc.s->evicted && uc.s != depth && memcmp(uc.tw, tw, sizeof uc.tw) == 0 && memcmp(uc.sw, sw, sizeof uc.sw) == 0) {
+            bool attached = false;
+            for (int c = 0; c < 8; c++) attached |= colors[c] == uc.s;
+            if (!attached) {
+                out.view[i] = uc.view;
+                out.sampler[i] = uc.sampler;
+                out.sampled[i] = uc.sampled;
+                out.surf[i] = uc.s;
+                out.unitScale[unit] = uc.scaleX;
+                out.unitScaleY[unit] = uc.scaleY;
+                out.unitW[unit] = uc.w;
+                out.unitH[unit] = uc.h;
+                if (resMask & (1u << unit)) memcpy(out.unitResInfo[unit], uc.resInfo, sizeof uc.resInfo);
+                continue;
+            }
+        }
+        VkImageViewType type = shader_view_type(dec->textureUnitDim[unit]);
         Surface* s = sampled_texture(tw, dec->textureUsesDepthCompare[unit], reach);
         bool shared = false;
         if (g_depth_copy.waits && s == g_depth_copy.to) {
@@ -3421,6 +3474,7 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
             if (attached) make_color_copy();
             else s = g_color_copy.from;
         }
+        bool wasAttached = false;
         if (s && !shared) {
             bool attached = s == depth;
             bool kept = attached;
@@ -3429,6 +3483,7 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
                 attached = true;
                 kept |= !((replaced >> c) & 1);
             }
+            wasAttached = attached;
             out.ownTarget |= attached;
             if (attached) s = feedback_copy(s, !kept);
             else
@@ -3437,8 +3492,6 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
         }
         Image* sharp = s ? sharp_letters(s->letters) : nullptr;
         VkImageView v = s && s->img.image ? texture_view(s, sharp ? *sharp : s->img, type, tw) : VK_NULL_HANDLE;
-        uint32_t samplerIdx = dec->textureUnitSamplerAssignment[unit];
-        if (samplerIdx >= LATTE_NUM_MAX_TEX_UNITS) samplerIdx = LATTE_NUM_MAX_TEX_UNITS;  // none assigned
         DLOG("[draw]   %s tex%u %08X %ux%u fmt %X gpu=%d view=%d smp %08X %08X %08X", vertex ? "VS" : "PS", unit, tw[2] << 8,
              s ? s->width : 0, s ? s->height : 0, s ? s->format : 0, s ? s->gpuWritten : -1, v != VK_NULL_HANDLE,
              regs[REGADDR::SQ_TEX_SAMPLER_WORD0_0 + (std::min<uint32_t>(samplerIdx, 17) + samplerBase) * 3],
@@ -3460,14 +3513,37 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
         }
         else v = null_texture(type == VK_IMAGE_VIEW_TYPE_CUBE_ARRAY && !R.features.imageCubeArray ? VK_IMAGE_VIEW_TYPE_CUBE : type);
         out.view[i] = v;
-        static const uint32_t kDefaultSampler[3] = {};
-        const uint32_t* sw = samplerIdx < LATTE_NUM_MAX_TEX_UNITS ? &regs[REGADDR::SQ_TEX_SAMPLER_WORD0_0 + (samplerIdx + samplerBase) * 3]
-                                                                 : kDefaultSampler;
         // compare samplers (shadow maps) filter depth by the compare feature, not this one
         const bool integer = s && s->fmt.kind != FormatInfo::FLOAT;
         const bool linearSupported = !s || filters_linear(s->img.format);
         const packs::TextureOverride* pack = s ? packs::texture_override(s->format, s->tileMode, s->width, s->height, s->slices, s->addr) : nullptr;
         out.sampler[i] = get_sampler(sw, s && !s->gpuWritten && s->mips > 1, integer, linearSupported, pack, sharp != nullptr);
+        const bool linearGpu = s && s->gpuWritten && (s->tileMode == (uint32_t)Latte::E_HWTILEMODE::TM_LINEAR_GENERAL ||
+                                                      s->tileMode == (uint32_t)Latte::E_HWTILEMODE::TM_LINEAR_ALIGNED);
+        if (cacheOk && s && out.surf[i] && !wasAttached && !shared && !linearGpu &&
+            !g_depth_copy.waits && !g_color_copy.waits) {
+            memcpy(uc.tw, tw, sizeof uc.tw);
+            memcpy(uc.sw, sw, sizeof uc.sw);
+            uc.dim = (uint32_t)dec->textureUnitDim[unit];
+            uc.reach = reach;
+            uc.depthCmp = dec->textureUsesDepthCompare[unit];
+            uc.aniso = curAniso;
+            uc.frame = R.frame;
+            uc.writeSeq = write_seq();
+            uc.surfaces = R.surfaces.size();
+            uc.setEpoch = g_set_cache_epoch;
+            uc.swapGen = g_image_swap_gen;
+            uc.s = s;
+            uc.sampled = out.sampled[i];
+            uc.view = out.view[i];
+            uc.sampler = out.sampler[i];
+            uc.scaleX = out.unitScale[unit];
+            uc.scaleY = out.unitScaleY[unit];
+            uc.w = out.unitW[unit];
+            uc.h = out.unitH[unit];
+            memcpy(uc.resInfo, out.unitResInfo[unit], sizeof uc.resInfo);
+            uc.valid = true;
+        }
     }
 }
 
@@ -3475,7 +3551,6 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
 // they reference (image views, samplers, transient buffers) lives as long as the renderer.
 static std::unordered_map<uint64_t, VkDescriptorSet> g_set_cache;
 static HotCache<VkDescriptorSet, 1024> g_set_hot;  // the frame's sets first; cleared with g_set_cache
-static uint64_t g_set_cache_epoch = 0;  // bumped when cached sets are dropped (bind_stage's last-set check)
 static gfx::SetPools<VkDescriptorPool> g_set_pools;
 
 static VkDescriptorSet cached_descriptor_set_build(uint64_t key, const Shader* sh, const VkDescriptorImageInfo* images, uint32_t nt,
@@ -3743,9 +3818,15 @@ static StageBind prepare_stage(const uint32_t* regs, Shader* sh, bool vertex,
                 for (auto& g : dec->list_remappedUniformEntries_bufferGroups) {
                     uint32_t addr = regs[blockBase + g.kcacheBankIdOffset / 4];
                     if (!addr) continue;
-                    uint32_t end = 0;
-                    for (auto& e : g.entries) end = std::max<uint32_t>(end, e.indexOffset + 16);
-                    const uint8_t* from = block(g.kcacheBankIdOffset / 28, addr, end);
+                    const uint32_t slot = g.kcacheBankIdOffset / 28;
+                    const uint8_t* from;
+                    if (vertex && slot == kCameraBlock) {
+                        uint32_t end = 0;
+                        for (auto& e : g.entries) end = std::max<uint32_t>(end, e.indexOffset + 16);
+                        from = shadow_blocks::read_camera(addr, end);
+                    } else {
+                        from = mem::ptr(addr);
+                    }
                     for (auto& e : g.entries) memcpy(dst + e.mappedIndexOffset, from + e.indexOffset, 16);
                     if (title_texts::watching())
                         for (auto& e : g.entries) title_texts::note_entry(addr, e.indexOffset, dst + e.mappedIndexOffset);
@@ -3783,9 +3864,9 @@ static StageBind prepare_stage(const uint32_t* regs, Shader* sh, bool vertex,
                 at(e.uniformLocation)[0] = known ? tex.unitScale[e.texUnit] : 1.0f;
                 at(e.uniformLocation)[1] = known ? tex.unitScaleY[e.texUnit] : 1.0f;
             }
-            for (sint32 t = 0; t < LATTE_NUM_MAX_TEX_UNITS; t++) {
-                if (dec->uniform.loc_texResInfo[t] >= 0)
-                    memcpy(at(dec->uniform.loc_texResInfo[t]), tex.unitResInfo[t], 16);
+            for (uint32_t m = sh->texResInfoMask; m; m &= m - 1) {
+                const int t = std::countr_zero(m);
+                memcpy(at(dec->uniform.loc_texResInfo[t]), tex.unitResInfo[t], 16);
             }
             LastVars& last = g_last_vars[vertex ? 0 : 1];
             if (last.serial != R.cmdSerial || last.size != size || memcmp(last.data.data(), vars.data(), size) != 0) {
@@ -5089,7 +5170,7 @@ static Upload kept_vertex_buffer(uint32_t addr, uint32_t size, const SwapVertice
     if (swap) key = FlatTable<Kept>::mix(key ^ swap->sig);
     if (Kept* k = kept.find(key)) {
         bool same = memw::unchanged_since(addr, size, k->gen);
-        if (same && R.uploadCached && k->used != R.frame && ((addr >> 6) + R.frame) % 16 == 0) {
+        if (same && R.uploadCached && k->used != R.frame && (((addr >> 6) + R.frame) & 255) == 0) {
             const uint64_t gen = memw::now();
             const bool diff = k->isSwapped ? content_hash(mem::ptr(addr), size) != k->srcHash
                                            : memcmp(k->ptr, mem::ptr(addr), size) != 0;
@@ -5255,7 +5336,20 @@ static struct PrepKey {
     uint32_t prim, layout;
     bool occlusion, fast, valid;
 } g_prep_key{};
-static void prep_invalidate() { g_prep_key.valid = false; }
+static struct TargetCache {
+    uint64_t targetGen = 0, frame = ~0ull, writeSeq = ~0ull, swapGen = ~0ull;
+    size_t surfaces = 0;
+    uint8_t psMask = 0, mask = 0;
+    Surface* colors[8] = {};
+    uint32_t colorSlices[8] = {};
+    Surface* depth = nullptr;
+    uint32_t depthSlice = 0;
+    bool valid = false;
+} g_target_cache;
+static void prep_invalidate() {
+    g_prep_key.valid = false;
+    g_target_cache.valid = false;
+}
 // ---- pipelines freed: the least recently used, unused for minAge frames, until at most `keep` remain;
 // only with no compile running (a background build writes its pipeline). Made again when a draw needs
 // one (from the driver's pipeline cache: a few ms). The frame's prepared draw and the hot table may
@@ -6859,16 +6953,49 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     const LatteContextRegister& lcr = *(const LatteContextRegister*)regs;
     Surface* colors[8] = {};
     uint32_t colorSlices[8] = {}, depthSlice = 0;
-    uint8_t mask = LatteMRT::GetActiveColorBufferMask(ps->dec, lcr);
-    for (int i = 0; i < 8; i++)
-        if (mask & (1 << i)) colors[i] = color_target(regs, i, &colorSlices[i], false);
-    Surface* depth = LatteMRT::GetActiveDepthBufferMask(lcr) ? depth_target(regs, &depthSlice) : nullptr;
+    uint8_t mask = 0;
+    Surface* depth = nullptr;
+    const bool useTargetCache = !g_check_draws && regs == gx2::regs();
+    if (useTargetCache && g_target_cache.valid && g_target_cache.targetGen == g_target_state_gen &&
+        g_target_cache.frame == R.frame && g_target_cache.writeSeq == write_seq() &&
+        g_target_cache.surfaces == R.surfaces.size() && g_target_cache.swapGen == g_image_swap_gen &&
+        g_target_cache.psMask == ps->dec->pixelColorOutputMask) {
+        mask = g_target_cache.mask;
+        memcpy(colors, g_target_cache.colors, sizeof colors);
+        memcpy(colorSlices, g_target_cache.colorSlices, sizeof colorSlices);
+        depth = g_target_cache.depth;
+        depthSlice = g_target_cache.depthSlice;
+    } else {
+        mask = LatteMRT::GetActiveColorBufferMask(ps->dec, lcr);
+        for (int i = 0; i < 8; i++)
+            if (mask & (1 << i)) colors[i] = color_target(regs, i, &colorSlices[i], false);
+        depth = LatteMRT::GetActiveDepthBufferMask(lcr) ? depth_target(regs, &depthSlice) : nullptr;
+        // attachments that can't be rendered to on this device (or images that aren't 2D) are dropped
+        auto renderable = [](Surface* s) { return s->fmt.renderable && s->img.image && s->img.type == VK_IMAGE_TYPE_2D; };
+        bool anyLinear = false;
+        for (auto& c : colors) {
+            if (c && !renderable(c)) c = nullptr;
+            if (c && (c->tileMode == (uint32_t)Latte::E_HWTILEMODE::TM_LINEAR_GENERAL ||
+                      c->tileMode == (uint32_t)Latte::E_HWTILEMODE::TM_LINEAR_ALIGNED))
+                anyLinear = true;
+        }
+        if (depth && !renderable(depth)) depth = nullptr;
+        if (useTargetCache && !anyLinear) {
+            g_target_cache.targetGen = g_target_state_gen;
+            g_target_cache.frame = R.frame;
+            g_target_cache.writeSeq = write_seq();
+            g_target_cache.surfaces = R.surfaces.size();
+            g_target_cache.swapGen = g_image_swap_gen;
+            g_target_cache.psMask = ps->dec->pixelColorOutputMask;
+            g_target_cache.mask = mask;
+            memcpy(g_target_cache.colors, colors, sizeof colors);
+            memcpy(g_target_cache.colorSlices, colorSlices, sizeof colorSlices);
+            g_target_cache.depth = depth;
+            g_target_cache.depthSlice = depthSlice;
+            g_target_cache.valid = true;
+        }
+    }
     if (shadows() < 2 && skip_shadow(regs, ps, colors[0])) { g_skip[SK_SHADOW]++; return; }
-    // attachments that can't be rendered to on this device (or images that aren't 2D) are dropped
-    auto renderable = [](Surface* s) { return s->fmt.renderable && s->img.image && s->img.type == VK_IMAGE_TYPE_2D; };
-    for (auto& c : colors)
-        if (c && !renderable(c)) c = nullptr;
-    if (depth && !renderable(depth)) depth = nullptr;
     if (fast_shaders() && !rp::enabled() && colors[0]) {
         for (int i = 1; i < 8; i++) {
             Surface* c = colors[i];

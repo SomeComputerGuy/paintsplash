@@ -80,6 +80,7 @@ extern "C" { uint64_t g_shader_state_gen = 1; }
 // filter leaves out texture addresses and the like, which a draw must resolve again)
 extern "C" { uint64_t g_draw_state_gen = 1; }
 extern "C" { uint32_t g_draw_dirty_mask = 0; }
+extern "C" { uint64_t g_target_state_gen = 1; }
 
 constexpr uint32_t kSgDynamic = 1u << 0;
 constexpr uint32_t kSgPsTex   = 1u << 1;
@@ -88,10 +89,14 @@ constexpr uint32_t kSgScissor = 1u << 3;
 constexpr uint32_t kSgOther   = 1u << 4;
 
 static uint8_t g_reg_group[kNumRegs];
+static uint8_t g_is_target_reg[kNumRegs];
 static const bool g_reg_group_filled = [] {
     for (uint32 r = 0; r < kNumRegs; r++) g_reg_group[r] = kSgOther;
     auto mark = [](uint32 first, uint32 count, uint8_t g) {
         for (uint32 i = 0; i < count && first + i < kNumRegs; i++) g_reg_group[first + i] = g;
+    };
+    auto mark_target = [](uint32 first, uint32 count) {
+        for (uint32 i = 0; i < count && first + i < kNumRegs; i++) g_is_target_reg[first + i] = 1;
     };
     mark(REGADDR::CB_BLEND_RED, 4, kSgDynamic);
     mark(REGADDR::DB_STENCILREFMASK, 2, kSgDynamic);
@@ -107,6 +112,22 @@ static const bool g_reg_group_filled = [] {
     mark(REGADDR::SQ_TEX_RESOURCE_WORD0_N_VS, 7 * 18, kSgVsTex);
     mark(REGADDR::SQ_TEX_SAMPLER_WORD0_0 + SAMPLER_BASE_INDEX_VERTEX * 3, 3 * 18, kSgVsTex);
     mark(REGADDR::TD_VS_SAMPLER0_BORDER_RED, 4 * 18, kSgVsTex);
+    mark_target(REGADDR::CB_COLOR_CONTROL, 1);
+    mark_target(REGADDR::CB_TARGET_MASK, 1);
+    mark_target(REGADDR::DB_DEPTH_CONTROL, 1);
+    mark_target(REGADDR::PA_SC_GENERIC_SCISSOR_BR, 1);
+    mark_target(mmCB_COLOR0_BASE, 8);
+    mark_target(mmCB_COLOR0_SIZE, 8);
+    mark_target(mmCB_COLOR0_VIEW, 8);
+    mark_target(mmCB_COLOR0_INFO, 8);
+    mark_target(mmCB_COLOR0_TILE, 8);
+    mark_target(mmCB_COLOR0_FRAG, 8);
+    mark_target(mmDB_DEPTH_SIZE, 1);
+    mark_target(mmDB_DEPTH_VIEW, 1);
+    mark_target(mmDB_DEPTH_BASE, 1);
+    mark_target(mmDB_DEPTH_INFO, 1);
+    mark_target(mmDB_HTILE_DATA_BASE, 1);
+    mark_target(kDepthSlicesReg, 1);
     return true;
 }();
 
@@ -175,11 +196,12 @@ static bool shader_relevant(uint32 r, uint32 oldv, uint32 newv) {
 // a write that changes a register (from word i on): which generations it bumps, then the copy
 __attribute__((noinline)) static void apply_changed(uint32 first, const uint32* v, uint32 n, uint32 i) {
     uint32_t dirty = 0;
-    bool shader = false;
+    bool shader = false, target = false;
     for (; i < n; i++) {
         const uint32 r = first + i;
         if (g_regs[r] == v[i] || g_irrelevant[r]) continue;
         dirty |= g_reg_group[r];
+        target |= g_is_target_reg[r] != 0;
         if (shader) continue;
         bool relevant = shader_relevant(r, g_regs[r], v[i]);
         if (relevant) {
@@ -191,6 +213,7 @@ __attribute__((noinline)) static void apply_changed(uint32 first, const uint32* 
         }
     }
     if (shader) g_shader_state_gen++;
+    if (target) g_target_state_gen++;
     if (dirty & ~kSgDynamic) {
         g_draw_state_gen++;
         g_draw_dirty_mask |= (dirty & ~kSgDynamic);
@@ -492,6 +515,7 @@ static void set_context(uint32 ctx) {
     g_loaded_context = g_shadow;
     g_shader_bulk_gen++;
     g_draw_state_gen++;
+    g_target_state_gen++;
     g_draw_dirty_mask |= kSgOther;
     if (g_gen_stats) g_gen_ctx++;
 }
@@ -1027,7 +1051,7 @@ HLE(gx2, GX2ExpandDepthBuffer) { emit(OP_EXPAND_DEPTH, {arg(c, 0)}); }
 HLE(gx2, GX2Invalidate) {
     // the CPU bit flushes the range on the console (mem_writes.h); "everything" carries no information
     if ((arg(c, 0) & 0x40) && arg(c, 2) < 0x10000000) memw::mark(arg(c, 1), arg(c, 2));
-    if (arg(c, 0) != 0x40) emit(OP_INVALIDATE, {arg(c, 0), arg(c, 1), arg(c, 2)});
+    if ((arg(c, 0) & 0x2) && arg(c, 2) < 0x10000000) emit(OP_INVALIDATE, {arg(c, 0), arg(c, 1), arg(c, 2)});
 }
 
 // ---------------------------------------------------------------- submission and presentation

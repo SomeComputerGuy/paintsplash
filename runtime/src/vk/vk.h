@@ -278,6 +278,7 @@ Image* kept_in(KeptImage& k, uint64_t frame);
 void forget(KeptImage& k);
 void forget_image(const Image& old);
 void before_write(Image& img, bool replaced = false);
+extern uint64_t g_image_swap_gen;
 void swap_images(Image& a, Image& b);
 // for sampling by these shader stages only (VK_PIPELINE_STAGE_VERTEX/FRAGMENT_SHADER_BIT): the GPU
 // can still overlap the other stages' work with the write before

@@ -1343,10 +1343,10 @@ static Surface* check_texture(Surface* s) {
     if (s && !s->gpuWritten && s->lastCheckedFrame != R.frame) {
         const bool forced = s->lastCheckedFrame == ~0ull;
         s->lastCheckedFrame = R.frame;
-        // full hash only when new, invalidated, every 64 frames, or when a sparse sample changed
-        bool full = s->dirty || !s->dataSize || ((R.frame + (s->addr >> 12)) & 63) == 0;
+        // full hash only when new, invalidated, when write tracking is off (every 64 frames), or when a sparse sample changed
+        bool full = s->dirty || !s->dataSize || (!g_track_texture_writes && ((R.frame + (s->addr >> 12)) & 63) == 0);
         if (!full) {
-            const bool verify = forced || ((R.frame + (s->addr >> 12)) & 15) == 0;
+            const bool verify = forced || ((R.frame + (s->addr >> 12)) & 255) == 0;
             const bool tracked = g_track_texture_writes && memw::unchanged_since(s->addr, s->dataSize, s->checkGen);
             if (tracked && !verify) return s;
             const uint64_t gen = memw::now();  // before reading

@@ -752,10 +752,13 @@ void forget_image(const Image& old) {
 
 PictureTwin g_twin;
 
+uint64_t g_image_swap_gen = 0;
+
 void swap_images(Image& a, Image& b) {
     if (g_twin.of == &a || g_twin.of == &b) g_twin.of = nullptr;
     std::swap(a, b);
     for (KeptImage* k : g_kept) k->at = k->at == &a ? &b : k->at == &b ? &a : k->at;
+    g_image_swap_gen++;
 }
 
 static Image* same_elsewhere(const Image& img) {
