@@ -367,6 +367,7 @@ void retire_image(const Image& old);
 void retire_images(const std::vector<Image>& olds);  // several at once (one cache flush)
 void evict_unused_textures(bool all);  // frame boundary: textures the game hasn't sampled for minutes
 void give_back_made_again();
+void give_back_kept_buffers();
 void give_back_redrawn();
 void make_redrawn();
 int memory_headroom();  // MB above Android's low-memory line (set_memory_headroom), -1 when not known

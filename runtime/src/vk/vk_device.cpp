@@ -4423,7 +4423,10 @@ void show_again() {
 }
 
 void leave() {
-    if (!low_memory()) return;
+    const bool low = low_memory();
+#ifndef __ANDROID__
+    if (!low) return;
+#endif
     auto held = [] {
         VmaTotalStatistics st;
         vmaCalculateStatistics(R.vma, &st);
@@ -4431,20 +4434,23 @@ void leave() {
     };
     const auto before = held();
     const auto t0 = std::chrono::steady_clock::now();
-    if (rp::enabled()) {
-        drop_composed();
-        rp::destroy();
+    if (low) {
+        if (rp::enabled()) {
+            drop_composed();
+            rp::destroy();
+        }
+        command_buffer();
+        give_back_made_again();
+        give_back_redrawn();
     }
-    command_buffer();
-    give_back_made_again();
-    give_back_redrawn();
     wait_idle();
+    give_back_kept_buffers();
     for (Chunk* c : g_chunk_free) {
         vmaDestroyBuffer(R.vma, c->buf, c->alloc);
         delete c;
     }
     g_chunk_free.clear();
-    drop_descriptor_sets();
+    if (low) drop_descriptor_sets();
     platform::trim_heap();
     LOG("[gfx] left the front: %llu of %llu MB of graphics memory given back in %.0f ms", (unsigned long long)(before - held()),
         (unsigned long long)before, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());

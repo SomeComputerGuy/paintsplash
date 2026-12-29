@@ -1,7 +1,10 @@
 #include <algorithm>
+#include <atomic>
 #include <cstdlib>
 #include <iterator>
 #include <mutex>
+#include <shared_mutex>
+#include <unordered_map>
 
 #include "../mem_writes.h"
 #include "../platform.h"
@@ -12,16 +15,85 @@ namespace {
 constexpr uint32_t kExpMagic = 0x45585048, kFrmMagic = 0x46524D48, kUnitMagic = 0x554E5448, kBlockMagic = 0x424C4B48;
 constexpr uint16_t kUsed = 0x5544, kFree = 0x4652;
 
-std::recursive_mutex g_mem_mutex;
+struct ExpHint {
+    static constexpr uint32_t kUnknown = 0, kNone = 1;
+    uint32_t top[32]{};
+    uint32_t bot[32]{};
+    void reset() {
+        for (int i = 0; i < 32; i++) top[i] = bot[i] = kUnknown;
+    }
+    void on_insert(uint32_t fb, uint32_t ds) {
+        if (!ds) return;
+        int hi = 31 - __builtin_clz(ds);
+        for (int b = 0; b <= hi; b++) {
+            if (top[b] == kNone || (top[b] != kUnknown && fb < top[b])) top[b] = fb;
+            if (bot[b] == kNone || (bot[b] != kUnknown && fb > bot[b])) bot[b] = fb;
+        }
+    }
+    void on_remove(uint32_t fb, uint32_t prev, uint32_t next) {
+        uint32_t tn = next ? next : kNone;
+        uint32_t bn = prev ? prev : kNone;
+        for (int b = 0; b < 32; b++) {
+            if (top[b] == fb) top[b] = tn;
+            if (bot[b] == fb) bot[b] = bn;
+        }
+    }
+};
+
+constexpr uint32_t kHeapStripes = 64;
+struct alignas(64) HeapStripe {
+    std::recursive_mutex m;
+    std::unordered_map<uint32_t, ExpHint> hints;
+};
+HeapStripe g_stripes[kHeapStripes];
+std::shared_mutex g_mem_tree_mutex;
+thread_local int t_tree_unique_depth = 0;
+
+inline uint32_t heap_stripe(uint32_t heap) { return (heap * 0x9E3779B1u) >> 26; }
+
 struct MemLock {
     MemLock() {
-        if (g_mem_mutex.try_lock()) return;
+        if (t_tree_unique_depth++ > 0) return;
+        if (g_mem_tree_mutex.try_lock()) return;
         threads::block_begin();
-        g_mem_mutex.lock();
+        g_mem_tree_mutex.lock();
         threads::block_end();
     }
-    ~MemLock() { g_mem_mutex.unlock(); }
+    ~MemLock() {
+        if (--t_tree_unique_depth == 0) g_mem_tree_mutex.unlock();
+    }
 };
+
+struct HeapLock {
+    HeapStripe* stripe = nullptr;
+    bool tree_shared = false;
+    explicit HeapLock(uint32_t heap) : stripe(&g_stripes[heap_stripe(heap)]) {
+        if (t_tree_unique_depth == 0) {
+            if (!g_mem_tree_mutex.try_lock_shared()) {
+                threads::block_begin();
+                g_mem_tree_mutex.lock_shared();
+                threads::block_end();
+            }
+            tree_shared = true;
+        }
+        if (!stripe->m.try_lock()) {
+            threads::block_begin();
+            stripe->m.lock();
+            threads::block_end();
+        }
+    }
+    ~HeapLock() {
+        stripe->m.unlock();
+        if (tree_shared) g_mem_tree_mutex.unlock_shared();
+    }
+};
+
+ExpHint* exp_hint(uint32_t heap) {
+    return &g_stripes[heap_stripe(heap)].hints[heap];
+}
+void exp_hint_reset(uint32_t heap) {
+    g_stripes[heap_stripe(heap)].hints.erase(heap);
+}
 uint32_t g_default_heap = 0, g_mem1_heap = 0, g_fg_heap = 0, g_alloc_func = 0, g_lists = 0;
 
 bool clears(uint32_t heap) { return ld8(heap + 0x33) & 1; }
@@ -83,6 +155,7 @@ void heap_init(uint32_t heap, uint32_t magic, uint32_t start, uint32_t end, uint
 
 void heap_destroy(uint32_t heap) {
     list_remove(list_for(heap), heap);
+    exp_hint_reset(heap);
     st32(heap, 0);
 }
 
@@ -116,28 +189,24 @@ uint32_t chain_insert(uint32_t chain, uint32_t b, uint32_t prev) {
 uint32_t region_start(uint32_t b) { return b - ((ld32(b) >> 8) & 0x7FFFFF); }
 
 constexpr uint32_t kUnit = 0x10000, kFreedSwaps = 120, kGiveBackSwaps = 8, kGiveBackUnits = 128;
-uint32_t g_swaps = 1, g_freed_at[(mem::kMem2End - mem::kMem2Start) / kUnit];
-bool g_heap_lost = false;
+std::atomic<uint32_t> g_swaps{1}, g_freed_at[(mem::kMem2End - mem::kMem2Start) / kUnit];
+std::atomic<bool> g_heap_lost{false};
 
-bool little_memory() {
 #if defined(_WIN32) || defined(__APPLE__)
-    return false;
+constexpr bool kGivesBack = false;
 #else
-    static const bool on = [] {
-        const char* e = getenv("PAINTSPLASH_LOW_MEMORY");
-        return e && atoi(e) != 0;
-    }();
-    return on;
+constexpr bool kGivesBack = true;
 #endif
-}
 
 void note_freed(uint32_t heap, uint32_t start, uint32_t end) {
-    if (!little_memory() || start < mem::kMem2Start || end > mem::kMem2End || start >= end) return;
-    for (uint32_t u = (start - mem::kMem2Start) / kUnit; u <= (end - 1 - mem::kMem2Start) / kUnit; u++) g_freed_at[u] = g_swaps;
+    if (!kGivesBack || start < mem::kMem2Start || end > mem::kMem2End || start >= end) return;
+    const uint32_t sw = g_swaps.load(std::memory_order_relaxed);
+    for (uint32_t u = (start - mem::kMem2Start) / kUnit; u <= (end - 1 - mem::kMem2Start) / kUnit; u++)
+        g_freed_at[u].store(sw, std::memory_order_relaxed);
     if (end - start < 0x54) return;
-    for (uint32_t h = ld32(heap + 0xC); h && !g_heap_lost; h = ld32(h + 8))
+    for (uint32_t h = ld32(heap + 0xC); h && !g_heap_lost.load(std::memory_order_relaxed); h = ld32(h + 8))
         if (h >= start && h < end) {
-            g_heap_lost = true;
+            g_heap_lost.store(true, std::memory_order_relaxed);
             LOG("[mem] heap %08X was freed without being destroyed: freed memory is kept", h);
         }
 }
@@ -145,6 +214,7 @@ void note_freed(uint32_t heap, uint32_t start, uint32_t end) {
 void give_back_free(uint32_t heap, uint32_t& left, uint32_t age) {
     for (uint32_t h = ld32(heap + 0xC); h && left; h = ld32(h + 8)) give_back_free(h, left, age);
     if (ld32(heap) != kExpMagic) return;
+    const uint32_t sw = g_swaps.load(std::memory_order_relaxed);
     for (uint32_t f = ld32(heap + 0x40); f && left; f = ld32(f + 0xC)) {
         const uint32_t start = f + 0x14, end = mb_end(f);
         if (start < mem::kMem2Start || end > mem::kMem2End || end - start < kUnit) continue;
@@ -152,7 +222,11 @@ void give_back_free(uint32_t heap, uint32_t& left, uint32_t age) {
         const uint32_t last = (end - mem::kMem2Start) / kUnit;
         while (u < last && left) {
             uint32_t n = 0;
-            for (; u + n < last && n < left && g_freed_at[u + n] && g_swaps - g_freed_at[u + n] >= age; n++) g_freed_at[u + n] = 0;
+            for (; u + n < last && n < left; n++) {
+                uint32_t at = g_freed_at[u + n].load(std::memory_order_relaxed);
+                if (!at || sw - at < age) break;
+                g_freed_at[u + n].store(0, std::memory_order_relaxed);
+            }
             if (n) platform::give_back(mem::ptr(mem::kMem2Start + u * kUnit), (size_t)n * kUnit);
             left -= n;
             u += n + 1;
@@ -160,32 +234,46 @@ void give_back_free(uint32_t heap, uint32_t& left, uint32_t age) {
     }
 }
 
+uint32_t free_remove(uint32_t heap, ExpHint* hint, uint32_t b) {
+    uint32_t prev = ld32(b + 8), next = ld32(b + 0xC);
+    if (hint) hint->on_remove(b, prev, next);
+    return chain_remove(heap + 0x40, b);
+}
+
+uint32_t free_insert(uint32_t heap, ExpHint* hint, uint32_t b, uint32_t prev) {
+    chain_insert(heap + 0x40, b, prev);
+    if (hint) hint->on_insert(b, ld32(b + 4));
+    return b;
+}
+
 bool recycle(uint32_t heap, uint32_t start, uint32_t end) {
     uint32_t chain = heap + 0x40, prev = 0, f = ld32(chain);
+    ExpHint* hint = exp_hint(heap);
     while (f && f < start) {
         prev = f;
         f = ld32(f + 0xC);
     }
     if (f == end && f) {
         end = mb_end(f);
-        chain_remove(chain, f);
+        free_remove(heap, hint, f);
     }
     if (prev && mb_end(prev) == start) {
         start = prev;
-        prev = chain_remove(chain, prev);
+        prev = free_remove(heap, hint, prev);
     }
     if (end - start < 0x14) return false;
-    chain_insert(chain, mb_init(start, end, kFree), prev);
+    free_insert(heap, hint, mb_init(start, end, kFree), prev);
     return true;
 }
 
 uint32_t exp_take(uint32_t heap, uint32_t fb, uint32_t mem, uint32_t size, bool tail) {
-    uint32_t chain = heap + 0x40, fs = region_start(fb), fe = mem - 0x14, ns = mem + size, ne = mb_end(fb);
+    uint32_t fs = region_start(fb), fe = mem - 0x14, ns = mem + size, ne = mb_end(fb);
     bool margin = ld16(heap + 0x52) & 2;
-    uint32_t prev = chain_remove(chain, fb);
-    if (fe - fs >= 0x18 && (tail || margin)) prev = chain_insert(chain, mb_init(fs, fe, kFree), prev);
+    ExpHint* hint = exp_hint(heap);
+    uint32_t prev = free_remove(heap, hint, fb);
+    if (fe - fs >= 0x18 && (tail || margin)) prev = free_insert(heap, hint, mb_init(fs, fe, kFree), prev);
     else fe = fs;
-    if (ne - ns >= 0x18 && (!tail || margin)) chain_insert(chain, mb_init(ns, ne, kFree), prev);
+    if (ne - ns >= 0x18 && (!tail || margin)) free_insert(heap, hint, mb_init(ns, ne, kFree), prev);
     else ns = ne;
     if (clears(heap)) memset(mem::ptr(fe), 0, ns - fe);
     uint32_t b = mb_init(mem - 0x14, ns, kUsed);
@@ -199,20 +287,37 @@ uint32_t exp_alloc_locked(uint32_t heap, uint32_t size, int32_t align) {
     size = ((size ? size : 1) + 3) & ~3u;
     bool first = !(ld16(heap + 0x52) & 1);
     uint32_t found = 0, mem = 0, best = 0xFFFFFFFF, a = (uint32_t)(align < 0 ? -align : align);
+    ExpHint* hint = exp_hint(heap);
+    const int bucket = 31 - __builtin_clz(size);
+    const uint32_t thresh = 1u << bucket;
     if (align < 0) {
-        for (uint32_t f = ld32(heap + 0x44); f; f = ld32(f + 8)) {
-            uint32_t m = f + 0x14, ds = ld32(f + 4), p = (m + ds - size) & ~(a - 1);
+        if (hint->bot[bucket] == ExpHint::kNone) return 0;
+        uint32_t f = hint->bot[bucket] == ExpHint::kUnknown ? ld32(heap + 0x44) : hint->bot[bucket];
+        if (f && ld16(f + 0x10) != kFree) { hint->reset(); f = ld32(heap + 0x44); }
+        uint32_t first_ge = 0;
+        for (; f; f = ld32(f + 8)) {
+            uint32_t ds = ld32(f + 4);
+            if (!first_ge && ds >= thresh) first_ge = f;
+            uint32_t m = f + 0x14, p = (m + ds - size) & ~(a - 1);
             if (p < m || best <= ds) continue;
             found = f, mem = p, best = ds;
             if (first || ds == size) break;
         }
+        hint->bot[bucket] = first_ge ? first_ge : ExpHint::kNone;
     } else {
-        for (uint32_t f = ld32(heap + 0x40); f; f = ld32(f + 0xC)) {
-            uint32_t m = f + 0x14, ds = ld32(f + 4), p = (m + a - 1) & ~(a - 1);
+        if (hint->top[bucket] == ExpHint::kNone) return 0;
+        uint32_t f = hint->top[bucket] == ExpHint::kUnknown ? ld32(heap + 0x40) : hint->top[bucket];
+        if (f && ld16(f + 0x10) != kFree) { hint->reset(); f = ld32(heap + 0x40); }
+        uint32_t first_ge = 0;
+        for (; f; f = ld32(f + 0xC)) {
+            uint32_t ds = ld32(f + 4);
+            if (!first_ge && ds >= thresh) first_ge = f;
+            uint32_t m = f + 0x14, p = (m + a - 1) & ~(a - 1);
             if (ds < p - m + size || best <= ds) continue;
             found = f, mem = p, best = ds;
             if (first || ds == size) break;
         }
+        hint->top[bucket] = first_ge ? first_ge : ExpHint::kNone;
     }
     return found ? exp_take(heap, found, mem, size, align < 0) : 0;
 }
@@ -234,14 +339,15 @@ uint32_t exp_resize(uint32_t heap, uint32_t p, uint32_t size) {
         if (!recycle(heap, p + size, p + ds)) st32(b + 4, ds);
         return ld32(b + 4);
     }
+    ExpHint* hint = exp_hint(heap);
     for (uint32_t f = ld32(heap + 0x40); f; f = ld32(f + 0xC)) {
         if (f != p + ds) continue;
         if (size > ds + ld32(f + 4) + 0x14) return 0;
         uint32_t rs = region_start(f), re = mb_end(f), ns = p + size;
-        uint32_t prev = chain_remove(heap + 0x40, f);
+        uint32_t prev = free_remove(heap, hint, f);
         if (re - ns < 0x14) ns = re;
         st32(b + 4, ns - p);
-        if (re - ns >= 0x14) chain_insert(heap + 0x40, mb_init(ns, re, kFree), prev);
+        if (re - ns >= 0x14) free_insert(heap, hint, mb_init(ns, re, kFree), prev);
         if (clears(heap)) memset(mem::ptr(rs), 0, ns - rs);
         return ns - p;
     }
@@ -251,6 +357,7 @@ uint32_t exp_resize(uint32_t heap, uint32_t p, uint32_t size) {
 uint32_t exp_create(uint32_t start, uint32_t size, uint32_t flags) {
     uint32_t s = (start + 3) & ~3u, e = (start + size) & ~3u;
     if (!start || s > e || e - s < 0x6C) return 0;
+    exp_hint_reset(s);
     heap_init(s, kExpMagic, s + 0x54, e, flags);
     uint32_t b = mb_init(s + 0x54, e, kFree);
     st32(s + 0x40, b);
@@ -272,13 +379,14 @@ uint32_t frm_create(uint32_t start, uint32_t size, uint32_t flags) {
 }
 
 uint32_t exp_alloc(uint32_t heap, uint32_t size, int32_t align) {
-    MemLock lk;
+    HeapLock lk(heap);
     return exp_alloc_locked(heap, size, align);
 }
 
 void exp_free(uint32_t heap, uint32_t p) {
-    MemLock lk;
-    if (p) exp_free_locked(heap, p);
+    if (!p) return;
+    HeapLock lk(heap);
+    exp_free_locked(heap, p);
 }
 
 void allocator_exp_alloc(Cpu* c) { ret(c, exp_alloc(ld32(arg(c, 0) + 4), arg(c, 1), (int32_t)ld32(arg(c, 0) + 8))); }
@@ -487,21 +595,26 @@ void mem_setup_heaps(uint32_t data_end, uint32_t mem2_end) {
 }
 
 void mem_on_swap() {
-    if (!little_memory()) return;
+    if (!kGivesBack) return;
+    uint32_t sw = g_swaps.fetch_add(1, std::memory_order_relaxed) + 1;
+    if (sw % kGiveBackSwaps || g_heap_lost.load(std::memory_order_relaxed)) return;
     MemLock lk;
-    if (++g_swaps % kGiveBackSwaps || g_heap_lost) return;
     uint32_t left = kGiveBackUnits;
     for (uint32_t h = ld32(g_lists + 0x18); h && left; h = ld32(h + 8)) give_back_free(h, left, kFreedSwaps);
 }
 
 void mem_on_leave() {
-    if (!little_memory() || g_heap_lost || !g_mem_mutex.try_lock()) return;
+    if (!kGivesBack || g_heap_lost.load(std::memory_order_relaxed) || !g_mem_tree_mutex.try_lock()) return;
     uint32_t left = UINT32_MAX;
     for (uint32_t h = ld32(g_lists + 0x18); h; h = ld32(h + 8)) give_back_free(h, left, 0);
-    g_mem_mutex.unlock();
+    g_mem_tree_mutex.unlock();
 }
 
-void mem_restored() { std::fill(std::begin(g_freed_at), std::end(g_freed_at), g_swaps); }
+void mem_restored() {
+    const uint32_t sw = g_swaps.load(std::memory_order_relaxed);
+    for (auto& a : g_freed_at) a.store(sw, std::memory_order_relaxed);
+    for (auto& st : g_stripes) st.hints.clear();
+}
 
 uint32_t mem2_heap_start() { return g_default_heap; }
 
@@ -530,7 +643,7 @@ HLE(coreinit, MEMDestroyExpHeap) {
 HLE(coreinit, MEMAllocFromExpHeapEx) { ret(c, exp_alloc(arg(c, 0), arg(c, 1), (int32_t)arg(c, 2))); }
 HLE(coreinit, MEMFreeToExpHeap) { exp_free(arg(c, 0), arg(c, 1)); }
 HLE(coreinit, MEMGetAllocatableSizeForExpHeapEx) {
-    MemLock lk;
+    HeapLock lk(arg(c, 0));
     int32_t al = (int32_t)arg(c, 1);
     uint32_t am = (uint32_t)(al < 0 ? -al : al) - 1, best = 0, space = 0xFFFFFFFF;
     for (uint32_t f = ld32(arg(c, 0) + 0x40); f; f = ld32(f + 0xC)) {
@@ -543,13 +656,13 @@ HLE(coreinit, MEMGetAllocatableSizeForExpHeapEx) {
     ret(c, best);
 }
 HLE(coreinit, MEMGetTotalFreeSizeForExpHeap) {
-    MemLock lk;
+    HeapLock lk(arg(c, 0));
     uint32_t t = 0;
     for (uint32_t f = ld32(arg(c, 0) + 0x40); f; f = ld32(f + 0xC)) t += ld32(f + 4);
     ret(c, t);
 }
 HLE(coreinit, MEMResizeForMBlockExpHeap) {
-    MemLock lk;
+    HeapLock lk(arg(c, 0));
     ret(c, exp_resize(arg(c, 0), arg(c, 1), arg(c, 2)));
 }
 HLE(coreinit, MEMVisitAllocatedForExpHeap) {
@@ -590,7 +703,7 @@ HLE(coreinit, MEMDestroyFrmHeap) {
     ret(c, arg(c, 0));
 }
 HLE(coreinit, MEMAllocFromFrmHeapEx) {
-    MemLock lk;
+    HeapLock lk(arg(c, 0));
     uint32_t heap = arg(c, 0), size = ((arg(c, 1) ? arg(c, 1) : 4) + 3) & ~3u, head = ld32(heap + 0x40), tail = ld32(heap + 0x44), p;
     int32_t al = (int32_t)arg(c, 2);
     if (al >= 0) {
@@ -607,12 +720,12 @@ HLE(coreinit, MEMAllocFromFrmHeapEx) {
     ret(c, p);
 }
 HLE(coreinit, MEMGetAllocatableSizeForFrmHeapEx) {
-    MemLock lk;
+    HeapLock lk(arg(c, 0));
     uint32_t heap = arg(c, 0), al = (uint32_t)std::abs((int32_t)arg(c, 1)), p = (ld32(heap + 0x40) + al - 1) & ~(al - 1);
     ret(c, p <= ld32(heap + 0x44) ? ld32(heap + 0x44) - p : 0);
 }
 HLE(coreinit, MEMFreeToFrmHeap) {
-    MemLock lk;
+    HeapLock lk(arg(c, 0));
     uint32_t heap = arg(c, 0);
     if (arg(c, 1) & 1) { st32(heap + 0x48, 0); st32(heap + 0x40, ld32(heap + 0x18)); }
     if (arg(c, 1) & 2) { st32(heap + 0x48, 0); st32(heap + 0x44, ld32(heap + 0x1C)); }
@@ -623,19 +736,19 @@ HLE(coreinit, MEMInitBlockHeap) {
     ret(c, blk_init(arg(c, 0), arg(c, 1), arg(c, 2), arg(c, 3), arg(c, 4), arg(c, 5)));
 }
 HLE(coreinit, MEMAddBlockHeapTracking) {
-    MemLock lk;
+    HeapLock lk(arg(c, 0));
     ret(c, (uint32_t)blk_add_tracking(arg(c, 0), arg(c, 1), arg(c, 2)));
 }
 HLE(coreinit, MEMAllocFromBlockHeapEx) {
-    MemLock lk;
+    HeapLock lk(arg(c, 0));
     ret(c, blk_alloc(arg(c, 0), arg(c, 1), (int32_t)arg(c, 2)));
 }
 HLE(coreinit, MEMFreeToBlockHeap) {
-    MemLock lk;
+    HeapLock lk(arg(c, 0));
     blk_free(arg(c, 0), arg(c, 1));
 }
 HLE(coreinit, MEMGetAllocatableSizeForBlockHeapEx) {
-    MemLock lk;
+    HeapLock lk(arg(c, 0));
     ret(c, blk_allocatable(arg(c, 0), (int32_t)arg(c, 1)));
 }
 
@@ -644,7 +757,7 @@ HLE(coreinit, MEMCreateUnitHeapEx) {
     ret(c, unit_create(arg(c, 0), arg(c, 1), arg(c, 2), arg(c, 3), arg(c, 4)));
 }
 HLE(coreinit, MEMAllocFromUnitHeap) {
-    MemLock lk;
+    HeapLock lk(arg(c, 0));
     uint32_t heap = arg(c, 0), p = ld32(heap + 0x40);
     if (p) {
         st32(heap + 0x40, ld32(p));
@@ -653,14 +766,14 @@ HLE(coreinit, MEMAllocFromUnitHeap) {
     ret(c, p);
 }
 HLE(coreinit, MEMFreeToUnitHeap) {
-    MemLock lk;
+    HeapLock lk(arg(c, 0));
     uint32_t heap = arg(c, 0), p = arg(c, 1);
     if (!p) return;
     st32(p, ld32(heap + 0x40));
     st32(heap + 0x40, p);
 }
 HLE(coreinit, MEMCountFreeBlockForUnitHeap) {
-    MemLock lk;
+    HeapLock lk(arg(c, 0));
     uint32_t n = 0;
     for (uint32_t p = ld32(arg(c, 0) + 0x40); p; p = ld32(p)) n++;
     ret(c, n);

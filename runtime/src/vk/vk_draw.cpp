@@ -4921,6 +4921,23 @@ void give_back_made_again() {
     g_keep_bytes = g_keep_count = 0;
 }
 
+void give_back_kept_buffers() {
+    keepvtx::kept.erase_if([](uint64_t, const keepvtx::Kept& k) { vmaDestroyBuffer(R.vma, k.buf, k.alloc); return true; });
+    keepvtx::seen.clear();
+    g_keep_bytes = g_keep_count = 0;
+    keepidx::kept.erase_if([](uint64_t, const keepidx::Kept&) { return true; });
+    keepidx::seen.clear();
+    for (auto& f : keepidx::A.free) f.clear();
+    keepidx::A.top = 0;
+    keepidx::A.tried = false;
+    for (auto& p : keepidx::A.pieces) {
+        if (p.buf) {
+            vmaDestroyBuffer(R.vma, p.buf, p.alloc);
+            p = {};
+        }
+    }
+}
+
 static void pipeline_budget_step() {
     static const size_t budget = getenv("PAINTSPLASH_PIPELINE_BUDGET") ? (size_t)atoi(getenv("PAINTSPLASH_PIPELINE_BUDGET")) : 3000;
     if (g_trim && g_compiles_in_flight == 0) {
