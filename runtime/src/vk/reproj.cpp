@@ -657,6 +657,10 @@ struct State {
     VkRenderPass castPass = VK_NULL_HANDLE, litPass = VK_NULL_HANDLE, coverPass = VK_NULL_HANDLE, deepPass = VK_NULL_HANDLE;
     Image order;
     VkImageView orderView = VK_NULL_HANDLE;
+    struct CachedView { VkImage img; VkImageAspectFlags aspect; VkImageView view; };
+    struct CachedFb { VkRenderPass pass; VkImageView v0, v1; uint32_t w, h; VkFramebuffer fb; };
+    std::vector<CachedView> viewCache;
+    std::vector<CachedFb> fbCache;
     uint64_t generated = 0, withCoverage = 0, skipped[SKIPS] = {};
     VkQueryPool queries = VK_NULL_HANDLE;
     uint64_t timeMask = ~0ull;
@@ -1242,12 +1246,11 @@ Input in_between(VkCommandBuffer cmd, const Input& scene, float time) {
         begin(cmd, S.lightPass, S.again.fb, light.width, light.height);
         ground(S.lightPass, 1, nullptr);
         vkCmdEndRenderPass(cmd);
-        image_barrier(cmd, light.image, read, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
-                      VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT);
-        light.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-        light.use = Use::COLOR;
+        light.layout = read;
+        light.use = Use::SAMPLED;
+    } else {
+        between::draw_over(cmd, light, time, ground);
     }
-    between::draw_over(cmd, light, time, ground);
     const between::Curve c = between::curve();
     const Push curve{{{c.exposure, c.white, c.key}}};
     const ProfName mist("fog and blur");
@@ -1381,19 +1384,23 @@ void record(VkCommandBuffer cmd, const Shown& to) {
     if (std::count(wanted, wanted + made, true) == 0) return;
     const int timer = time_begin(cmd, made);
 
+    auto cached_view = [](Image& img, VkImageAspectFlags aspect) -> VkImageView {
+        for (const auto& c : S.viewCache)
+            if (c.img == img.image && c.aspect == aspect) return c.view;
+        VkImageView v = make_view(img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, aspect);
+        S.viewCache.push_back({img.image, aspect, v});
+        return v;
+    };
     // sampled images: layouts the renderer tracks (recorded into this command buffer before the pass)
     prepare(*depth, Use::SAMPLED);
     prepare(pic.img, Use::SAMPLED);
     prepare(*picture, Use::SAMPLED);
-    // views made per frame (the depth surface may be recreated); released once the frame is done
-    VkImageView depthView = make_view(*depth, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_DEPTH_BIT);
-    VkImageView scanView = make_view(pic.img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
-    VkImageView sceneView = make_view(*picture, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
+    VkImageView depthView = cached_view(*depth, VK_IMAGE_ASPECT_DEPTH_BIT);
+    VkImageView scanView = cached_view(pic.img, VK_IMAGE_ASPECT_COLOR_BIT);
+    VkImageView sceneView = cached_view(*picture, VK_IMAGE_ASPECT_COLOR_BIT);
     auto view_now = [&](Image& img) {
         prepare(img, Use::SAMPLED);
-        const VkImageView view = make_view(img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
-        on_complete([view] { vkDestroyImageView(R.device, view, nullptr); });
-        return Input{view, S.nearest, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+        return Input{cached_view(img, VK_IMAGE_ASPECT_COLOR_BIT), S.nearest, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
     };
     Input lightIn{}, normalIn{}, bareIn{}, mapIn[2]{};
     if (shade.on) {
@@ -1401,16 +1408,10 @@ void record(VkCommandBuffer cmd, const Shown& to) {
         for (int m = 0; m < 2; m++)
             if (shade.now.casters[m]) mapIn[m] = view_now(shade.now.map[m]->img);
     }
-    on_complete([depthView, scanView, sceneView] {
-        vkDestroyImageView(R.device, depthView, nullptr);
-        vkDestroyImageView(R.device, scanView, nullptr);
-        vkDestroyImageView(R.device, sceneView, nullptr);
-    });
     VkImageView covView = VK_NULL_HANDLE;
     if (cov) {
         prepare(*cov, Use::SAMPLED);
-        covView = make_view(*cov, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
-        on_complete([covView] { vkDestroyImageView(R.device, covView, nullptr); });
+        covView = cached_view(*cov, VK_IMAGE_ASPECT_COLOR_BIT);
     }
     const VkImageLayout read = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     const Input depthIn{depthView, S.nearest, read}, sceneIn{sceneView, R.linearClamp, read}, nearIn{S.nearer.view, S.nearest, read}, idIn{S.ids.view, S.nearest, read};
@@ -1499,17 +1500,22 @@ void record(VkCommandBuffer cmd, const Shown& to) {
         drawn.v[7][0] = how, drawn.v[7][1] = pic.srgb, drawn.v[7][2] = tint, drawn.v[7][3] = enlarged;
         const ProfName name("picture in between");
         const VkRenderPass pass = found.count ? S.movingPass : S.pass;
-        const VkImageView views[2] = {window[k], S.orderView};
-        VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
-        fi.renderPass = pass;
-        fi.attachmentCount = found.count ? 2 : 1;
-        fi.pAttachments = views;
-        fi.width = w;
-        fi.height = h;
-        fi.layers = 1;
-        VkFramebuffer fb;
-        VK_CHECK(vkCreateFramebuffer(R.device, &fi, nullptr, &fb));
-        on_complete([fb] { vkDestroyFramebuffer(R.device, fb, nullptr); });
+        const VkImageView v0 = window[k], v1 = found.count ? S.orderView : VK_NULL_HANDLE;
+        VkFramebuffer fb = VK_NULL_HANDLE;
+        for (const auto& c : S.fbCache)
+            if (c.pass == pass && c.v0 == v0 && c.v1 == v1 && c.w == w && c.h == h) { fb = c.fb; break; }
+        if (!fb) {
+            const VkImageView views[2] = {v0, v1};
+            VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
+            fi.renderPass = pass;
+            fi.attachmentCount = found.count ? 2 : 1;
+            fi.pAttachments = views;
+            fi.width = w;
+            fi.height = h;
+            fi.layers = 1;
+            VK_CHECK(vkCreateFramebuffer(R.device, &fi, nullptr, &fb));
+            S.fbCache.push_back({pass, v0, v1, w, h, fb});
+        }
         begin(cmd, pass, fb, w, h);
         if (found.count) {
             const VkViewport shown{picRect[0] * (float)w, picRect[1] * (float)h, picRect[2] * (float)w, picRect[3] * (float)h, 0, 1}, last{0, 0, (float)w, (float)h, 1, 1};
@@ -1535,7 +1541,31 @@ void record(VkCommandBuffer cmd, const Shown& to) {
     time_end(cmd, timer);
 }
 
+void forget_image(VkImage img) {
+    if (!img) return;
+    for (auto it = S.viewCache.begin(); it != S.viewCache.end();) {
+        if (it->img == img) {
+            VkImageView v = it->view;
+            on_complete([v] { vkDestroyImageView(R.device, v, nullptr); });
+            it = S.viewCache.erase(it);
+        } else ++it;
+    }
+}
+
+void forget_window_views() {
+    if (S.fbCache.empty()) return;
+    auto old = std::move(S.fbCache);
+    S.fbCache.clear();
+    on_complete([old = std::move(old)] {
+        for (const auto& c : old) vkDestroyFramebuffer(R.device, c.fb, nullptr);
+    });
+}
+
 void destroy() {
+    for (const auto& c : S.fbCache) vkDestroyFramebuffer(R.device, c.fb, nullptr);
+    S.fbCache.clear();
+    for (const auto& c : S.viewCache) vkDestroyImageView(R.device, c.view, nullptr);
+    S.viewCache.clear();
     release_order();
     for (Target* t : {&S.hudMask, &S.nearer, &S.tiles, &S.tilesAround, &S.ids, &S.free, &S.again, &S.then}) release_target(*t);
     for (Pair* p : {&S.maps, &S.lit, &S.deep}) release_pair(*p);

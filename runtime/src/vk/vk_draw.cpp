@@ -3260,6 +3260,7 @@ void retire_images(const std::vector<Image>& olds) {
     bool anyAttach = false;
     for (const Image& old : olds) {
         forget_image(old);
+        rp::forget_image(old.image);
         images.insert(old.image);
         if (!old.attachViews.empty() || (old.usage & (VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT)))
             anyAttach = true;

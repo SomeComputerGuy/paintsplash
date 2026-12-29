@@ -1592,6 +1592,9 @@ const uint32_t kPresentVS[] = {
 const uint32_t kPresentFS[] = {
 #include "present.frag.inc"
 };
+const uint32_t kPresentFastFS[] = {
+#include "present_fast.frag.inc"
+};
 
 struct Swapchain {
     ANativeWindow* window = nullptr;
@@ -1608,8 +1611,10 @@ struct Swapchain {
     std::vector<VkSemaphore> renderDone;  // per image
     VkRenderPass pass = VK_NULL_HANDLE;
     VkPipeline pipeline = VK_NULL_HANDLE;
+    VkPipeline pipelineFast = VK_NULL_HANDLE;
     VkRenderPass passNoClear = VK_NULL_HANDLE;
     VkPipeline pipelineNoClear = VK_NULL_HANDLE;
+    VkPipeline pipelineNoClearFast = VK_NULL_HANDLE;
     std::vector<VkFramebuffer> fbsNoClear;
     uint64_t generation = 0;
     uint64_t hiddenGeneration = 0;
@@ -1647,7 +1652,7 @@ bool g_drc_visible = false;
 std::vector<VkSemaphore> g_acquire_free;
 VkDescriptorSetLayout g_present_dsl = VK_NULL_HANDLE;
 VkPipelineLayout g_present_layout = VK_NULL_HANDLE;
-VkShaderModule g_present_vs = VK_NULL_HANDLE, g_present_fs = VK_NULL_HANDLE;
+VkShaderModule g_present_vs = VK_NULL_HANDLE, g_present_fs = VK_NULL_HANDLE, g_present_fs_fast = VK_NULL_HANDLE;
 
 template <size_t N> VkShaderModule make_module(const uint32_t (&spv)[N]) {
     VkShaderModuleCreateInfo ci{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
@@ -1668,6 +1673,7 @@ template <size_t N> VkShaderModule make_module(const uint32_t (&spv)[N]) {
 void create_present_objects() {
     g_present_vs = make_module(kPresentVS);
     g_present_fs = make_module(kPresentFS);
+    g_present_fs_fast = make_module(kPresentFastFS);
     VkDescriptorSetLayoutBinding b{0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
     VkDescriptorSetLayoutCreateInfo dl{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     dl.bindingCount = 1;
@@ -1687,15 +1693,16 @@ void create_present_objects() {
     VK_CHECK(vkCreateSampler(R.device, &si, nullptr, &R.linearClamp));
 }
 
-VkPipeline create_present_pipeline(VkRenderPass pass, bool over = false) {
-    if (!g_present_vs || !g_present_fs) return VK_NULL_HANDLE;
+VkPipeline create_present_pipeline(VkRenderPass pass, bool over = false, bool fast = false) {
+    VkShaderModule fs = fast ? g_present_fs_fast : g_present_fs;
+    if (!g_present_vs || !fs) return VK_NULL_HANDLE;
     VkPipelineShaderStageCreateInfo st[2] = {{VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO},
                                              {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO}};
     st[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
     st[0].module = g_present_vs;
     st[0].pName = "main";
     st[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
-    st[1].module = g_present_fs;
+    st[1].module = fs;
     st[1].pName = "main";
     VkPipelineVertexInputStateCreateInfo vi{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
     VkPipelineInputAssemblyStateCreateInfo ia{VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};
@@ -1738,7 +1745,8 @@ VkPipeline create_present_pipeline(VkRenderPass pass, bool over = false) {
     pi.layout = g_present_layout;
     pi.renderPass = pass;
     const uint64_t stageIds[2]{compile_journal::module_id(kPresentVS, sizeof kPresentVS),
-                              compile_journal::module_id(kPresentFS, sizeof kPresentFS)};
+                              fast ? compile_journal::module_id(kPresentFastFS, sizeof kPresentFastFS)
+                                   : compile_journal::module_id(kPresentFS, sizeof kPresentFS)};
     const uint64_t journalId = compile_journal::pipeline_id(stageIds, 2);
     if (compile_journal::left_out(compile_journal::kPipeline, journalId)) return VK_NULL_HANDLE;
     VkPipeline p = VK_NULL_HANDLE;
@@ -1752,6 +1760,7 @@ VkPipeline create_present_pipeline(VkRenderPass pass, bool over = false) {
 }
 
 void destroy_swapchain_objects(Swapchain& sc) {
+    rp::forget_window_views();
     if (sc.acquirePending) {  // (an image acquired, not drawn yet: its fence settles first)
         if (vkWaitForFences(R.device, 1, &sc.acquireFence, VK_TRUE, 200 * 1000000ull) == VK_SUCCESS) {
             vkResetFences(R.device, 1, &sc.acquireFence);
@@ -1942,9 +1951,11 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
     if (sc.format != fmt.format) {
         if (sc.pass) vkDestroyRenderPass(R.device, sc.pass, nullptr);
         if (sc.pipeline) vkDestroyPipeline(R.device, sc.pipeline, nullptr);
+        if (sc.pipelineFast) vkDestroyPipeline(R.device, sc.pipelineFast, nullptr);
         if (sc.passNoClear) vkDestroyRenderPass(R.device, sc.passNoClear, nullptr);
         if (sc.pipelineNoClear) vkDestroyPipeline(R.device, sc.pipelineNoClear, nullptr);
-        auto make_pass = [&](VkAttachmentLoadOp loadOp, VkRenderPass& pass, VkPipeline& pipe) {
+        if (sc.pipelineNoClearFast) vkDestroyPipeline(R.device, sc.pipelineNoClearFast, nullptr);
+        auto make_pass = [&](VkAttachmentLoadOp loadOp, VkRenderPass& pass, VkPipeline& pipe, VkPipeline& fastPipe) {
             VkAttachmentDescription a{};
             a.format = fmt.format; a.samples = VK_SAMPLE_COUNT_1_BIT;
             a.loadOp = loadOp; a.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
@@ -1959,9 +1970,10 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
             rp.attachmentCount = 1; rp.pAttachments = &a; rp.subpassCount = 1; rp.pSubpasses = &sp; rp.dependencyCount = 1; rp.pDependencies = &dep;
             VK_CHECK(vkCreateRenderPass(R.device, &rp, nullptr, &pass));
             pipe = create_present_pipeline(pass);
+            fastPipe = create_present_pipeline(pass, false, true);
         };
-        make_pass(VK_ATTACHMENT_LOAD_OP_CLEAR, sc.pass, sc.pipeline);
-        make_pass(VK_ATTACHMENT_LOAD_OP_DONT_CARE, sc.passNoClear, sc.pipelineNoClear);
+        make_pass(VK_ATTACHMENT_LOAD_OP_CLEAR, sc.pass, sc.pipeline, sc.pipelineFast);
+        make_pass(VK_ATTACHMENT_LOAD_OP_DONT_CARE, sc.passNoClear, sc.pipelineNoClear, sc.pipelineNoClearFast);
         sc.format = fmt.format;
     }
     sc.extent = ext;
@@ -2136,7 +2148,7 @@ static bool backdrop_tv(const ScreenRect& tv, bool drcVisible) {
     return g_backdrop_tv.load(std::memory_order_relaxed) && tv.w < 0 && drcVisible && R.tv.img.image;
 }
 
-void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode = 0, float aspect = 0, bool edges = false, std::array<float, 2> cut = {}, int turn = 0, bool shade = false) {
+void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode = 0, float aspect = 0, bool edges = false, std::array<float, 2> cut = {}, int turn = 0, bool shade = false, VkPipeline fullPipe = VK_NULL_HANDLE, VkPipeline fastPipe = VK_NULL_HANDLE) {
     if (!scr.img.image) return;
     float pc[14];
     if (aspect > 0) fit(r, aspect, pc, ext, mode);
@@ -2160,6 +2172,11 @@ void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent
     constexpr float kTurn[4] = {1, 0, -1, 0};
     pc[10] = kTurn[turn], pc[11] = turn ? kTurn[turn - 1] : 0;
     pc[12] = wide_of(scr), pc[13] = pc[12] > 1.01f ? g_dark_sides.load(std::memory_order_relaxed) : 0;
+    const bool useFast = fastPipe && !shade && pc[4] == 0.0f && pc[6] == 0.0f && pc[13] == 0.0f && cut[0] == 0.0f && cut[1] == 0.0f &&
+                         (float)scr.img.width >= (float)ext.width * std::abs(pc[2]) * 0.96f &&
+                         (float)scr.img.height >= (float)ext.height * std::abs(pc[3]) * 0.96f;
+    if (useFast) vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, fastPipe);
+    else if (fullPipe) vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, fullPipe);
     VkDescriptorSet set = alloc_descriptor_set(g_present_dsl);
     if (scr.viewed != scr.img.image) {
         if (scr.view) on_complete([old = scr.view] { vkDestroyImageView(R.device, old, nullptr); });
@@ -2308,11 +2325,12 @@ bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* 
     vkCmdSetScissor(cmd, 0, 1, &sc);
     if (page) page->draw(cmd, g_sc.pass, g_sc.format, g_sc.extent);
     else if (VkPipeline pipe = covered ? g_sc.pipelineNoClear : g_sc.pipeline) {
+        VkPipeline fastPipe = covered ? g_sc.pipelineNoClearFast : g_sc.pipelineFast;
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
-        if (tvDrawn && !hideTv) draw_screen(cmd, R.tv, g_tv_rect, g_sc.extent, tvMode);
-        if (backdrop) draw_screen(cmd, R.tv, g_drc_rect, g_sc.extent);
-        else if (drcVisible) draw_screen(cmd, R.drc, drcRect, g_sc.extent, secondMode, 0, false, cut ? g_cut_missing : std::array<float, 2>{});
-        if (hideTv) draw_screen(cmd, R.tv, g_tv_rect, g_sc.extent, tvMode);
+        if (tvDrawn && !hideTv) draw_screen(cmd, R.tv, g_tv_rect, g_sc.extent, tvMode, 0, false, {}, 0, false, pipe, fastPipe);
+        if (backdrop) draw_screen(cmd, R.tv, g_drc_rect, g_sc.extent, 0, 0, false, {}, 0, false, pipe, fastPipe);
+        else if (drcVisible) draw_screen(cmd, R.drc, drcRect, g_sc.extent, secondMode, 0, false, cut ? g_cut_missing : std::array<float, 2>{}, 0, false, pipe, fastPipe);
+        if (hideTv) draw_screen(cmd, R.tv, g_tv_rect, g_sc.extent, tvMode, 0, false, {}, 0, false, pipe, fastPipe);
     }
     vkCmdEndRenderPass(cmd);
     on_complete([free = to.free] { g_acquire_free.push_back(free); });
@@ -2432,9 +2450,11 @@ void present_drc_window() {
     clear.color = {{(back >> 16 & 0xFF) / 255.0f, (back >> 8 & 0xFF) / 255.0f, (back & 0xFF) / 255.0f, 1}};
     if (!covered && g_cut_white > 0) clear.color = {{g_cut_white, g_cut_white, g_cut_white, 1}};
     const VkExtent2D out = turned(sc.extent, sc.turn);
+    const bool drcNoClear = !page && !covered && sc.passNoClear && sc.pipelineNoClear && idx < sc.fbsNoClear.size() &&
+                            (entry || (right && (around || paper || shown.fill)));
     VkRenderPassBeginInfo bi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
-    bi.renderPass = sc.pass;
-    bi.framebuffer = sc.fbs[idx];
+    bi.renderPass = drcNoClear ? sc.passNoClear : sc.pass;
+    bi.framebuffer = drcNoClear ? sc.fbsNoClear[idx] : sc.fbs[idx];
     bi.renderArea = {{0, 0}, out};
     bi.clearValueCount = 1;
     bi.pClearValues = &clear;
@@ -2444,24 +2464,25 @@ void present_drc_window() {
     VkRect2D scissor{{0, 0}, out};
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &scissor);
-    if (sc.pipeline && !(page && page->covers())) {
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, sc.pipeline);
+    if (VkPipeline drcPipe = drcNoClear ? sc.pipelineNoClear : sc.pipeline; drcPipe && !(page && page->covers())) {
+    VkPipeline drcFast = drcNoClear ? sc.pipelineNoClearFast : sc.pipelineFast;
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, drcPipe);
     if (entry) {
         const float w = (float)sc.extent.width, h = (float)sc.extent.height, k = std::max(w / 16, h / 9);
         const ScreenRect all{(w - 16 * k) / 2, h - 9 * k, 16 * k, 9 * k};
-        draw_screen(cmd, shown, all, sc.extent, 0, 0, false, {}, sc.turn);
+        draw_screen(cmd, shown, all, sc.extent, 0, 0, false, {}, sc.turn, false, drcPipe, drcFast);
         if (const float edge = std::floor(all.x + all.w * g_drc_entry_paper); g_drc_entry_paper < 1 && edge < w) {
             const int32_t x = (int32_t)std::max(0.0f, edge);
             scissor = turned({{x, 0}, {sc.extent.width - x, sc.extent.height}}, sc.extent, sc.turn);
             vkCmdSetScissor(cmd, 0, 1, &scissor);
-            draw_screen(cmd, shown, {(float)x, all.y, all.w * 40, all.h}, sc.extent, 1, 0, false, {}, sc.turn);
+            draw_screen(cmd, shown, {(float)x, all.y, all.w * 40, all.h}, sc.extent, 1, 0, false, {}, sc.turn, false, drcPipe, drcFast);
         }
     } else if (!right && !covered) {
-        draw_screen(cmd, shown, ScreenRect{}, sc.extent, 0, made, true, {}, sc.turn);
+        draw_screen(cmd, shown, ScreenRect{}, sc.extent, 0, made, true, {}, sc.turn, false, drcPipe, drcFast);
     } else if (!covered) {
-        if (around) draw_screen(cmd, R.tv, ScreenRect{}, sc.extent, 2, 0, false, {}, sc.turn);
+        if (around) draw_screen(cmd, R.tv, ScreenRect{}, sc.extent, 2, 0, false, {}, sc.turn, false, drcPipe, drcFast);
         draw_screen(cmd, shown, ScreenRect{}, sc.extent, paper ? 2 : tvInDrc ? 0 : shown.fill ? 1 : drc_fit_mode(g_drc_shape.load(std::memory_order_relaxed)),
-                    tvInDrc ? 0 : spread_aspect(sc.extent.width, sc.extent.height), false, around ? g_cut_missing : std::array<float, 2>{}, sc.turn);
+                    tvInDrc ? 0 : spread_aspect(sc.extent.width, sc.extent.height), false, around ? g_cut_missing : std::array<float, 2>{}, sc.turn, false, drcPipe, drcFast);
     }
     }
     if (page) page->draw(cmd, sc.pass, sc.format, sc.extent);

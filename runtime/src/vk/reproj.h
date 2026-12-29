@@ -32,5 +32,7 @@ struct Shown {
     std::function<VkCommandBuffer(VkCommandBuffer cmd, int made)> done;
 };
 void record(VkCommandBuffer cmd, const Shown& to);
+void forget_image(VkImage img);
+void forget_window_views();
 void destroy();
 }  // namespace gfx::rp

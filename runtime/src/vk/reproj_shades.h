@@ -79,10 +79,10 @@ float under(int m, int k, vec3 at, float slope) {
  vec2 c = at.xy * size, to = m == 0 ? sun.cell[k].xy : sun.cell[k].zw;
  if (to.x < -1e5 || at.z != clamp(at.z, 0.0, 1.0) || any(lessThan(c, box.xy)) || any(greaterThanEqual(c, box.zw))) return 0.0;
  float z = at.z - slope, sum = 0.0;
+ vec2 invBare = 1.0 / vec2(textureSize(bareImg, 0));
  for (int i = 0; i < 4; i++) {
   vec2 t = clamp((at.xy + (vec2(i & 1, i >> 1) * 2.0 - 1.0) * 0.0006) * size - 0.5, box.xy, max(box.zw - 1.01, box.xy)), f = fract(t);
-  ivec2 b = ivec2(floor(t) + to);
-  vec4 g = step(vec4(z), vec4(texelFetch(bareImg, b, 0).r, texelFetch(bareImg, b + ivec2(1, 0), 0).r, texelFetch(bareImg, b + ivec2(0, 1), 0).r, texelFetch(bareImg, b + 1, 0).r));
+  vec4 g = step(vec4(z), textureGather(bareImg, (floor(t) + to + 1.0) * invBare, 0).wzxy);
   sum += mix(mix(g.x, g.y, f.x), mix(g.z, g.w, f.x), f.y);
  }
  return 1.0 - 0.25 * sum;
