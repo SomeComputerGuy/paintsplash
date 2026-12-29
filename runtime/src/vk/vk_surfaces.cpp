@@ -76,7 +76,8 @@ __attribute__((target("crc"))) static uint64_t content_hash_crc(const uint8_t* p
 uint64_t content_hash(const uint8_t* p, size_t n) {
 #ifdef SURF_HAS_CRC32
     if (g_surf_has_crc) return content_hash_crc(p, n);
-#elif defined(SURF_HAS_SSE_CRC32)
+#endif
+#ifdef SURF_HAS_SSE_CRC32
     const size_t step = n > (1 << 16) ? 64 : 8;
     const size_t skew = step == 64 ? 8 : 0;
     uint64_t a = 0x243F6A8885A308D3ull, b = 0x13198A2E03707344ull, c = 0xA4093822299F31D0ull, d = 0x082EFA98EC4E6C89ull;
@@ -100,7 +101,7 @@ uint64_t content_hash(const uint8_t* p, size_t n) {
     if (step == 8)
         for (; i < n; i++) a = _mm_crc32_u8((uint32_t)a, p[i]);
     return (a ^ (b << 17 | b >> 47)) * 0xFF51AFD7ED558CCDull ^ (c ^ (d << 41 | d >> 23)) * 0xC4CEB9FE1A85EC53ull ^ n;
-#endif
+#else
     const size_t step = n > (1 << 16) ? 64 : 8;
     uint64_t a = 0x243F6A8885A308D3ull, b = 0x13198A2E03707344ull, c = 0xA4093822299F31D0ull, d = 0x082EFA98EC4E6C89ull;
     auto lane = [](uint64_t& h, const uint8_t* q) {
@@ -121,6 +122,7 @@ uint64_t content_hash(const uint8_t* p, size_t n) {
     if (step == 8)
         for (; i < n; i++) a = (a ^ p[i]) * 0x100000001B3ull;
     return (a ^ (b << 17 | b >> 47)) * 0xFF51AFD7ED558CCDull ^ (c ^ (d << 41 | d >> 23)) * 0xC4CEB9FE1A85EC53ull ^ n;
+#endif
 }
 
 static uint64_t g_write_seq = 0;
