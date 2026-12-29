@@ -824,25 +824,27 @@ static bool proj_point_sse(uint32_t p, uint32_t m) {
 }
 
 __attribute__((target("sse4.1,fma")))
-static void bone_euler_sse(uint32_t localBase, uint32_t srcBase, uint32_t mapPtr, uint32_t count) {
+static inline void bone_trig_sse(float a, __m128d vInvPi, __m128d vBias, float& s_out, float& c_out) {
     constexpr float kScale = 5.960464477539063e-08f;
+    constexpr uint32_t kLut = 0x1009EFECu;
+    const double d = _mm_cvtsd_f64(_mm_fmadd_sd(_mm_set_sd((double)a), vInvPi, vBias));
+    uint64_t du;
+    memcpy(&du, &d, 8);
+    const uint32_t lo = (uint32_t)du;
+    const float frac = (float)(lo & 0x00FFFFFFu) * kScale;
+    const __m128 e = ld_f4_sse(kLut + ((lo >> 24) & 0xFFu) * 16u);
+    float ef[4];
+    _mm_storeu_ps(ef, e);
+    s_out = _mm_cvtss_f32(_mm_fmadd_ss(_mm_set_ss(ef[2]), _mm_set_ss(frac), _mm_set_ss(ef[0])));
+    c_out = _mm_cvtss_f32(_mm_fmadd_ss(_mm_set_ss(ef[3]), _mm_set_ss(frac), _mm_set_ss(ef[1])));
+}
+
+__attribute__((target("sse4.1,fma")))
+static void bone_euler_sse(uint32_t localBase, uint32_t srcBase, uint32_t mapPtr, uint32_t count) {
     constexpr double kBias = 3145728.0;
     constexpr double kInvPi = 0.3183098861837907;
-    constexpr uint32_t kLut = 0x1009EFECu;
     const __m128d vInvPi = _mm_set_sd(kInvPi);
     const __m128d vBias = _mm_set_sd(kBias);
-    auto trig = [&](float a, float& s_out, float& c_out) {
-        const double d = _mm_cvtsd_f64(_mm_fmadd_sd(_mm_set_sd((double)a), vInvPi, vBias));
-        uint64_t du;
-        memcpy(&du, &d, 8);
-        const uint32_t lo = (uint32_t)du;
-        const float frac = (float)(lo & 0x00FFFFFFu) * kScale;
-        const __m128 e = ld_f4_sse(kLut + ((lo >> 24) & 0xFFu) * 16u);
-        float ef[4];
-        _mm_storeu_ps(ef, e);
-        s_out = _mm_cvtss_f32(_mm_fmadd_ss(_mm_set_ss(ef[2]), _mm_set_ss(frac), _mm_set_ss(ef[0])));
-        c_out = _mm_cvtss_f32(_mm_fmadd_ss(_mm_set_ss(ef[3]), _mm_set_ss(frac), _mm_set_ss(ef[1])));
-    };
     for (uint32_t i = 0; i < count; i++) {
         const uint32_t idxRaw = ld32(mapPtr + i * 4u);
         if ((int32_t)idxRaw < 0) continue;
@@ -855,9 +857,9 @@ static void bone_euler_sse(uint32_t localBase, uint32_t srcBase, uint32_t mapPtr
         st32(dst + 0x2Cu, ld32(src + 0x14u));
         st32(dst + 0x3Cu, ld32(src + 0x18u));
         float sx, cx, sy, cy, sz, cz;
-        trig(ldf(src + 0x20u), sx, cx);
-        trig(ldf(src + 0x24u), sy, cy);
-        trig(ldf(src + 0x28u), sz, cz);
+        bone_trig_sse(ldf(src + 0x20u), vInvPi, vBias, sx, cx);
+        bone_trig_sse(ldf(src + 0x24u), vInvPi, vBias, sy, cy);
+        bone_trig_sse(ldf(src + 0x28u), vInvPi, vBias, sz, cz);
         const float sx_sy = sx * sy, cx_cz = cx * cz, cx_sz = cx * sz;
         const float sx_sz = sx * sz, sx_cz = sx * cz;
         stf(dst + 0x10u, cy * cz);

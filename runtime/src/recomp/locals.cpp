@@ -141,6 +141,13 @@ public:
         for (size_t i = 0; i < slots.size(); i++)
             for (uint32_t b = slots[i].off; b < slots[i].off + slots[i].size; b++) byteSlot[b] = (int)i;
         noEabi = f.hasFnAttribute("paintsplash-noeabi") || opt.preserve;
+        auto parseConst = [&](llvm::StringRef name) -> uint32_t {
+            if (!f.hasFnAttribute(name)) return 0u;
+            unsigned long v = strtoul(f.getFnAttribute(name).getValueAsString().str().c_str(), nullptr, 10);
+            return (uint32_t)v;
+        };
+        r2Const = parseConst("paintsplash-r2");
+        r13Const = parseConst("paintsplash-r13");
         for (size_t i = 0; i < slots.size(); i++) (slots[i].keepAtReturn || noEabi ? keepAtReturn : scratch).set(i);
         // the CR bits (but bit 6, the vararg float flag) and XER: not read by an EABI callee (writeback)
         auto mark = [&](uint32_t off) {
@@ -208,6 +215,7 @@ private:
     // (_savegpr_N: the frame in r11, LR kept in r0 across the call) don't follow the EABI.
     // Instruction hooks (site_*), the runtime's helpers and tail calls get every changed register.
     bool noEabi = false;
+    uint32_t r2Const = 0, r13Const = 0;
     bool eabi_call(llvm::CallBase* cb) const {
         if (noEabi || cb->isMustTailCall()) return false;
         llvm::Function* f = cb->getCalledFunction();
@@ -424,6 +432,14 @@ private:
         for (size_t i = 0; i < slots.size(); i++) {
             if (!which.test(i)) continue;
             const Slot& s = slots[i];
+            if (toCopy && r2Const && s.off == offsetof(Cpu, r) + 4 * 2) {
+                B.CreateStore(B.getInt32(r2Const), at(B, A, s.off));
+                continue;
+            }
+            if (toCopy && r13Const && s.off == offsetof(Cpu, r) + 4 * 13) {
+                B.CreateStore(B.getInt32(r13Const), at(B, A, s.off));
+                continue;
+            }
             llvm::Value* from = at(B, toCopy ? c : (llvm::Value*)A, s.off);
             llvm::Value* to = at(B, toCopy ? (llvm::Value*)A : c, s.off);
             if (pairs.test(i) && (s.off - offsetof(Cpu, f)) % 16 == 0 && which.test(i + 1)) {

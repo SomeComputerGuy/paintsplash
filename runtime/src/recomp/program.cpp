@@ -13,7 +13,7 @@
 namespace recomp {
 namespace {
 
-constexpr uint32_t SHT_SYMTAB = 2, SHT_RELA = 4, SHT_RPL_IMPORTS = 0x80000002u;
+constexpr uint32_t SHT_SYMTAB = 2, SHT_RELA = 4, SHT_RPL_IMPORTS = 0x80000002u, SHT_RPL_FILEINFO = 0x80000004u;
 constexpr uint32_t R_PPC_ADDR32 = 1, R_PPC_ADDR16_LO = 4, R_PPC_ADDR16_HI = 5, R_PPC_ADDR16_HA = 6, R_PPC_REL24 = 10;
 constexpr size_t kMaxFileSize = 32u << 20, kMaxSectionSize = 32u << 20, kMaxInflatedTotal = 64u << 20;
 constexpr uint32_t kMaxSections = 128, kMaxSymbols = 8192, kMaxRelocations = 500000;
@@ -60,6 +60,48 @@ bool no_fallthrough(uint32_t w) {
     if (op == 19 && (((w >> 1) & 0x3FF) == 16 || ((w >> 1) & 0x3FF) == 528))
         return !(w & 1) && (w & 0x02800000u) == 0x02800000u;
     return false;
+}
+
+bool may_write_gpr(uint32_t w, uint32_t reg) {
+    if (decode(w).kind == Kind::Unhandled) return true;
+    const uint32_t op = w >> 26, rd = (w >> 21) & 31, ra = (w >> 16) & 31;
+    switch (op) {
+    case 4: {
+        const uint32_t xo6 = (w >> 1) & 63;
+        return (xo6 == 38 || xo6 == 39) && ra == reg;
+    }
+    case 7: case 8: case 12: case 13: case 14: case 15:
+    case 32: case 34: case 40: case 42:
+        return rd == reg;
+    case 33: case 35: case 41: case 43:
+        return rd == reg || ra == reg;
+    case 46:
+        return reg >= rd;
+    case 20: case 21: case 23: case 24: case 25: case 26: case 27: case 28: case 29:
+    case 37: case 39: case 45: case 49: case 51: case 53: case 55: case 57: case 61:
+        return ra == reg;
+    case 31: {
+        const uint32_t xo = (w >> 1) & 1023;
+        if (xo == 533 || xo == 597) return true;
+        switch (xo) {
+        case 0: case 4: case 32: case 54: case 86: case 144: case 150: case 151: case 215: case 246:
+        case 278: case 407: case 467: case 470: case 512: case 535:
+        case 598: case 599: case 662: case 663: case 725: case 727:
+        case 854: case 918: case 982: case 983: case 1014:
+            return false;
+        case 24: case 26: case 28: case 60: case 124: case 183: case 247: case 284:
+        case 316: case 412: case 439: case 444: case 476: case 536: case 567:
+        case 631: case 695: case 759: case 792: case 824: case 922: case 954:
+            return ra == reg;
+        case 55: case 119: case 311: case 375:
+            return rd == reg || ra == reg;
+        default:
+            return rd == reg;
+        }
+    }
+    default:
+        return false;
+    }
 }
 
 const CodePatch* g_patch = nullptr;
@@ -140,6 +182,13 @@ bool Program::parse(const std::vector<uint8_t>& d, std::string& err) {
     }
     for (auto& s : secs)
         if (!read_name(secs[shstrndx].data, s.nameOff, nameBudget, s.name)) return err = "corrupt section names", false;
+    sdaBase = sda2Base = r2Const = r13Const = 0;
+    for (auto& s : secs) {
+        if (s.type == SHT_RPL_FILEINFO && s.data.size() >= 0x5A && be32(&s.data[0]) == 0xCAFE0402u) {
+            sdaBase = be32(&s.data[0x24]);
+            sda2Base = be32(&s.data[0x28]);
+        }
+    }
     const Section* text = nullptr;
     for (auto& s : secs)
         if (s.name == ".text") text = &s;
@@ -405,6 +454,14 @@ void Program::discover() {
         uint32_t a = textLo + 4 * (uint32_t)i;
         if (!live.count(a) && decode(words[i]).kind == Kind::Unhandled) dataWords.insert(a);
     }
+    bool writesR2 = false, writesR13 = false;
+    for_each_word([&](uint32_t a, uint32_t w) {
+        if (dataWords.count(a)) return;
+        if (may_write_gpr(w, 2)) writesR2 = true;
+        if (may_write_gpr(w, 13)) writesR13 = true;
+    });
+    r2Const = (sda2Base && !writesR2) ? sda2Base : 0u;
+    r13Const = (sdaBase && !writesR13) ? sdaBase : 0u;
 }
 
 void Program::forget_code() {

@@ -42,6 +42,8 @@ struct Program {
 
     std::string sha256;
     uint32_t entry = 0;  // ELF entry point
+    uint32_t sdaBase = 0, sda2Base = 0;
+    uint32_t r2Const = 0, r13Const = 0;
     uint32_t textLo = 0, textHi = 0;
     std::vector<uint32_t> words;  // .text, host order
     uint32_t caveLo = 0, caveHi = 0;  // code cave (CodePatch), empty without one

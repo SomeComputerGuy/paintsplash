@@ -138,6 +138,9 @@ struct SingleBitsPass : llvm::PassInfoMixin<SingleBitsPass> {
         if (auto* u = dyn_cast<UnaryOperator>(v); u && u->getOpcode() == Instruction::FNeg) {
             return done[v] = b.CreateFNeg(as_float(u->getOperand(0), u, done));
         }
+        if (auto* c = dyn_cast<CallInst>(v); c && c->getIntrinsicID() == Intrinsic::fabs) {
+            return done[v] = b.CreateUnaryIntrinsic(Intrinsic::fabs, as_float(c->getArgOperand(0), c, done));
+        }
         return done[v] = b.CreateFPTrunc(v, ty);
     }
     static bool narrow_phis(llvm::Function& f) {
@@ -145,7 +148,13 @@ struct SingleBitsPass : llvm::PassInfoMixin<SingleBitsPass> {
         SmallVector<FPTruncInst*, 32> cuts;
         for (BasicBlock& b : f)
             for (Instruction& i : b)
-                if (auto* t = dyn_cast<FPTruncInst>(&i); t && t->getType()->getScalarType()->isFloatTy() && isa<PHINode, SelectInst, UnaryOperator, ExtractElementInst, InsertElementInst, ShuffleVectorInst>(t->getOperand(0))) cuts.push_back(t);
+                if (auto* t = dyn_cast<FPTruncInst>(&i); t && t->getType()->getScalarType()->isFloatTy()) {
+                    Value* op = t->getOperand(0);
+                    auto* ci = dyn_cast<CallInst>(op);
+                    if (isa<PHINode, SelectInst, UnaryOperator, ExtractElementInst, InsertElementInst, ShuffleVectorInst>(op) ||
+                        (ci && ci->getIntrinsicID() == Intrinsic::fabs))
+                        cuts.push_back(t);
+                }
         DenseMap<Value*, Value*> done;
         bool changed = false;
         for (FPTruncInst* t : cuts) {

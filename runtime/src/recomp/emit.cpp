@@ -175,6 +175,8 @@ private:
         F = fn;
         const uint32_t start = cur;
         if (start >= P.caveLo && start < P.caveHi) F->addFnAttr("paintsplash-noeabi");
+        if (P.r2Const) F->addFnAttr("paintsplash-r2", std::to_string(P.r2Const));
+        if (P.r13Const) F->addFnAttr("paintsplash-r13", std::to_string(P.r13Const));
         c = F->getArg(0);
         auto* entry = llvm::BasicBlock::Create(C, "entry", F);  // first: the function's entry block
         collect_labels();
@@ -211,7 +213,7 @@ private:
                 if (!B.GetInsertBlock()->hasTerminator()) B.CreateBr(it->second);
                 B.SetInsertPoint(it->second);
                 if (loopHeads.count(a)) {
-                    loop_barrier();
+                    if (barrierLoopHeads.count(a)) loop_barrier();
                     if (spins.count(a)) core_check();
                 }
                 trace(a);
@@ -269,6 +271,7 @@ private:
     uint32_t cur = 0, end = 0;
     std::map<uint32_t, llvm::BasicBlock*> blocks;
     std::set<uint32_t> loopHeads;
+    std::set<uint32_t> barrierLoopHeads;
     std::map<uint32_t, llvm::BasicBlock*> resumes;  // a call's return address -> the call (see emit)
 
     // ---- symbols
@@ -313,9 +316,9 @@ private:
     // an indirect call or jump to the address in pc: game code is looked up in g_ppc_text_table
     // right here (one range check and load); anything else, or an address without a function, goes
     // through ppc_dispatch (imports, HLE, host functions, the error for an unknown address)
-    void dispatch(bool isTail) {
+    void dispatch(llvm::Value* pcVal, bool isTail) {
         llvm::Function* d = external("ppc_dispatch");
-        llvm::Value* off = B.CreateSub(load32(offsetof(Cpu, pc)), B.getInt32(0x02000000));
+        llvm::Value* off = B.CreateSub(pcVal, B.getInt32(0x02000000));
         llvm::Value* inText = B.CreateICmpULT(off, B.getInt32(0x01000000));
         llvm::Value* idx = B.CreateSelect(inText, B.CreateLShr(off, 2), B.getInt32(0));
         llvm::GlobalVariable* table = M.getGlobalVariable("g_ppc_text_table");
@@ -325,11 +328,27 @@ private:
         base->setMetadata(llvm::LLVMContext::MD_invariant_load, llvm::MDNode::get(C, {}));
         llvm::Value* fn = B.CreateLoad(ptrTy, B.CreateInBoundsGEP(ptrTy, base, B.CreateZExt(idx, B.getInt64Ty())));
         llvm::Value* found = B.CreateAnd(inText, B.CreateICmpNE(fn, llvm::ConstantPointerNull::get(ptrTy)));
-        llvm::Value* target = B.CreateSelect(found, fn, d);
-        llvm::CallInst* ci = B.CreateCall(fnTy, target, {c});
+        auto* fast = llvm::BasicBlock::Create(C, "", F);
+        auto* slow = llvm::BasicBlock::Create(C, "", F);
+        auto* after = isTail ? nullptr : llvm::BasicBlock::Create(C, "", F);
+        B.CreateCondBr(found, fast, slow, llvm::MDBuilder(C).createBranchWeights(1 << 20, 1));
+        B.SetInsertPoint(fast);
+        llvm::CallInst* fci = B.CreateCall(fnTy, fn, {c});
         if (isTail) {
-            ci->setTailCallKind(llvm::CallInst::TCK_MustTail);
+            fci->setTailCallKind(llvm::CallInst::TCK_MustTail);
             B.CreateRetVoid();
+        } else {
+            B.CreateBr(after);
+        }
+        B.SetInsertPoint(slow);
+        store32(offsetof(Cpu, pc), pcVal);
+        llvm::CallInst* sci = B.CreateCall(fnTy, d, {c});
+        if (isTail) {
+            sci->setTailCallKind(llvm::CallInst::TCK_MustTail);
+            B.CreateRetVoid();
+        } else {
+            B.CreateBr(after);
+            B.SetInsertPoint(after);
         }
     }
     void loop_barrier() {
@@ -353,25 +372,71 @@ private:
     void collect_labels() {
         blocks.clear();
         loopHeads.clear();
+        barrierLoopHeads.clear();
+        std::map<uint32_t, uint32_t> maxBack;
         for (uint32_t a = cur; a < end; a += 4) {
             uint32_t w = P.word(a), op = w >> 26;
             uint32_t t = 0xFFFFFFFFu;
+            bool pureBdnz = false;
             if (op == 18 && !(w & 1) && !P.importCalls.count(a)) t = (uint32_t)(sext(w & 0x03FFFFFC, 26) + (w & 2 ? 0 : (int32_t)a));
-            if (op == 16 && !(w & 1)) t = (uint32_t)(sext(w & 0xFFFC, 16) + (w & 2 ? 0 : (int32_t)a));
+            if (op == 16 && !(w & 1)) {
+                t = (uint32_t)(sext(w & 0xFFFC, 16) + (w & 2 ? 0 : (int32_t)a));
+                pureBdnz = (((w >> 21) & 0x1E) == 0x10);
+            }
             if (t >= cur && t < end && !P.dataWords.count(t)) {
                 label(t);
-                if (t <= a) loopHeads.insert(t);
+                if (t <= a) {
+                    loopHeads.insert(t);
+                    if (!pureBdnz) barrierLoopHeads.insert(t);
+                    maxBack[t] = std::max(maxBack[t], a);
+                }
             }
-            if (op == 19 && ((w >> 1) & 0x3FF) == 528 && !(w & 1)) {  // bcctr: jump table?
+            if (op == 19 && ((w >> 1) & 0x3FF) == 528 && !(w & 1)) {
                 auto jt = P.jumpTables.find(a);
                 if (jt != P.jumpTables.end())
                     for (uint32_t i = 0; i < jt->second.count; i++) {
                         uint32_t slot = jt->second.table + jt->second.size * i;
                         if (slot >= cur && slot < end) {
                             label(slot);
-                            if (slot <= a) loopHeads.insert(slot);
+                            if (slot <= a) {
+                                loopHeads.insert(slot);
+                                barrierLoopHeads.insert(slot);
+                            }
                         }
                     }
+            }
+        }
+        for (uint32_t h : loopHeads) {
+            if (barrierLoopHeads.count(h)) continue;
+            if (spins.count(h)) {
+                barrierLoopHeads.insert(h);
+                continue;
+            }
+            const uint32_t hi = maxBack[h];
+            for (uint32_t x = h; x <= hi; x += 4) {
+                if (H.sites.count(x) || fences.count(x) || P.importCalls.count(x) || P.undefCalls.count(x)) {
+                    barrierLoopHeads.insert(h);
+                    break;
+                }
+                const uint32_t w = P.word(x), op = w >> 26;
+                if ((op == 18 || op == 16) && (w & 1)) {
+                    barrierLoopHeads.insert(h);
+                    break;
+                }
+                if (op == 19) {
+                    const uint32_t xo = (w >> 1) & 0x3FF;
+                    if (xo == 150 || ((xo == 16 || xo == 528) && (w & 1))) {
+                        barrierLoopHeads.insert(h);
+                        break;
+                    }
+                } else if (op == 31) {
+                    const uint32_t xo = (w >> 1) & 0x3FF;
+                    const uint32_t spr = ((w >> 16) & 0x1F) | (((w >> 11) & 0x1F) << 5);
+                    if (xo == 20 || xo == 150 || xo == 598 || xo == 854 || (xo == 467 && spr == 9)) {
+                        barrierLoopHeads.insert(h);
+                        break;
+                    }
+                }
             }
         }
     }
@@ -402,8 +467,7 @@ private:
             return;
         }
         if (std::binary_search(P.entries.begin(), P.entries.end(), tgt)) return tail(guest("f_" + sym(tgt)));
-        store32(offsetof(Cpu, pc), tgt);
-        dispatch(true);
+        dispatch(B.getInt32(tgt), true);
     }
     void call(uint32_t addr, uint32_t tgt) {
         auto ic = P.importCalls.find(addr);
@@ -418,8 +482,7 @@ private:
         if (tgt == addr + 4) {
             if ((P.word(addr) >> 26) == 18 && tgt == end) {
                 if (std::binary_search(P.entries.begin(), P.entries.end(), tgt)) return tail(guest("f_" + sym(tgt)));
-                store32(offsetof(Cpu, pc), tgt);
-                return dispatch(true);
+                return dispatch(B.getInt32(tgt), true);
             }
             return;
         }
@@ -427,8 +490,7 @@ private:
             B.CreateCall(guest("f_" + sym(tgt)), {c});
             return;
         }
-        store32(offsetof(Cpu, pc), tgt);
-        dispatch(false);
+        dispatch(B.getInt32(tgt), false);
     }
     void indirect_jump(uint32_t addr) {
         llvm::Value* ctr = load32(offsetof(Cpu, ctr));
@@ -449,8 +511,7 @@ private:
             B.CreateBr(fallback);
         }
         B.SetInsertPoint(fallback);
-        store32(offsetof(Cpu, pc), ctr);
-        dispatch(true);
+        dispatch(ctr, true);
     }
 
     // bc-family condition (nullptr: always); the ctr decrement is emitted before
@@ -551,8 +612,7 @@ private:
                     resume_point(a);
                     llvm::Value* t = load32(lr ? offsetof(Cpu, lr) : offsetof(Cpu, ctr));
                     store32(offsetof(Cpu, lr), a + 4);
-                    store32(offsetof(Cpu, pc), t);
-                    dispatch(false);
+                    dispatch(t, false);
                 } else if (lr) {
                     B.CreateRetVoid();
                 } else {
@@ -588,7 +648,7 @@ static bool is_tiny_leaf(const Program& prog, const Hooks& hooks, uint32_t f, ui
 }
 
 std::vector<uint32_t> inline_copies(const Program& prog, const Hooks& hooks, const std::vector<uint32_t>& functions) {
-    constexpr uint32_t kMaxBytes = 128, kFarLeafBytes = 64, kReach = 256 << 10;
+    constexpr uint32_t kMaxBytes = 128, kFarLeafBytes = 128, kReach = 256 << 10;
     std::set<uint32_t> seen(functions.begin(), functions.end());
     std::vector<uint32_t> work = functions, copies;
     while (!work.empty()) {
