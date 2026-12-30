@@ -1426,6 +1426,11 @@ static bool open_device() {
         vkGetPhysicalDeviceProperties(pd, &pr);
         return pr.deviceType != VK_PHYSICAL_DEVICE_TYPE_CPU;
     });
+    std::stable_partition(pds.begin(), pds.end(), [](VkPhysicalDevice pd) {
+        VkPhysicalDeviceProperties pr{};
+        vkGetPhysicalDeviceProperties(pd, &pr);
+        return pr.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU;
+    });
     VkSurfaceKHR probeSurface = VK_NULL_HANDLE;
     if (ANativeWindow* presentWindow = present_window_snapshot()) {
         if (native_window::create_surface(R.instance, presentWindow, &probeSurface) != VK_SUCCESS) {

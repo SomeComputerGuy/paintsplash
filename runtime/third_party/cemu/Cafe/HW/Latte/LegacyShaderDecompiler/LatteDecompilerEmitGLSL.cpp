@@ -2620,6 +2620,15 @@ void _emitTEXSampleTextureCode(LatteDecompilerShaderContext* shaderContext, Latt
 			src->add(",");
 			_emitTEXSampleCoordInputComponent(shaderContext, texInstruction, 1, LATTE_DECOMPILER_DTYPE_FLOAT);
 			src->add(")");
+			if (hasOffset && texDim == Latte::E_DIM::DIM_2D &&
+				(texOpcode == GPU7_TEX_INST_SAMPLE || texOpcode == GPU7_TEX_INST_SAMPLE_L ||
+				 texOpcode == GPU7_TEX_INST_SAMPLE_LZ))
+			{
+				const auto unit = texInstruction->textureFetch.textureIndex;
+				src->addFmt(" + vec2({}, {}) * (abs(uf_tex{}Scale) - vec2(1.0)) / vec2(textureSize({}{}, 0))",
+					texInstruction->textureFetch.offsetX / 2, texInstruction->textureFetch.offsetY / 2,
+					unit, _getTextureUnitVariablePrefixName(shaderContext->shader->shaderType), unit);
+			}
 			// avoid truncate to effectively round downwards on texel edges
 			if (ActiveSettings::ForceSamplerRoundToPrecision())
 				src->addFmt("+ vec2(1.0)/vec2(textureSize({}{}, 0))/512.0", _getTextureUnitVariablePrefixName(shaderContext->shader->shaderType), texInstruction->textureFetch.textureIndex);
@@ -2781,6 +2790,9 @@ void _emitTEXGetTextureResInfoCode(LatteDecompilerShaderContext* shaderContext, 
 		src->addFmt("ivec4 info = ivec4(textureSize({}, mip).xy, 0, levels);" _CRLF, texture);
 	else
 		src->addFmt("ivec4 info = ivec4(textureSize({}, mip), levels);" _CRLF, texture);
+	if (dim == Latte::E_DIM::DIM_2D || dim == Latte::E_DIM::DIM_2D_ARRAY)
+		src->addFmt("info.xy = ivec2(round(vec2(info.xy) / abs(uf_tex{}Scale)));" _CRLF,
+			texInstruction->textureFetch.textureIndex);
 
 	for (sint32 i = 0; i < 4; ++i)
 	{
@@ -4198,9 +4210,9 @@ void LatteDecompiler_emitGLSLShader(LatteDecompilerShaderContext* shaderContext,
 				if (frontFace_allBits)
 					cemu_assert_debug(false);
 				if (shaderContext->typeTracker.defaultDataType == LATTE_DECOMPILER_DTYPE_SIGNED_INT)
-					src->addFmt("{}.{} = floatBitsToInt(gl_FrontFacing?1.0:0.0);" _CRLF, _getRegisterVarName(shaderContext, frontFace_regIndex), _getElementStrByIndex(frontFace_chan));
+					src->addFmt("{}.{} = floatBitsToInt(gl_FrontFacing?1.0:-1.0);" _CRLF, _getRegisterVarName(shaderContext, frontFace_regIndex), _getElementStrByIndex(frontFace_chan));
 				else if (shaderContext->typeTracker.defaultDataType == LATTE_DECOMPILER_DTYPE_FLOAT)
-					src->addFmt("{}.{} = gl_FrontFacing?1.0:0.0;" _CRLF, _getRegisterVarName(shaderContext, frontFace_regIndex), _getElementStrByIndex(frontFace_chan));
+					src->addFmt("{}.{} = gl_FrontFacing?1.0:-1.0;" _CRLF, _getRegisterVarName(shaderContext, frontFace_regIndex), _getElementStrByIndex(frontFace_chan));
 				else
 					cemu_assert_debug(false);
 			}

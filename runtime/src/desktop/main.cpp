@@ -52,7 +52,9 @@
 #include "pointer.h"
 #include "profiles.h"
 #include "stage.h"
+#include "steam_overlay.h"
 #include "updater.h"
+#include "wayland_startup.h"
 
 bool fs_save_busy(std::chrono::steady_clock::time_point now);
 #ifdef __APPLE__
@@ -307,6 +309,10 @@ int run(int argc, char** argv) {
     if (!has_desktop_files()) SDL_SetHint(SDL_HINT_VIDEO_WAYLAND_ALLOW_LIBDECOR, "0");
 #endif
     if (!SDL_Init(a.prepare ? 0 : SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) return fail(std::string("no window system: ") + SDL_GetError());
+    if (!a.prepare) {
+        desktop::wayland_startup::configure();
+        desktop::steam_overlay::start();
+    }
 #ifdef __linux__
     watch_display();
 #endif

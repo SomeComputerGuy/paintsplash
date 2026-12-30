@@ -1179,7 +1179,7 @@ static void journal_open(const std::string& dir) {
 }
 static void spirv_cache_open_local(const std::string& dir) {
     journal_open(dir);
-    uint64_t fp = hash_bytes("ps-spirv3", 9) ^ (uint64_t(GLSLANG_VERSION_MAJOR) << 48) ^
+    uint64_t fp = hash_bytes("ps-spirv4", 9) ^ (uint64_t(GLSLANG_VERSION_MAJOR) << 48) ^
                   (uint64_t(GLSLANG_VERSION_MINOR) << 32) ^ (uint64_t(GLSLANG_VERSION_PATCH) << 16);
     if (vk_full_precision()) fp ^= 0x465550525243ull;
     spirv_cache_open(dir, fp);
@@ -7306,7 +7306,7 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
         LATTE_DB_DEPTH_CONTROL dc;
         memcpy(&dc, &stDepthControl, 4);
         bool backSeparate = dc.get_BACK_STENCIL_ENABLE();
-        const uint32_t stencil[6] = {sf.get_STENCILREF_F(), sbk.get_STENCILREF_B(), sf.get_STENCILMASK_F(), sf.get_STENCILWRITEMASK_F(),
+        const uint32_t stencil[6] = {sf.get_STENCILREF_F(), backSeparate ? sbk.get_STENCILREF_B() : sf.get_STENCILREF_F(), sf.get_STENCILMASK_F(), sf.get_STENCILWRITEMASK_F(),
                                      backSeparate ? sbk.get_STENCILMASK_B() : sf.get_STENCILMASK_F(),
                                      backSeparate ? sbk.get_STENCILWRITEMASK_B() : sf.get_STENCILWRITEMASK_F()};
         if (!g_ds.valid || memcmp(stencil, g_ds.stencil, sizeof stencil) != 0) {

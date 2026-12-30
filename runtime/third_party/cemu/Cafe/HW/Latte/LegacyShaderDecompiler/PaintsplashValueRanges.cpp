@@ -935,7 +935,7 @@ namespace
 			{
 				// the emitter does not write the flag in every program, so the register's old value stays possible
 				Range& face = gprRanges[(control >> 12) & 0x1F][(control >> 9) & 3];
-				face = asNewValue(eitherOf(face, {0.0, 1.0}));
+				face = asNewValue(eitherOf(face, {-1.0, 1.0}));
 			}
 		}
 

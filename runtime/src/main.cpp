@@ -38,6 +38,7 @@ bool driver_fallback();
 #include "runtime.h"
 #include "savestate.h"
 #include "crash_info.h"
+#include "crash_redact.h"
 #include "gameid.h"
 #include "release.h"
 #if defined(_WIN32) || defined(__APPLE__)
@@ -142,13 +143,27 @@ static void clear_probe_if_game_crash(uintptr_t pc, uintptr_t lr) {
 }
 #endif
 
-static void crash_write(const char* buf, int n) {
-    if (n <= 0) return;
+static crash_context::Redactor g_crash_redactor;
+
+static void raw_crash_write(int, const char* buf, size_t n) {
+    if (!n) return;
     write(2, buf, n);
     if (g_crash_fd >= 0) write(g_crash_fd, buf, n);
 #ifdef __ANDROID__
-    __android_log_write(ANDROID_LOG_ERROR, "paintsplash", buf);
+    char tmp[1024];
+    for (size_t off = 0; off < n;) {
+        const size_t chunk = std::min<size_t>(n - off, sizeof tmp - 1);
+        memcpy(tmp, buf + off, chunk);
+        tmp[chunk] = 0;
+        __android_log_write(ANDROID_LOG_ERROR, "paintsplash", tmp);
+        off += chunk;
+    }
 #endif
+}
+
+static void crash_write(const char* buf, int n) {
+    if (n <= 0) return;
+    g_crash_redactor.write(g_crash_fd, std::string_view(buf, (size_t)n), raw_crash_write);
 }
 
 // " in libfoo.so+0x1A2A01 [symbol+0x12]" for a host address inside a loaded module (as the official
@@ -372,6 +387,11 @@ static void crash_report(int sig, void* address, uintptr_t pc) {
 }
 
 static void install_crash_handler() {
+#ifdef _WIN32
+    g_crash_redactor.initialize(getenv("USERPROFILE"), getenv("USERNAME"));
+#else
+    g_crash_redactor.initialize(getenv("HOME"), getenv("USER"));
+#endif
 #ifdef __ANDROID__
     if (const char* v = getenv("PAINTSPLASH_GPU_DRIVER_PROBE"); v && *v && strlen(v) < sizeof g_driver_probe)
         memcpy(g_driver_probe, v, strlen(v) + 1);

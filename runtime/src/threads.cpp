@@ -1997,6 +1997,7 @@ HLE(coreinit, OSReceiveMessage) {
         notify = q->waiters > 0;
     }
     if (notify) q->cv.notify_all();
+    m = arg(c, 1);
     for (int i = 0; i < 4; i++) st32(m + 4 * i, msg[i]);
     ret(c, 1);
 }

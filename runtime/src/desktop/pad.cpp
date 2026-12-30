@@ -20,6 +20,7 @@
 #include "controls.h"
 #include "desktop.h"
 #include "pointer.h"
+#include "steam_overlay.h"
 
 namespace desktop::pad {
 namespace {
@@ -78,6 +79,7 @@ bool waits(const controls::ButtonMap& map, int code) {
 
 void send() {
     if (g_held) return;
+    if (steam_overlay::open()) return input::set_pad(0, 0, 0, 0, 0);
     uint32_t bits = 0;
     Stick left, right;
     for (const Open& p : g_pads) {
@@ -237,9 +239,11 @@ void event(const SDL_Event& e) {
     case SDL_EVENT_GAMEPAD_REMOVED: remove(e.gdevice.which); break;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
     case SDL_EVENT_GAMEPAD_BUTTON_UP:
+        if (steam_overlay::open()) break;
         if (Open* p = find(e.gbutton.which)) pressed(*p, e.gbutton.button, e.gbutton.down);
         break;
     case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
+        if (steam_overlay::open()) break;
         const int axis = e.gaxis.axis;
         if (axis < SDL_GAMEPAD_AXIS_LEFT_TRIGGER && std::abs(e.gaxis.value) > kStickUsed && !g_held) note_input(game_menu::Input::Pad);
         Open* p = axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER ? find(e.gaxis.which) : nullptr;
@@ -264,6 +268,20 @@ void event(const SDL_Event& e) {
 }
 
 void tick() {
+    static bool was_overlay = false;
+    const bool overlay = steam_overlay::open();
+    if (overlay != was_overlay) {
+        was_overlay = overlay;
+        if (overlay) {
+            g_tap_until = 0;
+            g_hold_code = controls::kNone;
+            for (Open& p : g_pads) p.down.clear();
+            input::set_pad(0, 0, 0, 0, 0);
+        } else {
+            send();
+        }
+    }
+    if (overlay) return;
     if (g_hold_code != controls::kNone && SDL_GetTicks() - g_hold_since >= kSettings) {
         g_hold_code = controls::kNone;
         g_settings = true;
