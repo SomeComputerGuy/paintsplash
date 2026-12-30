@@ -617,7 +617,7 @@
     <string name="opt_cheat_shop">Lojas grátis</string>
     <string name="opt_cheat_shop_hint">Tudo o que podes comprar custa 0 moedas.</string>
     <string name="opt_cheat_stock">A loja de cartas vende tudo</string>
-    <string name="opt_cheat_stock_hint">A loja de cartas tem todas as cartas que vende no fim do jogo, ao preço normal. Se estiveres na loja, sai e volta a entrar.</string>
+    <string name="opt_cheat_stock_hint">A loja de cartas tem todas as cartas que vende no fim do jogo, ao preço normal. Se estiveres na loja, sai e volta a entrar. Aviso: afeta permanentemente o teu ficheiro de gravação — comprar uma carta mantém-na desbloqueada na loja mesmo depois de desativar esta opção.</string>
     <string name="opt_cheat_scraps">Martelos EXP</string>
     <string name="opt_cheat_scraps_hint">Cada martelo EXP conta estas vezes, e o máximo de tinta sobe mais depressa.</string>
     <string name="opt_cheat_cards">Cartas pintadas</string>

@@ -374,7 +374,7 @@ Switch them on and off while you play. Back up your save first.
 - **No limit on Things:** get the same Thing or replica again and again, from the Wringer, the seller in the Tangerino Grill, Battle Spin and its place in the level
 - **Real Things in Battle Spin:** the real Thing instead of its replica
 - **Free shops:** everything in every shop costs 0 coins
-- **Card shop sells everything:** all the cards it has at the end of the game, at their normal prices
+- **Card shop sells everything:** all the cards it has at the end of the game, at their normal prices (warning: permanently affects your save file — buying a card unlocks it in the shop even after turning this off)
 - **9999 coins**
 - **Unlimited paint**
 - **Hammer Scraps:** each one counts 2, 5 or 10 times

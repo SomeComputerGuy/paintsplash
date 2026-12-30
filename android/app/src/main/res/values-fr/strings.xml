@@ -626,7 +626,7 @@
     <string name="opt_cheat_shop">Achats gratuits</string>
     <string name="opt_cheat_shop_hint">Tout ce que vous pouvez acheter coûte 0 pièce.</string>
     <string name="opt_cheat_stock">La boutique de cartes vend tout</string>
-    <string name="opt_cheat_stock_hint">La boutique de cartes propose toutes les cartes qu\'elle vend à la fin du jeu, à leur prix normal. Si vous êtes dans la boutique, sortez puis revenez.</string>
+    <string name="opt_cheat_stock_hint">La boutique de cartes propose toutes les cartes qu\'elle vend à la fin du jeu, à leur prix normal. Si vous êtes dans la boutique, sortez puis revenez. Attention : modifie définitivement votre sauvegarde — acheter une carte la débloque dans la boutique même après avoir désactivé cette option.</string>
     <string name="opt_cheat_scraps">Points marteau</string>
     <string name="opt_cheat_scraps_hint">Chaque point marteau compte autant de fois : le maximum de peinture monte plus vite.</string>
     <string name="opt_cheat_cards">Cartes peintes</string>
