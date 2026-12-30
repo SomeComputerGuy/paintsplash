@@ -7,6 +7,7 @@
 
 #include "cheats.h"
 #include "release.h"
+#include "reshuffled.h"
 #include "runtime.h"
 #include "script_name.h"
 
@@ -88,7 +89,8 @@ void give_back(Cpu* c, uint32_t ui) {
     for (uint32_t i = all ? 0 : next; i < count; i++) {
         const uint32_t thrown = ui + kUiThrown + i * kThrownSize, item = ld32(thrown + kThrownItem);
         if (!ok(item, kItemSize)) continue;
-        const bool full = ldf32(thrown + kThrownCover) >= 100 && ldf32(thrown + kThrownPaint) >= 100, keep = unused && i >= next;
+        const bool painted_ok = !reshuffled::unpaints_cards();
+        const bool full = painted_ok && ldf32(thrown + kThrownCover) >= 100 && ldf32(thrown + kThrownPaint) >= 100, keep = unused && i >= next;
         const uint32_t twin = full ? painted(c, item) : 0, plain = ld32(item + kItemNumber), now = twin ? ld32(twin + kItemNumber) : plain;
         if (take(lost, now)) back.push_back(now);
         else if (take(lost, plain)) {
@@ -118,6 +120,12 @@ void sum_up(uint32_t ui) {
     if (ok(battle, kBattleResult + 4) && ld32(battle + kBattleResult) == kWon) have.insert(have.end(), taken.begin(), taken.end()), taken.clear();
     for (uint32_t n : deck()) {
         if (take(have, n) || !take(taken, n)) g_deck.push_back(n);
+    }
+    if (reshuffled::unpaints_cards()) {
+        for (uint32_t& n : have) {
+            uint32_t plain = 0;
+            if (cheats::is_unpainted_of(n, &plain)) n = plain;
+        }
     }
     g_deck.insert(g_deck.end(), have.begin(), have.end());
     g_deck.resize(std::min<size_t>(g_deck.size(), kDeckLimit));

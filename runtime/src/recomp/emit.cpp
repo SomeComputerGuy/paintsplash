@@ -169,12 +169,29 @@ private:
         }
         return true;
     }
+    bool preserves_scratch_fpr() const {
+        uint32_t saved = 0;
+        uint16_t disp[14]{};
+        for (uint32_t a = cur; a < end; a += 4) {
+            const uint32_t w = P.word(a), op = w >> 26, rD = (w >> 21) & 31, rA = (w >> 16) & 31;
+            const Decoded d = decode(w);
+            if ((d.kind == Kind::Branch || d.kind == Kind::BranchCond || d.kind == Kind::BranchLr || d.kind == Kind::BranchCtr) && (w & 1))
+                return false;
+            if (op == 54 && rA == 1 && rD < 14) {
+                saved |= 1u << rD;
+                disp[rD] = (uint16_t)w;
+            } else if (op == 50 && rA == 1 && rD < 14 && (saved & (1u << rD)) && disp[rD] == (uint16_t)w) {
+                return true;
+            }
+        }
+        return false;
+    }
     // the function's code into F; fastTo: F only checks the entry flag and goes to that copy when it is
     // set (which has the slow path), instead of the slow path itself
     void emit_function(llvm::Function* fn, llvm::Function* fastTo) {
         F = fn;
         const uint32_t start = cur;
-        if (start >= P.caveLo && start < P.caveHi) F->addFnAttr("paintsplash-noeabi");
+        if ((start >= P.caveLo && start < P.caveHi) || preserves_scratch_fpr()) F->addFnAttr("paintsplash-noeabi");
         if (P.r2Const) F->addFnAttr("paintsplash-r2", std::to_string(P.r2Const));
         if (P.r13Const) F->addFnAttr("paintsplash-r13", std::to_string(P.r13Const));
         c = F->getArg(0);

@@ -66,6 +66,7 @@ std::vector<uint16_t> g_painted;
 std::vector<uint16_t> g_unpainted;
 std::vector<Thing> g_real_things;
 uint32_t g_painted_from = 0;
+unsigned g_painted_loads = ~0u;
 
 bool coins() { return g_on.load(std::memory_order_relaxed) && g_coins.load(std::memory_order_relaxed); }
 bool paint() { return g_on.load(std::memory_order_relaxed) && g_paint.load(std::memory_order_relaxed); }
@@ -86,7 +87,8 @@ uint32_t item_table() {
 bool painted_numbers() {
     const uint32_t table = item_table(), items = ok(table, 8) ? ld32(table) : 0, count = items ? ld32(table + 4) : 0;
     if (!count || count > kMostItems || !ok(items, count * 4)) return false;
-    if (items == g_painted_from) return true;
+    const unsigned loads = ss::load_count();
+    if (items == g_painted_from && loads == g_painted_loads) return true;
     std::unordered_map<std::string_view, uint32_t> numbers;
     for (uint32_t n = 0; n < count; n++) {
         const uint32_t item = ld32(items + n * 4), name = ok(item, kItemNumber + 4) ? ld32(item) : 0;
@@ -111,6 +113,7 @@ bool painted_numbers() {
         if (real->second < count && plain->second < count && number < count) g_real_things.push_back({real->second, plain->second, number});
     }
     g_painted_from = items;
+    g_painted_loads = loads;
     return true;
 }
 
@@ -363,6 +366,7 @@ void set_option(std::string_view name, int value) {
     for (const auto& f : kFlags)
         if (f.name == name) {
             *f.flag = value != 0;
+            reshuffled::set_option(name, value);
             return;
         }
     reshuffled::set_option(name, value);

@@ -23,10 +23,11 @@ namespace {
 
 constexpr uint32_t kPouchSize = 2520;
 constexpr uint32_t kPouchPaintR = 0x104, kPouchPaintB = 0x108, kPouchPaintY = 0x10C;
-constexpr uint32_t kPouchBasePaint = 0x110, kPouchMaxPaint = 0x114, kPouchCards = 280, kPouchLevel = 0x3F4;
-constexpr uint32_t kCardPlaces = 99;
+constexpr uint32_t kPouchBasePaint = 0x110, kPouchMaxPaint = 0x114, kPouchLevel = 0x3F4;
+constexpr uint32_t kBattleUnits = 0x84, kUnitsFirst = 0x18, kUnitSlots = 23;
 constexpr uint32_t kUnitMinHp = 0x1E8, kUnitHp = 0x1EC, kUnitFlags = 0x204;
-constexpr uint32_t kUnitCondOffset = 0x28D0, kUnitActorId = 0x2D44, kUnitTeam = 0x3408;
+constexpr uint32_t kUnitCondOffset = 0x28D0, kUnitNamePlate = 0x2B6B, kUnitActorId = 0x2D44, kUnitTeam = 0x3408;
+constexpr uint32_t kBossFlag = 0x20000000u, kNpcFlag = 0x10000000u, kBossCardFlag = 0x08000000u, kDeadFlag = 1u;
 constexpr uint32_t kCondPaintMagenta = 0x0E;
 constexpr uint32_t kKamekMode = 0x1D10;
 constexpr uint32_t kOfferItem = 16, kItemSize = 88, kItemCardData = 0x08, kItemNumber = 80, kMostItems = 4096;
@@ -43,32 +44,35 @@ constexpr uint32_t kSetEnemyList = 0x08, kSetBgm = 0x10, kEnemyListStride = 0x28
 constexpr uint32_t kMsbtTag = 0x000E, kMsbtTagHeader = 4;
 constexpr uint32_t kMsgRingSlots = 16, kMsgSlotBytes = 512, kMsgMaxChars = 255;
 
-// Saved fixed guest memory layout inside mem::kFixedStart (0x6FFF0000..0x6FFFFFFF, 64 KiB).
-// savestate.cpp automatically saves and restores mem::kFixedStart (zeroing it on legacy states).
-constexpr uint32_t kFixedMsgRing = mem::kFixedStart;                  // 0x6FFF0000..0x6FFF1FFF (8 KiB)
-constexpr uint32_t kFixedStrPool = mem::kFixedStart + 0x2000;         // 0x6FFF2000..0x6FFF3FFF (8 KiB)
+constexpr uint32_t kFixedMsgRing = mem::kFixedStart;
+constexpr uint32_t kFixedStrPool = mem::kFixedStart + 0x2000;
 constexpr uint32_t kFixedStrPoolSize = 0x2000;
-constexpr uint32_t kFixedSnapBlock = mem::kFixedStart + 0x4000;       // 0x6FFF4000..0x6FFFFFFF (48 KiB)
+constexpr uint32_t kFixedStrScratchSlots = 4, kFixedStrScratchBytes = 64;
+constexpr uint32_t kFixedStrScratch = kFixedStrPool + kFixedStrPoolSize - kFixedStrScratchSlots * kFixedStrScratchBytes;
+constexpr uint32_t kFixedStrCap = kFixedStrScratch - (kFixedStrPool + 4);
+constexpr uint32_t kFixedSnapBlock = mem::kFixedStart + 0x4000;
+constexpr uint32_t kFixedLiveUnits = kFixedSnapBlock + 0x2000;
 constexpr uint32_t kFixedSnapBlockSize = 0xC000;
 constexpr uint32_t kSnapMagic = 0x52534846u;  // 'RSHF'
 constexpr uint32_t kSnapVersion = 1u;
+constexpr uint32_t kLiveMagic = 0x52534C55u;  // 'RSLU'
+constexpr uint32_t kMaxSavedLiveUnits = 16;
+constexpr uint32_t kMarioRunSpeedVanilla = 0x3EE66667u;  // 0.45f literal in cros.rpx .rodata 0x10023180
+constexpr uint32_t kMarioRunSpeedFast = 0x3F59999Au;     // 0.85f
 
-const release::Data kPouch{0x100B5F54}, kBattleUi{0x100B5F44};
+const release::Data kBattles{0x100B5F40}, kBattleUi{0x100B5F44}, kPouch{0x100B5F54};
 const release::Data kMarioSpeedObj{0x100D7AE0}, kMarioRunSpeed{0x100D7B04};
 const release::Code kReturnActorData{0x021EC1E8}, kReturnWeaponData{0x021EC5D4}, kReturnSetData{0x021EC508};
 const release::Code kKamekSixCard{0x0218FE1C}, kSetCondition{0x021B7950};
 const release::Code kGetBattleSpinCard{0x021A1A40}, kGetUnitBySlot{0x0212EAD8};
 const release::Code kLevelPaintBonus{0x02211A58}, kPushCardToDeck{0x022108E8};
 
-// Game Changes (independent of cheats/challenges gates)
 std::atomic<bool> g_auto_flick{false}, g_show_damage{false}, g_show_stats{false};
-// Challenges master + 11 challenges
 std::atomic<bool> g_challenges{false};
 std::atomic<bool> g_challenge_enemy_dmg{false}, g_challenge_enemy_hp{false}, g_challenge_boss_paint{false};
 std::atomic<bool> g_challenge_battle_sets{false}, g_challenge_unpainted{false}, g_challenge_thing_paint{false};
 std::atomic<bool> g_challenge_kamek_hide{false}, g_challenge_kamek_purple{false}, g_challenge_fewer_1up{false};
 std::atomic<bool> g_challenge_no_roshambo_coins{false}, g_challenge_sleep_hammer{false};
-// 7 new cheats (gated by cheats::enabled())
 std::atomic<bool> g_cheat_level_damage{false}, g_cheat_no_oneshot{false}, g_cheat_boss_partners{false};
 std::atomic<bool> g_cheat_partner_dmg{false}, g_cheat_boss_spin{false}, g_cheat_level_paint{false};
 std::atomic<bool> g_cheat_fast_mario{false};
@@ -83,7 +87,17 @@ bool ok_str(uint32_t at) {
            (at >= mem::kFixedStart && at < mem::kFixedStart + mem::kFixedSize - 4);
 }
 
-// Effective option predicates (with exact precedence guards from SPEC.md)
+std::string_view guest_sv(uint32_t at, size_t max_len = 128) {
+    uint32_t end = 0;
+    if (at >= mem::kMem2Start && at < mem::kMem2End) end = mem::kMem2End;
+    else if (at >= mem::kFixedStart && at < mem::kFixedStart + mem::kFixedSize) end = mem::kFixedStart + mem::kFixedSize;
+    else return {};
+    const size_t avail = std::min<size_t>(max_len, end - at);
+    const char* p = reinterpret_cast<const char*>(mem::ptr(at));
+    const void* nul = std::memchr(p, '\0', avail);
+    return nul ? std::string_view(p, static_cast<const char*>(nul) - p) : std::string_view{};
+}
+
 bool challenges_on() { return g_challenges.load(std::memory_order_relaxed); }
 bool enemy_dmg_on() { return challenges_on() && g_challenge_enemy_dmg.load(std::memory_order_relaxed) && !cheats::keeps_hp(); }
 bool enemy_hp_on() { return challenges_on() && g_challenge_enemy_hp.load(std::memory_order_relaxed); }
@@ -112,48 +126,47 @@ uint32_t current_level() {
     return lvl > 99 ? 0 : lvl;
 }
 
-// Save-state-safe string pool inside kFixedStrPool (never uses host_alloc 0x6800xxxx).
-// First 4 bytes store byte count used past kFixedStrPool + 4 so loaded states preserve all
-// previously interned pointers without overwriting them.
-uint32_t intern_cstr(const char* s) {
+// Persistent string pool in kFixedStrPool so save states retain every guest-visible string pointer.
+uint32_t intern_cstr(std::string_view s) {
     static std::mutex mu;
     static std::unordered_map<std::string, uint32_t> pool;
     static unsigned pool_loads = ~0u;
+    static uint32_t scratch_ring = 0;
     std::lock_guard<std::mutex> lk(mu);
     const unsigned loads = ss::load_count();
     if (loads != pool_loads) {
         pool.clear();
         uint32_t used = ld32(kFixedStrPool);
-        if (used > kFixedStrPoolSize - 4) {
+        if (used > kFixedStrCap) {
             used = 0;
             st32(kFixedStrPool, 0);
         }
         uint32_t off = 0;
         while (off < used) {
             const uint32_t addr = kFixedStrPool + 4 + off;
-            const std::string existing = mem::read_cstr(addr);
+            const std::string_view existing = guest_sv(addr, kFixedStrCap - off);
             const uint32_t step = ((uint32_t)existing.size() + 1u + 3u) & ~3u;
-            if (!existing.empty()) pool.emplace(existing, addr);
+            if (!existing.empty()) pool.emplace(std::string(existing), addr);
             if (step == 0 || off + step > used) break;
             off += step;
         }
         pool_loads = loads;
     }
-    auto it = pool.find(s);
-    if (it != pool.end()) return it->second;
-    const uint32_t len = (uint32_t)std::strlen(s) + 1u;
+    std::string key(s);
+    if (auto it = pool.find(key); it != pool.end()) return it->second;
+    const uint32_t len = (uint32_t)key.size() + 1u;
     const uint32_t step = (len + 3u) & ~3u;
-    uint32_t used = ld32(kFixedStrPool);
-    if (used > kFixedStrPoolSize - 4 || used + step > kFixedStrPoolSize - 4) {
-        // Fallback: reuse start if exhausted (never happens in normal play; pool is 8 KiB)
-        used = 0;
-        pool.clear();
+    const uint32_t used = ld32(kFixedStrPool);
+    if (used <= kFixedStrCap && step <= kFixedStrCap - used) {
+        const uint32_t addr = kFixedStrPool + 4 + used;
+        mem::write_cstr(addr, key, len);
+        st32(kFixedStrPool, used + step);
+        pool.emplace(std::move(key), addr);
+        return addr;
     }
-    const uint32_t addr = kFixedStrPool + 4 + used;
-    mem::write_cstr(addr, s, len);
-    st32(kFixedStrPool, used + step);
-    pool.emplace(s, addr);
-    return addr;
+    const uint32_t slot = kFixedStrScratch + ((scratch_ring++ & (kFixedStrScratchSlots - 1)) * kFixedStrScratchBytes);
+    mem::write_cstr(slot, key, kFixedStrScratchBytes);
+    return slot;
 }
 
 struct ThingCost {
@@ -180,6 +193,7 @@ constexpr ThingCost kThingCosts[] = {
     {"ROBJ_WASHER_EU", 100, 100, 100},
     {"ROBJ_BULB", 20, 20, 200},
     {"ROBJ_SALT_AND_PERRER", 100, 100, 100},
+    {"ROBJ_SALT_AND_PEPPER", 100, 100, 100},
     {"ROBJ_BRAZIER", 100, 100, 100},
     {"ROBJ_TURNIP", 200, 20, 20},
     {"ROBJ_PLUNGER", 100, 100, 100},
@@ -228,7 +242,7 @@ constexpr LethalMod kLethalMods[] = {
 
 struct SetPatchSpec {
     const char* set_name;
-    int slot;  // >= 0 for Enemy_List[slot].enemyID, -1 for BGM
+    int slot;  // >= 0: Enemy_List[slot].enemyID, -1: BGM
     const char* value;
 };
 constexpr SetPatchSpec kSetPatchSpecs[] = {
@@ -246,18 +260,17 @@ constexpr SetPatchSpec kSetPatchSpecs[] = {
     {"V2_VP_SET_03", 3, "ST_MUC_R"},
     {"V2_VP_SET_03", 4, "ST_MUC_Y"},
 };
-constexpr size_t kSetPatchCount = sizeof(kSetPatchSpecs) / sizeof(kSetPatchSpecs[0]);
+constexpr size_t kSetPatchCount = std::size(kSetPatchSpecs);
 
 struct PlayerWeaponVanilla {
-    int32_t dmg_unpainted = 0;  // +0x3C
-    int32_t dmg = 0;            // +0x40
-    int32_t dmg1 = 0, dmg2 = 0, dmg3 = 0, dmg4 = 0;  // +0x48..0x54
+    int32_t dmg_unpainted = 0;
+    int32_t dmg = 0;
+    int32_t dmg1 = 0, dmg2 = 0, dmg3 = 0, dmg4 = 0;
     uint8_t is_heal = 0;
     uint8_t pad[3]{};
 };
 
-// Persisted vanilla baselines inside kFixedSnapBlock so saving in one process and loading
-// in a fresh process never compounds modded MEM2 values (e.g. 3x -> 9x HP or mult^2 dmg).
+// Vanilla baselines stored in kFixedSnapBlock so cross-session save states never compound modded values.
 struct SavedBaselines {
     uint32_t magic;
     uint32_t version;
@@ -288,15 +301,33 @@ struct SavedBaselines {
         uint32_t field_addr, vanilla_ptr;
     } sets[16];
 };
-static_assert(sizeof(SavedBaselines) <= kFixedSnapBlockSize, "SavedBaselines exceeds kFixedSnapBlock");
+static_assert(sizeof(SavedBaselines) <= kFixedLiveUnits - kFixedSnapBlock, "SavedBaselines overlaps kFixedLiveUnits");
 
-// Captured guest tables & vanilla snapshots (protected by g_tables_mu; NEVER held across guest_call)
+struct SavedLiveUnits {
+    uint32_t magic;
+    uint32_t min_hp_count;
+    struct {
+        uint32_t unit;
+        float hp;
+    } min_hp[kMaxSavedLiveUnits];
+    uint32_t flags_count;
+    struct {
+        uint32_t unit;
+        uint32_t mask;
+    } flags[kMaxSavedLiveUnits];
+};
+static_assert(kFixedLiveUnits - kFixedSnapBlock + sizeof(SavedLiveUnits) <= kFixedSnapBlockSize,
+              "SavedLiveUnits exceeds kFixedSnapBlock");
+
 std::mutex g_tables_mu;
-uint32_t g_actor_base = 0;
-uint32_t g_weapon_base = 0;
+std::atomic<uint32_t> g_actor_base{0};
+std::atomic<uint32_t> g_weapon_base{0};
+unsigned g_actors_loads = ~0u;
+unsigned g_weapons_loads = ~0u;
 uint32_t g_sets_base = 0;
-bool g_sets_captured = false;
-unsigned g_sets_captured_loads = ~0u;
+std::atomic<bool> g_sets_captured{false};
+std::atomic<unsigned> g_sets_captured_loads{~0u};
+SavedBaselines g_saved_scratch{};
 
 std::array<int32_t, kActorCount> g_vanilla_actor_hp{};
 int g_idx_ldw_ship = -1, g_idx_pat = -1, g_idx_st_hei_b = -1;
@@ -306,11 +337,11 @@ std::unordered_map<std::string, uint32_t> g_actor_by_id;
 std::array<PlayerWeaponVanilla, kPlayerWeaponCount> g_vanilla_player_weapons{};
 std::unordered_map<std::string, uint32_t> g_weapon_by_name;
 
-// Item table maps (from cheats::item_table_addr(), protected by g_tables_mu)
 uint32_t g_items_from = 0;
 unsigned g_items_loads = ~0u;
 std::unordered_map<std::string, std::string> g_card_to_weapon;
 std::unordered_map<std::string, uint32_t> g_card_to_number;
+std::unordered_map<std::string, uint32_t> g_card_to_cstr;
 
 struct ThingSnap {
     uint32_t addr = 0;
@@ -345,32 +376,28 @@ struct SetPatchSnap {
 };
 std::vector<SetPatchSnap> g_set_snaps;
 
-uint32_t g_applied_mask = ~0u;
-uint32_t g_applied_level = ~0u;
-unsigned g_applied_loads = ~0u;
+std::atomic<uint32_t> g_applied_mask{~0u};
+std::atomic<uint32_t> g_applied_level{~0u};
+std::atomic<unsigned> g_applied_loads{~0u};
 
-// Level paint cache (protected by g_paint_mu; NEVER held across guest_call)
 std::mutex g_paint_mu;
 uint32_t g_paint_bonus_level = ~0u;
 uint32_t g_vanilla_paint_bonus = 0;
-bool g_paint_applied_on = false;
-uint32_t g_paint_applied_level = ~0u;
-unsigned g_paint_applied_loads = ~0u;
+std::atomic<bool> g_paint_applied_on{false};
+std::atomic<uint32_t> g_paint_applied_level{~0u};
+std::atomic<unsigned> g_paint_applied_loads{0};
 
-// Boss spin captured Thing card name
 std::mutex g_boss_spin_mu;
 const char* g_boss_spin_thing = nullptr;
 
-// Live battle unit overrides for mid-battle ON/OFF toggling (Fix #8)
 std::mutex g_live_units_mu;
-unsigned g_live_units_loads = ~0u;
+std::atomic<bool> g_has_live_units{false};
+std::atomic<unsigned> g_live_units_loads{~0u};
 std::unordered_map<uint32_t, float> g_live_min_hp;
 std::unordered_map<uint32_t, uint32_t> g_live_boss_flags;
 
 bool is_heal_weapon(uint32_t w) {
-    const uint32_t scr_p = ld32(w + kWeaponScript);
-    if (!ok_str(scr_p)) return false;
-    const std::string scr = mem::read_cstr(scr_p);
+    const std::string_view scr = guest_sv(ld32(w + kWeaponScript));
     return scr == "btl/player/as_btl_kinoko" || scr == "btl/player/as_btl_1up_kinoko";
 }
 
@@ -379,14 +406,25 @@ bool is_koopaling_actor(std::string_view id) {
            id == "LAR" || id == "LMY" || id == "ROY";
 }
 
+bool is_active_battle_unit(uint32_t unit) {
+    if (!ok(unit, kUnitTeam + 4)) return false;
+    const uint32_t battle = ld32(kBattles);
+    const uint32_t mgr = ok(battle, kBattleUnits + 4) ? ld32(battle + kBattleUnits) : 0;
+    if (!ok(mgr, kUnitsFirst + kUnitSlots * 4)) return false;
+    for (uint32_t slot = 0; slot < kUnitSlots; slot++) {
+        const uint32_t handle = ld32(mgr + kUnitsFirst + slot * 4);
+        if (ok(handle, 4) && ld32(handle) == unit) return true;
+    }
+    return false;
+}
+
 bool is_koopaling_unit(uint32_t unit) {
-    if (!ok(unit, kUnitTeam + 4) || ld32(unit + kUnitTeam) != 2) return false;
-    const uint32_t id_p = ld32(unit + kUnitActorId);
-    return ok_str(id_p) && is_koopaling_actor(mem::read_cstr(id_p));
+    return ok(unit, kUnitTeam + 4) && ld32(unit + kUnitTeam) == 2 &&
+           is_koopaling_actor(guest_sv(ld32(unit + kUnitActorId), 32));
 }
 
 void write_max_paint(uint32_t pouch, uint32_t new_max) {
-    st32(pouch + kPouchMaxPaint, new_max);
+    if (ld32(pouch + kPouchMaxPaint) != new_max) st32(pouch + kPouchMaxPaint, new_max);
     for (uint32_t off : {kPouchPaintR, kPouchPaintB, kPouchPaintY}) {
         if (ld32(pouch + off) > new_max) st32(pouch + off, new_max);
     }
@@ -402,12 +440,34 @@ uint32_t compute_table_mask() {
            (no_oneshot_on() ? 1u << 6 : 0u);
 }
 
-bool tables_still_valid_locked() {
-    if (!g_actor_base || !g_weapon_base) return false;
-    if (!ok(g_actor_base, kActorCount * kActorStride)) return false;
-    if (!ok(g_weapon_base, kWeaponCount * kWeaponStride)) return false;
-    const uint32_t a0 = ld32(g_actor_base), w0 = ld32(g_weapon_base);
-    return ok_str(a0) && mem::read_cstr(a0) == "CAMERA_MAR" && ok_str(w0) && mem::read_cstr(w0) == "DUMMY";
+uint32_t effective_table_level(uint32_t mask) {
+    return (mask & (1u << 5)) ? current_level() : 0u;
+}
+
+bool tables_still_valid() {
+    const uint32_t actor_base = g_actor_base.load(std::memory_order_relaxed);
+    const uint32_t weapon_base = g_weapon_base.load(std::memory_order_relaxed);
+    if (!actor_base || !weapon_base) return false;
+    if (!ok(actor_base, kActorCount * kActorStride) || !ok(weapon_base, kWeaponCount * kWeaponStride)) return false;
+    return guest_sv(ld32(actor_base), 16) == "CAMERA_MAR" && guest_sv(ld32(weapon_base), 16) == "DUMMY";
+}
+
+bool has_saved_baselines() {
+    uint32_t magic = 0;
+    std::memcpy(&magic, mem::ptr(kFixedSnapBlock), sizeof magic);
+    return magic == kSnapMagic;
+}
+
+bool tables_in_sync_fast(uint32_t mask, unsigned loads) {
+    if (!g_sets_captured.load(std::memory_order_acquire) ||
+        g_sets_captured_loads.load(std::memory_order_relaxed) != loads) {
+        return mask == 0 && !g_show_stats.load(std::memory_order_relaxed) && !has_saved_baselines();
+    }
+    return !g_tables_dirty.load(std::memory_order_acquire) &&
+           loads == g_applied_loads.load(std::memory_order_relaxed) &&
+           mask == g_applied_mask.load(std::memory_order_relaxed) &&
+           effective_table_level(mask) == g_applied_level.load(std::memory_order_relaxed) &&
+           tables_still_valid();
 }
 
 void refresh_item_maps_locked() {
@@ -419,29 +479,44 @@ void refresh_item_maps_locked() {
     if (items == g_items_from && loads == g_items_loads) return;
     g_card_to_weapon.clear();
     g_card_to_number.clear();
+    g_card_to_cstr.clear();
     for (uint32_t n = 0; n < count; n++) {
         const uint32_t item = ld32(items + n * 4);
         if (!ok(item, kItemSize)) continue;
         const uint32_t name_p = ld32(item);
-        if (!ok_str(name_p)) continue;
-        const std::string name = mem::read_cstr(name_p);
+        const std::string_view name_sv = guest_sv(name_p, 64);
+        if (name_sv.empty()) continue;
+        std::string name(name_sv);
+        g_card_to_cstr.emplace(name, name_p);
         g_card_to_number.emplace(name, ld32(item + kItemNumber));
         const uint32_t card_data = ld32(item + kItemCardData);
         if (ok(card_data, kCardDataWeapon + 4)) {
-            const uint32_t wname_p = ld32(card_data + kCardDataWeapon);
-            if (ok_str(wname_p)) g_card_to_weapon.emplace(name, mem::read_cstr(wname_p));
+            const std::string_view wname = guest_sv(ld32(card_data + kCardDataWeapon), 64);
+            if (!wname.empty()) g_card_to_weapon.emplace(std::move(name), std::string(wname));
         }
     }
     g_items_from = items;
     g_items_loads = loads;
 }
 
+uint32_t card_cstr(std::string_view name) {
+    {
+        std::lock_guard<std::mutex> lk(g_tables_mu);
+        refresh_item_maps_locked();
+        if (auto it = g_card_to_cstr.find(std::string(name)); it != g_card_to_cstr.end() && guest_sv(it->second, 64) == name) {
+            return it->second;
+        }
+    }
+    return intern_cstr(name);
+}
+
 void save_baselines_locked() {
-    SavedBaselines sb{};
+    SavedBaselines& sb = g_saved_scratch;
+    sb = {};
     sb.magic = kSnapMagic;
     sb.version = kSnapVersion;
-    sb.actor_base = g_actor_base;
-    sb.weapon_base = g_weapon_base;
+    sb.actor_base = g_actor_base.load(std::memory_order_relaxed);
+    sb.weapon_base = g_weapon_base.load(std::memory_order_relaxed);
     for (uint32_t i = 0; i < kActorCount; i++) sb.actor_hp[i] = g_vanilla_actor_hp[i];
     for (uint32_t i = 0; i < kPlayerWeaponCount; i++) sb.player_weapons[i] = g_vanilla_player_weapons[i];
     sb.thing_count = (uint32_t)std::min<size_t>(g_thing_snaps.size(), std::size(sb.things));
@@ -467,12 +542,14 @@ void save_baselines_locked() {
     std::memcpy(mem::ptr(kFixedSnapBlock), &sb, sizeof sb);
 }
 
-// Perform ALL guest_call lookups with NO mutex held (Fix #9), then populate/restore under g_tables_mu.
 void capture_tables_with_cpu(Cpu* c) {
     const unsigned loads = ss::load_count();
     {
         std::lock_guard<std::mutex> lk(g_tables_mu);
-        if (tables_still_valid_locked() && g_sets_captured && g_sets_captured_loads == loads) return;
+        if (tables_still_valid() && g_sets_captured.load(std::memory_order_relaxed) &&
+            g_sets_captured_loads.load(std::memory_order_relaxed) == loads) {
+            return;
+        }
     }
 
     uint32_t actor_base = 0;
@@ -491,47 +568,49 @@ void capture_tables_with_cpu(Cpu* c) {
     }
 
     std::lock_guard<std::mutex> lk(g_tables_mu);
-    SavedBaselines sb{};
+    if (tables_still_valid() && g_sets_captured.load(std::memory_order_relaxed) &&
+        g_sets_captured_loads.load(std::memory_order_relaxed) == loads) {
+        return;
+    }
+    SavedBaselines& sb = g_saved_scratch;
     std::memcpy(&sb, mem::ptr(kFixedSnapBlock), sizeof sb);
     const bool has_saved = (sb.magic == kSnapMagic && sb.version == kSnapVersion);
 
-    const bool reload_actors = (actor_base != g_actor_base) || (loads != g_sets_captured_loads);
-    if (reload_actors) {
+    if (actor_base != g_actor_base.load(std::memory_order_relaxed) || loads != g_actors_loads) {
         const bool use_saved_actors = has_saved && sb.actor_base == actor_base;
-        g_actor_base = actor_base;
+        g_actor_base.store(actor_base, std::memory_order_relaxed);
+        g_actors_loads = loads;
         g_idx_ldw_ship = g_idx_pat = g_idx_st_hei_b = -1;
         g_actor_by_msbt.clear();
         g_actor_by_id.clear();
         for (uint32_t i = 0; i < kActorCount; i++) {
             const uint32_t a = actor_base + i * kActorStride;
             g_vanilla_actor_hp[i] = use_saved_actors ? sb.actor_hp[i] : (int32_t)ld32(a + kActorHp);
-            const uint32_t id_p = ld32(a);
-            std::string id;
-            if (ok_str(id_p)) {
-                id = mem::read_cstr(id_p);
-                if (!id.empty() && !g_actor_by_id.contains(id)) g_actor_by_id.emplace(id, a);
+            const std::string_view id = guest_sv(ld32(a), 64);
+            if (!id.empty()) {
+                std::string id_str(id);
+                if (!g_actor_by_id.contains(id_str)) g_actor_by_id.emplace(std::move(id_str), a);
                 if (id == "LDW_SHIP") g_idx_ldw_ship = (int)i;
                 else if (id == "PAT") g_idx_pat = (int)i;
                 else if (id == "ST_HEI_B") g_idx_st_hei_b = (int)i;
             }
-            const uint32_t msbt_p = ld32(a + kActorMsbtName);
-            if (ok_str(msbt_p)) {
-                std::string msbt = mem::read_cstr(msbt_p);
-                // Restrict Name_* [HP:...] map to real enemy actors (Fix #6)
+            const std::string_view msbt = guest_sv(ld32(a + kActorMsbtName), 64);
+            if (!msbt.empty()) {
                 const bool non_enemy = id.starts_with("CAMERA_") || id.starts_with("N_") ||
                                        id == "PAINKY" || id == "LAR_EKNP" ||
                                        msbt == "Name_MAR" || msbt == "Name_N_KNP";
-                if (!non_enemy && !msbt.empty() && !g_actor_by_msbt.contains(msbt)) {
-                    g_actor_by_msbt.emplace(std::move(msbt), a);
+                if (!non_enemy) {
+                    std::string msbt_str(msbt);
+                    if (!g_actor_by_msbt.contains(msbt_str)) g_actor_by_msbt.emplace(std::move(msbt_str), a);
                 }
             }
         }
     }
 
-    const bool reload_weapons = (weapon_base != g_weapon_base) || (loads != g_sets_captured_loads);
-    if (reload_weapons) {
+    if (weapon_base != g_weapon_base.load(std::memory_order_relaxed) || loads != g_weapons_loads) {
         const bool use_saved_weapons = has_saved && sb.weapon_base == weapon_base;
-        g_weapon_base = weapon_base;
+        g_weapon_base.store(weapon_base, std::memory_order_relaxed);
+        g_weapons_loads = loads;
         g_weapon_by_name.clear();
         for (uint32_t i = 0; i < kWeaponCount; i++) {
             const uint32_t w = weapon_base + i * kWeaponStride;
@@ -551,10 +630,11 @@ void capture_tables_with_cpu(Cpu* c) {
                     };
                 }
             }
-            const uint32_t id_p = ld32(w);
-            if (ok_str(id_p)) g_weapon_by_name.emplace(mem::read_cstr(id_p), w);
+            const std::string_view wname = guest_sv(ld32(w), 64);
+            if (!wname.empty()) g_weapon_by_name.emplace(std::string(wname), w);
         }
 
+        const uint32_t saved_things = std::min<uint32_t>(sb.thing_count, (uint32_t)std::size(sb.things));
         g_thing_snaps.clear();
         for (const auto& tc : kThingCosts) {
             auto it = g_weapon_by_name.find(tc.name);
@@ -562,7 +642,7 @@ void capture_tables_with_cpu(Cpu* c) {
             const uint32_t w = it->second;
             uint8_t vr = ld8(w + kWeaponCostR), vb = ld8(w + kWeaponCostB), vy = ld8(w + kWeaponCostY);
             if (use_saved_weapons) {
-                for (uint32_t k = 0; k < sb.thing_count; k++) {
+                for (uint32_t k = 0; k < saved_things; k++) {
                     if (sb.things[k].addr == w) {
                         vr = sb.things[k].vr;
                         vb = sb.things[k].vb;
@@ -574,6 +654,7 @@ void capture_tables_with_cpu(Cpu* c) {
             g_thing_snaps.push_back({w, vr, vb, vy, tc.r, tc.b, tc.y});
         }
 
+        const uint32_t saved_bp = std::min<uint32_t>(sb.boss_paint_count, (uint32_t)std::size(sb.boss_paints));
         g_boss_paint_snaps.clear();
         for (const auto& bp : kBossPaintMods) {
             auto it = g_weapon_by_name.find(bp.name);
@@ -581,7 +662,7 @@ void capture_tables_with_cpu(Cpu* c) {
             const uint32_t w = it->second;
             int32_t vanilla = (int32_t)ld32(w + bp.offset);
             if (use_saved_weapons) {
-                for (uint32_t k = 0; k < sb.boss_paint_count; k++) {
+                for (uint32_t k = 0; k < saved_bp; k++) {
                     if (sb.boss_paints[k].addr == w && sb.boss_paints[k].offset == bp.offset) {
                         vanilla = sb.boss_paints[k].vanilla;
                         break;
@@ -591,6 +672,7 @@ void capture_tables_with_cpu(Cpu* c) {
             g_boss_paint_snaps.push_back({w, bp.offset, vanilla, bp.turns});
         }
 
+        const uint32_t saved_lethals = std::min<uint32_t>(sb.lethal_count, (uint32_t)std::size(sb.lethals));
         g_lethal_snaps.clear();
         for (const auto& lm : kLethalMods) {
             auto it = g_weapon_by_name.find(lm.name);
@@ -602,7 +684,7 @@ void capture_tables_with_cpu(Cpu* c) {
             int32_t vb3 = (int32_t)ld32(w + kWeaponDmg3);
             int32_t vb4 = (int32_t)ld32(w + kWeaponDmg4);
             if (use_saved_weapons) {
-                for (uint32_t k = 0; k < sb.lethal_count; k++) {
+                for (uint32_t k = 0; k < saved_lethals; k++) {
                     if (sb.lethals[k].addr == w) {
                         vdmg = sb.lethals[k].vdmg;
                         vb1 = sb.lethals[k].vb1;
@@ -630,16 +712,17 @@ void capture_tables_with_cpu(Cpu* c) {
     }
 
     const uint32_t sets_base = set_addrs[0];
-    if (!g_sets_captured || g_sets_captured_loads != loads || sets_base != g_sets_base) {
+    if (!g_sets_captured.load(std::memory_order_relaxed) ||
+        g_sets_captured_loads.load(std::memory_order_relaxed) != loads || sets_base != g_sets_base) {
         g_set_snaps.clear();
-        // Resolve BGM_BTL_ThiefHeiho directly to its native in-ELF MEM2 string pointer from WR_DOROBO_SET_01
         uint32_t thief_bgm_ptr = 0;
         if (ok(dorobo_set, kSetBgm + 4)) {
             const uint32_t p = ld32(dorobo_set + kSetBgm);
-            if (ok_str(p) && mem::read_cstr(p) == "BGM_BTL_ThiefHeiho") thief_bgm_ptr = p;
+            if (guest_sv(p, 32) == "BGM_BTL_ThiefHeiho") thief_bgm_ptr = p;
         }
         if (!thief_bgm_ptr) thief_bgm_ptr = intern_cstr("BGM_BTL_ThiefHeiho");
 
+        const uint32_t saved_sets = std::min<uint32_t>(sb.set_count, (uint32_t)std::size(sb.sets));
         for (size_t i = 0; i < kSetPatchCount; i++) {
             const auto& sp = kSetPatchSpecs[i];
             const uint32_t set = set_addrs[i];
@@ -654,7 +737,6 @@ void capture_tables_with_cpu(Cpu* c) {
                 const uint32_t entry = list + (uint32_t)sp.slot * kEnemyListStride;
                 if (!ok(entry, kEnemyListStride)) continue;
                 field_addr = entry + kEnemyListId;
-                // Resolve enemy ID directly to its native in-ELF MEM2 string pointer in data_btl.elf
                 if (auto it = g_actor_by_id.find(sp.value); it != g_actor_by_id.end()) {
                     modded_ptr = ld32(it->second);
                 }
@@ -662,7 +744,7 @@ void capture_tables_with_cpu(Cpu* c) {
             }
             uint32_t vanilla_ptr = ld32(field_addr);
             if (has_saved) {
-                for (uint32_t k = 0; k < sb.set_count; k++) {
+                for (uint32_t k = 0; k < saved_sets; k++) {
                     if (sb.sets[k].field_addr == field_addr && ok_str(sb.sets[k].vanilla_ptr)) {
                         vanilla_ptr = sb.sets[k].vanilla_ptr;
                         break;
@@ -671,23 +753,52 @@ void capture_tables_with_cpu(Cpu* c) {
             }
             g_set_snaps.push_back({field_addr, vanilla_ptr, modded_ptr});
         }
-        g_sets_base = sets_base;
-        g_sets_captured = !g_set_snaps.empty();
-        g_sets_captured_loads = loads;
+        if (!g_set_snaps.empty()) {
+            g_sets_base = sets_base;
+            g_sets_captured_loads.store(loads, std::memory_order_relaxed);
+            g_sets_captured.store(true, std::memory_order_release);
+        } else {
+            g_sets_captured.store(false, std::memory_order_release);
+        }
     }
 
     refresh_item_maps_locked();
-    save_baselines_locked();
 }
 
 void sync_tables_locked() {
-    if (!tables_still_valid_locked()) return;
+    if (!tables_still_valid()) return;
     const uint32_t mask = compute_table_mask();
-    const uint32_t lvl = current_level();
+    const uint32_t lvl = effective_table_level(mask);
     const unsigned loads = ss::load_count();
-    if (!g_tables_dirty.load(std::memory_order_relaxed) && mask == g_applied_mask && lvl == g_applied_level && loads == g_applied_loads) return;
+    const uint32_t prev_mask = g_applied_mask.load(std::memory_order_relaxed);
+    const bool has_snap = has_saved_baselines();
+    if (!g_tables_dirty.load(std::memory_order_relaxed) &&
+        mask == prev_mask &&
+        lvl == g_applied_level.load(std::memory_order_relaxed) &&
+        loads == g_applied_loads.load(std::memory_order_relaxed) &&
+        !(mask == 0 && has_snap)) {
+        return;
+    }
 
-    // 1. Enemy HP (263 actors from CAMERA_MAR)
+    if (mask == 0 && (prev_mask == 0 || prev_mask == ~0u) && !has_snap) {
+        g_applied_mask.store(0, std::memory_order_relaxed);
+        g_applied_level.store(0, std::memory_order_relaxed);
+        g_applied_loads.store(loads, std::memory_order_relaxed);
+        g_tables_dirty.store(false, std::memory_order_release);
+        return;
+    }
+
+    const uint32_t actor_base = g_actor_base.load(std::memory_order_relaxed);
+    const uint32_t weapon_base = g_weapon_base.load(std::memory_order_relaxed);
+    if (mask != 0) {
+        uint32_t hdr[4]{};
+        std::memcpy(hdr, mem::ptr(kFixedSnapBlock), sizeof hdr);
+        if (hdr[0] != kSnapMagic || hdr[1] != kSnapVersion ||
+            hdr[2] != actor_base || hdr[3] != weapon_base) {
+            save_baselines_locked();
+        }
+    }
+
     const bool hp3x = (mask & (1u << 0)) != 0;
     for (uint32_t i = 0; i < kActorCount; i++) {
         int32_t hp = g_vanilla_actor_hp[i];
@@ -697,18 +808,15 @@ void sync_tables_locked() {
             else if ((int)i == g_idx_pat) hp = 100;
             else if ((int)i == g_idx_st_hei_b) hp *= 2;
         }
-        st32(g_actor_base + i * kActorStride + kActorHp, (uint32_t)hp);
+        st32(actor_base + i * kActorStride + kActorHp, (uint32_t)hp);
     }
 
-    // 2. Boss paint status effects
     const bool boss_paint = (mask & (1u << 1)) != 0;
     for (const auto& s : g_boss_paint_snaps) st32(s.addr + s.offset, (uint32_t)(boss_paint ? s.modded : s.vanilla));
 
-    // 3. Battle sets
     const bool sets = (mask & (1u << 2)) != 0;
     for (const auto& s : g_set_snaps) st32(s.field_addr, sets ? s.modded_ptr : s.vanilla_ptr);
 
-    // 4. Thing paint costs (+ M_FIRE_HAMMER)
     const bool thing_paint = (mask & (1u << 3)) != 0;
     for (const auto& s : g_thing_snaps) {
         st8(s.addr + kWeaponCostR, thing_paint ? s.mr : s.vr);
@@ -716,14 +824,12 @@ void sync_tables_locked() {
         st8(s.addr + kWeaponCostY, thing_paint ? s.my : s.vy);
     }
 
-    // 5. Sleep hammer (M_SMALL_HAMMER_X3)
     if (g_sleep_hammer_addr) {
         const bool sleep = (mask & (1u << 4)) != 0;
         st32(g_sleep_hammer_addr + kWeaponHits, (uint32_t)(sleep ? 1 : g_vanilla_sleep_hits));
         st32(g_sleep_hammer_addr + kWeaponDance, (uint32_t)(sleep ? 1 : g_vanilla_sleep_dance));
     }
 
-    // 6. Level damage scaling (attack weapons in 0..168; scales 0x3C, 0x40, and 0x48..0x54 from vanilla; excludes heal-only Mushrooms)
     const bool lvl_dmg = (mask & (1u << 5)) != 0;
     const float mult = lvl_dmg ? (1.0f + 0.1f * (float)lvl) : 1.0f;
     auto scale_v = [&](int32_t v) -> uint32_t {
@@ -732,7 +838,7 @@ void sync_tables_locked() {
     for (uint32_t i = 0; i < kPlayerWeaponCount; i++) {
         const auto& vw = g_vanilla_player_weapons[i];
         if (vw.is_heal) continue;
-        const uint32_t w = g_weapon_base + i * kWeaponStride;
+        const uint32_t w = weapon_base + i * kWeaponStride;
         st32(w + kWeaponDmgUnpainted, scale_v(vw.dmg_unpainted));
         st32(w + kWeaponDmg, scale_v(vw.dmg));
         st32(w + kWeaponDmg1, scale_v(vw.dmg1));
@@ -741,7 +847,6 @@ void sync_tables_locked() {
         st32(w + kWeaponDmg4, scale_v(vw.dmg4));
     }
 
-    // 7. No one-shots (7 boss lethal weapon overrides)
     const bool no_os = (mask & (1u << 6)) != 0;
     for (const auto& s : g_lethal_snaps) {
         st32(s.addr + kWeaponDmg, (uint32_t)(no_os ? s.mdmg : s.vdmg));
@@ -753,13 +858,17 @@ void sync_tables_locked() {
         }
     }
 
-    g_applied_mask = mask;
-    g_applied_level = lvl;
-    g_applied_loads = loads;
-    g_tables_dirty.store(false, std::memory_order_relaxed);
+    if (mask == 0 && has_snap) {
+        const uint32_t zero = 0;
+        std::memcpy(mem::ptr(kFixedSnapBlock), &zero, sizeof zero);
+    }
+
+    g_applied_mask.store(mask, std::memory_order_relaxed);
+    g_applied_level.store(lvl, std::memory_order_relaxed);
+    g_applied_loads.store(loads, std::memory_order_relaxed);
+    g_tables_dirty.store(false, std::memory_order_release);
 }
 
-// Perform guest_call(kLevelPaintBonus) with NO mutex held (Fix #9), then update & clamp under g_paint_mu (Fix #7).
 void sync_paint_with_cpu(Cpu* c) {
     const uint32_t pouch = ld32(kPouch);
     if (!ok(pouch, kPouchSize)) return;
@@ -770,7 +879,12 @@ void sync_paint_with_cpu(Cpu* c) {
     bool need_call = false;
     {
         std::lock_guard<std::mutex> lk(g_paint_mu);
-        if (!g_paint_dirty.load(std::memory_order_relaxed) && on == g_paint_applied_on && lvl == g_paint_applied_level && loads == g_paint_applied_loads) return;
+        if (!g_paint_dirty.load(std::memory_order_relaxed) &&
+            on == g_paint_applied_on.load(std::memory_order_relaxed) &&
+            lvl == g_paint_applied_level.load(std::memory_order_relaxed) &&
+            loads == g_paint_applied_loads.load(std::memory_order_relaxed)) {
+            return;
+        }
         need_call = (g_paint_bonus_level != lvl);
     }
 
@@ -787,46 +901,107 @@ void sync_paint_with_cpu(Cpu* c) {
     }
     const uint32_t base = ld32(pouch + kPouchBasePaint);
     write_max_paint(pouch, base + g_vanilla_paint_bonus + (on ? 30u * lvl : 0u));
-    g_paint_applied_on = on;
-    g_paint_applied_level = lvl;
-    g_paint_applied_loads = loads;
-    g_paint_dirty.store(false, std::memory_order_relaxed);
+    g_paint_applied_on.store(on, std::memory_order_relaxed);
+    g_paint_applied_level.store(lvl, std::memory_order_relaxed);
+    g_paint_applied_loads.store(loads, std::memory_order_relaxed);
+    g_paint_dirty.store(false, std::memory_order_release);
+}
+
+void save_live_units_locked() {
+    SavedLiveUnits slu{};
+    slu.magic = kLiveMagic;
+    for (const auto& [unit, hp] : g_live_min_hp) {
+        if (slu.min_hp_count >= kMaxSavedLiveUnits) break;
+        slu.min_hp[slu.min_hp_count++] = {unit, hp};
+    }
+    for (const auto& [unit, mask] : g_live_boss_flags) {
+        if (slu.flags_count >= kMaxSavedLiveUnits) break;
+        slu.flags[slu.flags_count++] = {unit, mask};
+    }
+    std::memcpy(mem::ptr(kFixedLiveUnits), &slu, sizeof slu);
+    g_has_live_units.store(!g_live_min_hp.empty() || !g_live_boss_flags.empty(), std::memory_order_release);
+}
+
+void sync_live_units_load_locked(unsigned loads) {
+    if (loads == g_live_units_loads.load(std::memory_order_relaxed)) return;
+    g_live_min_hp.clear();
+    g_live_boss_flags.clear();
+    SavedLiveUnits slu{};
+    std::memcpy(&slu, mem::ptr(kFixedLiveUnits), sizeof slu);
+    if (slu.magic == kLiveMagic && (game_state::read() & game_state::kBattle)) {
+        const uint32_t n_hp = std::min<uint32_t>(slu.min_hp_count, kMaxSavedLiveUnits);
+        for (uint32_t i = 0; i < n_hp; i++) {
+            const uint32_t u = slu.min_hp[i].unit;
+            if (is_active_battle_unit(u) && is_koopaling_unit(u)) g_live_min_hp[u] = slu.min_hp[i].hp;
+        }
+        const uint32_t n_fl = std::min<uint32_t>(slu.flags_count, kMaxSavedLiveUnits);
+        for (uint32_t i = 0; i < n_fl; i++) {
+            const uint32_t u = slu.flags[i].unit;
+            const uint32_t mask = slu.flags[i].mask & (kBossFlag | kBossCardFlag);
+            if (mask && is_active_battle_unit(u)) g_live_boss_flags[u] = mask;
+        }
+    }
+    g_has_live_units.store(!g_live_min_hp.empty() || !g_live_boss_flags.empty(), std::memory_order_release);
+    g_live_units_loads.store(loads, std::memory_order_release);
 }
 
 void reconcile_live_battle_units() {
-    const bool in_battle = (game_state::now() & game_state::kBattle) != 0;
     const unsigned loads = ss::load_count();
-    std::lock_guard<std::mutex> lk(g_live_units_mu);
-    if (!in_battle || loads != g_live_units_loads) {
-        g_live_min_hp.clear();
-        g_live_boss_flags.clear();
-        g_live_units_loads = loads;
+    if (!g_has_live_units.load(std::memory_order_acquire) &&
+        loads == g_live_units_loads.load(std::memory_order_acquire)) {
         return;
     }
+    const bool in_battle = (game_state::read() & game_state::kBattle) != 0;
+    std::lock_guard<std::mutex> lk(g_live_units_mu);
+    sync_live_units_load_locked(loads);
+    if (!in_battle) {
+        if (!g_live_min_hp.empty() || !g_live_boss_flags.empty()) {
+            g_live_min_hp.clear();
+            g_live_boss_flags.clear();
+            save_live_units_locked();
+        }
+        return;
+    }
+    bool pruned = false;
     const bool no_os = no_oneshot_on();
-    for (const auto& [unit, orig_hp] : g_live_min_hp) {
-        if (!is_koopaling_unit(unit)) continue;
-        const float want = no_os ? 0.0f : orig_hp;
+    for (auto it = g_live_min_hp.begin(); it != g_live_min_hp.end();) {
+        const uint32_t unit = it->first;
+        if (!is_active_battle_unit(unit) || !is_koopaling_unit(unit)) {
+            it = g_live_min_hp.erase(it);
+            pruned = true;
+            continue;
+        }
+        const float want = no_os ? 0.0f : it->second;
         if (ldf32(unit + kUnitMinHp) != want) stf32(unit + kUnitMinHp, want);
+        ++it;
     }
     const bool bp = boss_partners_on();
-    for (const auto& [unit, mask] : g_live_boss_flags) {
-        if (!ok(unit, kUnitFlags + 4)) continue;
+    for (auto it = g_live_boss_flags.begin(); it != g_live_boss_flags.end();) {
+        const uint32_t unit = it->first;
+        if (!is_active_battle_unit(unit)) {
+            it = g_live_boss_flags.erase(it);
+            pruned = true;
+            continue;
+        }
         const uint32_t cur = ld32(unit + kUnitFlags);
-        const uint32_t want = bp ? (cur & ~mask) : (cur | mask);
+        const uint32_t want = bp ? (cur & ~it->second) : (cur | it->second);
         if (cur != want) st32(unit + kUnitFlags, want);
+        ++it;
     }
+    if (pruned) save_live_units_locked();
 }
 
 void maybe_sync_on_guest(Cpu* c) {
     if (game_state::now() & game_state::kTitle) return;
-    capture_tables_with_cpu(c);
-    {
+    const uint32_t mask = compute_table_mask();
+    const unsigned loads = ss::load_count();
+    if (!tables_in_sync_fast(mask, loads)) {
+        capture_tables_with_cpu(c);
         std::lock_guard<std::mutex> lk(g_tables_mu);
         sync_tables_locked();
     }
     reconcile_live_battle_units();
-    if (g_paint_dirty.load(std::memory_order_relaxed)) sync_paint_with_cpu(c);
+    if (g_paint_dirty.load(std::memory_order_acquire)) sync_paint_with_cpu(c);
 }
 
 uint32_t lookup_weapon_for_card_locked(std::string_view card_name) {
@@ -846,10 +1021,9 @@ uint32_t lookup_weapon_for_card_locked(std::string_view card_name) {
 
 std::string build_stats_suffix(std::string_view key) {
     std::lock_guard<std::mutex> lk(g_tables_mu);
-    if (!tables_still_valid_locked()) return {};
+    if (!tables_still_valid()) return {};
     char buf[96];
     if (key.starts_with("ItemHelp_PNL_")) {
-        // key.substr(9) == "PNL_<suffix>"
         const uint32_t w = lookup_weapon_for_card_locked(key.substr(9));
         if (!w) return {};
         const int32_t dmg0 = (int32_t)ld32(w + kWeaponDmgUnpainted);
@@ -872,12 +1046,10 @@ std::string build_stats_suffix(std::string_view key) {
         } else {
             const int32_t max_d = std::max({d1, d2, d3, d4});
             if (dmg > 0 && d1 > dmg && max_d > dmg) {
-                // Replacement-mode weapons (Things/Replicas): miss (0x40) .. Excellent (max 0x48..0x54)
                 if (hits > 1) snprintf(buf, sizeof buf, " [DMG:%d-%dx%d]", dmg, max_d, hits);
                 else snprintf(buf, sizeof buf, " [DMG:%d-%d]", dmg, max_d);
                 out += buf;
             } else if (dmg == 0 && max_d > 0) {
-                // Action-command-only weapons (e.g. Hurlhammer, Fire Flower)
                 int32_t min_d = max_d;
                 for (int32_t d : {d1, d2, d3, d4})
                     if (d > 0 && d < min_d) min_d = d;
@@ -891,7 +1063,6 @@ std::string build_stats_suffix(std::string_view key) {
                 }
                 out += buf;
             } else if (dmg > 0) {
-                // Standard cards: unpainted (0x3C) / painted (0x3C + 0x40)
                 if (dmg0 > 0) {
                     if (hits > 1) snprintf(buf, sizeof buf, " [DMG:%d/%dx%d]", dmg0, dmg0 + dmg, hits);
                     else snprintf(buf, sizeof buf, " [DMG:%d/%d]", dmg0, dmg0 + dmg);
@@ -908,7 +1079,7 @@ std::string build_stats_suffix(std::string_view key) {
         }
         return out;
     }
-    if (key.starts_with("Name_") && (game_state::now() & game_state::kBattle)) {
+    if (key.starts_with("Name_")) {
         auto it = g_actor_by_msbt.find(std::string(key));
         if (it == g_actor_by_msbt.end()) return {};
         const int32_t hp = (int32_t)ld32(it->second + kActorHp);
@@ -930,7 +1101,7 @@ uint32_t append_msbt_suffix(uint32_t src, std::string_view suffix) {
         if (ch == kMsbtTag) {
             const uint32_t param_words = ok_str(at + 6) ? (ld16(at + 6) / 2u) : 0u;
             const uint32_t tag_words = kMsbtTagHeader + param_words;
-            if (out_n + tag_words >= kMsgMaxChars) break;
+            if (out_n + tag_words >= kMsgMaxChars || !ok_str(at + 2 * tag_words - 2)) break;
             for (uint32_t i = 0; i < tag_words; i++, at += 2) st16(dst + 2 * out_n++, ld16(at));
         } else {
             st16(dst + 2 * out_n++, ch);
@@ -957,7 +1128,8 @@ const char* boss_thing_for_actor(std::string_view actor_id) {
     return nullptr;
 }
 
-bool in_hand_or_pouch(const char* card_name) {
+// Pouch deck is only updated at battle end; check live battle hand so a spent Thing can spin again.
+bool in_battle_hand(const char* card_name) {
     uint32_t number = 0;
     {
         std::lock_guard<std::mutex> lk(g_tables_mu);
@@ -967,42 +1139,53 @@ bool in_hand_or_pouch(const char* card_name) {
         number = it->second;
     }
     const uint32_t ui = ld32(kBattleUi);
-    if (ok(ui, kHandEnd + 4)) {
-        const uint32_t end = ld32(ui + kHandEnd);
-        uint32_t count = 0;
-        for (uint32_t at = ld32(ui + kHandFirst); at && at < end && count < kMaxHand; at += 4, count++) {
-            if (!ok(at, 4)) break;
-            const uint32_t card = ld32(at);
-            if (!ok(card, kCardNumber + 4)) continue;
-            if (ld32(card + kCardNumber) == number || ld32(card + kCardBaseNumber) == number) return true;
-        }
-    }
-    const uint32_t pouch = ld32(kPouch);
-    if (ok(pouch, kPouchSize)) {
-        for (uint32_t i = 0; i < kCardPlaces; i++) {
-            if (ld16(pouch + kPouchCards + 2 * i) == number) return true;
-        }
+    if (!ok(ui, kHandEnd + 4)) return false;
+    const uint32_t end = ld32(ui + kHandEnd);
+    uint32_t count = 0;
+    for (uint32_t at = ld32(ui + kHandFirst); at && at < end && count < kMaxHand; at += 4, count++) {
+        if (!ok(at, 4)) break;
+        const uint32_t card = ld32(at);
+        if (!ok(card, kCardNumber + 4)) continue;
+        if (ld32(card + kCardNumber) == number || ld32(card + kCardBaseNumber) == number) return true;
     }
     return false;
 }
 
 uint32_t filter_spin_card_name(uint32_t card) {
-    if (!ok_str(card)) return card;
-    std::string name = mem::read_cstr(card);
+    const std::string_view name = guest_sv(card, 64);
+    if (name.empty()) return card;
     if (fewer_1up_on() && name == "PNL_1UP_KINOKO_100") {
-        return intern_cstr("PNL_SALT_AND_PEPPER");
+        return card_cstr("PNL_SALT_AND_PEPPER");
     }
     if (unpainted_on() && name.ends_with("_100")) {
-        const std::string plain = name.substr(0, name.size() - 4);
+        const std::string_view plain = name.substr(0, name.size() - 4);
         bool exists = false;
         {
             std::lock_guard<std::mutex> lk(g_tables_mu);
             refresh_item_maps_locked();
-            exists = g_card_to_number.contains(plain);
+            exists = g_card_to_number.contains(std::string(plain));
         }
-        if (exists) return intern_cstr(plain.c_str());
+        if (exists) return card_cstr(plain);
     }
     return card;
+}
+
+void apply_boss_flag(Cpu* c, uint32_t bit, bool set) {
+    const uint32_t unit = c->r[3];
+    if (ok(unit, kUnitFlags + 4)) {
+        std::lock_guard<std::mutex> lk(g_live_units_mu);
+        sync_live_units_load_locked(ss::load_count());
+        if (set) {
+            g_live_boss_flags[unit] |= bit;
+            save_live_units_locked();
+        } else if (auto it = g_live_boss_flags.find(unit); it != g_live_boss_flags.end()) {
+            it->second &= ~bit;
+            if (!it->second) g_live_boss_flags.erase(it);
+            save_live_units_locked();
+        }
+    }
+    if (!set) c->r[0] &= ~bit;
+    else if (!boss_partners_on()) c->r[0] |= bit;
 }
 
 }  // namespace
@@ -1052,7 +1235,9 @@ b 0x%08X
 0x%08X = bla import.paintsplash.OnLevelUp
 0x%08X = bla import.paintsplash.FixMinHP
 0x%08X = bla import.paintsplash.BossOnFlag
+0x%08X = bla import.paintsplash.BossOffFlag
 0x%08X = bla import.paintsplash.BossCardOnFlag
+0x%08X = bla import.paintsplash.BossCardOffFlag
 0x%08X = bla import.paintsplash.BossSpinScan
 0x%08X = bla import.paintsplash.BossSpinCard
 0x%08X = bla import.paintsplash.BossSpinCard
@@ -1078,7 +1263,9 @@ b 0x%08X
              release::code(0x0217DEE8),
              release::code(0x024C84F0),
              release::code(0x024C9480),
+             release::code(0x024C94CC),
              release::code(0x024C95A8),
+             release::code(0x024C95F4),
              release::code(0x021A1E94),
              release::code(0x021A240C),
              release::code(0x021A244C),
@@ -1088,6 +1275,15 @@ b 0x%08X
 }
 
 void set_option(std::string_view name, int value) {
+    if (name == "cheats") {
+        g_tables_dirty.store(true, std::memory_order_release);
+        g_paint_dirty.store(true, std::memory_order_release);
+        return;
+    }
+    if (name == "cheat_paint") {
+        g_tables_dirty.store(true, std::memory_order_release);
+        return;
+    }
     static constexpr struct {
         std::string_view name;
         std::atomic<bool>* flag;
@@ -1120,54 +1316,54 @@ void set_option(std::string_view name, int value) {
     for (const auto& o : kOptions) {
         if (o.name == name) {
             o.flag->store(value != 0, std::memory_order_relaxed);
-            if (o.affects_tables) g_tables_dirty.store(true, std::memory_order_relaxed);
-            if (o.affects_paint) g_paint_dirty.store(true, std::memory_order_relaxed);
+            if (o.affects_tables) g_tables_dirty.store(true, std::memory_order_release);
+            if (o.affects_paint) g_paint_dirty.store(true, std::memory_order_release);
             return;
         }
     }
 }
 
 void on_swap() {
-    // 1. Live Mario run speed float (once static object vtable is initialized)
     if (ld32(kMarioSpeedObj) != 0) {
-        const float target = fast_mario_on() ? 0.85f : 0.45f;
-        if (ldf32(kMarioRunSpeed) != target) stf32(kMarioRunSpeed, target);
+        if (fast_mario_on()) {
+            if (ld32(kMarioRunSpeed) != kMarioRunSpeedFast) st32(kMarioRunSpeed, kMarioRunSpeedFast);
+        } else if (ld32(kMarioRunSpeed) == kMarioRunSpeedFast) {
+            st32(kMarioRunSpeed, kMarioRunSpeedVanilla);
+        }
     }
 
     if (game_state::now() & game_state::kTitle) return;
 
-    // 2. Reconcile data tables if already captured on a guest thread (never call guest_call here!)
-    {
+    const unsigned loads = ss::load_count();
+    const uint32_t mask = compute_table_mask();
+    if (g_sets_captured.load(std::memory_order_acquire) &&
+        g_sets_captured_loads.load(std::memory_order_relaxed) == loads &&
+        !tables_in_sync_fast(mask, loads)) {
         std::lock_guard<std::mutex> lk(g_tables_mu);
-        if (tables_still_valid_locked() && g_sets_captured && g_sets_captured_loads == ss::load_count()) {
-            const uint32_t mask = compute_table_mask();
-            const uint32_t lvl = current_level();
-            const unsigned loads = ss::load_count();
-            if (g_tables_dirty.load(std::memory_order_relaxed) || mask != g_applied_mask || lvl != g_applied_level || loads != g_applied_loads)
-                sync_tables_locked();
-        }
+        sync_tables_locked();
     }
 
-    // 3. Reconcile live battle units for mid-battle cheat_no_oneshot / cheat_boss_partners toggles
     reconcile_live_battle_units();
 
-    // 4. Reconcile max paint on live toggle / save-state load (clamping current paint if reduced)
     const uint32_t pouch = ld32(kPouch);
     if (ok(pouch, kPouchSize)) {
         const uint32_t lvl = current_level();
         const bool on = level_paint_on();
-        const unsigned loads = ss::load_count();
-        std::lock_guard<std::mutex> lk(g_paint_mu);
-        if (g_paint_dirty.load(std::memory_order_relaxed) || on != g_paint_applied_on || lvl != g_paint_applied_level || loads != g_paint_applied_loads) {
+        const bool need_paint = g_paint_dirty.load(std::memory_order_acquire) ||
+                                on != g_paint_applied_on.load(std::memory_order_relaxed) ||
+                                loads != g_paint_applied_loads.load(std::memory_order_relaxed) ||
+                                (on && lvl != g_paint_applied_level.load(std::memory_order_relaxed));
+        if (need_paint) {
+            std::lock_guard<std::mutex> lk(g_paint_mu);
             if (g_paint_bonus_level == lvl) {
                 const uint32_t base = ld32(pouch + kPouchBasePaint);
                 write_max_paint(pouch, base + g_vanilla_paint_bonus + (on ? 30u * lvl : 0u));
-                g_paint_applied_on = on;
-                g_paint_applied_level = lvl;
-                g_paint_applied_loads = loads;
-                g_paint_dirty.store(false, std::memory_order_relaxed);
+                g_paint_applied_on.store(on, std::memory_order_relaxed);
+                g_paint_applied_level.store(lvl, std::memory_order_relaxed);
+                g_paint_applied_loads.store(loads, std::memory_order_relaxed);
+                g_paint_dirty.store(false, std::memory_order_release);
             } else {
-                g_paint_dirty.store(true, std::memory_order_relaxed);
+                g_paint_dirty.store(true, std::memory_order_release);
             }
         }
     }
@@ -1176,10 +1372,10 @@ void on_swap() {
 bool hide_painted_in_shop(uint32_t shop_offer) {
     if (!unpainted_on() || !ok(shop_offer, kOfferItem + 4)) return false;
     const uint32_t item = ld32(shop_offer + kOfferItem);
-    if (!ok(item, kItemSize)) return false;
-    const uint32_t name = ld32(item);
-    return ok_str(name) && mem::read_cstr(name).ends_with("_100");
+    return ok(item, kItemSize) && guest_sv(ld32(item), 64).ends_with("_100");
 }
+
+bool unpaints_cards() { return unpainted_on(); }
 
 bool roshambo_no_coins() { return no_roshambo_coins_on(); }
 
@@ -1200,8 +1396,11 @@ HLE(paintsplash, FormatMsgText) {
     maybe_sync_on_guest(c);
     if (!g_show_stats.load(std::memory_order_relaxed)) return;
     const uint32_t text_ptr = c->r[3], key_ptr = c->r[31];
-    if (!ok_str(text_ptr) || !ok_str(key_ptr)) return;
-    const std::string key = mem::read_cstr(key_ptr);
+    if (!ok_str(text_ptr)) return;
+    const std::string_view key = guest_sv(key_ptr, 96);
+    const bool want_card = key.starts_with("ItemHelp_PNL_");
+    const bool want_actor = !want_card && key.starts_with("Name_") && (game_state::now() & game_state::kBattle);
+    if (!want_card && !want_actor) return;
     const std::string suffix = build_stats_suffix(key);
     if (!suffix.empty()) c->r[3] = append_msbt_suffix(text_ptr, suffix);
 }
@@ -1256,8 +1455,10 @@ HLE(paintsplash, SpinCardNo1Up) {
 }
 
 HLE(paintsplash, OnLevelUp) {
-    g_tables_dirty.store(true, std::memory_order_relaxed);
-    g_paint_dirty.store(true, std::memory_order_relaxed);
+    if (level_damage_on()) g_tables_dirty.store(true, std::memory_order_release);
+    if (level_paint_on() || g_paint_applied_on.load(std::memory_order_relaxed)) {
+        g_paint_dirty.store(true, std::memory_order_release);
+    }
     maybe_sync_on_guest(c);
     c->r[5] = 1;
 }
@@ -1265,39 +1466,24 @@ HLE(paintsplash, OnLevelUp) {
 HLE(paintsplash, FixMinHP) {
     const uint32_t unit = c->r[3];
     const float hp = (float)c->f[31].ps0;
-    if (hp == 1.0f && is_koopaling_unit(unit)) {
-        {
-            std::lock_guard<std::mutex> lk(g_live_units_mu);
-            g_live_units_loads = ss::load_count();
-            g_live_min_hp[unit] = hp;
-        }
-        if (no_oneshot_on()) {
-            stf32(unit + kUnitMinHp, 0.0f);
+    if (is_koopaling_unit(unit)) {
+        std::lock_guard<std::mutex> lk(g_live_units_mu);
+        sync_live_units_load_locked(ss::load_count());
+        if (hp == 1.0f) {
+            g_live_min_hp[unit] = 1.0f;
+            save_live_units_locked();
+            stf32(unit + kUnitMinHp, no_oneshot_on() ? 0.0f : 1.0f);
             return;
         }
+        if (g_live_min_hp.erase(unit)) save_live_units_locked();
     }
     stf32(unit + kUnitMinHp, hp);
 }
 
-HLE(paintsplash, BossOnFlag) {
-    const uint32_t unit = c->r[3];
-    if (ok(unit, kUnitFlags + 4)) {
-        std::lock_guard<std::mutex> lk(g_live_units_mu);
-        g_live_units_loads = ss::load_count();
-        g_live_boss_flags[unit] |= 0x20000000u;
-    }
-    if (!boss_partners_on()) c->r[0] |= 0x20000000u;
-}
-
-HLE(paintsplash, BossCardOnFlag) {
-    const uint32_t unit = c->r[3];
-    if (ok(unit, kUnitFlags + 4)) {
-        std::lock_guard<std::mutex> lk(g_live_units_mu);
-        g_live_units_loads = ss::load_count();
-        g_live_boss_flags[unit] |= 0x08000000u;
-    }
-    if (!boss_partners_on()) c->r[0] |= 0x08000000u;
-}
+HLE(paintsplash, BossOnFlag) { apply_boss_flag(c, kBossFlag, true); }
+HLE(paintsplash, BossOffFlag) { apply_boss_flag(c, kBossFlag, false); }
+HLE(paintsplash, BossCardOnFlag) { apply_boss_flag(c, kBossCardFlag, true); }
+HLE(paintsplash, BossCardOffFlag) { apply_boss_flag(c, kBossCardFlag, false); }
 
 HLE(paintsplash, BossSpinScan) {
     const uint32_t mgr = c->r[3], slot = c->r[4];
@@ -1307,13 +1493,11 @@ HLE(paintsplash, BossSpinScan) {
     }
     const uint32_t unit = guest_call(c, kGetUnitBySlot, {mgr, slot});
     if (ok(unit, kUnitTeam + 4) && ld32(unit + kUnitTeam) == 2 &&
-        (ld32(unit + kUnitFlags) & 0x10000001u) == 0 && ldf32(unit + kUnitHp) > 0.0f) {
-        const uint32_t id_p = ld32(unit + kUnitActorId);
-        if (ok_str(id_p)) {
-            if (const char* thing = boss_thing_for_actor(mem::read_cstr(id_p))) {
-                std::lock_guard<std::mutex> lk(g_boss_spin_mu);
-                g_boss_spin_thing = thing;
-            }
+        (ld32(unit + kUnitFlags) & (kNpcFlag | kDeadFlag)) == 0 &&
+        ld8(unit + kUnitNamePlate) != 0 && ldf32(unit + kUnitHp) > 0.0f) {
+        if (const char* thing = boss_thing_for_actor(guest_sv(ld32(unit + kUnitActorId), 32))) {
+            std::lock_guard<std::mutex> lk(g_boss_spin_mu);
+            g_boss_spin_thing = thing;
         }
     }
     c->r[3] = unit;
@@ -1326,8 +1510,8 @@ HLE(paintsplash, BossSpinCard) {
             std::lock_guard<std::mutex> lk(g_boss_spin_mu);
             thing = g_boss_spin_thing;
         }
-        if (thing && (cheats::things_unlimited() || !in_hand_or_pouch(thing))) {
-            c->r[3] = intern_cstr(thing);
+        if (thing && (cheats::things_unlimited() || !in_battle_hand(thing))) {
+            c->r[3] = card_cstr(thing);
             return;
         }
     }
@@ -1344,10 +1528,10 @@ HLE(paintsplash, LevelMaxPaint) {
         std::lock_guard<std::mutex> lk(g_paint_mu);
         g_paint_bonus_level = lvl;
         g_vanilla_paint_bonus = vanilla_bonus;
-        g_paint_applied_on = on;
-        g_paint_applied_level = lvl;
-        g_paint_applied_loads = ss::load_count();
-        g_paint_dirty.store(false, std::memory_order_relaxed);
+        g_paint_applied_on.store(on, std::memory_order_relaxed);
+        g_paint_applied_level.store(lvl, std::memory_order_relaxed);
+        g_paint_applied_loads.store(ss::load_count(), std::memory_order_relaxed);
+        g_paint_dirty.store(false, std::memory_order_release);
     }
     if (ok(pouch, kPouchSize)) {
         for (uint32_t off : {kPouchPaintR, kPouchPaintB, kPouchPaintY}) {

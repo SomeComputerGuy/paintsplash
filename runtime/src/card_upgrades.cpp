@@ -10,6 +10,7 @@
 #include "cheats.h"
 #include "game_state.h"
 #include "release.h"
+#include "reshuffled.h"
 #include "runtime.h"
 #include "savestate.h"
 
@@ -87,6 +88,10 @@ Card card(Cpu* c, uint32_t number) {
 
 int weaker(Cpu* c, uint32_t number) {
     if (!g_on.load(std::memory_order_relaxed) || !full() || game_state::read() & game_state::kBattle) return -1;
+    if (reshuffled::unpaints_cards()) {
+        uint32_t plain = 0;
+        if (cheats::is_unpainted_of(number, &plain)) number = plain;
+    }
     const Card comes = card(c, number);
     if (comes.family.empty()) return -1;
     std::map<uint32_t, Card> cards;

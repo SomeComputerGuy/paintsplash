@@ -1,5 +1,6 @@
 #include "lz11.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -35,11 +36,13 @@ b 0x%08X
 
 namespace {
 
+constexpr size_t kMaxRetainedScratch = 4u * 1024u * 1024u;
+
 bool in_mem2(uint32_t a, uint32_t n) {
     return a >= mem::kMem2Start && (uint64_t)a + n <= mem::kMem2End;
 }
 
-static bool decode_lz11(const uint8_t* in, uint32_t packed, uint8_t* out, uint32_t size) {
+bool decode_lz11(const uint8_t* in, uint32_t packed, uint8_t* out, uint32_t size) {
     uint32_t ip = 8, op = 0;
     while (op < size) {
         if (ip >= packed) return false;
@@ -69,21 +72,19 @@ static bool decode_lz11(const uint8_t* in, uint32_t packed, uint8_t* out, uint32
                 }
                 if (len > size - op) len = size - op;
                 if (disp > op) return false;
+                uint8_t* dst = out + op;
                 if (disp == 1) {
-                    memset(out + op, out[op - 1], len);
+                    memset(dst, dst[-1], len);
                 } else if (disp >= len) {
-                    memcpy(out + op, out + op - disp, len);
+                    memcpy(dst, dst - disp, len);
                 } else {
-                    uint32_t rem = len;
-                    uint8_t* d = out + op;
-                    const uint8_t* s = d - disp;
-                    while (rem >= disp) {
-                        memcpy(d, s, disp);
-                        d += disp;
-                        s += disp;
-                        rem -= disp;
+                    memcpy(dst, dst - disp, disp);
+                    uint32_t copied = disp;
+                    while (copied < len) {
+                        const uint32_t step = std::min(copied, len - copied);
+                        memcpy(dst + copied, dst, step);
+                        copied += step;
                     }
-                    if (rem) memcpy(d, s, rem);
                 }
                 op += len;
             }
@@ -96,17 +97,21 @@ static bool decode_lz11(const uint8_t* in, uint32_t packed, uint8_t* out, uint32
 
 HLE(paintsplash, FastLz11) {
     const uint32_t src = c->r[4], packed = c->r[7], dst = c->r[29], size = c->r[31];
-    if (size < 256 || packed < 8) return ret(c, 0);
-    if (!in_mem2(src, packed) || !in_mem2(dst, size)) return ret(c, 0);
+    if (packed < 8 || !in_mem2(src, packed) || !in_mem2(dst, size)) return ret(c, 0);
     const uint8_t* sp = ppc_ptr(src);
     if (sp[0] != 0x13 || sp[4] != 0x11) return ret(c, 0);
+    if (size == 0) return ret(c, 1);
     const bool overlap = (uint64_t)src < (uint64_t)dst + size && (uint64_t)dst < (uint64_t)src + packed;
     if (overlap) {
-        std::vector<uint8_t> tmp(sp, sp + packed);
-        if (!decode_lz11(tmp.data(), packed, ppc_ptr(dst), size)) {
-            memcpy(ppc_ptr(src), tmp.data(), packed);
-            return ret(c, 0);
+        thread_local std::vector<uint8_t> scratch;
+        scratch.resize(packed);
+        memcpy(scratch.data(), sp, packed);
+        const bool ok = decode_lz11(scratch.data(), packed, ppc_ptr(dst), size);
+        if (!ok) memcpy(ppc_ptr(src), scratch.data(), packed);
+        if (scratch.capacity() > kMaxRetainedScratch) {
+            std::vector<uint8_t>().swap(scratch);
         }
+        if (!ok) return ret(c, 0);
     } else {
         if (!decode_lz11(sp, packed, ppc_ptr(dst), size)) return ret(c, 0);
     }
