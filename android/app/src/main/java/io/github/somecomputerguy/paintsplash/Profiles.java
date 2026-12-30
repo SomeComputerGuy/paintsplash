@@ -39,7 +39,7 @@ final class Profiles {
 
     static final Object[][] ORANGE = {
             {"res_scale", "1"}, {"res_scale_drc", "1"}, {"dyn_res_min", 0},
-            {"edge_smoothing", true}, {"depth_of_field", true}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", false}, {"fast_shaders", false},
+            {"edge_smoothing", false}, {"depth_of_field", false}, {"shadows", 0}, {"bloom_strength", 100}, {"aniso", false}, {"fast_shaders", true},
             {"fps_generated", false}, {"fg_enabled", false}, {"tv_aspect", 0},
     };
 

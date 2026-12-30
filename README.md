@@ -328,7 +328,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 | **Shield TV Pro (2019)** | 720p, Interpolated 60 |
 | **Pixel 10/11** | 1080p, Interpolated 120 |
 | **Pixel 10/11 Pro** (including XL and Fold) | 1440p, Interpolated 60 |
-| **Orange Pi 5** (Linux) | 720p, Native 30, edge smoothing on |
+| **Orange Pi 5** (Linux) | 720p, Native 30, shadows, depth of field and edge smoothing off, faster shaders on |
 
 **Known problems with Interpolated 60 and 120**
 
