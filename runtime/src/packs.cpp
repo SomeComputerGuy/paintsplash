@@ -399,6 +399,29 @@ _CameraWaits:
 b 0x0212A65C
 0x0212A10C = b _CameraUnitThere
 )ASM";
+const char* kCsItemGetPosGuardAsm = R"ASM([ColorSplashUSv0]
+moduleMatches = 0x7467d6cf
+.origin = codecave
+_GuardItemGetPosUS:
+cmpwi r3, 0
+beqlr
+b 0x02262E98
+0x0251678C = bl _GuardItemGetPosUS
+[ColorSplashEUv0]
+moduleMatches = 0xca6b9a52
+.origin = codecave
+_GuardItemGetPosEU:
+cmpwi r3, 0
+beqlr
+b 0x02262F24
+0x02516868 = bl _GuardItemGetPosEU
+)ASM";
+
+const char* kCsVictoryTimerAsm = R"ASM([VictoryTimerCode]
+moduleMatches = 0xca6b9a52, 0x7467d6cf
+0x0214C670 = ble 0x0214C6C4
+0x0214D328 = ble 0x0214D374
+)ASM";
 const char* kCsFilmEndAsm = R"ASM([ColorSplashUSv0]
 moduleMatches = 0x7467d6cf
 0x02434D48 = li r3, 1
@@ -661,6 +684,8 @@ void init(const std::string& gameDir) {
     builtin("patch_process_links.asm", kCsProcessLinksAsm, "links of a new process");
     builtin("patch_builder.asm", kCsBuilderAsm, "waiting model builder");
     builtin("patch_battle_camera.asm", kCsBattleCameraAsm, "battle camera waits for Mario");
+    builtin("patch_item_get_pos.asm", kCsItemGetPosGuardAsm, "null item guard before Item::GetPos");
+    builtin("patch_victory_timer.asm", kCsVictoryTimerAsm, "battle victory timer overshoot guard");
     builtin("patch_cheats.asm", cheats::patch().c_str(), "coins, paint and Hammer Scraps of the cheats");
     builtin("patch_unused_cards.asm", unused_cards::patch().c_str(), "unused cards");
     builtin("patch_thing_cards.asm", thing_cards::patch().c_str(), "cheats for thing cards");
