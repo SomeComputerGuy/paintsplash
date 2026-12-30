@@ -50,7 +50,7 @@ jobs:
             curl -sSfL --retry 3 -o /etc/apt/trusted.gpg.d/llvm.asc https://apt.llvm.org/llvm-snapshot.gpg.key
             echo 'deb https://apt.llvm.org/jammy/ llvm-toolchain-jammy-23 main' > /etc/apt/sources.list.d/llvm.list
             apt-get update
-            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends clang-23
+            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends clang-23 lld-23
             echo "CC=clang-23" >> "$GITHUB_ENV"
             echo "CXX=clang++-23" >> "$GITHUB_ENV"
             echo "GLSLC=$PWD/build/glslc-linux/glslc" >> "$GITHUB_ENV"

@@ -1,0 +1,117 @@
+#include "lz11.h"
+
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#include "mem_writes.h"
+#include "release.h"
+#include "runtime.h"
+
+namespace lz11 {
+
+std::string patch() {
+    const uint32_t entry = release::code(0x0233C690);
+    const uint32_t resume = release::code(0x0233C694);
+    const uint32_t exit = release::code(0x0233CA68);
+    char text[512];
+    snprintf(text, sizeof text, R"ASM([FastLz11Code]
+moduleMatches = 0x7467d6cf, 0xca6b9a52
+.origin = codecave
+_FastLz11:
+bl import.paintsplash.FastLz11
+cmpwi r3, 0
+beq _FastLz11Slow
+b 0x%08X
+_FastLz11Slow:
+lis r10, 0x100B
+b 0x%08X
+0x%08X = b _FastLz11
+)ASM", exit, resume, entry);
+    return text;
+}
+
+namespace {
+
+bool in_mem2(uint32_t a, uint32_t n) {
+    return a >= mem::kMem2Start && (uint64_t)a + n <= mem::kMem2End;
+}
+
+static bool decode_lz11(const uint8_t* in, uint32_t packed, uint8_t* out, uint32_t size) {
+    uint32_t ip = 8, op = 0;
+    while (op < size) {
+        if (ip >= packed) return false;
+        uint8_t flags = in[ip++];
+        for (int bit = 0; bit < 8 && op < size; bit++, flags <<= 1) {
+            if (!(flags & 0x80)) {
+                if (ip >= packed) return false;
+                out[op++] = in[ip++];
+            } else {
+                if (ip + 2 > packed) return false;
+                uint8_t b0 = in[ip++];
+                uint32_t top = b0 >> 4, len, disp;
+                if (top == 0) {
+                    if (ip + 2 > packed) return false;
+                    uint8_t b1 = in[ip++], b2 = in[ip++];
+                    len = (((uint32_t)(b0 & 0x0F) << 4) | (b1 >> 4)) + 0x11u;
+                    disp = (((uint32_t)(b1 & 0x0F) << 8) | b2) + 1u;
+                } else if (top == 1) {
+                    if (ip + 3 > packed) return false;
+                    uint8_t b1 = in[ip++], b2 = in[ip++], b3 = in[ip++];
+                    len = (((uint32_t)(b0 & 0x0F) << 12) | ((uint32_t)b1 << 4) | (b2 >> 4)) + 0x111u;
+                    disp = (((uint32_t)(b2 & 0x0F) << 8) | b3) + 1u;
+                } else {
+                    uint8_t b1 = in[ip++];
+                    len = top + 1u;
+                    disp = (((uint32_t)(b0 & 0x0F) << 8) | b1) + 1u;
+                }
+                if (len > size - op) len = size - op;
+                if (disp > op) return false;
+                if (disp == 1) {
+                    memset(out + op, out[op - 1], len);
+                } else if (disp >= len) {
+                    memcpy(out + op, out + op - disp, len);
+                } else {
+                    uint32_t rem = len;
+                    uint8_t* d = out + op;
+                    const uint8_t* s = d - disp;
+                    while (rem >= disp) {
+                        memcpy(d, s, disp);
+                        d += disp;
+                        s += disp;
+                        rem -= disp;
+                    }
+                    if (rem) memcpy(d, s, rem);
+                }
+                op += len;
+            }
+        }
+    }
+    return true;
+}
+
+}  // namespace
+
+HLE(paintsplash, FastLz11) {
+    const uint32_t src = c->r[4], packed = c->r[7], dst = c->r[29], size = c->r[31];
+    if (size < 256 || packed < 8) return ret(c, 0);
+    if (!in_mem2(src, packed) || !in_mem2(dst, size)) return ret(c, 0);
+    const uint8_t* sp = ppc_ptr(src);
+    if (sp[0] != 0x13 || sp[4] != 0x11) return ret(c, 0);
+    const bool overlap = (uint64_t)src < (uint64_t)dst + size && (uint64_t)dst < (uint64_t)src + packed;
+    if (overlap) {
+        std::vector<uint8_t> tmp(sp, sp + packed);
+        if (!decode_lz11(tmp.data(), packed, ppc_ptr(dst), size)) {
+            memcpy(ppc_ptr(src), tmp.data(), packed);
+            return ret(c, 0);
+        }
+    } else {
+        if (!decode_lz11(sp, packed, ppc_ptr(dst), size)) return ret(c, 0);
+    }
+    memw::mark(dst, size);
+    ret(c, 1);
+}
+
+}  // namespace lz11
