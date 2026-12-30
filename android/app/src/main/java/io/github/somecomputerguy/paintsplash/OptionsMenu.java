@@ -32,7 +32,7 @@ import java.util.Random;
 final class OptionsMenu extends Dialog {
     static int lastTab;
     static int slideSide = 1;
-    static final boolean UNUSED_CARDS = true;
+    static final boolean UNUSED_CARDS = false;
     private static final Random SIDES = new Random();
 
     private static final int SLATE = GameUi.SLATE, INK = GameUi.INK;
@@ -1558,22 +1558,81 @@ final class OptionsMenu extends Dialog {
             else deleteRow(FolderPage.LABELS[(int) o[0]], a.folderPage.shown((java.io.File) o[1]), R.string.delete_save_go, () -> a.folderPage.deleteOld((int) o[0], (java.io.File) o[1]));
     }
 
+    private static String conflict(String key) {
+        switch (key) {
+            case "cheat_cards": return "challenge_unpainted";
+            case "challenge_unpainted": return "cheat_cards";
+            case "cheat_kamek": return "challenge_kamek_hide";
+            case "challenge_kamek_hide": return "cheat_kamek";
+            case "cheat_hp": return "challenge_enemy_dmg";
+            case "challenge_enemy_dmg": return "cheat_hp";
+            case "cheat_paint": return "challenge_thing_paint";
+            case "challenge_thing_paint": return "cheat_paint";
+            case "cheat_coins": return "challenge_no_roshambo_coins";
+            case "challenge_no_roshambo_coins": return "cheat_coins";
+            default: return null;
+        }
+    }
+
+    private void setModBool(String key, boolean on, boolean refill) {
+        a.setBool(key, on);
+        boolean cleared = false;
+        if (on) {
+            String other = conflict(key);
+            if (other != null && a.prefs.getBoolean(other, false)) {
+                a.setBool(other, false);
+                cleared = true;
+            }
+        }
+        if (refill || cleared) fill();
+    }
+
     private void mods() {
         group(R.string.opt_group_mods);
         toggle(R.string.opt_skip_fade, R.string.opt_skip_fade_hint, a.prefs.getBoolean("skip_fade", true),
                 on -> a.prefs.edit().putBoolean("skip_fade", on).apply());
         toggle(R.string.opt_intro_skip, R.string.opt_intro_skip_hint, a.prefs.getBoolean("intro_skip", false), on -> a.setBool("intro_skip", on));
         toggle(R.string.opt_instant_text, R.string.opt_instant_text_hint, a.prefs.getBoolean("instant_text", false), on -> a.setBool("instant_text", on));
-        toggle(R.string.opt_unused_cards, R.string.opt_unused_cards_hint, a.prefs.getBoolean("unused_cards", UNUSED_CARDS), on -> a.setBool("unused_cards", on));
-        toggle(R.string.opt_card_upgrades, R.string.opt_card_upgrades_hint, a.prefs.getBoolean("card_upgrades", true), on -> a.setBool("card_upgrades", on));
-        if (a.cutTopApplies())
-            toggle(a.padOnBottom() ? R.string.opt_cut_top : R.string.opt_cut_top_pad, a.padOnBottom() ? R.string.opt_cut_top_hint : R.string.opt_cut_top_hint_pad, a.cutTopSetting(), a::setCutTop);
+        toggle(R.string.opt_auto_flick, R.string.opt_auto_flick_hint, a.prefs.getBoolean("auto_flick", false), on -> a.setBool("auto_flick", on));
+        toggle(R.string.opt_show_damage, R.string.opt_show_damage_hint, a.prefs.getBoolean("show_damage", false), on -> a.setBool("show_damage", on));
+        toggle(R.string.opt_show_stats, R.string.opt_show_stats_hint, a.prefs.getBoolean("show_stats", false), on -> a.setBool("show_stats", on));
         if (a.levelMapApplies() && LevelHud.on(a.prefs))
             toggle(R.string.opt_level_map_all, R.string.opt_level_map_all_hint, LevelHud.all(a.prefs), on -> a.setLevelMap(LevelHud.ALL, on));
-        group(R.string.opt_group_third_party);
-        int packsOn = ModPacks.countOn(a.baseDir(), a.prefs);
-        pageRow(R.string.opt_packs, R.string.opt_packs_hint, packsOn > 0 ? a.getString(R.string.packs_on_count, packsOn) : "",
-                this::packsPage);
+        if (a.cutTopApplies())
+            toggle(a.padOnBottom() ? R.string.opt_cut_top : R.string.opt_cut_top_pad, a.padOnBottom() ? R.string.opt_cut_top_hint : R.string.opt_cut_top_hint_pad, a.cutTopSetting(), a::setCutTop);
+        toggle(R.string.opt_card_upgrades, R.string.opt_card_upgrades_hint, a.prefs.getBoolean("card_upgrades", true), on -> a.setBool("card_upgrades", on));
+
+        group(R.string.opt_group_challenges);
+        boolean challenges = a.prefs.getBoolean("challenges", false);
+        toggle(R.string.opt_challenges, 0, challenges, on -> {
+            a.setBool("challenges", on);
+            fill();
+        });
+        if (challenges) {
+            indentNext = true;
+            toggle(R.string.opt_challenge_enemy_dmg, R.string.opt_challenge_enemy_dmg_hint, a.prefs.getBoolean("challenge_enemy_dmg", false), on -> setModBool("challenge_enemy_dmg", on, false));
+            indentNext = true;
+            toggle(R.string.opt_challenge_enemy_hp, R.string.opt_challenge_enemy_hp_hint, a.prefs.getBoolean("challenge_enemy_hp", false), on -> setModBool("challenge_enemy_hp", on, false));
+            indentNext = true;
+            toggle(R.string.opt_challenge_boss_paint, R.string.opt_challenge_boss_paint_hint, a.prefs.getBoolean("challenge_boss_paint", false), on -> setModBool("challenge_boss_paint", on, false));
+            indentNext = true;
+            toggle(R.string.opt_challenge_battle_sets, R.string.opt_challenge_battle_sets_hint, a.prefs.getBoolean("challenge_battle_sets", false), on -> setModBool("challenge_battle_sets", on, false));
+            indentNext = true;
+            toggle(R.string.opt_challenge_unpainted, R.string.opt_challenge_unpainted_hint, a.prefs.getBoolean("challenge_unpainted", false), on -> setModBool("challenge_unpainted", on, false));
+            indentNext = true;
+            toggle(R.string.opt_challenge_thing_paint, R.string.opt_challenge_thing_paint_hint, a.prefs.getBoolean("challenge_thing_paint", false), on -> setModBool("challenge_thing_paint", on, false));
+            indentNext = true;
+            toggle(R.string.opt_challenge_sleep_hammer, R.string.opt_challenge_sleep_hammer_hint, a.prefs.getBoolean("challenge_sleep_hammer", false), on -> setModBool("challenge_sleep_hammer", on, false));
+            indentNext = true;
+            toggle(R.string.opt_challenge_kamek_hide, R.string.opt_challenge_kamek_hide_hint, a.prefs.getBoolean("challenge_kamek_hide", false), on -> setModBool("challenge_kamek_hide", on, false));
+            indentNext = true;
+            toggle(R.string.opt_challenge_kamek_purple, R.string.opt_challenge_kamek_purple_hint, a.prefs.getBoolean("challenge_kamek_purple", false), on -> setModBool("challenge_kamek_purple", on, false));
+            indentNext = true;
+            toggle(R.string.opt_challenge_fewer_1up, R.string.opt_challenge_fewer_1up_hint, a.prefs.getBoolean("challenge_fewer_1up", false), on -> setModBool("challenge_fewer_1up", on, false));
+            indentNext = true;
+            toggle(R.string.opt_challenge_no_roshambo_coins, R.string.opt_challenge_no_roshambo_coins_hint, a.prefs.getBoolean("challenge_no_roshambo_coins", false), on -> setModBool("challenge_no_roshambo_coins", on, false));
+        }
+
         group(R.string.opt_group_cheats);
         note(a.getString(R.string.cheats_backup));
         boolean cheats = a.prefs.getBoolean("cheats", false);
@@ -1583,51 +1642,70 @@ final class OptionsMenu extends Dialog {
         });
         if (cheats) {
             indentNext = true;
-            toggle(R.string.opt_cheat_strike, R.string.opt_cheat_strike_hint, a.prefs.getBoolean("cheat_strike", false), on -> a.setBool("cheat_strike", on));
+            toggle(R.string.opt_cheat_strike, R.string.opt_cheat_strike_hint, a.prefs.getBoolean("cheat_strike", false), on -> setModBool("cheat_strike", on, false));
             indentNext = true;
-            toggle(R.string.opt_cheat_attack, R.string.opt_cheat_attack_hint, a.prefs.getBoolean("cheat_attack", false), on -> a.setBool("cheat_attack", on));
+            toggle(R.string.opt_cheat_attack, R.string.opt_cheat_attack_hint, a.prefs.getBoolean("cheat_attack", false), on -> setModBool("cheat_attack", on, false));
             indentNext = true;
-            toggle(R.string.opt_cheat_block, R.string.opt_cheat_block_hint, a.prefs.getBoolean("cheat_block", false), on -> a.setBool("cheat_block", on));
+            toggle(R.string.opt_cheat_block, R.string.opt_cheat_block_hint, a.prefs.getBoolean("cheat_block", false), on -> setModBool("cheat_block", on, false));
             indentNext = true;
-            toggle(R.string.opt_cheat_kamek, R.string.opt_cheat_kamek_hint, a.prefs.getBoolean("cheat_kamek", false), on -> a.setBool("cheat_kamek", on));
+            toggle(R.string.opt_cheat_level_damage, R.string.opt_cheat_level_damage_hint, a.prefs.getBoolean("cheat_level_damage", false), on -> setModBool("cheat_level_damage", on, false));
             indentNext = true;
-            toggle(R.string.opt_cheat_spin, R.string.opt_cheat_spin_hint, a.prefs.getBoolean("cheat_spin", false), on -> a.setBool("cheat_spin", on));
+            toggle(R.string.opt_cheat_no_oneshot, R.string.opt_cheat_no_oneshot_hint, a.prefs.getBoolean("cheat_no_oneshot", false), on -> setModBool("cheat_no_oneshot", on, false));
             indentNext = true;
-            toggle(R.string.opt_cheat_hp, R.string.opt_cheat_hp_hint, a.prefs.getBoolean("cheat_hp", false), on -> a.setBool("cheat_hp", on));
+            toggle(R.string.opt_cheat_boss_partners, R.string.opt_cheat_boss_partners_hint, a.prefs.getBoolean("cheat_boss_partners", false), on -> setModBool("cheat_boss_partners", on, false));
             indentNext = true;
-            toggle(R.string.opt_cheat_hearts, R.string.opt_cheat_hearts_hint, a.prefs.getBoolean("cheat_hearts", false), on -> a.setBool("cheat_hearts", on));
+            toggle(R.string.opt_cheat_partner_dmg, R.string.opt_cheat_partner_dmg_hint, a.prefs.getBoolean("cheat_partner_dmg", false), on -> setModBool("cheat_partner_dmg", on, false));
             indentNext = true;
-            toggle(R.string.opt_cheat_mushrooms, R.string.opt_cheat_mushrooms_hint, a.prefs.getBoolean("cheat_mushrooms", false), on -> a.setBool("cheat_mushrooms", on));
+            toggle(R.string.opt_cheat_kamek, R.string.opt_cheat_kamek_hint, a.prefs.getBoolean("cheat_kamek", false), on -> setModBool("cheat_kamek", on, false));
             indentNext = true;
-            toggle(R.string.opt_cheat_cards, R.string.opt_cheat_cards_hint, a.prefs.getBoolean("cheat_cards", false), on -> {
-                a.setBool("cheat_cards", on);
-                fill();
-            });
+            toggle(R.string.opt_cheat_spin, R.string.opt_cheat_spin_hint, a.prefs.getBoolean("cheat_spin", false), on -> setModBool("cheat_spin", on, false));
+            indentNext = true;
+            toggle(R.string.opt_cheat_hp, R.string.opt_cheat_hp_hint, a.prefs.getBoolean("cheat_hp", false), on -> setModBool("cheat_hp", on, false));
+            indentNext = true;
+            toggle(R.string.opt_cheat_hearts, R.string.opt_cheat_hearts_hint, a.prefs.getBoolean("cheat_hearts", false), on -> setModBool("cheat_hearts", on, false));
+            indentNext = true;
+            toggle(R.string.opt_cheat_mushrooms, R.string.opt_cheat_mushrooms_hint, a.prefs.getBoolean("cheat_mushrooms", false), on -> setModBool("cheat_mushrooms", on, false));
+            indentNext = true;
+            toggle(R.string.opt_unused_cards, R.string.opt_unused_cards_hint, a.prefs.getBoolean("unused_cards", UNUSED_CARDS), on -> setModBool("unused_cards", on, false));
+            indentNext = true;
+            toggle(R.string.opt_cheat_keep, R.string.opt_cheat_keep_hint, a.prefs.getBoolean("cheat_keep", false), on -> setModBool("cheat_keep", on, false));
+            indentNext = true;
+            toggle(R.string.opt_cheat_cards, R.string.opt_cheat_cards_hint, a.prefs.getBoolean("cheat_cards", false), on -> setModBool("cheat_cards", on, true));
             if (a.prefs.getBoolean("cheat_cards", false)) {
                 indentNext = true;
-                toggle(R.string.opt_cheat_things, R.string.opt_cheat_things_hint, a.prefs.getBoolean("cheat_things", false), on -> a.setBool("cheat_things", on));
+                toggle(R.string.opt_cheat_things, R.string.opt_cheat_things_hint, a.prefs.getBoolean("cheat_things", false), on -> setModBool("cheat_things", on, false));
             }
             indentNext = true;
-            toggle(R.string.opt_cheat_keep, R.string.opt_cheat_keep_hint, a.prefs.getBoolean("cheat_keep", false), on -> a.setBool("cheat_keep", on));
+            toggle(R.string.opt_cheat_replicas, R.string.opt_cheat_replicas_hint, a.prefs.getBoolean("cheat_replicas", false), on -> setModBool("cheat_replicas", on, false));
             indentNext = true;
-            toggle(R.string.opt_cheat_replicas, R.string.opt_cheat_replicas_hint, a.prefs.getBoolean("cheat_replicas", false), on -> a.setBool("cheat_replicas", on));
+            toggle(R.string.opt_cheat_copies, R.string.opt_cheat_copies_hint, a.prefs.getBoolean("cheat_copies", false), on -> setModBool("cheat_copies", on, false));
             indentNext = true;
-            toggle(R.string.opt_cheat_copies, R.string.opt_cheat_copies_hint, a.prefs.getBoolean("cheat_copies", false), on -> a.setBool("cheat_copies", on));
+            toggle(R.string.opt_cheat_spin_things, R.string.opt_cheat_spin_things_hint, a.prefs.getBoolean("cheat_spin_things", false), on -> setModBool("cheat_spin_things", on, false));
             indentNext = true;
-            toggle(R.string.opt_cheat_spin_things, R.string.opt_cheat_spin_things_hint, a.prefs.getBoolean("cheat_spin_things", false), on -> a.setBool("cheat_spin_things", on));
+            toggle(R.string.opt_cheat_boss_spin, R.string.opt_cheat_boss_spin_hint, a.prefs.getBoolean("cheat_boss_spin", false), on -> setModBool("cheat_boss_spin", on, false));
             indentNext = true;
-            toggle(R.string.opt_cheat_shop, R.string.opt_cheat_shop_hint, a.prefs.getBoolean("cheat_shop", false), on -> a.setBool("cheat_shop", on));
+            toggle(R.string.opt_cheat_shop, R.string.opt_cheat_shop_hint, a.prefs.getBoolean("cheat_shop", false), on -> setModBool("cheat_shop", on, false));
             indentNext = true;
-            toggle(R.string.opt_cheat_stock, R.string.opt_cheat_stock_hint, a.prefs.getBoolean("cheat_stock", false), on -> a.setBool("cheat_stock", on));
+            toggle(R.string.opt_cheat_stock, R.string.opt_cheat_stock_hint, a.prefs.getBoolean("cheat_stock", false), on -> setModBool("cheat_stock", on, false));
             indentNext = true;
-            toggle(R.string.opt_cheat_coins, R.string.opt_cheat_coins_hint, a.prefs.getBoolean("cheat_coins", false), on -> a.setBool("cheat_coins", on));
+            toggle(R.string.opt_cheat_coins, R.string.opt_cheat_coins_hint, a.prefs.getBoolean("cheat_coins", false), on -> setModBool("cheat_coins", on, false));
             indentNext = true;
-            toggle(R.string.opt_cheat_paint, R.string.opt_cheat_paint_hint, a.prefs.getBoolean("cheat_paint", false), on -> a.setBool("cheat_paint", on));
+            toggle(R.string.opt_cheat_paint, R.string.opt_cheat_paint_hint, a.prefs.getBoolean("cheat_paint", false), on -> setModBool("cheat_paint", on, false));
             int[] times = {1, 2, 5, 10};
             indentNext = true;
             choice(R.string.opt_cheat_scraps, R.string.opt_cheat_scraps_hint, new String[]{a.getString(R.string.opt_off), "×2", "×5", "×10"},
                     indexOf(times, a.prefs.getInt("cheat_scraps", 1)), i -> a.setCheatScraps(times[i]));
+            indentNext = true;
+            toggle(R.string.opt_cheat_level_paint, R.string.opt_cheat_level_paint_hint, a.prefs.getBoolean("cheat_level_paint", false), on -> setModBool("cheat_level_paint", on, false));
+            indentNext = true;
+            toggle(R.string.opt_cheat_fast_mario, R.string.opt_cheat_fast_mario_hint, a.prefs.getBoolean("cheat_fast_mario", false), on -> setModBool("cheat_fast_mario", on, false));
         }
+
+        group(R.string.opt_group_third_party);
+        note(a.getString(R.string.third_party_deprecated));
+        int packsOn = ModPacks.countOn(a.baseDir(), a.prefs);
+        pageRow(R.string.opt_packs, R.string.opt_packs_hint, packsOn > 0 ? a.getString(R.string.packs_on_count, packsOn) : "",
+                this::packsPage);
     }
 
     private void packsPage() {

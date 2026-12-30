@@ -65,39 +65,66 @@
 - Layout editor for the touch controls
 - Face down to pause
 
-## Mods
+## Game changes
 
-- Card upgrades
-- Keep unused cards
-- CPU wait fix
+- Skip the opening fade
 - Intro Skip
 - Instant text
-- Skip the opening fade
-- Cutouts on the top screen
+- Skip battle card flick
+- Show Mario's damage
+- Show card damage and enemy HP
 - Show everything on the map
-- Cemu graphic packs
-- Mods that replace game files
+- Cutouts on the top screen
+- Card upgrades
+- CPU wait fix
+
+## Challenges
+
+- Stronger enemies
+- More enemy HP
+- Harder boss paint
+- Harder enemy groups
+- Unpainted cards
+- Things cost paint
+- Weaker Sleepy Hammer
+- Kamek hides cards
+- Kamek purple cards
+- Fewer 1-Up Mushrooms
+- No Roshambo coins
 
 ## Cheats
 
 - First strike always wins
 - Perfect attacks
 - Perfect blocks
+- No overworld damage
+- No instant-KO attacks
+- Partners in boss battles
+- Stronger partners
 - Disable Kamek
 - Free Battle Spin
-- Free shops
-- Card shop sells everything
 - Unlimited HP
-- Unlimited paint
 - Hearts heal fully
 - Mushrooms heal fully
-- Painted cards
+- Keep unused cards
 - Never lose cards
+- Painted cards (including real Thing cards)
 - Replicas count as real
 - No limit on Things
 - Real Things in Battle Spin
+- Battle Spin in boss battles
+- Free shops (including snack bars and sneaking into Roshambo)
+- Card shop sells everything
 - 9999 coins
+- Unlimited paint
 - Hammer Scraps x2, x5 or x10
+- Free overworld paint
+- Fast Mario
+
+## Mods by others (deprecated)
+
+- Cemu graphic packs
+- Mods that replace game files
 
 ## Saves
 

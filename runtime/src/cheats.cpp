@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
+#include <mutex>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -11,8 +12,11 @@
 
 #include "game_state.h"
 #include "release.h"
+#include "reshuffled.h"
 #include "runtime.h"
 #include "savestate.h"
+#include "script_name.h"
+#include "unused_cards.h"
 
 namespace cheats {
 namespace {
@@ -58,7 +62,9 @@ bool g_spin_shown_free = false;
 unsigned g_spin_loads = 0;
 int g_healed = 0;
 int g_seen_coins = 0;
+std::mutex g_painted_mu;
 std::vector<uint16_t> g_painted;
+std::vector<uint16_t> g_unpainted;
 std::vector<Thing> g_real_things;
 uint32_t g_painted_from = 0;
 
@@ -88,10 +94,14 @@ bool painted_numbers() {
         if (name >= mem::kMem2Start && name < mem::kMem2End - 0x40) numbers.emplace((const char*)ppc_ptr(name), ld32(item + kItemNumber));
     }
     g_painted.assign(count, 0);
+    g_unpainted.assign(count, 0);
     for (const auto& [name, number] : numbers) {
         if (!name.ends_with(kPainted)) continue;
         const auto plain = numbers.find(name.substr(0, name.size() - kPainted.size()));
-        if (plain != numbers.end() && plain->second < count && number < count) g_painted[plain->second] = (uint16_t)number;
+        if (plain != numbers.end() && plain->second < count && number < count) {
+            g_painted[plain->second] = (uint16_t)number;
+            g_unpainted[number] = (uint16_t)plain->second;
+        }
     }
     g_real_things.clear();
     for (const auto& [name, number] : numbers) {
@@ -347,19 +357,44 @@ void set_option(std::string_view name, int value) {
         {"cheat_replicas", &g_replicas}, {"cheat_stock", &g_stock}, {"cheat_copies", &g_copies},
         {"cheat_spin_things", &g_spin_things},
     };
-    if (name == "cheat_scraps") g_scraps = value == 2 || value == 5 || value == 10 ? value : 1;
+    if (name == "cheat_scraps") {
+        g_scraps = value == 2 || value == 5 || value == 10 ? value : 1;
+        return;
+    }
+    if (name == "unused_cards") {
+        unused_cards::enable(value != 0);
+        return;
+    }
     for (const auto& f : kFlags)
-        if (f.name == name) *f.flag = value != 0;
+        if (f.name == name) {
+            *f.flag = value != 0;
+            return;
+        }
+    reshuffled::set_option(name, value);
 }
 int shop_price(uint32_t item) { return shop() ? 0 : (int16_t)ld16(item + kItemPrice); }
+bool enabled() { return g_on.load(std::memory_order_relaxed); }
 bool attacks_are_perfect() { return g_on.load(std::memory_order_relaxed) && g_attacks.load(std::memory_order_relaxed); }
 bool paints_cards() { return cards(); }
 bool keeps_cards() { return g_on.load(std::memory_order_relaxed) && g_keep.load(std::memory_order_relaxed); }
+bool keeps_hp() { return unlimited(); }
+bool keeps_coins() { return coins(); }
+bool keeps_paint() { return paint(); }
+bool disables_kamek() { return g_on.load(std::memory_order_relaxed) && g_no_kamek.load(std::memory_order_relaxed); }
 bool things_unlimited() { return g_on.load(std::memory_order_relaxed) && g_copies.load(std::memory_order_relaxed); }
 bool spin_gives_things() { return g_on.load(std::memory_order_relaxed) && g_spin_things.load(std::memory_order_relaxed) && !spin_lesson(); }
 bool replicas_are_real() { return g_on.load(std::memory_order_relaxed) && g_replicas.load(std::memory_order_relaxed); }
+uint32_t mario_unit() { return mario(); }
+uint32_t item_table_addr() { return item_table(); }
+bool is_unpainted_of(uint32_t painted_id, uint32_t* plain_id_out) {
+    std::lock_guard<std::mutex> lk(g_painted_mu);
+    if (!painted_numbers() || painted_id >= g_unpainted.size() || !g_unpainted[painted_id]) return false;
+    if (plain_id_out) *plain_id_out = g_unpainted[painted_id];
+    return true;
+}
 
 void on_swap() {
+    reshuffled::on_swap();
     using namespace game_state;
     set_rating();
     g_free_spin.store(g_on.load(std::memory_order_relaxed) && g_spin.load(std::memory_order_relaxed), std::memory_order_relaxed);
@@ -370,9 +405,12 @@ void on_swap() {
         raise(pouch + kCollected, kMostCollected);
     }
     if (paint() && state & (kPlaying | kBattle | kWorldMap)) fill(pouch);
-    if (state & (kReady | kWorldMap) && !(state & (kMenu | kBattle | kCutout)) && painted_numbers()) {
-        if (cards()) colour_in(pouch + kCards);
-        paint_things(things());
+    if (state & (kReady | kWorldMap) && !(state & (kMenu | kBattle | kCutout))) {
+        std::lock_guard<std::mutex> lk(g_painted_mu);
+        if (painted_numbers()) {
+            if (cards()) colour_in(pouch + kCards);
+            paint_things(things());
+        }
     }
     if (unlimited() && state & (kPlaying | kBattle | kWorldMap)) refill(pouch, state & kBattle);
 }
@@ -412,8 +450,13 @@ HLE(paintsplash, BattleSkipped) {
 }
 
 HLE(paintsplash, ShopStocks) {
+    const uint32_t offer = c->r[3];
+    if (reshuffled::hide_painted_in_shop(offer)) {
+        c->r[3] = 0;
+        return;
+    }
     const bool all = g_on.load(std::memory_order_relaxed) && g_stock.load(std::memory_order_relaxed);
-    c->r[3] = all || guest_call(c, kIsOnSale, {c->r[3]});
+    c->r[3] = all || guest_call(c, kIsOnSale, {offer});
 }
 
 HLE(paintsplash, ShopRuns) {
@@ -463,8 +506,25 @@ HLE(paintsplash, SpinRuns) {
 
 HLE(paintsplash, HueyPays) { c->r[31] = g_free_spin.load(std::memory_order_relaxed) && spin_lesson() ? kHueysCoins : c->r[3]; }
 
-HLE(paintsplash, CoinsSeen) { c->r[3] = (g_seen_coins = ld32(c->r[12] + kCoins)) + (buying() ? kPlenty : 0); }
-HLE(paintsplash, CoinsLeft) { c->r[4] = (int)c->r[3] >= kPlenty / 2 ? std::max((int)c->r[3] - kPlenty, g_seen_coins) : c->r[3]; }
+HLE(paintsplash, CoinsSeen) {
+    g_seen_coins = ld32(c->r[12] + kCoins);
+    c->r[3] = g_seen_coins + (buying() || reshuffled::roshambo_free_entry(c) ? kPlenty : 0);
+}
+HLE(paintsplash, CoinsLeft) {
+    if (reshuffled::roshambo_no_coins()) {
+        const std::string fn = running_script_function(c);
+        if (fn == "GetFightMoney") {
+            const uint32_t pouch = ld32(kPouch);
+            c->r[4] = ok(pouch, kPouchSize) ? ld32(pouch + kCoins) : (uint32_t)g_seen_coins;
+            return;
+        }
+        if (fn == "TryPayCoin") {
+            c->r[4] = (uint32_t)g_seen_coins;
+            return;
+        }
+    }
+    c->r[4] = (int)c->r[3] >= kPlenty / 2 ? std::max((int)c->r[3] - kPlenty, g_seen_coins) : c->r[3];
+}
 HLE(paintsplash, CoinsPaid) { c->r[4] = (int)c->r[3] < 0 && buying() ? 0 : c->r[3]; }
 
 HLE(paintsplash, LineSaid) {

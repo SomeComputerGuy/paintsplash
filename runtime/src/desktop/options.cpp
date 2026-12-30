@@ -29,7 +29,12 @@ std::map<std::string, std::string> g_values;
 
 const std::map<std::string, int> kPlain = {{"res_scale", 100}, {"res_scale_drc", 100}, {"dyn_res", 0}, {"edge_smoothing", 1}, {"depth_of_field", 1}, {"bloom_strength", 100},
                                            {"shadows", 2}, {"aniso", 0}, {"tv_aspect", 0}, {"frame_rate", 0}, {"auto_state", 0}, {"leave_state", 0},
-                                           {"perf_hud", 0}, {"level_map", 0}, {"cut_top", 0}, {"skip_fade", 0}, {"intro_skip", 0}, {"instant_text", 0}, {"fast_shaders", 0}, {"cheats", 0}, {"unused_cards", 0}, {"card_upgrades", 0}};
+                                           {"perf_hud", 0}, {"level_map", 0}, {"cut_top", 0}, {"skip_fade", 0}, {"intro_skip", 0}, {"instant_text", 0}, {"auto_flick", 0}, {"show_damage", 0}, {"show_stats", 0}, {"fast_shaders", 0},
+                                           {"challenges", 0}, {"challenge_enemy_dmg", 0}, {"challenge_enemy_hp", 0}, {"challenge_boss_paint", 0}, {"challenge_battle_sets", 0},
+                                           {"challenge_unpainted", 0}, {"challenge_thing_paint", 0}, {"challenge_sleep_hammer", 0}, {"challenge_kamek_hide", 0},
+                                           {"challenge_kamek_purple", 0}, {"challenge_fewer_1up", 0}, {"challenge_no_roshambo_coins", 0},
+                                           {"cheats", 0}, {"cheat_level_damage", 0}, {"cheat_no_oneshot", 0}, {"cheat_boss_partners", 0}, {"cheat_partner_dmg", 0},
+                                           {"cheat_boss_spin", 0}, {"cheat_level_paint", 0}, {"cheat_fast_mario", 0}, {"unused_cards", 0}, {"card_upgrades", 0}};
 std::map<std::string, int> g_plain;
 bool g_is_plain = false;
 
@@ -74,7 +79,7 @@ void apply(const std::string& name) {
     }
     else if (name == "cut_top") windows::options_changed();
     else if (name == "easy_buttons") game_menu::set_easy(on(true));
-    else if (name == "unused_cards") unused_cards::enable(on(unused_cards::kOnByDefault));
+    else if (name == "unused_cards") unused_cards::enable(on(false));
     else if (name == "card_upgrades") card_upgrades::enable(on(true));
     else if (name == "intro_skip") intro_skip::enable(on(false));
     else if (name == "instant_text") instant_text::enable(on(false));
@@ -149,7 +154,15 @@ void set(const std::string& name, int value) { set(name, std::to_string(value));
 
 void apply_all() {
     for (const char* name : {"res_scale", "res_scale_drc", "dyn_res", "edge_smoothing", "depth_of_field", "bloom_strength", "shadows", "aniso", "vsync",
-                             "tv_aspect", "frame_rate", "auto_state", "audio_boost_db", "music_volume", "effects_volume", "easy_buttons", "rumble", "detailed_log", "cheats", "cheat_coins", "cheat_shop", "cheat_stock", "cheat_paint", "cheat_scraps", "cheat_cards", "cheat_keep", "cheat_replicas", "cheat_copies", "cheat_spin_things", "cheat_attack", "cheat_block", "cheat_hearts", "cheat_mushrooms", "cheat_hp", "cheat_kamek", "cheat_spin", "cheat_strike", "cheat_things", "unused_cards", "card_upgrades", "intro_skip", "instant_text", "fast_shaders"})
+                             "tv_aspect", "frame_rate", "auto_state", "audio_boost_db", "music_volume", "effects_volume", "easy_buttons", "rumble", "detailed_log",
+                             "challenges", "challenge_enemy_dmg", "challenge_enemy_hp", "challenge_boss_paint", "challenge_battle_sets",
+                             "challenge_unpainted", "challenge_thing_paint", "challenge_sleep_hammer", "challenge_kamek_hide",
+                             "challenge_kamek_purple", "challenge_fewer_1up", "challenge_no_roshambo_coins",
+                             "cheats", "cheat_coins", "cheat_shop", "cheat_stock", "cheat_paint", "cheat_scraps", "cheat_cards", "cheat_keep", "cheat_replicas",
+                             "cheat_copies", "cheat_spin_things", "cheat_attack", "cheat_block", "cheat_hearts", "cheat_mushrooms", "cheat_hp", "cheat_kamek",
+                             "cheat_spin", "cheat_strike", "cheat_things", "cheat_level_damage", "cheat_no_oneshot", "cheat_boss_partners", "cheat_partner_dmg",
+                             "cheat_boss_spin", "cheat_level_paint", "cheat_fast_mario",
+                             "unused_cards", "card_upgrades", "intro_skip", "instant_text", "auto_flick", "show_damage", "show_stats", "fast_shaders"})
         if (g_values.contains(name) || g_plain.contains(name)) apply(name);
 }
 

@@ -35,6 +35,7 @@
 #include "lz11.h"
 #include "one_picture.h"
 #include "real60.h"
+#include "reshuffled.h"
 #include "recomp/program.h"
 #include "runtime.h"
 #include "sound_volume.h"
@@ -690,6 +691,7 @@ void init(const std::string& gameDir) {
     builtin("patch_cheats.asm", cheats::patch().c_str(), "coins, paint and Hammer Scraps of the cheats");
     builtin("patch_unused_cards.asm", unused_cards::patch().c_str(), "unused cards");
     builtin("patch_thing_cards.asm", thing_cards::patch().c_str(), "cheats for thing cards");
+    builtin("patch_reshuffled.asm", reshuffled::patch().c_str(), "Reshuffled mods, challenges and cheats");
     builtin("patch_lz11.asm", lz11::patch().c_str(), "fast LZ11 archive unpacker");
     if (g_patch.writes.empty()) return;
     std::set<uint32_t> written;

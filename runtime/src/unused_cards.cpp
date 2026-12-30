@@ -77,7 +77,7 @@ void give_paint_back(Cpu* c, uint32_t thrown) {
 }
 
 void give_back(Cpu* c, uint32_t ui) {
-    const bool unused = g_on.load(std::memory_order_relaxed), all = cheats::keeps_cards();
+    const bool unused = g_on.load(std::memory_order_relaxed) && cheats::enabled(), all = cheats::keeps_cards();
     if (!(unused || all) || !ok(ui, kUiSize)) return;
     const uint32_t count = ld32(ui + kUiCount), hand = ui + kUiHand;
     if (count > kMostThrown) return;

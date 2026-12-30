@@ -1436,9 +1436,24 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void applyGameOptions() {
         SafeStart.option("intro_skip", prefs.getBoolean("intro_skip", false) ? 1 : 0);
         SafeStart.option("instant_text", prefs.getBoolean("instant_text", false) ? 1 : 0);
+        SafeStart.option("auto_flick", prefs.getBoolean("auto_flick", false) ? 1 : 0);
+        SafeStart.option("show_damage", prefs.getBoolean("show_damage", false) ? 1 : 0);
+        SafeStart.option("show_stats", prefs.getBoolean("show_stats", false) ? 1 : 0);
         SafeStart.option("fast_shaders", prefs.getBoolean("fast_shaders", false) ? 1 : 0);
         SafeStart.option("card_upgrades", prefs.getBoolean("card_upgrades", true) ? 1 : 0);
         SafeStart.option("auto_state", prefs.getInt("auto_state", 0));
+        SafeStart.option("challenges", prefs.getBoolean("challenges", false) ? 1 : 0);
+        SafeStart.option("challenge_enemy_dmg", prefs.getBoolean("challenge_enemy_dmg", false) ? 1 : 0);
+        SafeStart.option("challenge_enemy_hp", prefs.getBoolean("challenge_enemy_hp", false) ? 1 : 0);
+        SafeStart.option("challenge_boss_paint", prefs.getBoolean("challenge_boss_paint", false) ? 1 : 0);
+        SafeStart.option("challenge_battle_sets", prefs.getBoolean("challenge_battle_sets", false) ? 1 : 0);
+        SafeStart.option("challenge_unpainted", prefs.getBoolean("challenge_unpainted", false) ? 1 : 0);
+        SafeStart.option("challenge_thing_paint", prefs.getBoolean("challenge_thing_paint", false) ? 1 : 0);
+        SafeStart.option("challenge_sleep_hammer", prefs.getBoolean("challenge_sleep_hammer", false) ? 1 : 0);
+        SafeStart.option("challenge_kamek_hide", prefs.getBoolean("challenge_kamek_hide", false) ? 1 : 0);
+        SafeStart.option("challenge_kamek_purple", prefs.getBoolean("challenge_kamek_purple", false) ? 1 : 0);
+        SafeStart.option("challenge_fewer_1up", prefs.getBoolean("challenge_fewer_1up", false) ? 1 : 0);
+        SafeStart.option("challenge_no_roshambo_coins", prefs.getBoolean("challenge_no_roshambo_coins", false) ? 1 : 0);
         SafeStart.option("cheats", prefs.getBoolean("cheats", false) ? 1 : 0);
         SafeStart.option("cheat_coins", prefs.getBoolean("cheat_coins", false) ? 1 : 0);
         SafeStart.option("cheat_paint", prefs.getBoolean("cheat_paint", false) ? 1 : 0);
@@ -1459,6 +1474,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         SafeStart.option("cheat_spin_things", prefs.getBoolean("cheat_spin_things", false) ? 1 : 0);
         SafeStart.option("cheat_attack", prefs.getBoolean("cheat_attack", false) ? 1 : 0);
         SafeStart.option("cheat_block", prefs.getBoolean("cheat_block", false) ? 1 : 0);
+        SafeStart.option("cheat_level_damage", prefs.getBoolean("cheat_level_damage", false) ? 1 : 0);
+        SafeStart.option("cheat_no_oneshot", prefs.getBoolean("cheat_no_oneshot", false) ? 1 : 0);
+        SafeStart.option("cheat_boss_partners", prefs.getBoolean("cheat_boss_partners", false) ? 1 : 0);
+        SafeStart.option("cheat_partner_dmg", prefs.getBoolean("cheat_partner_dmg", false) ? 1 : 0);
+        SafeStart.option("cheat_boss_spin", prefs.getBoolean("cheat_boss_spin", false) ? 1 : 0);
+        SafeStart.option("cheat_level_paint", prefs.getBoolean("cheat_level_paint", false) ? 1 : 0);
+        SafeStart.option("cheat_fast_mario", prefs.getBoolean("cheat_fast_mario", false) ? 1 : 0);
         SafeStart.option("detailed_log", prefs.getBoolean("detailed_log", false) ? 1 : 0);
         Native.setOption("audio_boost_db", prefs.getInt("audio_boost_db", 0));
         Native.setOption("music_volume", prefs.getInt("music_volume", 100));

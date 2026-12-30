@@ -341,20 +341,31 @@ See the [full list](docs/FEATURES.md) for every feature.
 <details>
 <summary><b>Mods and cheats</b></summary>
 
-**Mods** (**Settings > Mods**, on from the start)
+**Game changes** (**Settings > Mods**)
 
-- **Keep unused cards:** cards you chose in battle but didn't use come back, with their paint
-- **Card upgrades:** with a full deck, a better card replaces its weaker version
-- **Cutouts on the top screen:** with two screens, draw your cutout on the top one
-- **Show everything on the map** (off from the start): with two screens, the level map also shows areas and items you haven't found yet
-- **Skip the opening fade:** the title screen appears right away
+- **Skip the opening fade** (on from the start): the title screen appears right away
 - **Intro Skip** (off from the start): skips the opening video when you start a new game
 - **Instant text** (off from the start): speech bubbles show all their text at once
+- **Skip battle card flick** (off from the start): confirms your painted battle cards automatically without needing to flick them upward
+- **Show Mario's damage** (off from the start): shows damage numbers when Mario attacks in battle
+- **Show card damage and enemy HP** (off from the start): shows card attack power and enemy HP in battle
+- **Show everything on the map** (off from the start): with two screens, the level map also shows areas and items you haven't found yet
+- **Cutouts on the top screen** (on from the start): with two screens, draw your cutout on the top one
+- **Card upgrades** (on from the start): with a full deck, a better card replaces its weaker version
 
-**Your own mods** (**Settings > Mods > Mod packs**)
+**Challenges** (**Settings > Mods > Enable challenges**, off from the start)
 
-- Cemu graphic packs, also ones that change the game's code
-- Mods that replace game files
+- **Stronger enemies:** enemies deal more damage in battle
+- **More enemy HP:** enemies have higher HP in battle
+- **Harder boss paint:** bosses require more paint strategy in battle
+- **Harder enemy groups:** encounters use tougher enemy formations
+- **Unpainted cards:** cards you find or buy start unpainted
+- **Things cost paint:** Thing cards require paint to use in battle
+- **Weaker Sleepy Hammer:** makes Sleepy Hammer cards less reliable in battle
+- **Kamek hides cards:** Kamek flips your battle cards face down
+- **Kamek purple cards:** Kamek swaps your cards into weaker purple cards
+- **Fewer 1-Up Mushrooms:** makes 1-Up Mushrooms rarer in Battle Spin
+- **No Roshambo coins:** Roshambo Temples no longer award coins
 
 **Cheats** (**Settings > Mods > Enable cheats**, off from the start)
 
@@ -363,21 +374,36 @@ Switch them on and off while you play. Back up your save first.
 - **First strike always wins:** defeats any enemy that your first hit damages. Bosses and story battles still play out normally.
 - **Perfect attacks:** every attack is Excellent
 - **Perfect blocks:** every attack that can be blocked is blocked
+- **No overworld damage:** hazards outside battle do not hurt Mario
+- **No instant-KO attacks:** prevents enemies and hazards from knocking Mario out in one hit
+- **Partners in boss battles:** allows enemy cards to be used during boss battles
+- **Stronger partners:** enemy cards deal more damage in battle
 - **Disable Kamek:** he no longer bursts into battles to play tricks with your cards
 - **Free Battle Spin:** including turning the cards around or slowing them down
 - **Unlimited HP**
 - **Hearts heal fully**
 - **Mushrooms heal fully**
-- **Painted cards:** all your cards are fully painted
+- **Keep unused cards:** cards you chose in battle but didn't use come back, with their paint
 - **Never lose cards:** cards you use come back to your deck
+- **Painted cards:** all your cards are fully painted (with an option for real Thing cards too)
 - **Replicas count as real:** replica Thing cards are as strong as the real ones in battle and also work at cutouts
 - **No limit on Things:** get the same Thing or replica again and again, from the Wringer, the seller in the Tangerino Grill, Battle Spin and its place in the level
 - **Real Things in Battle Spin:** the real Thing instead of its replica
-- **Free shops:** everything in every shop costs 0 coins
+- **Battle Spin in boss battles:** allows using Battle Spin during boss battles
+- **Free shops:** everything in every shop costs 0 coins, including snack bars and sneaking into Roshambo
 - **Card shop sells everything:** all the cards it has at the end of the game, at their normal prices (warning: permanently affects your save file — buying a card unlocks it in the shop even after turning this off)
 - **9999 coins**
 - **Unlimited paint**
 - **Hammer Scraps:** each one counts 2, 5 or 10 times
+- **Free overworld paint:** painting colorless spots outside battle uses no paint
+- **Fast Mario:** Mario moves faster when walking and running
+
+**Mods by others** (**Settings > Mods > Mod packs**, deprecated)
+
+> Warning: Mods by others are untested and will be removed in an upcoming version.
+
+- Cemu graphic packs, also ones that change the game's code
+- Mods that replace game files
 
 </details>
 
@@ -406,7 +432,7 @@ Stuck, or found a bug? [Open an issue](https://github.com/SomeComputerGuy/paints
 
 ## Thanks
 
-Paint Splash builds on ZeldaWWHDRecomp, its Android port, WindWakerHD-Android-Plus, Cemu and Mesa. Thank you!
+Paint Splash builds on ZeldaWWHDRecomp, its Android port, WindWakerHD-Android-Plus, Cemu, Mesa and Color-Splash-Reshuffled. Thank you!
 
 <details>
 <summary>Everything it builds on</summary>
@@ -418,6 +444,7 @@ Paint Splash builds on ZeldaWWHDRecomp, its Android port, WindWakerHD-Android-Pl
 - [Mesa](https://www.mesa3d.org/) (MIT): the bundled Turnip driver (notices in `runtime/third_party/mesa-turnip/LICENSE`), built from commit `31ffcd5c60` by `tools/android/build-turnip.sh` with the three patches in `tools/android/turnip/patches` (all MIT):
   - Two tell it how newer Qualcomm chips store images
   - One stops an error the graphics chip reports for every frame on Adreno 7xx
+- [Color-Splash-Reshuffled](https://github.com/L5050/Color-Splash-Reshuffled) (GPL-3.0; `cs-headers` MIT): inspiration and reference for the built-in challenge, quality-of-life and cheat options.
 - The Color Splash "Improve Performance" Cemu graphic pack (CC0-1.0, `licenses/LICENSE-CC0.txt`): the built-in performance fix.
 
 **Libraries:**
