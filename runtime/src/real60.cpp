@@ -646,20 +646,58 @@ void forget() {
 
 int take_step() { return std::exchange(g_taken, 2 / pictures(1)); }
 
-int whole_steps(float ticks, int limit) {
+int whole_steps(float ticks, int limit, bool align_whole = false, bool mid = false, bool reset = false) {
     static float rest = 0;
+    static bool last_align = false;
+    if (reset || align_whole != last_align) rest = 0;
+    last_align = align_whole;
     constexpr float kSteady = 0.15f, kForget = 0.98f;
     int step = std::max((int)std::lround(ticks), 1);
-    if (step > limit) {
+    if (step > limit + kLater) {
         rest = 0;
+        return align_whole && mid ? 1 : step;
+    }
+    if (!align_whole) {
+        if (step > limit) {
+            rest = 0;
+            return step;
+        }
+        const float off = ticks - step;
+        if (std::fabs(off) < kSteady) rest *= kForget;
+        if (std::fabs(off) >= kSteady) step = std::max((int)std::floor(ticks + rest + 0.5f), 1);
+        else if (rest + off >= 1) step++;
+        else if (rest + off <= -1 && step > 1) step--;
+        rest = std::clamp(rest + ticks - step, -1.0f, 1.0f);
         return step;
     }
-    const float off = ticks - step;
-    if (std::fabs(off) < kSteady) rest *= kForget;
-    if (std::fabs(off) >= kSteady) step = std::max((int)std::floor(ticks + rest + 0.5f), 1);
-    else if (rest + off >= 1) step++;
-    else if (rest + off <= -1 && step > 1) step--;
-    rest = std::clamp(rest + ticks - step, -1.0f, 1.0f);
+    if (step > limit) {
+        rest = 0;
+        step = std::clamp(step, 1, limit);
+        if (step > 1 && (mid == !(step & 1))) step--;
+        return step;
+    }
+    const int s0 = step;
+    const float off = ticks - s0;
+    if (std::fabs(off) < kSteady) {
+        // Preserve +-1 whole-tick debt while decaying fractional rate mismatch (e.g. 60.00 Hz vs 59.94 Hz).
+        const float debt = std::fabs(rest) < 0.5f ? 0.0f : (rest < 0.0f ? -1.0f : 1.0f);
+        rest = debt + (rest - debt) * kForget;
+    }
+    if (std::fabs(off) >= kSteady) {
+        step = std::max((int)std::floor(ticks + rest + 0.5f), 1);
+        if (step == 1 && s0 == 2 && !mid && ticks + rest >= 0.75f) step = 2;
+    } else if (rest + off >= 1.0f && (step > 1 || !mid)) {
+        step++;
+    } else if (rest + off <= -1.0f && step > 1 && (step > 2 || mid)) {
+        step--;
+    }
+    step = std::clamp(step, 1, limit);
+    if (step > 1 && (mid == !(step & 1))) {
+        // Steady frames check pre-step rest >= -0.5f; unsteady frames use post-step residual >= 0.0f to avoid double-bumping 1->2->3.
+        if (step < limit && (std::fabs(off) < kSteady ? rest >= -0.5f : rest + ticks - step >= 0.0f)) step++;
+        else step--;
+    }
+    rest = std::clamp(rest + ticks - step, -2.0f, 2.0f);
     return step;
 }
 
@@ -695,10 +733,15 @@ void put_items_back();
 
 HLE(paintsplash, Real60Step) {
     static unsigned loaded = 0;
-    if (std::exchange(loaded, ss::load_count()) != ss::load_count()) g_picture += 2;  // nothing kept from the picture before belongs to a loaded state
+    const bool loaded_changed = std::exchange(loaded, ss::load_count()) != ss::load_count();
+    if (loaded_changed) g_picture += 2;  // nothing kept from the picture before belongs to a loaded state
     put_items_back();
-    const int limit = (int)ld32(c->r[29] + kLimit), step = fast_scene::on() ? 2 / pictures(1) : whole_steps((float)c->f[12].ps0 - 0.1f, limit);
     g_on = on();
+    const bool mid = !(g_ticks & 1);
+    const int limit = (int)ld32(c->r[29] + kLimit);
+    const bool fast = fast_scene::on();
+    if (fast && loaded_changed) whole_steps(1.0f, limit, g_on, mid, true);
+    const int step = fast ? (g_on ? 1 : 2) : whole_steps((float)c->f[12].ps0 - 0.1f, limit, g_on, mid, loaded_changed);
     g_step_before = g_step;
     g_step = step > limit + kLater ? 2 : std::clamp(step, 1, limit);
     g_taken = g_step;
@@ -2058,7 +2101,7 @@ HLE(paintsplash, Real60WasZero) {
     static uint32_t zero = 0;
     const bool is = c->f[8].ps0 == c->f[29].ps0;
     if (is && g_open) zero = g_picture;
-    const bool over = is && whole() && (!g_mid || zero + 1 == g_picture);
+    const bool over = is && whole() && (!g_mid || g_wholes > 1 || zero + 1 == g_picture);
     cr_set_s(c, 0, over ? 0 : 1, 0);
 }
 // Something in the battle tilts in steps up to an end and may pass it by a part of a step: the second half does the whole step again, from where it began.
