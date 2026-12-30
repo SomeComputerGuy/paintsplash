@@ -68,16 +68,20 @@ final class Profiles {
 
     static Object[][] unpack(String saved) {
         java.util.List<Object[]> out = new java.util.ArrayList<>();
-        for (Object[] kv : THOR)
+        for (Object[] kv : THOR) {
+            boolean found = false;
             for (String line : saved.split("\n")) {
                 if (!line.startsWith(kv[0] + "=")) continue;
                 String v = line.substring(((String) kv[0]).length() + 1);
                 try {
                     out.add(new Object[] {kv[0], kv[1] instanceof String ? v : kv[1] instanceof Boolean ? (Object) Boolean.parseBoolean(v) : (Object) Integer.parseInt(v)});
+                    found = true;
                 } catch (NumberFormatException ignored) {
                 }
                 break;
             }
+            if (!found && "fast_shaders".equals(kv[0])) out.add(new Object[] {"fast_shaders", false});
+        }
         return out.toArray(new Object[0][]);
     }
 
