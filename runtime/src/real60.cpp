@@ -520,7 +520,7 @@ constexpr uint32_t kTouches = 280;
 constexpr uint32_t kOver = 85, kLooped = 86, kJustBegun = 192;
 constexpr uint8_t kLoopedBefore = 2, kLoopsSoon = 3, kOverSoon = 0x80;
 
-bool g_on = false, g_inside = false, g_one_picture = false;
+bool g_on = false, g_inside = false;
 int g_nested = 0;
 uint32_t g_ticks = 0;
 int g_step = 1, g_step_before = 1, g_rounds = 0, g_wholes = 0, g_taken = 2;  // g_rounds: whole steps that begin in this picture, g_wholes: that end in it
@@ -874,6 +874,36 @@ HLE(paintsplash, Real60ScriptsEnd) {
 
 namespace {
 thread_local bool t_anime_clockless = false;
+struct ScriptAnime {
+    uint32_t obj = 0;
+    bool one = false;
+};
+std::vector<ScriptAnime> g_script_anime;
+uint32_t g_script_anime_pic = 0;
+void note_script_anime(uint32_t obj, bool one) {
+    std::lock_guard lock(g_lock);
+    if (g_script_anime_pic != g_picture) {
+        g_script_anime.clear();
+        g_script_anime_pic = g_picture;
+    }
+    for (ScriptAnime& a : g_script_anime)
+        if (a.obj == obj) {
+            a.one = one;
+            return;
+        }
+    g_script_anime.push_back({obj, one});
+}
+int script_anime_kind(uint32_t obj) {
+    if (!g_inside) return 0;
+    std::lock_guard lock(g_lock);
+    if (g_script_anime_pic != g_picture) return 0;
+    for (const ScriptAnime& a : g_script_anime)
+        if (a.obj == obj) return a.one ? 1 : 2;
+    return 0;
+}
+bool anime_one_picture(uint32_t obj) { return script_anime_kind(obj) == 1; }
+bool anime_script_whole(uint32_t obj) { return script_anime_kind(obj) == 2; }
+bool anime_half(uint32_t obj) { return half_step() && !anime_script_whole(obj); }
 bool is_timer_step(uint32_t at) {
     const uint32_t timer = ld32(kTimer);
     for (size_t i = 0; i < std::size(kSteps); i++)
@@ -887,8 +917,8 @@ bool has_timer_clock(uint32_t clock) {
     }
     return false;
 }
-float animeStep(uint32_t at) {
-    if (g_one_picture)
+float animeStep(uint32_t obj, uint32_t at) {
+    if (anime_one_picture(obj))
         for (size_t i = 0; i < std::size(kSteps); i++)
             if (at == ld32(kTimer) + kSteps[i]) return g_kept[i];
     return ldf32(at);
@@ -897,13 +927,13 @@ float animeStep(uint32_t at) {
 
 HLE(paintsplash, Real60AnimeTurn) {
     t_anime_clockless = false;
-    const uint32_t turn = c->r[31] + 100;
-    g_one_picture = g_inside && ld32(turn) + 1 == c->r[3];
+    const uint32_t obj = c->r[31], turn = obj + 100;
+    if (g_inside) note_script_anime(obj, ld32(turn) + 1 == c->r[3]);
     st32(turn, c->r[3]);
 }
 HLE(paintsplash, Real60AnimeStep_13_8) {
     t_anime_clockless = false;
-    c->f[13].ps0 = c->f[13].ps1 = animeStep(c->r[8] + 16);
+    c->f[13].ps0 = c->f[13].ps1 = animeStep(c->r[31], c->r[8] + 16);
 }
 HLE(paintsplash, Real60AnimeNoClock) {
     t_anime_clockless = c->f[0].ps0 != 0.0;
@@ -912,14 +942,14 @@ HLE(paintsplash, Real60AnimeNoClock) {
 HLE(paintsplash, Real60AnimeActorStep) {
     const uint32_t clock = c->r[12] + 396;
     float step = (float)ldf32(clock + 16);
-    if (std::exchange(t_anime_clockless, false) && !has_timer_clock(clock) && g_on && (!g_inside || g_one_picture))
+    if (std::exchange(t_anime_clockless, false) && !has_timer_clock(clock) && g_on && (!g_inside || anime_one_picture(c->r[31])))
         step *= g_step / 2.0f;
     c->f[0].ps0 = c->f[0].ps1 = step;
 }
 HLE(paintsplash, Real60AnimeStep_0_10) {
     const uint32_t clock = c->r[10];
-    float step = animeStep(clock + 16);
-    if (std::exchange(t_anime_clockless, false) && !has_timer_clock(clock) && g_on && (!g_inside || g_one_picture))
+    float step = animeStep(c->r[31], clock + 16);
+    if (std::exchange(t_anime_clockless, false) && !has_timer_clock(clock) && g_on && (!g_inside || anime_one_picture(c->r[31])))
         step *= g_step / 2.0f;
     c->f[0].ps0 = c->f[0].ps1 = step;
 }
@@ -1074,7 +1104,7 @@ HLE(paintsplash, Real60ItemMeets) {
 HLE(paintsplash, Real60ItemDecides) {
     const uint32_t object = c->r[3];
     const auto at = splits() ? g_items.find(object) : g_items.end();
-    if (at == g_items.end() || at->second.picture != g_picture) {
+    if (at == g_items.end() || at->second.picture != g_picture || at->second.table != ld32(object + kTable)) {
         guest_call(c, kDecides, {object});
         return;
     }
@@ -1213,17 +1243,21 @@ HLE(paintsplash, Real60Touches) {
 }
 
 // A movement of a figure (animation) shows its first picture for a whole step, and what comes after its end or after its start over begins when the step is whole.
-HLE(paintsplash, Real60MovementBegun) { st8(c->r[31] + kJustBegun, half_step()); }
+HLE(paintsplash, Real60MovementBegun) { st8(c->r[31] + kJustBegun, anime_half(c->r[31])); }
 HLE(paintsplash, Real60MovementOver) {
-    const uint32_t at = c->r[31] + kOver;
+    const uint32_t obj = c->r[31], at = obj + kOver;
     const uint8_t soon = kOverSoon | (g_picture & 0x7F), before = ld8(at);
-    st8(at, half_step() && (before == 0 || before == soon) ? soon : 1);
+    st8(at, anime_half(obj) && (before == 0 || before == soon) ? soon : 1);
 }
-HLE(paintsplash, Real60MovementLooped) { st8(c->r[31] + kLooped, half_step() ? kLoopsSoon : 1); }
+HLE(paintsplash, Real60MovementLooped) {
+    const uint32_t obj = c->r[31];
+    st8(obj + kLooped, anime_half(obj) ? kLoopsSoon : 1);
+}
 HLE(paintsplash, Real60LoopedOver) {
-    const uint32_t over = c->r[31] + kOver, looped = c->r[31] + kLooped;
+    const uint32_t obj = c->r[31], over = obj + kOver, looped = obj + kLooped;
     if (ld8(over) & kOverSoon) st8(over, 1);
-    st8(looped, ld8(looped) == kLoopsSoon ? 1 : ld8(looped) == 1 && each() != 1.0f ? kLoopedBefore : 0);
+    const bool half_rate = each() != 1.0f || (g_on && g_inside && anime_one_picture(obj) && g_step == 1);
+    st8(looped, ld8(looped) == kLoopsSoon ? 1 : ld8(looped) == 1 && half_rate ? kLoopedBefore : 0);
 }
 HLE(paintsplash, Real60IsOver) {
     const uint8_t over = ld8(c->r[12] + kOver);
@@ -1232,7 +1266,7 @@ HLE(paintsplash, Real60IsOver) {
 
 HLE(paintsplash, Real60Looped) {
     const uint8_t looped = ld8(c->r[12] + kLooped);
-    c->r[3] = looped == 1 || (looped != 0 && g_inside);
+    c->r[3] = looped == 1 || (looped == kLoopedBefore && g_inside);
 }
 
 // The pot thrown back moves first and loses speed after it, once in a whole step. The game's loop runs once for every whole step, also for a half one.
@@ -1472,6 +1506,7 @@ void begin_fall(uint32_t jump, uint32_t kind) {
 }
 double jump_way(uint32_t jump, bool stays, float ticks) {
     const uint32_t kind = ld32(jump + kJumpKind);
+    if (!kind) return 0;
     auto now = [&](uint32_t at) { return (float)ldf32(jump + at); };
     float way = 0;
     for (float left = ticks; left > 0; left -= 1) {
