@@ -44,7 +44,11 @@ constexpr bool kRelease = false;
 #if defined(_WIN32)
 constexpr const char* kName = "paintsplash-windows-" CPU;
 #elif defined(__APPLE__)
+#if defined(__aarch64__)
 constexpr const char* kName = "paintsplash-macos-arm64";
+#else
+constexpr const char* kName = "paintsplash-macos-x86_64";
+#endif
 #else
 constexpr const char* kName = "paintsplash-linux-" CPU;
 #endif

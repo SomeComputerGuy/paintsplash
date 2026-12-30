@@ -72,6 +72,7 @@ Download it from the [releases page](https://github.com/SomeComputerGuy/paintspl
 | Windows PC | `windows-x86_64` .zip |
 | Linux PC | `linux-x86_64` .AppImage |
 | Mac with Apple silicon | `macos-arm64` .zip |
+| Mac with Intel processor | `macos-x86_64` .zip |
 
 Use Obtainium? The **Add to Obtainium** button at the top of this page adds Paint Splash to it.
 
@@ -83,7 +84,7 @@ Use Obtainium? The **Add to Obtainium** button at the top of this page adds Pain
 | **Android** | Android 11 or newer |
 | **Windows** | Windows 10 or 11 |
 | **Linux** | Ubuntu 22.04, or another system of that age or newer |
-| **Mac** | M1 or newer, macOS 13.3 or newer |
+| **Mac** | Apple silicon (M1 or newer) or Intel (64-bit), macOS 13.3 or newer |
 
 Every computer also needs a graphics driver with Vulkan.
 
@@ -91,7 +92,6 @@ Every computer also needs a graphics driver with Vulkan.
 - **Android on Intel or AMD:** `x86_64` .apk (no Turnip driver, can't use other driver packages)
 - **Windows 11 on ARM:** `windows-aarch64`
 - **Linux on 64-bit ARM:** `linux-aarch64`
-- **Intel Macs:** there is no version for them
 
 **Linux:** both versions also come as .tar.gz. Unpack it and start `paintsplash`.
 

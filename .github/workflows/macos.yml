@@ -14,12 +14,14 @@ env:
   MACOSX_DEPLOYMENT_TARGET: "13.3"
 jobs:
   macos:
-    name: macos (arm64)
+    name: macos (${{ matrix.cpu }})
+    strategy:
+      fail-fast: false
+      matrix:
+        cpu: [arm64, x86_64]
     runs-on: macos-26
     timeout-minutes: 180
     continue-on-error: true
-    outputs:
-      passed: ${{ steps.passed.outputs.passed }}
     steps:
       - name: Version
         run: '[[ $VERSION =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "not a version: $VERSION"; exit 1; }'
@@ -38,6 +40,7 @@ jobs:
           clang --version
           "$GLSLC" --version
           if ! cmake --version; then ls -d "$ANDROID_HOME"/cmake/4*/bin | sort -V | tail -1 >> "$GITHUB_PATH"; fi
+          if [ "${{ matrix.cpu }}" = x86_64 ] && ! command -v nasm >/dev/null 2>&1; then brew install nasm; fi
 
       - name: Compiler of the instruction code
         env:
@@ -55,33 +58,35 @@ jobs:
       - id: llvm
         uses: actions/cache/restore@v6
         with:
-          path: build/llvm-macos/install
-          key: macos-llvm-v1-arm64-13.3-clang-${{ steps.compiler.outputs.version }}-${{ hashFiles('tools/linux/build-llvm.sh') }}
+          path: build/llvm-macos${{ matrix.cpu == 'x86_64' && '-x86_64' || '' }}/install
+          key: macos-llvm-v1-${{ matrix.cpu }}-13.3-clang-${{ steps.compiler.outputs.version }}-${{ hashFiles('tools/linux/build-llvm.sh') }}
 
       - name: LLVM
         if: steps.llvm.outputs.cache-hit != 'true'
-        run: LLVM_BUILD_DIR="$PWD/build/llvm-macos" bash tools/linux/build-llvm.sh
+        run: LLVM_ARCH=${{ matrix.cpu }} LLVM_BUILD_DIR="$PWD/build/llvm-macos${{ matrix.cpu == 'x86_64' && '-x86_64' || '' }}" bash tools/linux/build-llvm.sh
 
       - if: steps.llvm.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
-          path: build/llvm-macos/install
+          path: build/llvm-macos${{ matrix.cpu == 'x86_64' && '-x86_64' || '' }}/install
           key: ${{ steps.llvm.outputs.cache-primary-key }}
 
       - name: Program
         run: |
           cmake -S . -B build/macos -G Ninja -DCMAKE_BUILD_TYPE=Release -DPAINTSPLASH_DESKTOP=ON \
+            -DCMAKE_OSX_ARCHITECTURES=${{ matrix.cpu }} \
+            -DPAINTSPLASH_LLVM_DIR="$PWD/build/llvm-macos${{ matrix.cpu == 'x86_64' && '-x86_64' || '' }}/install" \
             -DGLSLC="$GLSLC" -DPAINTSPLASH_OPS_CLANG="$OPS_CLANG" "-DPAINTSPLASH_VERSION=${VERSION#v}" -DPAINTSPLASH_UPDATES=${{ (inputs.tag || startsWith(github.ref, 'refs/tags/v')) && 'ON' || 'OFF' }}
           ninja -C build/macos -k 0 paintsplash
 
       - name: Package and legal check
         run: |
           tools/macos/package.sh build/macos out "$VERSION"
-          sh tools/release/code_mark.sh build/macos paintsplash-macos-arm64 > out/paintsplash-macos-arm64.code
+          sh tools/release/code_mark.sh build/macos paintsplash-macos-${{ matrix.cpu }} > out/paintsplash-macos-${{ matrix.cpu }}.code
 
       - uses: actions/upload-artifact@v7
         with:
-          name: paintsplash-macos-arm64-${{ env.VERSION }}
+          name: paintsplash-macos-${{ matrix.cpu }}-${{ env.VERSION }}
           path: out/*
           if-no-files-found: error
           compression-level: 0
@@ -92,8 +97,8 @@ jobs:
           build/macos/update_test "$RUNNER_TEMP/update test"
           python3 tools/macos/test.py out/*.zip
 
-      - id: passed
-        run: echo "passed=yes" >> "$GITHUB_OUTPUT"
+      - name: Passed
+        run: echo ok
 
   result:
     name: result
@@ -107,37 +112,69 @@ jobs:
       - name: Built and tested, or no free Mac
         env:
           GH_TOKEN: ${{ github.token }}
-          PASSED: ${{ needs.macos.outputs.passed }}
         run: |
-          if [ "$PASSED" = yes ]; then exit 0; fi
-          MAC=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" -q '.jobs[]|select(.name=="macos (arm64)")|"found \(.runner_name // "")"')
-          case "$MAC" in
-            "found ") echo "::warning::GitHub had no free Mac, nothing was built. Run this workflow again later.";;
-            *) echo "the build or a test failed on the Mac"; exit 1;;
-          esac
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" > jobs.json
+          python3 - <<'PY'
+          import json, sys
+          data = json.load(open("jobs.json"))
+          jobs = [j for j in data.get("jobs", []) if j.get("name", "").startswith("macos (")]
+          if not jobs:
+              print("no macos jobs found", file=sys.stderr)
+              sys.exit(1)
+          failed = False
+          for j in jobs:
+              name = j.get("name", "?")
+              runner = j.get("runner_name") or ""
+              passed = any(s.get("name") == "Passed" and s.get("conclusion") == "success" for s in j.get("steps", []))
+              if passed:
+                  print(f"ok: {name} on {runner}")
+              elif not runner:
+                  print(f"::warning::GitHub had no free Mac for {name}, nothing was built. Run this workflow again later.")
+              else:
+                  print(f"FAILED: {name} on {runner}", file=sys.stderr)
+                  failed = True
+          sys.exit(1 if failed else 0)
+          PY
 
   release:
     name: add to the release
     needs: [macos, result]
-    if: ${{ needs.macos.outputs.passed == 'yes' && (inputs.tag != '' || startsWith(github.ref, 'refs/tags/v')) }}
+    if: ${{ !cancelled() && (inputs.tag != '' || startsWith(github.ref, 'refs/tags/v')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v8
+        continue-on-error: true
         with:
-          name: paintsplash-macos-arm64-${{ env.VERSION }}
+          pattern: paintsplash-macos-*-${{ env.VERSION }}
+          merge-multiple: true
 
       - name: Package and note
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          MAC="paintsplash-macos-arm64-$VERSION.zip"; ls -la "$MAC"
-          grep -q '^<!-- paintsplash-macos-arm64 code [0-9a-f]\{64\} -->$' paintsplash-macos-arm64.code
+          shopt -s nullglob
+          ZIPS=(paintsplash-macos-*-"$VERSION".zip)
+          if [ ${#ZIPS[@]} -eq 0 ]; then echo "no macOS artifacts to upload"; exit 0; fi
+          ls -la "${ZIPS[@]}"
+          CODES=()
+          for z in "${ZIPS[@]}"; do
+            base=${z%-"$VERSION".zip}
+            cf="$base.code"
+            grep -q "^<!-- $base code [0-9a-f]\{64\} -->$" "$cf"
+            CODES+=("$cf")
+          done
           until [ "$(gh release view "$VERSION" --json isDraft -q .isDraft)" = false ]; do sleep 60; done
           gh release view "$VERSION" --json body -q .body > body.txt
-          { sed '/^<!-- paintsplash-macos-arm64 code .* -->/d' body.txt; cat paintsplash-macos-arm64.code; } > notes.txt
+          cp body.txt notes.txt
+          for cf in "${CODES[@]}"; do
+            base=${cf%.code}
+            sed "/^<!-- $base code .* -->/d" notes.txt > notes.tmp
+            cat "$cf" >> notes.tmp
+            mv notes.tmp notes.txt
+          done
           gh release edit "$VERSION" --notes-file notes.txt
-          gh release upload "$VERSION" "$MAC" --clobber
+          gh release upload "$VERSION" "${ZIPS[@]}" --clobber

@@ -60,7 +60,7 @@ For an ARM processor, set `WINDOWS_ARCH=aarch64` first and build on a Windows PC
 
 ## Mac
 
-On a Mac with Apple silicon, with Xcode's compiler, CMake, Ninja, `glslc` and clang 23 from Homebrew (`llvm`, or `llvm@23` once `llvm` is newer).
+On a Mac (Apple silicon or Intel), with Xcode's compiler, CMake, Ninja, `glslc` and clang 23 from Homebrew (`llvm`, or `llvm@23` once `llvm` is newer).
 
 ```sh
 export MACOSX_DEPLOYMENT_TARGET=13.3
@@ -69,4 +69,15 @@ cmake -S . -B build/macos -G Ninja -DCMAKE_BUILD_TYPE=Release -DPAINTSPLASH_DESK
   -DGLSLC=/path/to/glslc
 ninja -C build/macos paintsplash
 tools/macos/package.sh build/macos out VERSION
+```
+
+For Intel Macs (including cross-compiling from Apple silicon), install `nasm` (optional; FFmpeg skips x86 assembly without it) and pass `LLVM_ARCH=x86_64` and `-DCMAKE_OSX_ARCHITECTURES=x86_64`:
+
+```sh
+export MACOSX_DEPLOYMENT_TARGET=13.3
+LLVM_ARCH=x86_64 LLVM_BUILD_DIR=$PWD/build/llvm-macos-x86_64 bash tools/linux/build-llvm.sh
+cmake -S . -B build/macos-x86_64 -G Ninja -DCMAKE_BUILD_TYPE=Release -DPAINTSPLASH_DESKTOP=ON \
+  -DCMAKE_OSX_ARCHITECTURES=x86_64 -DGLSLC=/path/to/glslc
+ninja -C build/macos-x86_64 paintsplash
+tools/macos/package.sh build/macos-x86_64 out VERSION
 ```

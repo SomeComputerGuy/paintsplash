@@ -67,7 +67,7 @@ std::string host_features() {
     f += sve ? "+sve," : "-sve,";
     f += sve2 ? "+sve2," : "-sve2,";
     f += "-sme";
-#elif defined(__APPLE__)
+#elif defined(__aarch64__) && defined(__APPLE__)
     f += "+lse,+fullfp16,+dotprod,+rcpc,+rdm,-sve,-sve2,-sme";
 #elif defined(PAINTSPLASH_TARGET_X86_64)
     const auto have = llvm::sys::getHostCPUFeatures();

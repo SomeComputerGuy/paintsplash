@@ -275,6 +275,8 @@ static void crash_handler(int sig, siginfo_t* si, void* uctx) {
         lr = (uintptr_t)((ucontext_t*)uctx)->uc_mcontext.regs[30];
 #endif
     }
+#elif defined(__x86_64__) && defined(__APPLE__)
+    if (uctx) pc = (uintptr_t)((ucontext_t*)uctx)->uc_mcontext->__ss.__rip;
 #elif defined(__x86_64__) && defined(__linux__)
     if (uctx) pc = (uintptr_t)((ucontext_t*)uctx)->uc_mcontext.gregs[REG_RIP];
 #endif

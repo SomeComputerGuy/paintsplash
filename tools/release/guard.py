@@ -29,10 +29,13 @@ GEN_CODE = re.compile(rb"void f_[0-9A-F]{8}\(Cpu\* __restrict c\) \{")
 GAME_SYMBOL = re.compile(rb"\b_?f_[0-9A-F]{8}\b")
 BUILD_PATH = re.compile(rb"/(home(?!/runner/work/llvm-mingw/)|Users|root|__w|(?<!/home/runner/)work|tmp/tmp\.)/|[A-Za-z]:[/\\]+a[/\\]")
 LINUX = ("paintsplash", "libavcodec.so.", "libavutil.so.")
+MACOS = ("PaintSplash.app/Contents/MacOS/paintsplash",) + tuple("PaintSplash.app/Contents/Frameworks/lib" + n for n in ("avcodec.", "avutil.", "MoltenVK."))
 DESKTOP = {"linux-x86_64": LINUX, "linux-aarch64": LINUX, "windows-x86_64": ("PaintSplash.exe", "avcodec-", "avutil-"), "windows-aarch64": ("PaintSplash.exe", "avcodec-", "avutil-"),
-           "macos-arm64": ("PaintSplash.app/Contents/MacOS/paintsplash",) + tuple("PaintSplash.app/Contents/Frameworks/lib" + n for n in ("avcodec.", "avutil.", "MoltenVK."))}
+           "macos-arm64": MACOS, "macos-x86_64": MACOS}
 MACHINE = {"windows-x86_64": 0x8664, "windows-aarch64": 0xAA64}
+MACHO_CPU = {"macos-arm64": 0x0100000C, "macos-x86_64": 0x01000007}
 PROGRAM = (b"\x7fELF", b"MZ", b"\xcf\xfa\xed\xfe")
+FAT_MACHO = (b"\xca\xfe\xba\xbe", b"\xbe\xba\xfe\xca")
 LIBRARIES = ("lib/arm64-v8a/libpaintsplash.so", "lib/x86_64/libpaintsplash.so")
 CACHE_MAGIC = (b"PSHT", b"PSHV", b"PSHP", b"PSHU", b"PSHA", b"PSVKSC", b"PSVKPC", b"\x03\x02\x23\x07")
 
@@ -46,6 +49,11 @@ def check(name, data, problems, abi=None):
     n = name.replace("\\", "/")
     if abi in MACHINE and data.startswith(b"MZ") and machine(data) != MACHINE[abi]:
         problems.append(name + ": made for another processor than " + abi)
+    if abi in MACHO_CPU:
+        if data.startswith(b"\xcf\xfa\xed\xfe") and len(data) >= 8 and struct.unpack_from("<I", data, 4)[0] != MACHO_CPU[abi]:
+            problems.append(name + ": made for another processor than " + abi)
+        elif data.startswith(FAT_MACHO) and len(data) >= 8 and 1 <= struct.unpack_from(">I", data, 4)[0] <= 16:
+            problems.append(name + ": fat Mach-O binary in single-arch " + abi)
     for pat, why in BAD_NAME:
         if pat.search(n):
             problems.append(name + ": " + why)
@@ -86,7 +94,7 @@ def main(paths):
     if paths[:1] == ["--abi"]:
         abi, paths = paths[1] if len(paths) > 1 else "", paths[2:]
     if not paths or abi == "":
-        print("usage: guard.py [--abi arm64-v8a|x86_64|linux-x86_64|linux-aarch64|windows-x86_64|windows-aarch64|macos-arm64] ARTIFACT...")
+        print("usage: guard.py [--abi arm64-v8a|x86_64|linux-x86_64|linux-aarch64|windows-x86_64|windows-aarch64|macos-arm64|macos-x86_64] ARTIFACT...")
         return 2
     problems = []
     for path in paths:

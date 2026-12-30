@@ -6,6 +6,8 @@ namespace recomp {
 #if defined(PAINTSPLASH_TARGET_X86_64)
 #ifdef _WIN32
 constexpr const char* kTargetTriple = "x86_64-w64-windows-gnu";
+#elif defined(PAINTSPLASH_TARGET_MACOS)
+constexpr const char* kTargetTriple = "x86_64-apple-macosx" PAINTSPLASH_TARGET_MACOS;
 #else
 constexpr const char* kTargetTriple = "x86_64-unknown-linux-android30";
 #endif
