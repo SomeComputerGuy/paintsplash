@@ -16,7 +16,6 @@
 #include "runtime.h"
 #include "savestate.h"
 #include "script_name.h"
-#include "unused_cards.h"
 
 namespace cheats {
 namespace {
@@ -359,10 +358,6 @@ void set_option(std::string_view name, int value) {
     };
     if (name == "cheat_scraps") {
         g_scraps = value == 2 || value == 5 || value == 10 ? value : 1;
-        return;
-    }
-    if (name == "unused_cards") {
-        unused_cards::enable(value != 0);
         return;
     }
     for (const auto& f : kFlags)

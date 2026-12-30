@@ -247,7 +247,7 @@ The first time you open Paint Splash, it asks whether to check for updates each 
 - **Saves:** save states, and picking up right where you left off
 - **Backups and safety:** backups of your save and settings in one file, and a safe mode if something goes wrong
 - **Menus:** the game's own art, music and sounds
-- **Helpers and cheats:** two small card helpers, and cheats such as unlimited paint
+- **Mods, challenges, and cheats:** game changes (including card upgrades and battle helpers), optional challenge modifiers, and cheats such as unlimited paint
 - **Adreno drivers:** the Turnip graphics driver is built in, and you can add your own
 - **Performance overlay**
 
@@ -347,24 +347,24 @@ See the [full list](docs/FEATURES.md) for every feature.
 - **Intro Skip** (off from the start): skips the opening video when you start a new game
 - **Instant text** (off from the start): speech bubbles show all their text at once
 - **Skip battle card flick** (off from the start): confirms your painted battle cards automatically without needing to flick them upward
-- **Show Mario's damage** (off from the start): shows damage numbers when Mario attacks in battle
-- **Show card damage and enemy HP** (off from the start): shows card attack power and enemy HP in battle
+- **Show enemy damage numbers** (off from the start): shows floating damage numbers when enemies take damage in battle
+- **Show card stats and enemy max HP** (off from the start): adds card attack power and paint cost to card descriptions, and max HP to enemy names (labels are in English)
 - **Show everything on the map** (off from the start): with two screens, the level map also shows areas and items you haven't found yet
 - **Cutouts on the top screen** (on from the start): with two screens, draw your cutout on the top one
 - **Card upgrades** (on from the start): with a full deck, a better card replaces its weaker version
 
 **Challenges** (**Settings > Mods > Enable challenges**, off from the start)
 
-- **Stronger enemies:** enemies deal more damage in battle
+- **Stronger enemies:** enemies deal double damage in battle
 - **More enemy HP:** enemies have higher HP in battle
-- **Harder boss paint:** bosses require more paint strategy in battle
+- **Bosses use Roy's paint effects:** adds colored paint status effects to Petey Piranha, Wendy, and Iggy attacks
 - **Harder enemy groups:** encounters use tougher enemy formations
 - **Unpainted cards:** cards you find or buy start unpainted
 - **Things cost paint:** Thing cards require paint to use in battle
-- **Weaker Sleepy Hammer:** makes Sleepy Hammer cards less reliable in battle
+- **Sleep Hammer:** changes Tiny Hammer x3 into a 1-hit hammer that puts enemies to sleep
 - **Kamek hides cards:** Kamek flips your battle cards face down
-- **Kamek purple cards:** Kamek swaps your cards into weaker purple cards
-- **Fewer 1-Up Mushrooms:** makes 1-Up Mushrooms rarer in Battle Spin
+- **Kamek uses purple paint:** in the Kamek boss fight, Mario is covered in purple paint instead of losing cards down to 6
+- **Fewer 1-Up Mushrooms:** removes 1-Up Mushrooms from Battle Spin
 - **No Roshambo coins:** Roshambo Temples no longer award coins
 
 **Cheats** (**Settings > Mods > Enable cheats**, off from the start)
@@ -373,9 +373,9 @@ Switch them on and off while you play. Back up your save first.
 
 - **First strike always wins:** defeats any enemy that your first hit damages. Bosses and story battles still play out normally.
 - **Perfect attacks:** every attack is Excellent
+- **Level-up damage boost:** increases Mario's card attack damage by 10% per Hammer Scrap level, including first strikes
 - **Perfect blocks:** every attack that can be blocked is blocked
-- **No overworld damage:** hazards outside battle do not hurt Mario
-- **No instant-KO attacks:** prevents enemies and hazards from knocking Mario out in one hit
+- **No boss one-shots:** lowers lethal Koopaling boss attacks so you can survive missing their Thing, and removes their 1-HP floor. Overworld hazards still KO.
 - **Partners in boss battles:** allows enemy cards to be used during boss battles
 - **Stronger partners:** enemy cards deal more damage in battle
 - **Disable Kamek:** he no longer bursts into battles to play tricks with your cards
@@ -389,13 +389,13 @@ Switch them on and off while you play. Back up your save first.
 - **Replicas count as real:** replica Thing cards are as strong as the real ones in battle and also work at cutouts
 - **No limit on Things:** get the same Thing or replica again and again, from the Wringer, the seller in the Tangerino Grill, Battle Spin and its place in the level
 - **Real Things in Battle Spin:** the real Thing instead of its replica
-- **Battle Spin in boss battles:** allows using Battle Spin during boss battles
+- **Boss Things in Battle Spin:** replaces Battle Spin replica slots with the real Thing card needed for the current boss fight
 - **Free shops:** everything in every shop costs 0 coins, including snack bars and sneaking into Roshambo
 - **Card shop sells everything:** all the cards it has at the end of the game, at their normal prices (warning: permanently affects your save file — buying a card unlocks it in the shop even after turning this off)
 - **9999 coins**
 - **Unlimited paint**
 - **Hammer Scraps:** each one counts 2, 5 or 10 times
-- **Free overworld paint:** painting colorless spots outside battle uses no paint
+- **More paint on level up:** adds 30 extra max paint for each Hammer Scrap level
 - **Fast Mario:** Mario moves faster when walking and running
 
 **Mods by others** (**Settings > Mods > Mod packs**, deprecated)

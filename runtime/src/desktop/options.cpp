@@ -33,10 +33,45 @@ const std::map<std::string, int> kPlain = {{"res_scale", 100}, {"res_scale_drc",
                                            {"challenges", 0}, {"challenge_enemy_dmg", 0}, {"challenge_enemy_hp", 0}, {"challenge_boss_paint", 0}, {"challenge_battle_sets", 0},
                                            {"challenge_unpainted", 0}, {"challenge_thing_paint", 0}, {"challenge_sleep_hammer", 0}, {"challenge_kamek_hide", 0},
                                            {"challenge_kamek_purple", 0}, {"challenge_fewer_1up", 0}, {"challenge_no_roshambo_coins", 0},
-                                           {"cheats", 0}, {"cheat_level_damage", 0}, {"cheat_no_oneshot", 0}, {"cheat_boss_partners", 0}, {"cheat_partner_dmg", 0},
+                                           {"cheats", 0}, {"cheat_coins", 0}, {"cheat_shop", 0}, {"cheat_stock", 0}, {"cheat_paint", 0}, {"cheat_scraps", 1},
+                                           {"cheat_cards", 0}, {"cheat_keep", 0}, {"cheat_replicas", 0}, {"cheat_copies", 0}, {"cheat_spin_things", 0},
+                                           {"cheat_attack", 0}, {"cheat_block", 0}, {"cheat_hearts", 0}, {"cheat_mushrooms", 0}, {"cheat_hp", 0},
+                                           {"cheat_kamek", 0}, {"cheat_spin", 0}, {"cheat_strike", 0}, {"cheat_things", 0},
+                                           {"cheat_level_damage", 0}, {"cheat_no_oneshot", 0}, {"cheat_boss_partners", 0}, {"cheat_partner_dmg", 0},
                                            {"cheat_boss_spin", 0}, {"cheat_level_paint", 0}, {"cheat_fast_mario", 0}, {"unused_cards", 0}, {"card_upgrades", 0}};
 std::map<std::string, int> g_plain;
 bool g_is_plain = false;
+
+int raw_int(const char* name, int otherwise) {
+    const auto it = g_values.find(name);
+    return it == g_values.end() ? otherwise : atoi(it->second.c_str());
+}
+
+bool sanitize_conflicts() {
+    static constexpr std::pair<const char*, const char*> kConflicts[] = {
+        {"cheat_cards", "challenge_unpainted"},
+        {"cheat_kamek", "challenge_kamek_hide"},
+        {"cheat_kamek", "challenge_kamek_purple"},
+        {"cheat_hp", "challenge_enemy_dmg"},
+        {"cheat_paint", "challenge_thing_paint"},
+        {"cheat_coins", "challenge_no_roshambo_coins"},
+    };
+    bool changed = false;
+    for (const auto& [cheat, challenge] : kConflicts) {
+        if (raw_int(cheat, 0) != 0 && raw_int(challenge, 0) != 0) {
+            g_values[challenge] = "0";
+            changed = true;
+        }
+    }
+    return changed;
+}
+
+bool migrate_unused_cards() {
+    if (g_values.contains("unused_cards_migrated")) return false;
+    if (raw_int("cheats", 0) == 0 && raw_int("unused_cards", 0) != 0) g_values["unused_cards"] = "0";
+    g_values["unused_cards_migrated"] = "1";
+    return true;
+}
 
 void save() {
     const std::string part = g_file + ".new";
@@ -97,6 +132,7 @@ void load(const std::string& file) {
     std::ifstream in(file);
     for (std::string line; std::getline(in, line);)
         if (const size_t at = line.find('='); at != line.npos) g_values[line.substr(0, at)] = line.substr(at + 1);
+    sanitize_conflicts();
 }
 
 void replace(const std::string& file) {
@@ -110,6 +146,8 @@ void replace(const std::string& file) {
         if (const auto it = before.find(name); it != before.end()) g_values.insert(*it);
     }
     g_values.try_emplace("profile", "0");
+    if (!g_is_plain) migrate_unused_cards();
+    sanitize_conflicts();
     save();
 }
 
@@ -153,6 +191,11 @@ void change(const std::map<std::string, std::string>& values) {
 void set(const std::string& name, int value) { set(name, std::to_string(value)); }
 
 void apply_all() {
+    if (!g_is_plain) {
+        bool dirty = migrate_unused_cards();
+        dirty |= sanitize_conflicts();
+        if (dirty) save();
+    }
     for (const char* name : {"res_scale", "res_scale_drc", "dyn_res", "edge_smoothing", "depth_of_field", "bloom_strength", "shadows", "aniso", "vsync",
                              "tv_aspect", "frame_rate", "auto_state", "audio_boost_db", "music_volume", "effects_volume", "easy_buttons", "rumble", "detailed_log",
                              "challenges", "challenge_enemy_dmg", "challenge_enemy_hp", "challenge_boss_paint", "challenge_battle_sets",

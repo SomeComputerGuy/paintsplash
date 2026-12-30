@@ -121,18 +121,18 @@ Row scraps() {
             .at = now == kTimes.end() ? 0 : (int)(now - kTimes.begin()), .act = [](int i) { options::set("cheat_scraps", kTimes[i]); }, .indent = true};
 }
 
-const char* conflict(std::string_view name) {
-    if (name == "cheat_cards") return "challenge_unpainted";
-    if (name == "challenge_unpainted") return "cheat_cards";
-    if (name == "cheat_kamek") return "challenge_kamek_hide";
-    if (name == "challenge_kamek_hide") return "cheat_kamek";
-    if (name == "cheat_hp") return "challenge_enemy_dmg";
-    if (name == "challenge_enemy_dmg") return "cheat_hp";
-    if (name == "cheat_paint") return "challenge_thing_paint";
-    if (name == "challenge_thing_paint") return "cheat_paint";
-    if (name == "cheat_coins") return "challenge_no_roshambo_coins";
-    if (name == "challenge_no_roshambo_coins") return "cheat_coins";
-    return nullptr;
+std::vector<const char*> conflicts(std::string_view name) {
+    if (name == "cheat_cards") return {"challenge_unpainted"};
+    if (name == "challenge_unpainted") return {"cheat_cards"};
+    if (name == "cheat_kamek") return {"challenge_kamek_hide", "challenge_kamek_purple"};
+    if (name == "challenge_kamek_hide" || name == "challenge_kamek_purple") return {"cheat_kamek"};
+    if (name == "cheat_hp") return {"challenge_enemy_dmg"};
+    if (name == "challenge_enemy_dmg") return {"cheat_hp"};
+    if (name == "cheat_paint") return {"challenge_thing_paint"};
+    if (name == "challenge_thing_paint") return {"cheat_paint"};
+    if (name == "cheat_coins") return {"challenge_no_roshambo_coins"};
+    if (name == "challenge_no_roshambo_coins") return {"cheat_coins"};
+    return {};
 }
 
 }  // namespace
@@ -147,7 +147,7 @@ std::vector<Row> rows() {
         r.act = [name](int on) {
             options::set(name, on);
             if (on)
-                if (const char* other = conflict(name); other && options::number(other, 0)) options::set(other, 0);
+                for (const char* other : conflicts(name)) options::set(other, 0);
             g_view.refill();
         };
         r.indent = under;
@@ -177,7 +177,7 @@ std::vector<Row> rows() {
 
     all.insert(all.end(), {heading("opt_group_cheats"), {.kind = Row::Note, .label = text("cheats_backup")}, sub("cheats", false)});
     if (options::number("cheats", 0)) {
-        for (const char* name : {"cheat_strike", "cheat_attack", "cheat_block", "cheat_level_damage", "cheat_no_oneshot",
+        for (const char* name : {"cheat_strike", "cheat_attack", "cheat_level_damage", "cheat_block", "cheat_no_oneshot",
                                  "cheat_boss_partners", "cheat_partner_dmg", "cheat_kamek", "cheat_spin",
                                  "cheat_hp", "cheat_hearts", "cheat_mushrooms",
                                  "unused_cards", "cheat_keep", "cheat_cards", "cheat_replicas", "cheat_copies", "cheat_spin_things", "cheat_boss_spin",

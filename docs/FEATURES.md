@@ -71,8 +71,8 @@
 - Intro Skip
 - Instant text
 - Skip battle card flick
-- Show Mario's damage
-- Show card damage and enemy HP
+- Show enemy damage numbers
+- Show card stats and enemy max HP
 - Show everything on the map
 - Cutouts on the top screen
 - Card upgrades
@@ -82,13 +82,13 @@
 
 - Stronger enemies
 - More enemy HP
-- Harder boss paint
+- Bosses use Roy's paint effects
 - Harder enemy groups
 - Unpainted cards
 - Things cost paint
-- Weaker Sleepy Hammer
+- Sleep Hammer
 - Kamek hides cards
-- Kamek purple cards
+- Kamek uses purple paint
 - Fewer 1-Up Mushrooms
 - No Roshambo coins
 
@@ -96,9 +96,9 @@
 
 - First strike always wins
 - Perfect attacks
+- Level-up damage boost
 - Perfect blocks
-- No overworld damage
-- No instant-KO attacks
+- No boss one-shots
 - Partners in boss battles
 - Stronger partners
 - Disable Kamek
@@ -112,13 +112,13 @@
 - Replicas count as real
 - No limit on Things
 - Real Things in Battle Spin
-- Battle Spin in boss battles
+- Boss Things in Battle Spin
 - Free shops (including snack bars and sneaking into Roshambo)
 - Card shop sells everything
 - 9999 coins
 - Unlimited paint
 - Hammer Scraps x2, x5 or x10
-- Free overworld paint
+- More paint on level up
 - Fast Mario
 
 ## Mods by others (deprecated)

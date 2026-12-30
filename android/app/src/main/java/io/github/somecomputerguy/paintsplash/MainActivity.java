@@ -1433,7 +1433,36 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         applyGameOptions();
     }
 
+    private static final String[][] MOD_CONFLICTS = {
+            {"cheat_cards", "challenge_unpainted"},
+            {"cheat_kamek", "challenge_kamek_hide"},
+            {"cheat_kamek", "challenge_kamek_purple"},
+            {"cheat_hp", "challenge_enemy_dmg"},
+            {"cheat_paint", "challenge_thing_paint"},
+            {"cheat_coins", "challenge_no_roshambo_coins"},
+    };
+
+    static void sanitizeModConflicts(SharedPreferences prefs) {
+        SharedPreferences.Editor ed = null;
+        for (String[] pair : MOD_CONFLICTS) {
+            if (prefs.getBoolean(pair[0], false) && prefs.getBoolean(pair[1], false)) {
+                if (ed == null) ed = prefs.edit();
+                ed.putBoolean(pair[1], false);
+            }
+        }
+        if (ed != null) ed.commit();
+    }
+
     void applyGameOptions() {
+        if (!safeStart) {
+            if (!prefs.getBoolean("unused_cards_migrated", false)) {
+                SharedPreferences.Editor ed = prefs.edit().putBoolean("unused_cards_migrated", true);
+                if (!prefs.getBoolean("cheats", false) && prefs.getBoolean("unused_cards", OptionsMenu.UNUSED_CARDS))
+                    ed.putBoolean("unused_cards", false);
+                ed.commit();
+            }
+            sanitizeModConflicts(prefs);
+        }
         SafeStart.option("intro_skip", prefs.getBoolean("intro_skip", false) ? 1 : 0);
         SafeStart.option("instant_text", prefs.getBoolean("instant_text", false) ? 1 : 0);
         SafeStart.option("auto_flick", prefs.getBoolean("auto_flick", false) ? 1 : 0);
