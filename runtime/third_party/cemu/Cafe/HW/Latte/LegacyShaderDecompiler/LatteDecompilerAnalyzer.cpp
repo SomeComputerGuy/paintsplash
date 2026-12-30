@@ -333,8 +333,7 @@ void LatteDecompiler_analyzeTEXClause(LatteDecompilerShaderContext* shaderContex
 				useTexelCoords = true;
 			else if ((texInstruction.opcode == GPU7_TEX_INST_SAMPLE || texInstruction.opcode == GPU7_TEX_INST_SAMPLE_L ||
 			          texInstruction.opcode == GPU7_TEX_INST_SAMPLE_LZ) &&
-			         (texInstruction.textureFetch.offsetX != 0 || texInstruction.textureFetch.offsetY != 0) &&
-			         shader->textureUnitDim[texInstruction.textureFetch.textureIndex] == Latte::E_DIM::DIM_2D)
+			         (texInstruction.textureFetch.offsetX != 0 || texInstruction.textureFetch.offsetY != 0))
 				useTexelCoords = true;
 			if (useTexelCoords)
 			{
