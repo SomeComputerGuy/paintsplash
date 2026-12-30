@@ -183,9 +183,9 @@ final class Backup {
         Found f = new Found();
         f.zip = zipUri;
         f.saveFrom = from;
-        try (InputStream in = cr.openInputStream(zipUri)) {
-            if (in == null) throw new IOException("cannot read " + zipUri);
-            BackupZip zip = new BackupZip(in, MAX_TOTAL);
+        try (InputStream in = cr.openInputStream(zipUri);
+             BackupZip zip = in == null ? null : new BackupZip(in, MAX_TOTAL)) {
+            if (zip == null) throw new IOException("cannot read " + zipUri);
             for (ZipEntry e; (e = zip.next()) != null; ) {
                 String n = e.getName();
                 if (e.isDirectory()) continue;
@@ -208,9 +208,9 @@ final class Backup {
         //noinspection ResultOfMethodCallIgnored
         dir.mkdirs();
         java.util.Properties pendingSettings = null;
-        try (InputStream in = cr.openInputStream(f.zip)) {
-            if (in == null) throw new IOException("cannot read " + f.zip);
-            BackupZip zip = new BackupZip(in, MAX_TOTAL);
+        try (InputStream in = cr.openInputStream(f.zip);
+             BackupZip zip = in == null ? null : new BackupZip(in, MAX_TOTAL)) {
+            if (zip == null) throw new IOException("cannot read " + f.zip);
             long total = 0;
             for (ZipEntry e; (e = zip.next()) != null; ) {
                 String n = e.getName();

@@ -3303,6 +3303,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return err;
         });
         if (ok) showWorkScreen(WorkService.Work.EXTRACT);
+        else try { android.os.ParcelFileDescriptor.adoptFd(fd).close(); } catch (IOException ignored) {}
     }
 
     // ------------------------------------------------------------------ extraction and compile screens

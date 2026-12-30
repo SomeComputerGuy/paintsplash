@@ -10,6 +10,7 @@
 #include "cheats.h"
 #include "release.h"
 #include "runtime.h"
+#include "savestate.h"
 #include "script_name.h"
 
 namespace thing_cards {
@@ -25,6 +26,15 @@ const release::Code kFindItem{0x0220330C}, kChosenCard{0x024314D8};
 const release::Code kFlag{0x0222199C}, kSetFlag{0x02221A1C}, kHasCard{0x022C8190}, kInDeck{0x022124B0}, kReplicaMayAppear{0x02203ED8}, kCountThings{0x022B5358};
 
 std::set<std::string, std::less<>> g_squeezed_here;
+unsigned g_squeezed_loads = 0;
+
+std::set<std::string, std::less<>>& squeezed_here() {
+    if (const unsigned loads = ss::load_count(); loads != g_squeezed_loads) {
+        g_squeezed_loads = loads;
+        g_squeezed_here.clear();
+    }
+    return g_squeezed_here;
+}
 
 uint32_t real_weapon(uint32_t name) {
     static const uint32_t real = mem::host_alloc(kMostName);
@@ -71,7 +81,7 @@ uint32_t spin_card(Cpu* c, uint32_t item) {
 bool put_back(Cpu* c, std::string_view thing) {
     if (!cheats::things_unlimited()) return false;
     const std::string asks = running_script_function(c);
-    return asks == kSellsThings || (!g_squeezed_here.contains(thing) && std::ranges::find(kPlacesThing, asks) != std::end(kPlacesThing));
+    return asks == kSellsThings || (!squeezed_here().contains(thing) && std::ranges::find(kPlacesThing, asks) != std::end(kPlacesThing));
 }
 }
 
@@ -134,17 +144,17 @@ HLE(paintsplash, ThingFits) { c->r[0] = cheats::things_unlimited() || !c->r[3]; 
 
 HLE(paintsplash, ThingSqueezed) {
     const std::string flag = mem::read_cstr(c->r[4]);
-    if (flag.starts_with(kHasThing)) g_squeezed_here.insert(flag.substr(kHasThing.size()));
+    if (flag.starts_with(kHasThing)) squeezed_here().insert(flag.substr(kHasThing.size()));
     guest_call(c, kSetFlag, {c->r[3], c->r[4]});
 }
 
 HLE(paintsplash, RoomChanges) {
-    g_squeezed_here.clear();
+    squeezed_here().clear();
     guest_call(c, kCountThings, {});
 }
 
 HLE(paintsplash, WringerAsksFlag) {
-    if (cheats::things_unlimited()) g_squeezed_here.clear();
+    if (cheats::things_unlimited()) squeezed_here().clear();
     c->r[3] = cheats::things_unlimited() ? 0 : guest_call(c, kFlag, {c->r[3], c->r[4]});
 }
 

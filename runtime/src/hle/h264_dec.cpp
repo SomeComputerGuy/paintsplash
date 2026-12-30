@@ -1,6 +1,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
    License, v. 2.0. If a copy of the MPL was not distributed with this
    file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+#include "../mem_writes.h"
 #include "../release.h"
 #include "../runtime.h"
 #include "../savestate.h"
@@ -172,10 +173,11 @@ bool possibleSize(uint32_t width, uint32_t height) { return width <= kMaxWidth &
 void fillBlack(uint32_t guestAddr, uint32_t width, uint32_t height) {
     if (!guestAddr || !width || !height) return;
     uint32_t stride = guestStrideFor(width);
+    size_t yBytes = static_cast<size_t>(stride) * height, uvBytes = static_cast<size_t>(stride) * (height / 2);
     uint8_t* dst = mem::ptr(guestAddr);
-    std::memset(dst, 16, static_cast<size_t>(stride) * height);
-    uint8_t* uv = dst + static_cast<size_t>(stride) * height;
-    std::memset(uv, 128, static_cast<size_t>(stride) * (height / 2));
+    std::memset(dst, 16, yBytes);
+    std::memset(dst + yBytes, 128, uvBytes);
+    memw::mark(guestAddr, static_cast<uint32_t>(yBytes + uvBytes));
 }
 
 void doCallback(Cpu* c, Session& s, const FrameInfo& frame) {
@@ -438,6 +440,7 @@ bool copyDecodedFrame(Session& s, const uint8_t* src, size_t srcSize, uint32_t g
             std::memcpy(uvDst + static_cast<size_t>(row) * guestStride, uvSrc + static_cast<size_t>(row) * srcStride, uvBytes);
         }
     }
+    memw::mark(guestAddr, static_cast<uint32_t>(static_cast<size_t>(guestStride) * (codedH + chromaRowsToCopy)));
     return true;
 }
 
@@ -633,6 +636,7 @@ void copyMoviePicture(const MoviePicture& p, uint32_t guestAddr) {
             dst[2 * x + 1] = v[x];
         }
     }
+    memw::mark(guestAddr, static_cast<uint32_t>(size_t(stride) * (p.height + p.height / 2)));
 }
 
 bool showMoviePicture(Cpu* c, Session& s, bool afterCallback = false) {

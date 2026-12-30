@@ -276,12 +276,12 @@ HLE(coreinit, OSDynLoad_FindExport) {
         uint32_t addr = 0;
         if (!is_data) {
             PpcFunc fn = hle_find(lib.c_str(), sym.c_str());
-            if (fn) addr = dispatch::register_host(fn, strdup(key.c_str()));
+            if (fn) addr = dispatch::register_host(fn, key.c_str());
         }
         if (!addr) {
             LOG("[dynload] FindExport(%s, %s) not implemented", key.c_str(), is_data ? "data" : "func");
             // hand out a stub that logs when called, so the game can still look it up
-            addr = is_data ? mem::runtime_alloc(0x100) : dispatch::register_host(dyn_stub, strdup(key.c_str()));
+            addr = is_data ? mem::runtime_alloc(0x100) : dispatch::register_host(dyn_stub, key.c_str());
         }
         it = g_dyn_exports.emplace(key, addr).first;
     }

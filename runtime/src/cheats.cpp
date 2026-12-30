@@ -142,23 +142,38 @@ bool shop() { return g_on.load(std::memory_order_relaxed) && g_shop.load(std::me
 bool buying() { return shop() && !(game_state::read() & game_state::kBattle); }
 
 void show_prices(Cpu* c, uint32_t shop) {
+    if (!ok(shop, kShopEnd + 4)) return;
     GuestVolatileGuard guard(c);
     static const uint32_t name = mem::host_alloc(16);
-    const uint32_t first = ld32(shop + kShopFirst), count = first ? (ld32(shop + kShopEnd) - first) / 4 : 0;
+    const uint32_t first = ld32(shop + kShopFirst), end = first ? ld32(shop + kShopEnd) : 0, count = end > first ? (end - first) / 4 : 0;
+    if (count && !ok(first, std::min(count, kShopPlaces) * 4)) return;
     for (uint32_t n = 0; n < count && n < kShopPlaces; n++) {
+        const uint32_t offer = ld32(first + 4 * n), item = ok(offer, kOfferItem + 4) ? ld32(offer + kOfferItem) : 0;
+        if (!ok(item, kItemPrice + 2)) continue;
         mem::write_cstr(name, ("l_Price" + std::to_string(n)).c_str(), 16);
         c->f[1].ps0 = c->f[1].ps1 = 0;
-        guest_call(c, kSetText, {ld32(shop + kShopPrices), name, kPriceText, kPriceLabel, ld32(kAlign), 0, 0, (uint32_t)shop_price(ld32(ld32(first + 4 * n) + kOfferItem))});
+        guest_call(c, kSetText, {ld32(shop + kShopPrices), name, kPriceText, kPriceLabel, ld32(kAlign), 0, 0, (uint32_t)shop_price(item)});
     }
 }
 
 void show_dealer_prices(Cpu* c, uint32_t dealer) {
+    const uint32_t table = item_table();
+    if (!ok(table, 16) || !ok(dealer, kDealerPrice + 4)) return;
     GuestVolatileGuard guard(c);
-    const uint32_t cells = ld32(dealer + (ld32(dealer + kDealerState) == kDealerTurnsPage ? kDealerNextCells : kDealerCells)), things = ld32(item_table() + 8);
-    const uint32_t first = ld32(dealer + kDealerFirst), count = first ? (ld32(dealer + kDealerEnd) - first) / 4 : 0, page = ld32(dealer + kDealerPage) * kDealerPlaces;
-    for (uint32_t n = 0; n < kDealerPlaces && page + n < count; n++)
-        guest_call(c, kSetDigits, {ld32(cells + 4 * n), kDealerLabel, (uint32_t)shop_price(ld32(things + 4 * ld32(first + 4 * (page + n)))), kGamePad});
-    if (const int32_t thing = ld32(dealer + kDealerThing); thing >= 0) st32(dealer + kDealerPrice, shop_price(ld32(things + 4 * thing)));
+    const uint32_t cells = ld32(dealer + (ld32(dealer + kDealerState) == kDealerTurnsPage ? kDealerNextCells : kDealerCells)), things = ld32(table + 8);
+    if (!ok(cells, kDealerPlaces * 4) || !ok(things, 4)) return;
+    const uint32_t first = ld32(dealer + kDealerFirst), end = first ? ld32(dealer + kDealerEnd) : 0, count = end > first ? (end - first) / 4 : 0;
+    const uint32_t page = ld32(dealer + kDealerPage) * kDealerPlaces;
+    if (page < count && !ok(first + 4 * page, std::min(count - page, kDealerPlaces) * 4)) return;
+    for (uint32_t n = 0; n < kDealerPlaces && page + n < count; n++) {
+        const uint32_t idx = ld32(first + 4 * (page + n));
+        const uint32_t item = idx < kMostItems && ok(things + 4 * idx, 4) ? ld32(things + 4 * idx) : 0;
+        if (ok(item, kItemPrice + 2)) guest_call(c, kSetDigits, {ld32(cells + 4 * n), kDealerLabel, (uint32_t)shop_price(item), kGamePad});
+    }
+    if (const int32_t thing = ld32(dealer + kDealerThing); thing >= 0 && (uint32_t)thing < kMostItems && ok(things + 4 * (uint32_t)thing, 4)) {
+        const uint32_t item = ld32(things + 4 * (uint32_t)thing);
+        if (ok(item, kItemPrice + 2)) st32(dealer + kDealerPrice, shop_price(item));
+    }
 }
 
 char16_t zero(char16_t c) { return c >= u'0' && c <= u'9' ? u'0' : c >= u'\uFF10' && c <= u'\uFF19' ? u'\uFF10' : 0; }
@@ -206,7 +221,8 @@ void show_spin_prices(Cpu* c, uint32_t buttons, uint32_t spin_buttons) {
 }
 
 bool spin_lesson() {
-    const uint32_t map = ld32(ld32(kBattles) + kBattleMap), event = map ? ld32(map + kBattleEvent) : 0;
+    const uint32_t battles = ld32(kBattles), map = ok(battles, kBattleMap + 4) ? ld32(battles + kBattleMap) : 0;
+    const uint32_t event = ok(map, kBattleEvent + 4) ? ld32(map + kBattleEvent) : 0;
     return event && mem::read_cstr(event) == kSpinLesson;
 }
 
@@ -251,9 +267,12 @@ release::Code best_guard(Cpu* c, uint32_t attack, uint32_t unit, uint32_t part) 
 
 bool won_at_once(Cpu* c) {
     if (!g_on.load(std::memory_order_relaxed) || !g_strike.load(std::memory_order_relaxed)) return false;
-    const uint32_t start = ld32(ld32(kPeople) + kBattleStart), enemy = guest_call(c, kBattleEnemy, {ld32(kPeople)});
+    const uint32_t people = ld32(kPeople);
+    if (!ok(people, kBattleStart + 4) || !ok(ld32(kBattles), kResult + 4)) return false;
+    const uint32_t start = ld32(people + kBattleStart);
     if (start != kHammered && start != kJumpedOn) return false;
-    const uint32_t set = guest_call(c, kBattleSet, {enemy}), music = set ? ld32(set + kSetMusic) : 0;
+    const uint32_t enemy = guest_call(c, kBattleEnemy, {people});
+    const uint32_t set = enemy ? guest_call(c, kBattleSet, {enemy}) : 0, music = ok(set, kSetMusic + 4) ? ld32(set + kSetMusic) : 0;
     return !music || !mem::read_cstr(music).starts_with(kBossMusic);
 }
 
@@ -460,7 +479,7 @@ HLE(paintsplash, ShopStocks) {
 
 HLE(paintsplash, ShopRuns) {
     const uint32_t shop_task = c->r[31] = c->r[3];
-    if (ld32(shop_task + kShopState) >= kShopOpens && prices_change(g_shop_free, g_shop_loads)) show_prices(c, shop_task);
+    if (ok(shop_task, kShopEnd + 4) && ld32(shop_task + kShopState) >= kShopOpens && prices_change(g_shop_free, g_shop_loads)) show_prices(c, shop_task);
 }
 
 HLE(paintsplash, ShopShows) {
@@ -473,7 +492,8 @@ HLE(paintsplash, ShopTakes) { c->r[7] = shop_price(c->r[6]); }
 
 HLE(paintsplash, DealerRuns) {
     const uint32_t dealer = c->r[31] = c->r[3];
-    if (ld32(dealer + kDealerState) >= kDealerOpens && prices_change(g_dealer_free, g_dealer_loads)) show_dealer_prices(c, dealer);
+    if (ok(dealer, kDealerPrice + 4) && ld32(dealer + kDealerState) >= kDealerOpens && ok(item_table(), 16) && prices_change(g_dealer_free, g_dealer_loads))
+        show_dealer_prices(c, dealer);
 }
 
 HLE(paintsplash, DealerShows) {
@@ -493,12 +513,12 @@ HLE(paintsplash, SpinPrices) {
 }
 
 HLE(paintsplash, SpinRuns) {
-    const uint32_t spin = c->r[29];
+    const uint32_t spin = c->r[29], ui = ld32(kBattleUi);
     const bool free_spin = g_free_spin.load(std::memory_order_relaxed);
-    if ((free_spin != g_spin_shown_free || g_spin_loads != ss::load_count()) && ld8(spin + kButtonsReady)) {
+    if ((free_spin != g_spin_shown_free || g_spin_loads != ss::load_count()) && ok(spin, kSpinButtons + 4) && ok(ui, kBattleButtons + 4) && ld8(spin + kButtonsReady)) {
         g_spin_shown_free = free_spin;
         g_spin_loads = ss::load_count();
-        show_spin_prices(c, ld32(kBattleUi) + kBattleButtons, spin + kSpinButtons);
+        show_spin_prices(c, ui + kBattleButtons, spin + kSpinButtons);
     }
     c->r[0] = 0;
 }

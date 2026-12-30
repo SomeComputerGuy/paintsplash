@@ -6597,6 +6597,8 @@ bool fill(Thing& t, int map, const uint32_t* regs, const Prepared& P, uint32_t p
           uint32_t instances, VkPrimitiveTopology topology, const VkViewport& view, const std::vector<uint8_t>& vars) {
     Shader* vs = P.vs;
     const auto& rm = vs->dec->resourceMapping;
+    t.varsSize = rm.uniformVarsBufferBindingPoint >= 0 ? vs->varsRange : 0;
+    if (vars.size() < t.varsSize) return false;
     bool own = false, whole = true;
     auto take = [&](uint32_t i) {
         for (uint32_t k = 0; k < t.blocks; k++)
@@ -6648,7 +6650,6 @@ bool fill(Thing& t, int map, const uint32_t* regs, const Prepared& P, uint32_t p
     }
     for (uint32_t k = 0; k < t.blocks; k++)
         if (t.slot[k] != kBones && t.slot[k] != kShape) t.block[k].at = keep_shared(t.block[k].addr, t.block[k].size);
-    t.varsSize = rm.uniformVarsBufferBindingPoint >= 0 ? vs->varsRange : 0;
     if (t.varsSize) t.vars = g_now.keep(vars.data(), t.varsSize);
     t.prim = prim, t.count = count, t.indexType = indexType, t.indexAddr = indexAddr, t.baseVertex = baseVertex, t.instances = instances;
     t.depth = P.depth->addr;

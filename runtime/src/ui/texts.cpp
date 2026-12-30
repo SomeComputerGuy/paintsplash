@@ -20,6 +20,7 @@ void put(std::string& out, unsigned v) {
 
 std::string plain(std::string_view s) {
     std::string out;
+    size_t next = 0;
     bool quoted = false, space = false;
     for (size_t i = 0; i < s.size(); i++) {
         char c = s[i];
@@ -120,6 +121,7 @@ std::string text(const std::string& name, const std::vector<std::string>& values
     const std::string& s = it->second[0];
     if (values.empty()) return s;
     std::string out;
+    size_t next = 0;
     for (size_t i = 0; i < s.size(); i++) {
         if (s[i] != '%') {
             out += s[i];
@@ -134,7 +136,8 @@ std::string text(const std::string& name, const std::vector<std::string>& values
         if (end == s.npos) break;
         const std::string spec = s.substr(i + 1, end - i - 1);
         const size_t dollar = spec.find('$');
-        const size_t index = dollar == spec.npos ? 0 : (size_t)atoi(spec.c_str()) - 1;
+        const int pos = dollar == spec.npos ? (int)++next : atoi(spec.c_str());
+        const size_t index = pos > 0 ? (size_t)(pos - 1) : values.size();
         std::string v = index < values.size() ? values[index] : "";
         const std::string width = dollar == spec.npos ? spec : spec.substr(dollar + 1);
         if (width.size() == 2 && width[0] == '0')

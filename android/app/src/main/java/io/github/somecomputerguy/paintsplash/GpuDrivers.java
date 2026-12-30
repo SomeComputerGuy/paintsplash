@@ -198,8 +198,7 @@ final class GpuDrivers {
         Backup.deleteTree(tmp);
         if (!tmp.mkdirs()) throw new IOException(c.getString(R.string.files_not_written));
         long total = 0, before = 0; int entries = 0; java.util.HashSet<String> seen = new java.util.HashSet<>();
-        try {
-            ZipInputStream zip = new ZipInputStream(in);
+        try (ZipInputStream zip = new ZipInputStream(in)) {
             byte[] buf = new byte[1 << 16];
             for (ZipEntry e; (e = zip.getNextEntry()) != null; ) {
                 String n = e.getName(); before = total;
@@ -312,16 +311,17 @@ final class GpuDrivers {
     }
 
     private static byte[] entry(InputStream in, String name, int cap) throws IOException {
-        ZipInputStream zip = new ZipInputStream(in);
-        byte[] buf = new byte[1 << 16];
-        for (ZipEntry e; (e = zip.getNextEntry()) != null; ) {
-            if (!e.getName().equals(name)) continue;
-            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
-            for (int k; (k = zip.read(buf)) > 0; ) {
-                bos.write(buf, 0, k);
-                if (bos.size() > cap) return null;
+        try (ZipInputStream zip = new ZipInputStream(in)) {
+            byte[] buf = new byte[1 << 16];
+            for (ZipEntry e; (e = zip.getNextEntry()) != null; ) {
+                if (!e.getName().equals(name)) continue;
+                java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                for (int k; (k = zip.read(buf)) > 0; ) {
+                    bos.write(buf, 0, k);
+                    if (bos.size() > cap) return null;
+                }
+                return bos.toByteArray();
             }
-            return bos.toByteArray();
         }
         return null;
     }

@@ -381,6 +381,7 @@ int run(int argc, char** argv) {
     const std::string copy = a.prepare && !a.game.empty() ? copy_of(a.game) : "";
     if (!copy.empty() && whole(copied) == copy && of_game(places::all().at(Kind::Game).generic_string())) forget_argument();
     std::string game = a.game.empty() ? places::all().at(Kind::Game).generic_string() : fs::absolute(a.game, e).lexically_normal().generic_string();
+    std::string game_arg;
     if (!of_game(game)) {
         if (!stage.open(a.windows)) return fail(std::string("cannot open a window: ") + SDL_GetError());
         const std::string lost = a.game.empty() && (a.prepare || game != (data / "game").generic_string()) ? ui::text("pc_not_found", {fs::path(game).make_preferred().string()}) : news;
@@ -440,7 +441,11 @@ int run(int argc, char** argv) {
     setenv("PAINTSPLASH_STATE_DIR", places::all().at(Kind::States).generic_string().c_str(), 1);
     config::cache_dir = (cache / "shaders").generic_string();
     config::code_dir = code.generic_string();
-    if (!a.game.empty()) std::replace_if(again.begin(), again.end(), [&](const char* s) { return s && a.game == s; }, game.data());
+    if (!a.game.empty()) {
+        game_arg = "--game=" + game;
+        std::replace_if(again.begin(), again.end(), [&](const char* s) { return s && a.game == s; }, game.data());
+        std::replace_if(again.begin(), again.end(), [&](const char* s) { return s && "--game=" + a.game == s; }, game_arg.data());
+    }
     fs::current_path(state, e);
 
     const auto forget_start = [] {
