@@ -30,6 +30,7 @@ const Code kSites[] = {
     {0x02415DD0, "bla import.paintsplash.Real60Up_0_12"},
     {0x02415E60, "bla import.paintsplash.Real60Up_0_12"},
     {0x0243B528, "bla import.paintsplash.Real60Down_12_7"},
+    {0x0243BC20, "bla import.paintsplash.Real60DownCarryTest_6_6"},
     {0x025175E0, "bla import.paintsplash.Real60HeldMoves"},
     {0x025E3068, "bla import.paintsplash.Real60Step"}, {0x025E3128, "bla import.paintsplash.Real60StepDone"},
     {0x0253D040, "bla import.paintsplash.Real60FieldSpeed"},
@@ -38,8 +39,10 @@ const Code kSites[] = {
     {0x02130948, "bla import.paintsplash.Real60DownTest_11_11"}, {0x02152C74, "bla import.paintsplash.Real60Down_0_12"},
     {0x02155110, "bla import.paintsplash.Real60DownTest_7_7"}, {0x02159F78, "bla import.paintsplash.Real60Down_0_12"},
     {0x0215A17C, "bla import.paintsplash.Real60DownTest_9_9"}, {0x0217C74C, "bla import.paintsplash.Real60Add_10_8_30"},
+    {0x0217D454, "bla import.paintsplash.Real60AddInt_0_4_3"},
     {0x0217D590, "bla import.paintsplash.Real60Down_0_6"}, {0x0217D9A8, "bla import.paintsplash.Real60Add_10_8_30"},
     {0x0217EA24, "bla import.paintsplash.Real60Add_12_9_10"}, {0x0217F0C0, "bla import.paintsplash.Real60DownTest_10_10"},
+    {0x0217F144, "bla import.paintsplash.Real60Up_0_12"}, {0x0217F1F4, "bla import.paintsplash.Real60Up_0_12"},
     {0x0217F8A8, "bla import.paintsplash.Real60Add_11_13_31"}, {0x0217F8FC, "bla import.paintsplash.Real60Add_3_12_31"},
     {0x02184C20, "bla import.paintsplash.Real60Down_9_9"},
     {0x02184C34, "bla import.paintsplash.Real60Down_8_6"}, {0x02184D30, "bla import.paintsplash.Real60Add_9_0_31"},
@@ -47,11 +50,13 @@ const Code kSites[] = {
     {0x0219D718, "bla import.paintsplash.Real60Fall_0_11_8_12"}, {0x021A4A10, "bla import.paintsplash.Real60Add_7_8_31"},
     {0x021A4A64, "bla import.paintsplash.Real60Add_13_9_31"}, {0x021A4ABC, "bla import.paintsplash.Real60Add_11_0_31"},
     {0x021A4B10, "bla import.paintsplash.Real60Add_10_6_31"}, {0x021A4B64, "bla import.paintsplash.Real60Add_10_7_31"},
-    {0x021A4BB8, "bla import.paintsplash.Real60Add_9_8_31"}, {0x021A58B4, "bla import.paintsplash.Real60Down_12_12"},
+    {0x021A4BB8, "bla import.paintsplash.Real60Add_9_8_31"}, {0x021A58A4, "bla import.paintsplash.Real60AddInt_0_4_3"},
+    {0x021A58B4, "bla import.paintsplash.Real60Down_12_12"},
     {0x021A8A94, "bla import.paintsplash.Real60Add_8_10_13"}, {0x021BDEC4, "bla import.paintsplash.Real60Add_0_0_24"},
     {0x02244A04, "bla import.paintsplash.Real60Smooth_13_12_8_13_31_48"}, {0x02244A08, "bla import.paintsplash.Real60Smooth_11_10_8_11_31_44"},
     {0x02244ABC, "bla import.paintsplash.Real60Smooth_13_12_8_13_31_48"}, {0x02244AC0, "bla import.paintsplash.Real60Smooth_11_10_8_11_31_44"},
-    {0x0223A1D4, "bla import.paintsplash.Real60Up_12_12"}, {0x0229E580, "bla import.paintsplash.Real60AddFirst_30_8_9_30_80"}, {0x0229E5AC, "bla import.paintsplash.Real60SubFirst_30_8_11_30_80"},
+    {0x0223A1D4, "bla import.paintsplash.Real60Up_12_12"}, {0x0224BBBC, "bla import.paintsplash.Real60DownCarryTest_12_12"},
+    {0x0229E580, "bla import.paintsplash.Real60AddFirst_30_8_9_30_80"}, {0x0229E5AC, "bla import.paintsplash.Real60SubFirst_30_8_11_30_80"},
     {0x02260024, "bla import.paintsplash.Real60Hits_10_10"}, {0x0227E1C4, "bla import.paintsplash.Real60Hits_0_5"},
     {0x0227EFDC, "bla import.paintsplash.Real60Hits_7_12"}, {0x0227EEE4, "bla import.paintsplash.Real60HitNormal"},
     {0x022A7DDC, "bla import.paintsplash.Real60SlowAfter_9_10"},
@@ -63,6 +68,7 @@ const Code kSites[] = {
     {0x022AC818, "bla import.paintsplash.Real60WayOf_9_1_30"}, {0x022AC948, "bla import.paintsplash.Real60WayOf_9_8_10"},
     {0x022AD82C, "bla import.paintsplash.Real60WindTakenBack"},
     {0x022AD9E4, "bla import.paintsplash.Real60Wind"}, {0x022ADB1C, "bla import.paintsplash.Real60WindPushes"},
+    {0x022ADE0C, "bla import.paintsplash.Real60Add_12_12_11"},
     {0x022A7CB8, "bla import.paintsplash.Real60SlowingTicks"}, {0x022A81C4, "bla import.paintsplash.Real60StillGoes"},
     {0x022A8234, "bla import.paintsplash.Real60StillGoes"}, {0x022A82A0, "bla import.paintsplash.Real60PotWay"},
     {0x022ABC18, "bla import.paintsplash.Real60WholeWay"}, {0x022ABC1C, "bla import.paintsplash.Real60WaySlot"},
@@ -77,12 +83,15 @@ const Code kSites[] = {
     {0x022AF468, "bla import.paintsplash.Real60Down_10_10"}, {0x022AF4CC, "bla import.paintsplash.Real60Add_13_13_0"},
     {0x022C1F4C, "bla import.paintsplash.Real60Up_11_11"},
     {0x022C1FF4, "bla import.paintsplash.Real60Up_10_10"}, {0x022C4640, "bla import.paintsplash.Real60Down_12_12"},
+    {0x0230DBC8, "bla import.paintsplash.Real60Sub_29_29_11"}, {0x023103B0, "bla import.paintsplash.Real60Add_2_0_13"},
+    {0x02310634, "bla import.paintsplash.Real60Sub_2_2_0"},
     {0x02311154, "bla import.paintsplash.Real60Add_1_1_12"}, {0x023111C0, "bla import.paintsplash.Real60Add_1_1_11"},
     {0x02311930, "bla import.paintsplash.Real60Sinks"}, {0x02311944, "bla import.paintsplash.Real60Sub_1_1_30"},
     {0x02311968, "bla import.paintsplash.Real60Sub_1_1_30"},
     {0x02313B54, "bla import.paintsplash.Real60Up_11_11"}, {0x02316364, "bla import.paintsplash.Real60PushApart"},
     {0x023157F4, "bla import.paintsplash.Real60PartnerStep"}, {0x02316450, "bla import.paintsplash.Real60PartnerStands"},
     {0x023168C4, "bla import.paintsplash.Real60Smooth_7_0_13_7_31_4108"},
+    {0x023175CC, "bla import.paintsplash.Real60Up_0_12"},
     {0x02319244, "bla import.paintsplash.Real60UpOnce_10_10_3_0"}, {0x02319F50, "bla import.paintsplash.Real60Part_30_1"},
     {0x0231BE54, "bla import.paintsplash.Real60Down_4_4"}, {0x02326B38, "bla import.paintsplash.Real60Add_13_13_0"},
     {0x0232A2AC, "bla import.paintsplash.Real60UpOnce_12_12_30_2668"}, {0x0232B390, "bla import.paintsplash.Real60UpOnce_12_12_31_2664"},
@@ -91,6 +100,7 @@ const Code kSites[] = {
     {0x023310BC, "bla import.paintsplash.Real60Smooth_12_9_0_10"}, {0x023312C4, "bla import.paintsplash.Real60Smooth_12_9_0_10"},
     {0x02331320, "bla import.paintsplash.Real60Smooth_12_9_0_10"}, {0x023695A8, "bla import.paintsplash.Real60Smooth_9_8_31_0_31_176"},
     {0x02352048, "bla import.paintsplash.Real60AnimeTurn"}, {0x023520A0, "bla import.paintsplash.Real60AnimeStep_13_8"},
+    {0x023520E4, "bla import.paintsplash.Real60AnimeNoClock"}, {0x02352134, "bla import.paintsplash.Real60AnimeActorStep"},
     {0x0235214C, "bla import.paintsplash.Real60AnimeStep_0_10"},
     {0x02352138, "bla import.paintsplash.Real60LoopedOver"}, {0x02352154, "bla import.paintsplash.Real60LoopedOver"},
     {0x02352194, "bla import.paintsplash.Real60MovementBegun"}, {0x0235228C, "bla import.paintsplash.Real60MovementOver"}, {0x02352290, "bla import.paintsplash.Real60MovementLooped"},
@@ -227,6 +237,7 @@ const Code kTimes[] = {
 const Code kSitesEur[] = {{0x0219BCB4, "bla import.paintsplash.Real60Fall_6_12_13_0"}};
 const Code kLeaves[] = {
     {0x0225F9C4, "import.paintsplash.Real60KeepPlace"},
+    {0x0225FB64, "import.paintsplash.Real60Down2_0_12"},
     {0x0229E494, "import.paintsplash.Real60AddFirst_8_8_12_3_36"},
     {0x0229E4AC, "import.paintsplash.Real60SubFirst_8_8_12_3_36"},
     {0x022C4230, "import.paintsplash.Real60DownTest_11_11"},
@@ -253,7 +264,16 @@ const Other kOthers[] = {
     {0x0229AB6C, "cmplw r9,r6", "import.paintsplash.Real60StillRuns_9_30_28", 0x0229AAD0},
 };
 
-const Code kInstead[] = {{0x0224FCB4, "import.paintsplash.Real60Jump"}, {0x022C45A0, "import.paintsplash.Real60ItemMoves"}};  // whole functions that we do ourselves at Native 60
+struct Instead {
+    uint32_t usa;
+    const char* first;
+    const char* text;
+};
+const Instead kInstead[] = {  // whole functions that we do ourselves at Native 60
+    {0x0224FCB4, "mflr r0", "import.paintsplash.Real60Jump"},
+    {0x022C45A0, "mflr r0", "import.paintsplash.Real60ItemMoves"},
+    {0x022ADD0C, "stwu r1, -0x18(r1)", "import.paintsplash.Real60WindRot"},
+};
 
 // Parts of functions that run once for every whole step, from the state at its beginning. What they show is half of the way in the first half; the second half runs the same whole step again, with what is true then.
 struct Section {
@@ -295,6 +315,7 @@ const Rounds kRounds[] = {
     {0x0232EB40, "stwu r1,-208(r1)", 0},
     {0x02331394, "stwu r1,-104(r1)", 0},
     {0x02332674, "stwu r1,-576(r1)", 0},
+    {0x02333884, "mflr r0", 0},
     {0x02336570, "mflr r0", 0},
     {0x0260C7E4, "stwu r1,-112(r1)", 1},
     {0x02611A34, "stwu r1,-176(r1)", 1},
@@ -450,7 +471,7 @@ b 0x%08X
         out += part;
         n++;
     }
-    for (const Code& s : kInstead) {
+    for (const Instead& s : kInstead) {
         char part[320];
         snprintf(part, sizeof part, R"ASM(.origin = codecave
 _Real60Instead%d:
@@ -462,10 +483,10 @@ lwz r0, 0x14(r1)
 mtlr r0
 addi r1, r1, 0x10
 beqlr
-mflr r0
+%s
 b 0x%08X
 0x%08X = b _Real60Instead%d
-)ASM", n, s.text, release::code(s.usa + 4), release::code(s.usa), n);
+)ASM", n, s.text, s.first, release::code(s.usa + 4), release::code(s.usa), n);
         out += part;
         n++;
     }
@@ -525,6 +546,17 @@ uint32_t countUp(Cpu*, uint32_t v) { return v + (each() == 1.0f || g_rounds ? 1 
 uint32_t countDown(Cpu*, uint32_t v) { return v - (each() == 1.0f || g_rounds ? 1 : 0); }
 uint32_t countDownTest(Cpu* c, uint32_t v) {
     v = countDown(c, v);
+    cr0_rc(c, v);
+    return v;
+}
+uint32_t countDownCarryTest(Cpu* c, uint32_t v) {
+    if (v == 0) {
+        c->xer_ca = 0;
+        v = 0xFFFFFFFFu;
+    } else {
+        c->xer_ca = 1;
+        if (each() == 1.0f || g_rounds) v -= 1;
+    }
     cr0_rc(c, v);
     return v;
 }
@@ -797,13 +829,21 @@ HLE(paintsplash, Real60ScriptsEnd) {
     take_steps_back();
 }
 
-HLE(paintsplash, Real60AnimeTurn) {
-    const uint32_t turn = c->r[31] + 100;
-    g_one_picture = g_inside && ld32(turn) + 1 == c->r[3];
-    st32(turn, c->r[3]);
-}
-
 namespace {
+thread_local bool t_anime_clockless = false;
+bool is_timer_step(uint32_t at) {
+    const uint32_t timer = ld32(kTimer);
+    for (size_t i = 0; i < std::size(kSteps); i++)
+        if (at == timer + kSteps[i]) return true;
+    return false;
+}
+bool has_timer_clock(uint32_t clock) {
+    for (int depth = 0; depth < 8 && clock >= mem::kMem2Start && clock <= mem::kMem2End - 24 && !(clock & 3); depth++) {
+        if (is_timer_step(clock + 16)) return true;
+        clock = ld32(clock + 20);
+    }
+    return false;
+}
 float animeStep(uint32_t at) {
     if (g_one_picture)
         for (size_t i = 0; i < std::size(kSteps); i++)
@@ -812,8 +852,34 @@ float animeStep(uint32_t at) {
 }
 }
 
-HLE(paintsplash, Real60AnimeStep_13_8) { c->f[13].ps0 = c->f[13].ps1 = animeStep(c->r[8] + 16); }
-HLE(paintsplash, Real60AnimeStep_0_10) { c->f[0].ps0 = c->f[0].ps1 = animeStep(c->r[10] + 16); }
+HLE(paintsplash, Real60AnimeTurn) {
+    t_anime_clockless = false;
+    const uint32_t turn = c->r[31] + 100;
+    g_one_picture = g_inside && ld32(turn) + 1 == c->r[3];
+    st32(turn, c->r[3]);
+}
+HLE(paintsplash, Real60AnimeStep_13_8) {
+    t_anime_clockless = false;
+    c->f[13].ps0 = c->f[13].ps1 = animeStep(c->r[8] + 16);
+}
+HLE(paintsplash, Real60AnimeNoClock) {
+    t_anime_clockless = c->f[0].ps0 != 0.0;
+    c->f[13].ps0 = c->f[13].ps1 = 1.0f;
+}
+HLE(paintsplash, Real60AnimeActorStep) {
+    const uint32_t clock = c->r[12] + 396;
+    float step = (float)ldf32(clock + 16);
+    if (std::exchange(t_anime_clockless, false) && !has_timer_clock(clock) && g_on && (!g_inside || g_one_picture))
+        step *= g_step / 2.0f;
+    c->f[0].ps0 = c->f[0].ps1 = step;
+}
+HLE(paintsplash, Real60AnimeStep_0_10) {
+    const uint32_t clock = c->r[10];
+    float step = animeStep(clock + 16);
+    if (std::exchange(t_anime_clockless, false) && !has_timer_clock(clock) && g_on && (!g_inside || g_one_picture))
+        step *= g_step / 2.0f;
+    c->f[0].ps0 = c->f[0].ps1 = step;
+}
 
 // The scripts move a figure every second picture and ask only two pictures later whether it met a wall: what it met stays known in the picture between as long as it stands still and meets nothing.
 // The game clears the marks of several figures at once on two threads.
@@ -1299,6 +1365,36 @@ HLE(paintsplash, Real60WindPushes) {
     const double k = p.rest;
     p.x = (float)(ldf32(c->r[1] + 8) * k), p.y = (float)(ldf32(c->r[1] + 12) * k), p.z = (float)(ldf32(c->r[1] + 16) * k);
     p.picture = g_picture;
+}
+HLE(paintsplash, Real60WindRot) {
+    if (!splits()) {
+        cr_set_s(c, 0, 1, 0);
+        return;
+    }
+    const uint32_t out = c->r[3], phase_at = c->r[4], table = c->r[5], entries = ld32(table + 4), len = ld32(table + 8);
+    if (len == 0) {
+        cr_set_s(c, 0, 1, 0);
+        return;
+    }
+    const float phase = (float)ldf32(phase_at);
+    uint32_t idx = (phase >= 0.0f && phase < 2147483648.0f) ? (uint32_t)(int32_t)phase : 0xFFFFFFFFu;
+    float frac = 0.0f;
+    if (idx >= len) {
+        stf32(phase_at, 0.0f);
+        idx = 0;
+    } else {
+        frac = phase - (float)idx;
+    }
+    if (frac == 0.0f || len <= 1) {
+        for (uint32_t i = 0; i < 3; i++) st32(out + 4 * i, ld32(entries + idx * 12u + 4 * i));
+    } else {
+        const uint32_t next = (idx + 1u < len) ? (idx + 1u) : 0u;
+        for (uint32_t i = 0; i < 3; i++) {
+            const float a = (float)ldf32(entries + idx * 12u + 4 * i), b = (float)ldf32(entries + next * 12u + 4 * i);
+            stf32(out + 4 * i, a + (b - a) * frac);
+        }
+    }
+    cr_set_s(c, 0, 0, 0);
 }
 
 // Ends that belong to the end of a whole step: a partner that arrives, and something that has sunk.
@@ -2183,6 +2279,7 @@ HLE(paintsplash, Real60AddUntil_9_9_30_8) { c->f[9].ps0 = c->f[9].ps1 = (float)u
 REAL60_ADD(0, 0, 24)
 REAL60_ADD(1, 1, 11)
 REAL60_ADD(1, 1, 12)
+REAL60_ADD(2, 0, 13)
 REAL60_ADD(0, 8, 31)
 REAL60_ADD(0, 12, 31)
 REAL60_ADD(3, 0, 31)
@@ -2223,6 +2320,7 @@ REAL60_ADD(12, 10, 0)
 REAL60_ADD(12, 10, 13)
 REAL60_ADD(12, 11, 28)
 REAL60_ADD(12, 11, 30)
+REAL60_ADD(12, 12, 11)
 REAL60_ADD(13, 8, 12)
 REAL60_ADD(13, 9, 30)
 REAL60_ADD(13, 9, 31)
@@ -2235,6 +2333,8 @@ REAL60_ADD_PART(9, 13, 8, 12)
 REAL60_SUB(8, 31, 12)
 REAL60_SUB(0, 13, 0)
 REAL60_SUB(1, 1, 30)
+REAL60_SUB(2, 2, 0)
+REAL60_SUB(29, 29, 11)
 REAL60_PART(30, 1)
 REAL60_SMOOTH(1, 12, 30, 9, 31, 28)
 REAL60_SMOOTH(7, 0, 13, 7, 31, 4108)
@@ -2262,6 +2362,8 @@ REAL60_COUNT(DownTest, 9, 9)
 REAL60_COUNT(DownTest, 10, 10)
 REAL60_COUNT(DownTest, 11, 11)
 REAL60_COUNT(DownTest, 12, 12)
+REAL60_COUNT(DownCarryTest, 6, 6)
+REAL60_COUNT(DownCarryTest, 12, 12)
 REAL60_COUNT(Down, 12, 7)
 REAL60_COUNT(Up, 0, 9)
 REAL60_COUNT(Up, 4, 4)
@@ -2272,4 +2374,10 @@ REAL60_COUNT(Up, 10, 10)
 REAL60_COUNT(Up, 11, 11)
 REAL60_COUNT(Up, 12, 12)
 REAL60_COUNT(Up, 0, 12)
+HLE(paintsplash, Real60AddInt_0_4_3) {
+    c->r[0] = c->r[4] + (each() == 1.0f || g_rounds ? c->r[3] : 0u);
+}
+HLE(paintsplash, Real60Down2_0_12) {
+    c->r[0] = c->r[12] - (each() == 1.0f || g_rounds ? 2u : 0u);
+}
 }
