@@ -18,11 +18,11 @@ constexpr const char *kKey = "profile", *kOwnKept = "profile_own";
 
 const std::vector<std::pair<const char*, Values>> kProfiles = {
     {"preset_custom", {}},
-    {"profile_ayn_thor", {{"res_scale", 150}, {"res_scale_drc", 0}, {"dyn_res", 0}, {"edge_smoothing", 0}, {"depth_of_field", 1}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", 1}, {"fast_shaders", 0},
+    {"profile_ayn_thor", {{"res_scale", 150}, {"res_scale_drc", 0}, {"dyn_res", 0}, {"edge_smoothing", 0}, {"depth_of_field", 1}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", 1}, {"fast_shaders", 1},
                           {"frame_rate", 1}, {"fg_flow", 100}, {"cut_top", 1}, {"tv_aspect", 0}, {"level_map", 1}}},
     {"profile_shield_pro", {{"res_scale", 100}, {"res_scale_drc", 0}, {"dyn_res", 0}, {"edge_smoothing", 0}, {"depth_of_field", 1}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", 1}, {"fast_shaders", 0}, {"frame_rate", 1}}},
-    {"profile_pixel_pro", {{"res_scale", 200}, {"res_scale_drc", 0}, {"dyn_res", 0}, {"edge_smoothing", 0}, {"depth_of_field", 1}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", 1}, {"fast_shaders", 0}, {"frame_rate", 1}}},
-    {"profile_pixel", {{"res_scale", 150}, {"res_scale_drc", 0}, {"dyn_res", 0}, {"edge_smoothing", 0}, {"depth_of_field", 1}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", 1}, {"fast_shaders", 0}, {"frame_rate", 4}}},
+    {"profile_pixel_pro", {{"res_scale", 200}, {"res_scale_drc", 0}, {"dyn_res", 0}, {"edge_smoothing", 0}, {"depth_of_field", 1}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", 1}, {"fast_shaders", 1}, {"frame_rate", 1}}},
+    {"profile_pixel", {{"res_scale", 150}, {"res_scale_drc", 0}, {"dyn_res", 0}, {"edge_smoothing", 0}, {"depth_of_field", 1}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", 1}, {"fast_shaders", 1}, {"frame_rate", 4}}},
     {"profile_orange_pi", {{"res_scale", 100}, {"res_scale_drc", 100}, {"dyn_res", 0}, {"edge_smoothing", 0}, {"depth_of_field", 0}, {"shadows", 0}, {"bloom_strength", 100}, {"aniso", 0}, {"fast_shaders", 1},
                            {"frame_rate", 0}, {"tv_aspect", 0}}},
 };
