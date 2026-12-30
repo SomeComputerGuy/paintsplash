@@ -43,7 +43,9 @@ std::u32string upper(const std::string& s) {
 
 void SettingsView::start(int tab) {
     pages_.clear();
-    asking_ = held_ = sliding_ = on_info_ = false;
+    asking_ = held_ = sliding_ = false;
+    top_ = kTab;
+    music_at_ = info_at_ = {};
     tab_ = std::clamp(tab, 0, (int)tabs.size() - 1);
     zone_ = kTabs;
     row_ = -1;
@@ -120,6 +122,11 @@ void SettingsView::info_asked() {
     on_info();
 }
 
+void SettingsView::music_asked() {
+    play(Sound::Decide);
+    on_music();
+}
+
 void SettingsView::go_back() {
     played_ = true;
     if (pages_.empty()) {
@@ -139,7 +146,7 @@ void SettingsView::go_back() {
 void SettingsView::choose_tab(int t) {
     const int n = (int)tabs.size();
     t = (t + n) % n;
-    on_info_ = false;
+    top_ = kTab;
     if (t == tab_ && pages_.empty()) return;
     play(Sound::Tab);
     slide_way_ = t > tab_ ? 1 : t < tab_ ? -1 : 0;
@@ -233,7 +240,7 @@ void SettingsView::move(int way) {
             return;
         }
     }
-    on_info_ = false;
+    top_ = kTab;
     if (zone_ == kTabs) {
         if (way > 0) {
             for (int i = 0; i < (int)rows_.size(); i++)
@@ -266,7 +273,7 @@ void SettingsView::move(int way) {
 }
 
 void SettingsView::input(Input key) {
-    const auto place = [&] { return std::tuple(zone_, zone_ == kFoot ? foot_ : zone_ == kRows ? row_ : 0, sub_, on_info_, asking_, asking_ ? dialog_.focus : 0); };
+    const auto place = [&] { return std::tuple(zone_, zone_ == kFoot ? foot_ : zone_ == kRows ? row_ : 0, sub_, top_, asking_, asking_ ? dialog_.focus : 0); };
     const auto was = place();
     played_ = false;
     handle(key);
@@ -298,11 +305,46 @@ void SettingsView::handle(Input key) {
     case Input::Right: {
         const int way = key == Input::Right ? 1 : -1;
         if (zone_ == kTabs) {
-            if (on_info && !on_info_ && tab_ + way == (way > 0 ? (int)tabs.size() : -1)) {
-                on_info_ = true;
-                return;
+            const int n = (int)tabs.size();
+            const bool has_music = on_music && music_at_.w > 0, has_info = on_info && info_at_.w > 0;
+            if (top_ == kMusic) {
+                top_ = kTab;
+                if (way > 0) return choose_tab(0);
+                if (has_info) {
+                    top_ = kInfo;
+                    return;
+                }
+                return choose_tab(n - 1);
             }
-            if (std::exchange(on_info_, false)) return choose_tab(way > 0 ? 0 : (int)tabs.size() - 1);
+            if (top_ == kInfo) {
+                top_ = kTab;
+                if (way < 0) return choose_tab(n - 1);
+                if (has_music) {
+                    top_ = kMusic;
+                    return;
+                }
+                return choose_tab(0);
+            }
+            if (way < 0 && tab_ == 0) {
+                if (has_music) {
+                    top_ = kMusic;
+                    return;
+                }
+                if (has_info) {
+                    top_ = kInfo;
+                    return;
+                }
+            }
+            if (way > 0 && tab_ == n - 1) {
+                if (has_info) {
+                    top_ = kInfo;
+                    return;
+                }
+                if (has_music) {
+                    top_ = kMusic;
+                    return;
+                }
+            }
             return choose_tab(tab_ + way);
         }
         if (zone_ == kFoot) {
@@ -321,7 +363,7 @@ void SettingsView::handle(Input key) {
         return;
     }
     case Input::Ok:
-        if (zone_ == kTabs) return on_info_ ? info_asked() : move(1);
+        if (zone_ == kTabs) return top_ == kInfo ? info_asked() : top_ == kMusic ? music_asked() : move(1);
         if (zone_ == kFoot) return foot_ ? go_back() : quit_asked();
         if (row_ >= 0 && row_ < (int)rows_.size()) press(rows_[row_], sub_, 1);
     }
@@ -387,6 +429,7 @@ void SettingsView::pointer(float x, float y, bool down, bool was_down) {
     const bool click = !dragged_;
     held_ = dragged_ = false;
     if (!click) return;
+    if (on_music && music_at_.contains(x, y)) return music_asked();
     if (on_info && info_at_.contains(x, y)) return info_asked();
     if (tab >= 0) return choose_tab(tab);
     if (foot >= 0) return foot ? go_back() : quit_asked();
@@ -500,7 +543,8 @@ void SettingsView::draw_tabs(Canvas& c, const GameArt& art, Rect page, float tal
         const Font& f = font(kTitle, names.back());
         w.push_back(f.width(names.back(), 1) / f.height(1));
     }
-    const float margin = tall * 0.3f, gap = tall * 0.12f, side = on_info ? tall + gap : 0, avail = page.w - (n - 1) * gap - side;
+    const bool has_music = on_music && art.get("Manual.01") && art.get("Manual.02") && art.get("ThmbSnd.02") && art.get("ThmbSnd.07");
+    const float margin = tall * 0.3f, gap = tall * 0.12f, side = (has_music ? tall + gap : 0) + (on_info ? tall + gap : 0), avail = page.w - (n - 1) * gap - side;
     cell_ = tall * 0.58f;
     for (int chosen = 0; chosen < n; chosen++) {
         float sum = 0, margins = 0;
@@ -512,6 +556,14 @@ void SettingsView::draw_tabs(Canvas& c, const GameArt& art, Rect page, float tal
     }
     tab_at_.clear();
     float x = page.x;
+    if (has_music) {
+        music_at_ = {page.x, page.y, tall, tall};
+        const Rect at = scaled(music_at_, top_ == kMusic && zone_ == kTabs ? 1 : 0.9f);
+        fitted(c, art.get(music_on ? "Manual.01" : "Manual.02"), at, 1);
+        fitted(c, art.get(music_on ? "ThmbSnd.02" : "ThmbSnd.07"), at, 0.85f);
+        if (top_ == kMusic && zone_ == kTabs) cursor(c, art, music_at_, tall * kCursorSize * 0.8f);
+        x += tall + gap;
+    } else music_at_ = {};
     for (int i = 0; i < n; i++) {
         const bool on = i == tab_;
         const Look& look = kLooks[i % std::size(kLooks)];
@@ -520,15 +572,18 @@ void SettingsView::draw_tabs(Canvas& c, const GameArt& art, Rect page, float tal
         capped(c, art.get(on ? look.on : look.off), at, on ? 0xFFF0A630 : 0xFF2FC0F2);
         const Color dark = on ? look.dark : muted(look.dark);
         centred(c, names[i], kTitle, {at.x, at.y, at.w, h * 0.9f}, text, on ? dark : kWhite, on ? kWhite : dark);
-        if (on && zone_ == kTabs && !on_info_) {
+        if (on && zone_ == kTabs && top_ == kTab) {
             cursor(c, art, at, h * kCursorSize * 0.8f, 0, 2);
         }
         tab_at_.push_back(at);
         x += width + gap;
     }
-    if (!on_info) return;
+    if (!on_info) {
+        info_at_ = {};
+        return;
+    }
     info_at_ = {page.right() - tall, page.y, tall, tall};
-    const Rect at = scaled(info_at_, on_info_ && zone_ == kTabs ? 1 : 0.9f);
+    const Rect at = scaled(info_at_, top_ == kInfo && zone_ == kTabs ? 1 : 0.9f);
     const ImagePtr plate = art.get("Manual.01"), mark = art.get("lg_UI_Fld_Tab_ManualQ.00");
     if (plate && mark) {
         fitted(c, plate, at, 1);
@@ -537,7 +592,7 @@ void SettingsView::draw_tabs(Canvas& c, const GameArt& art, Rect page, float tal
         c.round(at.inset(at.h * 0.1f, at.h * 0.1f), at.h, 0xFF2FC0F2);
         centred(c, U"?", kTitle, at, at.h * 0.7f, kWhite, kDark);
     }
-    if (!on_info_ || zone_ != kTabs) return;
+    if (top_ != kInfo || zone_ != kTabs) return;
     cursor(c, art, info_at_, tall * kCursorSize * 0.8f);
 }
 

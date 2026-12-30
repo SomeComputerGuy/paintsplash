@@ -369,6 +369,11 @@ void show(bool bare = false) {
     g_view.on_sound = menu_audio::play;
     g_view.on_quit = [] { sure("opt_quit", text("quit_confirm"), "opt_quit", [] { g_wish = Wish::Quit; }); };
     g_view.on_info = [] { g_view.ask(about(), nullptr); };
+    g_view.music_on = menu_audio::menu_music_on();
+    g_view.on_music = menu_audio::has_music(g_game) ? std::function<void()>([] {
+        menu_audio::toggle_menu_music();
+        g_view.music_on = menu_audio::menu_music_on();
+    }) : nullptr;
     g_view.bare = bare;
     g_view.start(g_tab);
     g_start = SDL_GetTicks();

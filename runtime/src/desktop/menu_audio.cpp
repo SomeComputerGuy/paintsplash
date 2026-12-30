@@ -202,9 +202,18 @@ void set_music_volume(float gain) { g_music_volume = gain; }
 
 void set_effects_volume(float gain) { g_effects_volume = gain; }
 
+bool menu_music_on() { return options::number("menu_music", 1) != 0; }
+
 void music(bool on) {
-    if (on) start(g_game, 1);
+    if (on && menu_music_on()) start(g_game, 1);
     else if (g_music) g_music->fade_out(kCloses);
+}
+
+void toggle_menu_music() {
+    const bool on = !menu_music_on();
+    options::set("menu_music", on ? 1 : 0);
+    if (on) start(g_game, 1);
+    else if (g_music) g_music->fade_out(kFade);
 }
 
 bool has_music(const std::string& game) {

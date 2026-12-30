@@ -11,6 +11,8 @@ void set_boost(int db);
 void set_music_volume(float gain);
 void set_effects_volume(float gain);
 void music(bool on);
+bool menu_music_on();
+void toggle_menu_music();
 void end();
 bool has_music(const std::string& game);
 bool setup_music_on();

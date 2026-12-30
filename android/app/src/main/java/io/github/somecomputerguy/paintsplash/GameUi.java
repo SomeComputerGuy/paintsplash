@@ -478,9 +478,15 @@ final class GameUi {
     }
 
     static final class MusicIcon extends Drawable {
+        private final java.util.function.BooleanSupplier playing;
+
+        MusicIcon() { this(SetupMusic::playing); }
+
+        MusicIcon(java.util.function.BooleanSupplier playing) { this.playing = playing; }
+
         @Override
         public void draw(Canvas canvas) {
-            boolean on = SetupMusic.playing();
+            boolean on = playing.getAsBoolean();
             android.graphics.Bitmap plate = GameIcons.get(on ? GameIcons.INFO : GameIcons.INFO_OFF), disc = GameIcons.get(on ? GameIcons.MUSIC : GameIcons.MUSIC_OFF);
             if (plate == null || disc == null) return;
             Rect b = getBounds();

@@ -18,7 +18,6 @@
 #include "release.h"
 #include "runtime.h"
 #include "savestate.h"
-#include "settings_button.h"
 #include "title_picture.h"
 #include "title_texts.h"
 #include "vk/reproj.h"
@@ -28,13 +27,13 @@ namespace title_view {
 namespace {
 std::atomic<float> g_lift{0}, g_icon{0};
 std::atomic<int> g_state{0};
-float g_sides = 1, g_next_lift = 0, g_next_icon = 0;
+float g_sides = 0, g_next_lift = 0, g_next_icon = 0;
 int g_next_state = 0;
 constexpr uint32_t kPictureUp = 7;
 bool g_title = false, g_opening = false, g_begun = false, g_skipped = false, g_unseen = false, g_tall = false;
 View g_view, g_drawn, g_taller;
 int g_live = 0, g_expected = 0;
-constexpr int kSettled = 90, kTitleWait = 20;
+constexpr int kSettled = 90;
 constexpr uint32_t kProjection = 0xAC;
 const int g_forced = getenv("PAINTSPLASH_TITLE_ONCE") ? atoi(getenv("PAINTSPLASH_TITLE_ONCE")) != 0 : -1;
 std::atomic<bool> g_once{true};
@@ -488,12 +487,7 @@ void on_swap() {
     const View taller = whole_rows({film ? 1 : gfx::tv_wider(), tall, tall});
     // a title picture recorded before the change still comes after it, with a shape of its own
     if (g_tall || (expected && taller.on()) || taller.up != g_taller.up || taller.wide != g_taller.wide) shape(g_taller = taller, taller.on());
-    // the title's first picture is 16:9 and lies on a page of another colour until its scene is there
-    static int waits = kTitleWait;
-    const char scene = settings_button::scene();
-    const bool title = !scene || scene == 'A' || scene == 'B';
-    waits = !title || !map_ready() ? kTitleWait : std::max(waits - 1, 0);
-    const bool dark = taller.wide > 1 && ((title && waits) || walls_end()) && !(game_state::now() & (game_state::kMenu | game_state::kBattle | game_state::kWorldMap));
+    const bool dark = taller.wide > 1 && walls_end() && !(game_state::now() & (game_state::kMenu | game_state::kBattle | game_state::kWorldMap));
     gfx::set_dark_sides(g_sides = std::clamp(g_sides + (dark ? .1f : -.1f), 0.0f, 1.0f));
     g_tall = false;
     g_next_lift = 0;
@@ -663,6 +657,23 @@ void shape_banner(uint32_t model) {
     }
 }
 
+// The title's loading backdrop is 16:9; enlarge it uniformly to cover a wider or taller picture
+// so the whole image shows from the first frame instead of masking the sides.
+void shape_boot_bg(uint32_t model) {
+    if (!g_taller.on() || strncmp(drc_shapes::name(model), "BootBg", 6)) return;
+    const float cover = std::max(g_taller.wide, g_taller.up);
+    const uint32_t count = ld16(model + 0x44), shapes = ld32(model + 0x4C);
+    for (uint32_t i = 0; i < count; i++) {
+        const uint32_t at = shapes + i * 0x34, matrix = ld32(at + 0x30);
+        if (!ok(matrix)) continue;
+        float rows[8];
+        void* const to = ppc_ptr(matrix + ld8(model + 0x86) * 0x100);
+        memcpy(rows, to, sizeof rows);
+        for (int k = 0; k < 8; k++) rows[k] *= cover;
+        memcpy(to, rows, sizeof rows);
+    }
+}
+
 void place_part(uint32_t part, uint32_t matrix) {
     if (g_root && ld32(ld32(part + 0xC) + 0x74) == g_root) place(matrix);
     strip(ld32(part + 0x10), matrix);
@@ -717,6 +728,7 @@ HLE(paintsplash, SheetPlace) {
     c->r[4] = ld8(c->r[31] + 0x86);
     title_view::widen_level_card(c->r[31]);
     title_view::shape_banner(c->r[31]);
+    title_view::shape_boot_bg(c->r[31]);
     title_view::widen_belts(c->r[31]);
 }
 

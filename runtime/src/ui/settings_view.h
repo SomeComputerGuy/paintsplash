@@ -34,11 +34,11 @@ class SettingsView {
 public:
     std::vector<Tab> tabs;
     std::string quit, back;
-    std::function<void()> on_quit, on_close, on_info;
+    std::function<void()> on_quit, on_close, on_info, on_music;
     std::function<void(Sound)> on_sound;
     std::vector<Peeker> peekers;
     float text_scale = 1;
-    bool bare = false;
+    bool bare = false, music_on = true;
 
     void start(int tab);
     int tab() const { return tab_; }
@@ -64,6 +64,7 @@ public:
 
 private:
     enum Zone { kTabs, kRows, kFoot };
+    enum Top { kTab, kMusic, kInfo };
     struct Place {
         Rect all, button, second;
     };
@@ -71,6 +72,7 @@ private:
     void answer(int button);
     void quit_asked();
     void info_asked();
+    void music_asked();
     void handle(Input key);
     void choose_tab(int tab);
     void go_back();
@@ -102,7 +104,7 @@ private:
     std::vector<Place> places_;
     std::vector<Rect> tab_at_;
     std::vector<float> heights_;
-    Rect foot_at_[2], view_, info_at_;
+    Rect foot_at_[2], view_, music_at_{}, info_at_{};
     struct Peek {
         size_t who = 0;
         float at = 0;
@@ -111,7 +113,8 @@ private:
     float px_ = 1, anchor_top_ = 0, value_width_ = 0, slot_width_ = 0, scroll_ = 0, content_ = 0, cell_ = 0;
     float press_x_ = 0, press_y_ = 0, press_scroll_ = 0, seconds_ = 0, slide_from_ = -10;
     int slide_way_ = 0;
-    bool on_info_ = false, held_ = false, dragged_ = false, sliding_ = false, asking_ = false, reveal_ = false, played_ = false;
+    Top top_ = kTab;
+    bool held_ = false, dragged_ = false, sliding_ = false, asking_ = false, reveal_ = false, played_ = false;
     Dialog question_;
     DialogView dialog_;
     std::function<void(int)> answer_;

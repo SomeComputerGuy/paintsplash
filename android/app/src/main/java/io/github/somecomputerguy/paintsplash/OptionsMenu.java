@@ -76,7 +76,9 @@ final class OptionsMenu extends Dialog {
     private static final float CHOSEN_TEXT = 1.12f, CHOSEN_PLATE = 1.08f, CHOSEN_HEIGHT = 1.2f;
 
     private void sizeGameTabs() {
-        float avail = pageArea.width() - px(16) - 4 * tabH * 0.12f - (infoRoom != null ? infoRoom.getLayoutParams().width : 0), margin = tabH * 0.3f;
+        float avail = pageArea.width() - px(16) - 4 * tabH * 0.12f
+                - (musicRoom != null ? musicRoom.getLayoutParams().width : 0)
+                - (infoRoom != null ? infoRoom.getLayoutParams().width : 0), margin = tabH * 0.3f;
         float[] w = new float[TABS];
         android.graphics.Paint p = new android.graphics.Paint();
         p.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
@@ -119,7 +121,8 @@ final class OptionsMenu extends Dialog {
     private FrameLayout root;
     private android.widget.ProgressBar loading;
     private int artPending = 4;
-    private View sheet, cast, infoRoom;
+    private View sheet, cast, musicRoom, infoRoom;
+    private ImageView music;
     private boolean artBg, space;
     private MenuBackground.Art art;
 
@@ -245,6 +248,26 @@ final class OptionsMenu extends Dialog {
         }
     }
 
+    private void musicAt(int rightEdge) {
+        if (musicRoom == null) return;
+        ViewGroup.LayoutParams lp = musicRoom.getLayoutParams();
+        int room = Math.max(0, Math.round(rightEdge - (pageArea.left + px(8)) + tabH * 0.12f));
+        if (lp.width == room) return;
+        lp.width = room;
+        musicRoom.setLayoutParams(lp);
+        if (loading == null && tabs[TABS - 1] != null) sizeGameTabs();
+    }
+
+    private void checkMusicIcon() {
+        if (music == null) return;
+        if (GameIcons.get(GameIcons.MUSIC) == null || GameIcons.get(GameIcons.MUSIC_OFF) == null || GameIcons.get(GameIcons.INFO_OFF) == null) {
+            music.setVisibility(View.GONE);
+            musicAt(0);
+        } else {
+            music.invalidate();
+        }
+    }
+
     private void infoAt(int x) {
         ViewGroup.LayoutParams lp = infoRoom.getLayoutParams();
         int room = Math.max(0, Math.round(pageArea.right - px(8) - x + tabH * 0.12f));
@@ -259,6 +282,7 @@ final class OptionsMenu extends Dialog {
         ((ViewGroup) loading.getParent()).removeView(loading);
         loading = null;
         showArt();
+        checkMusicIcon();
         sizeGameTabs();
         fill();
         root.setVisibility(View.VISIBLE);
@@ -346,6 +370,7 @@ final class OptionsMenu extends Dialog {
         tabScroll.setHorizontalScrollBarEnabled(false);
         tabScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         tabScroll.addView(strip, new FrameLayout.LayoutParams(-2, -2));
+        top.addView(musicRoom = new android.widget.Space(getContext()), new LinearLayout.LayoutParams(0, 0));
         top.addView(tabScroll, new LinearLayout.LayoutParams(0, -2, 1));
         ImageView info = new ImageView(getContext());
         info.setImageDrawable(new GameUi.InfoIcon(getContext()));
@@ -354,6 +379,7 @@ final class OptionsMenu extends Dialog {
         info.setContentDescription(a.getString(R.string.menu_about));
         info.setImageTintMode(android.graphics.PorterDuff.Mode.MULTIPLY);
         info.setImageTintList(GameUi.pressTint());
+        GameUi.corners(info);
         info.setOnClickListener(v -> { sound(MenuSounds.DECIDE); a.showLicenses(); });
         android.util.DisplayMetrics m = getContext().getResources().getDisplayMetrics();
         int size = BannerFit.cornerSize(AppDensity.side(a, m.widthPixels, m.heightPixels)), winW = a.getWindowManager().getCurrentWindowMetrics().getBounds().width();
@@ -364,6 +390,32 @@ final class OptionsMenu extends Dialog {
             infoAt(MainActivity.placeCorner(v, ilp, in, false, a.getWindowManager().getCurrentWindowMetrics().getBounds().width(), dp)[0]);
             return in;
         });
+        FrameLayout.LayoutParams mlp = null;
+        if (MenuMusic.track(a.gameDir()) != null) {
+            music = new ImageView(getContext());
+            music.setImageDrawable(new GameUi.MusicIcon(() -> MenuMusic.enabled(a)));
+            music.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            music.setFocusable(true);
+            music.setContentDescription(a.getString(R.string.opt_group_sound));
+            music.setStateDescription(a.getString(MenuMusic.enabled(a) ? R.string.opt_on : R.string.opt_off));
+            music.setImageTintMode(android.graphics.PorterDuff.Mode.MULTIPLY);
+            music.setImageTintList(GameUi.pressTint());
+            GameUi.corners(music);
+            music.setOnClickListener(v -> {
+                sound(MenuSounds.DECIDE);
+                MenuMusic.tap(a);
+                music.setStateDescription(a.getString(MenuMusic.enabled(a) ? R.string.opt_on : R.string.opt_off));
+                music.invalidate();
+            });
+            mlp = new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.LEFT);
+            musicAt(BannerFit.corner(winW, size, (int) (12 * dp), 0, 0, 0, true, new java.util.ArrayList<>())[0] + size);
+            final FrameLayout.LayoutParams musicLp = mlp;
+            music.setOnApplyWindowInsetsListener((v, in) -> {
+                int x = MainActivity.placeCorner(v, musicLp, in, true, a.getWindowManager().getCurrentWindowMetrics().getBounds().width(), dp)[0];
+                musicAt(v.getVisibility() == View.GONE ? 0 : x + size);
+                return in;
+            });
+        }
         for (int i = 0; i < TABS; i++) {
             final int t = i;
             TextView v = new GameUi.OutlinedText(getContext());
@@ -432,6 +484,10 @@ final class OptionsMenu extends Dialog {
         panel.addView(bottom, new LinearLayout.LayoutParams(-1, -2));
         for (TextView f : footTabs) if (f != null && cast != null) f.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> cast.invalidate());
 
+        if (music != null && mlp != null) {
+            root.addView(music, mlp);
+            if (artPending <= 0) checkMusicIcon();
+        }
         root.addView(info, ilp);
         setContentView(root);
         fitToWindow(root);

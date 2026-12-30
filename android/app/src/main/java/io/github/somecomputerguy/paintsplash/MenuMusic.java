@@ -16,6 +16,7 @@ import java.util.function.Supplier;
 final class MenuMusic {
     private MenuMusic() {}
 
+    static final String KEY = "menu_music";
     static final String TRACK = "content/sound/stream/BGM_SYS_Title_aac.aac";
     private static final int FADE_MS = 400;
     static final float CEILING = 31000f, RELEASE = 2.1e-4f;
@@ -175,8 +176,10 @@ final class MenuMusic {
         }
     }
 
+    static boolean enabled(MainActivity a) { return a.prefs.getBoolean(KEY, true); }
+
     static synchronized void play(MainActivity a, boolean on) {
-        if (!on) {
+        if (!on || !enabled(a)) {
             stop();
             return;
         }
@@ -185,6 +188,12 @@ final class MenuMusic {
         if (f == null) return;
         player = new Player(a, f, 0);
         player.start();
+    }
+
+    static void tap(MainActivity a) {
+        boolean on = !enabled(a);
+        a.prefs.edit().putBoolean(KEY, on).apply();
+        play(a, on);
     }
 
     static synchronized void boost(int db) {
