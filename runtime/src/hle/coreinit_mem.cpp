@@ -236,9 +236,10 @@ constexpr bool kGivesBack = true;
 #endif
 
 static bool low_memory_enabled() {
+    if constexpr (!kGivesBack) return false;
     static const bool on = [] {
         const char* e = getenv("PAINTSPLASH_LOW_MEMORY");
-        return kGivesBack && e && atoi(e) != 0;
+        return e && atoi(e) != 0;
     }();
     return on;
 }
@@ -252,7 +253,7 @@ static bool periodic_give_back() {
 }
 
 void note_freed(uint32_t heap, uint32_t start, uint32_t end) {
-    if (!kGivesBack || start < mem::kMem2Start || end > mem::kMem2End || start >= end) return;
+    if (!low_memory_enabled() || start < mem::kMem2Start || end > mem::kMem2End || start >= end) return;
     const uint32_t sw = g_swaps.load(std::memory_order_relaxed);
     for (uint32_t u = (start - mem::kMem2Start) / kUnit; u <= (end - 1 - mem::kMem2Start) / kUnit; u++)
         g_freed_at[u].store(sw, std::memory_order_relaxed);
@@ -673,8 +674,10 @@ void mem_on_leave() {
 }
 
 void mem_restored() {
-    const uint32_t sw = g_swaps.load(std::memory_order_relaxed);
-    for (auto& a : g_freed_at) a.store(sw, std::memory_order_relaxed);
+    if (low_memory_enabled()) {
+        const uint32_t sw = g_swaps.load(std::memory_order_relaxed);
+        for (auto& a : g_freed_at) a.store(sw, std::memory_order_relaxed);
+    }
     for (auto& st : g_stripes) st.clear_all();
 }
 
