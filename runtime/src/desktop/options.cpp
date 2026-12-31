@@ -127,7 +127,7 @@ void apply(const std::string& name) {
     else if (name == "sharp_shadows") gfx::set_sharp_shadows(on(false));
     else if (name == "hdr_white") gfx::set_hdr_white(number(name, 0));
     else if (name == "aniso") gfx::set_aniso(on(false));
-    else if (name == "vsync") gfx::set_vsync(on(false));
+    else if (name == "vsync") g_values.contains(name) || g_plain.contains(name) ? gfx::set_vsync(on(false)) : gfx::forget_vsync();
     else if (name == "tv_aspect") gfx::set_tv_aspect(number(name, 0));
     else if (name == "frame_rate" || name.starts_with("fg_")) lossless::apply();
     else if (name == "auto_state") ss::set_auto_interval(number(name, 0));

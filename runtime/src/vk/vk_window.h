@@ -111,6 +111,7 @@ bool aniso_enabled();
 void set_aniso(bool v);
 bool vsync();
 void set_vsync(bool v);
+void forget_vsync();  // back to what is usual
 void set_vsync_by_rate(bool on);  // what counts as long as the player has not chosen
 void set_drc_window_tv(bool on);
 int bloom_strength();

@@ -1667,7 +1667,8 @@ static void create_device() {
 namespace {
 // Graphics > Advanced > VSync on: FIFO always (frames wait for the display's refresh), for devices whose
 // mailbox presentation falls out of step with the display (issue #54: a slideshow). Off: mailbox where offered
-std::atomic<bool> g_vsync{false}, g_vsync_chosen{false}, g_vsync_by_rate{false}, g_has_mailbox{true}, g_has_immediate{false};
+std::atomic<bool> g_vsync{false}, g_vsync_chosen{false}, g_vsync_by_rate{false}, g_refresh_too_slow{false}, g_has_mailbox{true}, g_has_immediate{false};
+bool vsync_by_rate() { return g_vsync_by_rate.load() && !g_refresh_too_slow.load(); }
 // runtime/shaders/present.vert and .frag, compiled to SPIR-V at build time
 const uint32_t kPresentVS[] = {
 #include "present.vert.inc"
@@ -2017,7 +2018,7 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
         g_has_immediate = offers(VK_PRESENT_MODE_IMMEDIATE_KHR);
     }
     VkPresentModeKHR mode = VK_PRESENT_MODE_FIFO_KHR;
-    const bool vsync = g_vsync_chosen.load() ? g_vsync.load() : g_vsync_by_rate.load();
+    const bool vsync = g_vsync_chosen.load() ? g_vsync.load() : vsync_by_rate();
     if (native_window::kCanTear && g_vsync_chosen.load() && !g_vsync.load() && !(main && gen_on()) && offers(VK_PRESENT_MODE_IMMEDIATE_KHR)) mode = VK_PRESENT_MODE_IMMEDIATE_KHR;
     for (auto m : modes)
         if (m == VK_PRESENT_MODE_MAILBOX_KHR && (native_window::mailbox_never_tears() || !(main && gen_on()) && !(vsync && (main || !native_window::kHiddenBlocks)))) mode = m;
@@ -2132,10 +2133,10 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
 }
 
 constexpr uint64_t kCoveredAfter = 100 * 1000000ull;
-bool takes_picture(Swapchain& sc, uint64_t waitNs) {
+bool takes_picture(Swapchain& sc, uint64_t waitNs, uint64_t mayWait = 0) {  // mayWait: so many pictures may still be waiting for the display
     if (native_window::covered(sc.window)) return false;
-    if (!g_present_wait || !sc.fifo || !sc.shownId) return true;
-    const VkResult r = vkWaitForPresentKHR(R.device, sc.sc, sc.shownId, sc.covered ? 0 : waitNs);
+    if (!g_present_wait || !sc.fifo || sc.shownId <= mayWait) return true;
+    const VkResult r = vkWaitForPresentKHR(R.device, sc.sc, sc.shownId - mayWait, sc.covered ? 0 : waitNs);
     if ((r == VK_TIMEOUT) != sc.covered && (waitNs || r != VK_TIMEOUT)) {
         sc.covered = r == VK_TIMEOUT;
         LOG("[vk] the window %s", sc.covered ? "is covered: the game goes on without it" : "is seen again");
@@ -2496,12 +2497,26 @@ Screen& page_aside(DrcPage& page, VkExtent2D size) {
     return to;
 }
 
+// gamescope tells a new refresh rate or a limit only here, not to the window
+void look_at_refresh(Swapchain& sc) {
+    static uint32_t pictures = 0;
+    if (!g_display_timing || !g_vsync_by_rate.load() || g_vsync_chosen.load() || ++pictures % 64) return;
+    VkRefreshCycleDurationGOOGLE cycle{};
+    {
+        std::unique_lock<std::mutex> sl(R.swapchainMutex, std::try_to_lock);
+        if (!sl || vkGetRefreshCycleDurationGOOGLE(R.device, sc.sc, &cycle) != VK_SUCCESS || !cycle.refreshDuration) return;
+    }
+    const bool slow = 1e9 / cycle.refreshDuration < 30 * native_rate::parts() * 0.998;
+    if (g_refresh_too_slow.exchange(slow) != slow) g_present_failed = VK_ERROR_OUT_OF_DATE_KHR;
+}
+
 // record the window image and submit the frame; false if there is no window to present to
 bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* page = nullptr, Composed* composed = nullptr) {
     if (const VkResult r = g_present_failed.exchange(VK_SUCCESS, std::memory_order_acquire); r < 0) swapchain_failed(g_sc, r);
     if (!ensure_swapchain(g_sc)) return false;
     request_display_rate(g_sc.window, false);
-    if (native_window::covered(g_sc.window) || ((waitNs || g_sc.covered) && !takes_picture(g_sc, waitNs ? kCoveredAfter : 0))) return false;
+    if (native_window::covered(g_sc.window) || ((waitNs || g_sc.covered) && !takes_picture(g_sc, waitNs ? kCoveredAfter : 0, 1))) return false;
+    look_at_refresh(g_sc);
     if (!take_window_picture(to, waitNs)) return false;
     const uint32_t idx = to.image;
     if (R.tv.img.image) prepare(R.tv.img, Use::SAMPLED);
@@ -3799,10 +3814,15 @@ void set_page(DrcPage* page) { g_page.store(page, std::memory_order_release); }
 void set_drc_marks(DrcMarks* marks) { g_drc_marks.store(marks, std::memory_order_release); }
 
 void set_drc_window_tv(bool on) { g_drc_window_tv.store(on, std::memory_order_relaxed); }
-bool vsync_usual() { return native_window::kCanTear && (!g_has_mailbox.load() || g_vsync_by_rate.load()); }
+bool vsync_usual() { return native_window::kCanTear && (!g_has_mailbox.load() || vsync_by_rate()); }
 bool vsync_off_tears() { return native_window::kCanTear && !g_has_mailbox.load(); }
 void set_vsync_by_rate(bool on) {
     if (g_vsync_by_rate.exchange(on) != on && !g_vsync_chosen.load()) g_present_failed = VK_ERROR_OUT_OF_DATE_KHR;
+}
+void forget_vsync() {
+    if (!g_vsync_chosen.exchange(false)) return;
+    g_vsync = false;
+    g_present_failed = g_drc_present_failed = VK_ERROR_OUT_OF_DATE_KHR;
 }
 bool vsync_matters() { return g_has_mailbox.load() ? !native_window::mailbox_never_tears() : native_window::kCanTear && g_has_immediate.load(); }
 void set_vsync(bool v) {
