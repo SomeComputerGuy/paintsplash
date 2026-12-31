@@ -370,7 +370,6 @@ See the [full list](docs/FEATURES.md) for every feature.
 
 **Known problems with Interpolated 60, 90 and 120**
 
-- Shadows, dust and water get less smooth when your device can't keep up
 - With less than 4.5 GB of memory, dust, water, fog and other transparent effects get no extra frames
 - When Mario turns around, you may see a thin strip beside him, or miss him for a single frame
 

@@ -18,7 +18,7 @@ constexpr uint32_t kFewestRays = 6, kFewestThings = 8;
 
 // The game waits for every worker at the end of a pass, also for one that has not woken yet and will find nothing left
 // (up to 0.5 ms). Now whoever comes first takes the job: a worker, or the waiting thread, which then runs it itself.
-// Of the nine layers of a picture seven have at most seven things, a few microseconds of work: those wake nobody.
+// Of the nine layers of a picture in Port Prisma seven have at most seven things, a few microseconds of work: those wake nobody.
 // The word at +0x48 of the worker (a free place in its first OSEvent): 0 taken, 1 offered, 2 offered to the worker only, 3 the worker ends, 4 called off.
 // Characters are done carriers first: before each of the three steps the game's threads meet (counter at 0x10(r1)). A worker that
 // has not begun is not waited for there either: its job is called off and its three meetings are counted at once.
