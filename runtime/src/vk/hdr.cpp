@@ -21,6 +21,7 @@ std::atomic<int> g_white{0}, g_driver{-1}, g_display{0};  // g_white 0: automati
 std::atomic<float> g_system_white{0}, g_system_peak{0};
 std::atomic<Out> g_out{Out::Normal};
 int g_asked_for = -1;
+int g_failed = 0;
 float g_told_peak = 0;
 bool g_colour_spaces = false, g_metadata = false, g_refused = false;
 
@@ -112,7 +113,7 @@ void device_extensions(const std::vector<VkExtensionProperties>& has, std::vecto
 
 void look_at(const std::vector<VkSurfaceFormatKHR>& offered) {
     bool some = false;
-    for (const auto& f : offered) some |= out_of(f) != Out::Normal || unlisted(f);
+    for (const auto& f : offered) some |= (!g_refused && out_of(f) != Out::Normal) || unlisted(f);
     if (g_driver.exchange(some) == some) return;
     std::string all;
     for (const auto& f : offered) all += " " + std::to_string((int)f.format) + "/" + std::to_string((int)f.colorSpace);
@@ -126,7 +127,7 @@ bool changed() {
 
 bool choose(const std::vector<VkSurfaceFormatKHR>& offered, VkSurfaceFormatKHR& to) {
     if (!wanted()) return false;
-    if (!g_asked_for) return false;
+    if (!g_asked_for || g_refused) return false;
     for (const Out out : kOrder)
         for (const auto& f : offered)
             if (out_of(f) == out) {
@@ -142,13 +143,16 @@ bool choose(const std::vector<VkSurfaceFormatKHR>& offered, VkSurfaceFormatKHR& 
 }
 
 void refused(VkResult why) {
-    if (g_refused || why == VK_ERROR_SURFACE_LOST_KHR || why == VK_ERROR_NATIVE_WINDOW_IN_USE_KHR) return;
+    // these two also come from a window that goes away; Android's loader says the first when the window refuses the format or colour space
+    const bool maybeGone = why == VK_ERROR_SURFACE_LOST_KHR || why == VK_ERROR_NATIVE_WINDOW_IN_USE_KHR;
+    if (g_refused || (++g_failed < 3 && maybeGone)) return;
     g_refused = true;
     LOG("[hdr] no HDR10 window here (%d): the normal range", why);
 }
 
 void created(const VkSurfaceFormatKHR& format, bool on) {
     if (!wanted()) return;
+    g_failed = 0;
     const Out out = on ? out_of(format) : Out::Normal;
     g_out = out;
     LOG("[hdr] the window shows %s", out == Out::Pq ? "HDR10" : out == Out::Linear ? "scRGB" : "the normal range");
