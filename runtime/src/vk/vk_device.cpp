@@ -2580,7 +2580,7 @@ std::atomic<uint64_t> g_extra_acquire_ns{0}, g_extra_present_ns{0}, g_extra_skip
 
 // when the pictures of a window were on the display, each told once
 uint32_t past_times(VkSwapchainKHR of, VkPastPresentationTimingGOOGLE (&t)[16]) {
-    // never room for more than there are: gamescope's layer up to 3.16.24 removes as many as there is room for and destroys memory
+    // never room for more than there are: gamescope's layer before 3.17 removes as many as there is room for and destroys memory
     uint32_t n = 0;
     if (vkGetPastPresentationTimingGOOGLE(R.device, of, &n, nullptr) != VK_SUCCESS || !n) return 0;
     n = std::min<uint32_t>(n, std::size(t));
