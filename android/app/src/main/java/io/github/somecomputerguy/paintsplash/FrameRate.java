@@ -13,13 +13,15 @@ final class FrameRate {
         int[] out = new int[all.length];
         int n = 0;
         for (int r : all)
-            if (r == OFF || r == BUILTIN || (base(r) % 90 == 0 ? even(base(r), rates) : offers(fps(r), displayHz)) && (dll || !lossless(r))) out[n++] = r;
+            if (r == OFF || r == BUILTIN || shows(r, displayHz, rates) && (dll || !lossless(r))) out[n++] = r;
         return java.util.Arrays.copyOf(out, n);
     }
 
     static boolean offers(int fps, float displayHz) { return fps <= displayHz * 1.1f; }
 
-    /** Native 90 and 180 only where every picture stands equally long */
+    /** 90 and 180 only where every picture stands equally long */
+    static boolean shows(int rate, float displayHz, float[] rates) { return fps(rate) % 90 == 0 ? even(fps(rate), rates) : offers(fps(rate), displayHz); }
+
     static boolean even(int fps, float[] rates) {
         for (float hz : rates) {
             final int n = Math.round(hz / fps);
@@ -56,7 +58,8 @@ final class FrameRate {
     static int current(boolean builtin, boolean lossless, int multiplier, int[] rates) {
         if (builtin) return BUILTIN;
         if (!lossless) return OFF;
-        for (int r : rates) if (r == multiplier && r >= 2) return r;
+        final int fitting = fit(multiplier, rates);
+        for (int r : rates) if (r == fitting && r >= 2) return r;
         return OFF;
     }
 
@@ -64,7 +67,7 @@ final class FrameRate {
         int best = multiplier;
         for (int r : rates) {
             if (r == multiplier) return multiplier;
-            if (lossless(r) && !native60(r)) best = r;
+            if (lossless(r) && !native60(r) && r < multiplier) best = r;
         }
         return best;
     }

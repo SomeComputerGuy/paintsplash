@@ -389,7 +389,7 @@ std::vector<Row> graphics() {
     std::vector<int> rates;
     std::vector<std::string> names;
     const std::vector<float> hz = windows::refresh_rates();
-    const auto too_slow = [&](const Rate& r, float at) { return r.value == 1 ? at < lossless::kSlowDisplay : r.value && (r.base % 90 ? r.base * r.times > at * 1.1f : !native_rate::even(r.base, at)); };
+    const auto too_slow = [&](const Rate& r, float at) { return r.value == 1 ? at < lossless::kSlowDisplay : r.value && (r.base * r.times % 90 ? r.base * r.times > at * 1.1f : !native_rate::even(r.base * r.times, at)); };
     for (const Rate& r : kRates) {
         const bool dll = r.value % kNative > kLossless;
         if (dll && !lossless::there()) continue;

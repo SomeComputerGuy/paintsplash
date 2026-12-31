@@ -123,6 +123,7 @@ int chosen(float hz) {
     }
     if (wanted > kNative120 && hz * 1.1f >= 120 && hz * 1.1f < 240) return kNative120;
     if (wanted > kNative && hz * 1.1f < 120) return hz * 1.1f < 60 ? 0 : kNative;
+    if (!native_rate::even(90, hz)) wanted = wanted == 3 ? 1 : wanted == kRate + 3 ? kRate + 2 : wanted;
     if (wanted != 1 && wanted != 3 && wanted != 4) return wanted;
     return hz < kSlowDisplay ? 0 : hz * 1.1f < 30 * wanted ? 1 : wanted;
 }

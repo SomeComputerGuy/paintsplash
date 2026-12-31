@@ -4052,7 +4052,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private boolean native60() { return nativeFps() >= 60; }
 
-    private int frameGenMultiplier() { return native60() ? 2 : prefs.getInt("fg_multiplier", 2); }
+    private int frameGenMultiplier() { return native60() ? 2 : FrameRate.fit(prefs.getInt("fg_multiplier", 2), frameRates()); }
 
     private int generatedRate() { return FrameRate.generated(prefs.getBoolean(FrameRate.KEY_90, false), prefs.getBoolean(FrameRate.KEY_120, false)); }
 
@@ -4065,7 +4065,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private int builtinMultiplier() {
         if (!SafeStart.used("fps_generated", prefs.getBoolean("fps_generated", false)) || displayHz() < 45) return 0;
         if (native60()) return FrameRate.offers(2 * nativeFps(), displayHz()) ? 1 : 0;
-        return FrameRate.offers(FrameRate.fps(generatedRate()), displayHz()) ? Math.max(FrameRate.times(generatedRate()), 2) : 1;
+        return FrameRate.shows(generatedRate(), displayHz(), displayRates()) ? Math.max(FrameRate.times(generatedRate()), 2) : 1;
     }
 
     private void applyFrameGenSettings() {
