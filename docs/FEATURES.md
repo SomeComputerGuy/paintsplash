@@ -118,6 +118,7 @@
 - Partners in boss battles
 - Stronger partners
 - Disable Kamek
+- Fleeing always works
 - More battle cards per turn (2, 3 or 4)
 - Free Battle Spin
 - Unlimited HP

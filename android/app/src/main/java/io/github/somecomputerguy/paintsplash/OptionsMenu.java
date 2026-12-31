@@ -1749,6 +1749,8 @@ final class OptionsMenu extends Dialog {
             indentNext = true;
             toggle(R.string.opt_cheat_kamek, R.string.opt_cheat_kamek_hint, modBool("cheat_kamek", false), on -> setModBool("cheat_kamek", on));
             indentNext = true;
+            toggle(R.string.opt_cheat_flee, R.string.opt_cheat_flee_hint, modBool("cheat_flee", false), on -> setModBool("cheat_flee", on));
+            indentNext = true;
             toggle(R.string.opt_cheat_spin, R.string.opt_cheat_spin_hint, modBool("cheat_spin", false), on -> setModBool("cheat_spin", on));
             indentNext = true;
             toggle(R.string.opt_cheat_hp, R.string.opt_cheat_hp_hint, modBool("cheat_hp", false), on -> setModBool("cheat_hp", on));

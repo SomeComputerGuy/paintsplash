@@ -392,6 +392,7 @@ Switch them on and off while you play. Back up your save first.
 - **Stronger partners:** enemy cards deal more damage in battle
 - **More battle cards per turn:** play 2, 3 or 4 cards in each turn from the start
 - **Disable Kamek:** he no longer bursts into battles to play tricks with your cards
+- **Fleeing always works:** except in the final fight against Black Bowser; a boss battle you flee from starts again from the beginning
 - **Free Battle Spin:** including turning the cards around or slowing them down
 - **Unlimited HP**
 - **Hearts heal fully**

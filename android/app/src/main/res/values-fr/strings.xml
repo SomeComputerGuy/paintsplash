@@ -873,6 +873,8 @@
     <string name="opt_cheat_level_paint_hint">Ajoute 30 points de peinture max supplémentaires pour chaque niveau de points marteau.</string>
     <string name="opt_cheat_fast_mario">Mario rapide</string>
     <string name="opt_cheat_fast_mario_hint">Mario se déplace plus vite en marchant et en courant.</string>
+    <string name="opt_cheat_flee">La fuite réussit toujours</string>
+    <string name="opt_cheat_flee_hint">Chaque tentative de fuite réussit, sauf lors du combat final contre Bowser noir. Un combat de boss devra alors être recommencé.</string>
     <string name="opt_cheat_leave_level">Quitter un niveau à tout moment</string>
     <string name="opt_cheat_leave_level_hint">Revenez à la carte du monde depuis un niveau non terminé. Pas dans le château de Bowser noir ni là où l\'histoire vous retient. Prend effet dans la zone suivante.</string>
     <string name="third_party_deprecated">Avertissement : Les mods créés par d\'autres ne sont pas testés et seront supprimés dans une prochaine version.</string>

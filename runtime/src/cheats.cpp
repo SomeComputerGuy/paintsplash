@@ -51,7 +51,7 @@ constexpr uint32_t kSpinPrice = 0x20, kFacesPrice = 0x34, kSlowPrice = 0x38, kNu
 constexpr std::string_view kSpinLesson = "btl/event/as_btl_event_tn_ba_01", kLessons = "btl/event/as_btl_event_tn_";
 const release::Data kBattleUi{0x100B5F44}, kAlignCoins{0x10092A78}, kSpinButton{0x1001EBFC}, kFacesButton{0x10020988}, kSlowButton{0x1002095C}, kButtonCoins{0x1001ED90}, kButtonShadow{0x1001EB04}, kCoinsLabel{0x1001EC14};
 const release::Code kBattleNumbers{0x021EC81C};
-std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_no_kamek{false}, g_spin{false}, g_strike{false}, g_things{false}, g_shop{false}, g_fill_by_hearts{false}, g_fill_by_mushrooms{false}, g_keep_hp{false}, g_keep{false}, g_attacks{false}, g_blocks{false}, g_replicas{false}, g_stock{false}, g_copies{false}, g_spin_things{false}, g_leave{false};
+std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_no_kamek{false}, g_spin{false}, g_strike{false}, g_things{false}, g_shop{false}, g_fill_by_hearts{false}, g_fill_by_mushrooms{false}, g_keep_hp{false}, g_keep{false}, g_attacks{false}, g_blocks{false}, g_replicas{false}, g_stock{false}, g_copies{false}, g_spin_things{false}, g_leave{false}, g_flee{false};
 std::atomic<int> g_scraps{1}, g_card_slots{1};
 struct Thing {
     uint32_t real, replica, painted;
@@ -378,6 +378,7 @@ b 0x%08X
 0x%08X = bla import.paintsplash.LeavesByMenu
 0x%08X = bla import.paintsplash.LeavesByHint
 0x%08X = bla import.paintsplash.LeavesClearedLevel
+0x%08X = bla import.paintsplash.FleeJudged
 )ASM", release::code(0x02212230), release::code(0x02212294), release::code(0x02181270), release::code(0x021814D0), release::code(0x022CB468), release::code(0x02211048), release::code(0x0221222C), release::code(0x02212290),
              release::code(0x02212320), release::code(0x0218126C), release::code(0x021814CC), release::code(0x022CB464),
              release::code(0x0261F2FC), release::code(0x02621F7C), release::code(0x0261F3DC), release::code(0x0262332C), release::code(0x026233D0),
@@ -389,7 +390,7 @@ b 0x%08X
              release::code(0x022B3A28), release::code(0x022B3B08),
              release::code(0x021EC878), release::code(0x021A5830), release::code(0x024C43A4),
              release::code(0x022B3CDC), release::code(0x022B5580), release::code(0x02488CFC), release::code(0x0248875C), release::code(0x0263C93C),
-             release::code(0x022B2068), release::code(0x022B26B8), release::code(0x0229C4F0), release::code(0x022A590C), release::code(0x0241D168), release::code(0x02571BBC), release::code(0x0241D14C));
+             release::code(0x022B2068), release::code(0x022B26B8), release::code(0x0229C4F0), release::code(0x022A590C), release::code(0x0241D168), release::code(0x02571BBC), release::code(0x0241D14C), release::code(0x0213224C));
     return text;
 }
 
@@ -400,7 +401,7 @@ void set_option(std::string_view name, int value) {
         {"cheat_strike", &g_strike}, {"cheat_hearts", &g_fill_by_hearts}, {"cheat_mushrooms", &g_fill_by_mushrooms},
         {"cheat_hp", &g_keep_hp}, {"cheat_keep", &g_keep}, {"cheat_attack", &g_attacks}, {"cheat_block", &g_blocks},
         {"cheat_replicas", &g_replicas}, {"cheat_stock", &g_stock}, {"cheat_copies", &g_copies},
-        {"cheat_spin_things", &g_spin_things}, {"cheat_leave_level", &g_leave},
+        {"cheat_spin_things", &g_spin_things}, {"cheat_leave_level", &g_leave}, {"cheat_flee", &g_flee},
     };
     if (hard_mode::set_option(name, value)) return;
     if (name == "cheat_scraps") {
@@ -647,6 +648,11 @@ HLE(paintsplash, LeavesByHint) { c->r[9] = level_can_be_left(c->r[12]); }
 HLE(paintsplash, LeavesClearedLevel) {
     const uint32_t field = ld32(kField);
     c->cr[2] = !c->r[3] && !(ok(field, kCleared + 4) && level_can_be_left(field));
+}
+
+HLE(paintsplash, FleeJudged) {
+    const bool always = g_on.load(std::memory_order_relaxed) && g_flee.load(std::memory_order_relaxed);
+    c->cr[0] = always || (int32_t)c->r[3] < (int32_t)c->r[28];
 }
 
 HLE(paintsplash, GuardJudged) {

@@ -1579,6 +1579,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         SafeStart.option("cheat_level_paint", prefs.getBoolean("cheat_level_paint", false) ? 1 : 0);
         SafeStart.option("cheat_fast_mario", prefs.getBoolean("cheat_fast_mario", false) ? 1 : 0);
         SafeStart.option("cheat_leave_level", prefs.getBoolean("cheat_leave_level", false) ? 1 : 0);
+        SafeStart.option("cheat_flee", prefs.getBoolean("cheat_flee", false) ? 1 : 0);
         SafeStart.option("cheat_one_hit", prefs.getBoolean("cheat_one_hit", false) ? 1 : 0);
         SafeStart.option("detailed_log", prefs.getBoolean("detailed_log", false) ? 1 : 0);
         Native.setOption("audio_boost_db", prefs.getInt("audio_boost_db", 0));

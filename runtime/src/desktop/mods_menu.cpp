@@ -194,7 +194,7 @@ std::vector<Row> rows() {
     all.insert(all.end(), {heading("opt_group_cheats"), {.kind = Row::Note, .label = text("cheats_backup")}, sub("cheats", false)});
     if (options::saved("cheats", 0)) {
         for (const char* name : {"cheat_strike", "cheat_one_hit", "cheat_attack", "cheat_level_damage", "cheat_block", "cheat_no_oneshot",
-                                 "cheat_boss_partners", "cheat_partner_dmg", "cheat_kamek", "cheat_spin",
+                                 "cheat_boss_partners", "cheat_partner_dmg", "cheat_kamek", "cheat_flee", "cheat_spin",
                                  "cheat_hp", "cheat_hearts", "cheat_mushrooms",
                                  "unused_cards", "cheat_keep", "cheat_cards", "cheat_replicas", "cheat_copies", "cheat_spin_things", "cheat_boss_spin",
                                  "cheat_shop", "cheat_stock", "cheat_coins", "cheat_paint", "cheat_level_paint",
