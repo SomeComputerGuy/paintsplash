@@ -11,10 +11,6 @@
 #include "native_window.h"
 #include "vk_window.h"
 
-#ifdef __ANDROID__
-#include <android/data_space.h>
-#endif
-
 namespace gfx {
 namespace hdr {
 namespace {
@@ -26,7 +22,7 @@ std::atomic<float> g_system_white{0}, g_system_peak{0};
 std::atomic<Out> g_out{Out::Normal};
 int g_asked_for = -1;
 float g_told_peak = 0;
-bool g_colour_spaces = false, g_metadata = false, g_mark_window = false;
+bool g_colour_spaces = false, g_metadata = false;
 
 bool ten_bits(VkFormat f) { return f == VK_FORMAT_A2B10G10R10_UNORM_PACK32 || f == VK_FORMAT_A2R10G10B10_UNORM_PACK32; }
 
@@ -38,10 +34,11 @@ Out out_of(const VkSurfaceFormatKHR& f) {
     return Out::Normal;
 }
 
-// Android's Vulkan loader need not list HDR10 on a display that has it; the window itself can be marked
-bool markable(const VkSurfaceFormatKHR& f) {
+// Android's Vulkan loader need not list HDR10 with ten bits, but makes such a window. ANativeWindow_setBuffersDataSpace is no way
+// there: on Android 11 it asks SurfaceFlinger something that apps may not ask, and refuses
+bool unlisted(const VkSurfaceFormatKHR& f) {
 #ifdef __ANDROID__
-    return ten_bits(f.format) && (f.colorSpace == VK_COLOR_SPACE_PASS_THROUGH_EXT || f.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR);
+    return g_colour_spaces && ten_bits(f.format) && (f.colorSpace == VK_COLOR_SPACE_PASS_THROUGH_EXT || f.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR);
 #else
     (void)f;
     return false;
@@ -115,7 +112,7 @@ void device_extensions(const std::vector<VkExtensionProperties>& has, std::vecto
 
 void look_at(const std::vector<VkSurfaceFormatKHR>& offered) {
     bool some = false;
-    for (const auto& f : offered) some |= out_of(f) != Out::Normal || markable(f);
+    for (const auto& f : offered) some |= out_of(f) != Out::Normal || unlisted(f);
     if (g_driver.exchange(some) == some) return;
     std::string all;
     for (const auto& f : offered) all += " " + std::to_string((int)f.format) + "/" + std::to_string((int)f.colorSpace);
@@ -129,7 +126,6 @@ bool changed() {
 
 bool choose(const std::vector<VkSurfaceFormatKHR>& offered, VkSurfaceFormatKHR& to) {
     if (!wanted()) return false;
-    g_mark_window = false;
     if (!g_asked_for) return false;
     for (const Out out : kOrder)
         for (const auto& f : offered)
@@ -138,21 +134,16 @@ bool choose(const std::vector<VkSurfaceFormatKHR>& offered, VkSurfaceFormatKHR& 
                 return true;
             }
     for (const auto& f : offered)
-        if (markable(f)) {
-            to = f;
-            return g_mark_window = true;
+        if (unlisted(f)) {
+            to = {f.format, VK_COLOR_SPACE_HDR10_ST2084_EXT};
+            return true;
         }
     return false;
 }
 
-void created(ANativeWindow* window, const VkSurfaceFormatKHR& format, bool on) {
+void created(const VkSurfaceFormatKHR& format, bool on) {
     if (!wanted()) return;
-    Out out = !on ? Out::Normal : g_mark_window ? Out::Pq : out_of(format);
-#ifdef __ANDROID__
-    if (on && g_mark_window && ANativeWindow_setBuffersDataSpace(window, ADATASPACE_BT2020_PQ) != 0) out = Out::Normal;
-#else
-    (void)window;
-#endif
+    const Out out = on ? out_of(format) : Out::Normal;
     g_out = out;
     LOG("[hdr] the window shows %s", out == Out::Pq ? "HDR10" : out == Out::Linear ? "scRGB" : "the normal range");
 }

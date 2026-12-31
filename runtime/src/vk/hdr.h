@@ -4,8 +4,6 @@
 #include "hdr_range.h"
 #include "vk.h"
 
-struct ANativeWindow;
-
 namespace gfx::hdr {
 constexpr int kWhite = 200, kPeak = 1000;                          // cd/m2, where neither the player nor the system says
 constexpr VkFormat kBetween = VK_FORMAT_A2B10G10R10_UNORM_PACK32;  // of generated pictures for a window in HDR (kKept)
@@ -20,7 +18,7 @@ void device_extensions(const std::vector<VkExtensionProperties>& has, std::vecto
 void look_at(const std::vector<VkSurfaceFormatKHR>& offered);
 bool changed();  // whether the display has HDR, since the last question
 bool choose(const std::vector<VkSurfaceFormatKHR>& offered, VkSurfaceFormatKHR& to);
-void created(ANativeWindow* window, const VkSurfaceFormatKHR& format, bool on);
+void created(const VkSurfaceFormatKHR& format, bool on);
 void tell_peak(VkSwapchainKHR swapchain, bool made);  // to the display, when it is another one than before
 void push(float to[4], float scale);  // for present_hdr.frag; `scale`: what the picture's points are multiplied by first
 }  // namespace gfx::hdr

@@ -2056,7 +2056,7 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
     }
     retireOld();
     if (main) {
-        hdr::created(sc.window, fmt, inHdr);
+        hdr::created(fmt, inHdr);
         hdr::tell_peak(sc.sc, true);
     }
     const bool hdrWindow = main && hdr::live();
