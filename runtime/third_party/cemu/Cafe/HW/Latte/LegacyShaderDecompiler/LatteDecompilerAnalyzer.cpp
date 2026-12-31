@@ -1369,7 +1369,26 @@ namespace
 	}
 }
 
-// Clauses whose conditions nest properly; loops, subroutines and exports under a condition keep the flags
+static bool _needsNeighbours(const LatteDecompilerTEXInstruction& t)
+{
+	switch (t.opcode)
+	{
+	case GPU7_TEX_INST_SAMPLE_L:
+	case GPU7_TEX_INST_SAMPLE_LZ:
+	case GPU7_TEX_INST_SAMPLE_C_L:
+	case GPU7_TEX_INST_SAMPLE_C_LZ:
+	case GPU7_TEX_INST_LD:
+	case GPU7_TEX_INST_FETCH4:
+	case GPU7_TEX_INST_GET_TEXTURE_RESINFO:
+	case GPU7_TEX_INST_SET_CUBEMAP_INDEX:
+		return false;
+	default:
+		return true;
+	}
+}
+
+// Clauses whose conditions nest properly; loops, subroutines and exports under a condition keep the flags. So do texture
+// reads that take their level from the neighbour points: in a real branch those points may not run (edges on Mali)
 static bool _nestsBranches(const LatteDecompilerShaderContext* ctx)
 {
 	std::vector<bool> elseSeen;
@@ -1384,8 +1403,11 @@ static bool _nestsBranches(const LatteDecompilerShaderContext* ctx)
 				return false;
 			elseSeen.push_back(false);
 			continue;
-		case GPU7_CF_INST_ALU:
 		case GPU7_CF_INST_TEX:
+			if (depth != 0 && std::any_of(cf.instructionsTEX.begin(), cf.instructionsTEX.end(), _needsNeighbours))
+				return false;
+			break;
+		case GPU7_CF_INST_ALU:
 			break;
 		case GPU7_CF_INST_ALU_POP_AFTER:
 			pops = 1;
@@ -1469,8 +1491,7 @@ static void _placeAlphaTest(LatteDecompilerShaderContext* ctx)
 		for (auto& t : cf.instructionsTEX)
 			if ((uint32)t.dstGpr == g && t.dstSel[c] != 7)
 				final = true;
-			else if (t.opcode != GPU7_TEX_INST_SAMPLE_L && t.opcode != GPU7_TEX_INST_SAMPLE_LZ && t.opcode != GPU7_TEX_INST_SAMPLE_C_L && t.opcode != GPU7_TEX_INST_SAMPLE_C_LZ &&
-				t.opcode != GPU7_TEX_INST_LD && t.opcode != GPU7_TEX_INST_FETCH4 && t.opcode != GPU7_TEX_INST_GET_TEXTURE_RESINFO && t.opcode != GPU7_TEX_INST_SET_CUBEMAP_INDEX)
+			else if (_needsNeighbours(t))
 				final = true;
 		auto& a = cf.instructionsALU;
 		for (size_t end = a.size(); end > 0 && !final;)
