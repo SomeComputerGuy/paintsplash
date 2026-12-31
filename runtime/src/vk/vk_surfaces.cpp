@@ -236,9 +236,9 @@ void drc_physical(uint32_t& w, uint32_t& h) {
 // this description: Recolored by Flunnk, https://github.com/Flunnk/Recolored, MPL-2.0). All three change together.
 static std::atomic<bool> g_sharp_shadows{false};
 static std::atomic<float> g_sun_scale{1.0f};
-enum class SunRoom { NotAsked, Yes, No };
+enum class SunRoom { NotAsked, Yes, No, NotYet };  // NotYet: no, but asked again when a level is loaded
 static std::atomic<bool> g_level_loaded{false};  // once in this session: the game holds its memory
-static std::atomic<SunRoom> g_sun_room{SunRoom::NotAsked};  // asked once when the option comes on: the size never changes in the middle of play
+static std::atomic<SunRoom> g_sun_room{SunRoom::NotAsked};  // asked when the option comes on: the size never changes in the middle of play
 float sun_map_scale() { return g_sun_scale; }
 bool sharp_shadows() { return g_sharp_shadows.load(std::memory_order_relaxed); }
 void set_sharp_shadows(bool v) {
@@ -267,13 +267,16 @@ static bool room_for_larger_sun_maps() {
     // interpolated pictures put up to four pieces of a map side by side (reproj_shading.h)
     const bool fits = R.props.limits.maxImageDimension2D >= 4 * 2048 && (g_sun_scale != 1.0f || room < 0 || room >= needed);
     SunRoom before = SunRoom::NotAsked;
-    if (!g_sun_room.compare_exchange_strong(before, fits ? SunRoom::Yes : SunRoom::No)) return before == SunRoom::Yes;
+    if (!g_sun_room.compare_exchange_strong(before, fits ? SunRoom::Yes : to_come ? SunRoom::NotYet : SunRoom::No)) return before == SunRoom::Yes;
     if (!fits) LOG("[gfx] sharper sun shadows stay at the game's own size: %d MB free, %d needed", room, needed);
     return fits;
 }
 bool sharp_shadows_left_out() { return sharp_shadows() && shadows() && !room_for_larger_sun_maps(); }
 static void latch_sun_scale() {
-    if ((game_state::now() & (game_state::kReady | game_state::kTitle)) == game_state::kReady) g_level_loaded = true;
+    if ((game_state::now() & (game_state::kReady | game_state::kTitle)) == game_state::kReady && !g_level_loaded.exchange(true)) {
+        SunRoom early = SunRoom::NotYet;
+        g_sun_room.compare_exchange_strong(early, SunRoom::NotAsked);
+    }
     const bool on = sharp_shadows() && shadows();
     if (!on) g_sun_room = SunRoom::NotAsked;
     set_sun_scale(on && room_for_larger_sun_maps() ? 2.0f : 1.0f);
