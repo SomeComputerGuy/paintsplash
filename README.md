@@ -243,6 +243,7 @@ The first time you open Paint Splash, it asks whether to check for updates each 
 - **Languages:** every language of your release (the European one also has German, Italian, Dutch, Russian and Portuguese)
 - **Resolution:** sharper than on the Wii U, up to four times the resolution, depending on your display
 - **Colours and sharpness:** sharpening, saturation, brightness, contrast and gamma to your taste; at first exactly the game's own
+- **Edges and enlarging:** SMAA for smooth edges with a crisper picture, FSR 1 where the picture is smaller than your display; both off from the start
 - **HDR:** the game's light above white on a TV or monitor with HDR, off from the start
 - **Frame rate:** smoother if your device can keep up, 60 or even 120 fps
 - **Cutouts on the top screen**
