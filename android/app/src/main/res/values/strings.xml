@@ -623,6 +623,8 @@
     <string name="opt_text_size">Text size</string>
     <string name="opt_text_size_hint">Size of the app\'s own texts, not the game\'s. The menu changes at once, other pages at the next start.</string>
     <string name="opt_orientation">Screen orientation</string>
+    <string name="opt_surround">Surround sound</string>
+    <string name="opt_surround_hint">Plays the game over 5.1 speakers when they are connected: effects also from behind, music all around. Otherwise the sound stays stereo.</string>
     <string name="opt_orientation_hint">Automatic turns the picture over when you turn the device over.</string>
     <string-array name="orientation_modes">
         <item>Automatic</item>

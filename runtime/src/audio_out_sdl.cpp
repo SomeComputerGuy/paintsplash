@@ -4,9 +4,13 @@
 #include <atomic>
 #include <cstdlib>
 #include <mutex>
+#include <string>
+#include <thread>
 
 #include "audio_out.h"
 #include "audio_queue.h"
+#include "desktop/menu_audio.h"
+#include "platform.h"
 #include "runtime.h"
 
 namespace audio {
@@ -18,14 +22,91 @@ std::mutex& g_stream_mutex = *new std::mutex;
 SDL_AudioStream* g_stream = nullptr;
 std::atomic<bool> g_started{false}, g_active{false};
 
-void SDLCALL render(void*, SDL_AudioStream* stream, int wanted, int) {
-    int16_t frames[512 * 2];
-    for (int left = (wanted + 3) / 4; left > 0;) {
+std::atomic<int> g_channels{2};
+std::atomic<bool> g_surround{false};
+bool g_paused = false, g_watched = false;  // with g_stream_mutex
+
+void SDLCALL render(void* channels_of_stream, SDL_AudioStream* stream, int wanted, int) {
+    const int channels = (int)(intptr_t)channels_of_stream, size = channels * 2;
+    int16_t frames[512 * 6];
+    for (int left = (wanted + size - 1) / size; left > 0;) {
         const int n = std::min(left, 512);
-        queue::pull(frames, n);
-        SDL_PutAudioStreamData(stream, frames, n * 4);
+        queue::pull(frames, n, channels);
+        SDL_PutAudioStreamData(stream, frames, n * size);
         left -= n;
     }
+}
+
+struct Output {
+    std::string name;
+    int channels = 0;
+    bool operator==(const Output&) const = default;
+};
+
+Output output() {
+    const SDL_AudioDeviceID id = g_stream ? SDL_GetAudioStreamDevice(g_stream) : SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK;
+    SDL_AudioSpec spec{};
+    const char* const name = SDL_GetAudioDeviceName(id);
+    return {name ? name : "", SDL_GetAudioDeviceFormat(id, &spec, nullptr) ? spec.channels : 0};
+}
+
+// SDL tells how many channels a device really has only as long as nobody has opened it: later it repeats what was asked for
+void open_stream() {  // g_stream_mutex held
+    g_active = false;
+    if (g_stream) SDL_DestroyAudioStream(g_stream);
+    g_stream = nullptr;
+    int channels = 2;
+    if (g_surround) {
+        desktop::menu_audio::let_go();
+        if (output().channels >= 6) channels = 6;
+    }
+    for (; channels; channels = channels == 6 ? 2 : 0) {
+        const SDL_AudioSpec spec{SDL_AUDIO_S16, channels, kRate};
+        if ((g_stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, render, (void*)(intptr_t)channels))) break;
+    }
+    if (!g_stream) {
+        LOG("[audio] no sound: %s", SDL_GetError());
+        return;
+    }
+    g_channels = channels;
+    SDL_AudioSpec device{};
+    int frames = 0;
+    SDL_GetAudioDeviceFormat(SDL_GetAudioStreamDevice(g_stream), &device, &frames);
+    if (!g_paused) g_active = SDL_ResumeAudioStreamDevice(g_stream);
+    LOG("[audio] %s output started (%d Hz, %d channels, %d frames)%s", SDL_GetCurrentAudioDriver(), device.freq, device.channels, frames,
+        g_surround ? channels == 6 ? ", surround sound" : ", surround sound needs six channels: stereo" : "");
+}
+
+// headphones, another output, a receiver switched off or on: ask again
+void watch() {
+    platform::set_thread_name("sound output");
+    Output opened, last;
+    {
+        std::lock_guard<std::mutex> lk(g_stream_mutex);
+        opened = last = output();
+    }
+    for (;;) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+        std::lock_guard<std::mutex> lk(g_stream_mutex);
+        if (!g_surround) {
+            g_watched = false;
+            return;
+        }
+        const Output now = output();
+        if (now != opened && now == last) {
+            LOG("[audio] output is now %s", now.name.c_str());
+            open_stream();
+            opened = last = output();
+        } else {
+            last = now;
+        }
+    }
+}
+
+void start_watch() {  // g_stream_mutex held
+    if (g_watched || !g_surround) return;
+    g_watched = true;
+    std::thread(watch).detach();
 }
 
 }  // namespace
@@ -35,21 +116,27 @@ void init() {
     queue::init();
     if (getenv("PAINTSPLASH_NO_AUDIO")) return;
     std::lock_guard<std::mutex> lk(g_stream_mutex);
-    const SDL_AudioSpec spec{SDL_AUDIO_S16, 2, kRate};
-    if (!SDL_InitSubSystem(SDL_INIT_AUDIO) || !(g_stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, render, nullptr))) {
+    if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
         LOG("[audio] no sound: %s", SDL_GetError());
         return;
     }
-    SDL_AudioSpec device{};
-    int frames = 0;
-    SDL_GetAudioDeviceFormat(SDL_GetAudioStreamDevice(g_stream), &device, &frames);
-    g_active = SDL_ResumeAudioStreamDevice(g_stream);
-    LOG("[audio] %s output started (%d Hz, %d channels, %d frames)", SDL_GetCurrentAudioDriver(), device.freq, device.channels, frames);
+    open_stream();
+    start_watch();
 }
 
-void push(const int16_t* stereo, int frames) {
-    queue::dump(stereo, frames);
-    if (g_active) queue::put(stereo, frames);
+void set_surround(bool on) {
+    std::lock_guard<std::mutex> lk(g_stream_mutex);
+    queue::keep_short(on);
+    if (g_surround.exchange(on) == on || !g_stream) return;
+    open_stream();
+    start_watch();
+}
+
+int channels() { return g_channels; }
+
+void push(const int16_t* pcm, int frames, int channels) {
+    queue::dump(pcm, frames, channels);
+    if (g_active) queue::put(pcm, frames, channels);
 }
 
 int buffered_frames() { return g_active ? queue::size() : kTarget; }
@@ -58,6 +145,7 @@ int target_frames() { return kTarget; }
 
 void set_paused(bool paused) {
     std::lock_guard<std::mutex> lk(g_stream_mutex);
+    g_paused = paused;
     if (!g_stream) return;
     flush();
     if (paused) {

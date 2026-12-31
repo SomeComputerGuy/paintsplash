@@ -38,9 +38,14 @@ using Stream = std::unique_ptr<SDL_AudioStream, FreeStream>;
 
 std::atomic<float> g_boost{1}, g_music_volume{1}, g_effects_volume{1};
 
+std::mutex g_device_mutex;
+SDL_AudioDeviceID g_device = 0;
+
 SDL_AudioDeviceID device() {
-    static const SDL_AudioDeviceID id = SDL_InitSubSystem(SDL_INIT_AUDIO) ? SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr) : 0;
-    return id;
+    const std::scoped_lock lock(g_device_mutex);
+    static const bool ready = SDL_InitSubSystem(SDL_INIT_AUDIO);
+    if (ready && !g_device) g_device = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr);
+    return g_device;
 }
 
 Stream stream(const SDL_AudioSpec& spec) {
@@ -122,6 +127,7 @@ private:
                 if (!out && !(out = stream({SDL_AUDIO_F32, channels, rate}))) return;
                 samples.resize((size_t)frame->nb_samples * channels);
                 if (!mix(*frame, channels, rate, samples)) return drain(out.get());
+                if (!SDL_GetAudioStreamDevice(out.get())) SDL_BindAudioStream(device(), out.get());
                 SDL_PutAudioStreamData(out.get(), samples.data(), (int)(samples.size() * sizeof(float)));
                 while (SDL_GetAudioStreamQueued(out.get()) > (int)(rate * channels * sizeof(float) / 5) && !stop.stop_requested()) SDL_Delay(20);
             }
@@ -219,6 +225,11 @@ void toggle_menu_music() {
 bool has_music(const std::string& game) {
     std::error_code e;
     return std::filesystem::is_regular_file(track(game), e);
+}
+
+void let_go() {
+    const std::scoped_lock lock(g_device_mutex);
+    if (g_device) SDL_CloseAudioDevice(std::exchange(g_device, 0));
 }
 
 void end() {

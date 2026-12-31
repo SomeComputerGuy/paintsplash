@@ -3,7 +3,7 @@
 // Every frame (96 samples at 32 kHz) each playing voice is decoded (ADPCM/PCM16/PCM8),
 // resampled, run through its volume envelope and filters and mixed into the TV buses
 // (main + 3 aux). The game's aux effects (reverb...) and final-mix callbacks run on the
-// result, which is upsampled to 48 kHz and sent to the host as stereo.
+// result, which is upsampled to 48 kHz and sent to the host as stereo, or as 5.1 (surround_mix.h).
 // Behaviour follows Cemu's snd_core (ax_mix.cpp, ax_ist.cpp, ax_aux.cpp).
 #include <pthread.h>
 #if defined(__aarch64__)
@@ -28,6 +28,7 @@
 #include "../savestate.h"
 #include "../sound_volume.h"
 #include "ax_resample.h"
+#include "surround_mix.h"
 
 
 namespace {
@@ -264,6 +265,10 @@ void apply_lpf(Voice& v, float* s) {
 float g_tv_bus[kBuses][kTvChannels][kSamples];
 float g_gamepad_only[2][kSamples];  // this frame's GamePad-only voices (main L/R)
 ax_resample::UpHistory g_gamepad_only_hist[2] = {};
+bool g_six = false;                   // this frame goes out as 5.1
+float g_stream_bus[2][kSamples];      // the part of the TV's main bus (L/R) that comes from streams
+ax_resample::UpHistory g_stream_hist[2] = {};
+surround_mix::State g_surround;
 double g_sfx_energy = 0;   // stats: output of non-stream voices
 uint32_t g_sfx_started = 0;
 
@@ -290,6 +295,11 @@ void mix_into(const float* in, float* out, ChMix& m) {
         for (; i < kSamples; i++) out[i] += in[i] * vol;
     }
 }
+
+// music and film are decoded to PCM16, the archive's own streams are of type 1, every sound of its banks is ADPCM
+// The music goes out over aux bus C, which nothing else uses, the others over the main bus.
+constexpr int kMusicBus = 2;
+bool is_stream(const Voice& v) { return v.type == 1 || v.format == PCM16; }
 
 bool voice_stats_on() {
     static const bool on = getenv("PAINTSPLASH_AX_STATS") != nullptr;
@@ -325,6 +335,13 @@ void process_voices() {
     const float music = sound_volume::music();
     memset(g_tv_bus, 0, sizeof g_tv_bus);
     memset(g_gamepad_only, 0, sizeof g_gamepad_only);
+    const bool six = audio::channels() == surround_mix::kOut;
+    if (six && !g_six) {
+        memset(g_stream_hist, 0, sizeof g_stream_hist);
+        g_surround = {};
+    }
+    g_six = six;
+    if (six) memset(g_stream_bus, 0, sizeof g_stream_bus);
     float buf[kSamples];
     for (Voice& v : g_voices) {
         if (!v.acquired || v.state != 1) continue;
@@ -339,6 +356,11 @@ void process_voices() {
             for (int ch = 0; ch < 2; ch++) tv += v.tv[ch][0].vol / 32768.0f;
             for (int i = 0; i < kSamples; i++) g_sfx_energy += std::fabs(buf[i] / 256.0f) * tv;
         }
+        if (g_six && is_stream(v))
+            for (int c = 0; c < 2; c++) {
+                ChMix m = v.tv[c][0];
+                if (m.vol || m.delta) mix_into(buf, g_stream_bus[c], m);
+            }
         bool on_tv = false;
         for (int c = 0; c < kTvChannels; c++)
             for (int b = 0; b < kBuses; b++)
@@ -370,7 +392,7 @@ struct GuestBuffers {
 int g_aux_frame = 0, g_silent = 0;
 constexpr int kEchoFrames = 1500;
 ax_resample::UpHistory g_up_hist[kTvChannels] = {};
-ax_resample::UpHistory g_post_hist[2] = {};
+ax_resample::UpHistory g_post_hist[kTvChannels] = {};
 
 void init_buffers() {
     for (auto& f : G.aux)
@@ -425,7 +447,11 @@ void merge_tv(int32_t out[kTvChannels][kSamples]) {
         for (int i = 0; i < kSamples; i++) {
             float s = g_tv_bus[0][ch][i];
             for (int b = 0; b < kAuxBuses; b++)
-                if (aux_cb[b]) s += (float)((int32_t)ld32(G.aux[in][b] + 4 * (ch * kSamples + i)) << 8) * (aux_ret[b] / 32768.0f);
+                if (aux_cb[b]) {
+                    const float back = (float)((int32_t)ld32(G.aux[in][b] + 4 * (ch * kSamples + i)) << 8) * (aux_ret[b] / 32768.0f);
+                    s += back;
+                    if (g_six && b == kMusicBus && ch < 2) g_stream_bus[ch][i] += back;
+                }
             out[ch][i] = (int32_t)std::clamp(s, -2147483648.0f, 2147483520.0f);
         }
 }
@@ -478,10 +504,11 @@ void output_frame(Cpu* c) {
     }
     call_final_mix(c, final_mix_cb, G.tv_param, G.tv_ptrs, G.tv48, kTvChannels, 1, n);
 
-    // stereo out at 48 kHz (TV mode is stereo: front left/right)
-    int16_t pcm[kSamples48 * 2];
-    int32_t lr[2][kSamples48];
-    for (int ch = 0; ch < 2; ch++) {
+    // out at 48 kHz: front left/right, with surround sound all six
+    const int channels = g_six ? surround_mix::kOut : 2;
+    int16_t pcm[kSamples48 * surround_mix::kOut];
+    int32_t lr[kTvChannels][kSamples48];
+    for (int ch = 0; ch < channels; ch++) {
         if (before) {
             for (int i = 0; i < kSamples48; i++) lr[ch][i] = (int32_t)ld32(G.tv48 + 4 * (ch * n + i));
         } else {
@@ -499,18 +526,31 @@ void output_frame(Cpu* c) {
     }
     const float pad_gain = audio::gamepad_sounds() ? audio::gamepad_sounds_volume() : 0.0f;
     auto out = [](int32_t s) -> int16_t { return (int16_t)std::clamp(s, -32768, 32767); };
-    for (int i = 0; i < kSamples48; i++) {
-        pcm[i * 2] = out(lr[0][i] + (int32_t)(pad[0][i] * pad_gain));
-        pcm[i * 2 + 1] = out(lr[1][i] + (int32_t)(pad[1][i] * pad_gain));
+    if (g_six) {
+        int32_t streams[2][kSamples48];
+        for (int ch = 0; ch < 2; ch++) {
+            int32_t in[kSamples];
+            for (int i = 0; i < kSamples; i++) in[i] = (int32_t)std::clamp(g_stream_bus[ch][i], -2147483648.0f, 2147483520.0f);
+            ax_resample::upsample<kSamples>(in, streams[ch], g_stream_hist[ch], 8);
+        }
+        float six[kSamples48][surround_mix::kOut];
+        surround_mix::spread(lr, streams, six, g_surround);
+        for (int i = 0; i < kSamples48; i++)
+            for (int ch = 0; ch < channels; ch++) pcm[i * channels + ch] = out((int32_t)std::lrint(six[i][ch] + (ch < 2 ? pad[ch][i] * pad_gain : 0.0f)));
+    } else {
+        for (int i = 0; i < kSamples48; i++) {
+            pcm[i * 2] = out(lr[0][i] + (int32_t)(pad[0][i] * pad_gain));
+            pcm[i * 2 + 1] = out(lr[1][i] + (int32_t)(pad[1][i] * pad_gain));
+        }
     }
     if (const bool fast = fast_scene::on(); fast || g_silent) {
         if (fast && g_silent) memset(pcm, 0, sizeof pcm);
         else for (int i = 0; i < kSamples48; i++)
-            for (int ch = 0; ch < 2; ch++) pcm[i * 2 + ch] = (int16_t)(pcm[i * 2 + ch] * (fast ? kSamples48 - 1 - i : i) / kSamples48);
+            for (int ch = 0; ch < channels; ch++) pcm[i * channels + ch] = (int16_t)(pcm[i * channels + ch] * (fast ? kSamples48 - 1 - i : i) / kSamples48);
         g_silent = fast ? std::min(g_silent, kEchoFrames) + 1 : 0;
         if (fast && audio::buffered_frames() > audio::target_frames()) return;
     }
-    audio::push(pcm, kSamples48);
+    audio::push(pcm, kSamples48, channels);
 }
 
 void frame_thread() {
@@ -716,6 +756,8 @@ void ax_ss_load(ss::Reader& r) {
     memset(g_post_hist, 0, sizeof g_post_hist);
     r.bytes(g_drc_main, sizeof g_drc_main);
     memset(g_gamepad_only_hist, 0, sizeof g_gamepad_only_hist);
+    memset(g_stream_hist, 0, sizeof g_stream_hist);
+    g_surround = {};
     audio::flush();
 }
 

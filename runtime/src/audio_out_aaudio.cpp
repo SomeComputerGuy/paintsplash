@@ -14,6 +14,10 @@
 #include "audio_queue.h"
 #include "runtime.h"
 
+namespace jni {
+void surround_sound(bool on);
+}
+
 namespace audio {
 namespace {
 
@@ -27,6 +31,9 @@ std::atomic<bool> g_paused{false};
 std::mutex& g_stream_mutex = *new std::mutex;
 AAudioStream* g_stream = nullptr;
 std::atomic<int32_t> g_burst{0}, g_xruns{0};
+// with surround sound SurroundSound.java has the word: it plays 5.1 itself or gives the sound back for stereo
+bool g_surround = false;          // with g_stream_mutex
+std::atomic<int> g_track{0};      // frames its buffer holds while it plays
 
 void grow_on_xrun(AAudioStream* s) {
     int32_t x = AAudioStream_getXRunCount(s);
@@ -39,7 +46,7 @@ void grow_on_xrun(AAudioStream* s) {
 aaudio_data_callback_result_t render(AAudioStream* stream, void*, void* data, int32_t frames) {
     grow_on_xrun(stream);
     auto* out = (int16_t*)data;
-    queue::pull(out, frames);
+    queue::pull(out, frames, 2);
     return AAUDIO_CALLBACK_RESULT_CONTINUE;
 }
 
@@ -61,7 +68,7 @@ void on_error(AAudioStream* stream, void*, aaudio_result_t err) {
 }
 
 void open_stream() {  // g_stream_mutex held
-    if (g_stream) return;
+    if (g_stream || g_track) return;
     AAudioStreamBuilder* b = nullptr;
     if (AAudio_createStreamBuilder(&b) != AAUDIO_OK) {
         LOG("[audio] AAudio unavailable");
@@ -109,7 +116,7 @@ void open_or_retry() {  // g_stream_mutex held
             std::this_thread::sleep_for(std::chrono::milliseconds(500));
             std::lock_guard<std::mutex> lk(g_stream_mutex);
             if (!g_stream && !g_paused) open_stream();
-            if (g_stream || g_paused) return;
+            if (g_stream || g_paused || g_track) return;
         }
     }).detach();
 }
@@ -121,31 +128,86 @@ void init() {
     queue::init();
     if (getenv("PAINTSPLASH_NO_AUDIO")) return;
     std::lock_guard<std::mutex> lk(g_stream_mutex);
-    if (!g_paused) open_or_retry();
+    if (g_surround) jni::surround_sound(true);
+    else if (!g_paused) open_or_retry();
 }
 
-void push(const int16_t* stereo, int frames) {
+void set_surround(bool on) {
+    std::lock_guard<std::mutex> lk(g_stream_mutex);
+    if (g_surround == on) return;
+    g_surround = on;
+    queue::keep_short(on);
+    jni::surround_sound(on);
+}
+
+int channels() { return g_track ? 6 : 2; }
+
+bool surround_runs() {
+    std::lock_guard<std::mutex> lk(g_stream_mutex);
+    return g_started && !g_paused && !getenv("PAINTSPLASH_NO_AUDIO");
+}
+
+void surround_taken(int frames) {
+    std::lock_guard<std::mutex> lk(g_stream_mutex);
+    if (frames <= 0) {
+        if (g_track.exchange(0)) {
+            g_active = false;
+            LOG("[audio] 5.1 output ended");
+        }
+        if (g_started && !g_paused && !getenv("PAINTSPLASH_NO_AUDIO")) open_or_retry();
+        return;
+    }
+    if (g_stream) AAudioStream_close(g_stream);
+    g_stream = nullptr;
+    g_track = frames;
+    flush();
+    g_active = !g_paused;
+    LOG("[audio] 5.1 output started (AudioTrack, buffer %d frames, queue %d)", frames, target_frames());
+}
+
+bool surround_pull(int16_t* out, int frames) {
+    if (!g_track || !g_active) return false;
+    queue::pull(out, frames, 6);
+    return true;
+}
+
+void surround_latency(int ms) { LOG("[audio] 5.1 output: %d ms in the device, %d ms in the queue", ms, buffered_frames() * 1000 / kRate); }
+
+void push(const int16_t* pcm, int frames, int channels) {
     static int32_t logged_xruns = 0;
     if (int32_t x = g_xruns.load(std::memory_order_relaxed); x != logged_xruns) {
         logged_xruns = x;
         std::unique_lock<std::mutex> lk(g_stream_mutex, std::try_to_lock);
         if (lk && g_stream) LOG("[audio] device underruns %d, buffer now %d frames", x, AAudioStream_getBufferSizeInFrames(g_stream));
     }
-    queue::dump(stereo, frames);
-    if (g_active) queue::put(stereo, frames);
+    queue::dump(pcm, frames, channels);
+    if (g_active) queue::put(pcm, frames, channels);
 }
 
 // without a device the AX thread paces itself as if the queue sat at its target
 int buffered_frames() {
-    if (!g_active) return kTarget;
+    if (!g_active) return target_frames();
     return queue::size();
 }
 
-int target_frames() { return kTarget; }
+// AudioTrack's buffer is larger than AAudio's 20 ms: the queue makes up for it as far as it can
+int target_frames() {
+    const int track = g_track;
+    return track ? std::clamp(kTarget + kRate * 20 / 1000 - track, kRate * 40 / 1000, kTarget) : kTarget;
+}
 
 void set_paused(bool paused) {
     std::lock_guard<std::mutex> lk(g_stream_mutex);
     g_paused = paused;
+    if (g_surround && (g_track || !paused)) {
+        flush();
+        g_active = false;
+        if (paused) return;
+        if (g_stream) AAudioStream_close(g_stream);
+        g_stream = nullptr;
+        jni::surround_sound(true);
+        return;
+    }
     if (!g_stream) {
         if (!paused && g_started && !getenv("PAINTSPLASH_NO_AUDIO")) open_or_retry();
         return;

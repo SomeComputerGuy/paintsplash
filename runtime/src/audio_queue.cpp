@@ -8,14 +8,21 @@
 #include <cstring>
 
 #include "audio_out.h"
+#include "hle/surround_mix.h"
 
 namespace audio {
 namespace {
 
 constexpr int kCapacity = 1 << 15;  // frames (~680 ms)
+constexpr uint32_t kLate = kRate / 5;
 
-int16_t g_ring[kCapacity * 2];
+struct Frame {
+    int16_t s[6];
+    int16_t channels;
+};
+Frame g_ring[kCapacity];
 std::atomic<uint32_t> g_read{0}, g_write{0};
+std::atomic<bool> g_short{false};
 std::atomic<bool> g_flush{false};   // consumer skips everything queued (a save state was loaded)
 std::atomic<float> g_gain{1.0f};
 std::atomic<float> g_boost{1.0f};
@@ -29,9 +36,11 @@ std::atomic<uint64_t> g_underrun{0}, g_dropped{0};
 
 FILE* g_dump = nullptr;
 uint32_t g_dump_frames = 0;
+int g_dump_channels = 0;  // those of the first sound written
 
 void write_wav_header() {
-    uint32_t data = g_dump_frames * 4;
+    const int size = g_dump_channels * 2;
+    uint32_t data = g_dump_frames * size;
     uint8_t h[44];
     auto u32 = [&](int o, uint32_t v) { memcpy(h + o, &v, 4); };
     auto u16 = [&](int o, uint16_t v) { memcpy(h + o, &v, 2); };
@@ -40,10 +49,10 @@ void write_wav_header() {
     memcpy(h + 8, "WAVEfmt ", 8);
     u32(16, 16);
     u16(20, 1);
-    u16(22, 2);
+    u16(22, g_dump_channels);
     u32(24, kRate);
-    u32(28, kRate * 4);
-    u16(32, 4);
+    u32(28, kRate * size);
+    u16(32, size);
     u16(34, 16);
     memcpy(h + 36, "data", 4);
     u32(40, data);
@@ -54,6 +63,20 @@ void write_wav_header() {
     fflush(g_dump);
 }
 
+int16_t whole(float s) { return (int16_t)std::lrint(std::clamp(s, -32768.0f, 32767.0f)); }
+
+void take(const Frame& from, int16_t* to, int channels) {
+    if (from.channels == channels) {
+        memcpy(to, from.s, sizeof(int16_t) * channels);
+    } else if (channels == 2) {
+        const float both = surround_mix::kFold * from.s[2] + 0.5f / surround_mix::kBassLevel * from.s[3];
+        for (int ch = 0; ch < 2; ch++) to[ch] = whole(from.s[ch] + both + surround_mix::kFold * from.s[4 + ch]);
+    } else {
+        memset(to, 0, sizeof(int16_t) * channels);
+        memcpy(to, from.s, sizeof(int16_t) * from.channels);
+    }
+}
+
 }  // namespace
 
 namespace queue {
@@ -61,68 +84,71 @@ namespace queue {
 void init() {
     if (const char* p = getenv("PAINTSPLASH_AUDIO_DUMP")) {
         g_dump = fopen(p, "wb");
-        if (g_dump) {
-            write_wav_header();
-            fseek(g_dump, 44, SEEK_SET);
-        }
     }
     if (const char* v = getenv("PAINTSPLASH_AUDIO_VOLUME")) { float e = (float)atof(v); g_gain = std::isfinite(e) ? std::clamp(e, 0.0f, 1.0f) : 1.0f; }
     if (const char* e = getenv("PAINTSPLASH_AUDIO_GAMEPAD_SOUNDS")) g_gamepad_sounds = strcmp(e, "0") != 0;
     if (const char* e = getenv("PAINTSPLASH_AUDIO_GAMEPAD_VOLUME")) { char* end = nullptr; float v = std::strtof(e, &end); g_gamepad_gain = end != e && std::isfinite(v) ? std::clamp(v, 0.0f, 1.0f) : 1.0f; }
 }
 
-void pull(int16_t* out, int frames) {
+void pull(int16_t* out, int frames, int channels) {
     uint32_t r = g_read.load(std::memory_order_relaxed), w = g_write.load(std::memory_order_acquire);
     if (g_flush.exchange(false)) r = w;
+    if (g_short.load(std::memory_order_relaxed) && w - r > kLate) r = w - (uint32_t)target_frames();
     uint32_t avail = w - r, n = std::min<uint32_t>(avail, (uint32_t)frames);
-    if (n) {
-        uint32_t start = r & (kCapacity - 1);
-        uint32_t first = std::min<uint32_t>(n, kCapacity - start);
-        memcpy(out, g_ring + start * 2, first * 4);
-        if (n > first) memcpy(out + first * 2, g_ring, (n - first) * 4);
-    }
+    for (uint32_t i = 0; i < n; i++) take(g_ring[(r + i) & (kCapacity - 1)], out + i * channels, channels);
     const float volume = g_gain.load(std::memory_order_relaxed);
     const float boost = g_boost.load(std::memory_order_relaxed);
     if (boost != 1.0f) {
         const float gain = volume * boost;
         for (uint32_t i = 0; i < n; i++) {
-            float l = out[i * 2] * gain, r = out[i * 2 + 1] * gain;
-            float peak = std::max(std::fabs(l), std::fabs(r));
+            int16_t* const s = out + i * channels;
+            float peak = 0;
+            for (int ch = 0; ch < channels; ch++) peak = std::max(peak, std::fabs(s[ch] * gain));
             g_limit = std::min(peak > kCeiling ? kCeiling / peak : 1.0f, g_limit + (1.0f - g_limit) * kRelease);
-            out[i * 2] = (int16_t)(l * g_limit);
-            out[i * 2 + 1] = (int16_t)(r * g_limit);
+            for (int ch = 0; ch < channels; ch++) s[ch] = (int16_t)(s[ch] * gain * g_limit);
         }
     } else if (volume != 1.0f)
-        for (uint32_t i = 0; i < n * 2; i++) out[i] = (int16_t)(out[i] * volume);
+        for (uint32_t i = 0; i < n * channels; i++) out[i] = (int16_t)(out[i] * volume);
     if (n < (uint32_t)frames) {  // underrun: silence
-        memset(out + n * 2, 0, (frames - n) * 4);
+        memset(out + n * channels, 0, (frames - n) * channels * sizeof(int16_t));
         g_underrun += frames - n;
     }
     g_read.store(r + n, std::memory_order_release);
 }
 
-void dump(const int16_t* stereo, int frames) {
-    if (g_dump) {
-        fwrite(stereo, 4, frames, g_dump);
-        g_dump_frames += frames;
-        if (g_dump_frames % kRate < (uint32_t)frames) write_wav_header();  // keep the file valid about once a second
+void dump(const int16_t* pcm, int frames, int channels) {
+    if (!g_dump) return;
+    if (!g_dump_channels) {
+        g_dump_channels = channels;
+        write_wav_header();
+        fseek(g_dump, 44, SEEK_SET);
     }
+    for (int i = 0; i < frames; i++) {
+        Frame f{{}, (int16_t)channels};
+        memcpy(f.s, pcm + i * channels, sizeof(int16_t) * channels);
+        int16_t to[6];
+        take(f, to, g_dump_channels);
+        fwrite(to, sizeof(int16_t), g_dump_channels, g_dump);
+    }
+    g_dump_frames += frames;
+    if (g_dump_frames % kRate < (uint32_t)frames) write_wav_header();  // keep the file valid about once a second
 }
 
-void put(const int16_t* stereo, int frames) {
+void put(const int16_t* pcm, int frames, int channels) {
     uint32_t w = g_write.load(std::memory_order_relaxed), r = g_read.load(std::memory_order_acquire);
     if (w - r + frames > kCapacity) {  // device stalled: drop rather than overwrite
         g_dropped += frames;
         return;
     }
-    if (frames > 0) {
-        uint32_t start = w & (kCapacity - 1);
-        uint32_t first = std::min<uint32_t>((uint32_t)frames, kCapacity - start);
-        memcpy(g_ring + start * 2, stereo, first * 4);
-        if ((uint32_t)frames > first) memcpy(g_ring, stereo + first * 2, ((uint32_t)frames - first) * 4);
+    for (int i = 0; i < frames; i++) {
+        Frame& f = g_ring[(w + i) & (kCapacity - 1)];
+        f.channels = (int16_t)channels;
+        memcpy(f.s, pcm + i * channels, sizeof(int16_t) * channels);
     }
     g_write.store(w + frames, std::memory_order_release);
 }
+
+void keep_short(bool on) { g_short = on; }
 
 int size() { return (int)(g_write.load(std::memory_order_acquire) - g_read.load(std::memory_order_acquire)); }
 

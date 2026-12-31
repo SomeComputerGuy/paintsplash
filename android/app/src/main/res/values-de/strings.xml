@@ -633,6 +633,8 @@
     <string name="opt_text_size">Textgröße</string>
     <string name="opt_text_size_hint">Größe der Texte der App, nicht der des Spiels. Das Menü ändert sich sofort, andere Seiten beim nächsten Start.</string>
     <string name="opt_orientation">Bildschirmausrichtung</string>
+    <string name="opt_surround">Raumklang</string>
+    <string name="opt_surround_hint">Spielt das Spiel über angeschlossene 5.1-Lautsprecher: Effekte auch von hinten, Musik rundherum. Sonst bleibt der Ton in Stereo.</string>
     <string name="opt_orientation_hint">Automatisch dreht das Bild um, wenn du das Gerät umdrehst.</string>
     <string-array name="orientation_modes">
         <item>Automatisch</item>

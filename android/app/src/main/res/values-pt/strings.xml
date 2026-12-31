@@ -624,6 +624,8 @@
     <string name="opt_text_size">Tamanho do texto</string>
     <string name="opt_text_size_hint">Tamanho dos textos da aplicação, não dos do jogo. O menu muda logo; as outras páginas, no próximo arranque.</string>
     <string name="opt_orientation">Orientação do ecrã</string>
+    <string name="opt_surround">Som surround</string>
+    <string name="opt_surround_hint">Reproduz o jogo em colunas 5.1 quando estão ligadas: efeitos também por trás, música a toda a volta. Caso contrário, o som fica em estéreo.</string>
     <string name="opt_orientation_hint">Automática vira a imagem quando viras o dispositivo ao contrário.</string>
     <string-array name="orientation_modes">
         <item>Automática</item>

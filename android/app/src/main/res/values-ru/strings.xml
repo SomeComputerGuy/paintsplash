@@ -620,6 +620,8 @@
     <string name="opt_text_size">Размер текста</string>
     <string name="opt_text_size_hint">Размер текстов приложения, не игры. Меню меняется сразу, остальные страницы — при следующем запуске.</string>
     <string name="opt_orientation">Ориентация экрана</string>
+    <string name="opt_surround">Объёмный звук</string>
+    <string name="opt_surround_hint">Выводит звук игры на колонки 5.1, если они подключены: эффекты слышны и сзади, музыка — вокруг. Иначе звук остаётся стерео.</string>
     <string name="opt_orientation_hint">«Авто» переворачивает изображение, когда вы переворачиваете устройство.</string>
     <string-array name="orientation_modes">
         <item>Авто</item>

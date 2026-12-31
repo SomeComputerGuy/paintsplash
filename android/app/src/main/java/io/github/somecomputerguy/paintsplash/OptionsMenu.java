@@ -1566,6 +1566,7 @@ final class OptionsMenu extends Dialog {
             names[i] = MainActivity.LANGUAGE_NAMES[langs[i]];
             if (MainActivity.LANGUAGES[langs[i]].equals(a.gameLanguage())) curLang = i;
         }
+        toggle(R.string.opt_surround, R.string.opt_surround_hint, a.prefs.getBoolean("surround_sound", false), on -> a.setBool("surround_sound", on));
         choice(R.string.opt_language, R.string.opt_language_hint, names, curLang, i -> a.setGameLanguage(MainActivity.LANGUAGES[langs[i]]));
         String[] sizes = new String[AppDensity.TEXT_SIZES.length];
         for (int i = 0; i < sizes.length; i++) sizes[i] = AppDensity.TEXT_SIZES[i] + "%";

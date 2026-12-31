@@ -76,6 +76,13 @@ final class Native {
     static native void setLayout(float[] tv, float[] drc, boolean drcVisible);
     static native void setBackdropTv(boolean on);
 
+    /** SurroundSound */
+    static native boolean surroundRuns();
+    static native void surroundTaken(int frames);
+    static native boolean surroundPull(java.nio.ByteBuffer to, int frames);
+    static native void surroundLatency(int ms);
+    static void surroundSound(boolean on) { SurroundSound.want(on); }
+
     static native void setPad(int buttons, float lx, float ly, float rx, float ry);
     static native void setTouch(boolean down, float x, float y);
     static native void setTvPhysical(int w, int h);

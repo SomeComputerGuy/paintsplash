@@ -1584,6 +1584,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         boolean laidOut = surface != null && surface.getWidth() > 0 && surface.getHeight() > 0;
         ownSurface = holder.getSurface();
         surfaceSized(laidOut ? surface.getWidth() : w, laidOut ? surface.getHeight() : h);
+        SafeStart.option("surround_sound", prefs.getBoolean("surround_sound", false) ? 1 : 0);
     }
 
     private void surfaceSized(int w, int h) {

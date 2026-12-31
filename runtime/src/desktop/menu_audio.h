@@ -14,6 +14,7 @@ void music(bool on);
 bool menu_music_on();
 void toggle_menu_music();
 void end();
+void let_go();  // closes the output for a moment: the next sound opens it again
 bool has_music(const std::string& game);
 bool setup_music_on();
 int setup_music_at();

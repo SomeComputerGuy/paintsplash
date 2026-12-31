@@ -83,7 +83,7 @@ void log_other_owners(const std::string& path, int depth) {
 
 JavaVM* g_vm = nullptr;
 jclass g_native_class = nullptr;
-jmethodID g_rumble = nullptr, g_open_manual = nullptr, g_mic_listening = nullptr, g_game_state = nullptr, g_menu_choice = nullptr;
+jmethodID g_rumble = nullptr, g_open_manual = nullptr, g_mic_listening = nullptr, g_game_state = nullptr, g_menu_choice = nullptr, g_surround_sound = nullptr;
 std::atomic<bool> g_started{false};
 
 std::string jstr(JNIEnv* env, jstring s) {
@@ -135,6 +135,13 @@ void mic_listening(bool on) {
 }
 
 static std::atomic<uint32_t> g_told_state{0};
+void surround_sound(bool on) {
+    JNIEnv* env = env_for_thread();
+    if (!env || !g_surround_sound) return;
+    env->CallStaticVoidMethod(g_native_class, g_surround_sound, (jboolean)on);
+    if (env->ExceptionCheck()) env->ExceptionClear();
+}
+
 
 static void game_state_changed(uint32_t state) {
     g_told_state = state;
@@ -163,6 +170,7 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*) {
     g_open_manual = env->GetStaticMethodID(c, "openManual", "(Ljava/lang/String;)V");
     g_mic_listening = env->GetStaticMethodID(c, "micListening", "(Z)V");
     g_game_state = env->GetStaticMethodID(c, "gameStateChanged", "(I)V");
+    g_surround_sound = env->GetStaticMethodID(c, "surroundSound", "(Z)V");
     game_state::set_listener(jni::game_state_changed);
     g_menu_choice = env->GetStaticMethodID(c, "menuChoice", "(ZFFFFF)V");
     menu_pad::set_listener(jni::menu_choice);
@@ -737,6 +745,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "effects_volume") sound_volume::set_effects(value);
     // auto save states (savestate.cpp): the interval in minutes, 0 off
     else if (n == "auto_state") ss::set_auto_interval(value);
+    else if (n == "surround_sound") audio::set_surround(value != 0);
     else cheats::set_option(n, value);
 }
 
@@ -744,6 +753,11 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
 JNI_FN(jstring, packDescribe)(JNIEnv* env, jclass, jstring packDir, jstring selection, jstring gameDir) {
     return env->NewStringUTF(packs::describe(jstr(env, packDir), jstr(env, selection), jstr(env, gameDir)).c_str());
 }
+JNI_FN(jboolean, surroundRuns)(JNIEnv*, jclass) { return audio::surround_runs(); }
+JNI_FN(void, surroundTaken)(JNIEnv*, jclass, jint frames) { audio::surround_taken(frames); }
+JNI_FN(jboolean, surroundPull)(JNIEnv* env, jclass, jobject to, jint frames) { return audio::surround_pull((int16_t*)env->GetDirectBufferAddress(to), frames); }
+JNI_FN(void, surroundLatency)(JNIEnv*, jclass, jint ms) { audio::surround_latency(ms); }
+
 
 JNI_FN(jint, getOption)(JNIEnv* env, jclass, jstring name) {
     std::string n = jstr(env, name);

@@ -633,6 +633,8 @@
     <string name="opt_text_size">Dimensione del testo</string>
     <string name="opt_text_size_hint">Dimensione dei testi dell\'app, non di quelli del gioco. Il menu cambia subito, le altre pagine al prossimo avvio.</string>
     <string name="opt_orientation">Orientamento dello schermo</string>
+    <string name="opt_surround">Audio surround</string>
+    <string name="opt_surround_hint">Riproduce il gioco su altoparlanti 5.1 se sono collegati: effetti anche da dietro, musica tutto intorno. Altrimenti l\'audio resta stereo.</string>
     <string name="opt_orientation_hint">Automatico capovolge l\'immagine quando capovolgi il dispositivo.</string>
     <string-array name="orientation_modes">
         <item>Automatico</item>
