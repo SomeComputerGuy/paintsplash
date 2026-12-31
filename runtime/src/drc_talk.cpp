@@ -102,7 +102,7 @@ void place_bubble(Cpu* c) {
     stf32(matrix, ldf32(matrix) * g_part.x);
     stf32(matrix + 0x14, ldf32(matrix + 0x14) * g_part.y);
     stf32(matrix + 0xC, card_layout::across(g_part.x, kBubbleRight, false) - g_bubble_width / 2 * g_part.x);
-    stf32(matrix + 0x1C, kBubbleY);
+    stf32(matrix + 0x1C, kBubbleY * g_part.y);
     stf32(matrix + 0x2C, kBubbleNear);
 }
 
