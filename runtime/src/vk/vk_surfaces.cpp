@@ -326,10 +326,11 @@ uint64_t image_bytes(const Image& img) {
 uint64_t scaled_bytes() {
     uint64_t all = rp::enabled() ? rp::scaled_bytes() : 0;
     for (auto& [addr, s] : R.surfaces) {
-        if (!s->gpuWritten || is_sun_map(s.get()) || !can_scale(s.get())) continue;
-        all += image_bytes(s->img);
-        for (const Surface* copy : {s->feedbackCopy, s->volume})
-            if (copy) all += image_bytes(copy->img);
+        if (!s->gpuWritten || resscale::match(s->width, s->height, s->format, s->tileMode, s->slices, s->isDepth, s->fmt.depth) != resscale::Which::Tv) continue;
+        // one not drawn since the resolution changed has its old size still
+        const double grows = (double)resolution_scale() / s->rscale, area = grows * grows;
+        for (const Surface* one : {(const Surface*)s.get(), (const Surface*)s->feedbackCopy, (const Surface*)s->volume})
+            if (one) all += (uint64_t)((double)image_bytes(one->img) * area);
     }
     return all;
 }
