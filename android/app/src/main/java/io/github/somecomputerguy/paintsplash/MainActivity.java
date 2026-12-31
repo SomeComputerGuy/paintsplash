@@ -782,7 +782,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     switching = true;
                     boolean keeps = !sessionOver && leaveState();
                     if (keeps) Native.saveStateOnLeave();
-                    whenWritten(R.string.opt_restart, () -> {
+                    whenWritten(R.string.opt_restart, () -> whenInFront(() -> {
                         if (keeps && Native.leaveStateOutcome() != 1) askRestartUnsaved();
                         else restartApp();
                     });
@@ -804,7 +804,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (switching) return;
         switching = true;
         Native.setPaused(true);
-        whenWritten(safe ? R.string.crash_safe_mode : R.string.opt_normal_restart, () -> restartApp(false, null, safe));
+        whenWritten(safe ? R.string.crash_safe_mode : R.string.opt_normal_restart, () -> whenInFront(() -> restartApp(false, null, safe)));
+    }
+
+    private Runnable onceInFront;
+
+    /** from the background Android does not let an app start itself again: after the Home button it waits for the return */
+    private void whenInFront(Runnable then) {
+        if (resumed) then.run();
+        else onceInFront = then;
     }
 
     private boolean gpuLostOffered;
@@ -2799,6 +2807,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         setupMusicGoesOn();
         if (started && !switching) Native.setPaused(false);
         hideSystemBars();
+        Runnable waiting = onceInFront;
+        onceInFront = null;
+        if (waiting != null) waiting.run();
     }
 
     @Override
