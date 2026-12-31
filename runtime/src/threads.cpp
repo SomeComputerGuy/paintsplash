@@ -1775,7 +1775,8 @@ HLE(coreinit, OSFastMutex_Unlock) { fastmutex_unlock(arg(c, 0)); }
 
 // The game's script builder keeps the list of scripts (+0x134) locked while it binds or drops one and then asks for the script engine (+0x23C).
 // The main thread keeps the engine locked for the whole run of a script, which may ask for the list: with bad timing both waited for ever.
-// The builder therefore takes both locks at once and holds neither while it waits.
+// The builder therefore takes both locks at once and holds neither while it waits. The main thread can drop a script too, with the list
+// already its own: it keeps the list while it waits here, which is safe because the builder never asks for the list with only the engine.
 constexpr uint32_t kScriptEngine = 0x23C - 0x134;
 
 HLE(builder, LockBoth) {

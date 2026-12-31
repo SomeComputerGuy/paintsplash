@@ -419,6 +419,71 @@ blr
 0x02119EA0 = bla import.builder.UnlockBoth
 )ASM";
 
+// A fault of the game: Kamek's music starts with the battle, and only the end of his visit stops it. In a battle that is over before he comes
+// (won by the first strike) it plays on for good and keeps one of the ten places for prepared music; with all ten taken the game crashes.
+// So the end of a battle also stops the music that comes before the battle's own.
+const char* kCsKamekMusicAsm = R"ASM([KamekMusicUS]
+moduleMatches = 0x7467d6cf
+.origin = codecave
+_KamekMusicEndsUS:
+lwz r0, 0xB4(r30)
+cmpwi r0, 1
+beq _KamekMusicStopsUS
+cmpwi r0, 3
+bne _KamekMusicDoneUS
+_KamekMusicStopsUS:
+stwu r1, -0x10(r1)
+mflr r0
+stw r0, 0x14(r1)
+addi r3, r30, 8
+bl 0x02414A40
+cmpwi r3, 0
+beq _KamekMusicGoneUS
+lwz r12, 0xC(r3)
+lwz r0, 0x54(r12)
+mtctr r0
+fmr f1, f31
+bctrl
+_KamekMusicGoneUS:
+lwz r0, 0x14(r1)
+mtlr r0
+addi r1, r1, 0x10
+_KamekMusicDoneUS:
+addi r3, r30, 0x20
+blr
+0x025AA5A0 = bla _KamekMusicEndsUS
+[KamekMusicEU]
+moduleMatches = 0xca6b9a52
+.origin = codecave
+_KamekMusicEndsEU:
+lwz r0, 0xB4(r30)
+cmpwi r0, 1
+beq _KamekMusicStopsEU
+cmpwi r0, 3
+bne _KamekMusicDoneEU
+_KamekMusicStopsEU:
+stwu r1, -0x10(r1)
+mflr r0
+stw r0, 0x14(r1)
+addi r3, r30, 8
+bl 0x02414B1C
+cmpwi r3, 0
+beq _KamekMusicGoneEU
+lwz r12, 0xC(r3)
+lwz r0, 0x54(r12)
+mtctr r0
+fmr f1, f31
+bctrl
+_KamekMusicGoneEU:
+lwz r0, 0x14(r1)
+mtlr r0
+addi r1, r1, 0x10
+_KamekMusicDoneEU:
+addi r3, r30, 0x20
+blr
+0x025AA67C = bla _KamekMusicEndsEU
+)ASM";
+
 const char* kCsBattleCameraAsm = R"ASM([BattleCameraCode]
 moduleMatches = 0xca6b9a52, 0x7467d6cf
 .origin = codecave
@@ -725,6 +790,7 @@ void init(const std::string& gameDir) {
     builtin("patch_under_page.asm", under_page::kPatch, "nothing drawn under a whole page");
     builtin("patch_process_links.asm", kCsProcessLinksAsm, "links of a new process");
     builtin("patch_builder.asm", kCsBuilderAsm, "waiting model builder");
+    builtin("patch_kamek_music.asm", kCsKamekMusicAsm, "Kamek's music ends with the battle");
     builtin("patch_battle_camera.asm", kCsBattleCameraAsm, "battle camera waits for Mario");
     builtin("patch_item_get_pos.asm", kCsItemGetPosGuardAsm, "null item guard before Item::GetPos");
     builtin("patch_victory_timer.asm", kCsVictoryTimerAsm, "battle victory timer overshoot guard");
