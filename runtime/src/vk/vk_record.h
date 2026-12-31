@@ -80,7 +80,6 @@ void CmdSetStencilWriteMask(VkCommandBuffer, VkStencilFaceFlags, uint32_t);
 void CmdPushConstants(VkCommandBuffer, VkPipelineLayout, VkShaderStageFlags, uint32_t, uint32_t, const void*);
 void CmdDraw(VkCommandBuffer, uint32_t, uint32_t, uint32_t, uint32_t);
 void CmdDrawIndexed(VkCommandBuffer, uint32_t, uint32_t, uint32_t, int32_t, uint32_t);
-void CmdDrawIndexedCoalesce(VkCommandBuffer, uint32_t, uint32_t, uint32_t, int32_t, uint32_t, bool canMerge);
 void CmdDispatch(VkCommandBuffer, uint32_t, uint32_t, uint32_t);
 void CmdDispatchIndirect(VkCommandBuffer, VkBuffer, VkDeviceSize);
 void CmdPipelineBarrier(VkCommandBuffer, VkPipelineStageFlags, VkPipelineStageFlags, VkDependencyFlags,

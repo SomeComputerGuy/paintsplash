@@ -365,8 +365,6 @@ static NoDestroy<std::vector<uint32>> g_q_pending_store, g_q_work_store;
 static std::vector<uint32>& g_q_pending = g_q_pending_store.value;
 static std::vector<uint32>& g_q_work = g_q_work_store.value;
 static bool g_q_waiting = false;
-static std::atomic<bool> g_q_waiting_atomic{false};
-static std::atomic<bool> g_render_started{false};
 static uint64_t g_fence_issued = 0, g_fence_done = 0;
 static bool g_gx2_prof = false;
 
@@ -379,11 +377,9 @@ static void render_thread_main() {
         {
             std::unique_lock<std::mutex> lk(g_q_mutex);
             g_q_waiting = true;
-            g_q_waiting_atomic.store(true, std::memory_order_release);
             const frame_log::Timed timed(frame_log::g_commands);
             g_q_cv.wait(lk, [] { return !g_q_pending.empty(); });
             g_q_waiting = false;
-            g_q_waiting_atomic.store(false, std::memory_order_relaxed);
             g_q_work.swap(g_q_pending);
         }
         {
@@ -394,7 +390,7 @@ static void render_thread_main() {
     }
 }
 
-static bool g_pending_reads = true;
+static bool g_pending_reads = true;  // (under g_q_mutex)
 static uint32 g_pending_ops = 0;
 static bool reads_guest(Op op) {
     switch (op) {
@@ -407,153 +403,17 @@ static bool reads_guest(Op op) {
         return true;
     }
 }
-
-static void ensure_render_thread() {
-    if (g_render_started.load(std::memory_order_acquire)) return;
-    static std::once_flag once;
-    std::call_once(once, [] {
-        pthread_detach(platform::deep_thread(render_thread_main));
-        g_render_started.store(true, std::memory_order_release);
-    });
-}
-
-struct Gx2Batch;
-static NoDestroy<std::mutex> g_batches_mu_store;
-static std::mutex& g_batches_mu = g_batches_mu_store.value;
-static NoDestroy<std::vector<Gx2Batch*>> g_batches_store;
-static std::vector<Gx2Batch*>& g_batches = g_batches_store.value;
-static std::atomic<uint32_t> g_batch_threads{0};
-static std::atomic<Gx2Batch*> g_batch_owner{nullptr};
-
-struct Gx2Batch {
-    static constexpr uint32 kCap = 256;
-    std::atomic_flag lock = ATOMIC_FLAG_INIT;
-    uint32 words[kCap];
-    uint32 count = 0;
-    bool hasReads = false;
-    uint32 opsMask = 0;
-    bool registered = false;
-
-    void lock_batch() {
-        while (lock.test_and_set(std::memory_order_acquire)) {}
-    }
-
-    void unlock_batch() {
-        lock.clear(std::memory_order_release);
-    }
-
-    void ensure_registered() {
-        if (registered) return;
-        std::lock_guard<std::mutex> lk(g_batches_mu);
-        g_batches.push_back(this);
-        g_batch_threads.fetch_add(1, std::memory_order_release);
-        registered = true;
-    }
-
-    void flush_locked(bool wake) {
-        lock_batch();
-        if (!count) {
-            unlock_batch();
-            return;
-        }
-        if (hasReads) {
-            g_pending_reads = true;
-            g_pending_ops |= opsMask;
-        }
-        const size_t at = g_q_pending.size();
-        g_q_pending.resize(at + count);
-        memcpy(g_q_pending.data() + at, words, count * 4);
-        count = 0;
-        hasReads = false;
-        opsMask = 0;
-        unlock_batch();
-        if (wake && g_q_waiting) g_q_cv.notify_one();
-    }
-
-    void flush(bool wake = true) {
-        std::lock_guard<std::mutex> lk(g_q_mutex);
-        flush_locked(wake);
-    }
-
-    ~Gx2Batch() {
-        Gx2Batch* expected = this;
-        g_batch_owner.compare_exchange_strong(expected, nullptr, std::memory_order_acq_rel);
-        std::lock_guard<std::mutex> blk(g_batches_mu);
-        {
-            std::lock_guard<std::mutex> qlk(g_q_mutex);
-            flush_locked(true);
-        }
-        if (registered) {
-            auto it = std::find(g_batches.begin(), g_batches.end(), this);
-            if (it != g_batches.end()) {
-                g_batches.erase(it);
-                g_batch_threads.fetch_sub(1, std::memory_order_release);
-            }
-        }
-    }
-};
-
-static thread_local Gx2Batch t_gx2_batch;
-
-static void flush_all_batches() {
-    std::lock_guard<std::mutex> blk(g_batches_mu);
-    std::lock_guard<std::mutex> qlk(g_q_mutex);
-    for (Gx2Batch* b : g_batches) b->flush_locked(false);
-    if (g_q_waiting && !g_q_pending.empty()) g_q_cv.notify_one();
-}
-
-static inline bool batchable_op(Op op) {
-    return op == OP_SET_REGS || op == OP_VTX_SEMANTICS || op == OP_SET_CONTEXT;
-}
-
 static void enqueue2(Op op, bool hasHead, uint32 head, const uint32* payload, uint32 n) {
-    ensure_render_thread();
-    const uint32 total = n + (hasHead ? 1 : 0);
-    const uint32 need = 1 + total;
-    Gx2Batch& b = t_gx2_batch;
-    Gx2Batch* owner = g_batch_owner.load(std::memory_order_acquire);
-    if (!owner) {
-        if (g_batch_owner.compare_exchange_strong(owner, &b, std::memory_order_acq_rel)) owner = &b;
-    }
-    if (batchable_op(op) && need <= Gx2Batch::kCap && owner == &b && g_batch_threads.load(std::memory_order_acquire) <= 1) {
-        b.ensure_registered();
-        if (g_batch_threads.load(std::memory_order_acquire) <= 1) {
-            b.lock_batch();
-            if (b.count + need > Gx2Batch::kCap) {
-                b.unlock_batch();
-                b.flush(true);
-                b.lock_batch();
-            }
-            uint32* w = b.words + b.count;
-            *w++ = op | (total << 8);
-            if (hasHead) *w++ = head;
-            copy_words(w, payload, n);
-            b.count += need;
-            if (reads_guest(op)) {
-                b.hasReads = true;
-                b.opsMask |= 1u << (op & 31);
-            }
-            const bool wakeFlush = g_q_waiting_atomic.load(std::memory_order_relaxed) && (op != OP_SET_REGS || b.count >= 64);
-            b.unlock_batch();
-            if (wakeFlush) b.flush(true);
-            return;
-        }
-    }
-    const bool flushAll = owner != &b || g_batch_threads.load(std::memory_order_acquire) > 1;
-    std::unique_lock<std::mutex> blk(g_batches_mu, std::defer_lock);
-    if (flushAll) blk.lock();
+    static std::once_flag once;
+    std::call_once(once, [] { pthread_detach(platform::deep_thread(render_thread_main)); });
+    uint32 total = n + (hasHead ? 1 : 0);
     std::lock_guard<std::mutex> lk(g_q_mutex);
-    if (flushAll) {
-        for (Gx2Batch* other : g_batches) other->flush_locked(false);
-    } else {
-        b.flush_locked(false);
-    }
     if (reads_guest(op)) {
         g_pending_reads = true;
         g_pending_ops |= 1u << (op & 31);
     }
     size_t at = g_q_pending.size();
-    g_q_pending.resize(at + need);
+    g_q_pending.resize(at + 1 + total);
     uint32* w = g_q_pending.data() + at;
     *w++ = op | (total << 8);
     if (hasHead) *w++ = head;
@@ -562,17 +422,14 @@ static void enqueue2(Op op, bool hasHead, uint32 head, const uint32* payload, ui
 }
 static void enqueue(Op op, const uint32* payload, uint32 n) { enqueue2(op, false, 0, payload, n); }
 
+// block the game thread until the render thread has executed everything queued so far
 static void render_sync() {
     if (!g_render_thread) return;
-    if (g_batch_owner.load(std::memory_order_acquire) != &t_gx2_batch || g_batch_threads.load(std::memory_order_acquire) > 1)
-        flush_all_batches();
-    else
-        t_gx2_batch.flush(false);
     uint64_t id;
     {
         std::lock_guard<std::mutex> lk(g_q_mutex);
         id = ++g_fence_issued;
-        g_pending_reads = false;
+        g_pending_reads = false;  // everything queued so far is done once the fence is
     }
     uint32 w = (uint32)id;
     enqueue(OP_FENCE, &w, 1);
@@ -1120,7 +977,6 @@ HLE(gx2, GX2SetupContextStateEx) {
     w[0] = OP_SET_CONTEXT | (1u << 8);
     w[1] = ctx;
     memw::mark(dl, 8);
-    gx2::note_host_dl(dl, 8);
 }
 HLE(gx2, GX2SetContextState) { emit(OP_SET_CONTEXT, {arg(c, 0)}); }
 HLE(gx2, GX2GetContextStateDisplayList) {
@@ -1133,7 +989,6 @@ static void begin_display_list(Cpu* c) {
     if (Recording* r = claim_rec()) {
         r->start = r->pos = arg(c, 0);
         r->end = arg(c, 0) + arg(c, 1);
-        gx2::forget_host_dl(r->start);
     }
 }
 HLE(gx2, GX2BeginDisplayListEx) { begin_display_list(c); }
@@ -1149,10 +1004,7 @@ HLE(gx2, GX2EndDisplayList) {
                                                                                           old == 31 ? " (no more of these lines)" : "");
         }
         release_rec(r);
-        if (size) {
-            memw::mark(start, size);
-            gx2::note_host_dl(start, size);
-        }
+        if (size) memw::mark(start, size);
     }
     ret(c, size);
 }
@@ -1487,7 +1339,6 @@ void ss_load_surfaces(ss::FileReader& r);
 // the game is frozen between frames: finish all queued GPU work and let pending flips execute, so no
 // command reads guest memory while it is replaced and the swap/flip counts agree
 void gx2_ss_drain() {
-    flush_all_batches();
     emit_host(OP_DRAW_DONE, {1});
     render_sync();
     for (int i = 0; i < 300; i++) {
@@ -1550,7 +1401,6 @@ bool gx2_ss_check(ss::Reader r, std::string& why) {
 }
 
 void gx2_ss_load(ss::Reader& r) {
-    gx2::clear_host_dl_cache();
     std::lock_guard<std::recursive_mutex> lk(g_exec_mutex);
     r.u32();
     r.bytes(g_regs, sizeof g_regs);

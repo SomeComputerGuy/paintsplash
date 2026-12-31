@@ -955,15 +955,8 @@ static void widen_vertices(LatteFetchShader* fs, const uint32_t* strides) {
 
 constexpr uint32_t kFetchOurs = 0x57574653;
 
-// the previous draw's fetch shader (draws in a row mostly share it): within a frame, for the same
-// program address, size word and strides (the cache replay's scratch programs reset it)
-struct FetchLast {
-    uint64_t frame = ~0ull, key = 0, gen = 0;
-    uint32_t prog = 0, sizeWord = 0, byteSize = 0, strides[16] = {};
-    LatteFetchShader* fs = nullptr;
-};
-static FetchLast g_fetch_last;
-
+// the fetch shaders of the frame by program address: for the same size word and strides (the cache
+// replay's scratch programs reset theirs)
 struct FetchAddrEntry {
     uint64_t frame = ~0ull, key = 0, gen = 0;
     uint32_t prog = 0, sizeWord = 0, byteSize = 0;
@@ -989,12 +982,6 @@ static LatteFetchShader* get_fetch_shader(const uint32_t* regs, uint64_t* keyOut
             return ae.fs;
         }
     }
-    FetchLast& L = g_fetch_last;
-    if (L.frame == R.frame && L.prog == prog && L.sizeWord == sizeWord && !memcmp(L.strides, strides, sizeof strides) &&
-        (!g_track_writes || memw::unchanged_since(prog, L.byteSize, L.gen))) {
-        *keyOut = L.key;
-        return L.fs;
-    }
     const uint64_t gen = memw::now();
     const bool ours = ld32(prog) == kFetchOurs;
     uint32_t size = ours ? 16 + ld32(prog + 4) * 16 : sizeWord << 3;
@@ -1019,14 +1006,6 @@ static LatteFetchShader* get_fetch_shader(const uint32_t* regs, uint64_t* keyOut
         }
         g_fetch[h] = fs;
     }
-    L.frame = R.frame;
-    L.key = h;
-    L.gen = gen;
-    L.prog = prog;
-    L.sizeWord = sizeWord;
-    L.byteSize = size;
-    memcpy(L.strides, strides, sizeof strides);
-    L.fs = fs;
     if (fs) {
         ae.frame = R.frame;
         ae.key = h;
@@ -5193,7 +5172,6 @@ static ReplaySetup replay_setup(uint32_t* regs, bool vertex, const uint8_t* code
     // program's key: a wrong shader for a live draw, e.g. a black sky)
     g_program_hashes.erase(prog);
     program_hot(prog).addr = 0;
-    g_fetch_last.frame = ~0ull;
     if (fsSize) {
         g_program_hashes.erase(fsProg);
         program_hot(fsProg).addr = 0;
@@ -7362,8 +7340,7 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
             g_ds.ib = u.buf;
             g_ds.ibType = indices.indexType;
         }
-        const bool canMerge = indices.type == VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST && instances == 1 && !g_occlusion_asked && !rp::enabled();
-        rec::CmdDrawIndexedCoalesce(cmd, indices.n, instances, (uint32_t)(u.offset / indices.elem), (int32_t)baseVertex, 0, canMerge);
+        vkCmdDrawIndexed(cmd, indices.n, instances, (uint32_t)(u.offset / indices.elem), (int32_t)baseVertex, 0);
     }
     prof_draw(regs[mmSQ_PGM_START_PS] << 8);
     if (prof) g_dprof.recCmd += dprof_ns() - tc0;
@@ -7503,7 +7480,6 @@ void reset_deferred_draws() {
     g_tv_page = {};
     g_corners = {};
     g_post_sh_epoch++;
-    g_fetch_last.frame = ~0ull;
     for (auto& e : g_fetch_addr) e.frame = ~0ull;
 }
 
