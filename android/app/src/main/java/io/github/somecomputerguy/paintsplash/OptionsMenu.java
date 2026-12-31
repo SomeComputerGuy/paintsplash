@@ -2166,7 +2166,15 @@ final class OptionsMenu extends Dialog {
         LinearLayout r = rowText(a.getString(R.string.opt_rumble),
                 d == null ? a.tv ? null : a.getString(R.string.opt_rumble_hint) : a.getString(R.string.opt_rumble_hint_missing, d.getName()));
         rumbleButton(r);
-        toggle(r, modBool("rumble", true), a::setRumble);
+        toggle(r, modBool("rumble", true), on -> {
+            a.setRumble(on);
+            fill();
+        });
+        if (a.prefs.getBoolean("rumble", true) && a.rumbler().adjustable()) {
+            usualNext = Rumble.NORMAL;
+            choice(row(R.string.opt_rumble_strength, 0), new String[] {a.getString(R.string.rumble_weak), a.getString(R.string.rumble_normal), a.getString(R.string.rumble_strong)}, a.rumbleStrength(), false,
+                    a::setRumbleStrength);
+        }
         if (a.tv) return;
         group(R.string.opt_group_touch);
         usualNext = OnscreenControls.UNTIL_TOUCHED;
@@ -2216,6 +2224,11 @@ final class OptionsMenu extends Dialog {
             a.applyControlsAppearance();
         });
         if (!live) dimLast();
+        if (Rumble.deviceVibrator(a) != null) {
+            usualNext = 0;
+            toggle(R.string.opt_touch_buzz, R.string.opt_touch_buzz_hint, a.prefs.getBoolean("touch_buzz", false), on -> a.prefs.edit().putBoolean("touch_buzz", on).apply());
+            if (!live) dimLast();
+        }
         toggle(R.string.opt_stick_follows, R.string.opt_stick_follows_hint, modBool("stick_follows", true), on -> {
             a.prefs.edit().putBoolean("stick_follows", on).apply();
             a.applyControlsAppearance();

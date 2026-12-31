@@ -348,6 +348,12 @@
     <string name="opt_shaders_hint">Startet das Spiel neu. Szenen laden langsamer und können ruckeln, bis der Cache neu aufgebaut ist.</string>
     <string name="opt_stick_follows">Linker Stick folgt dem Daumen</string>
     <string name="opt_stick_follows_hint">Der linke Stick wandert mit, wenn dein Daumen über seinen Rand gleitet. Aus: Er bleibt an seinem Platz.</string>
+    <string name="opt_rumble_strength">Stärke der Vibration</string>
+    <string name="rumble_weak">Schwach</string>
+    <string name="rumble_normal">Normal</string>
+    <string name="rumble_strong">Stark</string>
+    <string name="opt_touch_buzz">Kurz vibrieren beim Tippen</string>
+    <string name="opt_touch_buzz_hint">Dieses Gerät vibriert kurz, wenn du eine Taste auf dem Bildschirm drückst</string>
     <string name="opt_slot">Speicherstand %1$d</string>
     <string name="opt_slot_empty">Leer</string>
     <string name="opt_slot_incompatible">%1$s · aus einer anderen App-Version, kann nicht geladen werden</string>

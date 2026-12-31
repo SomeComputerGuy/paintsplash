@@ -344,6 +344,12 @@
     <string name="opt_shaders_hint">Reinicia o jogo. As cenas carregam mais devagar e podem engasgar até a cache ser refeita.</string>
     <string name="opt_stick_follows">Stick esquerdo segue o polegar</string>
     <string name="opt_stick_follows_hint">O stick esquerdo acompanha quando o polegar passa da borda. Desligado: fica no lugar.</string>
+    <string name="opt_rumble_strength">Força da vibração</string>
+    <string name="rumble_weak">Fraca</string>
+    <string name="rumble_normal">Normal</string>
+    <string name="rumble_strong">Forte</string>
+    <string name="opt_touch_buzz">Vibrar ao tocar</string>
+    <string name="opt_touch_buzz_hint">Este dispositivo vibra por um instante quando carregas num botão no ecrã</string>
     <string name="opt_slot">Estado guardado %1$d</string>
     <string name="opt_slot_empty">Vazio</string>
     <string name="opt_slot_incompatible">%1$s · de outra versão da aplicação, não pode ser carregado</string>

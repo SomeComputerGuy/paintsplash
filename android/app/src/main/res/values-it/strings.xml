@@ -348,6 +348,12 @@
     <string name="opt_shaders_hint">Riavvia il gioco. Le scene caricano più lentamente e possono scattare finché la cache non è ricostruita.</string>
     <string name="opt_stick_follows">Lo stick sinistro segue il pollice</string>
     <string name="opt_stick_follows_hint">Lo stick sinistro si sposta quando il pollice scivola oltre il bordo. No: resta al suo posto.</string>
+    <string name="opt_rumble_strength">Intensità della vibrazione</string>
+    <string name="rumble_weak">Debole</string>
+    <string name="rumble_normal">Normale</string>
+    <string name="rumble_strong">Forte</string>
+    <string name="opt_touch_buzz">Vibra al tocco</string>
+    <string name="opt_touch_buzz_hint">Questo dispositivo vibra per un attimo quando premi un pulsante sullo schermo</string>
     <string name="opt_slot">Stato %1$d</string>
     <string name="opt_slot_empty">Vuoto</string>
     <string name="opt_slot_incompatible">%1$s · da un\'altra versione dell\'app, non si può caricare</string>

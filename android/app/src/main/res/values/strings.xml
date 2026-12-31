@@ -354,6 +354,12 @@
     <string name="opt_shaders_hint">Restarts the game. Scenes load slower and may stutter until the cache is rebuilt.</string>
     <string name="opt_stick_follows">Left stick follows the thumb</string>
     <string name="opt_stick_follows_hint">The left stick moves along when your thumb slides past its edge. Off: it stays in place.</string>
+    <string name="opt_rumble_strength">Rumble strength</string>
+    <string name="rumble_weak">Weak</string>
+    <string name="rumble_normal">Normal</string>
+    <string name="rumble_strong">Strong</string>
+    <string name="opt_touch_buzz">Buzz at a touch</string>
+    <string name="opt_touch_buzz_hint">This device buzzes briefly when you press a button on the screen</string>
     <string name="opt_slot">Save state %1$d</string>
     <string name="opt_slot_empty">Empty</string>
     <string name="opt_slot_incompatible">%1$s · from another app version, can\'t be loaded</string>

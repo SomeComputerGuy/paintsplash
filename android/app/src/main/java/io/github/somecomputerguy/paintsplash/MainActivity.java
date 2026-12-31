@@ -2168,7 +2168,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void openSettings() { if (started && topDialog() == null) onMenu(); }
 
     static volatile boolean muted;
-    private int actionsHeld;
+    private int actionsHeld, touchedBefore;
 
     private void shortcut(int which) {
         if (!started || topDialog() != null || Native.startHoldState() != 0) return;
@@ -2204,7 +2204,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         int b = controls.buttons() | mapper.keyButtons, pad = easyButtons() ? easyInput() : mapper.padButtons;
         boolean minus = ((mapper.keyButtons | pad) & Native.MINUS) != 0;
-        boolean touch = (controls.buttons() & Native.MINUS) != 0;
+        int touched = controls.buttons();
+        if ((touched & ~touchedBefore) != 0 && prefs.getBoolean("touch_buzz", false)) rumbler().tap();
+        touchedBefore = touched;
+        boolean touch = (touched & Native.MINUS) != 0;
         if (touch != touchMinus) {
             touchMinus = touch;
             if (touch) selectPressed();
@@ -2325,10 +2328,19 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         else rumbler().stop();
     }
 
+    int rumbleStrength() { return MenuRules.pick(prefs.getInt("rumble_strength", Rumble.NORMAL), 3, Rumble.NORMAL); }
+
+    void setRumbleStrength(int which) {
+        prefs.edit().putInt("rumble_strength", which).apply();
+        rumbler().strength(which);
+        rumbler().confirm();
+    }
+
     Rumble rumbler() {
         if (rumble == null) {
             rumble = new Rumble(this);
             rumble.enabled = prefs.getBoolean("rumble", true);
+            rumble.strength(rumbleStrength());
             rumble.setController(lastController);
         }
         return rumble;

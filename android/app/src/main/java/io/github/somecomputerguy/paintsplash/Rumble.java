@@ -25,6 +25,22 @@ final class Rumble {
     private boolean playing, testing;
     private InputDevice controller;  // in use, or null (touch)
     boolean enabled = true;
+    private int amplitude = VibrationEffect.DEFAULT_AMPLITUDE;
+    static final int WEAK = 0, NORMAL = 1, STRONG = 2;
+
+    void strength(int which) { amplitude = which == WEAK ? 90 : which == STRONG ? 255 : VibrationEffect.DEFAULT_AMPLITUDE; }
+
+    /** the motor in use can run weaker and stronger */
+    boolean adjustable() {
+        for (Vibrator v : vibrators()) if (v.hasAmplitudeControl()) return true;
+        return false;
+    }
+
+    /** a button on the screen was touched; what the game sends to the same motor goes first */
+    void tap() {
+        Vibrator v = playing || testing ? null : deviceVibrator(context);
+        if (v != null) v.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK));
+    }
 
     Rumble(Context c) { context = c; }
 
@@ -64,7 +80,7 @@ final class Rumble {
         if (!enabled) return;
         stop();
         testing = true;
-        for (Vibrator v : vibrators()) v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE));
+        for (Vibrator v : vibrators()) v.vibrate(VibrationEffect.createOneShot(ms, amplitude));
         main.postDelayed(() -> testing = false, ms);
     }
 
@@ -74,8 +90,15 @@ final class Rumble {
         playing = true;
         long total = 0;
         for (long d : t) total += d;
-        if (t.length > 1) for (Vibrator v : vibrators()) v.vibrate(VibrationEffect.createWaveform(t, -1));
+        if (t.length > 1) for (Vibrator v : vibrators()) v.vibrate(waveform(t));
         main.postDelayed(this::playNext, Math.max(total, 1));
+    }
+
+    private VibrationEffect waveform(long[] t) {
+        if (amplitude == VibrationEffect.DEFAULT_AMPLITUDE) return VibrationEffect.createWaveform(t, -1);
+        int[] a = new int[t.length];
+        for (int i = 1; i < a.length; i += 2) a[i] = amplitude;
+        return VibrationEffect.createWaveform(t, a, -1);
     }
 
     // off/on durations in ms (starting with off), from 1/60 s steps: a step is on if either of its

@@ -344,6 +344,12 @@
     <string name="opt_shaders_hint">Herstart het spel. Scènes laden trager en kunnen haperen tot de cache opnieuw is opgebouwd.</string>
     <string name="opt_stick_follows">Linkerstick volgt de duim</string>
     <string name="opt_stick_follows_hint">De linkerstick schuift mee als je duim voorbij de rand glijdt. Uit: hij blijft op zijn plek.</string>
+    <string name="opt_rumble_strength">Sterkte van de trilling</string>
+    <string name="rumble_weak">Zwak</string>
+    <string name="rumble_normal">Normaal</string>
+    <string name="rumble_strong">Sterk</string>
+    <string name="opt_touch_buzz">Trillen bij aanraken</string>
+    <string name="opt_touch_buzz_hint">Dit apparaat trilt kort als je op een knop op het scherm drukt</string>
     <string name="opt_slot">Save state %1$d</string>
     <string name="opt_slot_empty">Leeg</string>
     <string name="opt_slot_incompatible">%1$s · van een andere app-versie, kan niet worden geladen</string>

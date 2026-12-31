@@ -348,6 +348,12 @@
     <string name="opt_shaders_hint">Redémarre le jeu. Les scènes chargent plus lentement et peuvent saccader jusqu\'à ce que le cache soit reconstruit.</string>
     <string name="opt_stick_follows">Le stick gauche suit le pouce</string>
     <string name="opt_stick_follows_hint">Le stick gauche suit quand votre pouce glisse au-delà de son bord. Non : il reste en place.</string>
+    <string name="opt_rumble_strength">Force des vibrations</string>
+    <string name="rumble_weak">Faible</string>
+    <string name="rumble_normal">Normale</string>
+    <string name="rumble_strong">Forte</string>
+    <string name="opt_touch_buzz">Vibrer au toucher</string>
+    <string name="opt_touch_buzz_hint">Cet appareil vibre brièvement quand vous appuyez sur un bouton à l\'écran</string>
     <string name="opt_slot">État %1$d</string>
     <string name="opt_slot_empty">Vide</string>
     <string name="opt_slot_incompatible">%1$s · d\'une autre version de l\'application, ne peut pas être chargé</string>

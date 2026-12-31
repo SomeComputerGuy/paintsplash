@@ -348,6 +348,12 @@
     <string name="opt_shaders_hint">ゲームを再起動します。キャッシュを作り直すまで、場面の読み込みがおそくなったりカクついたりします。</string>
     <string name="opt_stick_follows">Lスティックが指についてくる</string>
     <string name="opt_stick_follows_hint">親指がふちを越えるとLスティックも動きます。オフにすると元の位置に固定されます。</string>
+    <string name="opt_rumble_strength">振動の強さ</string>
+    <string name="rumble_weak">弱い</string>
+    <string name="rumble_normal">普通</string>
+    <string name="rumble_strong">強い</string>
+    <string name="opt_touch_buzz">タッチしたときに振動</string>
+    <string name="opt_touch_buzz_hint">画面のボタンを押すと、この端末が短く振動します</string>
     <string name="opt_slot">途中セーブ %1$d</string>
     <string name="opt_slot_empty">空き</string>
     <string name="opt_slot_incompatible">%1$s · 別バージョンのため読み込めません</string>

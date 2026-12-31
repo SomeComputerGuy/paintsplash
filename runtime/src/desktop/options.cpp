@@ -144,6 +144,7 @@ void apply(const std::string& name) {
     else if (name == "battle_speed") fast_scene::set_battle_speed(number(name, 1));
     else if (name == "fast_shaders") gfx::set_fast_shaders(on(false));
     else if (name == "rumble") pad::set_rumble(on(true));
+    else if (name == "rumble_strength") pad::set_rumble_strength(number(name, 1));
     else if (name == "detailed_log") platform::set_detailed_log(on(false));
     else cheats::set_option(name, number(name, 0));
 }
@@ -227,7 +228,7 @@ void apply_all() {
         if (dirty) save();
     }
     for (const char* name : {"res_scale", "res_scale_drc", "dyn_res", "edge_smoothing", "depth_of_field", "bloom_strength", "shadows", "sharp_shadows", "hdr_white", "aniso", "vsync",
-                             "tv_aspect", "frame_rate", "auto_state", "audio_boost_db", "surround_sound", "music_volume", "effects_volume", "easy_buttons", "rumble", "detailed_log",
+                             "tv_aspect", "frame_rate", "auto_state", "audio_boost_db", "surround_sound", "music_volume", "effects_volume", "easy_buttons", "rumble", "rumble_strength", "detailed_log",
                              "challenges", "challenge_enemy_dmg", "challenge_enemy_hp", "challenge_boss_paint", "challenge_battle_sets",
                              "challenge_unpainted", "challenge_thing_paint", "challenge_sleep_hammer", "challenge_kamek_hide",
                              "challenge_kamek_purple", "challenge_fewer_1up", "challenge_no_roshambo_coins",

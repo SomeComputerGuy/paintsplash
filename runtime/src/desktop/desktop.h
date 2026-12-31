@@ -71,6 +71,7 @@ void tap(uint32_t button);
 void refresh();
 bool settings_wanted();
 void set_rumble(bool on);
+void set_rumble_strength(int which);  // weak, normal, strong
 bool can_rumble();
 void test_rumble();
 struct Press {

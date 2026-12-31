@@ -30,7 +30,7 @@ namespace {
 constexpr int kTriggerDown = 16384, kStickUsed = 16384;
 constexpr Uint64 kTap = 100;
 constexpr size_t kPatterns = 5;
-constexpr Uint16 kMotor = 0x8000;
+constexpr Uint16 kMotors[] = {0x4000, 0x8000, 0xFFFF};
 constexpr Uint32 kTest = 400;
 constexpr Uint64 kSettings = 600;
 
@@ -53,6 +53,7 @@ std::condition_variable g_wake;
 SDL_JoystickID g_last = 0;
 std::deque<std::vector<bool>> g_patterns;
 bool g_stop_pattern = false, g_closed = false;
+Uint16 g_motor = kMotors[1];
 std::thread g_player;
 Uint64 g_tap_until = 0, g_hold_since = 0;
 uint32_t g_tap = 0, g_ignored = 0;
@@ -200,7 +201,7 @@ void play() {
             size_t end = i;
             while (end < steps.size() && steps[end] == steps[i]) end++;
             const auto run = std::chrono::microseconds((end - i) * 1000000 / 60);
-            if (steps[i]) motor(kMotor, (Uint32)(run.count() / 1000));
+            if (steps[i]) motor(g_motor, (Uint32)(run.count() / 1000));
             at += run;
             g_wake.wait_until(lk, at, [] { return g_stop_pattern || g_closed; });
             i = end;
@@ -337,6 +338,11 @@ void set_rumble(bool on) {
     if (!on) motor(0, 0);
 }
 
+void set_rumble_strength(int which) {
+    std::lock_guard<std::mutex> lk(g_mutex);
+    g_motor = kMotors[std::clamp(which, 0, 2)];
+}
+
 bool can_rumble() {
     std::lock_guard<std::mutex> lk(g_mutex);
     SDL_Gamepad* p = SDL_GetGamepadFromID(g_last);
@@ -345,7 +351,7 @@ bool can_rumble() {
 
 void test_rumble() {
     std::lock_guard<std::mutex> lk(g_mutex);
-    motor(kMotor, kTest);
+    motor(g_motor, kTest);
 }
 
 bool next(Press& p) {

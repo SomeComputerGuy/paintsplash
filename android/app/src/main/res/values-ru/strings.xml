@@ -348,6 +348,12 @@
     <string name="opt_shaders_hint">Перезапускает игру. Пока кэш не соберётся заново, сцены грузятся дольше и могут подтормаживать.</string>
     <string name="opt_stick_follows">Левый стик следует за пальцем</string>
     <string name="opt_stick_follows_hint">Левый стик сдвигается, когда палец уходит за его край. Выкл.: стик остаётся на месте.</string>
+    <string name="opt_rumble_strength">Сила вибрации</string>
+    <string name="rumble_weak">Слабая</string>
+    <string name="rumble_normal">Обычная</string>
+    <string name="rumble_strong">Сильная</string>
+    <string name="opt_touch_buzz">Вибрация при касании</string>
+    <string name="opt_touch_buzz_hint">Устройство коротко вибрирует, когда вы нажимаете кнопку на экране</string>
     <string name="opt_slot">Слот %1$d</string>
     <string name="opt_slot_empty">Пусто</string>
     <string name="opt_slot_incompatible">%1$s · из другой версии приложения, загрузить нельзя</string>

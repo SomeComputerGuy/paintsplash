@@ -280,6 +280,12 @@ void try_press(const pad::Press& p) {
 
 std::vector<Row> rows() {
     std::vector<Row> rows = {heading("opt_group_controller"), page("opt_page_controller", text("opt_page_controller_hint"), controller_page), easy_buttons(), button_pictures(), toggle("opt_rumble", "pc_rumble_hint", "rumble", true)};
+    if (options::number("rumble", 1))
+        rows.push_back({.kind = Row::Choice, .label = text("opt_rumble_strength"), .values = {text("rumble_weak"), text("rumble_normal"), text("rumble_strong")}, .at = std::clamp(options::number("rumble_strength", 1), 0, 2),
+                        .act = [](int i) {
+                            options::set("rumble_strength", i);
+                            pad::test_rumble();
+                        }, .usual = 1});
     if (options::number("rumble", 1) && pad::can_rumble())
         rows.push_back({.kind = Row::Open, .label = text("opt_rumble_test"), .act = [](int) { pad::test_rumble(); }});
     if (!controls::easy()) {
