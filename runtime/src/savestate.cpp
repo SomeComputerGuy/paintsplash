@@ -181,7 +181,8 @@ std::atomic<bool> g_left{false};
 std::atomic<bool> g_paused{false};
 std::atomic<int> g_writes{0};             // saves still being compressed / written (writes_pending)
 std::atomic<int> g_leaving{0};
-std::atomic<int> g_leave_outcome{0};
+std::atomic<Result> g_leave_outcome{Result::None};
+constexpr const char *kNoMemory = "too little free memory", *kWriteFailed = "write failed";
 int g_attempts = 0;
 std::atomic<bool> g_save_quiet{false};    // the pending save is an auto save (no message, no retries)
 std::atomic<int> g_auto_minutes{0};       // auto save interval, 0 off
@@ -597,7 +598,7 @@ void finish_save(int slot, bool quiet, FILE* f, bool ok, std::function<void(bool
     struct stat st{};
     stat(slot_path(slot).c_str(), &st);
     LOG("[savestate] %s: %s (%.1f MB on disk, %.0f ms)", slot_label(slot).c_str(), ok ? "written" : "WRITE FAILED", st.st_size / 1048576.0, ms);
-    if (done) try { done(ok, ok ? std::string() : "write failed"); } catch (...) {}
+    if (done) try { done(ok, ok ? "" : kWriteFailed); } catch (...) {}
     if (quiet && ok) return;
     std::lock_guard<std::mutex> lk(g_mu);
     g_result = {ok ? Result::Saved : Result::NotWritten, slot, g_result.serial + 1};
@@ -638,7 +639,7 @@ bool do_save(int slot, bool quiet) {
         LOG("[savestate] %s: not saved: %d MB above the low-memory line (needs %d)", slot_label(slot).c_str(), headroom,
             min_headroom_mb());
         if (!quiet) message(Result::NoMemory, slot, "%s: not saved (too little free memory, close other apps)", slot_label(slot, true).c_str());
-        return fail("too little free memory");
+        return fail(kNoMemory);
     }
     auto t0 = std::chrono::steady_clock::now();
     auto ms_since = [](std::chrono::steady_clock::time_point t) {
@@ -775,7 +776,7 @@ bool do_save(int slot, bool quiet) {
         commit_tmp_slot(slot, false);
         g_writes--;
         if (!cancelled && !quiet) message(Result::NotWritten, slot, "%s: write failed", slot_label(slot, true).c_str());
-        return fail(cancelled ? "cancelled" : "write failed");
+        return fail(cancelled ? "cancelled" : kWriteFailed);
     }
     io.unlock();
     auto done = take_done(slot);
@@ -1139,15 +1140,15 @@ void set_auto_interval(int minutes) {
 }
 int auto_interval() { return g_auto_minutes.load(); }
 
-int leave_outcome() { return g_leave_outcome.load(); }
+Result leave_outcome() { return g_leave_outcome.load(); }
 
 void save_on_leave() {
     if (g_hold.load()) {
-        g_leave_outcome = 2;
+        g_leave_outcome = Result::NotSaved;
         LOG("[savestate] leaving the app: NOT saved (the game has not started)");
         return;
     }
-    g_leave_outcome = 0;
+    g_leave_outcome = Result::None;
     g_leaving++;
     auto taken = std::make_shared<std::atomic<bool>>(false);
     std::thread([taken] {
@@ -1156,6 +1157,7 @@ void save_on_leave() {
         auto ms = [t0] { return std::chrono::duration<double, std::milli>(clock::now() - t0).count(); };
         struct Result { std::atomic<int> state{0}; std::string why; };
         std::string outcome;
+        ss::Result kind = ss::Result::NotSaved;
         for (int attempt = 1; outcome.empty(); attempt++) {
             auto r = std::make_shared<Result>();
             std::function<void(bool, const std::string&)> old;
@@ -1190,11 +1192,15 @@ void save_on_leave() {
             int slot = kLastSlot;
             if (!r->state && g_save_req.compare_exchange_strong(slot, 0)) outcome = "NOT saved (the game did not take it)";
             else if (!r->state) outcome = "still being written";
-            else if (r->state == 1) outcome = "saved";
-            else if ((r->why != "game busy" && r->why != "another save came first") || attempt >= 20) outcome = "NOT saved (" + r->why + ")";
+            else if (r->state == 1) outcome = "saved", kind = ss::Result::Saved;
+            else if ((r->why != "game busy" && r->why != "another save came first") || attempt >= 20) {
+                outcome = "NOT saved (" + r->why + ")";
+                if (r->why == kNoMemory) kind = ss::Result::NoMemory;
+                if (r->why == kWriteFailed) kind = ss::Result::NotWritten;
+            }
         }
         *taken = true;
-        g_leave_outcome = outcome == "saved" ? 1 : 2;
+        g_leave_outcome = kind;
         LOG("[savestate] leaving the app: %s after %.0f ms", outcome.c_str(), ms());
         g_leaving--;
     }).detach();

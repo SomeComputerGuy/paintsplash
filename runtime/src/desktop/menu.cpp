@@ -426,13 +426,15 @@ void restart_from_here() {
 }
 
 void watch_place() {
-    if (!g_saving_place || !ss::leave_outcome()) return;
+    if (!g_saving_place || ss::leave_outcome() == ss::Result::None) return;
     g_saving_place = false;
-    if (ss::leave_outcome() == 1) {
+    const ss::Result outcome = ss::leave_outcome();
+    if (outcome == ss::Result::Saved) {
         g_wish = Wish::Restart;
         return;
     }
-    ask("opt_restart", text("place_not_saved") + "\n\n" + text("restart_text"), {{text("opt_cancel"), Button::Cancel}, {text("res_restart_now"), Button::Main}}, [](int i) {
+    const std::string why = outcome == ss::Result::NotWritten ? text("place_not_saved") : result_text({outcome, ss::kLastSlot});
+    ask("opt_restart", why + "\n\n" + text("restart_text"), {{text("opt_cancel"), Button::Cancel}, {text("res_restart_now"), Button::Main}}, [](int i) {
         if (i == 1) g_wish = Wish::Restart;
         else last_session::stay();
     });

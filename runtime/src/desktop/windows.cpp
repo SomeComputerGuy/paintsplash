@@ -164,6 +164,17 @@ SDL_DisplayID display_without(SDL_Window* other) {
     return found;
 }
 
+bool on_a_display(const SDL_Rect& window) {
+    SDL_DisplayID* all = SDL_GetDisplays(nullptr);
+    bool found = false;
+    for (int i = 0; all && all[i] && !found; i++) {
+        SDL_Rect display;
+        found = SDL_GetDisplayBounds(all[i], &display) && SDL_HasRectIntersection(&window, &display);
+    }
+    SDL_free(all);
+    return found;
+}
+
 void destroy(ANativeWindow& w) {
 #ifdef __APPLE__
     if (w.view) SDL_Metal_DestroyView(w.view);
@@ -174,7 +185,7 @@ void destroy(ANativeWindow& w) {
 }
 
 bool create(ANativeWindow& w, const char* title, const Frame& frame, SDL_Window* other) {
-    w.sdl = SDL_CreateWindow(title, frame.width, frame.height, flags());
+    w.sdl = frame.open(title, flags(), display_without(other));
     if (!w.sdl) {
         LOG("[window] cannot open a window: %s", SDL_GetError());
         return false;
@@ -186,12 +197,7 @@ bool create(ANativeWindow& w, const char* title, const Frame& frame, SDL_Window*
         return false;
     }
 #endif
-    if (frame.placed()) frame.apply(w.sdl);
-    else if (const SDL_DisplayID display = display_without(other)) {
-        Frame there = frame;
-        there.x = there.y = SDL_WINDOWPOS_CENTERED_DISPLAY(display);
-        there.apply(w.sdl);
-    }
+    frame.apply(w.sdl);
     read_size(w);
     return true;
 }
@@ -346,8 +352,23 @@ Frame Frame::of(SDL_Window* window) const {
     return f;
 }
 
+// made in its place, never moved there: on Windows a move to a display with another scaling changes the size
+SDL_Window* Frame::open(const char* title, SDL_WindowFlags flags, SDL_DisplayID otherwise) const {
+    SDL_Point at{x, y};
+    if (!placed() || !on_a_display({x, y, width, height})) at.x = at.y = otherwise ? SDL_WINDOWPOS_CENTERED_DISPLAY(otherwise) : SDL_WINDOWPOS_UNDEFINED;
+    const SDL_PropertiesID p = SDL_CreateProperties();
+    SDL_SetStringProperty(p, SDL_PROP_WINDOW_CREATE_TITLE_STRING, title);
+    SDL_SetNumberProperty(p, SDL_PROP_WINDOW_CREATE_X_NUMBER, at.x);
+    SDL_SetNumberProperty(p, SDL_PROP_WINDOW_CREATE_Y_NUMBER, at.y);
+    SDL_SetNumberProperty(p, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, width);
+    SDL_SetNumberProperty(p, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, height);
+    SDL_SetNumberProperty(p, SDL_PROP_WINDOW_CREATE_FLAGS_NUMBER, (Sint64)flags);
+    SDL_Window* window = SDL_CreateWindowWithProperties(p);
+    SDL_DestroyProperties(p);
+    return window;
+}
+
 void Frame::apply(SDL_Window* window) const {
-    if (placed()) SDL_SetWindowPosition(window, x, y);
     if (maximised) SDL_MaximizeWindow(window);
     if (fullscreen) SDL_SetWindowFullscreen(window, true);
 }

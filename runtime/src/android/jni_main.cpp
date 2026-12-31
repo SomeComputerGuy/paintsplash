@@ -845,7 +845,7 @@ JNI_FN(void, saveStateOnLeave)(JNIEnv*, jclass) { if (g_started) ss::save_on_lea
 JNI_FN(jint, stateWritesPending)(JNIEnv*, jclass) { return ss::writes_pending(); }
 JNI_FN(jboolean, saveWriting)(JNIEnv*, jclass) { return fs_save_busy(std::chrono::steady_clock::now()); }
 JNI_FN(jint, saveFailures)(JNIEnv*, jclass) { return fs_save_failures(); }
-JNI_FN(jint, leaveStateOutcome)(JNIEnv*, jclass) { return ss::leave_outcome(); }
+JNI_FN(jint, leaveStateOutcome)(JNIEnv*, jclass) { return (jint)ss::leave_outcome(); }
 // the latest save state result: {serial, slot, result (savestate.h)}
 JNI_FN(jintArray, saveStateResult)(JNIEnv* env, jclass) {
     const ss::LastResult r = ss::last_result();

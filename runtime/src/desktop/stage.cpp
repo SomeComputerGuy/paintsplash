@@ -59,7 +59,7 @@ float Stage::seconds() const { return (float)(now() - started_) / 1000; }
 
 bool Stage::open(const windows::Options& o) {
     if (window_ || windowless_) return true;
-    window_ = SDL_CreateWindow("Paint Splash", o.game.width, o.game.height, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN);
+    window_ = o.game.open("Paint Splash", SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN);
     renderer_ = window_ ? SDL_CreateRenderer(window_, nullptr) : nullptr;
     if (!renderer_) {
         close();

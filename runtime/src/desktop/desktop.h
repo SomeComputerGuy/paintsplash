@@ -14,14 +14,16 @@ namespace desktop {
 namespace windows {
 gfx::HdrOffer hdr_offer();
 struct Frame {
-    int width = 1280, height = 720;  // the normal window, also while it is maximised or in full screen
+    // the normal window, also while it is maximised or in full screen, as SDL counts: Windows and X11 pixels, Mac and Wayland points
+    int width = 1280, height = 720;
     int x = SDL_WINDOWPOS_CENTERED, y = SDL_WINDOWPOS_CENTERED;
     bool maximised = false, fullscreen = false;
 
     void follow(SDL_Window* window);
     Frame of(SDL_Window* window) const;
     bool placed() const { return x != SDL_WINDOWPOS_CENTERED; }
-    void apply(SDL_Window* window) const;
+    SDL_Window* open(const char* title, SDL_WindowFlags flags, SDL_DisplayID otherwise = 0) const;  // otherwise: the display for a window without a place
+    void apply(SDL_Window* window) const;  // maximised, full screen
 
     SDL_Rect seen{};
     Uint64 since = 0;

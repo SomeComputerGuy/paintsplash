@@ -101,7 +101,6 @@ void request_load(int slot, std::function<void(bool ok, const std::string& why)>
 // the app goes to the background (UI thread): saves into kLastSlot; returns once the game has been
 // stopped and its state taken (the rest is written in the background), at most ~1 s
 void save_on_leave();
-int leave_outcome();
 int writes_pending();                   // saves taken but not yet on disk (quitting waits for them)
 void set_auto_interval(int minutes);    // 0: no auto saves
 // the memory Android has above its low-memory line (MainActivity, every 2 s); below min_headroom_mb (savestate.cpp, 96 MB)
@@ -109,6 +108,7 @@ void set_auto_interval(int minutes);    // 0: no auto saves
 void set_memory_headroom(int mb);
 int auto_interval();
 enum class Result { None, Saved, Loaded, NoMemory, NotSaved, NotWritten, NotLoaded };
+Result leave_outcome();                 // of the last save_on_leave: None while it goes on, then Saved, NoMemory, NotSaved (the game was busy) or NotWritten
 struct LastResult {
     Result result = Result::None;
     int slot = 0, serial = 0;

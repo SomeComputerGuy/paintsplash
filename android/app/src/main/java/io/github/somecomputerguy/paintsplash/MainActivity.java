@@ -783,14 +783,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     boolean keeps = !sessionOver && leaveState();
                     if (keeps) Native.saveStateOnLeave();
                     whenWritten(R.string.opt_restart, () -> whenInFront(() -> {
-                        if (keeps && Native.leaveStateOutcome() != 1) askRestartUnsaved();
+                        if (keeps && Native.leaveStateOutcome() != STATE_SAVED) askRestartUnsaved();
                         else restartApp();
                     }));
                 }).show();
     }
 
     private void askRestartUnsaved() {
-        new GameDialog(this).title(R.string.opt_restart).message(getString(R.string.place_not_saved) + "\n\n" + getString(R.string.restart_text))
+        int why = Native.leaveStateOutcome();
+        String text = why == STATE_NOT_WRITTEN ? getString(R.string.place_not_saved) : stateResult(LAST_SLOT, why == 0 ? STATE_NOT_SAVED : why);
+        new GameDialog(this).title(R.string.opt_restart).message(text + "\n\n" + getString(R.string.restart_text))
                 .cancelable(false)
                 .button(R.string.opt_cancel, () -> {
                     switching = false;
@@ -2850,7 +2852,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         keepScreenOn();
         // Android may end the app any time once it's in the background, without a word: the moment it
         // leaves is the last chance for a state (taken now while the game still runs, written after)
-        if (!leaveSaved || Native.leaveStateOutcome() == 2) saveOnLeave();
+        if (!leaveSaved || Native.leaveStateOutcome() > STATE_SAVED) saveOnLeave();
         updateDrcDisplay();
         menuMusic();
         if (!isChangingConfigurations()) SetupMusic.stop(this, false);
@@ -3466,7 +3468,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         });
     }
 
-    private static final int STATE_NOT_SAVED = 4;
+    private static final int STATE_SAVED = 1, STATE_NOT_SAVED = 4, STATE_NOT_WRITTEN = 5;
 
     private void whenStateDone(long atLeast, long atMost, Runnable start, java.util.function.Consumer<int[]> then) {
         final int before = Native.saveStateResult()[0];
