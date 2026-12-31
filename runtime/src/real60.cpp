@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -30,7 +31,9 @@ const Code kSites[] = {
     {0x02329000, "bla import.paintsplash.Real60RunGround"}, {0x02328CC8, "bla import.paintsplash.Real60RunGround"},
     {0x0225FA84, "bla import.paintsplash.Real60StateWaits"},
     {0x023288B8, "bla import.paintsplash.Real60RunSpeed"}, {0x023288E0, "bla import.paintsplash.Real60RunSpeedSet"},
-    {0x0232AF00, "bla import.paintsplash.Real60AirSpeed"}, {0x0232AF5C, "bla import.paintsplash.Real60AirSpeed"}, {0x0231D184, "bla import.paintsplash.Real60MarioStopped"},
+    {0x0232AF00, "bla import.paintsplash.Real60AirSpeed"}, {0x0232AF5C, "bla import.paintsplash.Real60AirSpeed"}, {0x023355A8, "bla import.paintsplash.Real60AirStops"},
+    {0x02330510, "bla import.paintsplash.Real60SlopeStops"}, {0x02329044, "bla import.paintsplash.Real60WalkWaits"}, {0x023290A0, "bla import.paintsplash.Real60WalkWaits"},
+    {0x0231D184, "bla import.paintsplash.Real60MarioStopped"}, {0x0231D22C, "bla import.paintsplash.Real60MarioWay"}, {0x0231C8B0, "bla import.paintsplash.Real60Add_31_31_11"},
     {0x02280224, "bla import.paintsplash.Real60ItemFloor"}, {0x0228DAB8, "bla import.paintsplash.Real60FigureMeets"},
     {0x022C42C8, "bla import.paintsplash.Real60ItemBorn"},
     {0x02415DD0, "bla import.paintsplash.Real60Up_0_12"},
@@ -627,14 +630,12 @@ int g_shown = 0;  // pictures of the whole step that is open
 int g_step = 1, g_step_before = 1, g_rounds = 0, g_wholes = 0, g_taken = kStepParts;  // g_rounds: whole steps that begin in this picture, g_wholes: that end in it
 bool g_handed = false;  // g_taken went to the display
 bool g_mid = false, g_open = false, g_last = false;       // the picture begins, ends in the middle of a whole step
-uint32_t g_picture = 0, g_began = 0, g_rise_picture = 0;  // g_began: the picture with the first part of the whole step that is open at the start of this one
-int g_rise_ticks = 0;
+uint32_t g_picture = 0, g_began = 0;  // g_began: the picture with the first part of the whole step that is open at the start of this one
 uint32_t g_pressed = 0, g_released = 0, g_pad_picture = 0;
 struct Buttons {
     uint32_t pressed = 0, released = 0;
 } g_first, g_first_before;  // what the first scripts of this and of the last whole step saw
 double g_factor = 1;
-double g_rise = 0;
 float g_kept[std::size(kSteps)], g_seen[std::size(kSteps)];
 bool g_speed_set = false, g_speed_lent = false, g_speed_mixed = false;
 int g_speed_left = 0;
@@ -912,8 +913,6 @@ HLE(paintsplash, Real60Step) {
         g_speed_set = false;
         g_speed_left = 0;
         g_pressed = g_released = 0;
-        g_rise = 0;
-        g_rise_ticks = 0;
     }
     g_on = next_on;
     g_split = next_split;
@@ -1308,6 +1307,7 @@ Kept<Item> g_items, g_figures, g_mario;
 struct Whole {
     uint32_t object = 0, table = 0, picture = 0;
     std::array<uint32_t, 3> start = {}, now = {}, shown = {};  // the place at the beginning of the whole step and of this picture, and what the picture before showed
+    std::array<uint32_t, 3> last = {};  // the last place when the whole step began
 } g_whole;
 std::array<uint32_t, 3> load3(uint32_t at) { return {ld32(at), ld32(at + 4), ld32(at + 8)}; }
 
@@ -1351,7 +1351,7 @@ void keep_mario() {
     const uint32_t table = ld32(object + kTable);
     const bool goes_on = g_mid && g_whole.object == object && g_whole.table == table && g_whole.picture + 1 == g_picture;
     const auto now = load3(object + kPlace);
-    g_whole = {object, table, g_picture, goes_on ? g_whole.start : now, now, g_whole.shown};
+    g_whole = {object, table, g_picture, goes_on ? g_whole.start : now, now, g_whole.shown, goes_on ? g_whole.last : load3(object + kLastPlace)};
     if (g_mid && !goes_on) g_whole.object = 0;
 }
 void swap_last_place(uint32_t item, Item& i) {
@@ -1597,6 +1597,42 @@ HLE(paintsplash, Real60AirSpeed) {
         speed = begin;
     }
     c->f[12].ps0 = c->f[12].ps1 = speed;
+}
+
+namespace {
+bool kept_whole(uint32_t mario) { return g_whole.object == mario && g_whole.picture == g_picture; }
+// how much of a whole step has gone since g_whole.last (without it: in this picture)
+double steps_gone(bool kept) { return (double)(kept && g_mid ? g_done + g_step : g_step) / g_parts; }
+}
+
+// In a fall he stops when he lets go of the stick and has gone less than half of his way in a step, on a slope when he hardly moves any more: a part of a step is always less.
+// Asked when the whole step ends, for its whole way.
+namespace {
+void stops(Cpu* c, uint32_t mario, int way, int limit, double limit_ticks, bool squares) {
+    double gone = c->f[way].ps0, least = c->f[limit].ps0;
+    if (splits()) {
+        if (half_step()) return cr_set_f(c, 0, 1, 0);
+        const bool kept = kept_whole(mario);
+        const double part = steps_gone(kept);
+        if (kept) {
+            auto went = [&](int k) { return ldf32(mario + kPlace + 4 * k) - std::bit_cast<float>(g_whole.last[k]); };
+            const float x = went(0), z = went(2);
+            gone = squares ? (double)x * x + (double)z * z : std::sqrt((double)x * x + (double)z * z);
+        }
+        gone = (float)(gone / (squares ? part * part : part));
+        least = (float)(least * limit_ticks);
+    }
+    cr_set_f(c, 0, gone, least);
+}
+}
+HLE(paintsplash, Real60AirStops) { stops(c, c->r[31], 11, 12, 1, true); }
+HLE(paintsplash, Real60SlopeStops) { stops(c, c->r[31], 1, 10, (double)g_parts / g_step, false); }
+
+// On a ledge he waits a moment before he walks: in the step in which that is over he goes his whole way.
+HLE(paintsplash, Real60WalkWaits) {
+    double left = ldf32(c->r[29] + 480);
+    if (splits() && half_step()) left -= ldf32(c->r[12] + 136) * (double)(g_parts - g_done - g_step) / g_step;
+    c->f[13].ps0 = c->f[13].ps1 = (float)left;
 }
 
 // Mario changes from standing to walking to running at the beginning of a picture of the game, and gets faster by another part in each: a change asked for inside a whole step waits for the next one.
@@ -2193,23 +2229,23 @@ HLE(paintsplash, Real60Jump) {
     c->f[1].ps0 = c->f[1].ps1 = (float)(c->f[1].ps0 + way);
 }
 
+// Mario under a ceiling: asked when the whole step ends, for its whole way. Before the move the game keeps how far he wants to go; it is compared with limits for a step (fast or slow against
+// the ceiling, up into an enemy), so that is always the way of a whole step.
+HLE(paintsplash, Real60MarioWay) {
+    const uint32_t mario = c->r[3], way = mario + 2480;
+    stf32(way + 8, (float)c->f[0].ps0);
+    if (!splits()) return;
+    const bool kept = kept_whole(mario);
+    const double gone = kept ? ldf32(mario + kPlace + 4) - std::bit_cast<float>(g_whole.last[1]) : ldf32(way + 4);
+    stf32(way + 4, (float)(gone / steps_gone(kept)));
+}
 HLE(paintsplash, Real60Rise) {
-    const double rise = c->f[30].ps0 - c->f[1].ps0, speed = c->f[31].ps0;
-    double seen = rise;
-    if (g_on) {
-        if (!g_rounds) {
-            const bool chain = g_rise_picture + 1 == g_picture;
-            g_rise = (chain ? g_rise : 0) + rise;
-            g_rise_ticks = (chain ? g_rise_ticks : 0) + g_step_before;
-            g_rise_picture = g_picture;
-            seen = speed;
-        } else if (g_step < g_parts) {
-            const bool chain = g_rise_picture + 1 == g_picture;
-            seen += chain ? g_rise : 0;
-            if (!chain || g_rise_ticks + g_step_before < g_parts) seen += speed;
-        }
+    double rise = c->f[30].ps0 - c->f[1].ps0;
+    if (splits()) {
+        const bool kept = kept_whole(c->r[31]);
+        rise = half_step() ? c->f[31].ps0 : (kept ? c->f[30].ps0 - std::bit_cast<float>(g_whole.last[1]) : rise) / steps_gone(kept);
     }
-    c->f[12].ps0 = c->f[12].ps1 = (float)seen;
+    c->f[12].ps0 = c->f[12].ps1 = (float)rise;
 }
 
 HLE(paintsplash, Real60Letters) {
@@ -3195,6 +3231,7 @@ REAL60_ADD(3, 0, 31)
 REAL60_ADD(3, 7, 31)
 REAL60_ADD(3, 9, 31)
 REAL60_ADD(3, 11, 30)
+REAL60_ADD(31, 31, 11)
 REAL60_ADD(3, 12, 31)
 REAL60_ADD(3, 13, 31)
 REAL60_ADD(7, 8, 31)
