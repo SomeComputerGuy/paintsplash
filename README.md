@@ -355,6 +355,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 - **Skip battle card flick** (off from the start): confirms your painted battle cards automatically without needing to flick them upward
 - **Faster battle card menu** (off from the start): the panels and cards move in and out faster; choosing and painting keep their normal speed
 - **Battle speed** (off from the start): animations and waiting in battles run 2 or 3 times as fast; choosing cards, timed attacks, blocks and speech keep their normal speed
+- **Show enemy HP bars** (off from the start): in battle a small bar under each enemy shows how much HP it has left
 - **Show enemy damage numbers** (off from the start): shows floating damage numbers when enemies take damage in battle
 - **Show card stats and enemy max HP** (off from the start): adds card attack power and paint cost to card descriptions, and max HP to enemy names (labels are in English)
 - **Equal battle cards on one pile** (off from the start): in battle, cards that are the same lie on one pile that shows how many there are, so a big deck is quick to look through

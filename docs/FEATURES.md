@@ -83,6 +83,7 @@
 - Skip battle card flick
 - Faster battle card menu
 - Battle speed (2 or 3 times)
+- Show enemy HP bars
 - Show enemy damage numbers
 - Show card stats and enemy max HP
 - Equal battle cards on one pile that shows how many there are

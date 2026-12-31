@@ -1826,6 +1826,7 @@ final class OptionsMenu extends Dialog {
         usualNext = 0;
         choice(R.string.opt_battle_speed, R.string.opt_battle_speed_hint, new String[]{a.getString(R.string.opt_off), "×2", "×3"},
                 Math.max(1, Math.min(3, a.prefs.getInt("battle_speed", 1))) - 1, i -> a.setCheatNumber("battle_speed", i + 1));
+        toggle(R.string.opt_hp_bars, R.string.opt_hp_bars_hint, modBool("hp_bars", false), on -> a.setBool("hp_bars", on));
         toggle(R.string.opt_show_damage, R.string.opt_show_damage_hint, modBool("show_damage", false), on -> a.setBool("show_damage", on));
         toggle(R.string.opt_show_stats, R.string.opt_show_stats_hint, modBool("show_stats", false), on -> a.setBool("show_stats", on));
         toggle(R.string.opt_card_piles, R.string.opt_card_piles_hint, modBool("card_piles", false), on -> a.setBool("card_piles", on));

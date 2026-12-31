@@ -855,6 +855,8 @@
     <string name="opt_fast_cards_hint">バトルメニューのパネルやカードの出入りが速くなります。カード選びと色ぬりはいつもの速さのままです。</string>
     <string name="opt_battle_speed">バトルの速さ</string>
     <string name="opt_battle_speed_hint">バトル中の動きや待ち時間が速くなります。カード選び、タイミングを合わせる攻撃、ガード、会話はいつもの速さのままです。</string>
+    <string name="opt_hp_bars">敵のHPバーを表示</string>
+    <string name="opt_hp_bars_hint">バトル中、それぞれの敵の下に残りHPを示す小さなバーが出ます。</string>
     <string name="opt_show_damage">敵へのダメージ数を表示</string>
     <string name="opt_show_damage_hint">バトルで敵がダメージを受けたときにダメージ数値を表示します。</string>
     <string name="opt_show_stats">カードの能力と敵の最大HPを表示</string>

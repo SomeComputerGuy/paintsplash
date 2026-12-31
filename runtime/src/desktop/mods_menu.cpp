@@ -182,6 +182,7 @@ std::vector<Row> rows() {
                             toggle("opt_auto_flick", "opt_auto_flick_hint", "auto_flick", false),
                             toggle("opt_fast_cards", "opt_fast_cards_hint", "fast_cards", false),
                             battle_speed(),
+                            toggle("opt_hp_bars", "opt_hp_bars_hint", "hp_bars", false),
                             toggle("opt_show_damage", "opt_show_damage_hint", "show_damage", false),
                             toggle("opt_show_stats", "opt_show_stats_hint", "show_stats", false),
                             toggle("opt_card_piles", "opt_card_piles_hint", "card_piles", false)};

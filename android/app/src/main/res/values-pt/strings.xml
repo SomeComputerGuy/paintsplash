@@ -852,6 +852,8 @@
     <string name="opt_fast_cards_hint">Os painéis e as cartas do menu de combate entram e saem mais depressa. Escolher e pintar mantêm a velocidade normal.</string>
     <string name="opt_battle_speed">Velocidade de combate</string>
     <string name="opt_battle_speed_hint">As animações e as esperas nos combates são mais rápidas. A escolha de cartas, os ataques com ritmo, as defesas e os diálogos mantêm a velocidade normal.</string>
+    <string name="opt_hp_bars">Mostrar barras de PV dos inimigos</string>
+    <string name="opt_hp_bars_hint">Em combate, uma pequena barra por baixo de cada inimigo mostra os PV que lhe restam.</string>
     <string name="opt_show_damage">Mostrar dano nos inimigos</string>
     <string name="opt_show_damage_hint">Mostra números de dano flutuantes quando os inimigos sofrem dano em combate.</string>
     <string name="opt_show_stats">Mostrar dados das cartas e PV máx. dos inimigos</string>

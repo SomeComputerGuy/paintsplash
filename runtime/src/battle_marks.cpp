@@ -8,6 +8,7 @@
 #include "card_piles.h"
 #include "game_state.h"
 #include "hard_mode.h"
+#include "hp_bars.h"
 #include "release.h"
 #include "runtime.h"
 #include "savestate.h"
@@ -173,6 +174,7 @@ HLE(battle_marks, BattleEnds) {
     const uint32_t layout = c->r[3];
     card_piles::battle_ends(c);
     hard_mode::battle_ends(c);
+    hp_bars::battle_ends(c);
     guest_call(c, kFree, {layout});
 }
 }

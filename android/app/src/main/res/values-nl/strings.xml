@@ -852,6 +852,8 @@
     <string name="opt_fast_cards_hint">De panelen en kaarten van het gevechtsmenu komen en gaan sneller. Kiezen en verven houden hun normale snelheid.</string>
     <string name="opt_battle_speed">Gevechtssnelheid</string>
     <string name="opt_battle_speed_hint">Animaties en wachttijden in gevechten gaan sneller. Kaarten kiezen, aanvallen met timing, blokkeren en gesprekken houden hun normale snelheid.</string>
+    <string name="opt_hp_bars">HP-balken van vijanden tonen</string>
+    <string name="opt_hp_bars_hint">In gevechten toont een balkje onder elke vijand hoeveel HP hij nog heeft.</string>
     <string name="opt_show_damage">Schade aan vijanden tonen</string>
     <string name="opt_show_damage_hint">Toont zwevende schadegetallen wanneer vijanden schade oplopen in gevechten.</string>
     <string name="opt_show_stats">Kaartwaarden en max-HP vijanden tonen</string>
