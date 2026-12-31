@@ -75,11 +75,13 @@ float highest() { return live() && !fg::loaded() ? kLight : 1.0f; }
 
 bool open_cut(std::string& s, game_effects::Effect effect) {
     const bool curve = effect == game_effects::TONE_CURVE;
+    const std::string highest = "intBitsToFloat(uf_remappedPS[0].w)";
     int n = 0;
     for (const std::string c : {"x", "y", "z"}) {
-        const std::string value = (curve ? "PV1f" : "R0f.") + c, cut = curve ? "min(" + value + ", 1.0)" : "clamp(" + value + ", 0.0, 1.0)";
+        const std::string cut = curve ? "min(PV1f" + c + ", 1.0)" : "clampFI32(R0i." + c + ")";
         const size_t at = s.find(cut);
-        if (at != std::string::npos && ++n) s.replace(at, cut.size(), (curve ? "min(" + value : "clamp(" + value + ", 0.0") + ", intBitsToFloat(uf_remappedPS[0].w))");
+        if (at != std::string::npos && ++n)
+            s.replace(at, cut.size(), curve ? "min(PV1f" + c + ", " + highest + ")" : "floatBitsToInt(clamp(intBitsToFloat(R0i." + c + "), 0.0, " + highest + "))");
     }
     if (n != 3) LOG("[hdr] the %s looks different (%d of 3): highlights stay at white", curve ? "tone curve" : "contrast pass", n);
     return n == 3;
