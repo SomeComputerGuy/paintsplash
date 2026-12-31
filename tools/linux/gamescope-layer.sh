@@ -23,14 +23,18 @@ get glm https://github.com/g-truc/glm/archive/0af55ccecd98d4e5a8d1fad7de25ba429d
 # the same headers as the program
 HEADERS=$(grep -A1 'FetchContent_Declare(vulkan_headers' "$SRC/cmake/desktop.cmake")
 get headers "$(grep -oE 'https://[^ ]+' <<< "$HEADERS")" "$(sed -nE 's/.*SHA256=([0-9a-f]{64}).*/\1/p' <<< "$HEADERS")"
+CXX=$(command -v g++-12 || command -v g++)
 mkdir out
+# vkroots names <format> for its log lines, which GCC 12 does not have: {fmt} is the same
+if ! "$CXX" -std=c++20 -fsyntax-only -x c++ - <<< '#include <format>' 2> /dev/null; then
+  printf '#define FMT_HEADER_ONLY\n#include "%s/runtime/third_party/fmt/include/fmt/format.h"\nnamespace std { using fmt::format; using fmt::format_string; }\n' "$SRC" > out/format
+fi
 for p in gamescope-swapchain gamescope-limiter; do
   wayland-scanner private-code gamescope/protocol/$p.xml out/$p-protocol.c
   wayland-scanner client-header gamescope/protocol/$p.xml out/$p-client-protocol.h
-  gcc -O2 -fPIC -c -o out/$p.o out/$p-protocol.c
+  "${CXX/g++/gcc}" -O2 -fPIC -c -o out/$p.o out/$p-protocol.c
 done
-CXX=$(command -v g++-12 || command -v g++)
-$CXX -std=c++20 -O2 -DNDEBUG -DDISABLE_ZENITY -Wno-volatile -fPIC -shared -s -Wl,--no-undefined -ffile-prefix-map="$WORK"=. -Iheaders/include -Ivkroots -Iglm -Iout \
+"$CXX" -std=c++20 -O2 -DNDEBUG -DDISABLE_ZENITY -Wno-volatile -fPIC -shared -s -Wl,--no-undefined -ffile-prefix-map="$WORK"=. -Iheaders/include -Ivkroots -Iglm -Iout \
   -o out/layer.so gamescope/layer/VkLayer_FROG_gamescope_wsi.cpp out/*.o -lwayland-client -lX11-xcb -lxcb -lX11
 NAME=VkLayer_FROG_gamescope_wsi
 install -D -m 755 out/layer.so "$FILES/lib/lib${NAME}_$CPU.so"
