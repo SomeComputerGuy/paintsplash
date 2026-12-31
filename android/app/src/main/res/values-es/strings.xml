@@ -362,6 +362,12 @@
     <string name="opt_profile_hint">Aplica de una vez los ajustes de gráficos, tasa de fotogramas y pantallas hechos para un dispositivo. Al cambiar uno, pasa a Personalizado. Al volver a Personalizado se recuperan tus ajustes.</string>
     <string name="opt_best">Buscar los mejores ajustes</string>
     <string name="opt_best_hint">Mide durante un minuto qué ajustes gráficos aguanta este dispositivo y pregunta antes de cambiar nada</string>
+    <string name="opt_slow_hint">Ofrecerlo si el juego va lento</string>
+    <string name="opt_slow_hint_hint">Una vez por cada selección de ajustes gráficos, unos segundos en la parte inferior de la imagen. No en combates ni películas, al ahorrar energía o con el dispositivo caliente.</string>
+    <string name="slow_hint">¿Va lento? %1$s: %2$s</string>
+    <string name="slow_hint_hold">Mantén %1$s</string>
+    <string name="slow_hint_tap">Toca aquí</string>
+    <string name="slow_hint_never">No ofrecerlo más</string>
     <string name="best_ask">Juega antes unos segundos y párate donde haya mucho movimiento: los ataques de un combate son lo que más exige, Puerto Prisma menos. La imagen actual se dibuja una y otra vez durante un minuto, dos como máximo. Mientras tanto, el juego está parado.\n\nHas elegido «%1$s». ¿Qué resolución, sombras y efectos aguanta así este dispositivo? Puedes parar en cualquier momento y nada cambia hasta que digas que sí.</string>
     <string name="best_go">Empezar</string>
     <string name="best_starting">Midiendo...\n\nEl juego está parado. El dispositivo puede calentarse.</string>

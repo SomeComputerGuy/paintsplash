@@ -4734,6 +4734,7 @@ static PlayedWith played_with() {
 }
 static LastPictures g_played;  // all with g_played_with and at one place
 static PlayedWith g_played_with;
+static unsigned g_played_setup = 0;
 static std::atomic<uint64_t> g_game_us{0}, g_place{0};
 static std::atomic<bool> g_pausing{false}, g_stood{false};
 void note_game_time(uint64_t us) { g_game_us.store(us, std::memory_order_relaxed); }
@@ -4751,6 +4752,7 @@ static void note_played(double ms) {
     const uint64_t place = g_place.load(std::memory_order_relaxed);
     const bool stood = g_pausing || g_stood.exchange(false), moved = std::exchange(before, place) != place;
     std::lock_guard<std::mutex> lk(g_perf_mu);
+    if (g_played_with != with) g_played_setup++;
     if (g_played_with != with || moved || !place) {
         g_played.clear();
         rp::forget_cost();
@@ -4808,8 +4810,9 @@ Play last_play() {
     Play p{.between = now.between != 0};
     {
         std::lock_guard<std::mutex> lk(g_perf_mu);
+        p.setup = g_played_setup;
         if (g_played_with != now || !g_played.enough()) return p;
-        p = {true, p.between, g_played.steady(), g_played.game(), g_played.scale()};
+        p = {true, p.between, p.setup, g_played.steady(), g_played.game(), g_played.scale()};
     }
     if (rp::enabled()) p.between_fixed_ms = rp::cost().fixed, p.between_sized_ms = rp::cost().sized;
     else if (fg::loaded()) p.between_fixed_ms = fg::gpu_ms();  // works on the window's picture

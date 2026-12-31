@@ -362,6 +362,12 @@
     <string name="opt_profile_hint">Setzt die für ein Gerät gemachten Grafik-, Bildraten- und Bildschirmeinstellungen auf einmal. Wird eine davon geändert, wird daraus „Eigene“. Zurück auf „Eigene“ holt deine Einstellungen wieder.</string>
     <string name="opt_best">Beste Einstellungen finden</string>
     <string name="opt_best_hint">Misst etwa eine Minute lang, welche Grafikeinstellungen dieses Gerät schafft, und fragt, bevor es etwas ändert</string>
+    <string name="opt_slow_hint">Anbieten, wenn das Spiel zu langsam ist</string>
+    <string name="opt_slow_hint_hint">Einmal je Auswahl der Grafikeinstellungen, ein paar Sekunden lang unten im Bild. Nicht in Kämpfen und Filmen, beim Stromsparen oder wenn das Gerät heiß ist.</string>
+    <string name="slow_hint">Zu langsam? %1$s: %2$s</string>
+    <string name="slow_hint_hold">%1$s halten</string>
+    <string name="slow_hint_tap">Hier tippen</string>
+    <string name="slow_hint_never">Nie mehr anbieten</string>
     <string name="best_ask">Spiele zuerst ein paar Sekunden und halte dann an, wo viel los ist: Angriffe im Kampf brauchen am meisten, Port Prisma weniger. Das jetzige Bild wird etwa eine Minute lang, höchstens zwei, immer wieder gezeichnet. Das Spiel steht solange still.\n\nDu hast „%1$s“ gewählt. Welche Auflösung, Schatten und Effekte schafft dieses Gerät damit? Du kannst jederzeit abbrechen, und nichts ändert sich, bevor du zustimmst.</string>
     <string name="best_go">Starten</string>
     <string name="best_starting">Messung läuft...\n\nDas Spiel steht still. Das Gerät kann warm werden.</string>

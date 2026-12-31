@@ -17,6 +17,7 @@
 #include "../input.h"
 #include "../platform.h"
 #include "../runtime.h"
+#include "../ui/texts.h"
 #include "controls.h"
 #include "desktop.h"
 #include "options.h"
@@ -466,6 +467,13 @@ std::string button(int slot, const char* none) {
     const button_pictures::Look look = button_pictures::look();
     if (g_keys_used || look.style == button_art::Style::Keyboard) return g_keys.code[slot] == controls::kNone ? none : controls::key_name(g_keys.code[slot]);
     return look.names[slot].empty() ? none : controls::word(look.names[slot]);
+}
+
+std::string settings_button() {
+    const Open* p = g_keys_used ? nullptr : find(g_last);
+    if (!p) return "Esc";
+    const std::string plus = controls::mark(p->about, p->map.code[controls::kPlus]);
+    return controls::easy() ? plus : ui::text("slow_hint_hold", {plus});
 }
 
 void maps_changed() {

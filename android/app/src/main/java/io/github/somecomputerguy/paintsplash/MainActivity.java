@@ -1980,6 +1980,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         updateDrcDisplay();
         updateLayout();
         showFastScene();
+        showSlowHint();
         if (controls != null) {
             boolean line = (Native.gameState & Native.STATE_CUT_LINE) != 0;
             controls.cutting = padShown && (line || cutOnTop());
@@ -2858,6 +2859,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void leaveGame() {
         resumed = false;
+        slowHint.show(null, null);
         keyHandler.removeCallbacks(awayCheck);
         setAway(false);
         if (started && Native.startHoldState() == 0) continued();
@@ -3105,6 +3107,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (openMenu != null && openMenu.isShowing()) {
             openMenu.getWindow().setWindowAnimations(0);
             openMenu.closeToGame();
+            return;
+        }
+        if (slowHint.shown()) {
+            followSlowHint();
             return;
         }
         if (menuWaiting) return;
@@ -4877,6 +4883,40 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         fastButton = button;
         if (now == Native.STATE_FAST) prefs.edit().putBoolean("fast_scene_used", true).apply();
         fastHint.show(pictureFrame(), now == Native.STATE_FAST ? getString(R.string.fast_scene_on) : button == null ? null : getString((Native.gameState & Native.STATE_FILM) != 0 ? R.string.film_hint : R.string.fast_scene_hint, shown(button)));
+    }
+
+    private final MicHint slowHint = new MicHint(android.view.Gravity.BOTTOM);
+    private boolean slow;
+
+    /** "Find the best settings" for a few seconds while the game is too slow: what opens the settings, or a tap, starts it */
+    private void showSlowHint() {
+        boolean now = (Native.gameState & Native.STATE_SLOW) != 0;
+        if (now == slow) return;
+        slow = now;
+        if (!now) slowHint.show(null, null);
+        else if (resumed && topDialog() == null && surface != null && surface.getParent() instanceof FrameLayout && SafeStart.used("slow_hint", prefs.getBoolean("slow_hint", true))
+                && !heldBack() && BestSettings.firstOffer(this))
+            slowHint.show(pictureFrame(), getString(R.string.slow_hint, settingsButton(), getString(R.string.opt_best)), this::followSlowHint);
+    }
+
+    /** the system slows the device to save the battery or against heat */
+    private boolean heldBack() {
+        android.os.PowerManager p = getSystemService(android.os.PowerManager.class);
+        return p.isPowerSaveMode() || p.getCurrentThermalStatus() != android.os.PowerManager.THERMAL_STATUS_NONE;
+    }
+
+    private String settingsButton() {
+        if (lastInput == KEYS) return "Esc";
+        if (lastInput == PAD && padInUse() != null) {
+            String plus = GameFont.sign(InputMapper.word(this, mapper.name(mapper.map[InputMapper.SETTINGS])));
+            return easyButtons() ? plus : getString(R.string.slow_hint_hold, plus);
+        }
+        return getString(tv ? R.string.opt_back : R.string.slow_hint_tap);
+    }
+
+    private void followSlowHint() {
+        slowHint.show(null, null);
+        BestSettings.offer(this);
     }
 
     private FrameLayout pictureFrame() {

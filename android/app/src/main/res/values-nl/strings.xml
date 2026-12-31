@@ -358,6 +358,12 @@
     <string name="opt_profile_hint">Zet in één keer de instellingen voor graphics, framerate en schermen die voor een apparaat gemaakt zijn. Verander je er één, dan wordt het Aangepast. Terug naar Aangepast zet je eigen instellingen terug.</string>
     <string name="opt_best">Beste instellingen zoeken</string>
     <string name="opt_best_hint">Meet ongeveer een minuut welke grafische instellingen dit apparaat aankan en vraagt het voordat er iets verandert</string>
+    <string name="opt_slow_hint">Aanbieden als het spel te traag is</string>
+    <string name="opt_slow_hint_hint">Eén keer per keuze van grafische instellingen, een paar seconden onder in het beeld. Niet in gevechten of films, bij energiebesparing of als het apparaat heet is.</string>
+    <string name="slow_hint">Te traag? %1$s: %2$s</string>
+    <string name="slow_hint_hold">Houd %1$s ingedrukt</string>
+    <string name="slow_hint_tap">Tik hier</string>
+    <string name="slow_hint_never">Nooit meer aanbieden</string>
     <string name="best_ask">Speel eerst een paar seconden en stop dan waar veel gebeurt: aanvallen in een gevecht vragen het meest, Kleurpoort minder. Het huidige beeld wordt ongeveer een minuut lang, hoogstens twee, steeds opnieuw getekend. Het spel staat zolang stil.\n\nJe hebt ‘%1$s’ gekozen. Welke resolutie, schaduwen en effecten kan dit apparaat daarmee aan? Je kunt altijd stoppen, en er verandert niets voordat je ja zegt.</string>
     <string name="best_go">Starten</string>
     <string name="best_starting">Bezig met meten...\n\nHet spel staat stil. Het apparaat kan warm worden.</string>

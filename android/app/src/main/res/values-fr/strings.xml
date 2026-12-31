@@ -362,6 +362,12 @@
     <string name="opt_profile_hint">Applique en une fois les réglages graphiques, de fréquence d\'images et d\'écrans prévus pour un appareil. En modifier un le fait passer à Personnalisé. Revenir à Personnalisé rétablit vos réglages.</string>
     <string name="opt_best">Trouver les meilleurs réglages</string>
     <string name="opt_best_hint">Mesure pendant une minute environ les réglages graphiques que cet appareil peut tenir, puis demande avant de changer quoi que ce soit</string>
+    <string name="opt_slow_hint">Le proposer si le jeu est trop lent</string>
+    <string name="opt_slow_hint_hint">Une fois par choix de réglages graphiques, quelques secondes en bas de l\'image. Pas en combat ni pendant les films, en économie d\'énergie ou si l\'appareil est chaud.</string>
+    <string name="slow_hint">Trop lent ? %1$s : %2$s</string>
+    <string name="slow_hint_hold">Maintenir %1$s</string>
+    <string name="slow_hint_tap">Touchez ici</string>
+    <string name="slow_hint_never">Ne plus proposer</string>
     <string name="best_ask">Jouez d\'abord quelques secondes, puis arrêtez-vous là où il se passe beaucoup de choses : les attaques d\'un combat demandent le plus, Port-Barbouille moins. L\'image actuelle est dessinée encore et encore pendant une minute environ, deux au plus. Le jeu est arrêté pendant ce temps.\n\nVous avez choisi « %1$s ». Quelle résolution, quelles ombres et quels effets cet appareil tient-il ainsi ? Vous pouvez arrêter à tout moment, et rien ne change avant votre accord.</string>
     <string name="best_go">Commencer</string>
     <string name="best_starting">Mesure en cours...\n\nLe jeu est arrêté. L\'appareil peut chauffer.</string>

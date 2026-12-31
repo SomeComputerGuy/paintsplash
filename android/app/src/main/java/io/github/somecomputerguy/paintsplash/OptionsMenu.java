@@ -1518,7 +1518,10 @@ final class OptionsMenu extends Dialog {
         group(R.string.opt_group_picture);
         String[] profiles = {a.getString(R.string.preset_custom), a.getString(R.string.profile_ayn_thor), a.getString(R.string.profile_shield_pro), a.getString(R.string.profile_pixel_pro), a.getString(R.string.profile_pixel), a.getString(R.string.profile_orange_pi)};
         choice(R.string.opt_profile, R.string.opt_profile_hint, profiles, Profiles.current(a.prefs), i -> Profiles.apply(a, i));
-        submenu(R.string.opt_best, R.string.opt_best_hint, "", () -> BestSettings.ask(a, rateName(frameRate(frameRates())), this::fill));
+        submenu(R.string.opt_best, R.string.opt_best_hint, "", () -> BestSettings.ask(a, rateName(a), this::fill));
+        indentNext = true;
+        usualNext = 1;
+        toggle(R.string.opt_slow_hint, R.string.opt_slow_hint_hint, modBool("slow_hint", true), on -> a.prefs.edit().putBoolean("slow_hint", on).apply());
         pageRow(R.string.opt_page_res, R.string.opt_page_res_hint,
                 a.resolutionLabel(MainActivity.RES_SCALES[indexOf(MainActivity.RES_SCALES, a.prefs.getString("res_scale", "auto"), 0)], 720), this::resolutionPage);
         if (a.aspectMatters()) {
@@ -1530,7 +1533,7 @@ final class OptionsMenu extends Dialog {
         int rate = frameRate(rates);
         String[] rateNames = new String[rates.length];
         for (int i = 0; i < rates.length; i++)
-            rateNames[i] = rateName(rates[i]);
+            rateNames[i] = rateName(a, rates[i]);
         usualNext = indexOf(rates, FrameRate.current(usual("fps_generated", false), FrameRate.generated(false, usual(FrameRate.KEY_120, false)), false, 2, rates));
         choice(R.string.opt_interp, R.string.opt_interp_hint, rateNames, indexOf(rates, rate), i -> {
             a.setNativeFps(FrameRate.base(rates[i]));
@@ -1554,7 +1557,10 @@ final class OptionsMenu extends Dialog {
         pageRow(R.string.opt_page_advanced, GpuDrivers.supported() ? R.string.opt_page_advanced_hint_driver : R.string.opt_page_advanced_hint, "", this::advancedPage);
     }
 
-    private String rateName(int rate) {
+    /** the frame rate the player chose, as the settings name it */
+    static String rateName(MainActivity a) { return rateName(a, a.frameRate(FrameRate.values(a.hasFrameGenDll(), a.displayHz()))); }
+
+    private static String rateName(MainActivity a, int rate) {
         return a.getString(FrameRate.lossless(rate) ? R.string.fps_lossless : FrameRate.builtin(rate) ? R.string.fps_builtin : R.string.fps_native,
                 FrameRate.fps(rate), FrameRate.times(rate), FrameRate.base(rate));
     }

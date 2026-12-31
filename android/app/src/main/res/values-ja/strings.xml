@@ -362,6 +362,12 @@
     <string name="opt_profile_hint">端末向けの画質・フレームレート・画面設定をまとめて切り替えます。一部を変えると「カスタム」になり、戻すと自分の設定が復元されます。</string>
     <string name="opt_best">最適な設定を探す</string>
     <string name="opt_best_hint">この端末で無理なく動く画質設定を約1分で測ります。確認するまで何も変わりません</string>
+    <string name="opt_slow_hint">動作が重いときに案内する</string>
+    <string name="opt_slow_hint_hint">画質設定の組み合わせごとに一度だけ、画面の下に数秒表示します。バトル中やムービー中、省電力中、端末が熱いときは出ません。</string>
+    <string name="slow_hint">動作が重いときは %1$s：%2$s</string>
+    <string name="slow_hint_hold">%1$sを長押し</string>
+    <string name="slow_hint_tap">ここをタップ</string>
+    <string name="slow_hint_never">今後は表示しない</string>
     <string name="best_ask">先に数秒間遊んでから、にぎやかな場面で止めてください。いちばん負荷が高いのはバトルの攻撃中で、イロドリタウンはそれより軽めです。今の画面を約1分間（最長2分）くり返し描いて測ります。その間、ゲームは止まっています。\n\n選ばれているのは「%1$s」です。この端末でどの解像度・影・効果まで保てるかを調べます。いつでも中止でき、「使う」を選ぶまで何も変わりません。</string>
     <string name="best_go">はじめる</string>
     <string name="best_starting">測定中...\n\nゲームは止まっています。端末が温かくなることがあります。</string>

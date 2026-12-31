@@ -41,6 +41,7 @@
 #include "../ui/texts.h"
 #include "../vk/vk_window.h"
 #include "backup.h"
+#include "best_menu.h"
 #include "crash_page.h"
 #include "desktop.h"
 #include "last_session.h"
@@ -525,6 +526,7 @@ int run(int argc, char** argv) {
         SDL_Event event;
         if (SDL_WaitEventTimeout(&event, menu::is_open() ? 1 : pointer::runs() ? 5 : windows::shown() && !level_page::shown() ? 50 : 15)) {
             do {
+                if (overlay::event(event)) continue;
                 pad::event(event);
                 if (menu::is_open()) menu::event(event);
                 open &= windows::event(event) && stage.pass(event);
@@ -535,7 +537,7 @@ int run(int argc, char** argv) {
         windows::tick();
         last_session::tick();
         start_goes_on(windows::shown());
-        if (windows::shown() && pad::settings_wanted()) menu::open();
+        if (windows::shown() && pad::settings_wanted()) overlay::offers() ? best_menu::offer() : menu::open();
         wish = menu::tick();
         if (windows::shown()) level_page::tick();
         if (windows::shown() && !covered && !menu::is_open()) overlay::tick(windows::game());

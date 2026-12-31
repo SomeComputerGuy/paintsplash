@@ -5709,6 +5709,8 @@ static void pipeline_budget_step();
 static std::atomic<int> g_mem_headroom{-1};
 void set_memory_headroom(int mb) { g_mem_headroom = mb; }
 int memory_headroom() { return g_mem_headroom.load(std::memory_order_relaxed); }
+static std::atomic<bool> g_prepares{false};
+bool prepares_effects() { return g_prepares.load(std::memory_order_relaxed); }
 void cache_warm_step() {
     static const bool few = std::thread::hardware_concurrency() <= 4;
     const int maxInFlight = !few ? std::max(1, (int)compile_threads() - 1) : g_game_waiting > 0 ? 0 : 1;
@@ -5727,6 +5729,7 @@ void cache_warm_step() {
     if ((R.frame & 255) == 0) shader_use_save();
     if (g_pending_pipelines.empty()) free_modules();
     if (g_pending_pipelines.empty() && g_deferred_modules.empty()) first_visit::step(maxInFlight);
+    g_prepares = !g_pending_pipelines.empty() || !g_deferred_modules.empty() || !first_visit::g_building.empty();
     pipeline_budget_step();
     save_caches_by_time();
     if (queued && g_pending_pipelines.empty()) {

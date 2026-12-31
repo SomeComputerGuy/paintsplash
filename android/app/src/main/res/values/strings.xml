@@ -368,6 +368,12 @@
     <string name="opt_profile_hint">Sets the graphics, frame rate and screen settings made for a device at once. Changing one of them makes it Custom. Going back to Custom brings back your own settings.</string>
     <string name="opt_best">Find the best settings</string>
     <string name="opt_best_hint">Measures for about a minute which graphics settings this device can hold, then asks before it changes anything</string>
+    <string name="opt_slow_hint">Offer it when the game is too slow</string>
+    <string name="opt_slow_hint_hint">Once for each choice of graphics settings, for a few seconds at the bottom of the picture. Not in battles or films, while saving power, or when the device is hot.</string>
+    <string name="slow_hint">Running slow? %1$s: %2$s</string>
+    <string name="slow_hint_hold">Hold %1$s</string>
+    <string name="slow_hint_tap">Tap here</string>
+    <string name="slow_hint_never">Never offer this</string>
     <string name="best_ask">Play for a few seconds first, then stop where a lot is going on: attacks in a battle need the most, Port Prisma less. The picture you are at now is drawn again and again for about a minute, at most two. The game stands still meanwhile.\n\nYou chose “%1$s”. Which resolution, shadows and effects does this device hold with that? You can stop at any time, and nothing changes before you say yes.</string>
     <string name="best_go">Start</string>
     <string name="best_starting">Measuring...\n\nThe game stands still. The device may get warm.</string>

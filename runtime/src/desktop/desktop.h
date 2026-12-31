@@ -88,6 +88,7 @@ controls::Pad about(SDL_JoystickID id);
 controls::Push stick_of(SDL_JoystickID id, bool right);  // as it is pushed, before the dead zone
 std::string button(int slot, const char* none = "\u2014");  // the name of what does the Wii U's button now, as the game's pictures show it
 controls::ButtonMap map_of(SDL_JoystickID id);
+std::string settings_button();  // what opens the settings now, in words
 void maps_changed();
 void tell_marks();
 bool take_new(controls::Pad& pad);

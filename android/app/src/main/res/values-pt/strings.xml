@@ -358,6 +358,12 @@
     <string name="opt_profile_hint">Aplica de uma vez as definições de gráficos, taxa de fotogramas e ecrãs feitas para um dispositivo. Mudar uma delas passa a Personalizado. Voltar a Personalizado repõe as tuas definições.</string>
     <string name="opt_best">Encontrar as melhores definições</string>
     <string name="opt_best_hint">Mede durante cerca de um minuto que definições gráficas este dispositivo aguenta e pergunta antes de mudar seja o que for</string>
+    <string name="opt_slow_hint">Propor se o jogo estiver lento</string>
+    <string name="opt_slow_hint_hint">Uma vez por cada escolha de definições gráficas, durante uns segundos no fundo da imagem. Não em batalhas nem filmes, a poupar energia ou com o dispositivo quente.</string>
+    <string name="slow_hint">Está lento? %1$s: %2$s</string>
+    <string name="slow_hint_hold">Mantém %1$s premido</string>
+    <string name="slow_hint_tap">Toca aqui</string>
+    <string name="slow_hint_never">Não voltar a propor</string>
     <string name="best_ask">Joga primeiro alguns segundos e para onde houver muito movimento: os ataques numa batalha são o que mais exige, o Porto das Cores menos. A imagem atual é desenhada vezes sem conta durante cerca de um minuto, dois no máximo. Entretanto, o jogo está parado.\n\nEscolheste «%1$s». Que resolução, sombras e efeitos aguenta assim este dispositivo? Podes parar a qualquer momento, e nada muda antes de dizeres que sim.</string>
     <string name="best_go">Começar</string>
     <string name="best_starting">A medir...\n\nO jogo está parado. O dispositivo pode aquecer.</string>

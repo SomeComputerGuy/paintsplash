@@ -403,7 +403,7 @@ std::vector<Row> graphics() {
     two.hint = text("pc_two_windows_hint", {second_window_key()});
     two.usual = 0;
     const Row profile{.kind = Row::Choice, .label = text("opt_profile"), .hint = text("opt_profile_hint"), .values = profiles::names(), .at = profiles::chosen(), .act = profiles::choose};
-    std::vector<Row> rows = {heading("opt_group_picture"), profile, best_menu::row(scale_name, rate_name), page("opt_page_res", text("opt_page_res_hint"), resolutions),
+    std::vector<Row> rows = {heading("opt_group_picture"), profile, best_menu::row(), best_menu::hint_row(), page("opt_page_res", text("opt_page_res_hint"), resolutions),
             aspect(),
             rate, lossless::row(), page("opt_page_quality", text("opt_page_quality_hint"), quality), page("opt_page_looks", text("opt_page_looks_hint"), looks),
             overlay::row(), heading("opt_page_screen"),
@@ -606,12 +606,6 @@ int key_way(SDL_Scancode key) {
     return -1;
 }
 
-void when_open(std::function<void()> say) {
-    if (is_open()) return say();
-    g_pending = std::move(say);
-    g_wanted = true;
-}
-
 void load_unkept(const ss::LastResult& r) {
     ask("act_load_state", result_text(r), {{text("opt_cancel"), Button::Cancel}, {text("load_anyway"), Button::Normal}}, [slot = r.slot](int i) {
         if (i != 1) return;
@@ -647,6 +641,7 @@ void prepare(const std::string& game, const std::string& folder, const std::stri
     g_game = game;
     g_folder = folder;
     g_languages = languages;
+    best_menu::use_names(scale_name, rate_name);
     srand((unsigned)SDL_GetTicksNS());
     menu_audio::prepare(game);
     g_loading = std::async(std::launch::async, [game, folder] {
@@ -671,6 +666,12 @@ ui::Rows with_reset(ui::Rows page) {
         rows.insert(data, Row{.kind = Row::Delete, .label = text("opt_reset_page"), .hint = text("opt_reset_page_hint"), .values = {text("reset_settings_go")}, .act = [page](int) { ask_reset(page); }});
         return rows;
     };
+}
+
+void when_open(std::function<void()> say) {
+    if (is_open()) return say();
+    g_pending = std::move(say);
+    g_wanted = true;
 }
 
 void tell(const std::string& words) {

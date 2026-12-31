@@ -15,6 +15,25 @@ final class BestSettings {
                 .button(R.string.opt_cancel, null).button(R.string.best_go, () -> start(a, rate, changed)).primary().show();
     }
 
+    /** the question over the game, asked by the hint */
+    static void offer(MainActivity a) {
+        String rate = OptionsMenu.rateName(a);
+        new GameDialog(a).title(R.string.opt_best).message(a.getString(R.string.best_ask, rate)).button(R.string.opt_cancel, null)
+                .button(R.string.slow_hint_never, () -> a.prefs.edit().putBoolean("slow_hint", false).apply())
+                .button(R.string.best_go, () -> start(a, rate, () -> {})).primary().show();
+    }
+
+    /** true once for every choice of settings */
+    static boolean firstOffer(MainActivity a) {
+        StringBuilder all = new StringBuilder(OptionsMenu.rateName(a));
+        for (String option : Native.bestOptions()) all.append(' ').append(now(a, option));
+        all.append(' ').append(a.prefs.getInt("dyn_res_min", 0)).append(a.prefs.getBoolean("smaa", false)).append(a.prefs.getBoolean("fsr", false));
+        java.util.Set<String> seen = new java.util.HashSet<>(a.prefs.getStringSet("slow_hint_seen", java.util.Set.of()));
+        if (!seen.add(Integer.toHexString(all.toString().hashCode()))) return false;
+        a.prefs.edit().putStringSet("slow_hint_seen", seen).apply();
+        return true;
+    }
+
     private static int now(MainActivity a, String option) {
         switch (option) {
             case "res_scale": case "res_scale_drc": return SafeStart.used(option, MainActivity.scalePercent(a.prefs.getString(option, "auto")));

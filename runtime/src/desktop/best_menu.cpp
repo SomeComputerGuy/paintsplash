@@ -1,5 +1,7 @@
 #include "best_menu.h"
 
+#include <SDL3/SDL.h>
+
 #include "../best_settings.h"
 #include "desktop.h"
 #include "rows.h"
@@ -89,14 +91,44 @@ void show(const best_settings::Report& r) {
 
 }  // namespace
 
-ui::Row row(std::string (*scale_name)(int percent, int lines), std::string (*rate_name)()) {
+void use_names(std::string (*scale_name)(int percent, int lines), std::string (*rate_name)()) {
     g_scale_name = scale_name;
     g_rate_name = rate_name;
+}
+
+ui::Row row() {
     return {.kind = Row::Open, .label = text("opt_best"), .hint = text("opt_best_hint"), .act = [](int) {
                 ask("opt_best", text("best_ask", {g_rate_name()}), {{text("opt_cancel"), Button::Cancel}, {text("best_go"), Button::Main}}, [](int i) {
                     if (i == 1) start();
                 });
             }};
+}
+
+ui::Row hint_row() {
+    Row r = toggle("opt_slow_hint", "opt_slow_hint_hint", "slow_hint", true);
+    r.indent = true;
+    return r;
+}
+
+bool first_offer() {
+    std::string all;
+    for (const Named& n : kNamed) all += std::to_string(options::number(n.option, n.usual)) + " ";
+    for (const char* o : {"frame_rate", "dyn_res", "smaa", "fsr"}) all += std::to_string(options::number(o, 0)) + " ";
+    char key[16];
+    snprintf(key, sizeof key, "%08x.", SDL_crc32(0, all.data(), all.size()));
+    const std::string seen = options::word("slow_hint_seen");
+    if (seen.find(key) != std::string::npos) return false;
+    options::set("slow_hint_seen", seen + key);
+    return true;
+}
+
+void offer() {
+    when_open([] {
+        ask("opt_best", text("best_ask", {g_rate_name()}), {{text("opt_cancel"), Button::Cancel}, {text("slow_hint_never"), Button::Normal}, {text("best_go"), Button::Main}}, [](int i) {
+            if (i == 1) options::set("slow_hint", 0);
+            if (i == 2) start();
+        });
+    });
 }
 
 void tick() {

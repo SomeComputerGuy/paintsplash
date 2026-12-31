@@ -362,6 +362,12 @@
     <string name="opt_profile_hint">Imposta in una volta le impostazioni di grafica, frequenza dei fotogrammi e schermi pensate per un dispositivo. Modificarne una lo rende Personalizzato. Tornando a Personalizzato ritrovi le tue impostazioni.</string>
     <string name="opt_best">Trova le impostazioni migliori</string>
     <string name="opt_best_hint">Misura per circa un minuto quali impostazioni grafiche regge questo dispositivo e chiede prima di cambiare qualcosa</string>
+    <string name="opt_slow_hint">Proponilo se il gioco è troppo lento</string>
+    <string name="opt_slow_hint_hint">Una volta per ogni scelta di impostazioni grafiche, per qualche secondo in fondo all\'immagine. Non in battaglia o nei filmati, in risparmio energetico o se il dispositivo è caldo.</string>
+    <string name="slow_hint">Troppo lento? %1$s: %2$s</string>
+    <string name="slow_hint_hold">Tieni premuto %1$s</string>
+    <string name="slow_hint_tap">Tocca qui</string>
+    <string name="slow_hint_never">Non proporlo più</string>
     <string name="best_ask">Gioca prima qualche secondo, poi fermati dove succede molto: gli attacchi in battaglia richiedono di più, Porto Prisma meno. L\'immagine attuale viene disegnata più e più volte per circa un minuto, due al massimo. Intanto il gioco è fermo.\n\nHai scelto «%1$s». Quale risoluzione, quali ombre ed effetti regge così questo dispositivo? Puoi fermarti in qualsiasi momento e nulla cambia prima del tuo sì.</string>
     <string name="best_go">Inizia</string>
     <string name="best_starting">Misurazione in corso...\n\nIl gioco è fermo. Il dispositivo può scaldarsi.</string>
