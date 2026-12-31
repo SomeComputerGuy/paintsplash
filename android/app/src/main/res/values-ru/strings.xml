@@ -63,7 +63,7 @@
     <string name="opt_buttons_custom">Свои</string>
     <string name="opt_buttons_default">По умолчанию</string>
     <string name="opt_buttons_hint">Какая кнопка геймпада нажимает какую кнопку Wii U</string>
-    <string name="opt_buttons_note">Выберите кнопку Wii U, затем нажмите кнопку геймпада для неё. Если эта кнопка геймпада уже занята, кнопки меняются местами, так что у каждой кнопки Wii U остаётся своя. Home / Guide и удержание Select всегда открывают меню. В меню выбирает кнопка, назначенная как A на Wii U.</string>
+    <string name="opt_buttons_note">Выберите кнопку Wii U, затем нажмите кнопку геймпада для неё. Если эта кнопка геймпада уже занята, кнопки меняются местами, так что у каждой кнопки Wii U остаётся своя. Home / Guide и удержание %1$s всегда открывают меню. В меню выбирает кнопка, назначенная как A на Wii U.</string>
     <string name="opt_buttons_note_easy">Выберите кнопку Wii U, затем нажмите кнопку геймпада для неё. Если эта кнопка геймпада уже занята, кнопки меняются местами, так что у каждой кнопки Wii U остаётся своя. Home / Guide всегда открывает меню. В меню выбирает кнопка, назначенная как A на Wii U.</string>
     <string name="opt_buttons_press">Нажмите кнопку геймпада для %1$s (сейчас: %2$s).\n\nHome / Guide или «Отмена» оставят как есть.</string>
     <string name="btn_bottom">Нижняя кнопка (%1$s)</string>
@@ -179,8 +179,8 @@
     <string name="opt_intro_skip_hint">Новая игра начинается без вступительного видео.</string>
     <string name="opt_instant_text">Мгновенный текст</string>
     <string name="opt_instant_text_hint">Реплики сразу появляются целиком.</string>
-    <string name="opt_talk_on">Удерживать A: разговор идёт дальше</string>
-    <string name="opt_talk_on_hint">Пока вы держите A или палец на изображении GamePad, разговоры идут сами. На вопросах они останавливаются.</string>
+    <string name="opt_talk_on">Удерживать %1$s: разговор идёт дальше</string>
+    <string name="opt_talk_on_hint">Пока вы держите %1$s или палец на изображении GamePad, разговоры идут сами. На вопросах они останавливаются.</string>
     <string name="opt_unused_cards">Возвращать неиспользованные карты</string>
     <string name="opt_unused_cards_hint">Боевые карты, которые вы выбрали, но не использовали, вернутся в колоду вместе с краской.</string>
     <string name="opt_card_upgrades">Улучшение карт</string>
@@ -200,7 +200,7 @@
     <string name="opt_page_controller">Настройка кнопок</string>
     <string name="opt_page_controller_hint">Посмотреть и попробовать, что делает каждая кнопка, или изменить её</string>
     <string name="opt_easy_buttons">Простые кнопки</string>
-    <string name="opt_easy_buttons_hint">%1$s открывает настройки; %2$s выводит из пройденного уровня, а на карте мира открывает меню игры. На уровне крестовина вниз открывает меню игры, крестовина вверх закрывает его.</string>
+    <string name="opt_easy_buttons_hint">%1$s открывает настройки; %2$s выводит из пройденного уровня, а на карте мира открывает меню игры. На уровне %3$s открывает меню игры, %4$s закрывает его.</string>
     <string name="opt_button_pictures">Изображения кнопок</string>
     <string name="opt_button_pictures_hint">Кнопки, которые игра показывает в репликах, меню и боях. Авто: кнопки вашего контроллера.</string>
     <string-array name="button_pictures">
@@ -224,8 +224,8 @@
     <string name="opt_page_advanced_hint">VSync, многопоточная отрисовка, исправление ожидания CPU, журнал, кэш шейдеров</string>
     <string name="opt_page_advanced_hint_driver">Драйвер GPU, VSync, многопоточная отрисовка, исправление ожидания CPU, журнал, кэш шейдеров</string>
     <string name="opt_onscreen">Кнопки на экране</string>
-    <string name="opt_onscreen_hint">До касания: скрыты, пока вы играете на геймпаде, и возвращаются при касании экрана. Никогда: настройки открываются жестом «Назад» или удержанием Start.</string>
-    <string name="opt_onscreen_hint_easy">До касания: скрыты, пока вы играете на геймпаде, и возвращаются при касании экрана. Никогда: настройки открываются жестом «Назад» или кнопкой Start.</string>
+    <string name="opt_onscreen_hint">До касания: скрыты, пока вы играете на геймпаде, и возвращаются при касании экрана. Никогда: настройки открываются жестом «Назад» или удержанием %1$s.</string>
+    <string name="opt_onscreen_hint_easy">До касания: скрыты, пока вы играете на геймпаде, и возвращаются при касании экрана. Никогда: настройки открываются жестом «Назад» или кнопкой %1$s.</string>
     <string name="plus_hint">Удерживайте +, чтобы открыть настройки.</string>
     <string name="plus_hint_easy">Нажмите +, чтобы открыть настройки.</string>
     <string name="opt_onscreen_size">Размер кнопок на экране</string>
@@ -313,7 +313,7 @@
     <string name="packs_delete_confirm">Удалить этот пак с устройства?</string>
     <string name="packs_details">Подробности</string>
     <string name="packs_order">Порядок загрузки</string>
-    <string name="packs_order_note">Пакеты загружаются сверху вниз. Если два пакета меняют одно и то же, побеждает нижний. Чтобы переместить пакет, перетащите пятна краски в правом конце строки. С геймпадом: возьмите его кнопкой A и двигайте вверх или вниз.</string>
+    <string name="packs_order_note">Пакеты загружаются сверху вниз. Если два пакета меняют одно и то же, побеждает нижний. Чтобы переместить пакет, перетащите пятна краски в правом конце строки. С геймпадом: возьмите его кнопкой %1$s и двигайте вверх или вниз.</string>
     <string name="packs_order_moving">Перемещение: вверх / вниз, нажмите снова, чтобы поставить</string>
     <string name="packs_order_over">Над %1$s</string>
     <plurals name="packs_order_files">
@@ -708,7 +708,7 @@
     <string name="reset_settings_text">Все настройки, включая управление, графику и экраны, вернутся к значениям по умолчанию, и приложение перезапустится. Сохранения игры, слоты сохранений, файлы игры и моды останутся. Несохранённый прогресс теряется.</string>
     <string name="reset_settings_go">Сбросить</string>
     <string name="manual_missing">Не удалось открыть руководство: его нет в вашей копии игры или на устройстве нет WebView.</string>
-    <string name="mic_hold">Удерживайте A, чтобы крикнуть!</string>
+    <string name="mic_hold">Удерживайте %1$s, чтобы крикнуть!</string>
     <string name="away_touch">Коснитесь этого экрана, чтобы продолжить.</string>
     <string name="game_copy_usa">Игра: версия для США</string>
     <string name="game_copy_eur">Игра: европейская версия</string>

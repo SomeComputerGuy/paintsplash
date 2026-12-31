@@ -24,7 +24,7 @@
     <string name="pc_page_advanced_hint">Fix für CPU-Warten, Protokoll, Shader-Cache</string>
     <string name="opt_page_advanced_hint">VSync, Fix für CPU-Warten, Protokoll, Shader-Cache</string>
     <string name="pc_rumble_hint">Am zuletzt benutzten Controller</string>
-    <string name="pc_controller_note">Halte Start für die Einstellungen. Drücke Select für das Spielmenü.</string>
+    <string name="pc_controller_note">Halte %1$s für die Einstellungen. Drücke %2$s für das Spielmenü.</string>
     <string name="pc_keyboard">Tastatur</string>
     <string name="pc_starting">Das Spiel startet ...</string>
     <string name="pc_slow_graphics">Paint Splash kann deine Grafikkarte nicht benutzen. Es wurde nur langsame Software-Grafik gefunden (%1$s).\n\nInstalliere oder aktualisiere den Treiber deiner Grafikkarte. Ist er aktuell, prüfe, ob dein Benutzerkonto die Grafikkarte benutzen darf, und starte Paint Splash dann erneut.</string>

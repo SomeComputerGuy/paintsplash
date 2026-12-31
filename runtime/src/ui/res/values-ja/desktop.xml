@@ -24,7 +24,7 @@
     <string name="pc_page_advanced_hint">CPU待機の修正、ログ、シェーダーキャッシュ</string>
     <string name="opt_page_advanced_hint">VSync、CPU待機の修正、ログ、シェーダーキャッシュ</string>
     <string name="pc_rumble_hint">最後に使ったコントローラーを振動させます。</string>
-    <string name="pc_controller_note">Startを長押しすると設定、Selectを押すとゲームメニューが開きます。</string>
+    <string name="pc_controller_note">%1$sを長押しすると設定、%2$sを押すとゲームメニューが開きます。</string>
     <string name="pc_keyboard">キーボード</string>
     <string name="pc_starting">ゲームを起動しています...</string>
     <string name="pc_slow_graphics">Paint Splashがグラフィックカードを使えません。ソフトウェア描画（%1$s）しか見つかりませんでした。\n\nグラフィックカードのドライバを入れるか新しくしてください。すでに最新の場合は、お使いのユーザーがグラフィックカードを使えるか確認してから、もう一度Paint Splashを起動してください。</string>

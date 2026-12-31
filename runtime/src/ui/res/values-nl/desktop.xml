@@ -24,7 +24,7 @@
     <string name="pc_page_advanced_hint">Fix voor CPU-wachten, logboek, shadercache</string>
     <string name="opt_page_advanced_hint">VSync, fix voor CPU-wachten, logboek, shadercache</string>
     <string name="pc_rumble_hint">Op de controller die je het laatst hebt gebruikt</string>
-    <string name="pc_controller_note">Houd Start ingedrukt voor de instellingen. Druk op Select voor het spelmenu.</string>
+    <string name="pc_controller_note">Houd %1$s ingedrukt voor de instellingen. Druk op %2$s voor het spelmenu.</string>
     <string name="pc_keyboard">Toetsenbord</string>
     <string name="pc_starting">Het spel wordt gestart...</string>
     <string name="pc_slow_graphics">Paint Splash kan je grafische kaart niet gebruiken. Er is alleen trage software-weergave gevonden (%1$s).\n\nInstalleer of vernieuw het stuurprogramma van je grafische kaart. Is dat al nieuw, controleer dan of je gebruikersaccount de grafische kaart mag gebruiken en start Paint Splash opnieuw.</string>

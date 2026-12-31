@@ -270,6 +270,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 | D-pad down / up in a level | Opens / closes the Game Menu |
 | Hold L or R in battle | Battle Spin |
 
+- These are the usual names. The game shows those of your own controller, also when you move a button.
 - In battle, the screen shows which button does what.
 - Want **Start** to be **+**? Turn off **"Easy buttons"** under **Settings > Controls**.
 

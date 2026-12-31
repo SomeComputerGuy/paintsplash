@@ -63,7 +63,7 @@
     <string name="opt_buttons_custom">Personalizado</string>
     <string name="opt_buttons_default">Predeterminado</string>
     <string name="opt_buttons_hint">Qué botón del mando pulsa qué botón de Wii U</string>
-    <string name="opt_buttons_note">Elige un botón de Wii U y luego pulsa el botón del mando para él. Si ese botón del mando ya está en uso, los dos se intercambian, así cada botón de Wii U conserva un botón. Home / Guide y mantener Select siempre abren el menú. En el menú, selecciona el botón que hace de A de la Wii U.</string>
+    <string name="opt_buttons_note">Elige un botón de Wii U y luego pulsa el botón del mando para él. Si ese botón del mando ya está en uso, los dos se intercambian, así cada botón de Wii U conserva un botón. Home / Guide y mantener %1$s siempre abren el menú. En el menú, selecciona el botón que hace de A de la Wii U.</string>
     <string name="opt_buttons_note_easy">Elige un botón de Wii U y luego pulsa el botón del mando para él. Si ese botón del mando ya está en uso, los dos se intercambian, así cada botón de Wii U conserva un botón. Home / Guide siempre abre el menú. En el menú, selecciona el botón que hace de A de la Wii U.</string>
     <string name="opt_buttons_press">Pulsa el botón del mando para %1$s (ahora: %2$s).\n\nHome / Guide o Cancelar lo deja como está.</string>
     <string name="btn_bottom">Botón inferior (%1$s)</string>
@@ -179,8 +179,8 @@
     <string name="opt_intro_skip_hint">Una partida nueva empieza sin el vídeo del principio.</string>
     <string name="opt_instant_text">Texto instantáneo</string>
     <string name="opt_instant_text_hint">Los bocadillos muestran todo el texto de una vez.</string>
-    <string name="opt_talk_on">Mantener A para seguir el diálogo</string>
-    <string name="opt_talk_on_hint">Mientras mantengas A o un dedo en la imagen del GamePad, los diálogos avanzan solos. Se detienen en las preguntas.</string>
+    <string name="opt_talk_on">Mantener %1$s para seguir el diálogo</string>
+    <string name="opt_talk_on_hint">Mientras mantengas %1$s o un dedo en la imagen del GamePad, los diálogos avanzan solos. Se detienen en las preguntas.</string>
     <string name="opt_unused_cards">Conservar cartas sin usar</string>
     <string name="opt_unused_cards_hint">Las cartas de combate que elegiste y no usaste vuelven a tu mazo, con su pintura.</string>
     <string name="opt_card_upgrades">Mejora de cartas</string>
@@ -200,7 +200,7 @@
     <string name="opt_page_controller">Configurar botones</string>
     <string name="opt_page_controller_hint">Mira y prueba qué hace cada botón, o cámbialo</string>
     <string name="opt_easy_buttons">Botones fáciles</string>
-    <string name="opt_easy_buttons_hint">%1$s abre los ajustes; %2$s sale de un nivel superado o, en el mapa del mundo, abre el menú del juego. En un nivel, cruceta abajo abre el menú del juego y cruceta arriba lo cierra.</string>
+    <string name="opt_easy_buttons_hint">%1$s abre los ajustes; %2$s sale de un nivel superado o, en el mapa del mundo, abre el menú del juego. En un nivel, %3$s abre el menú del juego y %4$s lo cierra.</string>
     <string name="opt_button_pictures">Imágenes de los botones</string>
     <string name="opt_button_pictures_hint">Los botones que el juego muestra en bocadillos, menús y combates. Automático: los del mando que usas.</string>
     <string-array name="button_pictures">
@@ -224,8 +224,8 @@
     <string name="opt_page_advanced_hint">VSync, renderizado multihilo, corrección de espera de CPU, registro, caché de shaders</string>
     <string name="opt_page_advanced_hint_driver">Controlador de GPU, VSync, renderizado multihilo, corrección de espera de CPU, registro, caché de shaders</string>
     <string name="opt_onscreen">Controles en pantalla</string>
-    <string name="opt_onscreen_hint">Hasta tocar: ocultos mientras usas un mando, vuelven al tocar la pantalla. Nunca: abre los ajustes con el gesto de volver o manteniendo pulsado Start.</string>
-    <string name="opt_onscreen_hint_easy">Hasta tocar: ocultos mientras usas un mando, vuelven al tocar la pantalla. Nunca: abre los ajustes con el gesto de volver o con Start.</string>
+    <string name="opt_onscreen_hint">Hasta tocar: ocultos mientras usas un mando, vuelven al tocar la pantalla. Nunca: abre los ajustes con el gesto de volver o manteniendo pulsado %1$s.</string>
+    <string name="opt_onscreen_hint_easy">Hasta tocar: ocultos mientras usas un mando, vuelven al tocar la pantalla. Nunca: abre los ajustes con el gesto de volver o con %1$s.</string>
     <string name="plus_hint">Mantén pulsado + para abrir los ajustes.</string>
     <string name="plus_hint_easy">Pulsa + para abrir los ajustes.</string>
     <string name="opt_onscreen_size">Tamaño de los controles en pantalla</string>
@@ -313,7 +313,7 @@
     <string name="packs_delete_confirm">¿Borrar este paquete del dispositivo?</string>
     <string name="packs_details">Detalles</string>
     <string name="packs_order">Orden de carga</string>
-    <string name="packs_order_note">Los paquetes se cargan de arriba abajo. Si dos paquetes cambian lo mismo, gana el de abajo. Arrastra las manchas de pintura del extremo derecho de la fila para mover un paquete. Con un mando, cógelo con A y muévelo arriba o abajo.</string>
+    <string name="packs_order_note">Los paquetes se cargan de arriba abajo. Si dos paquetes cambian lo mismo, gana el de abajo. Arrastra las manchas de pintura del extremo derecho de la fila para mover un paquete. Con un mando, cógelo con %1$s y muévelo arriba o abajo.</string>
     <string name="packs_order_moving">Moviendo: arriba / abajo, pulsa otra vez para soltarlo</string>
     <string name="packs_order_over">Encima de %1$s</string>
     <plurals name="packs_order_files">
@@ -721,7 +721,7 @@
     <string name="reset_settings_text">Todos los ajustes vuelven a sus valores predeterminados, incluidos los controles, los gráficos y las pantallas, y la app se reinicia. Se conservan tus partidas, estados guardados, archivos del juego y mods. Se pierde el progreso no guardado.</string>
     <string name="reset_settings_go">Restablecer</string>
     <string name="manual_missing">No se puede abrir el manual: falta en tu copia del juego o este dispositivo no tiene WebView.</string>
-    <string name="mic_hold">¡Mantén A para gritar!</string>
+    <string name="mic_hold">¡Mantén %1$s para gritar!</string>
     <string name="away_touch">Toca esta pantalla para continuar.</string>
     <string name="game_copy_usa">Juego: versión de EE. UU.</string>
     <string name="game_copy_eur">Juego: versión europea</string>

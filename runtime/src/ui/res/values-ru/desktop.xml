@@ -24,7 +24,7 @@
     <string name="pc_page_advanced_hint">Исправление ожидания CPU, журнал, кэш шейдеров</string>
     <string name="opt_page_advanced_hint">VSync, исправление ожидания CPU, журнал, кэш шейдеров</string>
     <string name="pc_rumble_hint">На геймпаде, который использовался последним</string>
-    <string name="pc_controller_note">Удерживайте Start, чтобы открыть настройки. Нажмите Select, чтобы открыть меню игры.</string>
+    <string name="pc_controller_note">Удерживайте %1$s, чтобы открыть настройки. Нажмите %2$s, чтобы открыть меню игры.</string>
     <string name="pc_keyboard">Клавиатура</string>
     <string name="pc_starting">Игра запускается...</string>
     <string name="pc_slow_graphics">Paint Splash не может использовать вашу видеокарту. Найдена только медленная программная графика (%1$s).\n\nУстановите или обновите драйвер видеокарты. Если он новый, проверьте, разрешено ли вашей учётной записи использовать видеокарту, и снова запустите Paint Splash.</string>

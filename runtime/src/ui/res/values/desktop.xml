@@ -24,7 +24,7 @@
     <string name="pc_page_advanced_hint">CPU wait fix, log, shader cache</string>
     <string name="opt_page_advanced_hint">VSync, CPU wait fix, log, shader cache</string>
     <string name="pc_rumble_hint">On the controller you used last</string>
-    <string name="pc_controller_note">Hold Start for the settings. Press Select for the Game Menu.</string>
+    <string name="pc_controller_note">Hold %1$s for the settings. Press %2$s for the Game Menu.</string>
     <string name="pc_keyboard">Keyboard</string>
     <string name="pc_starting">The game is starting...</string>
     <string name="pc_slow_graphics">Paint Splash can\'t use your graphics card. Only slow software graphics was found (%1$s).\n\nInstall or update the driver of your graphics card. If it is up to date, check that your user account may use the graphics card, then start Paint Splash again.</string>

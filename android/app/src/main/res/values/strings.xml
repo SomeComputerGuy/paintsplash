@@ -62,7 +62,7 @@
     <string name="opt_buttons_custom">Custom</string>
     <string name="opt_buttons_default">Default</string>
     <string name="opt_buttons_hint">Which controller button presses which Wii U button</string>
-    <string name="opt_buttons_note">Choose a Wii U button, then press the controller button for it. If that controller button is already in use, the two swap, so every Wii U button keeps a button. Home / Guide and holding Select always open the menu. In the menu, the button set as the Wii U\'s A selects.</string>
+    <string name="opt_buttons_note">Choose a Wii U button, then press the controller button for it. If that controller button is already in use, the two swap, so every Wii U button keeps a button. Home / Guide and holding %1$s always open the menu. In the menu, the button set as the Wii U\'s A selects.</string>
     <string name="opt_buttons_note_easy">Choose a Wii U button, then press the controller button for it. If that controller button is already in use, the two swap, so every Wii U button keeps a button. Home / Guide always opens the menu. In the menu, the button set as the Wii U\'s A selects.</string>
     <string name="opt_buttons_press">Press the controller button for %1$s (now: %2$s).\n\nHome / Guide or Cancel keeps it as it is.</string>
     <string name="btn_bottom">Bottom face button (%1$s)</string>
@@ -183,8 +183,8 @@
     <string name="opt_intro_skip_hint">A new game starts without the video at the beginning.</string>
     <string name="opt_instant_text">Instant text</string>
     <string name="opt_instant_text_hint">Speech bubbles show all their text at once.</string>
-    <string name="opt_talk_on">Hold A to keep speech going</string>
-    <string name="opt_talk_on_hint">While you hold A, or a finger on the GamePad picture, speech goes on by itself. It stops at questions.</string>
+    <string name="opt_talk_on">Hold %1$s to keep speech going</string>
+    <string name="opt_talk_on_hint">While you hold %1$s, or a finger on the GamePad picture, speech goes on by itself. It stops at questions.</string>
     <string name="opt_fast_shaders">Faster shaders</string>
     <string name="opt_fast_shaders_hint">Speeds up GPU shading using lighter lighting and reflection math. The picture may differ slightly from the Wii U.</string>
     <string name="opt_unused_cards">Keep unused cards</string>
@@ -206,7 +206,7 @@
     <string name="opt_page_controller">Set up buttons</string>
     <string name="opt_page_controller_hint">See and try what each button does, or change it</string>
     <string name="opt_easy_buttons">Easy buttons</string>
-    <string name="opt_easy_buttons_hint">%1$s opens the settings; %2$s leaves a finished level or, on the world map, opens the Game Menu. In a level, D-pad down opens the Game Menu and D-pad up closes it.</string>
+    <string name="opt_easy_buttons_hint">%1$s opens the settings; %2$s leaves a finished level or, on the world map, opens the Game Menu. In a level, %3$s opens the Game Menu and %4$s closes it.</string>
     <string name="opt_button_pictures">Button pictures</string>
     <string name="opt_button_pictures_hint">The buttons the game shows in speech bubbles, menus and battles. Automatic: those of the controller you use.</string>
     <string-array name="button_pictures">
@@ -230,8 +230,8 @@
     <string name="opt_page_advanced_hint">VSync, multithreaded rendering, CPU wait fix, log, shader cache</string>
     <string name="opt_page_advanced_hint_driver">GPU driver, VSync, multithreaded rendering, CPU wait fix, log, shader cache</string>
     <string name="opt_onscreen">On-screen controls</string>
-    <string name="opt_onscreen_hint">Hide until touched: hidden while a controller is used, back on touch. Never: open the settings with the Back gesture or by holding Start.</string>
-    <string name="opt_onscreen_hint_easy">Hide until touched: hidden while a controller is used, back on touch. Never: open the settings with the Back gesture or with Start.</string>
+    <string name="opt_onscreen_hint">Hide until touched: hidden while a controller is used, back on touch. Never: open the settings with the Back gesture or by holding %1$s.</string>
+    <string name="opt_onscreen_hint_easy">Hide until touched: hidden while a controller is used, back on touch. Never: open the settings with the Back gesture or with %1$s.</string>
     <string name="plus_hint">Hold + for the settings.</string>
     <string name="plus_hint_easy">Press + for the settings.</string>
     <string name="opt_onscreen_size">On-screen controls size</string>
@@ -319,7 +319,7 @@
     <string name="packs_delete_confirm">Delete this pack from the device?</string>
     <string name="packs_details">Details</string>
     <string name="packs_order">Loading order</string>
-    <string name="packs_order_note">Packs load from top to bottom. When two packs change the same thing, the lower one wins. Drag the paint blobs at the right end of a row to move that pack. With a controller, pick it up with A and move it up or down.</string>
+    <string name="packs_order_note">Packs load from top to bottom. When two packs change the same thing, the lower one wins. Drag the paint blobs at the right end of a row to move that pack. With a controller, pick it up with %1$s and move it up or down.</string>
     <string name="packs_order_moving">Moving: up / down, press again to put it down</string>
     <string name="packs_order_over">Over %1$s</string>
     <plurals name="packs_order_files">
@@ -711,7 +711,7 @@
     <string name="reset_settings_text">Every setting goes back to its default, including controls, graphics and screens, and the app restarts. Your saves, save states, game files and mods stay. Unsaved progress is lost.</string>
     <string name="reset_settings_go">Reset</string>
     <string name="manual_missing">The manual can\'t be opened: your game copy has none, or this device has no WebView.</string>
-    <string name="mic_hold">Hold A to shout!</string>
+    <string name="mic_hold">Hold %1$s to shout!</string>
     <string name="away_touch">Touch this screen to continue.</string>
     <string name="game_copy_usa">Game: USA version</string>
     <string name="game_copy_eur">Game: European version</string>

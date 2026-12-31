@@ -63,7 +63,7 @@
     <string name="opt_buttons_custom">Eigene</string>
     <string name="opt_buttons_default">Standard</string>
     <string name="opt_buttons_hint">Welche Controller-Taste welche Wii-U-Taste drückt</string>
-    <string name="opt_buttons_note">Wähle eine Wii-U-Taste und drücke dann die Controller-Taste dafür. Ist diese Controller-Taste schon belegt, tauschen die beiden, so behält jede Wii-U-Taste eine Taste. Home / Guide und Select gedrückt halten öffnen immer das Menü. Im Menü wählt die Taste aus, die als A der Wii U eingestellt ist.</string>
+    <string name="opt_buttons_note">Wähle eine Wii-U-Taste und drücke dann die Controller-Taste dafür. Ist diese Controller-Taste schon belegt, tauschen die beiden, so behält jede Wii-U-Taste eine Taste. Home / Guide und %1$s gedrückt halten öffnen immer das Menü. Im Menü wählt die Taste aus, die als A der Wii U eingestellt ist.</string>
     <string name="opt_buttons_note_easy">Wähle eine Wii-U-Taste und drücke dann die Controller-Taste dafür. Ist diese Controller-Taste schon belegt, tauschen die beiden, so behält jede Wii-U-Taste eine Taste. Home / Guide öffnet immer das Menü. Im Menü wählt die Taste aus, die als A der Wii U eingestellt ist.</string>
     <string name="opt_buttons_press">Drücke die Controller-Taste für %1$s (jetzt: %2$s).\n\nHome / Guide oder Abbrechen lässt sie, wie sie ist.</string>
     <string name="btn_bottom">Untere Taste (%1$s)</string>
@@ -179,8 +179,8 @@
     <string name="opt_intro_skip_hint">Ein neues Spiel beginnt ohne das Video am Anfang.</string>
     <string name="opt_instant_text">Text sofort anzeigen</string>
     <string name="opt_instant_text_hint">Sprechblasen zeigen den ganzen Text auf einmal.</string>
-    <string name="opt_talk_on">A halten: Gespräche laufen weiter</string>
-    <string name="opt_talk_on_hint">Solange du A oder einen Finger auf dem GamePad-Bild hältst, laufen Gespräche von selbst weiter. Bei Fragen halten sie an.</string>
+    <string name="opt_talk_on">%1$s halten: Gespräche laufen weiter</string>
+    <string name="opt_talk_on_hint">Solange du %1$s oder einen Finger auf dem GamePad-Bild hältst, laufen Gespräche von selbst weiter. Bei Fragen halten sie an.</string>
     <string name="opt_unused_cards">Unbenutzte Karten behalten</string>
     <string name="opt_unused_cards_hint">Kampfkarten, die du gewählt, aber nicht benutzt hast, kommen samt Farbe zurück in dein Deck.</string>
     <string name="opt_card_upgrades">Karten aufwerten</string>
@@ -200,7 +200,7 @@
     <string name="opt_page_controller">Tasten einrichten</string>
     <string name="opt_page_controller_hint">Sehen und ausprobieren, was jede Taste tut, oder sie ändern</string>
     <string name="opt_easy_buttons">Einfache Tasten</string>
-    <string name="opt_easy_buttons_hint">%1$s öffnet die Einstellungen; %2$s verlässt ein geschafftes Level oder öffnet auf der Weltkarte das Spielmenü. In einem Level öffnet Steuerkreuz unten das Spielmenü und Steuerkreuz oben schließt es.</string>
+    <string name="opt_easy_buttons_hint">%1$s öffnet die Einstellungen; %2$s verlässt ein geschafftes Level oder öffnet auf der Weltkarte das Spielmenü. In einem Level öffnet %3$s das Spielmenü und %4$s schließt es.</string>
     <string name="opt_button_pictures">Tastenbilder</string>
     <string name="opt_button_pictures_hint">Die Tasten, die das Spiel in Sprechblasen, Menüs und Kämpfen zeigt. Automatisch: die deines Controllers.</string>
     <string-array name="button_pictures">
@@ -224,8 +224,8 @@
     <string name="opt_page_advanced_hint">VSync, Multithread-Rendering, Fix für CPU-Warten, Protokoll, Shader-Cache</string>
     <string name="opt_page_advanced_hint_driver">GPU-Treiber, VSync, Multithread-Rendering, Fix für CPU-Warten, Protokoll, Shader-Cache</string>
     <string name="opt_onscreen">Bildschirm-Steuerung</string>
-    <string name="opt_onscreen_hint">Bis Antippen aus: aus bei Controller-Nutzung, zurück bei Berührung. Nie: Die Einstellungen öffnen sich mit der Zurück-Geste oder langem Druck auf Start.</string>
-    <string name="opt_onscreen_hint_easy">Bis Antippen aus: aus bei Controller-Nutzung, zurück bei Berührung. Nie: Die Einstellungen öffnen sich mit der Zurück-Geste oder mit Start.</string>
+    <string name="opt_onscreen_hint">Bis Antippen aus: aus bei Controller-Nutzung, zurück bei Berührung. Nie: Die Einstellungen öffnen sich mit der Zurück-Geste oder langem Druck auf %1$s.</string>
+    <string name="opt_onscreen_hint_easy">Bis Antippen aus: aus bei Controller-Nutzung, zurück bei Berührung. Nie: Die Einstellungen öffnen sich mit der Zurück-Geste oder mit %1$s.</string>
     <string name="plus_hint">Halte + für die Einstellungen.</string>
     <string name="plus_hint_easy">Drücke + für die Einstellungen.</string>
     <string name="opt_onscreen_size">Größe der Bildschirm-Steuerung</string>
@@ -313,7 +313,7 @@
     <string name="packs_delete_confirm">Dieses Paket vom Gerät löschen?</string>
     <string name="packs_details">Details</string>
     <string name="packs_order">Ladereihenfolge</string>
-    <string name="packs_order_note">Pakete laden von oben nach unten. Ändern zwei Pakete dasselbe, gewinnt das untere. Ziehe die Farbkleckse am rechten Ende der Zeile, um ein Paket zu verschieben. Mit einem Controller: mit A aufnehmen und nach oben oder unten bewegen.</string>
+    <string name="packs_order_note">Pakete laden von oben nach unten. Ändern zwei Pakete dasselbe, gewinnt das untere. Ziehe die Farbkleckse am rechten Ende der Zeile, um ein Paket zu verschieben. Mit einem Controller: mit %1$s aufnehmen und nach oben oder unten bewegen.</string>
     <string name="packs_order_moving">Verschieben: hoch / runter, nochmal drücken zum Ablegen</string>
     <string name="packs_order_over">Über %1$s</string>
     <plurals name="packs_order_files">
@@ -721,7 +721,7 @@
     <string name="reset_settings_text">Alle Einstellungen gehen auf den Standard zurück, auch Steuerung, Grafik und Bildschirme, und die App startet neu. Spielstände, Speicherstände, Spieldateien und Mods bleiben. Ungespeicherter Fortschritt geht verloren.</string>
     <string name="reset_settings_go">Zurücksetzen</string>
     <string name="manual_missing">Die Anleitung lässt sich nicht öffnen: Sie fehlt in deiner Spielkopie, oder dieses Gerät hat kein WebView.</string>
-    <string name="mic_hold">A halten zum Rufen!</string>
+    <string name="mic_hold">%1$s halten zum Rufen!</string>
     <string name="away_touch">Zum Weiterspielen diesen Bildschirm berühren.</string>
     <string name="game_copy_usa">Spiel: US-Version</string>
     <string name="game_copy_eur">Spiel: europäische Version</string>

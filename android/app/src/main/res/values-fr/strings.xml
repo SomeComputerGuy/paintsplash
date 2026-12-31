@@ -63,7 +63,7 @@
     <string name="opt_buttons_custom">Personnalisé</string>
     <string name="opt_buttons_default">Par défaut</string>
     <string name="opt_buttons_hint">Quel bouton de la manette appuie sur quel bouton Wii U</string>
-    <string name="opt_buttons_note">Choisissez un bouton Wii U, puis appuyez sur le bouton de la manette correspondant. Si ce bouton de manette est déjà utilisé, les deux s\'échangent, ainsi chaque bouton Wii U garde un bouton. Home / Guide et un appui long sur Select ouvrent toujours le menu. Dans le menu, le bouton réglé comme A de la Wii U sélectionne.</string>
+    <string name="opt_buttons_note">Choisissez un bouton Wii U, puis appuyez sur le bouton de la manette correspondant. Si ce bouton de manette est déjà utilisé, les deux s\'échangent, ainsi chaque bouton Wii U garde un bouton. Home / Guide et un appui long sur %1$s ouvrent toujours le menu. Dans le menu, le bouton réglé comme A de la Wii U sélectionne.</string>
     <string name="opt_buttons_note_easy">Choisissez un bouton Wii U, puis appuyez sur le bouton de la manette correspondant. Si ce bouton de manette est déjà utilisé, les deux s\'échangent, ainsi chaque bouton Wii U garde un bouton. Home / Guide ouvre toujours le menu. Dans le menu, le bouton réglé comme A de la Wii U sélectionne.</string>
     <string name="opt_buttons_press">Appuyez sur le bouton de la manette pour %1$s (actuellement : %2$s).\n\nHome / Guide ou Annuler le laisse tel quel.</string>
     <string name="btn_bottom">Bouton du bas (%1$s)</string>
@@ -179,8 +179,8 @@
     <string name="opt_intro_skip_hint">Une nouvelle partie commence sans la vidéo du début.</string>
     <string name="opt_instant_text">Texte instantané</string>
     <string name="opt_instant_text_hint">Les bulles affichent tout leur texte d\'un coup.</string>
-    <string name="opt_talk_on">Maintenir A pour continuer les dialogues</string>
-    <string name="opt_talk_on_hint">Tant que vous maintenez A, ou un doigt sur l\'image du GamePad, les dialogues avancent tout seuls. Ils s\'arrêtent aux questions.</string>
+    <string name="opt_talk_on">Maintenir %1$s pour continuer les dialogues</string>
+    <string name="opt_talk_on_hint">Tant que vous maintenez %1$s, ou un doigt sur l\'image du GamePad, les dialogues avancent tout seuls. Ils s\'arrêtent aux questions.</string>
     <string name="opt_unused_cards">Garder les cartes inutilisées</string>
     <string name="opt_unused_cards_hint">Les cartes de combat choisies mais non utilisées reviennent dans votre jeu de cartes, avec leur peinture.</string>
     <string name="opt_card_upgrades">Cartes améliorées</string>
@@ -200,7 +200,7 @@
     <string name="opt_page_controller">Configurer les boutons</string>
     <string name="opt_page_controller_hint">Voir et essayer ce que fait chaque bouton, ou le changer</string>
     <string name="opt_easy_buttons">Boutons simplifiés</string>
-    <string name="opt_easy_buttons_hint">%1$s ouvre les réglages ; %2$s quitte un niveau terminé ou, sur la carte du monde, ouvre le menu du jeu. Dans un niveau, croix bas ouvre le menu du jeu et croix haut le ferme.</string>
+    <string name="opt_easy_buttons_hint">%1$s ouvre les réglages ; %2$s quitte un niveau terminé ou, sur la carte du monde, ouvre le menu du jeu. Dans un niveau, %3$s ouvre le menu du jeu et %4$s le ferme.</string>
     <string name="opt_button_pictures">Images des boutons</string>
     <string name="opt_button_pictures_hint">Les boutons que le jeu montre dans les bulles, les menus et les combats. Automatique : ceux de votre manette.</string>
     <string-array name="button_pictures">
@@ -224,8 +224,8 @@
     <string name="opt_page_advanced_hint">VSync, rendu multithread, correctif d\'attente CPU, journal, cache des shaders</string>
     <string name="opt_page_advanced_hint_driver">Pilote GPU, VSync, rendu multithread, correctif d\'attente CPU, journal, cache des shaders</string>
     <string name="opt_onscreen">Commandes à l\'écran</string>
-    <string name="opt_onscreen_hint">Jusqu\'au toucher : cachées avec une manette, de retour au toucher. Jamais : ouvrez les réglages avec le geste Retour ou en maintenant Start.</string>
-    <string name="opt_onscreen_hint_easy">Jusqu\'au toucher : cachées avec une manette, de retour au toucher. Jamais : ouvrez les réglages avec le geste Retour ou avec Start.</string>
+    <string name="opt_onscreen_hint">Jusqu\'au toucher : cachées avec une manette, de retour au toucher. Jamais : ouvrez les réglages avec le geste Retour ou en maintenant %1$s.</string>
+    <string name="opt_onscreen_hint_easy">Jusqu\'au toucher : cachées avec une manette, de retour au toucher. Jamais : ouvrez les réglages avec le geste Retour ou avec %1$s.</string>
     <string name="plus_hint">Maintenez + pour ouvrir les réglages.</string>
     <string name="plus_hint_easy">Appuyez sur + pour ouvrir les réglages.</string>
     <string name="opt_onscreen_size">Taille des commandes à l\'écran</string>
@@ -313,7 +313,7 @@
     <string name="packs_delete_confirm">Supprimer ce pack de l\'appareil ?</string>
     <string name="packs_details">Détails</string>
     <string name="packs_order">Ordre de chargement</string>
-    <string name="packs_order_note">Les packs se chargent de haut en bas. Quand deux packs changent la même chose, celui du bas l\'emporte. Faites glisser les taches de peinture au bout de la ligne, à droite, pour déplacer un pack. À la manette, prenez-le avec A et déplacez-le vers le haut ou le bas.</string>
+    <string name="packs_order_note">Les packs se chargent de haut en bas. Quand deux packs changent la même chose, celui du bas l\'emporte. Faites glisser les taches de peinture au bout de la ligne, à droite, pour déplacer un pack. À la manette, prenez-le avec %1$s et déplacez-le vers le haut ou le bas.</string>
     <string name="packs_order_moving">Déplacement : haut / bas, appuyez à nouveau pour le poser</string>
     <string name="packs_order_over">Par-dessus %1$s</string>
     <plurals name="packs_order_files">
@@ -721,7 +721,7 @@
     <string name="reset_settings_text">Tous les réglages reviennent par défaut, y compris les commandes, les graphismes et les écrans, et l\'application redémarre. Vos sauvegardes, états de sauvegarde, fichiers du jeu et mods sont conservés. La progression non sauvegardée est perdue.</string>
     <string name="reset_settings_go">Réinitialiser</string>
     <string name="manual_missing">Impossible d\'ouvrir le mode d\'emploi : il manque dans votre copie du jeu, ou cet appareil n\'a pas de WebView.</string>
-    <string name="mic_hold">Maintenez A pour crier !</string>
+    <string name="mic_hold">Maintenez %1$s pour crier !</string>
     <string name="away_touch">Touchez cet écran pour continuer.</string>
     <string name="game_copy_usa">Jeu : version américaine</string>
     <string name="game_copy_eur">Jeu : version européenne</string>

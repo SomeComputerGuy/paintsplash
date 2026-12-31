@@ -63,7 +63,7 @@
     <string name="opt_buttons_custom">Personalizzati</string>
     <string name="opt_buttons_default">Predefiniti</string>
     <string name="opt_buttons_hint">Quale tasto del controller preme quale tasto Wii U</string>
-    <string name="opt_buttons_note">Scegli un tasto Wii U, poi premi il tasto del controller per esso. Se quel tasto del controller è già in uso, i due si scambiano, così ogni tasto Wii U mantiene un tasto. Home / Guide e tenere premuto Select aprono sempre il menu. Nel menu seleziona il tasto impostato come A della Wii U.</string>
+    <string name="opt_buttons_note">Scegli un tasto Wii U, poi premi il tasto del controller per esso. Se quel tasto del controller è già in uso, i due si scambiano, così ogni tasto Wii U mantiene un tasto. Home / Guide e tenere premuto %1$s aprono sempre il menu. Nel menu seleziona il tasto impostato come A della Wii U.</string>
     <string name="opt_buttons_note_easy">Scegli un tasto Wii U, poi premi il tasto del controller per esso. Se quel tasto del controller è già in uso, i due si scambiano, così ogni tasto Wii U mantiene un tasto. Home / Guide apre sempre il menu. Nel menu seleziona il tasto impostato come A della Wii U.</string>
     <string name="opt_buttons_press">Premi il tasto del controller per %1$s (ora: %2$s).\n\nHome / Guide o Annulla lo lascia com\'è.</string>
     <string name="btn_bottom">Tasto in basso (%1$s)</string>
@@ -179,8 +179,8 @@
     <string name="opt_intro_skip_hint">Una nuova partita comincia senza il video iniziale.</string>
     <string name="opt_instant_text">Testo istantaneo</string>
     <string name="opt_instant_text_hint">I fumetti mostrano subito tutto il testo.</string>
-    <string name="opt_talk_on">Tieni premuto A per continuare i dialoghi</string>
-    <string name="opt_talk_on_hint">Finché tieni premuto A, o un dito sull\'immagine del GamePad, i dialoghi vanno avanti da soli. Si fermano alle domande.</string>
+    <string name="opt_talk_on">Tieni premuto %1$s per continuare i dialoghi</string>
+    <string name="opt_talk_on_hint">Finché tieni premuto %1$s, o un dito sull\'immagine del GamePad, i dialoghi vanno avanti da soli. Si fermano alle domande.</string>
     <string name="opt_unused_cards">Conserva le carte non usate</string>
     <string name="opt_unused_cards_hint">Le carte battaglia scelte ma non usate tornano nel tuo mazzo, con il loro colore.</string>
     <string name="opt_card_upgrades">Carte migliorate</string>
@@ -200,7 +200,7 @@
     <string name="opt_page_controller">Configura tasti</string>
     <string name="opt_page_controller_hint">Vedi e prova cosa fa ogni tasto, o cambialo</string>
     <string name="opt_easy_buttons">Tasti facili</string>
-    <string name="opt_easy_buttons_hint">%1$s apre le impostazioni; %2$s esce da un livello completato o, sulla mappa del mondo, apre il menu di gioco. In un livello, croce giù apre il menu di gioco e croce su lo chiude.</string>
+    <string name="opt_easy_buttons_hint">%1$s apre le impostazioni; %2$s esce da un livello completato o, sulla mappa del mondo, apre il menu di gioco. In un livello, %3$s apre il menu di gioco e %4$s lo chiude.</string>
     <string name="opt_button_pictures">Immagini dei tasti</string>
     <string name="opt_button_pictures_hint">I tasti che il gioco mostra in fumetti, menu e battaglie. Automatico: quelli del controller che usi.</string>
     <string-array name="button_pictures">
@@ -224,8 +224,8 @@
     <string name="opt_page_advanced_hint">VSync, rendering multithread, correzione attesa CPU, registro, cache degli shader</string>
     <string name="opt_page_advanced_hint_driver">Driver GPU, VSync, rendering multithread, correzione attesa CPU, registro, cache degli shader</string>
     <string name="opt_onscreen">Comandi su schermo</string>
-    <string name="opt_onscreen_hint">Fino al tocco: nascosti mentre usi un controller, tornano quando tocchi lo schermo. Mai: apri le impostazioni con il gesto Indietro o tenendo premuto Start.</string>
-    <string name="opt_onscreen_hint_easy">Fino al tocco: nascosti mentre usi un controller, tornano quando tocchi lo schermo. Mai: apri le impostazioni con il gesto Indietro o con Start.</string>
+    <string name="opt_onscreen_hint">Fino al tocco: nascosti mentre usi un controller, tornano quando tocchi lo schermo. Mai: apri le impostazioni con il gesto Indietro o tenendo premuto %1$s.</string>
+    <string name="opt_onscreen_hint_easy">Fino al tocco: nascosti mentre usi un controller, tornano quando tocchi lo schermo. Mai: apri le impostazioni con il gesto Indietro o con %1$s.</string>
     <string name="plus_hint">Tieni premuto + per aprire le impostazioni.</string>
     <string name="plus_hint_easy">Premi + per aprire le impostazioni.</string>
     <string name="opt_onscreen_size">Dimensione dei comandi su schermo</string>
@@ -313,7 +313,7 @@
     <string name="packs_delete_confirm">Eliminare questo pacchetto dal dispositivo?</string>
     <string name="packs_details">Dettagli</string>
     <string name="packs_order">Ordine di caricamento</string>
-    <string name="packs_order_note">I pacchetti si caricano dall\'alto in basso. Se due pacchetti cambiano la stessa cosa, vince quello più in basso. Trascina le macchie di vernice all\'estremità destra della riga per spostare un pacchetto. Con un controller, prendilo con A e spostalo su o giù.</string>
+    <string name="packs_order_note">I pacchetti si caricano dall\'alto in basso. Se due pacchetti cambiano la stessa cosa, vince quello più in basso. Trascina le macchie di vernice all\'estremità destra della riga per spostare un pacchetto. Con un controller, prendilo con %1$s e spostalo su o giù.</string>
     <string name="packs_order_moving">Spostamento: su / giù, premi di nuovo per posarlo</string>
     <string name="packs_order_over">Sopra %1$s</string>
     <plurals name="packs_order_files">
@@ -721,7 +721,7 @@
     <string name="reset_settings_text">Tutte le impostazioni tornano ai valori predefiniti, compresi comandi, grafica e schermi, e l\'app si riavvia. Salvataggi, stati, file del gioco e mod restano. I progressi non salvati vanno persi.</string>
     <string name="reset_settings_go">Ripristina</string>
     <string name="manual_missing">Impossibile aprire il manuale: manca nella tua copia del gioco oppure questo dispositivo non ha WebView.</string>
-    <string name="mic_hold">Tieni premuto A per gridare!</string>
+    <string name="mic_hold">Tieni premuto %1$s per gridare!</string>
     <string name="away_touch">Tocca questo schermo per continuare.</string>
     <string name="game_copy_usa">Gioco: versione americana</string>
     <string name="game_copy_eur">Gioco: versione europea</string>

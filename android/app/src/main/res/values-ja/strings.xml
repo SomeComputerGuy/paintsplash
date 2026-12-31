@@ -63,7 +63,7 @@
     <string name="opt_buttons_custom">カスタム</string>
     <string name="opt_buttons_default">標準</string>
     <string name="opt_buttons_hint">コントローラーのボタンとWii Uボタンの対応</string>
-    <string name="opt_buttons_note">Wii Uボタンを選び、割り当てたいコントローラーのボタンを押してください。すでに使われているボタンを選ぶと2つが入れ替わるため、すべての操作にボタンが残ります。Home / GuideボタンとSelectの長押しは常にメニューを開きます。メニューでは、Wii UのAに割り当てたボタンで決定します。</string>
+    <string name="opt_buttons_note">Wii Uボタンを選び、割り当てたいコントローラーのボタンを押してください。すでに使われているボタンを選ぶと2つが入れ替わるため、すべての操作にボタンが残ります。Home / Guideボタンと%1$sの長押しは常にメニューを開きます。メニューでは、Wii UのAに割り当てたボタンで決定します。</string>
     <string name="opt_buttons_note_easy">Wii Uボタンを選び、割り当てたいコントローラーのボタンを押してください。すでに使われているボタンを選ぶと2つが入れ替わるため、すべての操作にボタンが残ります。Home / Guideボタンは常にメニューを開きます。メニューでは、Wii UのAに割り当てたボタンで決定します。</string>
     <string name="opt_buttons_press">%1$sに割り当てるボタンを押してください（現在：%2$s）。\n\nHome / Guideボタンかキャンセルでそのままにします。</string>
     <string name="btn_bottom">下のボタン（%1$s）</string>
@@ -179,8 +179,8 @@
     <string name="opt_intro_skip_hint">はじめから遊ぶとき、最初のムービーが流れません。</string>
     <string name="opt_instant_text">メッセージを一気に表示</string>
     <string name="opt_instant_text_hint">ふきだしの文章を一度にすべて表示します。</string>
-    <string name="opt_talk_on">Aを押し続けて会話を進める</string>
-    <string name="opt_talk_on_hint">Aボタン、またはGamePadの画面を押し続けている間、会話が自動で進みます。質問では止まります。</string>
+    <string name="opt_talk_on">%1$sを押し続けて会話を進める</string>
+    <string name="opt_talk_on_hint">%1$s、またはGamePadの画面を押し続けている間、会話が自動で進みます。質問では止まります。</string>
     <string name="opt_unused_cards">使わなかったカードを戻す</string>
     <string name="opt_unused_cards_hint">バトルで選んだのに使わなかったカードが、塗ったペンキごと手元に戻ります。</string>
     <string name="opt_card_upgrades">カードの入れ替え</string>
@@ -200,7 +200,7 @@
     <string name="opt_page_controller">ボタンの設定</string>
     <string name="opt_page_controller_hint">各ボタンのはたらきを見て、ためし押ししたり、変えたりできます</string>
     <string name="opt_easy_buttons">かんたんボタン</string>
-    <string name="opt_easy_buttons_hint">%1$sで設定を開きます。%2$sでクリア済みのコースを出ます（ワールドマップではゲームメニューを開きます）。コースでは十字ボタン下でゲームメニューを開き、十字ボタン上で閉じます。</string>
+    <string name="opt_easy_buttons_hint">%1$sで設定を開きます。%2$sでクリア済みのコースを出ます（ワールドマップではゲームメニューを開きます）。コースでは%3$sでゲームメニューを開き、%4$sで閉じます。</string>
     <string name="opt_button_pictures">ボタンの絵</string>
     <string name="opt_button_pictures_hint">ふきだし、メニュー、バトルに出るボタンの絵です。「自動」は使っているコントローラーに合わせます。</string>
     <string-array name="button_pictures">
@@ -224,8 +224,8 @@
     <string name="opt_page_advanced_hint">VSync、マルチスレッド描画、CPU待機の修正、ログ、シェーダーキャッシュ</string>
     <string name="opt_page_advanced_hint_driver">GPUドライバー、VSync、マルチスレッド描画、CPU待機の修正、ログ、シェーダーキャッシュ</string>
     <string name="opt_onscreen">タッチボタン</string>
-    <string name="opt_onscreen_hint">「タッチで表示」はコントローラー使用中に隠れ、タッチで戻ります。「表示しない」のときは、戻るジェスチャーかStartの長押しで設定を開きます。</string>
-    <string name="opt_onscreen_hint_easy">「タッチで表示」はコントローラー使用中に隠れ、タッチで戻ります。「表示しない」のときは、戻るジェスチャーかStartで設定を開きます。</string>
+    <string name="opt_onscreen_hint">「タッチで表示」はコントローラー使用中に隠れ、タッチで戻ります。「表示しない」のときは、戻るジェスチャーか%1$sの長押しで設定を開きます。</string>
+    <string name="opt_onscreen_hint_easy">「タッチで表示」はコントローラー使用中に隠れ、タッチで戻ります。「表示しない」のときは、戻るジェスチャーか%1$sで設定を開きます。</string>
     <string name="plus_hint">＋を長押しすると設定が開きます。</string>
     <string name="plus_hint_easy">＋を押すと設定が開きます。</string>
     <string name="opt_onscreen_size">タッチボタンの大きさ</string>
@@ -313,7 +313,7 @@
     <string name="packs_delete_confirm">このパックを端末から削除しますか？</string>
     <string name="packs_details">詳細</string>
     <string name="packs_order">読み込み順</string>
-    <string name="packs_order_note">上から順に読み込み、同じ部分を変えるパックは下にある方が優先されます。右端のペンキ印をドラッグして並べ替えられます。コントローラーではAボタンでつかみ、上下に動かしてください。</string>
+    <string name="packs_order_note">上から順に読み込み、同じ部分を変えるパックは下にある方が優先されます。右端のペンキ印をドラッグして並べ替えられます。コントローラーでは%1$sでつかみ、上下に動かしてください。</string>
     <string name="packs_order_moving">移動中：上下で動かし、もう一度押して決定</string>
     <string name="packs_order_over">%1$sより優先</string>
     <plurals name="packs_order_files">
@@ -715,7 +715,7 @@
     <string name="reset_settings_text">操作、グラフィック、画面を含むすべての設定を初期値に戻し、アプリを再起動します。セーブデータ、途中セーブ、ゲームファイル、Modは残ります。セーブしていない進行状況は失われます。</string>
     <string name="reset_settings_go">リセット</string>
     <string name="manual_missing">説明書を開けません。ゲームのデータに入っていないか、この端末にWebViewがありません。</string>
-    <string name="mic_hold">Aを押し続けて大声を出そう！</string>
+    <string name="mic_hold">%1$sを押し続けて大声を出そう！</string>
     <string name="away_touch">この画面をタッチすると続きます。</string>
     <string name="game_copy_usa">ゲーム：アメリカばん</string>
     <string name="game_copy_eur">ゲーム：ヨーロッパばん</string>
