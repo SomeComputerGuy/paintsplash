@@ -6,8 +6,6 @@
 #include "../build_info.h"
 #include "game_programs.h"
 
-#include <array>
-
 namespace gfx::first_visit {
 namespace {
 struct Sight {
@@ -21,6 +19,7 @@ struct Job {
     std::shared_ptr<const Sight> sight;
     uint32_t program = 0;
     int layout = -1, state = -1;                         // -1: as in the draw seen
+    bool alphaTest = false;                              // of the state too, not only which sides are drawn
     uint64_t id = 0;
 };
 struct Building {
@@ -33,17 +32,19 @@ struct Building {
 struct Known {
     game_programs::Found found;
     std::vector<uint64_t> hashes;                        // of found.stages, as program_hash
-    std::vector<std::array<uint64_t, 4>> inputs;         // of found.stages: which vertex attributes they read, one bit each
     std::unordered_map<uint64_t, std::vector<uint32_t>> pairs;
     std::vector<std::vector<uint32_t>> uses;             // by family
+    std::vector<uint32_t> layouts;                       // the most common first
 };
 std::atomic<Known*> g_known{nullptr};
 bool g_on = false;
 std::vector<std::shared_ptr<const Sight>> g_sights;      // seen before the files were read
 std::unordered_set<uint64_t> g_seen;
-std::deque<Job> g_jobs;
+enum { kModels, kShadows, kRanks };                      // in this order: the likeliest first
+std::deque<Job> g_jobs[kRanks];
 std::vector<Building> g_building;
 size_t g_made = 0, g_ready = 0;
+uint64_t g_lastNew = 0;                                  // the picture in which the game last drew something new
 
 uint64_t pair_key(uint64_t vs, uint64_t ps) { return vs * 0x9E3779B97F4A7C15ull ^ ps; }
 
@@ -51,7 +52,7 @@ void read_files(std::string file) {
     platform::LowPriority low;
     const std::string content = config::game_dir + "/content";
     uint64_t key = 1;
-    for (const char* part : {"/shaders", "/arc", "/Graphics", "/Effect", "/shaders/basic.bfsha.lz"}) {
+    for (const char* part : {"/shaders", "/arc", "/Graphics", "/shaders/basic.bfsha.lz"}) {
         struct stat st = {};
         stat((content + part).c_str(), &st);
         const uint64_t v[] = {(uint64_t)st.st_mtime, (uint64_t)st.st_size};
@@ -64,12 +65,7 @@ void read_files(std::string file) {
         if (!game_programs::read(content, k->found)) return;
         game_programs::save(file, key, k->found);
     }
-    for (const auto& s : k->found.stages) {
-        k->hashes.push_back(hash_bytes(s.code.data(), s.code.size()));
-        auto& read = k->inputs.emplace_back();
-        for (auto [r, v] : s.regs)
-            if (r >= mmSQ_VTX_SEMANTIC_0 && r < mmSQ_VTX_SEMANTIC_0 + 32 && v < 0xFF) read[v / 64] |= 1ull << v % 64;
-    }
+    for (const auto& s : k->found.stages) k->hashes.push_back(hash_bytes(s.code.data(), s.code.size()));
     uint32_t families = 0;
     for (uint32_t i = 0; i < k->found.programs.size(); i++) {
         const auto& p = k->found.programs[i];
@@ -79,22 +75,13 @@ void read_files(std::string file) {
     k->uses.resize(families);
     for (uint32_t i = 0; i < k->found.uses.size(); i++)
         if (const uint32_t p = k->found.uses[i].program; p != ~0u) k->uses[k->found.programs[p].family].push_back(i);
+    std::vector<uint32_t> models(k->found.layouts.size());
+    for (const auto& u : k->found.uses) models[u.layout] += u.models;
+    for (uint32_t i = 0; i < models.size(); i++) k->layouts.push_back(i);
+    std::stable_sort(k->layouts.begin(), k->layouts.end(), [&](uint32_t a, uint32_t b) { return models[a] > models[b]; });
     LOG("[gfx] the game's programs: %zu pairs, %zu uses by its models (%s, %.1f s)", k->found.programs.size(), k->found.uses.size(),
         kept ? "kept" : "read from its files", (now_ms() - t0) / 1000);
     g_known.store(k.release(), std::memory_order_release);
-}
-
-// the part of a layout that a vertex program reads: layouts equal in it make the same pipeline
-uint64_t layout_id(const game_programs::Layout& l, const std::array<uint64_t, 4>& read, uint64_t h) {
-    constexpr size_t kAttribute = 16;                    // bytes in the fetch program, after as many of its own
-    for (size_t at = kAttribute; at + kAttribute <= l.fetch.size(); at += kAttribute) {
-        const uint8_t* a = &l.fetch[at];
-        const uint32_t input = a[4] & 0x7F, buffer = a[1] - 0xA0u;
-        if (!(read[input / 64] >> input % 64 & 1)) continue;
-        const uint16_t stride = buffer < l.strides.size() ? l.strides[buffer] : 0;
-        h = hash_bytes(&stride, sizeof stride, hash_bytes(a, kAttribute, h));
-    }
-    return h;
 }
 
 uint32_t saved_reg(const Sight& s, uint32_t reg) {
@@ -114,47 +101,51 @@ void queue(const Known& k, const std::shared_ptr<const Sight>& s) {
     const uint32_t depth = saved_reg(*s, REGADDR::DB_DEPTH_CONTROL), colour = saved_reg(*s, REGADDR::CB_COLOR_CONTROL),
                    blend = saved_reg(*s, REGADDR::CB_BLEND0_CONTROL), alpha = saved_reg(*s, REGADDR::SX_ALPHA_TEST_CONTROL);
     PipelineState kind = s->st;
-    kind.cull = kind.frontCCW = 0;
+    if (!k.uses[family].empty()) kind.cull = kind.frontCCW = 0;  // (each material says which sides it draws)
     std::set<uint32_t> options;
     if (k.uses[family].empty())
         for (uint32_t p : pair->second) options.insert(f.programs[p].options);
-    uint64_t seen = hash_bytes(&kind, sizeof kind, family);
+    uint64_t seen = hash_bytes(&kind, sizeof kind, family ^ (sun_map_scale() != 1.0f ? 0x53554Eull : 0));
     for (uint32_t o : options) seen = hash_bytes(&o, sizeof o, seen);
     if (!g_seen.insert(seen).second) return;
 
     std::unordered_set<uint64_t> mine;
-    auto add = [&](uint32_t program, int layout, int state) {
+    auto add = [&](int rank, uint32_t program, int layout, int state, bool alphaTest) {
         const auto& p = f.programs[program];
         uint64_t id = hash_bytes(&k.hashes[p.vs], 8, seen ^ (fast_shaders() ? 0x46ull : 0));
         id = hash_bytes(&k.hashes[p.ps], 8, id);
-        if (layout >= 0) id = layout_id(f.layouts[layout], k.inputs[p.vs], id);
-        if (state >= 0) id = hash_bytes(&f.states[state], sizeof f.states[state], id);
+        if (layout >= 0) {                               // also what the program does not read: it is part of the pipeline all the same
+            const auto& l = f.layouts[layout];
+            id = hash_bytes(l.fetch.data(), l.fetch.size(), id);
+            id = hash_bytes(l.strides.data(), l.strides.size() * 2, id);
+        }
+        if (state >= 0) {
+            const uint32_t v[] = {f.states[state].polygon, alphaTest ? f.states[state].alphaTest : 0, alphaTest};
+            id = hash_bytes(v, sizeof v, id);
+        }
         static const uint64_t version = hash_bytes(build::version(), strlen(build::version()));
         id = hash_bytes(&version, sizeof version, id);
         if (!mine.insert(id).second) return;
         if (pipeline_cached(id)) g_ready++;
-        else g_jobs.push_back({s, program, layout, state, id});
+        else g_jobs[rank].push_back({s, program, layout, state, alphaTest, id});
     };
     if (!k.uses[family].empty()) {
-        // the game changes the models' own draw state in some passes: then the state of the draw seen holds for all
+        // the materials' own state first; then the others too, as the game changes it in some passes and to fade a model
         auto same = [&](const game_programs::State& m) { return m.depth == depth && m.colour == colour && m.blend == blend; };
-        bool own = false, ownAlpha = false;
-        for (uint32_t u : k.uses[family]) {
+        const bool ownAlpha = std::any_of(k.uses[family].begin(), k.uses[family].end(), [&](uint32_t u) {
             const auto& m = f.states[f.uses[u].state];
-            own = own || same(m), ownAlpha = ownAlpha || (same(m) && m.alphaTest == alpha);
-        }
-        for (uint32_t u : k.uses[family])
-            if (const auto& use = f.uses[u]; !own || same(f.states[use.state])) add(use.program, (int)use.layout, own && ownAlpha ? (int)use.state : -1);
-    } else if (family + 1 == k.uses.size()) {            // particles
-        const auto& wanted = k.inputs[f.programs[pair->second[0]].vs];
-        for (uint32_t i = 0; i < f.programs.size(); i++)
-            if (f.programs[i].family == family && k.inputs[f.programs[i].vs] == wanted) add(i, -1, -1);
+            return same(m) && m.alphaTest == alpha;
+        });
+        for (bool own : {true, false})
+            for (uint32_t u : k.uses[family])
+                if (const auto& use = f.uses[u]; same(f.states[use.state]) == own)
+                    add(own ? kModels : kShadows, use.program, (int)use.layout, (int)use.state, own && ownAlpha);
     } else if (std::any_of(f.programs.begin(), f.programs.end(), [&](const auto& p) { return p.family == family && p.bones; })) {
         // shadows: models of every kind with the same few programs
         for (uint32_t i = 0; i < f.programs.size(); i++)
             if (const auto& p = f.programs[i]; p.family == family && options.count(p.options))
-                for (uint32_t l = 0; l < f.layouts.size(); l++)
-                    if (f.layouts[l].bones == p.bones) add(i, (int)l, -1);
+                for (uint32_t l : k.layouts)
+                    if (f.layouts[l].bones == p.bones) add(kShadows, i, (int)l, -1, false);
     }
 }
 
@@ -188,7 +179,7 @@ bool translate(const Known& k, const Job& job, Building& b) {
     if (job.state >= 0) {
         const auto& m = f.states[job.state];
         regs[REGADDR::PA_SU_SC_MODE_CNTL] = m.polygon;
-        regs[REGADDR::SX_ALPHA_TEST_CONTROL] = m.alphaTest;
+        if (job.alphaTest) regs[REGADDR::SX_ALPHA_TEST_CONTROL] = m.alphaTest;
         b.st.cull = m.polygon & 3;
         b.st.frontCCW = !(m.polygon >> 2 & 1);
     }
@@ -223,7 +214,7 @@ bool translate(const Known& k, const Job& job, Building& b) {
     for (int i = 0; i < 16; i++) b.strides[i] = regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + i * 7 + 2];
     PipelineDesc d;
     add_vertex_input(d, regs.data(), b.vs, b.fs);
-    const uint64_t modules[] = {b.vs->mod->hash, b.ps->mod->hash};
+    const uint64_t modules[] = {b.vs->mod->hash, pixel_module(b.ps, b.st)->hash};
     b.content = hash_bytes(modules, sizeof modules, hash_bytes(&b.st, sizeof b.st));
     b.content = hash_bytes(d.attribs.data(), d.attribs.size() * sizeof d.attribs[0], b.content);
     b.content = hash_bytes(d.bindings.data(), d.bindings.size() * sizeof d.bindings[0], b.content);
@@ -280,6 +271,7 @@ static void start(const std::string& dir) {
 // a pipeline was made for a draw of the game
 static void seen(const uint32_t* regs, const Shader* ps, const PipelineState& st) {
     if (!g_on || hud_cov_slot(st) || !ps->dec) return;
+    g_lastNew = R.frame;
     constexpr size_t kMostWaiting = 64;
     const Known* k = g_known.load(std::memory_order_acquire);
     if (!k && g_sights.size() >= kMostWaiting) return;
@@ -300,20 +292,23 @@ static void step(int maxInFlight) {
     const Known* k = g_known.load(std::memory_order_acquire);
     if (!k) return;
     for (auto& s : std::exchange(g_sights, {})) queue(*k, s);
-    if (g_jobs.empty() && g_building.empty()) return;
+    auto next = [] { return std::find_if(std::begin(g_jobs), std::end(g_jobs), [](auto& q) { return !q.empty(); }); };
+    if (next() == std::end(g_jobs) && g_building.empty()) return;
     static std::vector<uint32_t> regs(0x10000);
     if (g_compiles_in_flight < maxInFlight)
         std::erase_if(g_building, [&](Building& b) { return g_compiles_in_flight < maxInFlight && go_on(b, regs); });
+    constexpr uint64_t kQuiet = 60;                      // a new place needs the processor and the driver for its own effects
+    const bool quiet = R.frame >= g_lastNew + kQuiet;
     constexpr size_t kAtOnce = 8;
     constexpr double kMostMs = 1.0;
-    for (const double t0 = now_ms(); !g_jobs.empty() && g_building.size() < kAtOnce && now_ms() - t0 < kMostMs;) {
-        const Job job = std::move(g_jobs.front());
-        g_jobs.pop_front();
+    for (const double t0 = now_ms(); quiet && next() != std::end(g_jobs) && g_building.size() < kAtOnce && now_ms() - t0 < kMostMs;) {
+        const Job job = std::move(next()->front());
+        next()->pop_front();
         Building b;
         if (translate(*k, job, b) && !pipeline_cached(b.content)) g_building.push_back(b);
         else note_cached_pipeline(job.id), g_ready++;
     }
-    if (g_jobs.empty() && g_building.empty()) {
+    if (next() == std::end(g_jobs) && g_building.empty()) {
         LOG("[gfx] effects made ahead by frame %llu: %zu, %zu ready before", (unsigned long long)R.frame, g_made, g_ready);
         request_cache_saves();
     }

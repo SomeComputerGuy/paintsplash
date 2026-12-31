@@ -231,43 +231,6 @@ struct Files {
         }
     }
 
-    // the game's effects: pairs of programs one after the other
-    void effects(const Bytes& bytes) {
-        const Reader r{bytes};
-        constexpr uint32_t kEnd = 1, kVertexHead = 3, kVertexCode = 5, kPixelHead = 6, kPixelCode = 7;
-        static const uint8_t kMagic[] = {'G', 'f', 'x', '2'};
-        for (auto at = bytes.begin(); (at = std::search(at, bytes.end(), kMagic, kMagic + 4)) != bytes.end();) {
-            const size_t start = at - bytes.begin();
-            at += 4;
-            if (r.word(start + 4) != 32 || r.word(start + 8) > 10) continue;
-            std::map<uint32_t, std::array<Stage, 2>> pairs;
-            size_t p = start + 32;
-            while (r.word(p) == 0x424C4B7B) {
-                const size_t head = r.word(p + 4), type = r.word(p + 16), size = r.word(p + 20), index = r.word(p + 28), data = p + head;
-                if (head < 32 || head > 256 || data + size > bytes.size()) break;
-                auto& [vs, ps] = pairs[(uint32_t)index];
-                if (type == kVertexHead && size >= 52 * 4) {
-                    auto w = [&](size_t i) { return r.word(data + i * 4); };
-                    vs.regs = {{0xA21A, w(0)}, {0xA2A1, w(1)}, {0xA1B1, w(2)}, {0xA207, w(14)}};
-                    for (uint32_t i = 0; i < std::min(w(3), 10u); i++) vs.regs.push_back({(uint16_t)(0xA185 + i), w(4 + i)});
-                    for (uint32_t i = 0; i < 32; i++) vs.regs.push_back({(uint16_t)(0xA0E0 + i), i < std::min(w(16), 32u) ? w(17 + i) : 0xFF});
-                } else if (type == kPixelHead && size >= 41 * 4) {
-                    auto w = [&](size_t i) { return r.word(data + i * 4); };
-                    ps.regs = {{0xA214, w(0)}, {0xA1B3, w(2)}, {0xA1B4, w(3)}, {0xA08F, w(37)}, {0xA1E8, w(38)}, {0xA203, w(39)}, {0xA1B6, w(40)}};
-                    for (uint32_t i = 0; i < std::min(w(4), 32u); i++) ps.regs.push_back({(uint16_t)(0xA191 + i), w(5 + i)});
-                } else if (type == kVertexCode || type == kPixelCode) {
-                    (type == kVertexCode ? vs : ps).code.assign(bytes.begin() + data, bytes.begin() + data + size);
-                }
-                p = data + size;
-                if (type == kEnd) break;
-            }
-            for (auto& [index, k] : pairs)
-                if (auto& [vs, ps] = k; !vs.code.empty() && !ps.code.empty() && !vs.regs.empty() && !ps.regs.empty())
-                    found.programs.push_back({effectsFamily, 0, 0, stage(std::move(vs)), stage(std::move(ps))});
-        }
-    }
-    uint32_t effectsFamily = 0;
-
     struct Format { uint8_t hw, kind, sign, parts, bytes, swap; };
     static const Format* format(uint32_t raw) {
         static const std::map<uint32_t, Format> known = {
@@ -404,9 +367,7 @@ bool read(const std::string& content, Found& out) {
         files.archive(name.substr(0, name.find('.')), whole(path));
     }
     if (files.families.empty()) return false;
-    files.effectsFamily = files.familyCount++;
     std::set<std::string> seen;
-    for (const std::string& path : list(content + "/Effect", ".ptcl.lz")) files.effects(whole(path));
     for (const std::string& path : list(content + "/arc", ".lzarc")) {
         File f(path);
         uint8_t head[12];
