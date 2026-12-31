@@ -361,7 +361,7 @@
     <string name="opt_best">Trova le impostazioni migliori</string>
     <string name="opt_best_hint">Misura per circa un minuto quali impostazioni grafiche regge questo dispositivo e chiede prima di cambiare qualcosa</string>
     <string name="opt_slow_hint">Proponilo se il gioco è troppo lento</string>
-    <string name="opt_slow_hint_hint">Solo se il gioco è davvero troppo lento per un minuto o più: al massimo una volta per avvio e una volta per ogni scelta di impostazioni grafiche, per qualche secondo in fondo all\'immagine. Non in battaglia o nei filmati, in risparmio energetico o se il dispositivo è caldo.</string>
+    <string name="opt_slow_hint_hint">Una volta per avvio, per qualche secondo in fondo all\'immagine, dopo un minuto intero di gioco molto sotto la frequenza dei fotogrammi scelta.</string>
     <string name="slow_hint">Troppo lento? %1$s: %2$s</string>
     <string name="slow_hint_hold">Tieni premuto %1$s</string>
     <string name="slow_hint_tap">Tocca qui</string>

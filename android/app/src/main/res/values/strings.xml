@@ -367,7 +367,7 @@
     <string name="opt_best">Find the best settings</string>
     <string name="opt_best_hint">Measures for about a minute which graphics settings this device can hold, then asks before it changes anything</string>
     <string name="opt_slow_hint">Offer it when the game is too slow</string>
-    <string name="opt_slow_hint_hint">Only when the game is far too slow for a minute or more: at most once per start and once for each choice of graphics settings, for a few seconds at the bottom of the picture. Not in battles or films, while saving power, or when the device is hot.</string>
+    <string name="opt_slow_hint_hint">Once per start, for a few seconds at the bottom of the picture, after a full minute of play far below the chosen frame rate.</string>
     <string name="slow_hint">Running slow? %1$s: %2$s</string>
     <string name="slow_hint_hold">Hold %1$s</string>
     <string name="slow_hint_tap">Tap here</string>

@@ -4897,11 +4897,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (now == slow) return;
         slow = now;
         if (!now) slowHint.hide();
-        else if (resumed && topDialog() == null && !controls.editing() && surface != null && surface.getParent() instanceof FrameLayout && SafeStart.used("slow_hint", prefs.getBoolean("slow_hint", true))
-                && !heldBack() && BestSettings.noteSettings(this)) {
-            Native.slowShown();
+        else if (resumed && topDialog() == null && !controls.editing() && surface != null && surface.getParent() instanceof FrameLayout && SafeStart.used("slow_hint", prefs.getBoolean("slow_hint", true)))
             placeSlowHint();
-        }
     }
 
     private void placeSlowHint() {
@@ -4919,12 +4916,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (!slowHint.shown()) return;
         if (slowHint.pressed()) keyHandler.postDelayed(this::renewSlowHint, 100);
         else placeSlowHint();
-    }
-
-    /** the system slows the device to save the battery or against heat */
-    private boolean heldBack() {
-        android.os.PowerManager p = getSystemService(android.os.PowerManager.class);
-        return p.isPowerSaveMode() || p.getCurrentThermalStatus() != android.os.PowerManager.THERMAL_STATUS_NONE;
     }
 
     /** null: nothing to name, the screen is touched */

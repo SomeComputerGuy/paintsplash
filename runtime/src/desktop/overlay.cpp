@@ -271,7 +271,7 @@ bool g_offers = false, g_offer_seen = false;  // it stands; its line is the one 
 bool offer_stands() {
     static bool before = false;
     const bool slow = game_state::now() & game_state::kSlow;
-    if (slow != std::exchange(before, slow)) g_offers = slow && options::number("slow_hint", 1) && !power::holds_back() && best_menu::first_offer();
+    if (slow != std::exchange(before, slow)) g_offers = slow && options::number("slow_hint", 1);
     return g_offers;
 }
 

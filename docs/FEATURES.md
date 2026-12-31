@@ -42,7 +42,7 @@
 - Colours and sharpness: sharpening, saturation, brightness, contrast and gamma of the 3D picture; counters, texts and menus keep their own (nothing changed by default)
 - Fewer short stops in new places: many effects are prepared in the background while you play, from your own game files
 - Performance overlay: frame rate, load, temperatures; on request battery charge and power use in watts
-- Find the best settings: measures for about a minute what the device can hold, then asks; offered while playing if the game stays far too slow for a minute or more, at most once per start (can be switched off)
+- Find the best settings: measures for about a minute what the device can hold, then asks; offered once per start after a full minute of play far below the chosen frame rate (can be switched off)
 - Profiles for the AYN Thor, Shield TV Pro, Pixel 10/11, Pixel 10/11 Pro and Orange Pi 5
 - Turnip driver for Adreno, or your own driver package
 

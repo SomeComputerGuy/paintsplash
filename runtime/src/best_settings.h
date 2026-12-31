@@ -37,7 +37,5 @@ bool start(const Values& now, bool two_displays);  // false: the game does not s
 void cancel();                              // returns at once: Running until everything is as before, then Idle
 void stop();                                // the same, but waits for that
 Report report();
-// a result that says all there is to say about the settings it leaves in use
-inline bool settled(State s) { return s == State::Found || s == State::Same || s == State::Lightest || s == State::Processor || s == State::Other || s == State::Edge || s == State::Heavier; }
 
 }  // namespace best_settings

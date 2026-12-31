@@ -41,7 +41,6 @@ final class Native {
     static native void checkCancel();
     static native String[] bestOptions();
     static native boolean bestStart(int[] now, boolean two);  // false: the game does not stand still (yet)
-    static native void slowShown();  // the offer of it is seen
     static native void bestStop();  // returns at once; RUNNING until the picture is as it was
     /** BestSettings: state, percent, seconds left, 1 when too little memory left something out, then a value for each option or KEEP. */
     static native int[] bestReport();

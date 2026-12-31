@@ -7,7 +7,7 @@ import android.os.Looper;
 final class BestSettings {
     private BestSettings() {}
 
-    static final int IDLE = 0, RUNNING = 1, FOUND = 2, SAME = 3, LIGHTEST = 4, PROCESSOR = 5, LATER = 6, FAILED = 7, MEMORY = 8, OTHER = 9, EDGE = 10, HEAVIER = 11, STEP = 12;
+    static final int IDLE = 0, RUNNING = 1, FOUND = 2, SAME = 3, LIGHTEST = 4, PROCESSOR = 5, LATER = 6, MEMORY = 8, OTHER = 9, EDGE = 10, HEAVIER = 11, STEP = 12;
     static final int KEEP = Integer.MIN_VALUE, FIRST = 4, EVERY = 250;
 
     private static final int STANDS_MS = 10000;  // until the game stands still: it may be writing its save
@@ -31,20 +31,6 @@ final class BestSettings {
         dialog(a).message(a.getString(R.string.best_ask, rate)).button(R.string.opt_cancel, null)
                 .button(R.string.slow_hint_never, () -> a.prefs.edit().putBoolean("slow_hint", false).apply())
                 .button(R.string.best_go, () -> start(a, rate, () -> {})).primary().show();
-    }
-
-    /** a result that says all there is to say about the settings it leaves in use */
-    private static boolean settled(int state) { return state != IDLE && state != RUNNING && state != LATER && state != MEMORY && state != FAILED && state != STEP; }
-
-    /** true once for every choice of settings */
-    static boolean noteSettings(MainActivity a) {
-        StringBuilder all = new StringBuilder(OptionsMenu.rateName(a));
-        for (String option : Native.bestOptions()) all.append(' ').append(now(a, option));
-        all.append(' ').append(a.prefs.getInt("dyn_res_min", 0)).append(a.prefs.getBoolean("smaa", false)).append(a.prefs.getBoolean("fsr", false));
-        java.util.Set<String> seen = new java.util.HashSet<>(a.prefs.getStringSet("slow_hint_seen", java.util.Set.of()));
-        if (!seen.add(Integer.toHexString(all.toString().hashCode()))) return false;
-        a.prefs.edit().putStringSet("slow_hint_seen", seen).apply();
-        return true;
     }
 
     private static int now(MainActivity a, String option) {
@@ -145,7 +131,6 @@ final class BestSettings {
 
     private static void show(MainActivity a, String rate, String[] options, int[] now, int[] r, Runnable changed) {
         if (r[0] == IDLE) return;
-        if (settled(r[0])) noteSettings(a);
         String leftOut = r[3] != 0 ? "\n\n" + a.getString(R.string.best_left_out) : "";
         boolean any = false;
         for (int i = FIRST; i < r.length; i++) any |= r[i] != KEEP;
@@ -162,7 +147,6 @@ final class BestSettings {
         words.append(leftOut);
         Runnable take = () -> {
             for (int i = 0; i < options.length; i++) if (r[FIRST + i] != KEEP) use(a, options[i], r[FIRST + i]);
-            if (settled(r[0])) noteSettings(a);
             changed.run();
         };
         GameDialog d = dialog(a).message(words);

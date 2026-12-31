@@ -39,13 +39,11 @@ void perf_stats(float out[kPerfStats]);
 struct Play {
     bool current = false;  // a whole second at this place, with the frame rate, generation and graphics settings of now
     bool between = false;  // pictures are to be calculated between the game's
-    unsigned setup = 0;    // another number after every change of those settings
     double steady = 0;     // pictures a second
     double game_ms = 0, scale = 0;       // the lowest resolution scale
     float between_fixed_ms = 0, between_sized_ms = 0;  // the graphics chip's work for them: whatever the resolution, and at scale 1
 };
 Play last_play();
-bool prepares_effects();  // compiled ahead just now
 void note_game_time(uint64_t us);  // the game's own thread at work so far
 void note_place(uint64_t place);   // any number that changes with the place, a battle and a loaded save
 void note_pause(bool on);          // from the wish on: stopping the game slows the last pictures

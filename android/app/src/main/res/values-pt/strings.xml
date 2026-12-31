@@ -357,7 +357,7 @@
     <string name="opt_best">Encontrar as melhores definições</string>
     <string name="opt_best_hint">Mede durante cerca de um minuto que definições gráficas este dispositivo aguenta e pergunta antes de mudar seja o que for</string>
     <string name="opt_slow_hint">Propor se o jogo estiver lento</string>
-    <string name="opt_slow_hint_hint">Só quando o jogo está demasiado lento durante um minuto ou mais: no máximo uma vez por arranque e uma vez por cada escolha de definições gráficas, durante uns segundos no fundo da imagem. Não em batalhas nem filmes, a poupar energia ou com o dispositivo quente.</string>
+    <string name="opt_slow_hint_hint">Uma vez por arranque, durante uns segundos no fundo da imagem, após um minuto inteiro de jogo muito abaixo da taxa de fotogramas escolhida.</string>
     <string name="slow_hint">Está lento? %1$s: %2$s</string>
     <string name="slow_hint_hold">Mantém %1$s premido</string>
     <string name="slow_hint_tap">Toca aqui</string>

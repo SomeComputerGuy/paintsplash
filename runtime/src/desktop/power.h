@@ -8,6 +8,5 @@ struct Battery {
 };
 Battery battery();    // a few seconds old: some computers take long to answer
 bool has_battery();
-bool holds_back();    // the system slows the computer to save the battery or against heat, or that cannot be told
 
 }  // namespace desktop::power

@@ -14,7 +14,6 @@
 #include "real60.h"
 #include "runtime.h"
 #include "savestate.h"
-#include "slow_play.h"
 #include "vk/resscale_core.h"
 #include "vk/still_picture.h"
 #include "vk/vk.h"
@@ -188,7 +187,6 @@ bool start(const Values& now, bool two_displays) {
         std::lock_guard<std::mutex> turn(one);
         const Clock::time_point began = Clock::now();
         const Report r = search(*run, now, two_displays);
-        if (r.state != State::Idle) slow_play::start_over();
         LOG("[best] over after %.0f s, state %d", since_ms(began) / 1000, (int)r.state);
         std::lock_guard<std::mutex> lk(g_mutex);
         run->report = r;

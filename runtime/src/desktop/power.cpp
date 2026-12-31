@@ -12,8 +12,6 @@
 #include <powrprof.h>
 #elif defined(__APPLE__)
 #include <IOKit/IOKitLib.h>
-#include <objc/message.h>
-#include <objc/runtime.h>
 #else
 #include <algorithm>
 #include <filesystem>
@@ -113,28 +111,6 @@ bool has_battery() {
         return s == SDL_POWERSTATE_ON_BATTERY || s == SDL_POWERSTATE_CHARGING || s == SDL_POWERSTATE_CHARGED;
     }();
     return has;
-}
-
-bool holds_back() {
-#ifdef _WIN32
-    SYSTEM_POWER_STATUS s{};
-    return !GetSystemPowerStatus(&s) || s.SystemStatusFlag || s.ACLineStatus == 0;  // on the battery many laptops are slower, and nothing says so
-#elif defined(__APPLE__)
-    const auto info = ((id(*)(Class, SEL))objc_msgSend)(objc_getClass("NSProcessInfo"), sel_registerName("processInfo"));
-    const SEL saves = sel_registerName("isLowPowerModeEnabled");
-    return ((long (*)(id, SEL))objc_msgSend)(info, sel_registerName("thermalState")) > 0 ||
-           (((bool (*)(id, SEL, SEL))objc_msgSend)(info, sel_registerName("respondsToSelector:"), saves) && ((bool (*)(id, SEL))objc_msgSend)(info, saves));
-#else
-    const std::string profile = word("/sys/firmware/acpi/platform_profile");
-    if (profile == "low-power" || profile == "quiet" || profile == "cool") return true;
-    std::error_code e;
-    for (fs::directory_iterator it("/sys/class/thermal", e), end; !e && it != end; it.increment(e)) {
-        const std::string type = word(it->path() / "type");  // only what cools by being slower, no fans
-        if ((type == "Processor" || type.starts_with("cpufreq") || type.starts_with("thermal-cpufreq") || type.starts_with("devfreq") || type.starts_with("thermal-devfreq")) &&
-            number(it->path() / "cur_state") > 0) return true;
-    }
-    return false;
-#endif
 }
 
 }  // namespace desktop::power
