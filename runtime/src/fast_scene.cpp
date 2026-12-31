@@ -155,7 +155,7 @@ void after_step(Cpu* c) {
     g_offered = (scene || speech) && !asked;
     const bool fast = g_held && !g_stopped && !asked && (battle ? speech || (runs && races()) : !elsewhere && (scene || (races() && !plays)));
     g_unshown = runs && !asked && !speech && !fast ? g_battle_speed - 1 : 0;
-    if (battle && !asked && !fast && !speech) g_unshown = std::max(g_unshown.load(), card_menu::unseen_steps(c));
+    if (battle && !asked && !fast && !speech) g_unshown = std::max(g_unshown.load(), card_menu::unseen_steps());
     if (now - g_scene > kGap) g_scene_from = now;
     if (scene || speech) g_scene = now;
     if (drc_fade::next() || level_entry::next().level || (elsewhere && !speech) || asked) g_scene_from = now - g_scene_from < kHintAfter ? now : Clock::time_point{};

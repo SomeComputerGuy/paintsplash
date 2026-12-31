@@ -12,7 +12,7 @@ namespace card_menu {
 namespace {
 const release::Data kBattlePhases{0x100B5F48}, kUi{0x100B5F44};
 const release::Code kPresses{0x021924CC};
-constexpr uint32_t kPhases = 0x18, kPhase = 0x64, kPicksCards = 6, kWindow = 0x1C, kStep = 0x2C2C, kOpens = 1, kAsks = 2;
+constexpr uint32_t kPhases = 0x18, kPhase = 0x64, kPicksCards = 6, kPart = 0x10, kPlayer = 3, kWindow = 0x1C, kStep = 0x2C2C, kAsks = 2;
 
 std::atomic<bool> g_fast{false};
 
@@ -28,10 +28,12 @@ std::string patch() {
 
 void enable_fast(bool on) { g_fast = on; }
 
-int unseen_steps(Cpu*) {
+// steps without a picture before the next shown one, while the cards and panels of the menu come, change or go
+int unseen_steps() {
     if (!g_fast) return 0;
     const uint32_t phases = ld32(kBattlePhases), ui = ld32(kUi), window = ok(ui) ? ld32(ui + kWindow) : 0;
     if (!ok(phases) || ld32(phases + kPhase) != kPicksCards || !ok(window)) return 0;
-    return ld32(window + kStep) < kAsks ? 2 : 0;
+    const uint32_t turn = ld32(phases + kPhases + 4 * kPicksCards);
+    return ok(turn) && (ld32(turn + kPart) != kPlayer || ld32(window + kStep) < kAsks) ? 2 : 0;
 }
 }
