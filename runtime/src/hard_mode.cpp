@@ -26,7 +26,6 @@ constexpr uint32_t kPouchHp = 244, kPouchMostHp = 248, kPouchCoins = 252, kPouch
 constexpr uint32_t kTouched = 0, kAmbushed = 3;
 constexpr uint32_t kLayout = mem::kFixedStart + 0xF000, kLayoutSize = 0x100, kModel = kLayout + 0x10, kNames = kLayout + kLayoutSize, kHeldScript = kNames + 0x100, kTvLayer = 0x188, kTvLayout = 0x190;
 constexpr uint32_t kRunning = 0x10, kHolders = 0x38;  // of a script
-constexpr uint32_t kRed = 0xFF0000FF;
 constexpr uint32_t kFieldPlaying = 0x0B, kHolds = 0xC58, kHeld = 8, kLetGo = 0x10;
 
 constexpr double kFaster = 1.4, kStill = 0.06;
@@ -36,7 +35,7 @@ constexpr double kEnoughHp = 0.2, kDrainSeconds = 500, kDrainPerTurn = 0.04;
 
 const release::Data kBattles{0x100B5F40}, kUi{0x100B5F44}, kPouch{0x100B5F54}, kField{0x100B5EEC}, kPlayers{0x100B5EF0}, kScripts{0x100B5F3C}, kAlign{0x10092A74};
 const release::Code kObject{0x02414A40}, kUnitOf{0x021348B0}, kAttacks{0x021B362C}, kNowRunning{0x0211CF98}, kOnScreen{0x02362354};
-const release::Code kConstruct{0x0262F7E8}, kSetFile{0x0262FC28}, kBegin{0x026300E0}, kReady{0x02630134}, kFinish{0x026303B4}, kFree{0x0262F958}, kShow{0x0263198C}, kHide{0x02631A74}, kPlace{0x02630AE4}, kSetText{0x02633A30}, kTextBox{0x02631BDC};
+const release::Code kConstruct{0x0262F7E8}, kSetFile{0x0262FC28}, kBegin{0x026300E0}, kReady{0x02630134}, kFinish{0x026303B4}, kFree{0x0262F958}, kShow{0x0263198C}, kHide{0x02631A74}, kPlace{0x02630AE4}, kSetText{0x02633A30}, kSetMaterial{0x025303A0};
 
 std::atomic<bool> g_challenges{false}, g_cheats{false}, g_faster{false}, g_feints{false}, g_unblockable{false}, g_ambushes{false}, g_defeat{false}, g_drain{false}, g_one_hit{false};
 
@@ -132,12 +131,15 @@ void write_mark(Cpu* c) {
     st16(text + 2, 0);
     g_text = text;
     for (uint32_t part : {1, 2}) {
-        const uint32_t box = part == 2 ? guest_call(c, kTextBox, {kLayout, name(part)}) : 0, letters = ok(box, 0x100) ? guest_call(c, kObject, {box + 0x90}) : 0;
-        const uint32_t look = ok(letters, 0x20) ? ld32(letters + 0x18) : 0, colours = ok(look) ? ld32(look) : 0;
-        if (ok(colours, 8)) st32(colours, kRed), st32(colours + 4, kRed);
         c->f[1].ps0 = c->f[1].ps1 = 0;
-        guest_call(c, kSetText, {kLayout, 0, name(part), name(3), ld32(kAlign), 1, colours ? 2u : 0u, ~0u});
+        guest_call(c, kSetText, {kLayout, 0, name(part), name(3), ld32(kAlign), 1, 0, ~0u});
     }
+    const uint32_t model = guest_call(c, kObject, {kModel}), methods = ok(model, 0x100) ? ld32(model + 0x24) : 0, shape = ok(methods, 0x100) ? guest_call(c, ld32(methods + 0x84), {model}) : 0;
+    if (!ok(shape, 0x40) || !ld16(shape + 0x16)) return;
+    mem::write_cstr(name(4), "diffuse", 48);
+    const uint32_t red = name(4) + 16;
+    stf32(red, 0.85), stf32(red + 4, 0), stf32(red + 8, 0.01);
+    guest_call(c, kSetMaterial, {ld32(shape + 0x20), name(4), red});  // the first material is the letters, the second their rim
 }
 
 void show_mark(Cpu* c) {
