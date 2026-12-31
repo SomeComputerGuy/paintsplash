@@ -142,12 +142,16 @@ bool first_press(const controls::Pad& pad) {
     return !controls::asked(pad) && offered.insert(pad.key).second;
 }
 
+void last_used(const Open& p) {
+    std::lock_guard<std::mutex> lk(g_mutex);
+    if (std::exchange(g_last, p.about.id) != p.about.id) tell_marks();
+}
+
 void pressed(Open& p, int code, bool down) {
     if (down == p.down.contains(code)) return;
     if (down) {
         p.down.insert(code);
-        std::lock_guard<std::mutex> lk(g_mutex);
-        if (std::exchange(g_last, p.about.id) != p.about.id) tell_marks();
+        last_used(p);
     } else p.down.erase(code);
     if (g_held) return g_presses.push_back({p.about.id, code, down});
     if (down) {
@@ -246,9 +250,12 @@ void event(const SDL_Event& e) {
     case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
         if (steam_overlay::open()) break;
         const int axis = e.gaxis.axis;
-        if (axis < SDL_GAMEPAD_AXIS_LEFT_TRIGGER && std::abs(e.gaxis.value) > kStickUsed && !g_held) note_input(game_menu::Input::Pad);
-        Open* p = axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER ? find(e.gaxis.which) : nullptr;
-        if (p) pressed(*p, axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER ? controls::kLeftTrigger : controls::kRightTrigger, e.gaxis.value > kTriggerDown);
+        if (Open* p = find(e.gaxis.which); p && axis >= SDL_GAMEPAD_AXIS_LEFT_TRIGGER) {
+            pressed(*p, axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER ? controls::kLeftTrigger : controls::kRightTrigger, e.gaxis.value > kTriggerDown);
+        } else if (p && std::abs(e.gaxis.value) > kStickUsed) {
+            last_used(*p);
+            if (!g_held) note_input(game_menu::Input::Pad);
+        }
         break;
     }
     case SDL_EVENT_MOUSE_BUTTON_DOWN:

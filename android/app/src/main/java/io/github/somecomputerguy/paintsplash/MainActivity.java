@@ -2331,6 +2331,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         lastInput = input;
         Native.setOption("last_input", input);
         if (keys) tellButtonMarks();
+        else renewHints();
     }
 
     private String[] buttonNames;  // of the pictures the game shows; null: the Wii U's own
@@ -2868,6 +2869,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         buttonNames = chosen != 0 ? mapper.marks(chosen - 1, easyButtons()) : d != null ? mapper.marks(d, easyButtons()) : null;
         if (chosen == 0 && lastInput == KEYS) Native.setButtonMarks(InputMapper.KEY_MARKS, InputMapper.KEYBOARD);
         else Native.setButtonMarks(buttonNames == null ? "" : String.join(",", buttonNames), chosen != 0 ? chosen - 1 : InputMapper.style(d));
+        renewHints();
     }
 
     void setButtonPictures(int which) {
@@ -4645,6 +4647,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** the game listens to the GamePad's microphone, or stopped */
     void micListening(boolean on) {
         if (surface != null && surface.getParent() instanceof FrameLayout) micHint.show(pictureFrame(), on ? getString(R.string.mic_hold, talkMark()) : null);
+    }
+
+    /** the open hints name the button in use */
+    private void renewHints() {
+        if (controls == null) return;
+        showFastScene();
+        if (micHint.shown()) micListening(true);
     }
 
     private final MicHint fastHint = new MicHint(android.view.Gravity.BOTTOM);  // speech bubbles are at the top

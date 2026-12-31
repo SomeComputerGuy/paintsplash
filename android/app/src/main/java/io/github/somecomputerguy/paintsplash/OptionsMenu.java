@@ -525,12 +525,15 @@ final class OptionsMenu extends Dialog {
 
     @Override
     public boolean onKeyDown(int code, KeyEvent e) {
+        if (KeyEvent.isGamepadButton(code) && code == InputMapper.menuBack(e.getDevice())) {
+            if (e.getRepeatCount() == 0) onBackPressed();
+            return true;
+        }
         switch (code) {
             case KeyEvent.KEYCODE_BUTTON_L1: changeTab((tab + TABS - 1) % TABS, -1); return true;
             case KeyEvent.KEYCODE_BUTTON_R1: changeTab((tab + 1) % TABS, 1); return true;
             case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_BUTTON_B: {
-                if (e.getRepeatCount() > 0) return true;
-                if (code == InputMapper.menuBack(e.getDevice())) { onBackPressed(); return true; }
+                if (e.getRepeatCount() > 0 || code != InputMapper.menuSelect(e.getDevice())) return true;
                 View f = getCurrentFocus();
                 if (f != null) f.performClick();
                 return true;
@@ -2331,7 +2334,7 @@ final class OptionsMenu extends Dialog {
         String pad = a.padName();
         InputMapper m = a.inputMapper();
         String held = m.name(KeyEvent.KEYCODE_BUTTON_SELECT);
-        note((pad != null ? a.getString(R.string.cs_buttons_for, pad) + "\n\n" : "") + (a.easyButtons() || held.equals("—") ? a.getString(R.string.opt_buttons_note_easy) : a.getString(R.string.opt_buttons_note, held)));
+        note((pad != null ? a.getString(R.string.cs_buttons_for, pad) + "\n\n" : "") + (a.easyButtons() || held.equals("—") ? a.getString(R.string.opt_buttons_note_easy) : a.getString(R.string.opt_buttons_note, GameFont.sign(InputMapper.word(a, held)))));
         String[] names = PadRules.names(a);
         for (int i = 0; i < InputMapper.WIIU.length; i++) {
             final int n = i;

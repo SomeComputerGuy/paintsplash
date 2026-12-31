@@ -183,7 +183,9 @@ final class ManualView {
         int code = e.getKeyCode();
         if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_VOLUME_MUTE) return false;
         boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
-        switch (InputMapper.pageKey(activity.prefs, e, true).getKeyCode()) {
+        KeyEvent k = InputMapper.pageKey(activity.prefs, e, true);
+        if (k == null) return true;
+        switch (k.getKeyCode()) {
             case KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> {
                 if (!down && backDown) back();
                 backDown = down;

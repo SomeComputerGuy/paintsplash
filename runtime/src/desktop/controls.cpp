@@ -144,8 +144,15 @@ Sticks sticks(const Pad& pad) {
 
 void keep(const Pad& pad, const Sticks& s) { write(pad.key.empty() ? kSticks : kSticks + ("@" + pad.key), Map<4>{{s.left.dead, s.left.full, s.right.dead, s.right.full}}); }
 
-bool selects(const ButtonMap& map, int code) { return code == (map.code[0] == SDL_GAMEPAD_BUTTON_SOUTH ? SDL_GAMEPAD_BUTTON_SOUTH : SDL_GAMEPAD_BUTTON_EAST); }
-bool goes_back(const ButtonMap& map, int code) { return code == (map.code[0] == SDL_GAMEPAD_BUTTON_SOUTH ? SDL_GAMEPAD_BUTTON_EAST : SDL_GAMEPAD_BUTTON_SOUTH); }
+static int selecting(const ButtonMap& map) { return map.code[0] == SDL_GAMEPAD_BUTTON_SOUTH ? SDL_GAMEPAD_BUTTON_SOUTH : SDL_GAMEPAD_BUTTON_EAST; }
+bool selects(const ButtonMap& map, int code) { return code == selecting(map); }
+
+// The face button with the game's B; none has it, or it selects: the other one of the bottom and the right button
+bool goes_back(const ButtonMap& map, int code) {
+    const int select = selecting(map), b = map.code[1];
+    const bool face = std::find(std::begin(kFace), std::end(kFace), b) != std::end(kFace);
+    return code == (face && b != select ? b : select == SDL_GAMEPAD_BUTTON_SOUTH ? SDL_GAMEPAD_BUTTON_EAST : SDL_GAMEPAD_BUTTON_SOUTH);
+}
 
 KeyMap usual_keys() {
     return {{SDL_SCANCODE_K, SDL_SCANCODE_J, SDL_SCANCODE_L, SDL_SCANCODE_I, SDL_SCANCODE_Q, SDL_SCANCODE_E, SDL_SCANCODE_LSHIFT, SDL_SCANCODE_C,
@@ -249,9 +256,12 @@ std::string short_mark(const Pad& pad, int code) {
     for (int f = 0; f < 4; f++)
         if (code == kFace[f]) return maker == Sony ? kShapes[f] : maker == LeftJoyCon ? kSideways[f] : letter(pad.face[f]) ? letter(pad.face[f]) : kLetters[f];
     if (code >= SDL_GAMEPAD_BUTTON_DPAD_UP && code <= SDL_GAMEPAD_BUTTON_DPAD_RIGHT) return kArrows[code - SDL_GAMEPAD_BUTTON_DPAD_UP];
-    if (code == SDL_GAMEPAD_BUTTON_BACK && pad.type == SDL_GAMEPAD_TYPE_PS4) return "Share";
-    if (code == SDL_GAMEPAD_BUTTON_BACK && pad.type == SDL_GAMEPAD_TYPE_PS3) return "Select";
-    if (code == SDL_GAMEPAD_BUTTON_START && pad.type == SDL_GAMEPAD_TYPE_PS3) return "Start";
+    static constexpr struct {
+        SDL_GamepadType type;
+        const char *back, *start;
+    } kSmall[] = {{SDL_GAMEPAD_TYPE_XBOXONE, "View", "Menu"}, {SDL_GAMEPAD_TYPE_XBOX360, "Back", "Start"}, {SDL_GAMEPAD_TYPE_PS4, "Share", "Options"}, {SDL_GAMEPAD_TYPE_PS3, "Select", "Start"}};
+    for (const auto& s : kSmall)
+        if (pad.type == s.type && (code == SDL_GAMEPAD_BUTTON_BACK || code == SDL_GAMEPAD_BUTTON_START)) return code == SDL_GAMEPAD_BUTTON_BACK ? s.back : s.start;
     const auto* at = std::find(std::begin(kCodes), std::end(kCodes), code);
     return at == std::end(kCodes) ? "" : kNames[maker][at - kCodes];
 }
@@ -286,7 +296,7 @@ Pad pad_like(button_art::Style style) {
     Pad p;
     p.key = "-";
     if (style == button_art::Style::PlayStation) p.face[0] = SDL_GAMEPAD_BUTTON_LABEL_CROSS;
-    else if (style == button_art::Style::Xbox) p.face[0] = SDL_GAMEPAD_BUTTON_LABEL_A, p.face[1] = SDL_GAMEPAD_BUTTON_LABEL_B, p.face[2] = SDL_GAMEPAD_BUTTON_LABEL_X, p.face[3] = SDL_GAMEPAD_BUTTON_LABEL_Y;
+    else if (style == button_art::Style::Xbox) p.type = SDL_GAMEPAD_TYPE_XBOXONE, p.face[0] = SDL_GAMEPAD_BUTTON_LABEL_A, p.face[1] = SDL_GAMEPAD_BUTTON_LABEL_B, p.face[2] = SDL_GAMEPAD_BUTTON_LABEL_X, p.face[3] = SDL_GAMEPAD_BUTTON_LABEL_Y;
     else p.face[0] = SDL_GAMEPAD_BUTTON_LABEL_B, p.face[1] = SDL_GAMEPAD_BUTTON_LABEL_A, p.face[2] = SDL_GAMEPAD_BUTTON_LABEL_Y, p.face[3] = SDL_GAMEPAD_BUTTON_LABEL_X;
     return p;
 }

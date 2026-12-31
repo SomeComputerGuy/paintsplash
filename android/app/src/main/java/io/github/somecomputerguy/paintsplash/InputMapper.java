@@ -101,8 +101,17 @@ final class InputMapper {
 
     /** the app's menus and dialogs: the controller button that selects (the Wii U's A: the right face button, or
      *  the A button with the Wii U's A on it, by letters; issue #61), and the one that goes back */
-    static int menuSelect(InputDevice d) {
-        return of(d).map[0] == KeyEvent.KEYCODE_BUTTON_A ? KeyEvent.KEYCODE_BUTTON_A : KeyEvent.KEYCODE_BUTTON_B;
+    static int menuSelect(InputDevice d) { return of(d).selecting(); }
+
+    static int menuBack(InputDevice d) { return of(d).goingBack(); }
+
+    int selecting() { return map[0] == KeyEvent.KEYCODE_BUTTON_A ? KeyEvent.KEYCODE_BUTTON_A : KeyEvent.KEYCODE_BUTTON_B; }
+
+    /** the face button with the Wii U's B; none has it, or it selects: the other one of A and B */
+    int goingBack() {
+        int select = selecting();
+        for (int code : FACE_CODES) if (code == map[1] && code != select) return code;
+        return select == KeyEvent.KEYCODE_BUTTON_A ? KeyEvent.KEYCODE_BUTTON_B : KeyEvent.KEYCODE_BUTTON_A;
     }
 
     static InputMapper of(InputDevice d) {
@@ -125,11 +134,12 @@ final class InputMapper {
      *  d-pad's centre (clicks the focused view), the back one Back if `back`, else nothing (null); other keys: e */
     static KeyEvent pageKey(android.content.SharedPreferences p, KeyEvent e, boolean back) {
         int code = e.getKeyCode();
-        if (code != KeyEvent.KEYCODE_BUTTON_A && code != KeyEvent.KEYCODE_BUTTON_B) return e;
+        if (!KeyEvent.isGamepadButton(code)) return e;
         InputMapper m = saved(p, e.getDevice());
-        int select = m.map[0] == KeyEvent.KEYCODE_BUTTON_A ? KeyEvent.KEYCODE_BUTTON_A : KeyEvent.KEYCODE_BUTTON_B;
-        boolean selects = code == select || !MainActivity.instance.gameStarted() && unknown(p, e.getDevice());
-        if (!selects && !back) return null;
+        boolean ab = code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_B, goes = code == m.goingBack();
+        if (!ab && !goes) return e;
+        boolean selects = code == m.selecting() || ab && !MainActivity.instance.gameStarted() && unknown(p, e.getDevice());
+        if (!selects && !(back && goes)) return null;
         return new KeyEvent(e.getDownTime(), e.getEventTime(), e.getAction(), selects ? KeyEvent.KEYCODE_DPAD_CENTER : KeyEvent.KEYCODE_BACK,
                 e.getRepeatCount(), e.getMetaState(), e.getDeviceId(), e.getScanCode(), e.getFlags(), e.getSource());
     }
@@ -138,8 +148,6 @@ final class InputMapper {
     static boolean unknown(android.content.SharedPreferences p, InputDevice d) {
         return isController(d) && !isNintendo(d) && !odinThor(d) && !p.contains("pad_map@" + d.getDescriptor());
     }
-
-    static int menuBack(InputDevice d) { return menuSelect(d) == KeyEvent.KEYCODE_BUTTON_A ? KeyEvent.KEYCODE_BUTTON_B : KeyEvent.KEYCODE_BUTTON_A; }
 
     /** a PlayStation controller (Sony's vendor id, or its name): its face buttons have symbols, not letters */
     static boolean isSony(InputDevice d) {
@@ -155,10 +163,25 @@ final class InputMapper {
 
     static boolean isGameCube(InputDevice d) { return d != null && (d.getVendorId() == 0x057E && (d.getProductId() == 0x0337 || d.getProductId() == 0x2073) || named(d, "gamecube")); }
 
-    static final int OTHER = 0, SONY = 1, NINTENDO_PAD = 2, GAMECUBE = 3, STEAM = 4;
+    static final int OTHER = 0, SONY = 1, NINTENDO_PAD = 2, GAMECUBE = 3, STEAM = 4, XBOX_PAD = 5, XBOX_360 = 6, PS4 = 7, PS3 = 8;
 
     static int maker(InputDevice d) {
-        return isSony(d) ? SONY : isGameCube(d) ? GAMECUBE : isNintendo(d) ? NINTENDO_PAD : d != null && d.getVendorId() == 0x28DE ? STEAM : OTHER;
+        if (isSony(d)) return sonyModel(d);
+        if (isGameCube(d)) return GAMECUBE;
+        if (isNintendo(d)) return NINTENDO_PAD;
+        if (d == null || odinThor(d)) return OTHER;
+        if (d.getVendorId() == 0x28DE) return STEAM;
+        if (d.getVendorId() != 0x045E) return named(d, "xbox 360") ? XBOX_360 : named(d, "xbox") ? XBOX_PAD : OTHER;
+        switch (d.getProductId()) {  // as SDL tells them apart
+            case 0x028E: case 0x028F: case 0x0291: case 0x02A0: case 0x02A1: case 0x02A2: case 0x02A9: case 0x0719: return XBOX_360;
+            default: return XBOX_PAD;
+        }
+    }
+
+    private static int sonyModel(InputDevice d) {
+        int product = d.getVendorId() == 0x054C ? d.getProductId() : 0;
+        if (product == 0x0268 || named(d, "dualshock 3") || named(d, "playstation 3") || named(d, "playstation(r)3")) return PS3;
+        return product == 0x05C4 || product == 0x05C5 || product == 0x09CC || product == 0x0BA0 || named(d, "dualshock") || named(d, "playstation 4") ? PS4 : SONY;
     }
 
     private static final int[] MARKED = {KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y,
@@ -171,10 +194,17 @@ final class InputMapper {
             {"B", "A", "Y", "X", "L", "R", "ZL", "ZR", "−", "+", "L3", "R3", "↑", "↓", "←", "→", "C", "Z"},
             {"A", "X", "B", "Y", "ZL", "Z", "L", "R", "", "Start", "", "", "↑", "↓", "←", "→", "C", "Z"},
             {"A", "B", "X", "Y", "L1", "R1", "L2", "R2", "Select", "Start", "L3", "R3", "↑", "↓", "←", "→", "C", "Z"}};
+    // the small buttons of XBOX_PAD to PS3; the others have OTHER's or SONY's names
+    private static final String[][] SMALL = {{"View", "Menu"}, {"Back", "Start"}, {"Share", "Options"}, {"Select", "Start"}};
 
     /** the usual name of the maker's button (nothing tells what is printed on it); "": none */
     static String shortMark(int code, int maker) {
         if (code >= KeyEvent.KEYCODE_BUTTON_1 && code <= KeyEvent.KEYCODE_BUTTON_16) return String.valueOf(code - KeyEvent.KEYCODE_BUTTON_1 + 1);
+        if (maker >= XBOX_PAD) {
+            if (code == KeyEvent.KEYCODE_BUTTON_SELECT) return SMALL[maker - XBOX_PAD][0];
+            if (code == KeyEvent.KEYCODE_BUTTON_START) return SMALL[maker - XBOX_PAD][1];
+            maker = maker >= PS4 ? SONY : OTHER;
+        }
         for (int i = 0; i < MARKED.length; i++) if (MARKED[i] == code) return MARKS[maker][i];
         return "";
     }
@@ -186,9 +216,9 @@ final class InputMapper {
     static int style(InputDevice d) {
         if (d == null) return WII_U;
         switch (maker(d)) {
-            case SONY: return PLAYSTATION;
+            case SONY: case PS4: case PS3: return PLAYSTATION;
             case NINTENDO_PAD: return NINTENDO;
-            case OTHER: return !odinThor(d) && (d.getVendorId() == 0x045E || named(d, "xbox")) ? XBOX : LETTERS;
+            case XBOX_PAD: case XBOX_360: return XBOX;
             default: return LETTERS;
         }
     }
@@ -197,7 +227,7 @@ final class InputMapper {
     String[] marks(InputDevice d, boolean easy) { return marks(maker(d), easy, map); }
 
     String[] marks(int style, boolean easy) {
-        return style == WII_U ? marks(NINTENDO_PAD, false, DEFAULT_MAP) : marks(style == PLAYSTATION ? SONY : style == NINTENDO ? NINTENDO_PAD : OTHER, easy, map);
+        return style == WII_U ? marks(NINTENDO_PAD, false, DEFAULT_MAP) : marks(style == PLAYSTATION ? SONY : style == NINTENDO ? NINTENDO_PAD : style == XBOX ? XBOX_PAD : OTHER, easy, map);
     }
 
     private String[] marks(int maker, boolean easy, int[] map) {
@@ -297,13 +327,14 @@ final class InputMapper {
         return l;
     }
 
-    /** a mark as it stands in a sentence: the game's text font has no PlayStation signs and would give way to another one */
+    /** a mark as it stands in a sentence: the game's text font has neither PlayStation's signs nor the minus sign and would give way to another one */
     static String word(Context c, String mark) {
         switch (mark) {
             case "✕": return c.getString(R.string.btn_cross);
             case "○": return c.getString(R.string.btn_circle);
             case "□": return c.getString(R.string.btn_square);
             case "△": return c.getString(R.string.btn_triangle);
+            case "−": return "–";
             default: return mark;
         }
     }
@@ -328,6 +359,8 @@ final class InputMapper {
             case KeyEvent.KEYCODE_BUTTON_R1: return "R1 / RB";
             case KeyEvent.KEYCODE_BUTTON_L2: return "L2 / LT";
             case KeyEvent.KEYCODE_BUTTON_R2: return "R2 / RT";
+            case KeyEvent.KEYCODE_BUTTON_SELECT: return "Select / View";
+            case KeyEvent.KEYCODE_BUTTON_START: return "Start / Menu";
             case KeyEvent.KEYCODE_DPAD_UP: return wiiu[12];
             case KeyEvent.KEYCODE_DPAD_DOWN: return wiiu[13];
             case KeyEvent.KEYCODE_DPAD_LEFT: return wiiu[14];

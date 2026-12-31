@@ -422,8 +422,8 @@ Mark mark_of(const std::string& name, Style style) {
     }
     if (name == "\u2212") return {Mark::Text, 0, "-"};
     if ((name == "Create" || name == "Share") && style == Style::PlayStation) return {Mark::Share, 0, ""};
-    if (name == "Options" || (name == "Start" && style == Style::Xbox)) return {Mark::Bars, 0, ""};
-    if (name == "Select" && style == Style::Xbox) return {Mark::View, 0, ""};
+    if (name == "Options" || (name == "Menu" && style == Style::Xbox)) return {Mark::Bars, 0, ""};
+    if (name == "View" && style == Style::Xbox) return {Mark::View, 0, ""};
     const std::string text = upper(name).substr(0, 3);
     return {Mark::Text, 0, plain(text) ? text : ""};
 }

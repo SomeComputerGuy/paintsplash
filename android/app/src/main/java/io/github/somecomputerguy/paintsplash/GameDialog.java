@@ -773,7 +773,7 @@ final class GameDialog extends Dialog {
 
     @Override
     public boolean onKeyDown(int code, KeyEvent e) {
-        if (code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_B) {  // acted on release
+        if (acts(code, e)) {  // acted on release
             if (e.getRepeatCount() == 0) downHere.add(code);
             return true;
         }
@@ -782,19 +782,25 @@ final class GameDialog extends Dialog {
 
     @Override
     public boolean onKeyUp(int code, KeyEvent e) {
-        if ((code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_B) && !downHere.remove(code)) return true;
-        if (code == InputMapper.menuBack(e.getDevice()) && !eitherSelects) {  // the Wii U's B (by position the bottom button): cancel
+        boolean here = downHere.remove(code);
+        if (acts(code, e) && !here) return true;
+        boolean either = eitherSelects && ab(code);
+        if (code == InputMapper.menuBack(e.getDevice()) && !either) {  // the Wii U's B (by position the bottom button): cancel
             if (cancelable) {
                 sound(MenuSounds.CANCEL);
                 cancel();
             }
             return true;
         }
-        if (code == InputMapper.menuSelect(e.getDevice()) || eitherSelects && code == InputMapper.menuBack(e.getDevice())) {  // the Wii U's A (by position the right button): the selected button or row
+        if (code == InputMapper.menuSelect(e.getDevice()) || either) {  // the Wii U's A (by position the right button): the selected button or row
             View f = getCurrentFocus();
             if (f != null) f.performClick();
             return true;
         }
-        return super.onKeyUp(code, e);
+        return ab(code) || super.onKeyUp(code, e);
     }
+
+    private static boolean ab(int code) { return code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_B; }
+
+    private static boolean acts(int code, KeyEvent e) { return ab(code) || KeyEvent.isGamepadButton(code) && code == InputMapper.menuBack(e.getDevice()); }
 }
