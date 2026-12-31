@@ -27,6 +27,7 @@
 #include "../state_save_mark.h"
 #include "../cheats.h"
 #include "../card_menu.h"
+#include "../card_piles.h"
 #include "../card_upgrades.h"
 #include "../crash_info.h"
 #include "../cut_top.h"
@@ -711,6 +712,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "hdr_display") gfx::set_hdr_display(value != 0);
     else if (n == "aniso") gfx::set_aniso(value != 0);
     else if (n == "title_once") title_view::set_once(value != 0);
+    else if (n == "card_piles") card_piles::enable(value != 0);
     else if (n == "card_upgrades") card_upgrades::enable(value != 0);
     else if (n == "intro_skip") intro_skip::enable(value != 0);
     else if (n == "instant_text") instant_text::enable(value != 0);

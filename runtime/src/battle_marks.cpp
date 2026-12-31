@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include "button_pictures.h"
+#include "card_piles.h"
 #include "game_state.h"
 #include "hard_mode.h"
 #include "release.h"
@@ -151,7 +152,7 @@ HLE(battle_marks, Text) {
     const Label* label = label_of(c->r[27], ld32(c->r[1] + kCallerSaved));
     if (label && !strncmp(label->name, "btlSlot", 7)) g_spin = c->r[25];
     c->r[5] = 0;
-    if (const uint32_t ours = hard_mode::text(c->r[25])) {
+    if (const uint32_t ours = card_piles::text(c->r[25]) + hard_mode::text(c->r[25])) {
         c->r[3] = ours;
         return;
     }

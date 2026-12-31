@@ -827,6 +827,8 @@
     <string name="opt_show_damage_hint">Shows floating damage numbers when enemies take damage in battle.</string>
     <string name="opt_show_stats">Show card stats and enemy max HP</string>
     <string name="opt_show_stats_hint">Adds card attack power and paint cost to card descriptions, and max HP to enemy names (labels are in English).</string>
+    <string name="opt_card_piles">Equal battle cards on one pile</string>
+    <string name="opt_card_piles_hint">In battle, cards that are the same lie on one pile with their number. Painted, unpainted and partly painted cards get piles of their own.</string>
     <string name="opt_group_challenges">Challenges</string>
     <string name="opt_challenges">Enable challenges</string>
     <string name="opt_challenge_enemy_dmg">Stronger enemies</string>

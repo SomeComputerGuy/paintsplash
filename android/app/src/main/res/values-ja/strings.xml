@@ -831,6 +831,8 @@
     <string name="opt_show_damage_hint">バトルで敵がダメージを受けたときにダメージ数値を表示します。</string>
     <string name="opt_show_stats">カードの能力と敵の最大HPを表示</string>
     <string name="opt_show_stats_hint">カード説明に攻撃力とペンキ消費量を、敵の名前に最大HPを追加します（表記は英語）。</string>
+    <string name="opt_card_piles">同じバトルカードを重ねる</string>
+    <string name="opt_card_piles_hint">バトルで同じカードを1つの山に重ね、枚数を表示します。塗ったカード、塗っていないカード、途中まで塗ったカードは別の山になります。</string>
     <string name="opt_group_challenges">チャレンジ</string>
     <string name="opt_challenges">チャレンジを有効にする</string>
     <string name="opt_challenge_enemy_dmg">敵の攻撃力アップ</string>

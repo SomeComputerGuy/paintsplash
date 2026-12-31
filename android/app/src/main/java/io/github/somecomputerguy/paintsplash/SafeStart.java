@@ -37,7 +37,7 @@ final class SafeStart {
             Map.entry("cheat_level_damage", 0), Map.entry("cheat_no_oneshot", 0),
             Map.entry("cheat_boss_partners", 0), Map.entry("cheat_partner_dmg", 0), Map.entry("cheat_boss_spin", 0),
             Map.entry("cheat_level_paint", 0), Map.entry("cheat_fast_mario", 0), Map.entry("cheat_flee", 0), Map.entry("cheat_leave_level", 0),
-            Map.entry("unused_cards", 0), Map.entry("card_upgrades", 0), Map.entry("intro_skip", 0), Map.entry("instant_text", 0), Map.entry("talk_on", 0),
+            Map.entry("unused_cards", 0), Map.entry("card_upgrades", 0), Map.entry("card_piles", 0), Map.entry("intro_skip", 0), Map.entry("instant_text", 0), Map.entry("talk_on", 0),
             Map.entry("auto_flick", 0), Map.entry("fast_cards", 0), Map.entry("battle_speed", 1), Map.entry("show_damage", 0), Map.entry("show_stats", 0), Map.entry("fast_shaders", 0), Map.entry("extra_thread", false));
 
     static final Map<String, String> ENV = Map.of("PAINTSPLASH_FPS_GENERATED", "0", "PAINTSPLASH_RECORD_THREAD", "0", "PAINTSPLASH_EXTRA_THREAD", "0", "PAINTSPLASH_HDR", "0",

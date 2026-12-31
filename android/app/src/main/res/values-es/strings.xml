@@ -837,6 +837,8 @@
     <string name="opt_show_damage_hint">Muestra cifras de daño flotantes cuando los enemigos reciben daño en combate.</string>
     <string name="opt_show_stats">Mostrar datos de cartas y PC máx. enemigos</string>
     <string name="opt_show_stats_hint">Añade el poder de ataque y el coste de pintura a las descripciones de las cartas, y los PC máximos a los nombres de los enemigos (etiquetas en inglés).</string>
+    <string name="opt_card_piles">Apilar cartas de combate iguales</string>
+    <string name="opt_card_piles_hint">En combate, las cartas iguales forman un montón con su número. Las cartas pintadas, sin pintar y pintadas a medias van en montones separados.</string>
     <string name="opt_group_challenges">Desafíos</string>
     <string name="opt_challenges">Activar desafíos</string>
     <string name="opt_challenge_enemy_dmg">Enemigos más fuertes</string>

@@ -7,6 +7,7 @@
 #include "../audio_out.h"
 #include "../cheats.h"
 #include "../card_menu.h"
+#include "../card_piles.h"
 #include "../card_upgrades.h"
 #include "../game_menu.h"
 #include "../fast_scene.h"
@@ -42,7 +43,7 @@ const std::map<std::string, int> kPlain = {{"res_scale", 100}, {"res_scale_drc",
                                            {"cheat_attack", 0}, {"cheat_block", 0}, {"cheat_hearts", 0}, {"cheat_mushrooms", 0}, {"cheat_hp", 0},
                                            {"cheat_kamek", 0}, {"cheat_spin", 0}, {"cheat_strike", 0}, {"cheat_things", 0},
                                            {"cheat_level_damage", 0}, {"cheat_no_oneshot", 0}, {"cheat_boss_partners", 0}, {"cheat_partner_dmg", 0},
-                                           {"cheat_boss_spin", 0}, {"cheat_one_hit", 0}, {"cheat_level_paint", 0}, {"cheat_fast_mario", 0}, {"unused_cards", 0}, {"card_upgrades", 0}};
+                                           {"cheat_boss_spin", 0}, {"cheat_one_hit", 0}, {"cheat_level_paint", 0}, {"cheat_fast_mario", 0}, {"unused_cards", 0}, {"card_upgrades", 0}, {"card_piles", 0}};
 std::map<std::string, int> g_plain;
 bool g_is_plain = false;
 
@@ -130,6 +131,7 @@ void apply(const std::string& name) {
     }
     else if (name == "button_pictures") pad::tell_marks();
     else if (name == "unused_cards") unused_cards::enable(on(false));
+    else if (name == "card_piles") card_piles::enable(on(card_piles::kOnByDefault));
     else if (name == "card_upgrades") card_upgrades::enable(on(true));
     else if (name == "intro_skip") intro_skip::enable(on(false));
     else if (name == "instant_text") instant_text::enable(on(false));
@@ -226,7 +228,7 @@ void apply_all() {
                              "cheat_copies", "cheat_spin_things", "cheat_attack", "cheat_block", "cheat_hearts", "cheat_mushrooms", "cheat_hp", "cheat_kamek",
                              "cheat_spin", "cheat_strike", "cheat_things", "cheat_level_damage", "cheat_no_oneshot", "cheat_boss_partners", "cheat_partner_dmg",
                              "cheat_boss_spin", "cheat_one_hit", "cheat_level_paint", "cheat_fast_mario",
-                             "unused_cards", "card_upgrades", "intro_skip", "instant_text", "auto_flick", "talk_on", "fast_cards", "battle_speed", "show_damage", "show_stats", "fast_shaders"})
+                             "unused_cards", "card_upgrades", "card_piles", "intro_skip", "instant_text", "auto_flick", "talk_on", "fast_cards", "battle_speed", "show_damage", "show_stats", "fast_shaders"})
         if (g_values.contains(name) || g_plain.contains(name)) apply(name);
 }
 

@@ -84,6 +84,7 @@
 - Battle speed (2 or 3 times)
 - Show enemy damage numbers
 - Show card stats and enemy max HP
+- Equal battle cards on one pile
 - Show everything on the map
 - Cutouts on the top screen
 - Card upgrades

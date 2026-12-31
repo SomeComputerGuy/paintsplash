@@ -828,6 +828,8 @@
     <string name="opt_show_damage_hint">Toont zwevende schadegetallen wanneer vijanden schade oplopen in gevechten.</string>
     <string name="opt_show_stats">Kaartwaarden en max-HP vijanden tonen</string>
     <string name="opt_show_stats_hint">Voegt aanvalskracht en verfkosten toe aan kaartbeschrijvingen, en max-HP aan vijandnamen (labels zijn in het Engels).</string>
+    <string name="opt_card_piles">Gelijke gevechtskaarten stapelen</string>
+    <string name="opt_card_piles_hint">In gevechten liggen gelijke kaarten op één stapel met hun aantal. Geverfde, ongeverfde en deels geverfde kaarten krijgen een eigen stapel.</string>
     <string name="opt_group_challenges">Uitdagingen</string>
     <string name="opt_challenges">Uitdagingen inschakelen</string>
     <string name="opt_challenge_enemy_dmg">Sterkere vijanden</string>

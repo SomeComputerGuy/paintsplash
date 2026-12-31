@@ -176,7 +176,8 @@ std::vector<Row> rows() {
                             toggle("opt_fast_cards", "opt_fast_cards_hint", "fast_cards", false),
                             battle_speed(),
                             toggle("opt_show_damage", "opt_show_damage_hint", "show_damage", false),
-                            toggle("opt_show_stats", "opt_show_stats_hint", "show_stats", false)};
+                            toggle("opt_show_stats", "opt_show_stats_hint", "show_stats", false),
+                            toggle("opt_card_piles", "opt_card_piles_hint", "card_piles", false)};
     if (options::number("two_windows", windows::count() == 2)) {
         if (level_page::wanted()) all.push_back(toggle("opt_level_map_all", "opt_level_map_all_hint", "level_map_all", false));
         all.push_back(toggle("pc_cut_top", "pc_cut_top_hint", "cut_top", true));

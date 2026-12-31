@@ -837,6 +837,8 @@
     <string name="opt_show_damage_hint">Zeigt schwebende Schadenszahlen, wenn Gegner im Kampf Schaden nehmen.</string>
     <string name="opt_show_stats">Kartenwerte und Gegner-Max-KP anzeigen</string>
     <string name="opt_show_stats_hint">Fügt Angriffskraft und Farbkosten zu Kartenbeschreibungen sowie Max-KP zu Gegnernamen hinzu (Bezeichnungen auf Englisch).</string>
+    <string name="opt_card_piles">Gleiche Kampfkarten stapeln</string>
+    <string name="opt_card_piles_hint">Im Kampf liegen gleiche Karten auf einem Stapel mit ihrer Anzahl. Bemalte, unbemalte und teilweise bemalte Karten bekommen eigene Stapel.</string>
     <string name="opt_group_challenges">Herausforderungen</string>
     <string name="opt_challenges">Herausforderungen aktivieren</string>
     <string name="opt_challenge_enemy_dmg">Stärkere Gegner</string>

@@ -837,6 +837,8 @@
     <string name="opt_show_damage_hint">Affiche les chiffres de dégâts flottants quand les ennemis subissent des dégâts en combat.</string>
     <string name="opt_show_stats">Afficher stats des cartes et PV max ennemis</string>
     <string name="opt_show_stats_hint">Ajoute la puissance d\'attaque et le coût en peinture aux descriptions des cartes, ainsi que les PV max aux noms des ennemis (libellés en anglais).</string>
+    <string name="opt_card_piles">Empiler les cartes de combat identiques</string>
+    <string name="opt_card_piles_hint">En combat, les cartes identiques forment une pile avec leur nombre. Les cartes peintes, non peintes et peintes en partie ont chacune leur pile.</string>
     <string name="opt_group_challenges">Défis</string>
     <string name="opt_challenges">Activer les défis</string>
     <string name="opt_challenge_enemy_dmg">Ennemis plus forts</string>
