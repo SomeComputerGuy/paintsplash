@@ -258,7 +258,8 @@ static void latch_sun_scale() {
     const bool on = sharp_shadows() && shadows();
     if (!on) g_no_sun_memory = false;
     // interpolated pictures put up to four pieces of a map side by side (reproj_shading.h)
-    set_sun_scale(on && !g_no_sun_memory && R.props.limits.maxImageDimension2D >= 4 * 2048 ? 2.0f : 1.0f);
+    const uint32_t largest = R.props.limits.maxImageDimension2D;  // 0: no device yet
+    set_sun_scale(on && !g_no_sun_memory && (!largest || largest >= 4 * 2048) ? 2.0f : 1.0f);
 }
 void first_draw_begins() { latch_sun_scale(); }
 
