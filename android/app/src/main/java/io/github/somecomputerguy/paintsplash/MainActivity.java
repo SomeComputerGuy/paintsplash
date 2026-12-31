@@ -3488,13 +3488,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         });
     }
 
+    private GameDialog unkept;
+
     private void loadUnkept(int slot, int result) {
-        if (isFinishing() || isDestroyed()) return;
+        if (isFinishing() || isDestroyed() || unkept != null && unkept.isShowing()) return;
         GameDialog d = new GameDialog(this).title(R.string.act_load_state).message(getString(R.string.state_not_kept, stateResult(slot, result)))
                 .button(R.string.opt_cancel, null).button(R.string.load_anyway, () -> loadState(slot)).destructive();
         holdMenuPause();
         d.setOnDismissListener(x -> releaseMenuPause());
         d.show();
+        unkept = d;
     }
 
     private static final int STATE_SAVED = 1, STATE_NOT_SAVED = 4, STATE_NOT_WRITTEN = 5, STATE_UNKEPT = 7;
