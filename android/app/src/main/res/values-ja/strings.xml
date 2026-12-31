@@ -208,7 +208,7 @@
     <string name="backup_cemu_choose">どのセーブデータにしますか？</string>
     <string name="backup_saved_on">セーブした日時：%1$s</string>
     <string name="backup_cemu_account">Cemuのアカウント：%1$s</string>
-    <string name="backup_cemu_region">これは、ゲームの別のバージョンのセーブデータです。\n\nセーブデータ：%1$s\nお使いのゲーム：%2$s\n\nお使いのゲームでも使えます。使いますか？</string>
+    <string name="backup_cemu_region">これは、ゲームの別のバージョン（%1$s）のセーブデータです。お使いのゲーム（%2$s）でも使えます。使いますか？</string>
     <string name="backup_cemu_damaged">このフォルダーのセーブデータは不完全か、こわれています。何も変えていません。</string>
     <string name="region_usa">アメリカ</string>
     <string name="region_eur">ヨーロッパ</string>

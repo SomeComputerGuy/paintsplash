@@ -393,7 +393,7 @@ Found take(const cemu_save::Save& save) {
     found = look();
     if (e || !found.parts.save) found.error = text("backup_failed", {text("files_not_written")});
     found.about = text("backup_saved_on", {day(save)});
-    if (const std::string who = whose(save); !who.empty()) found.about += "\n" + who;
+    if (!save.account.empty()) found.about += "\n" + text("backup_cemu_account", {save.account});
     if (save.title && save.title != mine()) found.about += "\n\n" + text("backup_cemu_region", {text(region(save.title)), text(region(mine()))});
     return found;
 }

@@ -212,7 +212,7 @@
     <string name="backup_cemu_choose">Which save?</string>
     <string name="backup_saved_on">Saved on %1$s</string>
     <string name="backup_cemu_account">Cemu account %1$s</string>
-    <string name="backup_cemu_region">This save is from another version of the game.\n\nVersion of the save: %1$s\nYour game: %2$s\n\nIt works in your game too. Do you want to use it?</string>
+    <string name="backup_cemu_region">This save is from another version of the game (%1$s, yours: %2$s). It works in your game too. Do you want to use it?</string>
     <string name="backup_cemu_damaged">The save in this folder is incomplete or damaged. Nothing was changed.</string>
     <string name="region_usa">USA</string>
     <string name="region_eur">Europe</string>

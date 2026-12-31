@@ -4275,8 +4275,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             info(getString(R.string.backup_cemu_damaged));
             return;
         }
-        String title = GameCheck.title(new File(gameDir())), about = getString(R.string.backup_saved_on, savedOn(save.saved)), whose = whose(save);
-        if (!whose.isEmpty()) about += "\n" + whose;
+        String title = GameCheck.title(new File(gameDir())), about = getString(R.string.backup_saved_on, savedOn(save.saved));
+        if (save.account != null) about += "\n" + getString(R.string.backup_cemu_account, save.account);
         if (!save.title.isEmpty() && !save.title.equals(title)) about += "\n\n" + getString(R.string.backup_cemu_region, region(save.title), region(title));
         if (cutShort) about += "\n\n" + getString(R.string.backup_cemu_limit);
         chooseWhatToImport(Backup.fromCemu(save), about + "\n\n");

@@ -208,7 +208,7 @@
     <string name="backup_cemu_choose">Quelle sauvegarde ?</string>
     <string name="backup_saved_on">Sauvegardée le %1$s</string>
     <string name="backup_cemu_account">Compte Cemu %1$s</string>
-    <string name="backup_cemu_region">Cette sauvegarde vient d\'une autre version du jeu.\n\nVersion de la sauvegarde : %1$s\nVotre jeu : %2$s\n\nElle fonctionne aussi avec votre jeu. Voulez-vous l\'utiliser ?</string>
+    <string name="backup_cemu_region">Cette sauvegarde vient d\'une autre version du jeu (%1$s ; la vôtre : %2$s). Elle fonctionne aussi avec votre jeu. Voulez-vous l\'utiliser ?</string>
     <string name="backup_cemu_damaged">La sauvegarde de ce dossier est incomplète ou endommagée. Rien n\'a été changé.</string>
     <string name="region_usa">États-Unis</string>
     <string name="region_eur">Europe</string>

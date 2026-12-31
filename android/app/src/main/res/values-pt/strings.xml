@@ -204,7 +204,7 @@
     <string name="backup_cemu_choose">Que jogo guardado?</string>
     <string name="backup_saved_on">Guardado em %1$s</string>
     <string name="backup_cemu_account">Conta do Cemu %1$s</string>
-    <string name="backup_cemu_region">Este jogo guardado é de outra versão do jogo.\n\nVersão do jogo guardado: %1$s\nO teu jogo: %2$s\n\nTambém funciona no teu jogo. Queres usá-lo?</string>
+    <string name="backup_cemu_region">Este jogo guardado é de outra versão do jogo (%1$s; a tua: %2$s). Também funciona no teu jogo. Queres usá-lo?</string>
     <string name="backup_cemu_damaged">O jogo guardado nesta pasta está incompleto ou danificado. Nada foi alterado.</string>
     <string name="region_usa">EUA</string>
     <string name="region_eur">Europa</string>

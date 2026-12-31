@@ -208,7 +208,7 @@
     <string name="backup_cemu_choose">¿Qué partida?</string>
     <string name="backup_saved_on">Guardada el %1$s</string>
     <string name="backup_cemu_account">Cuenta de Cemu %1$s</string>
-    <string name="backup_cemu_region">Esta partida es de otra versión del juego.\n\nVersión de la partida: %1$s\nTu juego: %2$s\n\nTambién funciona en tu juego. ¿Quieres usarla?</string>
+    <string name="backup_cemu_region">Esta partida es de otra versión del juego (%1$s; la tuya: %2$s). También funciona en tu juego. ¿Quieres usarla?</string>
     <string name="backup_cemu_damaged">La partida de esta carpeta está incompleta o dañada. No se ha cambiado nada.</string>
     <string name="region_usa">EE. UU.</string>
     <string name="region_eur">Europa</string>

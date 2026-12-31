@@ -208,7 +208,7 @@
     <string name="backup_cemu_choose">Какое сохранение?</string>
     <string name="backup_saved_on">Сохранено: %1$s</string>
     <string name="backup_cemu_account">Учётная запись Cemu: %1$s</string>
-    <string name="backup_cemu_region">Это сохранение от другой версии игры.\n\nВерсия сохранения: %1$s\nВаша игра: %2$s\n\nОно работает и в вашей игре. Использовать его?</string>
+    <string name="backup_cemu_region">Это сохранение от другой версии игры (%1$s, ваша: %2$s). Оно работает и в вашей игре. Использовать его?</string>
     <string name="backup_cemu_damaged">Сохранение в этой папке неполное или повреждено. Ничего не изменено.</string>
     <string name="region_usa">США</string>
     <string name="region_eur">Европа</string>

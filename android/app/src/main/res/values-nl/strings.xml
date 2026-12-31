@@ -204,7 +204,7 @@
     <string name="backup_cemu_choose">Welke save?</string>
     <string name="backup_saved_on">Opgeslagen op %1$s</string>
     <string name="backup_cemu_account">Cemu-account %1$s</string>
-    <string name="backup_cemu_region">Deze save is van een andere versie van het spel.\n\nVersie van de save: %1$s\nJouw spel: %2$s\n\nHij werkt ook in jouw spel. Wil je hem gebruiken?</string>
+    <string name="backup_cemu_region">Deze save is van een andere versie van het spel (%1$s, de jouwe: %2$s). Hij werkt ook in jouw spel. Wil je hem gebruiken?</string>
     <string name="backup_cemu_damaged">De save in deze map is onvolledig of beschadigd. Er is niets gewijzigd.</string>
     <string name="region_usa">VS</string>
     <string name="region_eur">Europa</string>

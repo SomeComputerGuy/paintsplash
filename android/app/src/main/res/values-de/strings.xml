@@ -208,7 +208,7 @@
     <string name="backup_cemu_choose">Welcher Spielstand?</string>
     <string name="backup_saved_on">Gespeichert am %1$s</string>
     <string name="backup_cemu_account">Cemu-Konto %1$s</string>
-    <string name="backup_cemu_region">Dieser Spielstand ist von einer anderen Version des Spiels.\n\nVersion des Spielstands: %1$s\nDein Spiel: %2$s\n\nEr funktioniert auch in deinem Spiel. Möchtest du ihn verwenden?</string>
+    <string name="backup_cemu_region">Dieser Spielstand ist von einer anderen Version des Spiels (%1$s, deine: %2$s). Er funktioniert auch in deinem Spiel. Möchtest du ihn verwenden?</string>
     <string name="backup_cemu_damaged">Der Spielstand in diesem Ordner ist unvollständig oder beschädigt. Es wurde nichts geändert.</string>
     <string name="region_usa">USA</string>
     <string name="region_eur">Europa</string>

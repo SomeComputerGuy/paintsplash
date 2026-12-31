@@ -194,7 +194,7 @@ std::vector<fs::path> all(const fs::path& home) {
 }
 
 bool same(const fs::path& a, const fs::path& b) {
-    return same_files(a, b, [](const fs::path&) { return true; });
+    return same_files(a, b, [](const fs::path& f) { return *f.begin() != "mlc"; });
 }
 
 bool room(const fs::path& save, const fs::path& home) {
