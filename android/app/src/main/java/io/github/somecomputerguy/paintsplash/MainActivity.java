@@ -1520,7 +1520,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         SafeStart.option("depth_of_field", prefs.getBoolean("depth_of_field", true) ? 1 : 0);
         SafeStart.option("shadows", shadows());
         SafeStart.option("sharp_shadows", prefs.getBoolean("sharp_shadows", false) ? 1 : 0);
-        SafeStart.option("hdr_white", prefs.getInt("hdr_white", HDR_WHITE));
+        SafeStart.option("hdr_white", prefs.getInt("hdr_white", 0));
         SafeStart.option("aniso", prefs.getBoolean("aniso", Native.getOption("aniso") != 0) ? 1 : 0);
         Native.setOption("vsync", prefs.getBoolean("vsync", false) ? 1 : 0);
         sendAspect();
@@ -2811,6 +2811,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (heldUnseen) releaseMenuPause();
         if (drcDisplay != null) drcDisplay.release();
         if (tvOutput != null) tvOutput.release();
+        watchHdrRatio(null);
         android.view.Choreographer.getInstance().removeFrameCallback(pointerCallback);
         getSystemService(android.hardware.input.InputManager.class).unregisterInputDeviceListener(padWatch);
         if (instance == this) {
