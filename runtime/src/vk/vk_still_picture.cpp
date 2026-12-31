@@ -134,14 +134,7 @@ void serve(uint32_t what, uint32_t ms, void (*draw)()) {
     if (!g_began) return;
     if (what == 1) return draw_during(ms, draw);
     close_still_picture();
-    const Clock::time_point until = Clock::now() + std::chrono::seconds(5);
-    for (;;) {
-        const uint64_t leftOut = g_draws_left_out;
-        draw();
-        if (g_draws_left_out == leftOut || Clock::now() > until) break;
-        close_still_picture();
-        std::this_thread::sleep_for(std::chrono::milliseconds(5));
-    }
+    draw();
     end_pass();
     bring_back();
     flush();
@@ -161,6 +154,12 @@ Times draw_for(int ms) {
     return std::move(g_times);
 }
 
-void end() { gx2::still_picture(2, 0); }
+void end() {
+    draw_for(0);  // the settings asked for last count from the next picture on
+    // one by one: a menu drawn by the same thread gets its turn in between
+    const Clock::time_point until = Clock::now() + std::chrono::seconds(5);
+    while (!draw_for(0).whole && Clock::now() < until) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    gx2::still_picture(2, 0);
+}
 
 }  // namespace still_picture
