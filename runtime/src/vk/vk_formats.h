@@ -18,7 +18,6 @@ enum class Convert : uint8_t {
     RG4,         // Latte 4_4 -> RG8
     D24_R32F,    // 24-bit depth sampled as a color texture -> R32 float
     UNORM16_F16, // 16-bit normalized -> half float (device lacks the 16-bit normalized format)
-    UNORM8_F16,  // the finished picture kept with its light above white (hdr.h)
     SNORM8_F16,
     SNORM16_F16,
     RGBA8_DEPTH,

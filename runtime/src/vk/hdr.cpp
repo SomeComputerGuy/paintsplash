@@ -26,7 +26,6 @@ std::atomic<float> g_system_white{0}, g_system_peak{0};
 std::atomic<Out> g_out{Out::Normal};
 int g_asked_for = -1;
 float g_told_peak = 0;
-constexpr uint32_t kFinal = 0x1A;  // 8 bits for each colour, linear
 bool g_colour_spaces = false, g_metadata = false, g_mark_window = false;
 
 bool ten_bits(VkFormat f) { return f == VK_FORMAT_A2B10G10R10_UNORM_PACK32 || f == VK_FORMAT_A2R10G10B10_UNORM_PACK32; }
@@ -55,10 +54,10 @@ float white() {
     return system > 0 ? std::clamp(system, 80.0f, 500.0f) : (float)kWhite;
 }
 
-// 10000 is the end of the PQ scale: some desktops name it for a display they know nothing about
+// 10000 is the end of the PQ scale: some desktops name it for a display they know nothing about, and none with HDR is darker than kWhite
 float peak() {
     const float system = g_system_peak.load(std::memory_order_relaxed);
-    return std::max(system > 0 && system < 9000 ? system : (float)kPeak, 1.05f * white());
+    return std::max(system >= kWhite && system < 9000 ? system : (float)kPeak, 1.05f * white());
 }
 
 // kUnit: 1.0 of a linear window in cd/m2; on macOS it is the display's white, which counts as kWhite. kPower: as the system decodes the
@@ -97,19 +96,6 @@ bool open_cut(std::string& s, game_effects::Effect effect) {
     }
     if (n != 3) LOG("[hdr] the %s looks different (%d of 3): highlights stay at white", curve ? "tone curve" : "contrast pass", n);
     return n == 3;
-}
-
-bool final_picture(const Surface& s) {
-    return !s.isDepth && s.format == kFinal && s.slices == 1 && ((s.width == 1280 && s.height == 720) || (s.width == 854 && s.height == 480));
-}
-
-FormatInfo final_format(bool light) {
-    FormatInfo f = format_info(kFinal, false);
-    if (!light) return f;
-    f.format = VK_FORMAT_R16G16B16A16_SFLOAT;  // finer than 8 bits everywhere; R11G11B10 is coarser from half of white on
-    f.hostBytesPerBlock = 8;
-    f.convert = Convert::UNORM8_F16;
-    return f;
 }
 
 void instance_extensions(std::vector<const char*>& to) {

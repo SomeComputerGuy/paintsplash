@@ -10,7 +10,6 @@
 #include "Cafe/HW/Latte/LatteAddrLib/LatteAddrLib.h"
 #include "game_state.h"
 #include "gx2/gx2.h"
-#include "hdr.h"
 #include "looks.h"
 #include "gx2_texture_regs.h"
 #include "surface_key.h"
@@ -504,17 +503,11 @@ Surface* rescaled(Surface* s) {
     const bool isTv = resscale::match(s->width, s->height, s->format, s->tileMode, s->slices, s->isDepth, s->fmt.depth) == resscale::Which::Tv;
     float want = surface_scale(s), ax, ay;
     target_shape(s, ax, ay);
-    const bool light = hdr::live() && hdr::final_picture(*s), sameFormat = light == (s->fmt.convert == Convert::UNORM8_F16);
-    if (std::fabs(s->rscale - want) < 1e-3f && s->ax == ax && s->ay == ay && sameFormat) return s;
+    if (std::fabs(s->rscale - want) < 1e-3f && s->ax == ax && s->ay == ay) return s;
     forget_depth_copy();
     forget_color_copy();
     before_write(s->img);
-    if (!sameFormat) {
-        end_pass();
-        release_spares(s);
-        g_preComplete = false;
-        s->fmt = hdr::final_format(light);
-    } else if (s->ax != 1.0f || s->ay != 1.0f || ax != 1.0f || ay != 1.0f) {
+    if (s->ax != 1.0f || s->ay != 1.0f || ax != 1.0f || ay != 1.0f) {
         if (g_shape_lasted && (s->ax != ax || s->ay != ay)) g_preComplete = false;
         end_pass();
         if (ax == 1.0f && ay == 1.0f ? to_flat(s, want) : take_shape_spare(s, want, ax, ay)) return s;
@@ -541,7 +534,6 @@ Surface* rescaled(Surface* s) {
     }
     if (!tookSpare && !create_surface_image(s, true)) {
         s->img = old;
-        if (!sameFormat) s->fmt = hdr::final_format(!light);
         s->rscale = oldScale;
         s->ax = oldAx;
         s->ay = oldAy;
@@ -580,7 +572,7 @@ Surface* rescaled(Surface* s) {
         vkCmdBlitImage(command_buffer(), old.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, s->img.image,
                        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &b, linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST);
     }
-    if (dynamic_resolution_on() && isTv && gpu_timestamps() && oldAx == ax && oldAy == ay && sameFormat) {
+    if (dynamic_resolution_on() && isTv && gpu_timestamps() && oldAx == ax && oldAy == ay) {
         s->dynresSpares.insert(s->dynresSpares.begin(), {old, oldScale, oldAx, oldAy});
         while (s->dynresSpares.size() > (size_t)kDynresPerFrame) {
             retire_image(s->dynresSpares.back().img);

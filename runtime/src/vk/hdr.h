@@ -12,11 +12,8 @@ constexpr VkFormat kBetween = VK_FORMAT_A2B10G10R10_UNORM_PACK32;  // of generat
 
 bool wanted();  // the setting, as it was when the game started
 bool live();    // the window shows HDR now
-float highest();  // for the game's cuts: 1 cuts at white
+float highest();  // for the game's cuts: 1 cuts at white. Its finished picture is R11G11B10 with and without HDR and has room for more
 bool open_cut(std::string& pixelShader, game_effects::Effect effect);  // highest() comes in the unused fourth number of its uniform
-
-bool final_picture(const Surface& s);  // the TV's and the GamePad's: both, because Off-TV Play plays in the GamePad's
-FormatInfo final_format(bool light);  // with room for light above white
 
 void instance_extensions(std::vector<const char*>& to);
 void device_extensions(const std::vector<VkExtensionProperties>& has, std::vector<const char*>& to);
