@@ -32,7 +32,7 @@ const Code kSites[] = {
     {0x0225FA84, "bla import.paintsplash.NativeRateStateWaits"},
     {0x023288B8, "bla import.paintsplash.NativeRateRunSpeed"}, {0x023288E0, "bla import.paintsplash.NativeRateRunSpeedSet"},
     {0x0232AF00, "bla import.paintsplash.NativeRateAirSpeed"}, {0x0232AF5C, "bla import.paintsplash.NativeRateAirSpeed"}, {0x023355A8, "bla import.paintsplash.NativeRateAirStops"},
-    {0x02330510, "bla import.paintsplash.NativeRateSlopeStops"}, {0x02329044, "bla import.paintsplash.NativeRateWalkWaits"}, {0x023290A0, "bla import.paintsplash.NativeRateWalkWaits"},
+    {0x02330514, "bla import.paintsplash.NativeRateSlopeStops"}, {0x02329044, "bla import.paintsplash.NativeRateWalkWaits"}, {0x023290A0, "bla import.paintsplash.NativeRateWalkWaits"},
     {0x0231D184, "bla import.paintsplash.NativeRateMarioStopped"}, {0x0231D22C, "bla import.paintsplash.NativeRateMarioWay"}, {0x0231C8B0, "bla import.paintsplash.NativeRateAdd_31_31_11"}, {0x02321380, "bla import.paintsplash.NativeRateAdd_1_1_0"},
     {0x02280224, "bla import.paintsplash.NativeRateItemFloor"}, {0x0228DAB8, "bla import.paintsplash.NativeRateFigureMeets"},
     {0x022C42C8, "bla import.paintsplash.NativeRateItemBorn"},
