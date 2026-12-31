@@ -406,7 +406,7 @@ Image* hud_coverage(uint64_t frame);
 bool off_tv_drawn();
 bool scene_unseen();
 bool pad_left_out(const Surface* target);
-bool waited_for_shaders();
+bool waited_for_shaders(uint64_t& before);  // since the last call with this `before`
 bool pad_old();
 
 // ---- shaders (vk_shader.cpp)

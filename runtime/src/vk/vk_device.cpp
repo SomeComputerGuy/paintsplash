@@ -4561,7 +4561,10 @@ void note_pause(bool on) {
     g_pausing = on;
 }
 static void note_played(double ms) {
-    static uint64_t before = 0;
+    static uint64_t before = 0, shaders = 0;
+    static double game_before = 0;
+    const double game = (double)g_game_us.load(std::memory_order_relaxed) / 1000, worked = game - std::exchange(game_before, game);
+    const bool waited = waited_for_shaders(shaders);  // happens once, says nothing about the settings
     const PlayedWith with = played_with();
     const uint64_t place = g_place.load(std::memory_order_relaxed);
     const bool stood = g_pausing || g_stood.exchange(false), moved = std::exchange(before, place) != place;
@@ -4570,8 +4573,8 @@ static void note_played(double ms) {
         g_played.clear();
         rp::forget_cost();
         g_played_with = with;
-    } else if (!stood && ms <= 1000) {
-        g_played.add(ms, (double)g_game_us.load(std::memory_order_relaxed) / 1000, resolution_scale());
+    } else if (!stood && !waited && ms <= 1000) {
+        g_played.add(ms, worked, resolution_scale());
     }
 }
 static void perf_frame() {

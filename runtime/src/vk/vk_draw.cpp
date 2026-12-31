@@ -480,8 +480,7 @@ void push_job(std::function<void()> fn, const void* what, bool urgent, bool inOr
     g_workers.push(std::move(fn), what, urgent, inOrder);
 }
 }  // namespace
-bool waited_for_shaders() {
-    static uint64_t before = 0;
+bool waited_for_shaders(uint64_t& before) {
     const uint64_t jobs = g_game_jobs;
     return std::exchange(before, jobs) != jobs || g_game_waiting > 0;
 }

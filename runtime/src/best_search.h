@@ -59,7 +59,8 @@ inline constexpr double kSame = 1.02;  // resolutions this close are the same on
 // Tried one after the other once the resolution is found. A new setting is a line here and in best_settings.cpp, plus its names in the two menus.
 inline const std::vector<Look> kLooks = {{kShadows, {0, 1, 2}, 2}, {"depth_of_field", {0, 1}, 1}, {"edge_smoothing", {0, 1}, 0}, {"aniso", {0, 1}, 0}, {kSharp, {0, 1}, 0}};
 
-// Play that held the rate can only lead to equal or higher values, play that missed it only to equal or lower ones
+// Play that held the rate can only lead to equal or higher values, any other only to equal or lower ones. Play held, was at the edge, or missed; one or
+// two late pictures more or less must never turn the advice round, so near the lines a lower resolution is only one step lower.
 class Search {
 public:
     Search(const Values& now, const World& w, Bench& b) : old_(now), w_(w), b_(b) {}
@@ -75,11 +76,14 @@ public:
         if (!before.whole) return with(State::Failed);
         now_ = all(before, old_);
         chip_ = before.gpu > 0 ? before.gpu + between(old_) : now_;
-        held_ = w_.played.steady >= kHeld * w_.target;
-        const bool as_set = w_.played.scale * kSame >= scale(old_);  // not lowered by dynamic resolution
-        if (held_ && as_set && now_ > share(1)) return with(State::Later);
-        up_ = held_ && now_ <= share(as_set ? 1 : kMost);
-        limit_ = up_ ? std::max(share(kMost), now_) : share(held_ ? kMost : dynres::Controller::kUpShare);
+        const double rate = w_.played.steady / w_.target;
+        const bool held = rate >= kHeld, as_set = w_.played.scale * kSame >= scale(old_);  // not lowered by dynamic resolution
+        missed_ = rate < dynres::Controller::kMissed;
+        const bool easy = now_ <= share(kEasy);
+        limit_ = share(missed_ ? kEasy : kMost);
+        up_ = held && easy;
+        if (easy && !held && (!missed_ || w_.played.game <= share(1))) return with(State::Other);
+        if (!easy && !missed_ && ((held && as_set) || now_ <= limit_)) return with(kept());
         low_ = high_ = old_;
         if (up_) {
             out_.memory = before.refused;
@@ -89,10 +93,12 @@ public:
                 high_[kTv] = exact == std::end(kScales) ? 0 : *exact;
             }
         } else {
-            if (!held_ && w_.played.game <= share(1) && now_ <= limit_) return with(State::Other);
             for (const Look& l : kLooks) low_[l.option] = l.steps.front();
             if (!old_.at(kShadows)) low_[kSharp] = old_.at(kSharp);  // changes nothing without shadows
-            low_ = at(low_, kScales[0]);
+            int lower = kScales[0];
+            for (int s : kScales)
+                if (rate >= kNear && s * kStep < scale(old_)) lower = s;
+            low_ = at(low_, lower);
             const Load light = measure(low_, 20, 30);
             if (!light.whole) return with(State::Failed);
             if (const auto end = without_reach(all(light, low_))) return *end;
@@ -113,18 +119,21 @@ public:
     }
 
 private:
-    static constexpr double kHeld = 0.98, kMost = dynres::kMostOfPicture, kHardly = 1.05;
+    // One step takes at least 40 % of the pixels away; play that had kNear of its rate needs no more
+    static constexpr double kHeld = 0.98, kNear = 0.80, kStep = 1.3, kMost = dynres::kMostOfPicture, kEasy = dynres::Controller::kUpShare, kHardly = 1.05;
 
     double share(double of) const { return of * 1000 / w_.target; }
+    State kept() const { return now_ > share(1 / kHeld) ? State::Heavier : State::Edge; }
     bool fits(const Load& l, const Values& v) const { return l.whole && all(l, v) <= limit_; }
 
-    // The end of the search when lower settings do not bring the rate; `light` ms a picture with the lightest
+    // The end of the search when lower settings do not bring the rate; `light` ms a picture with the lightest it may offer
     std::optional<Report> without_reach(double light) {
         if (light > limit_) limit_ = share(kMost);
         const double game = w_.played.game;
-        const bool holds = light <= limit_;
-        if (held_) return holds ? std::nullopt : std::optional(with(State::Later));
-        if (holds && game <= share(1)) return now_ <= limit_ ? std::optional(with(State::Other)) : std::nullopt;
+        const bool holds = light <= limit_ && game <= share(1);
+        if (holds && now_ > limit_) return std::nullopt;
+        if (!missed_) return with(kept());
+        if (holds) return with(State::Other);
         limit_ = std::max(game, light * kHardly);  // then the graphics are not the slower part, or as fast as they get
         if (now_ > limit_) return close(State::Lightest, pick());
         return with(game > share(1) && chip_ <= game ? State::Processor : State::Lightest);
@@ -221,7 +230,7 @@ private:
     const World w_;
     Bench& b_;
     Values low_, high_;
-    bool held_ = false, up_ = false, missing_ = false;
+    bool missed_ = false, up_ = false, missing_ = false;
     double now_ = 0, chip_ = 0, limit_ = 0;  // ms
     std::map<Values, Load> done_;
     Report out_;

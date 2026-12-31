@@ -530,7 +530,8 @@ static bool rests() {
         return resting;
     }
     if (resting) return true;
-    if (waited_for_shaders()) return false;
+    static uint64_t shaders = 0;
+    if (waited_for_shaders(shaders)) return false;
     mean += (std::min(passed, 1.5 / pace) - mean) * 0.3 / pace;
     if (mean < 1.08 / pace) return false;
     LOG("[framegen] %.1f real pictures a second: moving shadows, dust and water rest until the next place, at least %.0f s", 1 / mean, rest);

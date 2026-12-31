@@ -14,12 +14,14 @@ enum class State {
     Running,
     Found,      // `values` are better than the player's
     Same,       // the player's are the best ones already
-    Lightest,   // nothing holds; `values` come closest, none when lower ones than the player's are hardly faster
+    Lightest,   // clearly lighter ones do not hold; `values` come closest, none when they are hardly faster than the player's
     Processor,  // nothing holds: the game's own thread is too slow for the frame rate, and the graphics chip is not slower
-    Later,      // no whole second of play like this picture with the settings of now: play first
+    Later,      // no whole second of play here with the settings of now: play first
     Failed,     // no picture to measure with, or parts of it are still missing
     Memory,     // too little memory to measure at all
-    Other,      // play missed the frame rate, but the paused picture is fast enough
+    Other,      // some pictures of play came late, but the paused one is fast enough
+    Edge,       // the player's are as much as the device holds
+    Heavier,    // the paused picture is too heavy, play before it was not
 };
 
 struct Report {

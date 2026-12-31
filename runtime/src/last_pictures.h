@@ -8,7 +8,7 @@ class LastPictures {
 public:
     static constexpr double kSpan = 1000;  // ms
 
-    // game_ms: what the game's own thread has worked so far, 0 when not known
+    // game_ms: what the game's own thread worked for it, 0 when not known
     void add(double ms, double game_ms, double scale) {
         all_.push_back({ms, game_ms, scale});
         span_ += ms;
@@ -29,7 +29,11 @@ public:
         for (const Picture& p : all_) longest = std::max(longest, p.ms);
         return (double)(all_.size() - 1) * 1000 / (span_ - longest);
     }
-    double game() const { return all_.front().game > 0 ? (all_.back().game - all_.front().game) / (double)(all_.size() - 1) : 0; }
+    double game() const {
+        double all = 0;
+        for (const Picture& p : all_) all += p.game;
+        return all / (double)all_.size();
+    }
     double scale() const {
         double lowest = all_.front().scale;
         for (const Picture& p : all_) lowest = std::min(lowest, p.scale);
