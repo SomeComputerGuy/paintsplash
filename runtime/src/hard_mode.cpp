@@ -184,7 +184,7 @@ void lose_hp(uint32_t pouch, int amount) {
 bool walks_in_level(uint32_t pouch) {
     using namespace game_state;
     const uint32_t state = now(), field = ld32(kField);
-    if (!(state & kPlaying) || state & (kTitle | kMenu | kMenuOpen | kBattle | kCutout | kSettings | kFading | kWorldMap | kFilm)) return false;
+    if (!(state & kPlaying) || state & (kTitle | kMenu | kMenuOpen | kBattle | kCutout | kFading | kWorldMap | kFilm)) return false;
     if (ld16(pouch + kCourse) == kPortPrisma || !ok(field, 0x40) || ld32(field + 0x38) != kFieldPlaying || ld32(field + 0x3C) != kFieldPlaying) return false;
     const uint32_t players = ld32(kPlayers), list = ok(players, 0x10) ? ld32(players + 0xC) : 0, first = ok(list) ? ld32(list) : 0, mario = ok(first, 8) ? ld32(first + 4) : 0;
     return ok(mario, kHolds + 4) && (ld32(mario + kHolds) & (kHeld | kLetGo)) != kHeld;
@@ -205,14 +205,11 @@ std::string patch() {
     static constexpr struct {
         uint32_t at;
         const char* to;
-    } kHooks[] = {{0x021AE4E0, "UnitClock"}, {0x024F97B4, "EnemyAims"}, {0x0213F974, "EnemyStrikes"}, {0x02567C90, "EnemyMeets"}, {0x022B4138, "BattleLost"}, {0x0245719C, "SaveKept"}};
-    std::string text = "[HardMode]\nmoduleMatches = 0x7467d6cf, 0xca6b9a52\n.origin = codecave\n_SaveKept:\nmflr r9\nbl import.hard_mode.SaveKept\nmtlr r9\nmflr r0\n";
+    } kHooks[] = {{0x021AE4E0, "UnitClock"}, {0x024F97B4, "EnemyAims"}, {0x0213F974, "EnemyStrikes"}, {0x02567C90, "EnemyMeets"}, {0x022B4138, "BattleLost"}, {0x021EE6E0, "SaveTaken"}};
+    std::string text = "[HardMode]\nmoduleMatches = 0x7467d6cf, 0xca6b9a52\n";
     char line[96];
-    snprintf(line, sizeof line, "b 0x%08X\n", release::code(0x024571A0));
-    text += line;
     for (const auto& h : kHooks) {
-        if (h.at == 0x0245719C) snprintf(line, sizeof line, "0x%08X = b _SaveKept\n", release::code(h.at));
-        else snprintf(line, sizeof line, "0x%08X = bla import.hard_mode.%s\n", release::code(h.at), h.to);
+        snprintf(line, sizeof line, "0x%08X = bla import.hard_mode.%s\n", release::code(h.at), h.to);
         text += line;
     }
     return text;
@@ -319,10 +316,10 @@ HLE(hard_mode, BattleLost) {
     c->cr[2] = result == (int32_t)kResultLost;
 }
 
-// After a defeat the game goes back to its last save and saves again: only here does the price of the defeat last
-HLE(hard_mode, SaveKept) {
-    if (!g_lost || running_script_function(c) != "save_internal") return;
-    g_lost = false;
+// After a defeat the game goes back to what it saved last: only here does the price of the defeat last
+HLE(hard_mode, SaveTaken) {
+    c->r[28] = ld32(c->r[1] + 8);
+    if (!std::exchange(g_lost, false)) return;
     const uint32_t pouch = ld32(kPouch);
     if (!challenge(g_defeat) || cheats::keeps_coins() || !ok(pouch, kPouchSize)) return;
     const int coins = std::max(0, (int)ld32(pouch + kPouchCoins));
