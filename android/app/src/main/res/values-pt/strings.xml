@@ -205,7 +205,7 @@
     <string name="opt_card_upgrades">Melhoria de cartas</string>
     <string name="opt_card_upgrades_hint">Com o baralho cheio, uma versão melhor de uma carta substitui a mais fraca que tens.</string>
     <string name="opt_bonus_cards">Cartas ganhas lado a lado</string>
-    <string name="opt_bonus_cards_hint">Nas salas de bónus vermelha, azul e amarela, as cartas de batalha que ganhas caem lado a lado e não umas sobre as outras.</string>
+    <string name="opt_bonus_cards_hint">Na sala de bónus vermelha, as cartas de batalha que ganhas caem lado a lado e não umas sobre as outras.</string>
     <string name="opt_cs_task_perf">Correção de espera da CPU</string>
     <string name="opt_cs_task_perf_hint">Impede o jogo de desperdiçar tempo de CPU enquanto espera. Aplica-se após reiniciar.</string>
     <string name="cs_task_perf_ask">Com esta mudança, os teus estados guardados não carregam depois de reiniciar. Se voltares atrás, carregam de novo. O teu jogo guardado funciona nos dois casos.</string>

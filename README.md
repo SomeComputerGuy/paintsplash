@@ -361,7 +361,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 - **Show everything on the map** (off from the start): with two screens, the level map also shows areas and items you haven't found yet
 - **Cutouts on the top screen** (on from the start): with two screens, draw your cutout on the top one
 - **Card upgrades** (on from the start): with a full deck, a better card replaces its weaker version
-- **Won cards side by side** (off from the start): in the red, blue and yellow bonus rooms, the battle cards you win fall next to each other instead of on top of each other
+- **Won cards side by side** (off from the start): in the red bonus room, the battle cards you win fall next to each other instead of on top of each other
 
 **Challenges** (**Settings > Mods > Enable challenges**, off from the start)
 

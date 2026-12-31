@@ -31,9 +31,9 @@ bool card(uint32_t item) {
     return ok(data) && is_card(ld32(data));
 }
 
-bool bonus_room() {
+bool red_room() {
     const char* map = level::map_name();
-    return map && !strncmp(map, "Fld_DR_", 7);
+    return map && !strcmp(map, "Fld_DR_RedRoom");
 }
 
 bool taken(uint32_t self, float x) {
@@ -70,7 +70,7 @@ void enable(bool on) { g_on = on; }
 HLE(paintsplash, ItemAppears) {
     const uint32_t request = c->r[31], item = c->r[30];
     float x = (float)ldf32(request + kRequestX);
-    if (g_on.load(std::memory_order_relaxed) && std::abs(x) < kFarthest && ldf32(request + kRequestY) > kFromAbove && ldf32(request + kRequestSpeed) == 0 && is_card(ld32(request + kRequestName)) && bonus_room())
+    if (g_on.load(std::memory_order_relaxed) && std::abs(x) < kFarthest && ldf32(request + kRequestY) > kFromAbove && ldf32(request + kRequestSpeed) == 0 && is_card(ld32(request + kRequestName)) && red_room())
         if (!nearest_free(item, kPlaces, x)) nearest_free(item, kGaps, x);
     c->f[1].ps0 = c->f[1].ps1 = x;
 }

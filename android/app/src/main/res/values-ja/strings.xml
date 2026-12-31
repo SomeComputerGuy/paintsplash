@@ -209,7 +209,7 @@
     <string name="opt_card_upgrades">カードの入れ替え</string>
     <string name="opt_card_upgrades_hint">カードがいっぱいのとき、同じ種類のより強いカードを手に入れると、弱いカードと入れ替わります。</string>
     <string name="opt_bonus_cards">もらったカードを並べて落とす</string>
-    <string name="opt_bonus_cards_hint">赤・青・黄のボーナス部屋で、もらったバトルカードが重ならずに並んで落ちてきます。</string>
+    <string name="opt_bonus_cards_hint">赤いボーナス部屋で、もらったバトルカードが重ならずに並んで落ちてきます。</string>
     <string name="opt_cs_task_perf">CPU待機の修正</string>
     <string name="opt_cs_task_perf_hint">待機中のむだなCPU負荷を減らします。再起動後に有効になります。</string>
     <string name="cs_task_perf_ask">この設定を変えて再起動すると、今ある途中セーブは読み込めません。元に戻せばまた読み込めます。ゲーム内のセーブデータはどちらでも使えます。</string>

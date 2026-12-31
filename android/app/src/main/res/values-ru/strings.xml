@@ -209,7 +209,7 @@
     <string name="opt_card_upgrades">Улучшение карт</string>
     <string name="opt_card_upgrades_hint">Если колода полна, более сильная версия карты заменяет более слабую, которая у вас есть.</string>
     <string name="opt_bonus_cards">Выигранные карты рядом</string>
-    <string name="opt_bonus_cards_hint">В красной, синей и жёлтой бонусных комнатах выигранные боевые карты падают рядом, а не друг на друга.</string>
+    <string name="opt_bonus_cards_hint">В красной бонусной комнате выигранные боевые карты падают рядом, а не друг на друга.</string>
     <string name="opt_cs_task_perf">Исправление ожидания CPU</string>
     <string name="opt_cs_task_perf_hint">Не даёт игре тратить время CPU впустую, пока она ждёт. Вступает в силу после перезапуска.</string>
     <string name="cs_task_perf_ask">С этим изменением ваши слоты сохранений не загрузятся после перезапуска. Верните настройку, и они снова загрузятся. Сохранение игры работает в обоих случаях.</string>

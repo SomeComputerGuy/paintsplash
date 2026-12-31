@@ -205,7 +205,7 @@
     <string name="opt_card_upgrades">Kaarten verbeteren</string>
     <string name="opt_card_upgrades_hint">Met een vol deck vervangt een betere versie van een kaart de zwakkere die je hebt.</string>
     <string name="opt_bonus_cards">Gewonnen kaarten naast elkaar</string>
-    <string name="opt_bonus_cards_hint">In de rode, blauwe en gele bonuskamer vallen gewonnen gevechtskaarten naast elkaar in plaats van op elkaar.</string>
+    <string name="opt_bonus_cards_hint">In de rode bonuskamer vallen gewonnen gevechtskaarten naast elkaar in plaats van op elkaar.</string>
     <string name="opt_cs_task_perf">Fix voor CPU-wachten</string>
     <string name="opt_cs_task_perf_hint">Voorkomt dat het spel CPU-tijd verspilt terwijl het wacht. Werkt na een herstart.</string>
     <string name="cs_task_perf_ask">Met deze wijziging laden je save states niet meer na een herstart. Zet je het terug, dan laden ze weer. Je spel-save werkt in beide gevallen.</string>
