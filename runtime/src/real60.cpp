@@ -1027,7 +1027,7 @@ HLE(paintsplash, Real60MoverBegin) {
     const uint32_t mover = c->r[3], things = c->r[4], size = c->r[5];
     if (g_inside) return begin(c, true);
     if (!short_steps()) return ret(c, 1);
-    const bool run = g_rounds || starting(size, mover);
+    const bool first = starting(size, mover), run = g_rounds || first;
     if (run) {
         if (g_things.size() > kMostKept) std::erase_if(g_things, [](const auto& t) { return t.second.picture + kMostParts < g_picture; });
         for (uint32_t i = 0, at = mover + kThings; i < things; i++, at += size) {
