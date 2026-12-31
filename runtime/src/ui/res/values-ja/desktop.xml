@@ -3,7 +3,6 @@
     <string name="pc_folder">または、code、content、metaのフォルダが入ったゲームのフォルダを選んでください。その場所のまま遊べます。</string>
     <string name="pc_not_found">見つかりません：%1$s</string>
     <string name="pc_out_of_reach">これは開けません。Flatpakからは、ボタンで選んだものしか見えません:\n%1$s\n\nウィンドウにドロップするのではなく、ボタンで選んでください。</string>
-    <string name="pc_hdr_no_layer">ゲームモードのHDRに必要な部品がありません。追加方法はGitHubのREADMEの「Start it」、Steam Deckの項目にあります。</string>
     <string name="pc_no_chooser">ファイルの選択画面を開けませんでした。アーカイブかフォルダをこのウィンドウにドロップしてください。</string>
     <string name="pc_folder_bad">このフォルダにゲームはありません。code、content、metaのフォルダか、アーカイブ（.wua）が必要です。</string>
     <string name="pc_incomplete">ゲームに足りないファイルがあるようです。続けられますが、ゲームが止まることがあります。すべてそろったものを使えば直ります。</string>

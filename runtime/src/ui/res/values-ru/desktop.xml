@@ -3,7 +3,6 @@
     <string name="pc_folder">Или выберите папку игры с папками code, content и meta. Игра запускается прямо оттуда.</string>
     <string name="pc_not_found">Не найдено: %1$s</string>
     <string name="pc_out_of_reach">Paint Splash не может это открыть: Flatpak видит только то, что вы выбрали его кнопками:\n%1$s\n\nВыберите это кнопкой, а не перетаскивайте на окно.</string>
-    <string name="pc_hdr_no_layer">Не хватает компонента для HDR в игровом режиме. Как его добавить, сказано в README на GitHub, раздел Start it, Steam Deck.</string>
     <string name="pc_no_chooser">Не удалось открыть выбор файлов. Перетащите архив или папку в это окно.</string>
     <string name="pc_folder_bad">В этой папке нет игры. Нужны папки code, content и meta или архив (.wua).</string>
     <string name="pc_incomplete">Вероятно, это неполная копия игры. Можно продолжить, но игра может закрываться со сбоем. Полная копия это исправит.</string>

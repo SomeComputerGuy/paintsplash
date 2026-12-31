@@ -136,7 +136,6 @@ Have one of these, or another Android device? Tell us how it went!
   - Start Paint Splash from the app menu, pick your game there and let it get ready.
   - Close it, right-click it in the app menu and choose **Add to Steam**.
   - Go back to **Game Mode**. You find it in your library under **Non-Steam**.
-  - **HDR in Game Mode** needs one more part from Flathub, which does not come by itself: `flatpak install flathub org.freedesktop.Platform.VulkanLayer.gamescope//26.08` in Konsole. Everything else works without it.
 - **Mac:** unpack it and open `PaintSplash`.
   - macOS blocks it the first time, because the app is not notarized by Apple. Click **Done**.
   - Then open **System Settings > Privacy & Security** and click **Open Anyway**.
@@ -519,6 +518,7 @@ Paint Splash builds on ZeldaWWHDRecomp, its Android port, WindWakerHD-Android-Pl
 - **In `runtime/third_party/`:** [{fmt}](https://github.com/fmtlib/fmt) (MIT), [Zstandard](https://github.com/facebook/zstd) (BSD-3-Clause), [SMAA](https://github.com/iryoku/smaa) (MIT), [FidelityFX Super Resolution 1](https://github.com/GPUOpen-Effects/FidelityFX-FSR) (MIT) and LZMA SDK (public domain)
 - **Downloaded by the build:** glslang, Vulkan Memory Allocator, volk, libadrenotools, libarchive, XZ Utils and LLVM
 - **Also for computers:** SDL (Zlib), FFmpeg (LGPL-2.1-or-later) and stb_truetype
+- **Also in the Flatpak:** the Vulkan layer of [gamescope](https://github.com/ValveSoftware/gamescope) (BSD-2-Clause), for HDR in the Steam Deck's Game Mode; its license texts are in the Flatpak's `licenses.txt`
 - **Also for the Mac:** MoltenVK (Apache-2.0)
 
 **Licenses and LSFG:**

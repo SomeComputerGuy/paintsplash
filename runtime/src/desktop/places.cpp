@@ -99,11 +99,6 @@ bool in_flatpak() {
     return flatpak;
 }
 
-bool no_gamescope_layer() {
-    std::error_code e;
-    return in_flatpak() && getenv("GAMESCOPE_WAYLAND_DISPLAY") && !fs::exists("/usr/lib/extensions/vulkan/gamescope", e);
-}
-
 bool out_of_reach(const fs::path& file) {
     std::error_code e;
     return in_flatpak() && !fs::exists(file, e);

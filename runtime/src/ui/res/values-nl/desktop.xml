@@ -3,7 +3,6 @@
     <string name="pc_folder">Of kies de map van je spel, met de mappen code, content en meta. Het spel wordt vanaf die plek gespeeld.</string>
     <string name="pc_not_found">Niet gevonden: %1$s</string>
     <string name="pc_out_of_reach">Paint Splash kan dit niet openen, want een Flatpak ziet alleen wat je met zijn knoppen kiest:\n%1$s\n\nKies het met de knop in plaats van het op het venster te slepen.</string>
-    <string name="pc_hdr_no_layer">Een onderdeel voor HDR in de gamemodus ontbreekt. In de README op GitHub staat hoe je het toevoegt, onder Start it, Steam Deck.</string>
     <string name="pc_no_chooser">De bestandskiezer kon niet worden geopend. Sleep in plaats daarvan het archief of de map op dit venster.</string>
     <string name="pc_folder_bad">In deze map staat geen spel. Nodig zijn de mappen code, content en meta, of een archief (.wua).</string>
     <string name="pc_incomplete">Dit is waarschijnlijk een onvolledige kopie van het spel. Je kunt doorgaan, maar het spel kan crashen. Een volledige kopie lost dit op.</string>

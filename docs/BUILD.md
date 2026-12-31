@@ -40,7 +40,7 @@ tools/linux/package.sh build/linux out VERSION
 tools/linux/flatpak.sh out VERSION
 ```
 
-The program is `build/linux/paintsplash`; `package.sh` makes the AppImage and the `.tar.gz` in `out`, and `flatpak.sh` puts the program from the `.tar.gz` into a Flatpak.
+The program is `build/linux/paintsplash`; `package.sh` makes the AppImage and the `.tar.gz` in `out`, and `flatpak.sh` puts the program from the `.tar.gz` into a Flatpak, together with gamescope's Vulkan layer, which it downloads and builds.
 
 ## Windows
 
