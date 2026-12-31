@@ -243,7 +243,7 @@ Row hdr() {
     Row r = toggle("opt_hdr", "opt_hdr_hint", "hdr", false);
     const gfx::HdrOffer offer = windows::hdr_offer();
     if (offer != gfx::HdrOffer::Yes) {
-        r.hint = text(offer == gfx::HdrOffer::NoDisplay ? "opt_hdr_no_display" : "opt_hdr_no_driver");
+        r.hint = text(places::no_gamescope_layer() ? "pc_hdr_no_layer" : offer == gfx::HdrOffer::NoDisplay ? "opt_hdr_no_display" : "opt_hdr_no_driver");
         r.enabled = r.at != 0;
     }
     r.act = [](int on) {

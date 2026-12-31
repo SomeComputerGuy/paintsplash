@@ -13,6 +13,7 @@ const std::filesystem::path& portable();
 bool from_hidden_copy();
 std::filesystem::path app_image();
 bool in_flatpak();
+bool no_gamescope_layer();  // in the Steam Deck's Game Mode, a Flatpak without the part of Flathub that HDR needs there
 bool out_of_reach(const std::filesystem::path& file);  // a file dropped on the window of a Flatpak can be one it may not see
 std::string shown(const std::filesystem::path& path);
 std::string label(folders::Kind kind);

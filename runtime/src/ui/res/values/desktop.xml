@@ -3,6 +3,7 @@
     <string name="pc_folder">Or choose the folder of your game, with the folders code, content and meta. It is played from where it is.</string>
     <string name="pc_not_found">This was not found: %1$s</string>
     <string name="pc_out_of_reach">Paint Splash can\'t open this, because a Flatpak only sees what you choose with its buttons:\n%1$s\n\nChoose it with the button instead of dropping it on the window.</string>
+    <string name="pc_hdr_no_layer">A part for HDR in Game Mode is missing. The README on GitHub says how to add it, under Start it, Steam Deck.</string>
     <string name="pc_no_chooser">The file chooser could not be opened. Drop the archive or the folder on this window instead.</string>
     <string name="pc_folder_bad">There is no game in this folder. It needs the folders code, content and meta, or an archive (.wua).</string>
     <string name="pc_incomplete">This is probably an incomplete copy of the game. You can continue, but the game can crash. A complete copy fixes this.</string>

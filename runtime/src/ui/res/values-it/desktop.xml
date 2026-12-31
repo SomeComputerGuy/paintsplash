@@ -3,6 +3,7 @@
     <string name="pc_folder">Oppure scegli la cartella del tuo gioco, con le cartelle code, content e meta. Il gioco parte da dove si trova.</string>
     <string name="pc_not_found">Non trovato: %1$s</string>
     <string name="pc_out_of_reach">Paint Splash non può aprirlo, perché un Flatpak vede solo ciò che scegli con i suoi pulsanti:\n%1$s\n\nSceglilo con il pulsante invece di trascinarlo sulla finestra.</string>
+    <string name="pc_hdr_no_layer">Manca un componente per l\'HDR in modalità Gioco. Il README su GitHub spiega come aggiungerlo, in Start it, Steam Deck.</string>
     <string name="pc_no_chooser">Impossibile aprire la selezione dei file. Trascina invece l\'archivio o la cartella su questa finestra.</string>
     <string name="pc_folder_bad">In questa cartella non c\'è nessun gioco. Servono le cartelle code, content e meta, oppure un archivio (.wua).</string>
     <string name="pc_incomplete">Probabilmente è una copia incompleta del gioco. Puoi continuare, ma il gioco può chiudersi. Una copia completa risolve il problema.</string>
