@@ -85,7 +85,7 @@ final class Native {
     static native boolean surroundRuns();
     static native void surroundTaken(int frames);
     static native boolean surroundPull(java.nio.ByteBuffer to, int frames);
-    static native void surroundLatency(int ms);
+    static native void surroundDelay(int frames, int buffer, int underruns);
     static void surroundSound(boolean on) { SurroundSound.want(on); }
 
     static native void setPad(int buttons, float lx, float ly, float rx, float ry);

@@ -766,7 +766,7 @@ JNI_FN(jint, speakerPlaying)(JNIEnv*, jclass) { return speaker_test::playing(); 
 JNI_FN(jboolean, surroundRuns)(JNIEnv*, jclass) { return audio::surround_runs(); }
 JNI_FN(void, surroundTaken)(JNIEnv*, jclass, jint frames) { audio::surround_taken(frames); }
 JNI_FN(jboolean, surroundPull)(JNIEnv* env, jclass, jobject to, jint frames) { return audio::surround_pull((int16_t*)env->GetDirectBufferAddress(to), frames); }
-JNI_FN(void, surroundLatency)(JNIEnv*, jclass, jint ms) { audio::surround_latency(ms); }
+JNI_FN(void, surroundDelay)(JNIEnv*, jclass, jint frames, jint buffer, jint underruns) { audio::surround_delay(frames, buffer, underruns); }
 
 // a mod pack for the menu (packs.h)
 JNI_FN(jstring, packDescribe)(JNIEnv* env, jclass, jstring packDir, jstring selection, jstring gameDir) {

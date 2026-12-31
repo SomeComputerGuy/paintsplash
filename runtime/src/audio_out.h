@@ -26,7 +26,7 @@ float gamepad_sounds_volume();
 bool surround_runs();                           // sound is wanted now
 void surround_taken(int frames);                // it plays 5.1 with a buffer of this size; 0: stereo is played here
 bool surround_pull(int16_t* out, int frames);   // false: stop, the sound is paused
-void surround_latency(int ms);
+void surround_delay(int frames, int buffer, int underruns);  // frames between here and the loudspeaker output, its buffer now
 #endif
 
 }  // namespace audio

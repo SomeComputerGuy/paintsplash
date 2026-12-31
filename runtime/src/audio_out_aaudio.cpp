@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <cmath>
 #include <cstring>
+#include <ctime>
 #include <mutex>
 #include <thread>
 
@@ -35,7 +36,9 @@ std::atomic<int32_t> g_burst{0}, g_xruns{0};
 bool g_wanted_pause = false;       // by the game; with g_stream_mutex
 std::atomic<bool> g_testing{false};
 bool g_surround = false;          // with g_stream_mutex
-std::atomic<int> g_track{0};      // frames its buffer holds while it plays
+std::atomic<bool> g_track{false};  // it plays
+constexpr int kSettled = kRate * 5;  // frames played before the delay is worth a line
+int g_until_report = 0;           // of the stereo stream; with g_stream_mutex
 
 void grow_on_xrun(AAudioStream* s) {
     int32_t x = AAudioStream_getXRunCount(s);
@@ -43,6 +46,12 @@ void grow_on_xrun(AAudioStream* s) {
     g_xruns.store(x, std::memory_order_relaxed);
     int32_t size = AAudioStream_getBufferSizeInFrames(s), cap = AAudioStream_getBufferCapacityInFrames(s);
     if (size < cap) AAudioStream_setBufferSizeInFrames(s, std::min(cap, size + g_burst.load(std::memory_order_relaxed)));
+}
+
+// the same line for stereo and 5.1, to compare them on one device
+void log_delay(const char* kind, int64_t in_device, int buffer, int underruns) {
+    const int device = (int)(in_device * 1000 / kRate), waiting = queue::size() * 1000 / kRate;
+    LOG("[audio] delay of %s: %d ms (%d ms in our queue, %d ms in the device), buffer %d frames, underruns %d", kind, waiting + device, waiting, device, buffer, underruns);
 }
 
 aaudio_data_callback_result_t render(AAudioStream* stream, void*, void* data, int32_t frames) {
@@ -105,6 +114,7 @@ void open_stream() {  // g_stream_mutex held
         return;
     }
     g_active = true;
+    g_until_report = kSettled;
     LOG("[audio] AAudio output started (%d Hz stereo, burst %d frames, buffer %d)", AAudioStream_getSampleRate(g_stream), burst,
         AAudioStream_getBufferSizeInFrames(g_stream));
 }
@@ -151,7 +161,7 @@ bool surround_runs() {
 void surround_taken(int frames) {
     std::lock_guard<std::mutex> lk(g_stream_mutex);
     if (frames <= 0) {
-        if (g_track.exchange(0)) {
+        if (g_track.exchange(false)) {
             g_active = false;
             LOG("[audio] 5.1 output ended");
         }
@@ -160,10 +170,10 @@ void surround_taken(int frames) {
     }
     if (g_stream) AAudioStream_close(g_stream);
     g_stream = nullptr;
-    g_track = frames;
+    g_track = true;
     flush();
     g_active = !g_paused;
-    LOG("[audio] 5.1 output started (AudioTrack, buffer %d frames, queue %d)", frames, target_frames());
+    LOG("[audio] 5.1 output started (AudioTrack, buffer %d frames)", frames);
 }
 
 bool surround_pull(int16_t* out, int frames) {
@@ -172,7 +182,7 @@ bool surround_pull(int16_t* out, int frames) {
     return true;
 }
 
-void surround_latency(int ms) { LOG("[audio] 5.1 output: %d ms in the device, %d ms in the queue", ms, buffered_frames() * 1000 / kRate); }
+void surround_delay(int frames, int buffer, int underruns) { log_delay("5.1", frames, buffer, underruns); }
 
 void push(const int16_t* pcm, int frames, int channels, bool test) {
     if (test != g_testing) return;
@@ -180,7 +190,19 @@ void push(const int16_t* pcm, int frames, int channels, bool test) {
     if (int32_t x = g_xruns.load(std::memory_order_relaxed); x != logged_xruns) {
         logged_xruns = x;
         std::unique_lock<std::mutex> lk(g_stream_mutex, std::try_to_lock);
-        if (lk && g_stream) LOG("[audio] device underruns %d, buffer now %d frames", x, AAudioStream_getBufferSizeInFrames(g_stream));
+        if (lk && g_stream) {
+            LOG("[audio] device underruns %d, buffer now %d frames", x, AAudioStream_getBufferSizeInFrames(g_stream));
+            g_until_report = kSettled;
+        }
+    }
+    if (std::unique_lock<std::mutex> lk(g_stream_mutex, std::try_to_lock); lk && g_stream && g_active && g_until_report > 0 && (g_until_report -= frames) <= 0) {
+        int64_t frame = 0, at = 0;
+        if (AAudioStream_getTimestamp(g_stream, CLOCK_MONOTONIC, &frame, &at) == AAUDIO_OK) {
+            timespec now{};
+            clock_gettime(CLOCK_MONOTONIC, &now);
+            const int64_t played = frame + (now.tv_sec * 1000000000LL + now.tv_nsec - at) * kRate / 1000000000LL;
+            log_delay("stereo", AAudioStream_getFramesWritten(g_stream) - played, AAudioStream_getBufferSizeInFrames(g_stream), logged_xruns);
+        }
     }
     queue::dump(pcm, frames, channels);
     if (g_active) queue::put(pcm, frames, channels);
@@ -192,11 +214,7 @@ int buffered_frames() {
     return queue::size();
 }
 
-// AudioTrack's buffer is larger than AAudio's 20 ms: the queue makes up for it as far as it can
-int target_frames() {
-    const int track = g_track;
-    return track ? std::clamp(kTarget + kRate * 20 / 1000 - track, kRate * 40 / 1000, kTarget) : kTarget;
-}
+int target_frames() { return kTarget; }
 
 static void pause(bool paused) {  // g_stream_mutex held
     g_paused = paused;
