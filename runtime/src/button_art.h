@@ -7,7 +7,7 @@ namespace button_art {
 enum class Style { WiiU, Xbox, PlayStation, Nintendo, Keyboard, Letters };
 
 struct Mark {
-    enum Kind { None, Face, Shape, Bars, View, Share, Text } kind = None;
+    enum Kind { Face, Shape, Bars, View, Share, Text } kind = Text;  // Text without a text: an empty cap
     int which = 0;
     std::string text;
 };

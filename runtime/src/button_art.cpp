@@ -309,6 +309,14 @@ Stroke dist_char(char ch, float x, float y) {
     case '-':
         seg(-0.55f, 0.0f, 0.55f, 0.0f);
         break;
+    case '^':
+        seg(0.0f, -0.92f, 0.0f, 0.92f);
+        seg(-0.62f, -0.28f, 0.0f, -0.92f);
+        seg(0.62f, -0.28f, 0.0f, -0.92f);
+        break;
+    case 'v': return dist_char('^', x, -y);
+    case '<': return dist_char('^', y, x);
+    case '>': return dist_char('^', y, -x);
     default:
         break;
     }
@@ -405,17 +413,19 @@ std::string key_label(const std::string& name) {
 }
 
 Mark mark_of(const std::string& name, Style style) {
-    static constexpr const char *kLetters = "ABXY", *kSigns[] = {"\u2715", "\u25CB", "\u25A1", "\u25B3"};
-    if (style == Style::Keyboard) return {Mark::Text, 0, plain(name) ? name.substr(0, 3) : ""};  // without a drawing: an empty key
+    static constexpr const char *kLetters = "ABXY", *kSigns[] = {"\u2715", "\u25CB", "\u25A1", "\u25B3"}, *kArrows[] = {"\u2191", "\u2193", "\u2190", "\u2192"};
+    if (style == Style::Keyboard) return {Mark::Text, 0, plain(name) ? name.substr(0, 3) : ""};
     if (name.size() == 1 && strchr(kLetters, name[0])) return {Mark::Face, (int)(strchr(kLetters, name[0]) - kLetters), ""};
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < 4; i++) {
         if (name == kSigns[i]) return {Mark::Shape, i, ""};
+        if (name == kArrows[i]) return {Mark::Text, 0, std::string(1, "^v<>"[i])};
+    }
     if (name == "\u2212") return {Mark::Text, 0, "-"};
-    if (name == "Create" && style == Style::PlayStation) return {Mark::Share, 0, ""};
-    if (name == "Options" || (name == "Start" && style != Style::Letters)) return {Mark::Bars, 0, ""};
-    if (name == "Select" && style != Style::Letters) return {Mark::View, 0, ""};
+    if ((name == "Create" || name == "Share") && style == Style::PlayStation) return {Mark::Share, 0, ""};
+    if (name == "Options" || (name == "Start" && style == Style::Xbox)) return {Mark::Bars, 0, ""};
+    if (name == "Select" && style == Style::Xbox) return {Mark::View, 0, ""};
     const std::string text = upper(name).substr(0, 3);
-    return plain(text) ? Mark{Mark::Text, 0, text} : Mark{};
+    return {Mark::Text, 0, plain(text) ? text : ""};
 }
 
 Picture draw(Ground ground, float x, float y, float r, const Mark& mark, Style style) {

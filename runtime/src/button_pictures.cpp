@@ -86,7 +86,7 @@ int sign_of(const Look& look, Slot slot) {
 
 bool same(const Look& look, Slot slot) { return look.style != Style::Keyboard && look.names[slot] == kOwn[slot]; }
 
-bool painted(const Look& look, Slot slot, const Mark& mark) { return mark.kind != Mark::None && !(same(look, slot) && (mark.kind != Mark::Face || look.style == Style::Letters)); }
+bool painted(const Look& look, Slot slot, const Mark& mark) { return !(same(look, slot) && (mark.kind != Mark::Face || look.style == Style::Letters)); }
 
 float part_of(float v) { return v - std::floor(v); }
 
@@ -133,7 +133,7 @@ Look look() {
 char16_t glyph(int slot) {
     if (!key()) return 0;
     const Look now = look();
-    if (now.names[slot].empty() || (sign_of(now, (Slot)slot) < 0 && button_art::mark_of(now.names[slot], now.style).kind == Mark::None)) return 0;
+    if (now.names[slot].empty()) return 0;
     const bool japanese = release::id() == release::Id::CS_JPN;
     for (const Sign& s : kSigns)
         if (s.slot == slot && !(japanese && s.code >= 0xE052 && s.code <= 0xE055) && !(!japanese && s.code >= 0xE083)) return s.code;
@@ -169,11 +169,8 @@ Signs::Signs(const Look& l, const std::vector<Cell>& wanted) : look(l), pictures
 const std::vector<uint8_t>& Signs::cell(const Cell& c) {
     const auto [it, isNew] = cells.try_emplace(c);
     if (isNew) {
-        const Mark mark = button_art::mark_of(look.names[kSigns[c.sign].slot], look.style);
-        if (mark.kind != Mark::None) {
-            it->second.resize((size_t)c.width * c.height);
-            button_art::draw_glyph(it->second.data(), c.width, c.height, c.x0, c.y0, c.x1, c.y1, mark);
-        }
+        it->second.resize((size_t)c.width * c.height);
+        button_art::draw_glyph(it->second.data(), c.width, c.height, c.x0, c.y0, c.x1, c.y1, button_art::mark_of(look.names[kSigns[c.sign].slot], look.style));
     }
     return it->second;
 }
@@ -269,7 +266,6 @@ std::vector<Box> paint(const Font& f, Signs* signs, uint8_t* sheets, int width, 
         if (!signs || same(signs->look, kSigns[i].slot)) continue;
         const int other = sign_of(signs->look, kSigns[i].slot);
         const std::vector<uint8_t>& cell = other >= 0 && !old[other].empty() ? old[other] : signs->cell(c);
-        if (cell.empty()) continue;
         const Box b = box_of(f, f.glyphs[i], height);
         for (int y = 0; y < h; y++) memcpy(row(b, y), &cell[(size_t)y * w], w);
         changed.push_back(b);
