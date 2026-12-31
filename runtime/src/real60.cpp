@@ -625,6 +625,7 @@ int parts_at(int picture) { return g_parts == g_split ? picture : (picture * g_p
 uint32_t g_ticks = 0;
 int g_shown = 0;  // pictures of the whole step that is open
 int g_step = 1, g_step_before = 1, g_rounds = 0, g_wholes = 0, g_taken = kStepParts;  // g_rounds: whole steps that begin in this picture, g_wholes: that end in it
+bool g_handed = false;  // g_taken went to the display
 bool g_mid = false, g_open = false, g_last = false;       // the picture begins, ends in the middle of a whole step
 uint32_t g_picture = 0, g_began = 0, g_rise_picture = 0;  // g_began: the picture with the first part of the whole step that is open at the start of this one
 int g_rise_ticks = 0;
@@ -765,12 +766,24 @@ void forget() {
 }
 }
 
-int take_step() { return std::exchange(g_taken, kStepParts / parts()); }
+int take_step() {
+    g_handed = true;
+    return std::exchange(g_taken, kStepParts / parts());
+}
 float share() { return g_step / (g_on ? (float)g_parts : 2.0f); }
 
 namespace {
 float g_owed = 0, g_passed = 0;
 bool g_behind = false, g_late = false;
+float g_real = 0;    // battle speed: pictures of real time since the last shown one, with what rounding left over
+int g_counted = 0;   // of them handed to the display
+
+// The pictures of real time that have passed for the display. An undrawn step delays the next one a little: only from three quarters on that is another picture.
+int real_pictures(float ticks, int limit) {
+    if (std::exchange(g_handed, false)) g_real = std::clamp(g_real - g_counted, -1.0f, 1.0f);
+    g_real += ticks;
+    return g_counted = std::clamp((int)std::floor(g_real + 0.25f), 1, limit);
+}
 
 // Battle speed: the time since the last shown picture, TIMES as long. It is taken in steps that end with a whole step at the latest, and only the last one is shown.
 // A device that is late for its pictures takes whole steps only: a round costs the same time for a short step.
@@ -917,12 +930,14 @@ HLE(paintsplash, Real60Step) {
     if (reset || times == 1) {
         g_owed = g_passed = 0;
         g_behind = g_late = false;
+        g_real = g_counted = 0;
     }
+    const float passed = ticks > limit + later ? (float)whole : ticks;
     // nothing is drawn while the button is held, so small steps would only cost time
-    const int step = !fast ? whole_steps(ticks, limit, align, done, reset) : times == 1 ? whole - done : hurried_step(ticks > limit + later ? (float)whole : ticks, times, whole, done);
+    const int step = !fast ? whole_steps(ticks, limit, align, done, reset) : times == 1 ? whole - done : hurried_step(passed, times, whole, done);
     g_step_before = g_step;
     const int pictures = step > limit + later ? whole : std::clamp(step, 1, limit);
-    g_taken = pictures * kStepParts / whole;
+    g_taken = (fast && times > 1 ? real_pictures(passed, limit) : pictures) * kStepParts / whole;
     g_step = g_on ? parts_at(done + pictures) - parts_at(done) : pictures;
     if (g_on) {
         g_done = parts_at(done);
