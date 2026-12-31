@@ -2149,7 +2149,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         controls.setDrcRect(cut ? fit(full, DRC_ASPECT) : drc);
         controls.setTvRect(dark || cut || tv.right < 0 ? null : fit(tv, TV_ASPECT));
         controls.setPerfHud(SafeStart.used("perf_hud", prefs.getBoolean("perf_hud", false)));
-        controls.setPerfItems(prefs.getInt("perf_items", PerfLine.ALL));
+        controls.setPerfItems(prefs.getInt("perf_items", PerfLine.USUAL));
         loadButtonMap();
         controls.perfSettings = this::perfSettingsLines;
         controls.perfElsewhere = () -> drcDisplay != null && drcDisplay.perfHere();
@@ -2524,9 +2524,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // shown or not, which values, and where (dragged; "Move" also lets it move over the controls)
     static final int[] PERF_BITS = {PerfLine.FPS, PerfLine.FRAME, PerfLine.CPU,
             PerfLine.GPU, PerfLine.TEMP_CPU, PerfLine.TEMP_GPU, PerfLine.TEMP_BAT,
-            PerfLine.SETTINGS};
+            PerfLine.BATTERY, PerfLine.POWER, PerfLine.SETTINGS};
     static final int[] PERF_LABELS = {R.string.perf_fps, R.string.perf_frame, R.string.perf_cpu, R.string.perf_gpu,
-            R.string.perf_temp_cpu, R.string.perf_temp_gpu, R.string.perf_temp_bat, R.string.perf_settings};
+            R.string.perf_temp_cpu, R.string.perf_temp_gpu, R.string.perf_temp_bat, R.string.perf_battery, R.string.perf_watts, R.string.perf_settings};
 
     /** the overlay's settings lines: the picture quality settings not at their default (the resolution and the driver are in ControlsView) */
     java.util.List<String> perfSettingsLines() {
@@ -2561,7 +2561,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     void setPerfItem(int bit, boolean on) {
-        int b = prefs.getInt("perf_items", PerfLine.ALL);
+        int b = prefs.getInt("perf_items", PerfLine.USUAL);
         b = on ? b | bit : b & ~bit;
         prefs.edit().putInt("perf_items", b).apply();
         controls.setPerfItems(b);

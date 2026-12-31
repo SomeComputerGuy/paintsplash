@@ -349,7 +349,7 @@
     <string name="opt_packs">Pacchetti mod</string>
     <string name="opt_packs_hint">Pacchetti grafici Cemu e mod dei file del gioco, importati da file .zip, .rar e .7z</string>
     <string name="opt_perf">Overlay prestazioni</string>
-    <string name="opt_perf_hint">Frame rate, carico e temperature</string>
+    <string name="opt_perf_hint">Frame rate, carico, temperature, batteria</string>
     <string name="opt_detailed_log">Registro dettagliato</string>
     <string name="opt_detailed_log_hint">Aggiunge al registro statistiche sulle prestazioni. Serve solo se segnali un problema.</string>
     <string name="opt_perf_move">Sposta l\'overlay</string>
@@ -604,6 +604,8 @@
     <string name="perf_temp_cpu">Temperatura CPU</string>
     <string name="perf_temp_gpu">Temperatura GPU</string>
     <string name="perf_temp_bat">Temperatura della batteria</string>
+    <string name="perf_battery">Carica della batteria</string>
+    <string name="perf_watts">Consumo (a batteria)</string>
     <string name="perf_settings">Impostazioni (risoluzione, effetti, driver GPU)</string>
     <string name="perf_move_hint">Trascina per spostare · tocca altrove quando hai finito</string>
     <string name="start_last_loading">Caricamento dell\'ultima sessione...</string>

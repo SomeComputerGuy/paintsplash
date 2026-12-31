@@ -345,7 +345,7 @@
     <string name="opt_packs">Modpakketten</string>
     <string name="opt_packs_hint">Cemu-graphics packs en mods voor spelbestanden, geïmporteerd uit .zip-, .rar- en .7z-bestanden</string>
     <string name="opt_perf">Prestatieweergave</string>
-    <string name="opt_perf_hint">Framerate, belasting en temperaturen</string>
+    <string name="opt_perf_hint">Framerate, belasting, temperaturen, batterij</string>
     <string name="opt_detailed_log">Uitgebreid logboek</string>
     <string name="opt_detailed_log_hint">Voegt prestatiecijfers toe aan het logboek. Alleen nodig als je een probleem meldt.</string>
     <string name="opt_perf_move">Weergave verplaatsen</string>
@@ -599,6 +599,8 @@
     <string name="perf_temp_cpu">CPU-temperatuur</string>
     <string name="perf_temp_gpu">GPU-temperatuur</string>
     <string name="perf_temp_bat">Batterijtemperatuur</string>
+    <string name="perf_battery">Batterijlading</string>
+    <string name="perf_watts">Verbruik (op de batterij)</string>
     <string name="perf_settings">Instellingen (resolutie, effecten, GPU-driver)</string>
     <string name="perf_move_hint">Sleep om te verplaatsen · tik elders als je klaar bent</string>
     <string name="start_last_loading">Laatste sessie laden...</string>

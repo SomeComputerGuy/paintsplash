@@ -21,7 +21,9 @@
 #include "../game_state.h"
 #include "../ui/font.h"
 #include "../vk/vk_window.h"
+#include "best_menu.h"
 #include "desktop.h"
+#include "power.h"
 #include "rows.h"
 #include "sdl_painter.h"
 
@@ -31,7 +33,7 @@ namespace {
 namespace fs = std::filesystem;
 using namespace menu;
 
-enum Item { kFps = 1, kFrame = 2, kCpu = 4, kGpu = 8, kCpuHeat = 16, kGpuHeat = 32, kSettings = 128, kAll = 255 };
+enum Item { kFps = 1, kFrame = 2, kCpu = 4, kGpu = 8, kCpuHeat = 16, kGpuHeat = 32, kSettings = 128, kBattery = 256, kWatts = 512, kUsual = 255 };
 constexpr float kFigures = 1 / 40.0f, kHint = 1 / 18.0f, kFiguresAt = 0.01f, kHintAt = 0.12f, kFastAt = 0.89f;  // speech bubbles are at the top
 constexpr ui::Color kBack = 0xA0000000, kEdge = 0xFF000000;
 constexpr Uint64 kEvery = 1000, kGameFirst = 400, kTip = 6000, kSaid = 2000;
@@ -180,6 +182,7 @@ int items() {
     if (!sources().cpu_heat.empty()) can |= kCpuHeat;
     if (!sources().gpu.empty()) can |= kGpu;
     if (!sources().gpu_heat.empty()) can |= kGpuHeat;
+    if (power::has_battery()) can |= kBattery | kWatts;
     return can;
 }
 
@@ -190,7 +193,7 @@ std::string figures() {
         g_frames = n[5];
         g_since = n[6];
     }
-    const int on = options::number("perf_items", kAll) & items();
+    const int on = options::number("perf_items", kUsual) & items();
     std::vector<std::string> out;
     if (on & kFps) {
         std::string s = print("%.0f", n[0]);
@@ -209,6 +212,13 @@ std::string figures() {
     const float cpu = cpu_load();
     if (on & (kCpu | kCpuHeat)) out.push_back(part("CPU", on & kCpu ? cpu : -1, sources().cpu_heat, on & kCpuHeat));
     if (on & (kGpu | kGpuHeat)) out.push_back(part("GPU", on & kGpu ? gpu_load() : -1, sources().gpu_heat, on & kGpuHeat));
+    if (on & (kBattery | kWatts)) {
+        const power::Battery b = power::battery();
+        std::string s;
+        if (on & kBattery && b.percent >= 0) s = print(" %.0f%%", (float)b.percent);
+        if (on & kWatts && b.watts >= 0) s += print(" %.1f W", b.watts);
+        if (!s.empty()) out.push_back("Bat" + s);
+    }
     if (on & kSettings) {
         if (options::number("fsr", 0)) out.push_back("FSR 1");
         if (!options::number("edge_smoothing", 1)) out.push_back("FXAA off");
@@ -230,16 +240,16 @@ std::string figures() {
 
 std::vector<Row> page_rows() {
     static constexpr std::pair<int, const char*> kItems[] = {{kFps, "perf_fps"}, {kFrame, "perf_frame"}, {kCpu, "perf_cpu"}, {kGpu, "perf_gpu"},
-                                                             {kCpuHeat, "perf_temp_cpu"}, {kGpuHeat, "perf_temp_gpu"}, {kSettings, "perf_settings"}};
+                                                             {kCpuHeat, "perf_temp_cpu"}, {kGpuHeat, "perf_temp_gpu"}, {kBattery, "perf_battery"}, {kWatts, "perf_watts"}, {kSettings, "perf_settings"}};
     const bool shown = options::number("perf_hud", 0);
     std::vector<Row> rows = {title("opt_perf"), {.kind = Row::Toggle, .label = text("perf_show"), .values = on_off(), .at = shown, .act = [](int on) { options::set("perf_hud", on); }, .usual = 0}};
     for (const auto& [bit, name] : kItems)
         if (items() & bit)
-            rows.push_back({.kind = Row::Toggle, .label = text(name), .values = on_off(), .at = (options::number("perf_items", kAll) & bit) != 0,
+            rows.push_back({.kind = Row::Toggle, .label = text(name), .values = on_off(), .at = (options::number("perf_items", kUsual) & bit) != 0,
                             .act = [bit = bit](int on) {
-                                const int now = options::number("perf_items", kAll);
+                                const int now = options::number("perf_items", kUsual);
                                 options::set("perf_items", on ? now | bit : now & ~bit);
-                            }, .enabled = shown, .indent = true, .usual = 1});
+                            }, .enabled = shown, .indent = true, .usual = (kUsual & bit) != 0});
     return rows;
 }
 

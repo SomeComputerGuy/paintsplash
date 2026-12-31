@@ -504,7 +504,7 @@ final class ControlsView extends SeeThroughView {
     java.util.function.Supplier<java.util.List<String>> perfSettings;
     java.util.function.BooleanSupplier perfElsewhere;
     Runnable perfChanged;
-    private int perfItems = PerfLine.ALL;
+    private int perfItems = PerfLine.USUAL;
     private float perfFx = -1, perfFy = -1;
     private final android.graphics.RectF perfRect = new android.graphics.RectF();
     private boolean perfMoveMode;
@@ -590,7 +590,7 @@ final class ControlsView extends SeeThroughView {
             settings.add(perfVersion);
         }
         return PerfLine.text(perfItems, p.gameFps, p.avgFps, p.shownFps, p.frameMs, p.frameMaxMs, PerfLine.res(p.resScale, p.resW, p.resH, p.dynMin, p.dynBusy),
-                p.cpuPercent, p.gpuPercent, p.fgGpuMs, p.cpuTemp, p.gpuTemp, p.batteryTemp, settings);
+                p.cpuPercent, p.gpuPercent, p.fgGpuMs, p.cpuTemp, p.gpuTemp, p.batteryTemp, p.batteryPercent, p.batteryWatts, settings);
     }
 
     static Paint perfPaint() {

@@ -349,7 +349,7 @@
     <string name="opt_packs">Packs de mods</string>
     <string name="opt_packs_hint">Packs graphiques Cemu et mods de fichiers du jeu, importés depuis des fichiers .zip, .rar et .7z</string>
     <string name="opt_perf">Superposition des performances</string>
-    <string name="opt_perf_hint">Fréquence d\'images, charge et températures</string>
+    <string name="opt_perf_hint">Fréquence d\'images, charge, températures, batterie</string>
     <string name="opt_detailed_log">Journal détaillé</string>
     <string name="opt_detailed_log_hint">Ajoute des statistiques de performances au journal. Utile uniquement pour signaler un problème.</string>
     <string name="opt_perf_move">Déplacer la superposition</string>
@@ -604,6 +604,8 @@
     <string name="perf_temp_cpu">Température CPU</string>
     <string name="perf_temp_gpu">Température GPU</string>
     <string name="perf_temp_bat">Température de la batterie</string>
+    <string name="perf_battery">Niveau de la batterie</string>
+    <string name="perf_watts">Consommation (sur batterie)</string>
     <string name="perf_settings">Réglages (résolution, effets, pilote GPU)</string>
     <string name="perf_move_hint">Faites glisser pour déplacer · touchez ailleurs pour finir</string>
     <string name="start_last_loading">Chargement de la dernière session...</string>

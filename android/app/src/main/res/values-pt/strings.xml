@@ -345,7 +345,7 @@
     <string name="opt_packs">Pacotes de mods</string>
     <string name="opt_packs_hint">Pacotes gráficos Cemu e mods de ficheiros do jogo, importados de ficheiros .zip, .rar e .7z</string>
     <string name="opt_perf">Sobreposição de desempenho</string>
-    <string name="opt_perf_hint">Taxa de fotogramas, carga e temperaturas</string>
+    <string name="opt_perf_hint">Taxa de fotogramas, carga, temperaturas, bateria</string>
     <string name="opt_detailed_log">Registo detalhado</string>
     <string name="opt_detailed_log_hint">Acrescenta estatísticas de desempenho ao registo. Só é preciso para relatar um problema.</string>
     <string name="opt_perf_move">Mover a sobreposição</string>
@@ -599,6 +599,8 @@
     <string name="perf_temp_cpu">Temperatura da CPU</string>
     <string name="perf_temp_gpu">Temperatura da GPU</string>
     <string name="perf_temp_bat">Temperatura da bateria</string>
+    <string name="perf_battery">Carga da bateria</string>
+    <string name="perf_watts">Consumo (com bateria)</string>
     <string name="perf_settings">Definições (resolução, efeitos, driver da GPU)</string>
     <string name="perf_move_hint">Arrasta para mover · toca noutro ponto quando acabares</string>
     <string name="start_last_loading">A carregar a última sessão...</string>

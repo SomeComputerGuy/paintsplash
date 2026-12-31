@@ -1189,12 +1189,13 @@ final class OptionsMenu extends Dialog {
                     a.padOnBottom() ? a.getResources().getStringArray(R.array.menu_screens) : new String[] {a.getString(R.string.res_group_tv), a.getString(R.string.res_group_pad)},
                     a.perfBottom() ? 1 : 0, a::setPerfScreen);
         }
-        int bits = a.prefs.getInt("perf_items", PerfLine.ALL);
+        int bits = a.prefs.getInt("perf_items", PerfLine.USUAL);
+        boolean battery = !a.tv && PerfStats.hasBattery(a);
         for (int i = 0; i < MainActivity.PERF_BITS.length; i++) {
             int bit = MainActivity.PERF_BITS[i];
-            if (a.tv && MainActivity.PERF_LABELS[i] == R.string.perf_temp_bat) continue;
+            if (!battery && (bit & (PerfLine.TEMP_BAT | PerfLine.BATTERY | PerfLine.POWER)) != 0) continue;
             indentNext = true;
-            usualNext = 1;
+            usualNext = (PerfLine.USUAL & bit) != 0 ? 1 : 0;
             toggle(MainActivity.PERF_LABELS[i], 0, (bits & bit) != 0, on -> a.setPerfItem(bit, on));
             if (!a.prefs.getBoolean("perf_hud", false)) dimLast();
         }

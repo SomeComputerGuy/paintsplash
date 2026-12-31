@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Locale;
 
 final class PerfLine {
-    static final int FPS = 1, FRAME = 2, CPU = 4, GPU = 8, TEMP_CPU = 16, TEMP_GPU = 32, TEMP_BAT = 64, SETTINGS = 128, ALL = 255;
+    static final int FPS = 1, FRAME = 2, CPU = 4, GPU = 8, TEMP_CPU = 16, TEMP_GPU = 32, TEMP_BAT = 64, SETTINGS = 128, BATTERY = 256, POWER = 512, USUAL = 255;
     static final String SEP = " · ";
 
     private PerfLine() {}
@@ -22,7 +22,7 @@ final class PerfLine {
     }
 
     static String text(int items, float fps, float avgFps, float shownFps, float frameMs, float frameMaxMs, String res,
-                       float cpu, float gpu, float fgGpuMs, float cpuTemp, float gpuTemp, float batTemp, List<String> settings) {
+                       float cpu, float gpu, float fgGpuMs, float cpuTemp, float gpuTemp, float batTemp, float batPercent, float batWatts, List<String> settings) {
         List<String> s = new ArrayList<>();
         if ((items & FPS) != 0) {
             String n = ok(fps) ? f("%.0f", fps) : "–", shown = ok(shownFps) ? f("%.0f", shownFps) : n;
@@ -38,7 +38,13 @@ final class PerfLine {
             if ((items & GPU) != 0 && fgGpuMs > 0) g += " FG " + f("%.1f", fgGpuMs) + " ms";
             s.add(g);
         }
-        if ((items & TEMP_BAT) != 0) s.add(part("Bat", -1, false, batTemp, true));
+        if ((items & (BATTERY | POWER | TEMP_BAT)) != 0) {
+            String b = (items & POWER) != 0 && ok(batWatts) ? " " + f("%.1f", batWatts) + " W" : "";
+            if ((items & TEMP_BAT) != 0 || ((items & BATTERY) != 0 && ok(batPercent)) || !b.isEmpty()) {
+                String p = part("Bat", batPercent, (items & BATTERY) != 0, batTemp, (items & TEMP_BAT) != 0);
+                s.add(b.isEmpty() ? p : p.endsWith(" –") ? "Bat" + b : p + b);
+            }
+        }
         if ((items & SETTINGS) != 0 && settings != null) s.addAll(settings);
         return String.join(SEP, s);
     }

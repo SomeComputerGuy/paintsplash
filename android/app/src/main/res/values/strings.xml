@@ -355,7 +355,7 @@
     <string name="opt_packs">Mod packs</string>
     <string name="opt_packs_hint">Cemu graphic packs and game file mods, imported from .zip, .rar and .7z files</string>
     <string name="opt_perf">Performance overlay</string>
-    <string name="opt_perf_hint">Frame rate, load and temperatures</string>
+    <string name="opt_perf_hint">Frame rate, load, temperatures, battery</string>
     <string name="opt_detailed_log">Detailed log</string>
     <string name="opt_detailed_log_hint">Adds performance statistics to the log. Only needed when you report a problem.</string>
     <string name="opt_perf_move">Move the overlay</string>
@@ -594,6 +594,8 @@
     <string name="perf_temp_cpu">CPU temperature</string>
     <string name="perf_temp_gpu">GPU temperature</string>
     <string name="perf_temp_bat">Battery temperature</string>
+    <string name="perf_battery">Battery charge</string>
+    <string name="perf_watts">Power use (on battery)</string>
     <string name="perf_settings">Settings (resolution, effects, GPU driver)</string>
     <string name="perf_move_hint">Drag to move · tap elsewhere when done</string>
     <string name="start_last_loading">Loading the last session...</string>

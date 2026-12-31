@@ -349,7 +349,7 @@
     <string name="opt_packs">Наборы модов</string>
     <string name="opt_packs_hint">Графические паки Cemu и моды файлов игры, импортированные из .zip, .rar и .7z</string>
     <string name="opt_perf">Оверлей производительности</string>
-    <string name="opt_perf_hint">Частота кадров, нагрузка и температуры</string>
+    <string name="opt_perf_hint">Частота кадров, нагрузка, температуры, батарея</string>
     <string name="opt_detailed_log">Подробный журнал</string>
     <string name="opt_detailed_log_hint">Добавляет в журнал статистику производительности. Нужно, только если вы сообщаете о проблеме.</string>
     <string name="opt_perf_move">Двигать оверлей</string>
@@ -590,6 +590,8 @@
     <string name="perf_temp_cpu">Температура CPU</string>
     <string name="perf_temp_gpu">Температура GPU</string>
     <string name="perf_temp_bat">Температура батареи</string>
+    <string name="perf_battery">Заряд батареи</string>
+    <string name="perf_watts">Потребление (от батареи)</string>
     <string name="perf_settings">Настройки (разрешение, эффекты, драйвер GPU)</string>
     <string name="perf_move_hint">Тащите, чтобы двигать · коснитесь в другом месте, когда закончите</string>
     <string name="start_last_loading">Загрузка последнего сеанса...</string>

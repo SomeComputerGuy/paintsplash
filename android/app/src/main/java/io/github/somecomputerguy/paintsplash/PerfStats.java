@@ -27,7 +27,7 @@ final class PerfStats {
     float avgFps = Float.NaN;  // since the overlay was switched on
     private float frames0 = -1, sec0;
     float cpuPercent = -1, gpuPercent = -1;
-    float cpuTemp = Float.NaN, gpuTemp = Float.NaN, batteryTemp = Float.NaN;
+    float cpuTemp = Float.NaN, gpuTemp = Float.NaN, batteryTemp = Float.NaN, batteryPercent = Float.NaN, batteryWatts = Float.NaN;
 
     private final Context context;
     private final int cores = Runtime.getRuntime().availableProcessors();
@@ -195,11 +195,39 @@ final class PerfStats {
         return max;
     }
 
+    private static final long BATTERY_MS = 5000;
+    private long batteryAt = -BATTERY_MS;
+
+    static boolean hasBattery(Context c) {
+        Intent b = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        return b != null && b.getBooleanExtra(BatteryManager.EXTRA_PRESENT, false);
+    }
+
     private void readBattery() {
+        long now = SystemClock.elapsedRealtime();
+        if (now - batteryAt < BATTERY_MS) return;
+        batteryAt = now;
         Intent b = context.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-        if (b == null) return;
+        if (b == null || !b.getBooleanExtra(BatteryManager.EXTRA_PRESENT, false)) return;
+        int level = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), most = b.getIntExtra(BatteryManager.EXTRA_SCALE, 0);
+        batteryPercent = level >= 0 && most > 0 ? 100f * level / most : Float.NaN;
+        batteryWatts = b.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0 ? Float.NaN
+                : watts(context.getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW), b.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0));
         int t = b.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Integer.MIN_VALUE);  // tenths of °C
         if (t != Integer.MIN_VALUE) batteryTemp = t / 10f;
+    }
+
+    /**
+     * What the whole device draws while nothing is plugged in. Android promises µA, below zero while the battery empties, and mV; devices keep
+     * neither to the unit nor to the sign. The sign does not matter then, and the unit shows: a display alone needs more than 20 mA, and no
+     * device draws 20 A. Not promised: that the chip measures at all (0 or the lowest number), or both cells of a battery with two.
+     */
+    static float watts(int current, int millivolts) {
+        if (current == Integer.MIN_VALUE || millivolts < 2500 || millivolts > 25000) return Float.NaN;
+        double milliamps = Math.abs((double) current);
+        if (milliamps >= 20000) milliamps /= 1000;
+        double w = milliamps * millivolts / 1e6;
+        return w >= 0.3 && w <= 100 ? (float) w : Float.NaN;
     }
 
     private static String readLine(String path) {
