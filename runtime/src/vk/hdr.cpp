@@ -22,7 +22,7 @@ std::atomic<float> g_system_white{0}, g_system_peak{0};
 std::atomic<Out> g_out{Out::Normal};
 int g_asked_for = -1;
 float g_told_peak = 0;
-bool g_colour_spaces = false, g_metadata = false;
+bool g_colour_spaces = false, g_metadata = false, g_refused = false;
 
 bool ten_bits(VkFormat f) { return f == VK_FORMAT_A2B10G10R10_UNORM_PACK32 || f == VK_FORMAT_A2R10G10B10_UNORM_PACK32; }
 
@@ -38,7 +38,7 @@ Out out_of(const VkSurfaceFormatKHR& f) {
 // there: on Android 11 it asks SurfaceFlinger something that apps may not ask, and refuses
 bool unlisted(const VkSurfaceFormatKHR& f) {
 #ifdef __ANDROID__
-    return g_colour_spaces && ten_bits(f.format) && (f.colorSpace == VK_COLOR_SPACE_PASS_THROUGH_EXT || f.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR);
+    return g_colour_spaces && !g_refused && ten_bits(f.format) && (f.colorSpace == VK_COLOR_SPACE_PASS_THROUGH_EXT || f.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR);
 #else
     (void)f;
     return false;
@@ -139,6 +139,12 @@ bool choose(const std::vector<VkSurfaceFormatKHR>& offered, VkSurfaceFormatKHR& 
             return true;
         }
     return false;
+}
+
+void refused(VkResult why) {
+    if (g_refused || why == VK_ERROR_SURFACE_LOST_KHR || why == VK_ERROR_NATIVE_WINDOW_IN_USE_KHR) return;
+    g_refused = true;
+    LOG("[hdr] no HDR10 window here (%d): the normal range", why);
 }
 
 void created(const VkSurfaceFormatKHR& format, bool on) {

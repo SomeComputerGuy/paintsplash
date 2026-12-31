@@ -2050,6 +2050,7 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
     ci.oldSwapchain = oldSc;
     if (const VkResult r = vkCreateSwapchainKHR(R.device, &ci, nullptr, &sc.sc); r != VK_SUCCESS) {
         sc.sc = VK_NULL_HANDLE;
+        if (inHdr) hdr::refused(r);
         swapchain_failed(sc, r);
         retireOld();
         return false;
