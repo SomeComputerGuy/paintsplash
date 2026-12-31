@@ -191,6 +191,8 @@
     <string name="opt_unused_cards_hint">Battle cards you chose but did not use come back to your deck, with their paint.</string>
     <string name="opt_card_upgrades">Card upgrades</string>
     <string name="opt_card_upgrades_hint">With a full deck, a better version of a card replaces the weaker one you hold.</string>
+    <string name="opt_bonus_cards">Won cards side by side</string>
+    <string name="opt_bonus_cards_hint">In the red, blue and yellow bonus rooms, the battle cards you win fall next to each other instead of on top of each other.</string>
     <string name="opt_cs_task_perf">CPU wait fix</string>
     <string name="opt_cs_task_perf_hint">Stops the game wasting CPU time while it waits. Applies after a restart.</string>
     <string name="cs_task_perf_ask">The save states you have won\'t load after a restart with this change. Switch it back and they load again. Your game save works either way.</string>

@@ -25,6 +25,7 @@
 #include "../gameid.h"
 #include "../state_id.h"
 #include "../state_save_mark.h"
+#include "../bonus_cards.h"
 #include "../cheats.h"
 #include "../card_menu.h"
 #include "../card_piles.h"
@@ -714,6 +715,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "title_once") title_view::set_once(value != 0);
     else if (n == "card_piles") card_piles::enable(value != 0);
     else if (n == "card_upgrades") card_upgrades::enable(value != 0);
+    else if (n == "bonus_cards") bonus_cards::enable(value != 0);
     else if (n == "intro_skip") intro_skip::enable(value != 0);
     else if (n == "instant_text") instant_text::enable(value != 0);
     else if (n == "talk_on") talk_on::enable(value != 0);

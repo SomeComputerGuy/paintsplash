@@ -1689,6 +1689,7 @@ final class OptionsMenu extends Dialog {
         if (a.cutTopApplies())
             toggle(a.padOnBottom() ? R.string.opt_cut_top : R.string.opt_cut_top_pad, a.padOnBottom() ? R.string.opt_cut_top_hint : R.string.opt_cut_top_hint_pad, a.cutTopSetting(), a::setCutTop);
         toggle(R.string.opt_card_upgrades, R.string.opt_card_upgrades_hint, modBool("card_upgrades", true), on -> a.setBool("card_upgrades", on));
+        toggle(R.string.opt_bonus_cards, R.string.opt_bonus_cards_hint, modBool("bonus_cards", false), on -> a.setBool("bonus_cards", on));
 
         group(R.string.opt_group_challenges);
         boolean challenges = modBool("challenges", false);

@@ -21,6 +21,7 @@
 
 #include "disc/crypto.h"
 #include "battle_marks.h"
+#include "bonus_cards.h"
 #include "cheats.h"
 #include "card_menu.h"
 #include "card_piles.h"
@@ -674,6 +675,7 @@ void init(const std::string& gameDir) {
     }
     builtin("patch_card_views.asm", drc_cards::kGamePatch, "card views");
     builtin("patch_card_upgrades.asm", card_upgrades::patch().c_str(), "card upgrades");
+    builtin("patch_bonus_cards.asm", bonus_cards::patch().c_str(), "won cards of a bonus room side by side");
     builtin("patch_card_menu.asm", card_menu::patch().c_str(), "left stick in the battle card menu");
     builtin("patch_card_piles.asm", card_piles::patch().c_str(), "equal battle cards on one pile");
     builtin("patch_battle_marks.asm", battle_marks::kPatch, "button marks in battles");

@@ -88,6 +88,7 @@
 - Show everything on the map
 - Cutouts on the top screen
 - Card upgrades
+- Won cards of a bonus room side by side
 - CPU wait fix
 
 ## Challenges
