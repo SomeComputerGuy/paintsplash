@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <utility>
@@ -18,11 +19,12 @@ namespace menu_pad {
 namespace {
 constexpr float kWidth = 1280, kHeight = 720, kHeader = 100, kBinDown = 220, kSellRow = 528, kSellRows = 265;
 constexpr int kTouchFrames = 5, kMissingFrames = 20;
-constexpr int kPageWaits = 2, kTogether = 3, kPageHeld = 18, kPageAgain = 14, kFitting = 7;
+constexpr int kFitting = 7;
+constexpr std::chrono::milliseconds kAlone{90}, kTogether{115}, kPageHeld{600}, kPageAgain{470};
 constexpr uint32_t kClose = 4, kWindowOk = 7, kPageBack = 4, kPageNext = 5, kShopBuy = 0, kShopBack = 2, kShopNext = 3, kShopChosen = 0xFA, kCardName = 23, kDonate = 0x19A;
 constexpr uint32_t kHolePanel = 0x8924, kHoleCards = 2, kHolePaint = 6, kHoleCardName = 2, kBinAt = 0x2A0;
 constexpr uint32_t kSelling = 13, kSellReady = 14, kSellName = 6, kSellCard = 32, kPanelTouch = 5;
-constexpr uint32_t kBattleCards = 0x668, kBattleStep = 0x6D0, kBattleInfo = 0x6D4, kBattleAsks = 0x1F34, kBattleLocks = 0x1F41, kBattleWindow = 0x1C, kWindowStep = 0x2C2C, kWindowAsks = 2, kChooses = 1, kPlays = 2, kBattleSpins = 0x38200;
+constexpr uint32_t kBattleCards = 0x668, kBattleStep = 0x6D0, kBattleInfo = 0x6D4, kBattleAsks = 0x1F34, kBattleLocks = 0x1F41, kBattleWindow = 0x1C, kWindowStep = 0x2C2C, kWindowAsks = 2, kChooses = 1, kPlays = 2, kBattleSpins = 0x38200, kSpinRuns = 0x10200;
 constexpr float kDonePainting = 500;
 constexpr uint32_t kDirs = input::kUp | input::kDown | input::kLeft | input::kRight;
 constexpr uint32_t kShoulders = input::kL | input::kR | input::kZL | input::kZR;
@@ -516,7 +518,7 @@ std::vector<Target> battle_buttons(uint32_t ui) {
 
 struct Shoulders {
     uint32_t kept = 0, one = 0;
-    int held = 0, next = 0;
+    std::chrono::steady_clock::time_point since, next;
     bool waits = false;
 };
 Shoulders g_shoulders;
@@ -550,7 +552,7 @@ void shoulders(Cpu* c, input::PadState& pad, uint32_t pressed, uint32_t state) {
     Shoulders& s = g_shoulders;
     const uint32_t ui = ld32(kBattleUi), down = pad.buttons & kBoth, fresh = pressed & kBoth;
     s.kept &= down;
-    if (!(state & game_state::kChoosing) || !ok(ui) || (ld32(ui + kBattleAsks) & kBattleSpins)) {
+    if (!(state & game_state::kChoosing) || !ok(ui) || (ld32(ui + kBattleAsks) & kSpinRuns)) {
         s.one = 0;
         pad.buttons &= ~s.kept;
         return;
@@ -562,19 +564,19 @@ void shoulders(Cpu* c, input::PadState& pad, uint32_t pressed, uint32_t state) {
         if (s.waits) page();
         s.one = 0;
     }
-    s.held++;
+    const auto now = std::chrono::steady_clock::now();
     s.kept |= fresh;
-    if (fresh == kBoth || (fresh && s.one && s.held <= real60::pictures(kTogether))) {
+    if (fresh == kBoth || (fresh && s.one && now - s.since <= kTogether)) {
         s.one = s.kept = 0;
     } else if (fresh) {
-        s.held = 0;
-        s.next = s.one ? 0 : real60::pictures(kPageWaits);
+        s.since = now;
+        s.next = s.one ? now : now + kAlone;
         s.one = fresh;
         s.waits = true;
     }
-    if (s.one && s.held >= s.next) {
+    if (s.one && now >= s.next) {
         page();
-        s.next = s.held + real60::pictures(s.waits ? kPageHeld : kPageAgain);
+        s.next = now + (s.waits ? kPageHeld : kPageAgain);
         s.waits = false;
     }
     pad.buttons &= ~s.kept;
