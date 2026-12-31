@@ -300,6 +300,7 @@
     <string name="best_line">%1$s: %2$s (agora: %3$s)</string>
     <string name="best_same">As tuas definições já são as melhores que este dispositivo aguenta aqui com «%1$s».</string>
     <string name="best_processor">Aqui o limite é o processador, não o chip gráfico. Definições gráficas mais baixas não dariam «%1$s» à velocidade máxima, por isso as tuas ficam como estão.</string>
+    <string name="best_other">Aqui não são as definições gráficas que travam «%1$s». Baixá-las não ajudaria, por isso as tuas ficam como estão.</string>
     <string name="best_later">Para isto são precisos alguns segundos de jogo com as definições que tens agora. Continua a jogar e começa de novo.</string>
     <string name="best_failed">Não é possível medir esta imagem. Continua a jogar um momento e tenta outra vez.</string>
     <string name="best_left_out">Não se tentou mais: há muito pouca memória livre para imagens maiores ou sombras do sol mais nítidas.</string>

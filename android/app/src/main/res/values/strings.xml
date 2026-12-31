@@ -310,6 +310,7 @@
     <string name="best_line">%1$s: %2$s (now: %3$s)</string>
     <string name="best_same">Your settings are already the best ones this device holds here with “%1$s”.</string>
     <string name="best_processor">The processor is the limit here, not the graphics chip. Lower graphics settings would not bring “%1$s” to full speed, so yours stay as they are.</string>
+    <string name="best_other">Something other than the graphics settings holds “%1$s” back here. Lower ones would not help, so yours stay as they are.</string>
     <string name="best_later">This needs a few seconds of play with the settings you have now. Go on playing, then start again.</string>
     <string name="best_failed">This picture cannot be measured. Go on playing for a moment, then try again.</string>
     <string name="best_left_out">More was not tried: there is too little free memory for larger pictures or sharper sun shadows.</string>

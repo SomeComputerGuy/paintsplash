@@ -61,7 +61,7 @@ inline const std::vector<Look> kLooks = {{kShadows, {0, 1, 2}, 2}, {"depth_of_fi
 
 class Search {
 public:
-    Search(const Values& now, const World& w, Bench& b) : old_(now), w_(w), b_(b), limit_(dynres::kMostOfPicture * 1000 / w.target) {}
+    Search(const Values& now, const World& w, Bench& b) : old_(now), w_(w), b_(b), limit_(share(dynres::kMostOfPicture)) {}
 
     // What play alone tells, before anything is measured
     static std::optional<State> from_play(const World& w) {
@@ -77,8 +77,11 @@ public:
         if (!before.whole) return with(State::Failed);
         const bool held = w_.played.fps >= kHeld * w_.target && w_.played.scale * kSame >= scale(old_);
         if (held) limit_ = std::max(limit_, all(before, old_));  // the game is the better judge
+        if (fits(before, old_) && missed(w_)) {
+            limit_ = share(dynres::Controller::kUpShare);  // play needs more room here than usual
+            if (fits(before, old_)) return with(State::Other);
+        }
         const bool good = fits(before, old_);
-        if (good && missed(w_)) return with(State::Processor);
         Values best = old_;
         if (good ? !more(best) : !less(best)) return with(state_);
         std::vector<Values> lighter;
@@ -124,6 +127,7 @@ public:
 private:
     static constexpr double kMissed = dynres::Controller::kMissed, kHeld = 0.98;
 
+    double share(double of) const { return of * 1000 / w_.target; }
     static bool missed(const World& w) { return w.played.fps < kMissed * w.target; }
 
     Report with(State s) {

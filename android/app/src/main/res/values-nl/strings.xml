@@ -300,6 +300,7 @@
     <string name="best_line">%1$s: %2$s (nu: %3$s)</string>
     <string name="best_same">Je instellingen zijn al de beste die dit apparaat hier met ‘%1$s’ aankan.</string>
     <string name="best_processor">Hier is de processor de grens, niet de grafische chip. Lagere grafische instellingen zouden ‘%1$s’ niet op volle snelheid brengen, dus die van jou blijven zoals ze zijn.</string>
+    <string name="best_other">Hier houden niet de grafische instellingen ‘%1$s’ tegen. Lagere zouden niet helpen, dus die van jou blijven zoals ze zijn.</string>
     <string name="best_later">Hiervoor moet je eerst een paar seconden met je huidige instellingen spelen. Speel verder en begin dan opnieuw.</string>
     <string name="best_failed">Dit beeld kan niet worden gemeten. Speel even verder en probeer het dan opnieuw.</string>
     <string name="best_left_out">Meer is niet geprobeerd: er is te weinig vrij geheugen voor grotere beelden of scherpere zonneschaduwen.</string>

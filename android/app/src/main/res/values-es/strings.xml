@@ -304,6 +304,7 @@
     <string name="best_line">%1$s: %2$s (ahora: %3$s)</string>
     <string name="best_same">Tus ajustes ya son los mejores que este dispositivo aguanta aquí con «%1$s».</string>
     <string name="best_processor">Aquí el límite es el procesador, no el chip gráfico. Bajar los ajustes gráficos no daría «%1$s» a toda velocidad, así que los tuyos se quedan como están.</string>
+    <string name="best_other">Aquí no son los ajustes gráficos los que frenan «%1$s». Bajarlos no ayudaría, así que los tuyos se quedan como están.</string>
     <string name="best_later">Para esto hay que jugar unos segundos con los ajustes que tienes ahora. Sigue jugando y vuelve a empezar.</string>
     <string name="best_failed">Esta imagen no se puede medir. Sigue jugando un momento e inténtalo de nuevo.</string>
     <string name="best_left_out">No se ha probado más: hay muy poca memoria libre para imágenes más grandes o sombras del sol más nítidas.</string>

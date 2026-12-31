@@ -7,7 +7,7 @@ import android.os.Looper;
 final class BestSettings {
     private BestSettings() {}
 
-    static final int IDLE = 0, RUNNING = 1, FOUND = 2, SAME = 3, LIGHTEST = 4, PROCESSOR = 5, LATER = 6, MEMORY = 8;
+    static final int IDLE = 0, RUNNING = 1, FOUND = 2, SAME = 3, LIGHTEST = 4, PROCESSOR = 5, LATER = 6, MEMORY = 8, OTHER = 9;
     static final int KEEP = Integer.MIN_VALUE, FIRST = 4, EVERY = 250;
 
     static void ask(MainActivity a, String rate, Runnable changed) {
@@ -106,7 +106,7 @@ final class BestSettings {
         boolean any = false;
         for (int i = FIRST; i < r.length; i++) any |= r[i] != KEEP;
         if (!any || r[0] != FOUND && r[0] != LIGHTEST) {
-            tell(a, r[0] == LIGHTEST ? a.getString(R.string.best_lightest_same, rate) : r[0] == SAME ? a.getString(R.string.best_same, rate) + leftOut : r[0] == PROCESSOR ? a.getString(R.string.best_processor, rate)
+            tell(a, r[0] == LIGHTEST ? a.getString(R.string.best_lightest_same, rate) : r[0] == SAME ? a.getString(R.string.best_same, rate) + leftOut : r[0] == PROCESSOR ? a.getString(R.string.best_processor, rate) : r[0] == OTHER ? a.getString(R.string.best_other, rate)
                     : a.getString(r[0] == LATER ? R.string.best_later : r[0] == MEMORY ? R.string.best_memory : R.string.best_failed));
             return;
         }

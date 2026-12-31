@@ -304,6 +304,7 @@
     <string name="best_line">%1$s: %2$s (ora: %3$s)</string>
     <string name="best_same">Le tue impostazioni sono già le migliori che questo dispositivo regge qui con «%1$s».</string>
     <string name="best_processor">Qui il limite è il processore, non il chip grafico. Impostazioni grafiche più basse non darebbero «%1$s» a piena velocità, quindi le tue restano come sono.</string>
+    <string name="best_other">Qui non sono le impostazioni grafiche a frenare «%1$s». Abbassarle non aiuterebbe, quindi le tue restano come sono.</string>
     <string name="best_later">Servono prima alcuni secondi di gioco con le impostazioni attuali. Continua a giocare, poi ricomincia.</string>
     <string name="best_failed">Questa immagine non si può misurare. Continua a giocare un momento, poi riprova.</string>
     <string name="best_left_out">Non è stato provato altro: c\'è troppo poca memoria libera per immagini più grandi o ombre del sole più nitide.</string>

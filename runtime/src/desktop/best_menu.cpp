@@ -51,6 +51,7 @@ void show(const best_settings::Report& r) {
     case State::Same: return tell_now(text("best_same", {rate}) + left_out, "opt_best");
     case State::Processor: return tell_now(text("best_processor", {rate}), "opt_best");
     case State::Later: return tell_now(text("best_later"), "opt_best");
+    case State::Other: return tell_now(text("best_other", {rate}), "opt_best");
     case State::Memory: return tell_now(text("best_memory"), "opt_best");
     case State::Idle: return;
     case State::Lightest:

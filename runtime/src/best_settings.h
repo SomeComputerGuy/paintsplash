@@ -19,6 +19,7 @@ enum class State {
     Later,      // no numbers from play with the settings of now: play first
     Failed,     // no picture to measure with, or parts of it are still missing
     Memory,     // too little memory to measure at all
+    Other,      // play misses the frame rate though the graphics of now are fast enough for it
 };
 
 struct Report {
