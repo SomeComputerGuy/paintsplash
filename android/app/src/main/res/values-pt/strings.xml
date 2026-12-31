@@ -831,7 +831,7 @@
     <string name="opt_show_stats">Mostrar dados das cartas e PV máx. dos inimigos</string>
     <string name="opt_show_stats_hint">Adiciona poder de ataque e custo de tinta às descrições das cartas, e PV máximos aos nomes dos inimigos (rótulos em inglês).</string>
     <string name="opt_card_piles">Empilhar cartas de batalha iguais</string>
-    <string name="opt_card_piles_hint">Em batalha, as cartas iguais ficam num monte com o seu número. As cartas pintadas, por pintar e pintadas em parte ficam em montes separados.</string>
+    <string name="opt_card_piles_hint">Em batalha, as cartas iguais ficam num monte que indica a quantidade. As cartas pintadas, por pintar e pintadas em parte ficam em montes separados.</string>
     <string name="opt_group_challenges">Desafios</string>
     <string name="opt_challenges">Ativar desafios</string>
     <string name="opt_challenge_enemy_dmg">Inimigos mais fortes</string>

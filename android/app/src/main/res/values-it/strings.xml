@@ -840,7 +840,7 @@
     <string name="opt_show_stats">Mostra statistiche carte e PV max nemici</string>
     <string name="opt_show_stats_hint">Aggiunge potenza d\'attacco e costo di colore alle descrizioni delle carte, e i PV massimi ai nomi dei nemici (etichette in inglese).</string>
     <string name="opt_card_piles">Impila le carte battaglia uguali</string>
-    <string name="opt_card_piles_hint">In battaglia le carte uguali stanno in una pila con il loro numero. Le carte colorate, non colorate e colorate in parte hanno pile separate.</string>
+    <string name="opt_card_piles_hint">In battaglia le carte uguali stanno in una pila che ne indica la quantità. Le carte colorate, non colorate e colorate in parte hanno pile separate.</string>
     <string name="opt_group_challenges">Sfide</string>
     <string name="opt_challenges">Attiva le sfide</string>
     <string name="opt_challenge_enemy_dmg">Nemici più forti</string>

@@ -357,7 +357,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 - **Battle speed** (off from the start): animations and waiting in battles run 2 or 3 times as fast; choosing cards, timed attacks, blocks and speech keep their normal speed
 - **Show enemy damage numbers** (off from the start): shows floating damage numbers when enemies take damage in battle
 - **Show card stats and enemy max HP** (off from the start): adds card attack power and paint cost to card descriptions, and max HP to enemy names (labels are in English)
-- **Equal battle cards on one pile** (off from the start): in battle, cards that are the same lie on one pile with their number, so a big deck is quick to look through
+- **Equal battle cards on one pile** (off from the start): in battle, cards that are the same lie on one pile that shows how many there are, so a big deck is quick to look through
 - **Show everything on the map** (off from the start): with two screens, the level map also shows areas and items you haven't found yet
 - **Cutouts on the top screen** (on from the start): with two screens, draw your cutout on the top one
 - **Card upgrades** (on from the start): with a full deck, a better card replaces its weaker version

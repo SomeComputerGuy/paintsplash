@@ -827,7 +827,7 @@
     <string name="opt_show_stats">Показывать параметры карт и макс. ОЗ врагов</string>
     <string name="opt_show_stats_hint">Добавляет силу атаки и расход краски в описания карт, а макс. ОЗ — к именам врагов (обозначения на английском).</string>
     <string name="opt_card_piles">Одинаковые боевые карты стопкой</string>
-    <string name="opt_card_piles_hint">В бою одинаковые карты лежат одной стопкой с их числом. У раскрашенных, нераскрашенных и частично раскрашенных карт свои стопки.</string>
+    <string name="opt_card_piles_hint">В бою одинаковые карты лежат одной стопкой с указанием количества. У раскрашенных, нераскрашенных и частично раскрашенных карт свои стопки.</string>
     <string name="opt_group_challenges">Испытания</string>
     <string name="opt_challenges">Включить испытания</string>
     <string name="opt_challenge_enemy_dmg">Более сильные враги</string>
