@@ -4553,15 +4553,18 @@ static PlayedWith played_with() {
 static LastPictures g_played;  // all with g_played_with and at one place
 static PlayedWith g_played_with;
 static std::atomic<uint64_t> g_game_us{0}, g_place{0};
-static std::atomic<bool> g_stood{false};
+static std::atomic<bool> g_pausing{false}, g_stood{false};
 void note_game_time(uint64_t us) { g_game_us.store(us, std::memory_order_relaxed); }
 void note_place(uint64_t place) { g_place.store(place, std::memory_order_relaxed); }
-void note_pause() { g_stood = true; }
+void note_pause(bool on) {
+    g_stood = true;
+    g_pausing = on;
+}
 static void note_played(double ms) {
     static uint64_t before = 0;
     const PlayedWith with = played_with();
     const uint64_t place = g_place.load(std::memory_order_relaxed);
-    const bool stood = g_stood.exchange(false), moved = std::exchange(before, place) != place;
+    const bool stood = g_pausing || g_stood.exchange(false), moved = std::exchange(before, place) != place;
     std::lock_guard<std::mutex> lk(g_perf_mu);
     if (g_played_with != with || moved) {
         g_played.clear();

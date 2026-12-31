@@ -46,7 +46,7 @@ struct Play {
 Play last_play();
 void note_game_time(uint64_t us);  // the game's own thread at work so far
 void note_place(uint64_t place);   // any number that changes with the place, a battle and a loaded save
-void note_pause();                 // the game stood still: the time until its next picture is not play
+void note_pause(bool on);          // from the wish on: stopping the game slows the last pictures
 // the running GPU driver's name and version ("" before the renderer started)
 const char* driver_info();
 const char* gpu_name();

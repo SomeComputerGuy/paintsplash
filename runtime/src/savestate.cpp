@@ -86,7 +86,7 @@ void mic_ss_save(ss::Writer& w);
 void mic_ss_load(ss::Reader r);
 namespace gfx {
 bool picture_wanted();
-void note_pause();
+void note_pause(bool on);
 uint64_t frame_count();
 void cache_progress(uint64_t out[4]);
 void request_tv_dump(const std::string& path, int frames_ahead);
@@ -1113,7 +1113,7 @@ void set_pause(int reason, bool on) {
     g_pause = now;
     if (on) fast_scene::stop();
     if (!(now & kPauseBackground)) g_left = false;
-    if (!was != !now) audio::set_paused(now != 0);
+    if (!was != !now) audio::set_paused(now != 0), gfx::note_pause(now != 0);
     g_hold_cv.notify_all();
 }
 void look_again() {
@@ -1268,7 +1268,6 @@ static void stand_still() {
     g_paused = false;
     g_hold_cv.notify_all();
     lk.unlock();
-    gfx::note_pause();
     timebase::stand_still(false);
     threads::thaw();
     LOG("[pause] the game goes on");
