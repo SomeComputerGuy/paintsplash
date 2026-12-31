@@ -126,7 +126,8 @@ static bool addr_in_driver_ranges(uintptr_t addr) {
     return false;
 }
 
-static void clear_probe_if_game_crash(uintptr_t pc, uintptr_t lr) {
+static void clear_probe_if_game_crash(int sig, uintptr_t pc, uintptr_t lr) {
+    if (sig == SIGABRT) return;  // says nothing about whose fault it was: the driver, or our own check of its answers
     if (!g_driver_probe[0] || !threads::current()) return;
 #ifdef ENABLE_VULKAN
     if (gfx::driver_fallback()) return;
@@ -281,7 +282,7 @@ static void crash_handler(int sig, siginfo_t* si, void* uctx) {
     if (uctx) pc = (uintptr_t)((ucontext_t*)uctx)->uc_mcontext.gregs[REG_RIP];
 #endif
 #ifdef __ANDROID__
-    clear_probe_if_game_crash(pc, lr);
+    clear_probe_if_game_crash(sig, pc, lr);
 #endif
     crash_report(sig, si->si_addr, pc);
 #ifdef __ANDROID__

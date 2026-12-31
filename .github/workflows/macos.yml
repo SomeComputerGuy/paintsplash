@@ -84,18 +84,18 @@ jobs:
           tools/macos/package.sh build/macos out "$VERSION"
           sh tools/release/code_mark.sh build/macos paintsplash-macos-${{ matrix.cpu }} > out/paintsplash-macos-${{ matrix.cpu }}.code
 
+      - name: Tests without game files
+        run: |
+          ninja -C build/macos update_test
+          build/macos/update_test "$RUNNER_TEMP/update test"
+          python3 tools/macos/test.py out/*.zip
+
       - uses: actions/upload-artifact@v7
         with:
           name: paintsplash-macos-${{ matrix.cpu }}-${{ env.VERSION }}
           path: out/*
           if-no-files-found: error
           compression-level: 0
-
-      - name: Tests without game files
-        run: |
-          ninja -C build/macos update_test
-          build/macos/update_test "$RUNNER_TEMP/update test"
-          python3 tools/macos/test.py out/*.zip
 
       - name: Passed
         run: echo ok

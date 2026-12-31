@@ -20,7 +20,6 @@ void put(std::string& out, unsigned v) {
 
 std::string plain(std::string_view s) {
     std::string out;
-    size_t next = 0;
     bool quoted = false, space = false;
     for (size_t i = 0; i < s.size(); i++) {
         char c = s[i];

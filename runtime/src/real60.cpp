@@ -68,7 +68,7 @@ const Code kSites[] = {
     {0x022AC818, "bla import.paintsplash.Real60WayOf_9_1_30"}, {0x022AC948, "bla import.paintsplash.Real60WayOf_9_8_10"},
     {0x022AD82C, "bla import.paintsplash.Real60WindTakenBack"},
     {0x022AD9E4, "bla import.paintsplash.Real60Wind"}, {0x022ADB1C, "bla import.paintsplash.Real60WindPushes"},
-    {0x022ADE0C, "bla import.paintsplash.Real60Add_12_12_11"},
+    {0x022ADE0C, "bla import.paintsplash.Real60WindGoesOn"},
     {0x022A7CB8, "bla import.paintsplash.Real60SlowingTicks"}, {0x022A81C4, "bla import.paintsplash.Real60StillGoes"},
     {0x022A8234, "bla import.paintsplash.Real60StillGoes"}, {0x022A82A0, "bla import.paintsplash.Real60PotWay"},
     {0x022ABC18, "bla import.paintsplash.Real60WholeWay"}, {0x022ABC1C, "bla import.paintsplash.Real60WaySlot"},
@@ -83,8 +83,8 @@ const Code kSites[] = {
     {0x022AF468, "bla import.paintsplash.Real60Down_10_10"}, {0x022AF4CC, "bla import.paintsplash.Real60Add_13_13_0"},
     {0x022C1F4C, "bla import.paintsplash.Real60Up_11_11"},
     {0x022C1FF4, "bla import.paintsplash.Real60Up_10_10"}, {0x022C4640, "bla import.paintsplash.Real60Down_12_12"},
-    {0x0230DBC8, "bla import.paintsplash.Real60Sub_29_29_11"}, {0x023103B0, "bla import.paintsplash.Real60Add_2_0_13"},
-    {0x02310634, "bla import.paintsplash.Real60Sub_2_2_0"},
+    {0x0230DBC8, "bla import.paintsplash.Real60FlagFalls"}, {0x023103B0, "bla import.paintsplash.Real60CutoutUp"},
+    {0x02310634, "bla import.paintsplash.Real60CutoutDown"},
     {0x02311154, "bla import.paintsplash.Real60Add_1_1_12"}, {0x023111C0, "bla import.paintsplash.Real60Add_1_1_11"},
     {0x02311930, "bla import.paintsplash.Real60Sinks"}, {0x02311944, "bla import.paintsplash.Real60Sub_1_1_30"},
     {0x02311968, "bla import.paintsplash.Real60Sub_1_1_30"},
@@ -1443,35 +1443,49 @@ HLE(paintsplash, Real60WindPushes) {
     p.x = (float)(ldf32(c->r[1] + 8) * k), p.y = (float)(ldf32(c->r[1] + 12) * k), p.z = (float)(ldf32(c->r[1] + 16) * k);
     p.picture = g_picture;
 }
-HLE(paintsplash, Real60WindRot) {
+// What sways in the wind takes one entry of a table for every whole step. The first half goes on to the next entry and shows the middle of both.
+struct Sway {
+    uint32_t picture = 0;
+    float before = 0;
+};
+Kept<Sway> g_sways;
+uint32_t sway_entry(float phase, uint32_t entries) {
+    const uint32_t n = phase >= 0.0f && phase < 2147483648.0f ? (uint32_t)phase : ~0u;
+    return n < entries ? n : ~0u;
+}
+HLE(paintsplash, Real60WindGoesOn) {
+    const float growth = (float)c->f[11].ps0;
+    float phase = (float)c->f[12].ps0;
     if (!splits()) {
-        cr_set_s(c, 0, 1, 0);
-        return;
-    }
-    const uint32_t out = c->r[3], phase_at = c->r[4], table = c->r[5], entries = ld32(table + 4), len = ld32(table + 8);
-    if (len == 0) {
-        cr_set_s(c, 0, 1, 0);
-        return;
-    }
-    const float phase = (float)ldf32(phase_at);
-    uint32_t idx = (phase >= 0.0f && phase < 2147483648.0f) ? (uint32_t)(int32_t)phase : 0xFFFFFFFFu;
-    float frac = 0.0f;
-    if (idx >= len) {
-        stf32(phase_at, 0.0f);
-        idx = 0;
-    } else {
-        frac = phase - (float)idx;
-    }
-    if (frac == 0.0f || len <= 1) {
-        for (uint32_t i = 0; i < 3; i++) st32(out + 4 * i, ld32(entries + idx * 12u + 4 * i));
-    } else {
-        const uint32_t next = (idx + 1u < len) ? (idx + 1u) : 0u;
-        for (uint32_t i = 0; i < 3; i++) {
-            const float a = (float)ldf32(entries + idx * 12u + 4 * i), b = (float)ldf32(entries + next * 12u + 4 * i);
-            stf32(out + 4 * i, a + (b - a) * frac);
+        phase += growth;
+    } else if (g_rounds) {
+        std::lock_guard lock(g_lock);
+        if (g_sways.size() > kMostKept) g_sways.clear();
+        Sway& sway = g_sways[c->r[4]];
+        for (int k = 0; k < g_rounds; k++) {
+            if (sway_entry(phase, ld32(c->r[5] + 8)) == ~0u) phase = 0;
+            sway = {g_picture, phase};
+            phase += growth;
         }
     }
-    cr_set_s(c, 0, 0, 0);
+    c->f[12].ps0 = c->f[12].ps1 = phase;
+}
+HLE(paintsplash, Real60WindRot) {
+    const uint32_t out = c->r[3], phase_at = c->r[4], table = ld32(c->r[5] + 4), entries = ld32(c->r[5] + 8);
+    float before = 0;
+    bool half = splits() && g_open && entries;
+    if (half) {
+        std::lock_guard lock(g_lock);
+        const auto sway = g_sways.find(phase_at);
+        half = sway != g_sways.end() && sway->second.picture == g_picture;
+        if (half) before = sway->second.before;
+    }
+    cr_set_s(c, 0, !half, 0);
+    if (!half) return;
+    uint32_t now = sway_entry((float)ldf32(phase_at), entries);
+    if (now == ~0u) stf32(phase_at, 0), now = 0;
+    const uint32_t last = sway_entry(before, entries);
+    for (uint32_t i = 0; i < 12; i += 4) stf32(out + i, (float)((ldf32(table + last * 12 + i) + ldf32(table + now * 12 + i)) / 2));
 }
 
 // Ends that belong to the end of a whole step: a partner that arrives, and something that has sunk.
@@ -1487,6 +1501,20 @@ HLE(paintsplash, Real60Sinks) {
     }
     c->f[0].ps0 = c->f[0].ps1 = left;
 }
+// Mario goes up into a cutout and down out of it, a flag falls: the game changes the state as soon as the way passes its end
+namespace {
+void goes_to(Cpu* c, int place, bool up, double way, double end) {
+    double to = (float)(c->f[place].ps0 + (up ? way : -way) * each());
+    if (!whole()) to = up ? std::min(to, end) : std::max(to, end);
+    c->f[place].ps0 = c->f[place].ps1 = to;
+}
+}
+HLE(paintsplash, Real60CutoutUp) {
+    c->f[2].ps0 = c->f[0].ps0;
+    goes_to(c, 2, true, c->f[13].ps0, ldf32(c->r[31] + 0x14));
+}
+HLE(paintsplash, Real60CutoutDown) { goes_to(c, 2, false, c->f[0].ps0, ldf32(c->r[29] + 0x70)); }
+HLE(paintsplash, Real60FlagFalls) { goes_to(c, 29, false, c->f[11].ps0, ldf32(c->r[30] + 0x28)); }
 HLE(paintsplash, Real60PushApart) { c->f[1].ps0 = c->f[1].ps1 = (float)(c->f[29].ps0 * (splits() ? g_wholes : 1)); }
 
 // In the air Mario's speed is the way of one picture; the speed he jumped off with is the way of a whole step.
@@ -2357,7 +2385,6 @@ HLE(paintsplash, Real60AddUntil_9_9_30_8) { c->f[9].ps0 = c->f[9].ps1 = (float)u
 REAL60_ADD(0, 0, 24)
 REAL60_ADD(1, 1, 11)
 REAL60_ADD(1, 1, 12)
-REAL60_ADD(2, 0, 13)
 REAL60_ADD(0, 8, 31)
 REAL60_ADD(0, 12, 31)
 REAL60_ADD(3, 0, 31)
@@ -2398,7 +2425,6 @@ REAL60_ADD(12, 10, 0)
 REAL60_ADD(12, 10, 13)
 REAL60_ADD(12, 11, 28)
 REAL60_ADD(12, 11, 30)
-REAL60_ADD(12, 12, 11)
 REAL60_ADD(13, 8, 12)
 REAL60_ADD(13, 9, 30)
 REAL60_ADD(13, 9, 31)
@@ -2411,8 +2437,6 @@ REAL60_ADD_PART(9, 13, 8, 12)
 REAL60_SUB(8, 31, 12)
 REAL60_SUB(0, 13, 0)
 REAL60_SUB(1, 1, 30)
-REAL60_SUB(2, 2, 0)
-REAL60_SUB(29, 29, 11)
 REAL60_PART(30, 1)
 REAL60_SMOOTH(1, 12, 30, 9, 31, 28)
 REAL60_SMOOTH(7, 0, 13, 7, 31, 4108)

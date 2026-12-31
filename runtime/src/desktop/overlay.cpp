@@ -29,7 +29,7 @@ namespace fs = std::filesystem;
 using namespace menu;
 
 enum Item { kFps = 1, kFrame = 2, kCpu = 4, kGpu = 8, kCpuHeat = 16, kGpuHeat = 32, kSettings = 128, kAll = 255 };
-constexpr float kFigures = 1 / 40.0f, kHint = 1 / 18.0f, kFiguresAt = 0.01f, kHintAt = 0.12f;
+constexpr float kFigures = 1 / 40.0f, kHint = 1 / 18.0f, kFiguresAt = 0.01f, kHintAt = 0.12f, kFastAt = 0.89f;  // speech bubbles are at the top
 constexpr ui::Color kBack = 0xA0000000, kEdge = 0xFF000000;
 constexpr Uint64 kEvery = 1000, kGameFirst = 400, kTip = 6000;
 #ifdef __APPLE__
@@ -266,9 +266,9 @@ void tick(SDL_Window* game) {
     if (g_listening) g_hint.show(game, text("mic_hold"), kHint, kHintAt);
     else if (game_state::now() & game_state::kFastScene) {
         if (!options::number("fast_scene_used", 0)) options::set("fast_scene_used", 1);
-        g_hint.show(game, text("fast_scene_on"), kHint, kHintAt);
+        g_hint.show(game, text("fast_scene_on"), kHint, kFastAt);
     } else if (title && now < tip_until && options::number("fullscreen", -1) < 0 && !windows::fullscreen()) g_hint.show(game, text("pc_fullscreen_tip", {fullscreen_key()}), kHint, kHintAt);
-    else if (game_state::now() & game_state::kFastHint && !options::number("fast_scene_used", 0)) g_hint.show(game, text(game_state::now() & game_state::kFilm ? "film_hint" : "fast_scene_hint", {fast_button()}), kHint, kHintAt);
+    else if (game_state::now() & game_state::kFastHint && !options::number("fast_scene_used", 0)) g_hint.show(game, text(game_state::now() & game_state::kFilm ? "film_hint" : "fast_scene_hint", {fast_button()}), kHint, kFastAt);
     else g_hint.hide();
     if (!options::number("perf_hud", 0)) return g_figures.hide();
     if (now < g_next) return;

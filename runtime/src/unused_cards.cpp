@@ -18,7 +18,7 @@ constexpr const char* kHuey = "PNL_PAINKY";
 constexpr uint32_t kUiThrown = 60, kUiCount = 360, kUiCurrent = 364, kUiHand = 1640, kUiSize = 8192;
 constexpr uint32_t kThrownSize = 60, kThrownCover = 20, kThrownPaints = 24, kThrownPaint = 36, kThrownCosts = 40, kThrownItem = 52;
 constexpr uint32_t kCardSize = 296, kCardNumber = 220, kCardPlace = 244, kCardMarks = 256, kItemSize = 88, kItemNumber = 80;
-constexpr uint32_t kUiBattle = 20, kBattleResult = 40, kWon = 1, kTakenAway = 48, kDeck = 280, kStolen = 1;
+constexpr uint32_t kUiBattle = 20, kBattleResult = 40, kWon = 1, kTakenAway = 48, kDeck = 280, kStolen = 1, kApart = 2;
 
 const release::Data kPouch{0x100B5F54};
 const release::Code kClearThrown{0x02188108}, kAddCard{0x02426AE4}, kFindItem{0x0220330C}, kAddPaint{0x02212340}, kEmptyHand{0x0242660C};
@@ -112,6 +112,16 @@ void give_back(Cpu* c, uint32_t ui) {
 
 std::vector<uint32_t> g_deck;
 
+// The game writes the deck again after a battle: first the hand, then what thieves or Kamek had taken. These are the
+// player's cards of before the battle that are not in the hand: taken or used, the numbers cannot tell which.
+std::vector<uint32_t> g_not_in_hand;
+
+void note_not_in_hand(uint32_t hand) {
+    g_not_in_hand = deck();
+    for (uint32_t p = ld32(hand + 4); p && p != ld32(hand + 8); p += 4)
+        if (ok(p, 4) && ok(ld32(p), kCardSize) && !(ld32(ld32(p) + kCardMarks) & kApart)) take(g_not_in_hand, ld32(ld32(p) + kCardNumber));
+}
+
 void sum_up(uint32_t ui) {
     g_deck.clear();
     if (!cheats::keeps_cards() || !ok(ui, kUiSize)) return;
@@ -155,6 +165,8 @@ moduleMatches = 0x7467d6cf, 0xca6b9a52
 
 void enable(bool on) { g_on = on; }
 
+bool was_in_deck(uint32_t number) { return take(g_not_in_hand, number); }
+
 HLE(paintsplash, TurnEnds) {
     const uint32_t ui = c->r[3];
     give_back(c, ui);
@@ -167,6 +179,7 @@ HLE(paintsplash, BattleEnds) {
         GuestVolatileGuard guard(c);
         give_back(c, ui);
     }
+    note_not_in_hand(ui + kUiHand);
     sum_up(ui);
     c->r[3] = ui + kUiHand;
 }

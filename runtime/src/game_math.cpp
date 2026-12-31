@@ -77,22 +77,28 @@ inline void st_f2(uint32_t ea, float32x2_t v) {
     vst1_u8(ppc_ptr(ea), vrev32_u8(vreinterpret_u8_f32(v)));
 }
 
+// adds {0, 1} * a[3] to the last two columns as the game does: 0 * a[3] turns -0 into +0
+inline float32x4_t add_zero_one(float32x4_t c, float32x4_t a) {
+    const float32x2_t zero_one = {0.0f, 1.0f};
+    return vcombine_f32(vget_low_f32(c), vfma_laneq_f32(vget_high_f32(c), zero_one, a, 3));
+}
+
 inline void mul34_rows_neon(uint32_t dst, float32x4_t a0, float32x4_t a1, float32x4_t a2,
                             float32x4_t b0, float32x4_t b1, float32x4_t b2) {
     float32x4_t c0 = vmulq_laneq_f32(b0, a0, 0);
     c0 = vfmaq_laneq_f32(c0, b1, a0, 1);
     c0 = vfmaq_laneq_f32(c0, b2, a0, 2);
-    c0 = vsetq_lane_f32(vgetq_lane_f32(c0, 3) + vgetq_lane_f32(a0, 3), c0, 3);
+    c0 = add_zero_one(c0, a0);
 
     float32x4_t c1 = vmulq_laneq_f32(b0, a1, 0);
     c1 = vfmaq_laneq_f32(c1, b1, a1, 1);
     c1 = vfmaq_laneq_f32(c1, b2, a1, 2);
-    c1 = vsetq_lane_f32(vgetq_lane_f32(c1, 3) + vgetq_lane_f32(a1, 3), c1, 3);
+    c1 = add_zero_one(c1, a1);
 
     float32x4_t c2 = vmulq_laneq_f32(b0, a2, 0);
     c2 = vfmaq_laneq_f32(c2, b1, a2, 1);
     c2 = vfmaq_laneq_f32(c2, b2, a2, 2);
-    c2 = vsetq_lane_f32(vgetq_lane_f32(c2, 3) + vgetq_lane_f32(a2, 3), c2, 3);
+    c2 = add_zero_one(c2, a2);
 
     st_f4(dst, c0);
     st_f4(dst + 16, c1);
@@ -1144,15 +1150,15 @@ inline void mul34_le_neon(uint32_t dst, uint32_t a, uint32_t b) {
     float32x4_t c0 = vmulq_laneq_f32(b0, a0, 0);
     c0 = vfmaq_laneq_f32(c0, b1, a0, 1);
     c0 = vfmaq_laneq_f32(c0, b2, a0, 2);
-    c0 = vsetq_lane_f32(vgetq_lane_f32(c0, 3) + vgetq_lane_f32(a0, 3), c0, 3);
+    c0 = add_zero_one(c0, a0);
     float32x4_t c1 = vmulq_laneq_f32(b0, a1, 0);
     c1 = vfmaq_laneq_f32(c1, b1, a1, 1);
     c1 = vfmaq_laneq_f32(c1, b2, a1, 2);
-    c1 = vsetq_lane_f32(vgetq_lane_f32(c1, 3) + vgetq_lane_f32(a1, 3), c1, 3);
+    c1 = add_zero_one(c1, a1);
     float32x4_t c2 = vmulq_laneq_f32(b0, a2, 0);
     c2 = vfmaq_laneq_f32(c2, b1, a2, 1);
     c2 = vfmaq_laneq_f32(c2, b2, a2, 2);
-    c2 = vsetq_lane_f32(vgetq_lane_f32(c2, 3) + vgetq_lane_f32(a2, 3), c2, 3);
+    c2 = add_zero_one(c2, a2);
     uint8_t* dp = ppc_ptr(dst);
     vst1q_u8(dp, vreinterpretq_u8_f32(c0));
     vst1q_u8(dp + 16, vreinterpretq_u8_f32(c1));

@@ -291,6 +291,8 @@ int32_t open_file(const std::string& gpath, const std::string& mode, uint32_t ou
         f = fopen(hp.c_str(), m.c_str());
         TRACE("[fs] open %s (%s) -> %s", gpath.c_str(), mode.c_str(), f ? "ok" : "not found");
         if (!f) { unlink(part.c_str()); note_save_failure(final_host); err = FS_NOT_FOUND; }
+        // a written file (the saves): group read/write plus read for others, so a sync tool's copy of it stays readable
+        // for this app (issue #70; no other app can enter files/ anyway)
         else if (writable && fstat(fileno(f), &st) == 0 && st.st_uid == getuid() && (st.st_mode & 0664) != 0664)
             fchmod(fileno(f), (st.st_mode & 07777) | 0664);
     }

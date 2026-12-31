@@ -6,9 +6,14 @@ import android.view.Gravity;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
-/** The line over the picture while the game listens to the GamePad's microphone (the Megaphone card). */
+/** One line over the picture, at its top or its bottom: the game listens to the GamePad's microphone, a scene can be fast-forwarded. */
 final class MicHint {
+    private final int edge;
     private MenuText view;
+
+    MicHint() { this(Gravity.TOP); }
+
+    MicHint(int edge) { this.edge = edge; }
 
     boolean shown() { return view != null; }
 
@@ -25,8 +30,8 @@ final class MicHint {
         view.setTextSize(24);
         view.setPadding(GameUi.px(c, 24), GameUi.px(c, 10), GameUi.px(c, 24), GameUi.px(c, 10));
         view.setBackground(GameUi.slot(c, 0xD0101820, 0));
-        FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        at.topMargin = GameUi.px(c, 24);
+        FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(-2, -2, edge | Gravity.CENTER_HORIZONTAL);
+        at.topMargin = at.bottomMargin = GameUi.px(c, 24);
         over.addView(view, at);
     }
 }

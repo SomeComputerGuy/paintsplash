@@ -11,6 +11,8 @@ struct Redactor {
     static bool separator(char c) { return c == '/' || c == '\\'; }
     static char lower(char c) { return c >= 'A' && c <= 'Z' ? char(c + ('a' - 'A')) : c; }
 
+    static bool word_char(char c) { return (lower(c) >= 'a' && lower(c) <= 'z') || (c >= '0' && c <= '9'); }
+
     static bool prefix(std::string_view text, std::string_view value, bool fold, bool slashes) {
         if (text.size() < value.size()) return false;
         for (size_t i = 0; i < value.size(); ++i) {
@@ -22,7 +24,12 @@ struct Redactor {
 
     void initialize(const char* h, const char* u) {
         home[0] = user[0] = 0;
-        if (h && std::strlen(h) > 1 && std::strlen(h) < sizeof home) std::memcpy(home, h, std::strlen(h) + 1);
+        size_t len = h ? std::strlen(h) : 0;
+        while (len > 1 && separator(h[len - 1])) --len;
+        if (len > 1 && len < sizeof home && !(len == 2 && h[1] == ':')) {
+            std::memcpy(home, h, len);
+            home[len] = 0;
+        }
         if (u && *u && std::strlen(u) < sizeof user) std::memcpy(user, u, std::strlen(u) + 1);
     }
 
@@ -63,7 +70,10 @@ struct Redactor {
                     replacement = "~";
                 }
             }
-            if (!skip && !own_user.empty() && prefix(rest, own_user, windows, false)) {
+            // a short name ("pi") is also part of other words ("pipeline"): only where it stands alone
+            const size_t name_end = own_user.size();
+            const bool alone = (i == 0 || !word_char(text[i - 1])) && (name_end >= rest.size() || !word_char(rest[name_end]));
+            if (!skip && !own_user.empty() && (name_end >= 4 || alone) && prefix(rest, own_user, windows, false)) {
                 skip = own_user.size();
                 replacement = "<user>";
             }

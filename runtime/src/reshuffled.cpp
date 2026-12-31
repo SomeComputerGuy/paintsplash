@@ -17,6 +17,7 @@
 #include "runtime.h"
 #include "savestate.h"
 #include "script_name.h"
+#include "unused_cards.h"
 
 namespace reshuffled {
 namespace {
@@ -1427,7 +1428,7 @@ HLE(paintsplash, UnpaintBattleEndCard) {
     uint32_t card_id = c->r[4];
     if (unpainted_on()) {
         uint32_t plain = 0;
-        if (cheats::is_unpainted_of(card_id, &plain)) card_id = plain;
+        if (cheats::is_unpainted_of(card_id, &plain) && !unused_cards::was_in_deck(card_id)) card_id = plain;
     }
     guest_call(c, kPushCardToDeck, {c->r[3], card_id});
 }
