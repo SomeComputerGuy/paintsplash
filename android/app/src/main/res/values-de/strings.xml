@@ -362,7 +362,7 @@
     <string name="opt_best">Beste Einstellungen finden</string>
     <string name="opt_best_hint">Misst etwa eine Minute lang, welche Grafikeinstellungen dieses Gerät schafft, und fragt, bevor es etwas ändert</string>
     <string name="opt_slow_hint">Anbieten, wenn das Spiel zu langsam ist</string>
-    <string name="opt_slow_hint_hint">Einmal je Start, ein paar Sekunden lang unten im Bild, wenn das Spiel eine ganze Minute lang weit unter der gewählten Bildrate läuft.</string>
+    <string name="opt_slow_hint_hint">Einmal je Start, ein paar Sekunden lang unten im Bild, wenn das Spiel mehrere Sekunden lang viele Bilder auslässt.</string>
     <string name="slow_hint">Zu langsam? %1$s: %2$s</string>
     <string name="slow_hint_hold">%1$s halten</string>
     <string name="slow_hint_tap">Hier tippen</string>

@@ -1,4 +1,4 @@
-// A full minute of play in a row far below the chosen frame rate: the menus then offer "Find the best settings", once per start.
+// More than a quarter of the pictures dropped within ten seconds of play: the menus then offer "Find the best settings", once per start.
 #pragma once
 #include <cstdint>
 

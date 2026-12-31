@@ -362,7 +362,7 @@
     <string name="opt_best">Trouver les meilleurs réglages</string>
     <string name="opt_best_hint">Mesure pendant une minute environ les réglages graphiques que cet appareil peut tenir, puis demande avant de changer quoi que ce soit</string>
     <string name="opt_slow_hint">Le proposer si le jeu est trop lent</string>
-    <string name="opt_slow_hint_hint">Une fois par démarrage, quelques secondes en bas de l\'image, après une minute entière de jeu très en dessous de la fréquence d\'images choisie.</string>
+    <string name="opt_slow_hint_hint">Une fois par démarrage, quelques secondes en bas de l\'image, si le jeu perd beaucoup d\'images pendant plusieurs secondes.</string>
     <string name="slow_hint">Trop lent ? %1$s : %2$s</string>
     <string name="slow_hint_hold">Maintenir %1$s</string>
     <string name="slow_hint_tap">Touchez ici</string>

@@ -362,7 +362,7 @@
     <string name="opt_best">Подобрать лучшие настройки</string>
     <string name="opt_best_hint">Около минуты измеряет, какие настройки графики потянет устройство, и спрашивает, прежде чем что-то изменить</string>
     <string name="opt_slow_hint">Предлагать, если игра идёт медленно</string>
-    <string name="opt_slow_hint_hint">Один раз за запуск, на несколько секунд внизу картинки, после целой минуты игры намного ниже выбранной частоты кадров.</string>
+    <string name="opt_slow_hint_hint">Один раз за запуск, на несколько секунд внизу картинки, если игра несколько секунд подряд пропускает много кадров.</string>
     <string name="slow_hint">Тормозит? %1$s: %2$s</string>
     <string name="slow_hint_hold">Удерживайте %1$s</string>
     <string name="slow_hint_tap">Нажмите здесь</string>

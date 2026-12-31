@@ -358,7 +358,7 @@
     <string name="opt_best">Beste instellingen zoeken</string>
     <string name="opt_best_hint">Meet ongeveer een minuut welke grafische instellingen dit apparaat aankan en vraagt het voordat er iets verandert</string>
     <string name="opt_slow_hint">Aanbieden als het spel te traag is</string>
-    <string name="opt_slow_hint_hint">Eén keer per start, een paar seconden onder in het beeld, na een volle minuut spelen ver onder de gekozen framerate.</string>
+    <string name="opt_slow_hint_hint">Eén keer per start, een paar seconden onder in het beeld, als het spel meerdere seconden lang veel beelden overslaat.</string>
     <string name="slow_hint">Te traag? %1$s: %2$s</string>
     <string name="slow_hint_hold">Houd %1$s ingedrukt</string>
     <string name="slow_hint_tap">Tik hier</string>
