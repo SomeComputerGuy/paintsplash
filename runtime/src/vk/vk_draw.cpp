@@ -6456,7 +6456,7 @@ bool may_make(bool first, bool cast) {
     static const bool few = std::thread::hardware_concurrency() <= 4;
     static uint64_t last[2] = {~0ull, ~0ull};
     if (last[cast] == R.frame || (cast && last[0] + 1 == R.frame)) return false;
-    if (few && (g_compiles_in_flight > 0 || g_game_waiting > 0 || (cast && !rp::affordable()) || (!first && R.frame - g_late < 8))) return false;
+    if (few && (g_compiles_in_flight > 0 || g_game_waiting > 0 || (!first && R.frame - g_late < 8))) return false;
     last[cast] = R.frame;
     return true;
 }
@@ -6649,7 +6649,6 @@ void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_t count
     const int map = P.colors[0]->addr == g_sun.maps.nearMap ? 0 : P.colors[0]->addr == g_sun.maps.farMap ? 1 : -1;
     std::vector<Thing>& things = map < 0 ? g_things : g_casters[map];
     if ((!scene && map < 0) || (!contact && (P.depthControl & 6) != 6) || things.size() >= 4096) return;
-    if ((map >= 0 || contact) && !rp::affordable()) return;
     if (g_now.frame != R.frame) {
         const auto now = std::chrono::steady_clock::now();
         if (now - std::exchange(g_begun, now) > std::chrono::duration<double>(1.2 / native_rate::pictures(30))) g_late = R.frame;

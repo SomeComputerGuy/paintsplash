@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <atomic>
-#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -19,7 +18,6 @@
 #include "native_rate.h"
 #include "reproj_shaders.h"
 #include "runtime.h"
-#include "still_picture.h"
 #include "vk_compile_journal.h"
 
 namespace gfx::rp {
@@ -66,7 +64,6 @@ struct State {
     Cam after, now, before;
     int multiplier = 2;
     KeptImage scene, depth;
-    bool rests = false;
     uint64_t sceneFrame = ~0ull, endingFrame = ~0ull, clearedFrame = ~0ull;
     Surface *endingColor = nullptr, *endingDepth = nullptr;
     uint32_t sceneAddr = 0, tvAddr = 0, drcAddr = 0;
@@ -508,49 +505,8 @@ void note_camera(const scene_camera::View& v) {
 
 void picture_from(uint32_t addr, bool tv) { (tv ? S.tvAddr : S.drcAddr) = addr; }
 
-static bool rests() {
-    using Clock = std::chrono::steady_clock;
-    static Clock::time_point last{}, until{};
-    static uint64_t frame = ~0ull;
-    static int pace = 30;
-    static double mean = 1.0 / pace, rest = 60;
-    static bool resting = false, still = false;
-    if (still_picture::on()) {  // drawn as fast or as slow as it goes: tells nothing about play
-        still = true;
-        return resting;
-    }
-    const Clock::time_point now = Clock::now();
-    if (std::exchange(still, false)) {
-        last = now;
-        frame = R.frame;
-        return resting;
-    }
-    const double passed = std::chrono::duration<double>(now - std::exchange(last, now)).count();
-    if (const int wanted = native_rate::pictures(30); std::exchange(pace, wanted) != wanted) resting = false, mean = 1.0 / pace;
-    if (std::exchange(frame, R.frame) + 1 != R.frame) {
-        if (resting && now >= until) resting = false, mean = 1.0 / pace;
-        return resting;
-    }
-    if (resting) return true;
-    static uint64_t shaders = 0;
-    if (waited_for_shaders(shaders)) return false;
-    mean += (std::min(passed, 1.5 / pace) - mean) * 0.3 / pace;
-    if (mean < 1.08 / pace) return false;
-    LOG("[framegen] %.1f real pictures a second: moving shadows, dust and water rest until the next place, at least %.0f s", 1 / mean, rest);
-    until = now + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(rest));
-    rest = std::min(2 * rest, 300.0);
-    return resting = true;
-}
-
-bool affordable() {
-    static uint64_t frame = ~0ull;
-    static bool fine = true;
-    if (frame != R.frame) frame = R.frame, fine = !S.rests;
-    return fine;
-}
-
 void lit(Surface* picture, Surface* light, Surface* normals) {
-    if (!S.enabled || !affordable() || !picture || !picture->img.image || picture->img.type != VK_IMAGE_TYPE_2D || !light->img.image || !normals->img.image || light->img.type != VK_IMAGE_TYPE_2D || normals->img.type != VK_IMAGE_TYPE_2D) return;
+    if (!S.enabled || !picture || !picture->img.image || picture->img.type != VK_IMAGE_TYPE_2D || !light->img.image || !normals->img.image || light->img.type != VK_IMAGE_TYPE_2D || normals->img.type != VK_IMAGE_TYPE_2D) return;
     scene_camera::View view;
     {
         std::lock_guard<std::mutex> lk(S.mu);
@@ -590,7 +546,6 @@ void scene_done(Surface* color, Surface* depth, bool uncleared) {
     if (!color || !color->img.image || !depth->img.image || color->img.type != VK_IMAGE_TYPE_2D || color->img.width != depth->img.width ||
         color->img.height != depth->img.height)
         return;
-    S.rests = rests();
     for (auto [kept, from] : {std::pair{&S.scene, color}, {&S.depth, depth}}) keep_later(*kept, from->img, "3D picture");
     S.sceneFrame = R.frame;
     S.sceneAddr = color->addr;

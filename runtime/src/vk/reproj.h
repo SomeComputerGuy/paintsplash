@@ -9,7 +9,6 @@ namespace gfx::rp {
 bool enabled();
 void set_enabled(bool on, int multiplier = 2);
 int multiplier();
-bool affordable();
 // the graphics chip's time for the pictures in between, per picture of the game; 0 when not measured yet
 struct Cost { float fixed, sized; };  // whatever the resolution, and at scale 1
 Cost cost();
