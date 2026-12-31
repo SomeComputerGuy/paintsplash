@@ -1954,12 +1954,13 @@ std::vector<VkSurfaceFormatKHR> surface_formats(VkSurfaceKHR surface) {
 // presents there); else the GamePad's own display
 bool ensure_swapchain(Swapchain& sc, bool main = true) {
     if (!sc.window) return false;
-    if (main && hdr::changed() && sc.sc) {
+    const hdr::Window window = main ? hdr::kGame : hdr::kSecond;
+    if (hdr::changed(window) && sc.sc) {
         if (hdr::wanted()) sc.stale = true;
-        else hdr::look_at(surface_formats(sc.surface));
+        else hdr::look_at(window, surface_formats(sc.surface));
     }
     if (sc.sc && !sc.stale) {
-        if (main) hdr::tell_peak(sc.sc, false);
+        hdr::tell_peak(window, sc.sc, false);
         return true;
     }
     const bool turnOnly = std::exchange(sc.turnOnly, false);
@@ -2002,8 +2003,8 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
             fmt = f;
             if (sc.format == VK_FORMAT_UNDEFINED || f.format == sc.format) break;
         }
-    if (main) hdr::look_at(fmts);
-    const bool inHdr = main && hdr::choose(fmts, fmt);
+    hdr::look_at(window, fmts);
+    const bool inHdr = hdr::choose(window, fmts, fmt);
     // the window's size in its current orientation; the compositor applies any rotation not drawn here
     VkExtent2D ext = native_window::extent(sc.window, caps);
     if (!ext.width || !ext.height) { retireOld(); return false; }
@@ -2051,17 +2052,15 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
     ci.oldSwapchain = oldSc;
     if (const VkResult r = vkCreateSwapchainKHR(R.device, &ci, nullptr, &sc.sc); r != VK_SUCCESS) {
         sc.sc = VK_NULL_HANDLE;
-        if (inHdr) hdr::refused(r);
+        if (inHdr) hdr::refused(window, r);
         swapchain_failed(sc, r);
         retireOld();
         return false;
     }
     retireOld();
-    if (main) {
-        hdr::created(fmt, inHdr);
-        hdr::tell_peak(sc.sc, true);
-    }
-    const bool hdrWindow = main && hdr::live();
+    hdr::created(window, fmt, inHdr);
+    hdr::tell_peak(window, sc.sc, true);
+    const bool hdrWindow = hdr::live(window);
     if (!turnOnly || ext.width != sc.extent.width || ext.height != sc.extent.height) sc.generation++;
     if (sc.format != fmt.format || sc.hdr != hdrWindow) {
         if (sc.pass) vkDestroyRenderPass(R.device, sc.pass, nullptr);
@@ -2268,9 +2267,9 @@ static bool backdrop_tv(const ScreenRect& tv, bool drcVisible) {
 }
 
 // present_hdr.frag needs the brightness of white too; the other shaders of this layout do not read it
-uint32_t push_size(float (&pc)[18], float scale) {
-    if (!hdr::live()) return kPresentPush;
-    hdr::push(pc + 14, scale);
+uint32_t push_size(float (&pc)[18], float scale, hdr::Window window = hdr::kGame) {
+    if (!hdr::live(window)) return kPresentPush;
+    hdr::push(window, pc + 14, scale);
     return kPresentPushHdr;
 }
 
@@ -2317,7 +2316,7 @@ void turn_push(float* pc, int turn) {
     pc[10] = kTurn[turn], pc[11] = turn ? kTurn[turn - 1] : 0;
 }
 
-void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode = 0, float aspect = 0, bool edges = false, std::array<float, 2> cut = {}, int turn = 0, bool shade = false, VkPipeline fullPipe = VK_NULL_HANDLE, VkPipeline fastPipe = VK_NULL_HANDLE) {
+void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode = 0, float aspect = 0, bool edges = false, std::array<float, 2> cut = {}, int turn = 0, bool shade = false, VkPipeline fullPipe = VK_NULL_HANDLE, VkPipeline fastPipe = VK_NULL_HANDLE, hdr::Window window = hdr::kGame) {
     if (!scr.img.image) return;
     float pc[18];
     if (aspect > 0) fit(r, aspect, pc, ext, mode);
@@ -2354,7 +2353,7 @@ void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent
     w.pImageInfo = &ii;
     vkUpdateDescriptorSets(R.device, 1, &w, 0, nullptr);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_present_layout, 0, 1, &set, 0, nullptr);
-    vkCmdPushConstants(cmd, g_present_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, push_size(pc, scr.scale), pc);
+    vkCmdPushConstants(cmd, g_present_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, push_size(pc, scr.scale, window), pc);
     vkCmdDraw(cmd, 4, 1, 0, 0);
     if (larger) {
         VkRect2D full{{0, 0}, turned(ext, turn)};
@@ -2446,11 +2445,12 @@ struct Composed {
     Screen* pad = nullptr;  // the GamePad's picture, or that enlarged
 };
 
-// our own pages are blended display encoded: in HDR they are drawn aside first
-Screen g_page_aside;
-Screen& page_aside(DrcPage& page, VkExtent2D size) {
+// our own pages are blended display encoded: in HDR they are drawn aside first, with what is `under` them
+Screen g_page_aside[2];
+Screen& page_aside(DrcPage& page, VkExtent2D size, hdr::Window window = hdr::kGame, const std::function<void(VkCommandBuffer, VkRenderPass)>& under = {}) {
     static VkRenderPass pass = VK_NULL_HANDLE;
-    static VkFramebuffer frame = VK_NULL_HANDLE;
+    static VkFramebuffer frames[2] = {};
+    VkFramebuffer& frame = frames[window];
     constexpr VkFormat kFormat = VK_FORMAT_R8G8B8A8_UNORM;
     if (!pass) {
         VkAttachmentDescription a{0, kFormat, VK_SAMPLE_COUNT_1_BIT, VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_STORE_OP_STORE, VK_ATTACHMENT_LOAD_OP_DONT_CARE,
@@ -2466,7 +2466,7 @@ Screen& page_aside(DrcPage& page, VkExtent2D size) {
         rp.pSubpasses = &sp;
         VK_CHECK(vkCreateRenderPass(R.device, &rp, nullptr, &pass));
     }
-    Screen& to = g_page_aside;
+    Screen& to = g_page_aside[window];
     if (!to.img.image || to.img.width != size.width || to.img.height != size.height) {
         if (to.img.image) retire_image(std::exchange(to.img, Image{}));
         if (frame) on_complete([frame = std::exchange(frame, VK_NULL_HANDLE)] { vkDestroyFramebuffer(R.device, frame, nullptr); });
@@ -2497,6 +2497,7 @@ Screen& page_aside(DrcPage& page, VkExtent2D size) {
     bi.clearValueCount = 1;
     bi.pClearValues = &clear;
     vkCmdBeginRenderPass(cmd, &bi, VK_SUBPASS_CONTENTS_INLINE);
+    if (under) under(cmd, pass);
     page.draw(cmd, pass, kFormat, size);
     vkCmdEndRenderPass(cmd);
     prepare(to.img, Use::SAMPLED);
@@ -2534,7 +2535,7 @@ bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* 
     if (R.drc.img.image) prepare(R.drc.img, Use::SAMPLED);
     if (page) page->prepare();
     Screen* const aside = page && hdr::live() ? &page_aside(*page, g_sc.extent) : nullptr;
-    if (!page && g_page_aside.img.image) retire_image(std::exchange(g_page_aside.img, Image{}));
+    if (!page && g_page_aside[hdr::kGame].img.image) retire_image(std::exchange(g_page_aside[hdr::kGame].img, Image{}));
     VkClearValue clear{};
     clear.color = {{0, 0, 0, 1}};
     const int tvMode = tv_fit_mode();
@@ -2628,6 +2629,7 @@ drc_arrival::State look_for_drc_picture() {
 std::atomic<DrcPage*> g_drc_page{nullptr};
 std::atomic<DrcMarks*> g_drc_marks{nullptr};
 
+bool begin_over(VkCommandBuffer cmd, VkRenderPass pass, bool shade);
 void present_drc_window() {
     const std::unique_lock<std::mutex> wl = window_for_drawing();
     Swapchain& sc = g_sc_drc;
@@ -2701,12 +2703,49 @@ void present_drc_window() {
     const uint32_t timingId = g_drc_arrival.presented(right && size == (sc.extent.width << 16 | sc.extent.height), size, sc.generation, frames_submitted() + 1, g_display_timing);
     const int mode = paper ? 2 : tvInDrc ? 0 : shown.fill ? 1 : drc_fit_mode(g_drc_shape.load(std::memory_order_relaxed));
     const float aspect = tvInDrc ? 0 : spread_aspect(sc.extent.width, sc.extent.height);
-    Screen& large = !page && !covered && !entry && right && !around && aspect <= 0 ? enlarged(shown, ScreenRect{}, sc.extent, mode, false, kSecondDisplayPlace) : shown;
+    Screen& large = !page && !covered && !entry && right && !around && aspect <= 0 ? enlarged(shown, ScreenRect{}, sc.extent, mode, hdr::live(hdr::kSecond), kSecondDisplayPlace) : shown;
+    const auto picture = [&](VkCommandBuffer cmd, int turn, VkPipeline pipe, VkPipeline fast) {
+        if (entry) {
+            const float w = (float)sc.extent.width, h = (float)sc.extent.height, k = std::max(w / 16, h / 9);
+            const ScreenRect all{(w - 16 * k) / 2, h - 9 * k, 16 * k, 9 * k};
+            draw_screen(cmd, shown, all, sc.extent, 0, 0, false, {}, turn, false, pipe, fast, hdr::kSecond);
+            if (const float edge = std::floor(all.x + all.w * g_drc_entry_paper); g_drc_entry_paper < 1 && edge < w) {
+                const int32_t x = (int32_t)std::max(0.0f, edge);
+                const VkRect2D rest = turned({{x, 0}, {sc.extent.width - x, sc.extent.height}}, sc.extent, turn);
+                vkCmdSetScissor(cmd, 0, 1, &rest);
+                draw_screen(cmd, shown, {(float)x, all.y, all.w * 40, all.h}, sc.extent, 1, 0, false, {}, turn, false, pipe, fast, hdr::kSecond);
+            }
+        } else if (!right && !covered) {
+            draw_screen(cmd, shown, ScreenRect{}, sc.extent, 0, made, true, {}, turn, false, pipe, fast, hdr::kSecond);
+        } else if (!covered) {
+            if (around) draw_screen(cmd, R.tv, ScreenRect{}, sc.extent, 2, 0, false, {}, turn, false, pipe, fast, hdr::kSecond);
+            draw_screen(cmd, large, ScreenRect{}, sc.extent, mode, aspect, false, around ? g_cut_missing : std::array<float, 2>{}, turn, false, pipe, fast, hdr::kSecond);
+        }
+    };
+    float ground[3] = {(back >> 16 & 0xFF) / 255.0f, (back >> 8 & 0xFF) / 255.0f, (back & 0xFF) / 255.0f};
+    if (!covered && g_cut_white > 0) std::fill_n(ground, 3, g_cut_white);
+    Screen* aside = nullptr;
+    if (page && sc.hdr) {
+        aside = &page_aside(*page, sc.extent, hdr::kSecond, [&](VkCommandBuffer cmd, VkRenderPass pass) {
+            if (page->covers()) return;
+            const VkRect2D all{{0, 0}, sc.extent};
+            const VkClearAttachment fill{VK_IMAGE_ASPECT_COLOR_BIT, 0, {.color = {{ground[0], ground[1], ground[2], 1}}}};
+            const VkClearRect whole{all, 0, 1};
+            vkCmdClearAttachments(cmd, 1, &fill, 1, &whole);
+            if (!begin_over(cmd, pass, false)) return;
+            const VkViewport vp{0, 0, (float)all.extent.width, (float)all.extent.height, 0, 1};
+            vkCmdSetViewport(cmd, 0, 1, &vp);
+            vkCmdSetScissor(cmd, 0, 1, &all);
+            picture(cmd, 0, VK_NULL_HANDLE, VK_NULL_HANDLE);
+        });
+    } else if (g_page_aside[hdr::kSecond].img.image) {
+        retire_image(std::exchange(g_page_aside[hdr::kSecond].img, Image{}));
+    }
     end_pass();
     VkCommandBuffer cmd = command_buffer();
+    hdr::encode(hdr::kSecond, ground);
     VkClearValue clear{};
-    clear.color = {{(back >> 16 & 0xFF) / 255.0f, (back >> 8 & 0xFF) / 255.0f, (back & 0xFF) / 255.0f, 1}};
-    if (!covered && g_cut_white > 0) clear.color = {{g_cut_white, g_cut_white, g_cut_white, 1}};
+    clear.color = {{ground[0], ground[1], ground[2], 1}};
     const VkExtent2D out = turned(sc.extent, sc.turn);
     const bool drcNoClear = !page && !covered && sc.passNoClear && sc.pipelineNoClear && idx < sc.fbsNoClear.size() &&
                             shown.img.image && (!around || R.tv.img.image) &&
@@ -2720,30 +2759,16 @@ void present_drc_window() {
     const ProfName name("to the second display");
     vkCmdBeginRenderPass(cmd, &bi, VK_SUBPASS_CONTENTS_INLINE);
     VkViewport vp{0, 0, (float)out.width, (float)out.height, 0, 1};
-    VkRect2D scissor{{0, 0}, out};
+    const VkRect2D scissor{{0, 0}, out};
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &scissor);
-    if (VkPipeline drcPipe = drcNoClear ? sc.pipelineNoClear : sc.pipeline; drcPipe && !(page && page->covers())) {
-    VkPipeline drcFast = drcNoClear ? sc.pipelineNoClearFast : sc.pipelineFast;
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, drcPipe);
-    if (entry) {
-        const float w = (float)sc.extent.width, h = (float)sc.extent.height, k = std::max(w / 16, h / 9);
-        const ScreenRect all{(w - 16 * k) / 2, h - 9 * k, 16 * k, 9 * k};
-        draw_screen(cmd, shown, all, sc.extent, 0, 0, false, {}, sc.turn, false, drcPipe, drcFast);
-        if (const float edge = std::floor(all.x + all.w * g_drc_entry_paper); g_drc_entry_paper < 1 && edge < w) {
-            const int32_t x = (int32_t)std::max(0.0f, edge);
-            scissor = turned({{x, 0}, {sc.extent.width - x, sc.extent.height}}, sc.extent, sc.turn);
-            vkCmdSetScissor(cmd, 0, 1, &scissor);
-            draw_screen(cmd, shown, {(float)x, all.y, all.w * 40, all.h}, sc.extent, 1, 0, false, {}, sc.turn, false, drcPipe, drcFast);
-        }
-    } else if (!right && !covered) {
-        draw_screen(cmd, shown, ScreenRect{}, sc.extent, 0, made, true, {}, sc.turn, false, drcPipe, drcFast);
-    } else if (!covered) {
-        if (around) draw_screen(cmd, R.tv, ScreenRect{}, sc.extent, 2, 0, false, {}, sc.turn, false, drcPipe, drcFast);
-        draw_screen(cmd, large, ScreenRect{}, sc.extent, mode, aspect, false, around ? g_cut_missing : std::array<float, 2>{}, sc.turn, false, drcPipe, drcFast);
+    if (VkPipeline drcPipe = drcNoClear ? sc.pipelineNoClear : sc.pipeline; drcPipe && !(page && page->covers() && !aside)) {
+        VkPipeline drcFast = drcNoClear ? sc.pipelineNoClearFast : sc.pipelineFast;
+        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, drcPipe);
+        if (aside) draw_screen(cmd, *aside, {0, 0, (float)sc.extent.width, (float)sc.extent.height}, sc.extent, 1, 0, false, {}, sc.turn, false, drcPipe, drcFast, hdr::kSecond);
+        else picture(cmd, sc.turn, drcPipe, drcFast);
     }
-    }
-    if (page) page->draw(cmd, sc.pass, sc.format, sc.extent);
+    if (page && !aside) page->draw(cmd, sc.pass, sc.format, sc.extent);
     vkCmdEndRenderPass(cmd);
     show_drawn(sc, idx, submit({}, {sc.renderDone[idx]}), g_drc_present_failed, false, timingId);
     sc.hiddenGeneration = covered ? sc.generation : 0;

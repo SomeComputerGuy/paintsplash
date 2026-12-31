@@ -137,25 +137,25 @@ SDL_WindowFlags flags() {
 
 #ifdef __APPLE__
 // SDL 3.4.22 keeps the values of the display the window was made on
-id screen_of_window() {
-    void* const window = SDL_GetPointerProperty(SDL_GetWindowProperties(g_game.sdl), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr);
+id screen_of(const ANativeWindow& w) {
+    void* const window = SDL_GetPointerProperty(SDL_GetWindowProperties(w.sdl), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr);
     return ((id(*)(id, SEL))objc_msgSend)((id)window, sel_registerName("screen"));
 }
 float screen_value(id screen, const char* name) { return (float)((double (*)(id, SEL))objc_msgSend)(screen, sel_registerName(name)); }
 #endif
 
-void tell_hdr() {
+void tell_hdr(const ANativeWindow& w) {
     bool on = false;
     float white = 0, peak = 0;
 #ifdef __APPLE__
-    const id screen = screen_of_window();
+    const id screen = screen_of(w);
     if (!screen) return;  // not shown now
     // the first value is what the display is able to, the second what it shows now: it rises from 1 once an HDR picture is there
     on = screen_value(screen, "maximumPotentialExtendedDynamicRangeColorComponentValue") > 1;
     white = 200;
     peak = white * screen_value(screen, "maximumExtendedDynamicRangeColorComponentValue");
 #else
-    const SDL_PropertiesID window = SDL_GetWindowProperties(g_game.sdl);
+    const SDL_PropertiesID window = SDL_GetWindowProperties(w.sdl);
     on = SDL_GetBooleanProperty(window, SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN, false);
 #ifdef _WIN32
     white = 80 * SDL_GetFloatProperty(window, SDL_PROP_WINDOW_SDR_WHITE_LEVEL_FLOAT, 1);
@@ -171,7 +171,12 @@ void tell_hdr() {
     }
 #endif
 #endif
-    gfx::set_hdr_display(on, on ? white : 0, on ? peak : 0);
+    gfx::set_hdr_display(on, on ? white : 0, on ? peak : 0, &w == &g_pad);
+}
+
+void tell_hdr() {
+    for (const ANativeWindow* w : {&g_game, &g_pad})
+        if (w->sdl) tell_hdr(*w);
 }
 
 void read_size(ANativeWindow& w) {
@@ -376,6 +381,7 @@ void open_pad_window() {
         return;
     }
     SDL_ShowWindow(g_pad.sdl);
+    tell_hdr();
     keep_answering([] { gfx::set_drc_window(&g_pad); });
 }
 
@@ -747,7 +753,7 @@ bool event(const SDL_Event& e) {
 }
 
 gfx::HdrOffer hdr_offer() {
-    if (g_game.sdl) tell_hdr();
+    tell_hdr();
     if (wayland_startup::hdr_after_restart()) return gfx::HdrOffer::Yes;
     const gfx::HdrOffer offer = gfx::hdr_offer();
     return offer == gfx::HdrOffer::NoDriver && getenv("GAMESCOPE_WAYLAND_DISPLAY") ? gfx::HdrOffer::NoDisplay : offer;
@@ -758,7 +764,7 @@ void tick() {
         LOG("[window] the display shows %.2f pictures a second", hz);
         if (options::number("frame_rate", 0)) lossless::apply();
     }
-    if (g_game.sdl && gfx::hdr_running()) tell_hdr();
+    if (gfx::hdr_running()) tell_hdr();
     const Uint64 now = SDL_GetTicks();
     if (g_match_at && now >= g_match_at && g_game.sdl) match_display();
     if (g_resized && now - g_resized >= kSizeSettles) {

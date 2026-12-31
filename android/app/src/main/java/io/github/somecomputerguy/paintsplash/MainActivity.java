@@ -261,22 +261,31 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         SafeStart.option("hdr_white", nits);
     }
 
-    /** whether the display the TV picture is on can show HDR: before the renderer gets its surface, and when a display changes */
+    /** whether the displays of the TV picture and of the GamePad picture can show HDR: before the renderer gets a surface, and when a display changes */
     private void tellHdrDisplay() {
-        Display d = tvOutput != null && tvOutput.showing() ? tvOutput.display() : getDisplay();
+        Display game = tvOutput != null && tvOutput.showing() ? tvOutput.display() : getDisplay();
+        int pad = ownGamePad || pictures == null ? Pictures.BELOW : pictures.padOn;
+        Display second = pad == Pictures.SECOND ? secondDisplay() : pad == Pictures.TV ? tvDisplay() : getDisplay();
+        int peak = hdrPeak(game), secondPeak = hdrPeak(second), white = builtInWhite(game, peak), secondWhite = builtInWhite(second, secondPeak);
+        if (white > 0 && secondWhite > 0) white = secondWhite = Math.min(white, secondWhite);  // side by side they must look the same
+        Native.setOption("hdr_white_of_display", white);
+        Native.setOption("hdr_display", peak);
+        Native.setOption("hdr_white_of_display", secondWhite);
+        Native.setOption("hdr_second", secondPeak);
+    }
+
+    /** the brightest it can show in cd/m2; 1: not named; 0: no HDR */
+    private static int hdrPeak(Display d) {
         Display.HdrCapabilities can = d == null ? null : d.getHdrCapabilities();
         int peak = 0;
         if (can != null)
             for (int type : can.getSupportedHdrTypes())
                 if (type == Display.HdrCapabilities.HDR_TYPE_HDR10 || type == Display.HdrCapabilities.HDR_TYPE_HDR10_PLUS) peak = Math.max(1, Math.round(can.getDesiredMaxLuminance()));
-        Native.setOption("hdr_display_white", peak > 1 ? builtInWhite(d, peak) : 0);
-        Native.setOption("hdr_display", peak);
+        return peak;
     }
 
-    /** cd/m2 of white on the device's own display: brighter than on a TV, below the brightest it can show so that lights have room; 0: a TV or monitor, which goes by the standard */
-    private int builtInWhite(Display d, int peak) {
-        return isTv(this) || d.getDisplayId() != Display.DEFAULT_DISPLAY ? 0 : Math.min(peak * 4 / 5, 340);
-    }
+    /** cd/m2 of white on the device's own displays: brighter than on a TV, below the brightest they can show so that lights have room; 0: a TV or monitor, which goes by the standard */
+    private int builtInWhite(Display d, int peak) { return peak <= 1 || isTv(this) || Displays.tv(d) ? 0 : Math.min(peak * 4 / 5, 340); }
 
     void askRestartForLanguage() {
         holdMenuPause();
@@ -1769,7 +1778,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (replaced()) return;
         if (s == null) Native.drcSurfaceChanged(null);
         Native.setDrcPhysical(w, h);
-        if (s != null) Native.drcSurfaceChanged(s);
+        if (s == null) return;
+        tellHdrDisplay();
+        Native.drcSurfaceChanged(s);
     }
 
     void routePictures() {

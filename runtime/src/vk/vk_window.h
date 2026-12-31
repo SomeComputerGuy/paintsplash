@@ -130,9 +130,9 @@ void set_sharp_shadows(bool v);
 bool sharp_shadows_left_out();  // on, but there is no memory for the larger maps: the game's own size (any thread)
 void set_hdr_white(int nits);  // cd/m2; 0: automatic
 bool hdr_running();            // the setting, as it was when the game started
-// the TV picture's display: whether it can show HDR now, how bright the system shows white on it and how bright it can get
+// the display of the TV picture's window, or of the second one: whether it can show HDR now, how bright the system shows white on it and how bright it can get
 // (cd/m2, 0 unknown; on macOS its white counts as 200)
-void set_hdr_display(bool on, float white, float peak);
+void set_hdr_display(bool on, float white, float peak, bool second = false);
 enum class HdrOffer { Yes, NoDisplay, NoDriver };
 HdrOffer hdr_offer();
 bool edge_smoothing();
