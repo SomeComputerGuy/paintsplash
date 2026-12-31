@@ -249,7 +249,7 @@ bool belongs(Kind kind, const fs::path& file) {
     const size_t dot = n.rfind('.');
     if (dot == n.npos || (n.substr(dot) != ".bin" && n.substr(dot) != ".png")) return false;
     const std::string s = n.substr(0, dot);
-    return s == "last" || s == "quick" || ((s.starts_with("slot") || s.starts_with("auto")) && s.size() == 5 && s[4] >= '1' && s[4] <= '9');
+    return s == "last" || s == "quick" || s == "before" || ((s.starts_with("slot") || s.starts_with("auto")) && s.size() == 5 && s[4] >= '1' && s[4] <= '9');
 }
 
 bool holds(Kind kind, const fs::path& at) {
