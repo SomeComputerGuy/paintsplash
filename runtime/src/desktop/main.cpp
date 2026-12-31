@@ -320,6 +320,7 @@ int run(int argc, char** argv) {
 #ifndef _WIN32
     if (!has_desktop_files()) SDL_SetHint(SDL_HINT_VIDEO_WAYLAND_ALLOW_LIBDECOR, "0");
 #endif
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_WII, "1");
     if (!SDL_Init(a.prepare ? 0 : SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) return fail(std::string("no window system: ") + SDL_GetError());
     if (!a.prepare) {
         desktop::wayland_startup::configure();
