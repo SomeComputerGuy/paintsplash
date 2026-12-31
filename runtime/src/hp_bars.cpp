@@ -17,12 +17,13 @@
 namespace hp_bars {
 namespace {
 constexpr uint32_t kUnits = 0x84, kScreen = 0x7C, kCamera = 0x24, kFirstEnemy = 0x18 + 4 * 3, kEnemyPlaces = 24;
-constexpr uint32_t kX = 0xD4, kY = 0xD8, kZ = 0xDC, kMostHp = 0x1E4, kHp = 0x1EC, kFlags = 0x204, kGone = 0x4009, kHidden = 0x80, kParts = 0x2BB4, kPartCount = 0x3414, kMostParts = 64, kPartData = 0x2BCC, kNotAnEnemy = 0x10000000, kNamed = 0x2B6B, kTeam = 0x3408, kEnemies = 2, kUnitSize = 0x3500;
+constexpr uint32_t kX = 0xD4, kY = 0xD8, kZ = 0xDC, kMostHp = 0x1E4, kHp = 0x1EC, kFlags = 0x204, kGone = 0x4009, kHidden = 0x80, kParts = 0x2BB4, kPartCount = 0x3414, kMostParts = 64, kPartData = 0x2BCC, kPaint = 0x309C, kPainted = 0x30B0, kBlackPaint = 0x28D0 + 3 * 0x12, kNotAnEnemy = 0x10000000, kNamed = 0x2B6B, kTeam = 0x3408, kEnemies = 2, kUnitSize = 0x3500;
 constexpr uint32_t kTvLayer = 0x188, kTvLayout = 0x190;
 constexpr uint32_t kLayoutSize = 0x100, kFile = 8, kModel = 0x10, kBars = 12;
 constexpr uint32_t kLayouts = mem::kFixedStart + 0xF300, kNames = kLayouts + kBars * kLayoutSize, kFull = kNames + 0x40, kSpent = kNames + 0x60;
 constexpr uint32_t kPlayer = 0x78, kSlots = 0x100, kMove = 0xE8, kFrames = 8, kMoveName = 8, kPosition = 0xA8, kTurned = 0xB4, kScale = 0xC0;
 constexpr double kLong = 0.8, kThick = 0.42, kBelow = 16, kQuarter = -1.57079632679;
+constexpr int kStepsToAppear = 8;  // of a thirtieth of a second: some enemies are there for a moment only, their bar would flash
 constexpr int kStepsToFollow = 8;  // of a thirtieth of a second, for a whole bar
 
 const release::Data kUi{0x100B5F44}, kBattles{0x100B5F40}, kTalk{0x100B5F7C};
@@ -33,6 +34,7 @@ const release::Code kHasMove{0x023584C0}, kStartMove{0x0235846C}, kSetSpeed{0x02
 struct Bar {
     uint32_t unit = 0;
     double shown = 0;
+    int waited = 0;
     bool visible = false;
 };
 
@@ -59,10 +61,12 @@ bool hidden(uint32_t unit) {
     return count;
 }
 
-// Roy in his black paint: to find him is what that part of the fight is about
+// Roy in his black paint: to find him is what that part of the fight is about. He is painted some seconds before that part begins.
 bool in_the_dark(uint32_t unit) {
+    if (ld8(unit + kBlackPaint)) return true;
     const uint32_t body = part(unit, 0), data = body ? ld32(body + kPartData) : 0, name = ok(data) ? ld32(data) : 0;
-    return name >= mem::kMem2Start && name < mem::kMem2End - 16 && !strcmp((const char*)ppc_ptr(name), "PD_ROY_DARK");
+    if (name < mem::kMem2Start || name >= mem::kMem2End - 16 || strncmp((const char*)ppc_ptr(name), "PD_ROY", 6)) return false;
+    return ld8(body + kPainted) && ldf32(body + kPaint) + ldf32(body + kPaint + 4) + ldf32(body + kPaint + 8) == 0 && ldf32(body + kPaint + 12) > 0.9;
 }
 
 bool wants_bar(uint32_t unit) {
@@ -163,6 +167,7 @@ void update(Cpu* c) {
         const uint32_t place = ld32(units + kFirstEnemy + 4 * i), unit = ok(place) ? ld32(place) : 0;
         if (wants_bar(unit)) wanted[count++] = unit;
     }
+    const std::array<Bar, kBars> before = g_bars;
     for (uint32_t i = 0; i < kBars; i++) {
         Bar& bar = g_bars[i];
         const uint32_t at = layout(i), unit = wanted[i];
@@ -172,8 +177,15 @@ void update(Cpu* c) {
             continue;
         }
         if (!ready(i) && !finish(c, at)) continue;
-        if (unit != bar.unit) bar.unit = unit, bar.shown = unit ? std::clamp(ldf32(unit + kHp) / ldf32(unit + kMostHp), 0.0, 1.0) : 0;
-        const bool visible = unit && seen && draw(c, at, camera, bar);
+        if (unit != bar.unit) {
+            const auto was = std::find_if(before.begin(), before.end(), [&](const Bar& b) { return b.unit == unit; });
+            const bool known = unit && was != before.end();
+            bar.unit = unit;
+            bar.shown = known ? was->shown : unit ? std::clamp(ldf32(unit + kHp) / ldf32(unit + kMostHp), 0.0, 1.0) : 0;
+            bar.waited = known ? was->waited : 0;
+        }
+        bar.waited = unit && seen ? std::min(bar.waited + 1, real60::pictures(kStepsToAppear)) : 0;
+        const bool visible = bar.waited == real60::pictures(kStepsToAppear) && draw(c, at, camera, bar);
         if (visible != bar.visible) guest_call(c, visible ? kShow : kHide, {at});
         bar.visible = visible;
         if (visible) guest_call(c, kPlace, {at});
