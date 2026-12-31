@@ -71,7 +71,7 @@ std::string host_features() {
     f += "+lse,+fullfp16,+dotprod,+rcpc,+rdm,-sve,-sve2,-sme";
 #elif defined(PAINTSPLASH_TARGET_X86_64)
     const auto have = llvm::sys::getHostCPUFeatures();
-    for (const char* name : {"avx", "avx2", "avx512f", "avx512vl", "bmi", "bmi2", "f16c", "fma", "lzcnt", "movbe"}) {
+    for (const char* name : {"avx", "avx2", "bmi", "bmi2", "f16c", "fma", "lzcnt", "movbe"}) {
         if (!f.empty()) f += ",";
         f += (have.lookup(name) ? "+" : "-") + std::string(name);
     }
@@ -85,6 +85,8 @@ std::string host_features() {
 #endif
     return f;
 }
+
+std::string host_processor() { return llvm::sys::getHostCPUName().str() + " " + host_features(); }
 
 #if !defined(_WIN32) && !defined(__APPLE__)
 static unsigned long long meminfo_bytes(const char* field) {
@@ -484,7 +486,9 @@ bool compile_game(const CompileOptions& opt, CompileResult& res, std::string& er
                 calm = 0;
             } else {
                 failed = true;
-                err = "the compile process ended (signal " + std::to_string(w == done.pid && WIFSIGNALED(status) ? WTERMSIG(status) : 0) + ")";
+                char at[16];
+                snprintf(at, sizeof at, "%08X", modules[done.module].front());
+                err = "the compile process ended (signal " + std::to_string(w == done.pid && WIFSIGNALED(status) ? WTERMSIG(status) : 0) + ", game code from " + at + ")";
             }
         }
 #ifdef _WIN32

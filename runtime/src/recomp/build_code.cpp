@@ -65,7 +65,7 @@ std::string compile_code(const std::string& gameDir, const std::string& outDir, 
             LOG("[recomp] %zu of %zu modules done, peak memory %ld MB", g_compile_done.load(), g_compile_total.load(), peak.load() / 1024);
         }
     });
-    LOG("[recomp] compiling at -O%d with up to %u jobs", opt.optLevel, opt.jobs);
+    LOG("[recomp] compiling at -O%d with up to %u jobs for %s", opt.optLevel, opt.jobs, host_processor().c_str());
     CompileResult res;
     std::string err;
     bool ok = compile_game_killable(opt, res, err);

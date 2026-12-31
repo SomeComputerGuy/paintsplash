@@ -29,6 +29,7 @@
 
 #include "crash_info.h"
 #include "platform.h"
+#include "runtime.h"
 
 #ifdef __aarch64__
 #define PC_OF(c) (c).Pc
@@ -406,6 +407,7 @@ pid_t waitpid(pid_t process, int* status, int flags) {
     CloseHandle(h);
     std::lock_guard<std::mutex> lk(g_children_m);
     g_children.erase(process);
+    if (code >= 0x1000 && code != kKilled) LOG("[process] a process ended with code %08lX", code);
     if (status) *status = code < 0x1000 ? (int)code & 0xFF : 0x10000 | (code == kKilled ? SIGKILL : code == STATUS_NO_MEMORY ? SIGABRT : SIGSEGV);
     return process;
 }

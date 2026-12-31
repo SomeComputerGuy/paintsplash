@@ -61,5 +61,6 @@ bool compile_game_killable(const CompileOptions& opt, CompileResult& res, std::s
 
 // the target features compile_game uses on this device (part of the code cache's key)
 std::string host_features();
+std::string host_processor();  // its name and features, for the log
 
 }  // namespace recomp
