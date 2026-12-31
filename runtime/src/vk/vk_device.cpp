@@ -1577,14 +1577,6 @@ static bool open_device() {
         }
     }
 
-    VkPhysicalDeviceShaderDemoteToHelperInvocationFeatures demote{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_DEMOTE_TO_HELPER_INVOCATION_FEATURES};
-    if (has_ext(exts, VK_EXT_SHADER_DEMOTE_TO_HELPER_INVOCATION_EXTENSION_NAME)) {
-        VkPhysicalDeviceFeatures2 f2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &demote};
-        vkGetPhysicalDeviceFeatures2(R.pd, &f2);
-        R.shaderDemote = demote.shaderDemoteToHelperInvocation;
-        if (R.shaderDemote) devExts.push_back(VK_EXT_SHADER_DEMOTE_TO_HELPER_INVOCATION_EXTENSION_NAME);
-    }
-
     VkPhysicalDevicePresentIdFeaturesKHR presentId{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR};
     VkPhysicalDevicePresentWaitFeaturesKHR presentWait{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR, &presentId};
     if (native_window::kHiddenBlocks && has_ext(exts, VK_KHR_PRESENT_ID_EXTENSION_NAME) && has_ext(exts, VK_KHR_PRESENT_WAIT_EXTENSION_NAME)) {
@@ -1606,10 +1598,6 @@ static bool open_device() {
     di.ppEnabledExtensionNames = devExts.data();
     di.pEnabledFeatures = &en;
     if (R.shaderFloat16) di.pNext = &f16;
-    if (R.shaderDemote) {
-        demote.pNext = (void*)di.pNext;
-        di.pNext = &demote;
-    }
     if (g_present_wait) {
         presentId.pNext = (void*)di.pNext;
         di.pNext = &presentWait;
@@ -1668,7 +1656,7 @@ static void create_device() {
     R.pd = VK_NULL_HANDLE;
     R.device = VK_NULL_HANDLE;
     R.driverID = (VkDriverId)0;
-    R.mirrorClampToEdge = R.shaderFloat16 = R.shaderDemote = false;
+    R.mirrorClampToEdge = R.shaderFloat16 = false;
     g_driver_fallback = true;
     open_device();
 }

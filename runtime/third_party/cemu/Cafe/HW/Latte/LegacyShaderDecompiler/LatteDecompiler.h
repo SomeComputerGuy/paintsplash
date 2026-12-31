@@ -276,7 +276,6 @@ struct LatteDecompilerOptions
 	bool checkedInputs{ false };
 	bool fastShaders{ false };
 	bool knownTextureSizes{ false }; // PAINTSPLASH: with checkedInputs: the size of a one-level 2D texture is a constant, the caller checks it for each draw
-	bool demote{ false }; // PAINTSPLASH: the alpha test may stand before texture reads that need the neighbour points (GL_EXT_demote_to_helper_invocation)
 	// Vulkan-specific
 	bool useTFViaSSBO{ false };
 	struct

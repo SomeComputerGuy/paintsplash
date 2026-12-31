@@ -1864,7 +1864,6 @@ static LatteDecompilerOptions translate_options() {
     opt.strictMul = true;
     opt.finiteColorOutputs = true;
     opt.fastShaders = fast_shaders();
-    opt.demote = R.shaderDemote;
     opt.knownTextureSizes = !sharp_shadows();
     swaps_bytes();
     return opt;

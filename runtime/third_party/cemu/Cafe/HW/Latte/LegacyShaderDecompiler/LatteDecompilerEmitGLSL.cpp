@@ -3233,7 +3233,7 @@ void _emitExportGPRReadCode(LatteDecompilerShaderContext* shaderContext, LatteDe
 		cemu_assert_unimplemented();
 }
 
-static void _emitAlphaTestEnd(LatteDecompilerShaderContext* shaderContext, bool demotes = false)
+static void _emitAlphaTestEnd(LatteDecompilerShaderContext* shaderContext)
 {
 	StringBuf* src = shaderContext->shaderSource;
 	switch( shaderContext->contextRegistersNew->SX_ALPHA_TEST_CONTROL.get_ALPHA_FUNC() )
@@ -3260,7 +3260,7 @@ static void _emitAlphaTestEnd(LatteDecompilerShaderContext* shaderContext, bool 
 		break;
 	}
 	src->add(" uf_alphaTestRef");
-	src->addFmt(") == false) {};" _CRLF, demotes ? "demote" : "discard");
+	src->add(") == false) discard;" _CRLF);
 }
 
 void _emitExportCode(LatteDecompilerShaderContext* shaderContext, LatteDecompilerCFInstruction* cfInstruction)
@@ -4011,8 +4011,6 @@ void LatteDecompiler_emitGLSLShader(LatteDecompilerShaderContext* shaderContext,
 	src->add("#version 430" _CRLF); // 430 is required for shader storage (Vulkan alternative TF path)
 	src->add("#extension GL_ARB_texture_gather : enable" _CRLF);
 	src->add("#extension GL_ARB_separate_shader_objects : enable" _CRLF);
-	if (std::any_of(shaderContext->cfInstructions.begin(), shaderContext->cfInstructions.end(), [](auto& cf) { return cf.alphaTestDemotes; }))
-		src->add("#extension GL_EXT_demote_to_helper_invocation : require" _CRLF);
 	if (shader->shaderType == LatteConst::ShaderType::Pixel)
 		src->add("#extension GL_EXT_control_flow_attributes : enable" _CRLF);
 
@@ -4279,13 +4277,7 @@ void LatteDecompiler_emitGLSLShader(LatteDecompilerShaderContext* shaderContext,
 		{
 			const bool isInt = shaderContext->typeTracker.defaultDataType == LATTE_DECOMPILER_DTYPE_SIGNED_INT;
 			src->addFmt("if( ({}{}.{}{} ", isInt ? "intBitsToFloat(" : "", _getRegisterVarName(shaderContext, cfInstruction.alphaTestGpr), _getElementStrByIndex(cfInstruction.alphaTestChan), isInt ? ")" : "");
-			if (cfInstruction.alphaTestMul)
-			{
-				src->add("* ");
-				_emitOperandInputCode(shaderContext, cfInstruction.alphaTestMul, cfInstruction.alphaTestMulConst, LATTE_DECOMPILER_DTYPE_FLOAT);
-				src->add(" ");
-			}
-			_emitAlphaTestEnd(shaderContext, cfInstruction.alphaTestDemotes);
+			_emitAlphaTestEnd(shaderContext);
 		}
 	}
 	if (shaderContext->predResultCount > 0)

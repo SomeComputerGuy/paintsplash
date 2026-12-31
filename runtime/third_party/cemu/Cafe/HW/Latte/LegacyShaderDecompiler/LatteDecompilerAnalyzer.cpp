@@ -1422,8 +1422,7 @@ static sint32 _stackDepthAfter(const LatteDecompilerCFInstruction& cf)
 	return cf.activeStackDepth - (cf.type == GPU7_CF_INST_ALU_POP_AFTER ? 1 : cf.type == GPU7_CF_INST_ALU_POP2_AFTER ? 2 : cf.type == GPU7_CF_INST_POP ? (sint32)cf.popCount : 0);
 }
 
-// The alpha test stands where its value is final, when at least one texture read follows. A read that needs the
-// neighbour points can follow only where the test may leave them running (demote)
+// The alpha test stands where its value is final, when no later read needs the neighbour points and at least one texture read follows
 static void _placeAlphaTest(LatteDecompilerShaderContext* ctx)
 {
 	const auto control = ctx->contextRegistersNew->SX_ALPHA_TEST_CONTROL;
@@ -1460,33 +1459,26 @@ static void _placeAlphaTest(LatteDecompilerShaderContext* ctx)
 	}
 	if (at == cfs.size())
 		return;
-	bool reads = false, needsNeighbours = false;
-	LatteDecompilerALUInstruction* mul = nullptr;
-	uint8 mulConst = 0;
+	bool reads = false;
 	size_t next = at; // the clause that takes the value on from the register looked at
 	for (size_t n = at; n-- > 0;)
 	{
 		auto& cf = cfs[n];
-		bool final = false, neighbours = false;
+		bool final = false;
 		uint32 g = gpr, c = chan;
-		LatteDecompilerALUInstruction* m = mul;
-		uint8 mConst = mulConst;
 		for (auto& t : cf.instructionsTEX)
 			if ((uint32)t.dstGpr == g && t.dstSel[c] != 7)
 				final = true;
 			else if (t.opcode != GPU7_TEX_INST_SAMPLE_L && t.opcode != GPU7_TEX_INST_SAMPLE_LZ && t.opcode != GPU7_TEX_INST_SAMPLE_C_L && t.opcode != GPU7_TEX_INST_SAMPLE_C_LZ &&
 				t.opcode != GPU7_TEX_INST_LD && t.opcode != GPU7_TEX_INST_FETCH4 && t.opcode != GPU7_TEX_INST_GET_TEXTURE_RESINFO && t.opcode != GPU7_TEX_INST_SET_CUBEMAP_INDEX)
-			{
-				neighbours = true;
-				final |= !ctx->options->demote;
-			}
+				final = true;
 		auto& a = cf.instructionsALU;
 		for (size_t end = a.size(); end > 0 && !final;)
 		{
 			size_t begin = end - 1;
 			while (begin > 0 && a[begin - 1].instructionGroupIndex == a[end - 1].instructionGroupIndex)
 				begin--;
-			LatteDecompilerALUInstruction* write = nullptr;
+			const LatteDecompilerALUInstruction* write = nullptr;
 			for (size_t i = begin; i < end; i++)
 				if ((a[i].isOP3 || a[i].writeMask) && a[i].destGpr == g && a[i].destElem == c)
 				{
@@ -1495,23 +1487,11 @@ static void _placeAlphaTest(LatteDecompilerShaderContext* ctx)
 				}
 			if (write)
 			{
-				const bool multiplies = !write->isOP3 && !m && (write->opcode == ALU_OP2_INST_MUL || write->opcode == ALU_OP2_INST_MUL_IEEE);
-				const uint8 from = multiplies && write->sourceOperand[0].sel >= 128 ? 1 : 0;
-				const auto& s = write->sourceOperand[from];
-				const auto& k = write->sourceOperand[1 - from];
-				if (write->isOP3 || (write->opcode != ALU_OP2_INST_MOV && !multiplies) || write->omod || write->destClamp || s.sel >= 128 || s.rel || s.abs || s.neg || cf.type != GPU7_CF_INST_ALU || cf.activeStackDepth || masked ||
-					(multiplies && (k.rel || !(GPU7_ALU_SRC_IS_ANY_CONST(k.sel) || GPU7_ALU_SRC_IS_LITERAL(k.sel)))))
+				const auto& s = write->sourceOperand[0];
+				if (write->isOP3 || write->opcode != ALU_OP2_INST_MOV || write->omod || write->destClamp || s.sel >= 128 || s.rel || s.abs || s.neg || cf.type != GPU7_CF_INST_ALU || cf.activeStackDepth || masked)
 					final = true;
-				else
-				{
-					g = s.sel;
-					c = s.chan;
-					if (multiplies)
-					{
-						m = write;
-						mConst = 1 - from;
-					}
-				}
+				g = s.sel;
+				c = s.chan;
 			}
 			end = begin;
 		}
@@ -1529,20 +1509,14 @@ static void _placeAlphaTest(LatteDecompilerShaderContext* ctx)
 				return;
 			cfs[place].alphaTestGpr = gpr;
 			cfs[place].alphaTestChan = chan;
-			cfs[place].alphaTestDemotes = needsNeighbours;
-			cfs[place].alphaTestMul = mul;
-			cfs[place].alphaTestMulConst = mulConst;
 			cfs[at].alphaTestDone = true;
 			return;
 		}
 		reads |= !cf.instructionsTEX.empty();
-		needsNeighbours |= neighbours;
-		if (g != gpr || c != chan || m != mul)
+		if (g != gpr || c != chan)
 			next = n;
 		gpr = g;
 		chan = c;
-		mul = m;
-		mulConst = mConst;
 	}
 }
 

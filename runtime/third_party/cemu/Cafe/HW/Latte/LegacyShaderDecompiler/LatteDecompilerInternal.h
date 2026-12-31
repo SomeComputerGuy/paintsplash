@@ -98,9 +98,6 @@ struct LatteDecompilerCFInstruction
 	bool alphaTestDone{}; // PAINTSPLASH: this export's alpha test already stands after an earlier clause
 	sint32 alphaTestGpr{-1}; // the alpha test stands after this clause and reads this register
 	uint8 alphaTestChan{};
-	bool alphaTestDemotes{}; // a texture read after it needs the neighbour points
-	LatteDecompilerALUInstruction* alphaTestMul{}; // the tested value is the register times this instruction's constant (operand alphaTestMulConst)
-	uint8 alphaTestMulConst{};
 	// for mem write
 	uint32 memWriteArraySize{};
 	uint8 memWriteCompMask{};
