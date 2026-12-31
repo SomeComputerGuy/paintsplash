@@ -2,8 +2,8 @@
 //
 // What is alike in left and right (mid) goes to the front and the centre, from streams a little to the rear as well; what
 // differs (side) stays in front, from streams it also goes to the rear. For each of them the squares of the shares add up to 1:
-// in a room, where the sound of several speakers adds up as power, six speakers are as loud as two. No share exceeds 1 either,
-// so nothing clips here that does not clip in stereo. A receiver that mixes centre and rear into two speakers without lowering
+// in a room, where the sound of several speakers adds up as power, six speakers are as loud as two. No speaker gets more than
+// in stereo either: only a peak that is already at the limit can be cut a little more, by the filter of the low band. A receiver that mixes centre and rear into two speakers without lowering
 // them (each x 0.707) plays 0 to 3.5 dB louder than stereo. Nothing is delayed.
 #pragma once
 #include <cstdint>
