@@ -28,6 +28,7 @@
 #include "file_check.h"
 #include "files_menu.h"
 #include "folders_menu.h"
+#include "last_session.h"
 #include "level_page.h"
 #include "lossless.h"
 #include "manual.h"
@@ -73,7 +74,7 @@ MenuPainter g_painter;
 std::map<std::string, std::shared_future<ui::ImagePtr>> g_pictures;
 std::unique_ptr<FileCheck> g_check;
 Wish g_wish = Wish::None;
-bool g_world_map = false, g_wanted = false, g_leaving = false, g_mouse_down = false, g_pictures_open = false, g_same_page = true, g_wide = false;
+bool g_world_map = false, g_wanted = false, g_leaving = false, g_mouse_down = false, g_pictures_open = false, g_saving_place = false, g_same_page = true, g_wide = false;
 Uint64 g_drawn = 0, g_start = 0, g_repeat_at = 0, g_refill_at = 0, g_saving = 0;
 ui::Input g_repeat{};
 int g_axis = 0, g_tab = 0, g_result = 0, g_saving_slot = 0;
@@ -413,11 +414,34 @@ Row safe_mode() {
             }};
 }
 
+void restart_from_here() {
+    if (!options::number("leave_state", 0)) {
+        g_wish = Wish::Restart;
+        return;
+    }
+    ask_titled(text("opt_restart"), text("quit_saving"), {}, nullptr);
+    windows::keep_answering(last_session::leave);
+    g_saving_place = true;
+}
+
+void watch_place() {
+    if (!g_saving_place || !ss::leave_outcome()) return;
+    g_saving_place = false;
+    if (ss::leave_outcome() == 1) {
+        g_wish = Wish::Restart;
+        return;
+    }
+    ask("opt_restart", text("place_not_saved") + "\n\n" + text("restart_text"), {{text("opt_cancel"), Button::Cancel}, {text("res_restart_now"), Button::Main}}, [](int i) {
+        if (i == 1) g_wish = Wish::Restart;
+        else last_session::stay();
+    });
+}
+
 Row restart() {
     return {.kind = Row::Open, .label = text("opt_restart"), .hint = text("opt_restart_hint"), .act = [](int) {
                 ask("opt_restart", text("opt_restart_hint") + (options::number("leave_state", 0) ? "" : "\n\n" + text("restart_text")),
                     {{text("opt_cancel"), Button::Cancel}, {text("res_restart_now"), Button::Main}}, [](int i) {
-                        if (i == 1) g_wish = Wish::Restart;
+                        if (i == 1) restart_from_here();
                     });
             }};
 }
@@ -706,6 +730,7 @@ Wish tick() {
     }
     const bool unseen = g_view.unseen();
     watch_results();
+    watch_place();
     show_check();
     controls_menu::tick();
     files_menu::tick();

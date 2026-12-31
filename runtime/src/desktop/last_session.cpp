@@ -5,6 +5,7 @@
 
 #include <ctime>
 #include <filesystem>
+#include <utility>
 
 #include "../runtime.h"
 #include "../savestate.h"
@@ -18,7 +19,7 @@ namespace {
 
 constexpr Uint64 kRunsFine = 20000;
 
-bool g_waiting = false;
+bool g_waiting = false, g_left = false;
 int64_t g_progress = 0;
 uint64_t g_key = 0;
 Uint64 g_loaded = 0;
@@ -82,8 +83,11 @@ void tick() {
 }
 
 void leave() {
+    if (std::exchange(g_left, true)) return;
     if (g_loaded) options::set("start_trying", "");
     if (options::number("leave_state", 0)) ss::save_on_leave();
 }
+
+void stay() { g_left = false; }
 
 }  // namespace desktop::last_session

@@ -764,9 +764,24 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 .button(R.string.res_restart_now, () -> {
                     if (switching) return;
                     switching = true;
-                    if (!sessionOver && leaveState()) Native.saveStateOnLeave();
-                    whenWritten(R.string.opt_restart, this::restartApp);
+                    boolean keeps = !sessionOver && leaveState();
+                    if (keeps) Native.saveStateOnLeave();
+                    whenWritten(R.string.opt_restart, () -> {
+                        if (keeps && Native.leaveStateOutcome() != 1) askRestartUnsaved();
+                        else restartApp();
+                    });
                 }).show();
+    }
+
+    private void askRestartUnsaved() {
+        new GameDialog(this).title(R.string.opt_restart).message(getString(R.string.place_not_saved) + "\n\n" + getString(R.string.restart_text))
+                .cancelable(false)
+                .button(R.string.opt_cancel, () -> {
+                    switching = false;
+                    Native.setPaused(false);
+                })
+                .button(R.string.res_restart_now, this::restartApp).show();
+        if (savingBox != null) savingBox.dismiss();
     }
 
     private void switchSafe(boolean safe) {
@@ -3216,12 +3231,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         whenWritten(R.string.opt_quit, this::exitNow);
     }
 
+    private GameDialog savingBox;
+
     private void whenWritten(int title, Runnable then) {
         if (Native.stateWritesPending() == 0 && !Native.saveWriting()) {
             then.run();
             return;
         }
-        new GameDialog(this).title(title).message(R.string.quit_saving).cancelable(false).show();
+        savingBox = new GameDialog(this).title(title).message(R.string.quit_saving).cancelable(false);
+        savingBox.show();
         final long until = android.os.SystemClock.uptimeMillis() + 60000;
         final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
         h.postDelayed(new Runnable() {
