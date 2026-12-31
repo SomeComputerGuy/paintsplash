@@ -593,7 +593,7 @@ bool event(const SDL_Event& e) {
     }
 }
 
-gfx::HdrOffer hdr_offer() { return wayland_startup::only_there_hdr() ? gfx::HdrOffer::Yes : gfx::hdr_offer(); }
+gfx::HdrOffer hdr_offer() { return wayland_startup::hdr_after_restart() ? gfx::HdrOffer::Yes : gfx::hdr_offer(); }
 
 void tick() {
     if (const float hz = refresh_rate(); gfx::native_window::g_display_rate.exchange(hz) != hz) {

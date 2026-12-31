@@ -1,6 +1,8 @@
 #pragma once
 
 namespace desktop::wayland_startup {
-bool only_there_hdr();  // an X11 window on a Wayland desktop: HDR needs a Wayland one
+// on a Wayland desktop SDL may choose X11, where no window has HDR
+void choose_driver(bool hdr);  // before SDL_Init
+bool hdr_after_restart();
 void configure();
 }

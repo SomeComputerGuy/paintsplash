@@ -19,6 +19,8 @@ struct wl_interface;
 using MarshalFlags = wl_proxy* (*)(wl_proxy*, uint32_t, const wl_interface*, uint32_t, uint32_t, ...);
 
 struct WaylandClient {
+    wl_display* (*connect)(const char*);
+    void (*disconnect)(wl_display*);
     MarshalFlags marshal_flags;
     uint32_t (*get_version)(wl_proxy*);
     int (*add_listener)(wl_proxy*, void (**)(void), void*);
@@ -34,6 +36,8 @@ bool load(WaylandClient& c) {
     SDL_SharedObject* lib = SDL_LoadObject("libwayland-client.so.0");
     if (!lib) return false;
     auto sym = [&](const char* name) { return reinterpret_cast<void*>(SDL_LoadFunction(lib, name)); };
+    c.connect = reinterpret_cast<wl_display* (*)(const char*)>(sym("wl_display_connect"));
+    c.disconnect = reinterpret_cast<void (*)(wl_display*)>(sym("wl_display_disconnect"));
     c.marshal_flags = reinterpret_cast<MarshalFlags>(sym("wl_proxy_marshal_flags"));
     c.get_version = reinterpret_cast<uint32_t (*)(wl_proxy*)>(sym("wl_proxy_get_version"));
     c.add_listener = reinterpret_cast<int (*)(wl_proxy*, void (**)(void), void*)>(sym("wl_proxy_add_listener"));
@@ -43,17 +47,19 @@ bool load(WaylandClient& c) {
     c.queue_destroy = reinterpret_cast<void (*)(wl_event_queue*)>(sym("wl_event_queue_destroy"));
     c.roundtrip_queue = reinterpret_cast<int (*)(wl_display*, wl_event_queue*)>(sym("wl_display_roundtrip_queue"));
     c.registry_interface = static_cast<const wl_interface*>(sym("wl_registry_interface"));
-    return c.marshal_flags && c.get_version && c.add_listener && c.destroy && c.set_queue &&
+    return c.connect && c.disconnect && c.marshal_flags && c.get_version && c.add_listener && c.destroy && c.set_queue &&
            c.create_queue && c.queue_destroy && c.roundtrip_queue && c.registry_interface;
 }
 
 struct RegistryInfo {
-    bool syncobj = false;
+    bool syncobj = false, colours = false;
 };
 
 void global(void* data, wl_proxy*, uint32_t, const char* interface, uint32_t) {
-    if (std::strcmp(interface, "wp_linux_drm_syncobj_manager_v1") == 0)
-        static_cast<RegistryInfo*>(data)->syncobj = true;
+    auto& info = *static_cast<RegistryInfo*>(data);
+    if (std::strcmp(interface, "wp_linux_drm_syncobj_manager_v1") == 0) info.syncobj = true;
+    // without one of these a driver has no way to say that a picture is HDR
+    if (std::strcmp(interface, "wp_color_manager_v1") == 0 || std::strcmp(interface, "frog_color_management_factory_v1") == 0) info.colours = true;
 }
 
 void removed(void*, wl_proxy*, uint32_t) {}
@@ -65,41 +71,62 @@ struct RegistryListener {
 
 const RegistryListener kListener{global, removed};
 
-const char* syncobj_support() {
-    auto* display = static_cast<wl_display*>(SDL_GetPointerProperty(
-        SDL_GetGlobalProperties(), SDL_PROP_GLOBAL_VIDEO_WAYLAND_WL_DISPLAY_POINTER, nullptr));
-    if (!display) return "unknown";
-    WaylandClient c{};
-    if (!load(c)) return "unknown";
+bool read_registry(const WaylandClient& c, wl_display* display, RegistryInfo& info) {
     auto* queue = c.create_queue(display);
-    if (!queue) return "unknown";
+    if (!queue) return false;
     auto* display_proxy = reinterpret_cast<wl_proxy*>(display);
     wl_proxy* registry = c.marshal_flags(display_proxy, 1, c.registry_interface,
                                          c.get_version(display_proxy), 0, nullptr);
     if (!registry) {
         c.queue_destroy(queue);
-        return "unknown";
+        return false;
     }
     c.set_queue(registry, queue);
-    RegistryInfo info;
     c.add_listener(registry, reinterpret_cast<void (**)(void)>(const_cast<RegistryListener*>(&kListener)), &info);
     const int result = c.roundtrip_queue(display, queue);
     c.destroy(registry);
     c.queue_destroy(queue);
-    return result < 0 ? "unknown" : info.syncobj ? "yes" : "no";
+    return result >= 0;
+}
+
+const char* syncobj_support() {
+    auto* display = static_cast<wl_display*>(SDL_GetPointerProperty(
+        SDL_GetGlobalProperties(), SDL_PROP_GLOBAL_VIDEO_WAYLAND_WL_DISPLAY_POINTER, nullptr));
+    WaylandClient c{};
+    RegistryInfo info;
+    return !display || !load(c) || !read_registry(c, display, info) ? "unknown" : info.syncobj ? "yes" : "no";
 }
 
 }  // namespace
 #endif
 
-bool only_there_hdr() {
+bool offers_hdr() {
 #if defined(__linux__) && !defined(__ANDROID__)
-    const char* driver = SDL_GetCurrentVideoDriver();
-    const char* there = std::getenv("WAYLAND_DISPLAY");
-    return driver && std::strcmp(driver, "x11") == 0 && there && *there && !std::getenv("SDL_VIDEO_DRIVER") && !std::getenv("SDL_VIDEODRIVER") && !std::getenv("GAMESCOPE_WAYLAND_DISPLAY");
+    static const bool offers = [] {
+        const char* there = std::getenv("WAYLAND_DISPLAY");
+        if (!there || !*there || std::getenv("SDL_VIDEO_DRIVER") || std::getenv("SDL_VIDEODRIVER") || std::getenv("GAMESCOPE_WAYLAND_DISPLAY")) return false;
+        WaylandClient c{};
+        if (!load(c)) return false;
+        wl_display* const display = c.connect(nullptr);
+        if (!display) return false;
+        RegistryInfo info;
+        read_registry(c, display, info);
+        c.disconnect(display);
+        return info.colours;
+    }();
+    return offers;
 #else
     return false;
 #endif
+}
+
+void choose_driver(bool hdr) {
+    if (hdr && offers_hdr()) SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "wayland,x11");
+}
+
+bool hdr_after_restart() {
+    const char* driver = SDL_GetCurrentVideoDriver();
+    return driver && std::strcmp(driver, "x11") == 0 && offers_hdr();
 }
 
 void configure() {

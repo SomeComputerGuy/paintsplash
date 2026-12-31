@@ -306,6 +306,12 @@ int run(int argc, char** argv) {
 #else
     const fs::path data = folder("XDG_DATA_HOME", ".local/share", "data"), cache = folder("XDG_CACHE_HOME", ".cache", "cache"),
                    state = folder("XDG_STATE_HOME", ".local/state", "state");
+    if (!a.prepare && !getenv(kSafeMode) && platform::lock_file((data / "lock").string())) {
+        places::load(data, {});
+        options::load(places::all().at(Kind::Settings).string());
+        platform::unlock_file();
+        wayland_startup::choose_driver(options::number("hdr", 0) != 0);
+    }
 #endif
     SDL_SetAppMetadata("Paint Splash", nullptr, "io.github.somecomputerguy.paintsplash");
 #ifndef _WIN32
@@ -374,10 +380,6 @@ int run(int argc, char** argv) {
     setenv("PAINTSPLASH_CS_TASK_PERF", options::number("cs_task_perf", 1) ? "1" : "0", 1);
     setenv("PAINTSPLASH_EXTRA_THREAD", options::number("extra_thread", 0) ? "1" : "0", 1);
     setenv("PAINTSPLASH_HDR", options::number("hdr", 0) ? "1" : "0", 1);
-    if (!a.prepare && options::number("hdr", 0) && desktop::wayland_startup::only_there_hdr()) {
-        setenv("SDL_VIDEO_DRIVER", "wayland,x11", 1);
-        return platform::start_again(again.data(), nullptr);
-    }
     setenv("PAINTSPLASH_SKIP_FADE", options::number("skip_fade", 1) ? "1" : "0", 1);
     if (!a.windows.handed_over) {
         if (!a.chose_count && options::number("two_windows", 0)) a.windows.count = 2;
