@@ -1366,12 +1366,6 @@ void on_swap() {
     }
 }
 
-bool hide_painted_in_shop(uint32_t shop_offer) {
-    if (!unpainted_on() || !ok(shop_offer, kOfferItem + 4)) return false;
-    const uint32_t item = ld32(shop_offer + kOfferItem);
-    return ok(item, kItemSize) && guest_sv(ld32(item), 64).ends_with("_100");
-}
-
 bool unpaints_cards() { return unpainted_on(); }
 
 bool roshambo_no_coins() { return no_roshambo_coins_on(); }

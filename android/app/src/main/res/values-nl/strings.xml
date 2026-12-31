@@ -803,6 +803,8 @@
     <string name="opt_cheat_boss_partners_hint">Staat toe om vijandkaarten te gebruiken tijdens baasgevechten.</string>
     <string name="opt_cheat_partner_dmg">Sterkere partners</string>
     <string name="opt_cheat_partner_dmg_hint">Vijandkaarten richten meer schade aan in gevechten.</string>
+    <string name="opt_cheat_card_slots">Meer kaarten per beurt</string>
+    <string name="opt_cheat_card_slots_hint">Speel vanaf het begin zoveel kaarten per beurt. Je opgeslagen spel houdt zijn eigen aantal.</string>
     <string name="opt_cheat_boss_spin">Baasdingen bij kaartenkans</string>
     <string name="opt_cheat_boss_spin_hint">Vervangt kopieën bij kaartenkans door de echte dingkaart die nodig is voor het huidige baasgevecht.</string>
     <string name="opt_cheat_level_paint">Meer verf bij level-up</string>

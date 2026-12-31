@@ -26,8 +26,9 @@ constexpr uint32_t kItemPaint = 24, kItemPaintSize = 8;
 constexpr uint32_t kPaint = 260, kMostPaint = 276, kColours = 3;
 constexpr std::string_view kPainted = "_100", kCard = "PNL_", kReplica = "PNL_SMPL_";
 const release::Data kPouch{0x100B5F54}, kField{0x100B5EEC};
-constexpr uint32_t kShopState = 0x38, kShopPrices = 0x4C, kShopFirst = 0x94, kShopEnd = 0x98, kShopPlaces = 66, kShopOpens = 2, kOfferItem = 16, kItemPrice = 20;
+constexpr uint32_t kShopState = 0x38, kShopOffers = 0x84, kShopPrices = 0x4C, kShopFirst = 0x94, kShopEnd = 0x98, kShopPlaces = 66, kShopOpens = 2, kOfferItem = 16, kItemPrice = 20;
 const release::Data kAlign{0x10092A74}, kPriceText{0x10090B44}, kPriceLabel{0x10090BDC};
+constexpr uint32_t kCardSlots = 0x41C;
 const release::Code kSetText{0x02633A30}, kIsOnSale{0x0261EB0C};
 constexpr uint32_t kDealerState = 0x38, kDealerCells = 0xD8, kDealerNextCells = 0xE8, kDealerPage = 0xFC, kDealerFirst = 0x104, kDealerEnd = 0x108, kDealerThing = 0x110, kDealerPrice = 0x118, kDealerPlaces = 10, kDealerOpens = 30, kDealerTurnsPage = 60, kGamePad = 0x647263;
 const release::Data kDealerLabel{0x10091540};
@@ -50,7 +51,7 @@ constexpr std::string_view kSpinLesson = "btl/event/as_btl_event_tn_ba_01";
 const release::Data kBattleUi{0x100B5F44}, kAlignCoins{0x10092A78}, kSpinButton{0x1001EBFC}, kFacesButton{0x10020988}, kSlowButton{0x1002095C}, kButtonCoins{0x1001ED90}, kButtonShadow{0x1001EB04}, kCoinsLabel{0x1001EC14};
 const release::Code kBattleNumbers{0x021EC81C};
 std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_no_kamek{false}, g_spin{false}, g_strike{false}, g_things{false}, g_shop{false}, g_fill_by_hearts{false}, g_fill_by_mushrooms{false}, g_keep_hp{false}, g_keep{false}, g_attacks{false}, g_blocks{false}, g_replicas{false}, g_stock{false}, g_copies{false}, g_spin_things{false};
-std::atomic<int> g_scraps{1};
+std::atomic<int> g_scraps{1}, g_card_slots{1};
 struct Thing {
     uint32_t real, replica, painted;
 };
@@ -356,6 +357,8 @@ b 0x%08X
 0x%08X = bla import.paintsplash.SpinPrices
 0x%08X = bla import.paintsplash.SpinRuns
 0x%08X = bla import.paintsplash.HueyPays
+0x%08X = bla import.paintsplash.BattleCardSlots
+0x%08X = bla import.paintsplash.LoadedBattleCardSlots
 )ASM", release::code(0x02212230), release::code(0x02212294), release::code(0x02181270), release::code(0x021814D0), release::code(0x022CB468), release::code(0x02211048), release::code(0x0221222C), release::code(0x02212290),
              release::code(0x02212320), release::code(0x0218126C), release::code(0x021814CC), release::code(0x022CB464),
              release::code(0x0261F2FC), release::code(0x02621F7C), release::code(0x0261F3DC), release::code(0x0262332C), release::code(0x026233D0),
@@ -365,7 +368,8 @@ b 0x%08X
              release::code(0x0213D0E8),
              release::code(0x0231F770), release::code(0x0213DD40), release::code(0x02144274), release::code(0x0213C458), release::code(0x022C7374),
              release::code(0x022B3A28), release::code(0x022B3B08),
-             release::code(0x021EC878), release::code(0x021A5830), release::code(0x024C43A4));
+             release::code(0x021EC878), release::code(0x021A5830), release::code(0x024C43A4),
+             release::code(0x022B3CDC), release::code(0x022B5580));
     return text;
 }
 
@@ -380,6 +384,10 @@ void set_option(std::string_view name, int value) {
     };
     if (name == "cheat_scraps") {
         g_scraps = value == 2 || value == 5 || value == 10 ? value : 1;
+        return;
+    }
+    if (name == "cheat_card_slots") {
+        g_card_slots = std::clamp(value, 1, 4);
         return;
     }
     for (const auto& f : kFlags)
@@ -467,14 +475,28 @@ HLE(paintsplash, BattleSkipped) {
     c->r[7] = kBackInPlace;
 }
 
+// how many cards Mario plays in a turn; the save keeps its own number
+static uint32_t card_slots(uint32_t pouch) {
+    const uint32_t saved = ld32(pouch + kCardSlots);
+    return g_on.load(std::memory_order_relaxed) ? std::max<uint32_t>(saved, g_card_slots.load(std::memory_order_relaxed)) : saved;
+}
+HLE(paintsplash, BattleCardSlots) { c->r[5] = card_slots(c->r[12]); }
+HLE(paintsplash, LoadedBattleCardSlots) { c->r[8] = card_slots(c->r[8]); }
+
 HLE(paintsplash, ShopStocks) {
-    const uint32_t offer = c->r[3];
-    if (reshuffled::hide_painted_in_shop(offer)) {
-        c->r[3] = 0;
-        return;
-    }
+    const uint32_t offer = c->r[3], shop_task = c->r[27];
     const bool all = g_on.load(std::memory_order_relaxed) && g_stock.load(std::memory_order_relaxed);
-    c->r[3] = all || guest_call(c, kIsOnSale, {offer});
+    const auto on_sale = [&](uint32_t o) { return all || guest_call(c, kIsOnSale, {o}); };
+    const auto number = [](uint32_t o) {
+        const uint32_t item = ok(o, kOfferItem + 4) ? ld32(o + kOfferItem) : 0;
+        return ok(item, kItemNumber + 4) ? ld32(item + kItemNumber) : 0;
+    };
+    bool sells = on_sale(offer);
+    // with "Unpainted cards" a painted card gives way to its plain one; some are only sold painted
+    if (uint32_t plain = 0; sells && reshuffled::unpaints_cards() && is_unpainted_of(number(offer), &plain))
+        for (uint32_t at = ld32(shop_task + kShopOffers), end = ld32(shop_task + kShopOffers + 4); sells && at < end; at += 4)
+            if (const uint32_t other = ld32(at); number(other) == plain && on_sale(other)) sells = false;
+    c->r[3] = sells;
 }
 
 HLE(paintsplash, ShopRuns) {

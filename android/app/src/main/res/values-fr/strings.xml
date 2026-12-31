@@ -812,6 +812,8 @@
     <string name="opt_cheat_boss_partners_hint">Permet d\'utiliser les cartes ennemies pendant les combats de boss.</string>
     <string name="opt_cheat_partner_dmg">Partenaires plus forts</string>
     <string name="opt_cheat_partner_dmg_hint">Les cartes ennemies infligent plus de dégâts en combat.</string>
+    <string name="opt_cheat_card_slots">Plus de cartes par tour</string>
+    <string name="opt_cheat_card_slots_hint">Jouez autant de cartes à chaque tour dès le début du jeu. Votre sauvegarde garde son propre nombre.</string>
     <string name="opt_cheat_boss_spin">Trucs de boss à la roulette</string>
     <string name="opt_cheat_boss_spin_hint">Remplace les spécimens de la roulette de combat par la vraie carte truc nécessaire pour le boss actuel.</string>
     <string name="opt_cheat_level_paint">Plus de peinture par niveau</string>

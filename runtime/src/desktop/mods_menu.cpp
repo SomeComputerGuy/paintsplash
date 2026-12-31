@@ -121,6 +121,11 @@ Row scraps() {
             .at = now == kTimes.end() ? 0 : (int)(now - kTimes.begin()), .act = [](int i) { options::set("cheat_scraps", kTimes[i]); }, .indent = true};
 }
 
+Row card_slots() {
+    return {.kind = Row::Choice, .label = text("opt_cheat_card_slots"), .hint = text("opt_cheat_card_slots_hint"), .values = {text("opt_off"), "2", "3", "4"},
+            .at = std::clamp(options::saved("cheat_card_slots", 1), 1, 4) - 1, .act = [](int i) { options::set("cheat_card_slots", i + 1); }, .indent = true};
+}
+
 std::vector<const char*> conflicts(std::string_view name) {
     if (name == "cheat_cards") return {"challenge_unpainted"};
     if (name == "challenge_unpainted") return {"cheat_cards"};
@@ -185,6 +190,7 @@ std::vector<Row> rows() {
                                  "cheat_fast_mario"}) {
             all.push_back(sub(name));
             if (!strcmp(name, "cheat_cards") && options::saved(name, 0)) all.push_back(sub("cheat_things"));
+            if (!strcmp(name, "cheat_partner_dmg")) all.push_back(card_slots());
             if (!strcmp(name, "cheat_paint")) all.push_back(scraps());
         }
     }

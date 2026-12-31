@@ -1706,6 +1706,9 @@ final class OptionsMenu extends Dialog {
             indentNext = true;
             toggle(R.string.opt_cheat_partner_dmg, R.string.opt_cheat_partner_dmg_hint, modBool("cheat_partner_dmg", false), on -> setModBool("cheat_partner_dmg", on));
             indentNext = true;
+            choice(R.string.opt_cheat_card_slots, R.string.opt_cheat_card_slots_hint, new String[]{a.getString(R.string.opt_off), "2", "3", "4"},
+                    Math.max(1, Math.min(4, a.prefs.getInt("cheat_card_slots", 1))) - 1, i -> a.setCheatNumber("cheat_card_slots", i + 1));
+            indentNext = true;
             toggle(R.string.opt_cheat_kamek, R.string.opt_cheat_kamek_hint, modBool("cheat_kamek", false), on -> setModBool("cheat_kamek", on));
             indentNext = true;
             toggle(R.string.opt_cheat_spin, R.string.opt_cheat_spin_hint, modBool("cheat_spin", false), on -> setModBool("cheat_spin", on));
@@ -1744,7 +1747,7 @@ final class OptionsMenu extends Dialog {
             int[] times = {1, 2, 5, 10};
             indentNext = true;
             choice(R.string.opt_cheat_scraps, R.string.opt_cheat_scraps_hint, new String[]{a.getString(R.string.opt_off), "×2", "×5", "×10"},
-                    indexOf(times, a.prefs.getInt("cheat_scraps", 1)), i -> a.setCheatScraps(times[i]));
+                    indexOf(times, a.prefs.getInt("cheat_scraps", 1)), i -> a.setCheatNumber("cheat_scraps", times[i]));
             indentNext = true;
             toggle(R.string.opt_cheat_level_paint, R.string.opt_cheat_level_paint_hint, modBool("cheat_level_paint", false), on -> setModBool("cheat_level_paint", on));
             indentNext = true;

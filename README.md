@@ -378,6 +378,7 @@ Switch them on and off while you play. Back up your save first.
 - **No boss one-shots:** lowers lethal Koopaling boss attacks so you can survive missing their Thing, and removes their 1-HP floor. Overworld hazards still KO.
 - **Partners in boss battles:** allows enemy cards to be used during boss battles
 - **Stronger partners:** enemy cards deal more damage in battle
+- **More battle cards per turn:** play 2, 3 or 4 cards in each turn from the start
 - **Disable Kamek:** he no longer bursts into battles to play tricks with your cards
 - **Free Battle Spin:** including turning the cards around or slowing them down
 - **Unlimited HP**
