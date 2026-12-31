@@ -153,23 +153,22 @@ bool start(const Values& now, bool two_displays) {
         Report r{.state = State::Failed};
         const World w = world(two_displays);
         const std::optional<State> known = Search::from_play(w);
-        const float dynamic = gfx::dynamic_resolution_min();
-        if (!known) gfx::set_dynamic_resolution_min(0);
         if (known) {
             r.state = *known;
         } else if (const still_picture::Begun b = still_picture::begin(); b == still_picture::Begun::NoMemory) {
             r.state = State::Memory;
         } else if (b == still_picture::Begun::Yes) {
             try {
+                gfx::hold_dynamic_resolution(true);
                 Pictures pictures;
                 r = Search(now, w, pictures).run();
             } catch (const Stopped&) {
                 r = {};
             }
             use(now);
+            gfx::hold_dynamic_resolution(false);
             still_picture::end();
         }
-        if (!known) gfx::set_dynamic_resolution_min(dynamic);
         LOG("[best] over after %.0f s, state %d", since_ms(g_began) / 1000, (int)r.state);
         std::lock_guard<std::mutex> lk(g_mutex);
         g_report = r;

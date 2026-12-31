@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
+#include <utility>
 
 #include "dynres_core.h"
 #include "platform.h"
@@ -18,6 +19,7 @@ namespace {
 using clk = std::chrono::steady_clock;
 
 std::atomic<float> g_min{0};
+std::atomic<bool> g_held{false};
 
 dynres::Controller g_ctl;
 dynres::MemoryGuard g_mem;
@@ -37,7 +39,8 @@ double since(clk::time_point now, clk::time_point t) {
 
 void set_dynamic_resolution_min(float m) { g_min = m >= 0.25f && m <= 4.0f ? m : 0.0f; }
 float dynamic_resolution_min() { return g_min; }
-bool dynamic_resolution_on() { return g_min > 0; }
+bool dynamic_resolution_on() { return g_min > 0 && !g_held; }
+void hold_dynamic_resolution(bool on) { g_held = on; }
 float dynamic_resolution_busy() { return g_share; }
 
 // a command buffer's GPU time (vk_profile.cpp, render thread)
@@ -110,6 +113,18 @@ int headroom(clk::time_point now) {
 }  // namespace
 
 float dynres_scale(float setting) {
+    static bool held = false;
+    if (g_held) {
+        held = true;
+        return setting;
+    }
+    if (std::exchange(held, false)) {
+        g_window = g_mem_at = clk::now();
+        g_frames = 0;
+        g_ctl.settle = true;
+        std::lock_guard<std::mutex> lk(g_busy_mu);
+        g_busy = {};
+    }
     const float minAbs = g_min;
     if (minAbs <= 0 || !gpu_timestamps()) {
         if (g_started) {

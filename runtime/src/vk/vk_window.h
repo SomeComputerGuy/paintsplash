@@ -63,6 +63,7 @@ uint32_t drc_physical();
 // dynamic resolution's lowest scale, 0 = off (vk_dynres.cpp)
 void set_dynamic_resolution_min(float min);
 float dynamic_resolution_min();
+void hold_dynamic_resolution(bool on);  // the full setting meanwhile; after it dynamic resolution goes on where it was
 bool dynamic_resolution_possible();
 bool vsync_usual();
 bool vsync_matters();
