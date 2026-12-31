@@ -82,7 +82,7 @@
 - Mouse buttons and wheel for any button or action
 - Stick directions on buttons
 - L and R page through the battle cards, both together start Battle Spin
-- In the battle card menu the left stick only moves along the cards; up and down on the D-pad, A and B confirm and go back
+- In the battle card menu, up and down on the left stick no longer confirm or go back (A, B and the D-pad do); with one display, down goes to the buttons below the cards
 - Shortcuts for saving and loading a state, mute, fast-forward and more
 - Dead zone and range of the sticks, with a live picture
 - Vibration strength, buzz for the touch buttons

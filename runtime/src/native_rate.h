@@ -12,7 +12,7 @@ std::string patch();
 std::vector<uint32_t> called();  // functions of the game that we call ourselves: the recompiler must keep them, also when our patch replaces their only call
 inline std::atomic<int> wanted_parts{1};
 inline int rate_to_parts(int fps) { return fps >= 240 ? 8 : fps >= 180 ? 6 : fps >= 120 ? 4 : fps >= 90 ? 3 : fps >= 60 ? 2 : 1; }
-// Native 90 and 180 only where every picture stands equally long
+// 90 and 180 only where every picture stands equally long
 inline bool even(int fps, float hz) {
     const int n = (int)(hz / fps + 0.5f);
     return n > 0 && std::abs(hz - n * fps) <= 0.02f * hz;
