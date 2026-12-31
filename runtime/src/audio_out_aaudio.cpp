@@ -54,17 +54,16 @@ aaudio_data_callback_result_t render(AAudioStream* stream, void*, void* data, in
 
 void open_or_retry();
 
-// the device went away (headphones unplugged, Bluetooth switch): reopen on another thread, as
-// AAudio requires
+// The device went away (headphones unplugged, Bluetooth switch) or did not answer in time: after any
+// error AAudio asks for no more sound. Reopen on another thread, as it requires.
 void on_error(AAudioStream* stream, void*, aaudio_result_t err) {
-    if (err != AAUDIO_ERROR_DISCONNECTED) return;
-    std::thread([stream] {
+    std::thread([stream, err] {
         std::lock_guard<std::mutex> lk(g_stream_mutex);
         if (g_stream != stream) return;
         AAudioStream_close(g_stream);
         g_stream = nullptr;
         g_active = false;
-        LOG("[audio] output disconnected, reopening");
+        LOG("[audio] output ended (%s), reopening", AAudio_convertResultToText(err));
         if (!g_paused) open_or_retry();
     }).detach();
 }
