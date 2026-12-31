@@ -162,8 +162,11 @@ HLE(battle_marks, Text) {
     }
     std::u16string s = label ? drawn(label->button, label->font) : u"";
     if (s.empty()) return;
-    if (label->also != kButtons)
-        if (const std::u16string other = drawn(label->also, label->font); !other.empty()) s += u'/' + other;
+    if (label->also != kButtons) {
+        const std::u16string other = drawn(label->also, label->font);
+        if (other.empty()) return;
+        s += u" + " + other;
+    }
     // The game shrinks a label only to the box it finds for it, and at the first writing there is none yet: this is SetText's own width
     if (label->font == kRound && !strncmp(label->name, "btlBtn", 6) && c->f[29].ps0 == 0) c->f[29].ps0 = c->f[29].ps1 = kSmall;
     s += u' ';

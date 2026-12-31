@@ -27,7 +27,6 @@ struct Repeat {
 struct Shown {
     bool on = false;
     Box box;
-    float held = 0;
 };
 
 void read(Cpu* c, input::PadState& pad);

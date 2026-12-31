@@ -78,6 +78,7 @@
 - Change any button, also with a keyboard on Android
 - Mouse buttons and wheel for any button or action
 - Stick directions on buttons
+- L and R page through the battle cards, both together start Battle Spin
 - Shortcuts for saving and loading a state, mute, fast-forward and more
 - Dead zone and range of the sticks, with a live picture
 - Vibration strength, buzz for the touch buttons

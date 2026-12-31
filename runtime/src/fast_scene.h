@@ -15,6 +15,7 @@ inline bool on() { return races() || g_unshown.load(std::memory_order_relaxed); 
 inline bool hurries() { return races() && !g_between.load(std::memory_order_relaxed); }
 void set_battle_speed(int times);
 bool runs();
+bool offered();
 bool hints();
 bool film_hints();
 bool ends_film();

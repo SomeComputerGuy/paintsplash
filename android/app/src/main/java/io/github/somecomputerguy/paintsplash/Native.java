@@ -138,6 +138,7 @@ final class Native {
     static native void saveState(int slot);
     static native boolean deleteState(int slot);
     static native boolean keepSave(String saveDir, String home);
+    static native int[] aboutSave(String dir);
     static native boolean sameSave(String one, String other);
     static native boolean roomForSaves(String saveDir, String home);
     static native void loadState(int slot, boolean keepMoment);  // keepMoment: into BEFORE_SLOT, else not loaded
@@ -178,8 +179,8 @@ final class Native {
     static volatile float[] menuChoice;
 
     @SuppressWarnings("unused")
-    static void menuChoice(boolean on, float left, float top, float right, float bottom, float held) {
-        menuChoice = on ? new float[] {left, top, right, bottom, held} : null;
+    static void menuChoice(boolean on, float left, float top, float right, float bottom) {
+        menuChoice = on ? new float[] {left, top, right, bottom} : null;
         MainActivity a = MainActivity.instance;
         if (a != null) a.runOnUiThread(a::showMenuChoice);
     }

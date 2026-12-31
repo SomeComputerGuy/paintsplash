@@ -271,7 +271,8 @@ See the [full list](docs/FEATURES.md) for every feature.
 | Select | + on the Wii U: leaves a finished level |
 | Select on the world map | Game Menu |
 | D-pad down / up in a level | Opens / closes the Game Menu |
-| Hold L or R in battle | Battle Spin |
+| L / R while choosing battle cards | A page of cards to the left / right |
+| L + R while choosing battle cards | Battle Spin |
 
 - These are the usual names. The game shows those of your own controller, also when you move a button.
 - In battle, the screen shows which button does what.

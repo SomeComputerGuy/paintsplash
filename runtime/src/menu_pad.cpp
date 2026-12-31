@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "fast_scene.h"
 #include "game_menu.h"
 #include "game_state.h"
 #include "real60.h"
@@ -16,12 +17,13 @@
 namespace menu_pad {
 namespace {
 constexpr float kWidth = 1280, kHeight = 720, kHeader = 100, kBinDown = 220, kSellRow = 528, kSellRows = 265;
-constexpr int kTouchFrames = 5, kMissingFrames = 20, kSpinFrames = 15;
+constexpr int kTouchFrames = 5, kMissingFrames = 20;
+constexpr int kPageWaits = 2, kTogether = 3, kPageHeld = 18, kPageAgain = 14, kFitting = 7;
 constexpr uint32_t kClose = 4, kWindowOk = 7, kPageBack = 4, kPageNext = 5, kShopBuy = 0, kShopBack = 2, kShopNext = 3, kShopChosen = 0xFA, kCardName = 23, kDonate = 0x19A;
 constexpr uint32_t kHolePanel = 0x8924, kHoleCards = 2, kHolePaint = 6, kHoleCardName = 2, kBinAt = 0x2A0;
 constexpr uint32_t kSelling = 13, kSellReady = 14, kSellName = 6, kSellCard = 32, kPanelTouch = 5;
-constexpr uint32_t kBattleCards = 0x668, kBattleStep = 0x6D0, kBattleInfo = 0x6D4, kBattleAsks = 0x1F34, kChooses = 1, kPlays = 2, kBattleSpins = 0x38200;
-constexpr float kDonePainting = 500, kSpinBelow = 130;
+constexpr uint32_t kBattleCards = 0x668, kBattleStep = 0x6D0, kBattleInfo = 0x6D4, kBattleAsks = 0x1F34, kBattleLocks = 0x1F41, kBattleWindow = 0x1C, kWindowStep = 0x2C2C, kWindowAsks = 2, kChooses = 1, kPlays = 2, kBattleSpins = 0x38200;
+constexpr float kDonePainting = 500;
 constexpr uint32_t kDirs = input::kUp | input::kDown | input::kLeft | input::kRight;
 constexpr uint32_t kShoulders = input::kL | input::kR | input::kZL | input::kZR;
 enum Page { kStatus, kCards, kItems, kHelp };
@@ -30,6 +32,8 @@ const release::Data kMenu{0x100B5F6C}, kWindows{0x100B5F74}, kSystem{0x100B5F60}
 const release::Data kItemRow{0x10130FC8}, kStatusRow{0x10130FD8};
 const release::Data kGallery{0x1008BE8C}, kTasks{0x100B5EC4}, kCardShopName{0x10091490};
 const release::Code kCardButtons{0x0242C0BC}, kStatusRows{0x02420098}, kItemRows{0x0241A0F8}, kGalleryPages{0x025FEC48}, kShopPages{0x0262C1F4};
+const release::Code kGoTo{0x024273E4}, kPlaySound{0x025A1B34};
+const release::Data kSoundOwner{0x10046718}, kCursorSound{0x1004671C};
 
 struct Target {
     uint32_t layout, id;
@@ -47,13 +51,12 @@ struct Finger {
 
 std::atomic<void (*)(const Shown&)> g_listener{nullptr};
 Shown g_shown;
-Box g_spin_box;
 Repeat g_repeat;
 Finger g_finger;
 Target g_at{};
 uint32_t g_page = 0, g_buttons = 0, g_kept_dirs = 0;
-int g_tabs_due = 0, g_missing = 0, g_spin_held = 0;
-bool g_touch_used = false, g_on_card = true, g_on_bin = false, g_shared_a = false, g_kept_a = false, g_kept_way = false, g_by_finger = false, g_spin_waits = false;
+int g_tabs_due = 0, g_missing = 0;
+bool g_touch_used = false, g_on_card = true, g_on_bin = false, g_shared_a = false, g_kept_a = false, g_kept_way = false, g_by_finger = false;
 
 bool ok(uint32_t p) { return p >= mem::kMem2Start && p <= mem::kMem2End - 0x400 && !(p & 3); }
 
@@ -103,7 +106,7 @@ struct Frame {
     bool still = false;
 };
 Frame g_frame;
-constexpr uint32_t kAt = 0x5C, kMode = 0x68, kModels = 0x190, kFramed = 0x268;
+constexpr uint32_t kAt = 0x5C, kMode = 0x68, kMiddle = 0xB8, kScroll = 0xBC, kFingerOn = 0x134, kDragged = 0x138, kPlace = 0xF4, kRow = 0x120, kModels = 0x190, kFramed = 0x268;
 constexpr unsigned kPulse = 15;
 struct Moved {
     uint32_t panel = 0, at = 0, mode = 0;
@@ -228,12 +231,11 @@ bool card_box(uint32_t panel, Box& out) {
 bool seen(const Box& b, float top = kHeader) { return b.x() > 0 && b.x() < kWidth && b.y() > top && b.y() < kHeight; }
 
 void show(Shown now) {
-    if (g_spin_waits) now = {true, g_spin_box, g_spin_held / (float)real60::pictures(kSpinFrames)};
     const Box &a = now.box, &b = g_shown.box;
     const float moved = std::max({std::fabs(a.x0 - b.x0), std::fabs(a.y0 - b.y0), std::fabs(a.x1 - b.x1), std::fabs(a.y1 - b.y1)});
-    if (now.on == g_shown.on && now.held == g_shown.held && (!now.on || moved < (g_on_bin ? 0.5f : 3.0f))) return;
+    if (now.on == g_shown.on && (!now.on || moved < (g_on_bin ? 0.5f : 3.0f))) return;
     g_shown = now;
-    if (auto f = g_listener.load()) f({now.on, {a.x0 / kWidth, a.y0 / kHeight, a.x1 / kWidth, a.y1 / kHeight}, now.held});
+    if (auto f = g_listener.load()) f({now.on, {a.x0 / kWidth, a.y0 / kHeight, a.x1 / kWidth, a.y1 / kHeight}});
 }
 
 const Target* chosen(const std::vector<Target>& all, float top = kHeader) {
@@ -512,29 +514,70 @@ std::vector<Target> battle_buttons(uint32_t ui) {
     return all;
 }
 
-bool spin_button(uint32_t ui, Box& out) {
-    bool found = false;
-    each_body([&](uint32_t b, uint32_t layout) {
-        Box box;
-        if (found || layout != ui || !is_shown(b) || ld32(b + 0x84) || !box_of(b, box)) return;
-        if (std::fabs(box.x() - kWidth / 2) < 40 && box.y() > 0 && box.y() < kSpinBelow) out = box, found = true;
-    });
-    return found;
+struct Shoulders {
+    uint32_t kept = 0, one = 0;
+    int held = 0, next = 0;
+    bool waits = false;
+};
+Shoulders g_shoulders;
+
+bool takes_pages(uint32_t ui) {
+    const uint32_t panel = ui + kBattleCards, window = ld32(ui + kBattleWindow);
+    return ld32(ui + kBattleStep) == kChooses && !ld8(ui + kBattleInfo) && !ld8(ui + kBattleLocks) && !ld8(ui + kBattleLocks + 1) && ok(window) &&
+           ld32(window + kWindowStep) == kWindowAsks && ld32(panel + kFingerOn) == ~0u && ld32(panel + kDragged) == ~0u && !fast_scene::offered();
 }
 
-void hold_to_spin(input::PadState& pad, uint32_t pressed, uint32_t state) {
-    constexpr uint32_t kStarts = input::kL | input::kR;
-    const uint32_t ui = ld32(kBattleUi);
-    if (!(state & game_state::kChoosing) || !ok(ui) || (ld32(ui + kBattleAsks) & kBattleSpins) || !(pad.buttons & kStarts)) {
-        g_spin_waits = false;
+void turn_page(Cpu* c, uint32_t panel, bool on) {
+    std::vector<uint32_t> row;
+    for (uint32_t i = 0, card; (card = card_at(panel, i)); i++)
+        if (ld32(card + kPlace) == ~0u && !ld32(card + kRow)) row.push_back(i);
+    if (row.empty()) return;
+    g_on_card = true;
+    const uint32_t from = ld32(panel + (g_touch_used && row.size() > kFitting ? kMiddle : kAt));
+    const int last = (int)row.size() - 1, at = std::min((int)(std::lower_bound(row.begin(), row.end(), from) - row.begin()), last);
+    const uint32_t to = row[std::clamp(at + (on ? kFitting : -kFitting), 0, last)];
+    if (to == from && to == ld32(panel + kAt)) return;
+    guest_call(c, kGoTo, {panel, to, 1});
+    stf32(panel + kScroll, 0);
+    c->f[1].ps0 = c->f[1].ps1 = c->f[2].ps0 = c->f[2].ps1 = 0;
+    c->f[3].ps0 = c->f[3].ps1 = 1;
+    guest_call(c, kPlaySound, {kSoundOwner, kCursorSound, 0, 0x21});
+}
+
+// While cards are chosen, L and R page through them, and only both together reach the game, which starts the Battle Spin.
+void shoulders(Cpu* c, input::PadState& pad, uint32_t pressed, uint32_t state) {
+    constexpr uint32_t kBoth = input::kL | input::kR;
+    Shoulders& s = g_shoulders;
+    const uint32_t ui = ld32(kBattleUi), down = pad.buttons & kBoth, fresh = pressed & kBoth;
+    s.kept &= down;
+    if (!(state & game_state::kChoosing) || !ok(ui) || (ld32(ui + kBattleAsks) & kBattleSpins)) {
+        s.one = 0;
+        pad.buttons &= ~s.kept;
         return;
     }
-    if (pressed & kStarts) {
-        g_spin_waits = spin_button(ui, g_spin_box);
-        g_spin_held = 0;
+    const auto page = [&] {
+        if (takes_pages(ui)) turn_page(c, ui + kBattleCards, s.one == input::kR);
+    };
+    if (s.one && !(down & s.one)) {
+        if (s.waits) page();
+        s.one = 0;
     }
-    if (g_spin_waits && ++g_spin_held >= real60::pictures(kSpinFrames)) g_spin_waits = false;
-    else pad.buttons &= ~kStarts;
+    s.held++;
+    s.kept |= fresh;
+    if (fresh == kBoth || (fresh && s.one && s.held <= real60::pictures(kTogether))) {
+        s.one = s.kept = 0;
+    } else if (fresh) {
+        s.held = 0;
+        s.next = s.one ? 0 : real60::pictures(kPageWaits);
+        s.one = fresh;
+        s.waits = true;
+    }
+    if (s.one && s.held >= s.next) {
+        page();
+        s.next = s.held + real60::pictures(s.waits ? kPageHeld : kPageAgain);
+        s.waits = false;
+    }
+    pad.buttons &= ~s.kept;
 }
 
 void battle(input::PadState& pad, uint32_t pressed, uint32_t state) {
@@ -678,7 +721,7 @@ void read(Cpu* c, input::PadState& pad) {
     }
     pad.buttons &= ~g_kept_dirs;
     if ((state & game_state::kWorldMap) && !in_menu) walk_world_map(pad);
-    hold_to_spin(pad, pressed, state);
+    shoulders(c, pad, pressed, state);
     if (pad.touch || (one && std::hypot(pad.rx, pad.ry) > 0.3f)) g_touch_used = true;
     else if (pad.buttons || std::hypot(pad.lx, pad.ly) > 0.5f) g_touch_used = false;
     if ((state & game_state::kTitle) || (fights && !one) || (!fights && !in_menu && (state & game_state::kReady))) {

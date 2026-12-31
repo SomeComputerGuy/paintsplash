@@ -174,6 +174,8 @@ void after_step(Cpu* c) {
 }
 }
 
+bool offered() { return g_offered; }
+
 bool runs() { return g_held && Clock::now() - g_ran < kGap; }
 
 bool hints() {
