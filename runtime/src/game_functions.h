@@ -5,7 +5,7 @@ struct Cpu;
 
 namespace game_functions {
 constexpr const char* kReplaced =
-    "0274A510\n"
+    "0274A510\n02379C08\n0237B3D8\n0236420C\n"
     "0267FD70\n0267FA34\n026806C0\n"
     "0259D500\n0259D674\n"
     "0269BC08\n0269C92C\n0269BF24\n0269BD08\n0269C994\n023B824C\n"
@@ -16,6 +16,9 @@ constexpr const char* kReplaced =
 
 extern "C" {
 uint32_t hook_0274A510(Cpu* c);
+uint32_t hook_02379C08(Cpu* c);
+uint32_t hook_0237B3D8(Cpu* c);
+uint32_t hook_0236420C(Cpu* c);
 uint32_t hook_0267FD70(Cpu* c);
 uint32_t hook_0267FA34(Cpu* c);
 uint32_t hook_026806C0(Cpu* c);
