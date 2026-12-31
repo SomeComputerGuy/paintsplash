@@ -32,7 +32,7 @@ const Code kSites[] = {
     {0x0225FA84, "bla import.paintsplash.NativeRateStateWaits"},
     {0x023288B8, "bla import.paintsplash.NativeRateRunSpeed"}, {0x023288E0, "bla import.paintsplash.NativeRateRunSpeedSet"},
     {0x0232AF00, "bla import.paintsplash.NativeRateAirSpeed"}, {0x0232AF5C, "bla import.paintsplash.NativeRateAirSpeed"}, {0x023355A8, "bla import.paintsplash.NativeRateAirStops"},
-    {0x02330514, "bla import.paintsplash.NativeRateSlopeStops"}, {0x02329044, "bla import.paintsplash.NativeRateWalkWaits"}, {0x023290A0, "bla import.paintsplash.NativeRateWalkWaits"},
+    {0x02330514, "bla import.paintsplash.NativeRateSlopeStops"}, {0x023344C8, "bla import.paintsplash.NativeRateSlopeBegins"}, {0x0232F514, "bla import.paintsplash.NativeRateSlopeTime"}, {0x0232F7DC, "bla import.paintsplash.NativeRateRunGround"}, {0x0232A29C, "bla import.paintsplash.NativeRateAtEdge"}, {0x023346E8, "bla import.paintsplash.NativeRateAtEdge"}, {0x02329044, "bla import.paintsplash.NativeRateWalkWaits"}, {0x023290A0, "bla import.paintsplash.NativeRateWalkWaits"},
     {0x0231D184, "bla import.paintsplash.NativeRateMarioStopped"}, {0x0231D22C, "bla import.paintsplash.NativeRateMarioWay"}, {0x0231C8B0, "bla import.paintsplash.NativeRateAdd_31_31_11"}, {0x02321380, "bla import.paintsplash.NativeRateAdd_1_1_0"},
     {0x02280224, "bla import.paintsplash.NativeRateItemFloor"}, {0x0228DAB8, "bla import.paintsplash.NativeRateFigureMeets"},
     {0x022C42C8, "bla import.paintsplash.NativeRateItemBorn"},
@@ -106,7 +106,7 @@ const Code kSites[] = {
     {0x023175CC, "bla import.paintsplash.NativeRateUp_0_12"},
     {0x02319244, "bla import.paintsplash.NativeRateUpOnce_10_10_3_0"}, {0x02319F50, "bla import.paintsplash.NativeRatePart_30_1"},
     {0x0231BE54, "bla import.paintsplash.NativeRateDown_4_4"}, {0x02326B38, "bla import.paintsplash.NativeRateAdd_13_13_0"},
-    {0x0232A2AC, "bla import.paintsplash.NativeRateUpOnce_12_12_30_2668"}, {0x0232B390, "bla import.paintsplash.NativeRateUpOnce_12_12_31_2664"},
+    {0x0232A2AC, "bla import.paintsplash.NativeRateEdgeTime"}, {0x0232B390, "bla import.paintsplash.NativeRateUpOnce_12_12_31_2664"},
     {0x0232E8FC, "bla import.paintsplash.NativeRateAdd_13_13_30"}, {0x0232E978, "bla import.paintsplash.NativeRateAdd_13_13_30"},
     {0x0232E9D8, "bla import.paintsplash.NativeRateAdd_13_13_30"}, {0x0232EA00, "bla import.paintsplash.NativeRateAdd_13_13_30"},
     {0x023310BC, "bla import.paintsplash.NativeRateSmooth_12_9_0_10"}, {0x023312C4, "bla import.paintsplash.NativeRateSmooth_12_9_0_10"},
@@ -197,7 +197,7 @@ const Code kSites[] = {
 // Every place where a time that runs with the pictures decides that something is over, or a roll decides that something happens.
 const Code kTimes[] = {
     {0x021A4C4C, "bla import.paintsplash.NativeRateUntil_29_1"}, {0x0231C1F8, "bla import.paintsplash.NativeRateAddLater_13_13_0"}, {0x0231C24C, "bla import.paintsplash.NativeRateUntil_13_0"},
-    {0x0232F528, "bla import.paintsplash.NativeRateUntil_13_0"}, {0x022ACC08, "bla import.paintsplash.NativeRateUntil_30_31"},
+    {0x022ACC08, "bla import.paintsplash.NativeRateUntil_30_31"},
     {0x023692C0, "bla import.paintsplash.NativeRateUntil_9_12"}, {0x023AC5F8, "bla import.paintsplash.NativeRateUntil_0_8"},
     {0x023AC67C, "bla import.paintsplash.NativeRateUntil_0_8"}, {0x023AC6D0, "bla import.paintsplash.NativeRateUntil_11_9"},
     {0x0231C714, "bla import.paintsplash.NativeRateReached_29_10"}, {0x0231C748, "bla import.paintsplash.NativeRateReached_12_0"},
@@ -1516,7 +1516,7 @@ HLE(paintsplash, NativeRateFigureMeets) {
 
 // Someone or something that stands in the way of Mario pushes him back in four parts of the way he has gone. In a whole step that is its whole way; the sub-steps before its end only show where he would stand.
 namespace {
-constexpr release::Code kMarioMeets{0x0228289C}, kMarioMeetsThing{0x022835C0}, kGroundNormal{0x0228C168};
+constexpr release::Code kMarioMeets{0x0228289C}, kMarioMeetsThing{0x022835C0}, kGroundNormal{0x0228C168}, kSlopeBegins{0x0232F480}, kAtEdge{0x02329E18};
 void mario_meets(Cpu* c, uint32_t meets) {
     const uint32_t mario = c->r[3], other = c->r[4];
     const auto begins = load3(mario + kLastPlace);
@@ -1543,7 +1543,7 @@ void mario_meets(Cpu* c, uint32_t meets) {
 HLE(paintsplash, NativeRateMarioMeets) { mario_meets(c, kMarioMeets); }
 HLE(paintsplash, NativeRateMarioMeetsThing) { mario_meets(c, kMarioMeetsThing); }
 
-std::vector<uint32_t> called() { return {kMarioStops, kMarioMoves, kMarioMeets, kMarioMeetsThing, kGroundNormal, kObjectOf, kMoveAlong, kMeets, kDecides, kFigureMeets}; }
+std::vector<uint32_t> called() { return {kMarioStops, kMarioMoves, kMarioMeets, kMarioMeetsThing, kGroundNormal, kSlopeBegins, kAtEdge, kObjectOf, kMoveAlong, kMeets, kDecides, kFigureMeets}; }
 
 // A new item stands still for one picture before it jumps: here to the end of the whole step that made it.
 HLE(paintsplash, NativeRateItemBorn) {
@@ -1633,6 +1633,19 @@ void stops(Cpu* c, uint32_t mario, int way, int limit, double limit_ticks, bool 
 }
 HLE(paintsplash, NativeRateAirStops) { stops(c, c->r[31], 11, 12, 1, true); }
 HLE(paintsplash, NativeRateSlopeStops) { stops(c, c->r[31], 1, 10, (double)g_parts / g_step, false); }
+
+// Whether a slide begins is asked on the ground on which he stands when a whole step begins, and the time he has been on the slope grows by the whole step.
+HLE(paintsplash, NativeRateSlopeBegins) { c->r[3] = splits() && !g_rounds ? 0 : guest_call(c, kSlopeBegins, {c->r[3], c->r[4]}); }
+HLE(paintsplash, NativeRateSlopeTime) { c->f[13].ps0 = c->f[13].ps1 = (float)(c->f[13].ps0 + c->f[0].ps0 * (splits() ? (double)g_parts * g_rounds / g_step : 1)); }
+
+// Whether he runs against the end of the ground is asked where he stands at the end of a whole step, before the wall pushes him back: inside one he has not gone far enough.
+HLE(paintsplash, NativeRateAtEdge) {
+    static uint32_t kept = 0, answer = 0;
+    if (g_wholes || kept + 1 != g_picture) answer = guest_call(c, kAtEdge, {c->r[3]});
+    kept = g_picture;
+    c->r[3] = answer;
+}
+HLE(paintsplash, NativeRateEdgeTime) { c->r[12] += splits() ? g_wholes : 1; }
 
 // On a ledge he waits a moment before he walks: in the step in which that is over he goes his whole way.
 HLE(paintsplash, NativeRateWalkWaits) {
@@ -3180,7 +3193,6 @@ NATIVE_RATE_FALL(6, 8, 13, 10)
 NATIVE_RATE_FALL(6, 12, 13, 0)
 NATIVE_RATE_FALL(13, 11, 13, 12)
 NATIVE_RATE_UP_ONCE(10, 10, 3, 0)
-NATIVE_RATE_UP_ONCE(12, 12, 30, 2668)
 NATIVE_RATE_UP_ONCE(12, 12, 31, 2664)
 NATIVE_RATE_DAMP_FIRST(31, 31, 0, 31, 20)
 NATIVE_RATE_ADD_FIRST(8, 8, 12, 3, 36)
