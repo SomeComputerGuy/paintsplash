@@ -14,16 +14,44 @@
 namespace extra_worker {
 namespace {
 constexpr uint32_t kJob = 0x24, kShared = 0x10, kTester = 0x1CC;  // the job, what it points to, the object that tests rays
-constexpr uint32_t kFewestRays = 6;
+constexpr uint32_t kFewestRays = 6, kFewestThings = 8;
 
 // The game waits for every worker at the end of a pass, also for one that has not woken yet and will find nothing left
 // (up to 0.5 ms). Now whoever comes first takes the job: a worker, or the waiting thread, which then runs it itself.
-// The word at +0x48 of the worker (a free place in its first OSEvent): 0 taken, 1 offered, 2 offered to the worker only, 3 the worker ends.
-constexpr bool kWaiterWorks = false;  // not finished: with it the game still crashes at the start
+// Of the nine layers of a picture seven have at most seven things, a few microseconds of work: those wake nobody.
+// The word at +0x48 of the worker (a free place in its first OSEvent): 0 taken, 1 offered, 2 offered to the worker only, 3 the worker ends, 4 called off.
+// Characters are done carriers first: before each of the three steps the game's threads meet (counter at 0x10(r1)). A worker that
+// has not begun is not waited for there either: its job is called off and its three meetings are counted at once.
 constexpr char kJoinAsm[] = R"ASM(
+_Managers = 0x%08X
+_ModelsShared:
+lwz r5, 0x34(r30)
+b _LayerShared
+_DrawsShared:
+lwz r5, 0x34(r27)
+_LayerShared:
+lis r6, _Managers@ha
+lwz r6, _Managers@l(r6)
+lbz r6, 1(r6)
+cmpwi r6, 0
+beq _LayerSubmit
+li r6, %u
+mtctr r6
+lwz r5, 0(r5)
+_LayerThing:
+cmpwi r5, 0
+beqlr
+lwz r5, 4(r5)
+bdnz _LayerThing
+_LayerSubmit:
+b 0x%08X
+_JobInit:
+stw r0, 0x20(r31)
+stw r0, 0x48(r31)
+blr
 _JobOffer:
-lis r12, 0x%X
-lwz r12, %d(r12)
+lis r12, _Managers@ha
+lwz r12, _Managers@l(r12)
 lbz r12, 1(r12)
 li r0, 2
 cmpwi r12, 0
@@ -45,34 +73,26 @@ _JobTake:
 addi r12, r31, 0x48
 _JobTakeAgain:
 lwarx r11, 0, r12
-cmpwi r11, 0
-beq _JobGone
+cmpwi cr1, r11, 0
+li r0, 0
+beqlr cr1
+cmpwi cr1, r11, 4
+beqlr cr1
 cmpwi r11, 3
-beq _JobNone
-li r10, 0
-stwcx. r10, 0, r12
+beqlr
+stwcx. r0, 0, r12
 bne _JobTakeAgain
 lwz r0, 0x20(r31)
 blr
-_JobNone:
-li r0, 0
-blr
-_JobGone:
-mflr r0
-stwu r1, -0x10(r1)
-stw r0, 0x14(r1)
-addi r3, r31, 0x2C
-bl import.coreinit.OSWaitEvent
-lwz r0, 0x14(r1)
-mtlr r0
-addi r1, r1, 0x10
-b _JobTake
 _JobJoin:
 addi r12, r3, 0x48
 _JobJoinAgain:
 lwarx r11, 0, r12
+cmpwi cr1, r11, 4
+beq cr1, _JobMine
 cmpwi r11, 1
 bne _JobRuns
+_JobMine:
 li r10, 0
 stwcx. r10, 0, r12
 bne _JobJoinAgain
@@ -81,10 +101,12 @@ stwu r1, -0x10(r1)
 stw r0, 0x14(r1)
 stw r31, 0xC(r1)
 mr r31, r3
+beq cr1, _JobOver
 lwz r11, 0(r31)
 lwz r12, 0xC(r11)
 mtctr r12
 bctrl
+_JobOver:
 li r0, 0
 stw r0, 0x20(r31)
 addi r3, r31, 0x50
@@ -97,6 +119,21 @@ blr
 _JobRuns:
 addi r3, r3, 0x50
 b import.coreinit.OSWaitEvent
+_ActorsMeet:
+lwz r8, 0x10(r1)
+cmplw r8, r9
+bgelr
+lwz r5, 0(r28)
+addi r5, r5, 0x4C
+lwarx r7, 0, r5
+cmpwi r7, 1
+bnelr
+li r7, 4
+stwcx. r7, 0, r5
+bne _ActorsMeet
+addi r8, r8, 3
+stw r8, 0x10(r1)
+blr
 )ASM";
 }
 
@@ -158,14 +195,20 @@ blr
 _RayRoom:
 )ASM", kFewestRays, submit, submit, wait, kFewestRays, wait);
     std::string out = text + room;
-    if (kWaiterWorks) {
-        const uint32_t managers = release::Data{0x100B5ECC};
-        snprintf(text, sizeof text, kJoinAsm, (managers + 0x8000) >> 16, (int16_t)managers);
-        out += text;
-        snprintf(text, sizeof text, "0x%08X = bla _JobStop\n0x%08X = bla _JobTake\n0x%08X = bla _JobTake\n0x%08X = bla _JobOffer\n0x%08X = b _JobJoin\n",
-                 release::code(0x0263A23C), release::code(0x0263A084), release::code(0x0263A0B8), release::code(0x0263A2F8), wait);
-        out += text;
-    }
+    snprintf(text, sizeof text, kJoinAsm, (uint32_t)release::Data{0x100B5ECC}, kFewestThings, submit);
+    out += text;
+    snprintf(text, sizeof text, "0x%08X = bla _JobInit\n0x%08X = bla _JobStop\n0x%08X = bla _JobTake\n0x%08X = bla _JobTake\n0x%08X = bla _JobOffer\n0x%08X = b _JobJoin\n",
+             release::code(0x0263A12C), release::code(0x0263A23C), release::code(0x0263A084), release::code(0x0263A0B8), release::code(0x0263A2F8), wait);
+    out += text;
+    snprintf(text, sizeof text, "0x%08X = bla _ActorsMeet\n", release::code(0x0228D0C8));
+    out += text;
+    // a worker that comes too late waits again in the game's own place, not in ours: save states keep where a thread waits
+    snprintf(text, sizeof text, "0x%08X = beq 0x%08X\n0x%08X = beq cr1, 0x%08X\n0x%08X = b 0x%08X\n", release::code(0x0263A08C), release::code(0x0263A0C4),
+             release::code(0x0263A0C4), release::code(0x0263A0B0), release::code(0x0263A0C8), release::code(0x0263A0CC));
+    out += text;
+    snprintf(text, sizeof text, "0x%08X = bla _ModelsShared\n0x%08X = bla _ModelsShared\n0x%08X = bla _ModelsShared\n0x%08X = bla _DrawsShared\n0x%08X = bla _DrawsShared\n",
+             release::code(0x02379968), release::code(0x023799B8), release::code(0x02379AB8), release::code(0x02379CB4), release::code(0x02379D08));
+    out += text;
     // the second drawing pass has two jobs: waking a third thread for it only costs
     snprintf(text, sizeof text, "0x%08X = b 0x%08X\n0x%08X = b 0x%08X\n0x%08X = bla _RaySubmit\n0x%08X = bla _RayWait\n",
              release::code(0x02379AC8), release::code(0x02379B0C), release::code(0x02379B40), release::code(0x02379BA8),
