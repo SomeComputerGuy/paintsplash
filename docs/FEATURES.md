@@ -38,6 +38,7 @@
 - HDR for a TV or monitor that has it: the light above white that the Wii U cut off, with a setting for the brightness of white (off by default)
 - Depth of field on or off
 - Bloom strength
+- Fewer short stops in new places: many effects are prepared in the background while you play, from your own game files
 - Performance overlay
 - Find the best settings: measures for about a minute what the device can hold, then asks
 - Profiles for the AYN Thor, Shield TV Pro, Pixel 10/11, Pixel 10/11 Pro and Orange Pi 5
