@@ -23,8 +23,10 @@
     <string name="pc_level_map_hint">Shows a map of the level in the GamePad window while you play. Off: the GamePad picture of the game.</string>
     <string name="pc_cut_top">Cutouts in the game window</string>
     <string name="pc_cut_top_hint">While cutting out, the picture you draw on is in the game window. Off: it stays in the GamePad window.</string>
-    <string name="pc_page_advanced_hint">CPU wait fix, log, shader cache</string>
-    <string name="opt_page_advanced_hint">VSync, CPU wait fix, log, shader cache</string>
+    <string name="opt_page_controller_hint">See and try what each button does, or change it; sticks; controllers that aren\'t recognised; Wii controllers</string>
+    <string name="opt_perf_hint">Frame rate, frame time, load, temperatures, battery, settings in use</string>
+    <string name="pc_page_advanced_hint">Extra game thread, CPU wait fix, log, shader cache</string>
+    <string name="opt_page_advanced_hint">VSync, extra game thread, CPU wait fix, log, shader cache</string>
     <string name="pc_rumble_hint">On the controller you used last</string>
     <string name="pc_controller_note">Hold %1$s for the settings. Press %2$s for the Game Menu.</string>
     <string name="pc_keyboard">Keyboard</string>
@@ -76,6 +78,7 @@
     <string name="update_no_file">Paint Splash %1$s is out, but the download for this computer is not ready yet. Try again later.</string>
     <string name="update_info">The new version comes from the project\'s page on GitHub. Before it is installed, Paint Splash checks that the file is complete and is the one published there.</string>
     <string name="pc_update_folder">This copy of Paint Splash can\'t replace its own files here:\n%1$s\n\nYou can download the new version from GitHub:\n%2$s</string>
+    <string name="pc_update_flatpak">Paint Splash is installed as a Flatpak, so your system replaces it. Download the new .flatpak file from GitHub, close Paint Splash and open the file to install it:\n%1$s\n\nYour game, saves and settings stay.</string>
     <string name="pc_update_page">You can download the new version from GitHub:\n%1$s</string>
     <string name="pc_update_open">Open page</string>
     <string name="pc_update_curl">Paint Splash needs the system library libcurl to look for updates, and it was not found. Install it, or download new versions from GitHub:\n%1$s</string>

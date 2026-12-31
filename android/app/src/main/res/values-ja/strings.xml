@@ -271,11 +271,11 @@
     <string name="opt_off">オフ</string>
     <string name="opt_on">オン</string>
     <string name="opt_page_touch">タッチボタンの配置</string>
-    <string name="opt_page_touch_hint">ボタンの移動、大きさ、表示、Lスティック</string>
+    <string name="opt_page_touch_hint">ボタンの移動、大きさ、表示、Lスティック、タッチ時の振動</string>
     <string name="opt_face_down">裏返すとポーズ</string>
     <string name="opt_face_down_hint">画面を下にして置くと、ゲームがポーズして画面が消えます。持ち上げると続きから遊べます。テレビや別の画面をつないでいる間ははたらきません。</string>
     <string name="opt_page_controller">ボタンの設定</string>
-    <string name="opt_page_controller_hint">各ボタンのはたらきを見て、ためし押ししたり、変えたりできます</string>
+    <string name="opt_page_controller_hint">各ボタンのはたらきを見て、ためし押ししたり、変えたりできます。スティックの調整もここです</string>
     <string name="opt_easy_buttons">かんたんボタン</string>
     <string name="opt_easy_buttons_hint">%1$sで設定を開きます。%2$sでクリア済みのコースを出ます（ワールドマップではゲームメニューを開きます）。コースでは%3$sでゲームメニューを開き、%4$sで閉じます。</string>
     <string name="opt_button_pictures">ボタンの絵</string>
@@ -293,7 +293,7 @@
     <string name="opt_edge_smoothing_hint">ゲームの方式は画面全体を少しやわらげます。SMAAは輪郭だけを探すのでくっきりしますが、GPUの負担は増えます。オフは一番くっきりで、高解像度におすすめです。</string>
     <string name="opt_edge_smoothing_game">ゲームの方式</string>
     <string name="opt_page_quality">画質</string>
-    <string name="opt_page_quality_hint">ふちのなめらかさ、背景のぼかし、光の広がり、影、テクスチャ</string>
+    <string name="opt_page_quality_hint">ふちのなめらかさ、背景のぼかし、光の広がり、影、太陽の影、HDR、テクスチャ、高速シェーダー</string>
     <string name="opt_page_looks">色とくっきり感</string>
     <string name="opt_page_looks_hint">くっきり、色の濃さ、明るさ、コントラスト、ガンマ</string>
     <string name="opt_sharpening">くっきり</string>
@@ -311,8 +311,8 @@
     <string name="opt_group_more">その他</string>
     <string name="opt_page_states">途中セーブ</string>
     <string name="opt_group_delete">データの削除</string>
-    <string name="opt_page_advanced_hint">VSync、マルチスレッド描画、CPU待機の修正、ログ、シェーダーキャッシュ</string>
-    <string name="opt_page_advanced_hint_driver">GPUドライバー、VSync、マルチスレッド描画、CPU待機の修正、ログ、シェーダーキャッシュ</string>
+    <string name="opt_page_advanced_hint">VSync、マルチスレッド描画、ゲームスレッドの追加、CPU待機の修正、ログ、シェーダーキャッシュ</string>
+    <string name="opt_page_advanced_hint_driver">GPUドライバー、VSync、マルチスレッド描画、ゲームスレッドの追加、CPU待機の修正、ログ、シェーダーキャッシュ</string>
     <string name="opt_onscreen">タッチボタン</string>
     <string name="opt_onscreen_hint">「タッチで表示」はコントローラー使用中に隠れ、タッチで戻ります。「表示しない」のときは、戻るジェスチャーか%1$sの長押しで設定を開きます。</string>
     <string name="opt_onscreen_hint_easy">「タッチで表示」はコントローラー使用中に隠れ、タッチで戻ります。「表示しない」のときは、戻るジェスチャーか%1$sで設定を開きます。</string>
@@ -348,7 +348,8 @@
     <string name="opt_packs">Modパック</string>
     <string name="opt_packs_hint">CemuのグラフィックパックやModを.zip・.rar・.7zから読み込みます。</string>
     <string name="opt_perf">パフォーマンス表示</string>
-    <string name="opt_perf_hint">フレームレート、負荷、温度、バッテリーを表示します。</string>
+    <string name="opt_perf_hint">フレームレート、フレーム時間、負荷、温度、バッテリー、使用中の設定、位置</string>
+    <string name="opt_perf_hint_tv">フレームレート、フレーム時間、負荷、温度、使用中の設定</string>
     <string name="opt_detailed_log">詳細ログ</string>
     <string name="opt_detailed_log_hint">パフォーマンスのデータをログに追加します。問題を報告するときだけ必要です。</string>
     <string name="opt_perf_move">表示位置を動かす</string>
@@ -782,12 +783,17 @@
     </string-array>
     <string name="opt_group_touch">タッチ画面</string>
     <string name="opt_group_sound">サウンド</string>
+    <string name="opt_group_volume">音量</string>
+    <string name="opt_group_speakers">スピーカー</string>
     <string name="opt_group_saving">セーブ</string>
     <string name="opt_group_picture">映像</string>
     <string name="opt_group_controller">コントローラー</string>
     <string name="opt_group_text">文字とメニュー</string>
     <string name="opt_group_playing">プレイ中</string>
-    <string name="opt_group_mods">ゲームの調整</string>
+    <string name="opt_group_modifiers">チャレンジとチート</string>
+    <string name="opt_group_battles">バトルとカード</string>
+    <string name="opt_group_speech">会話</string>
+    <string name="opt_group_start">ゲームの開始</string>
     <string name="opt_group_cheats">チート</string>
     <string name="cheats_backup">チートを使う前に、セーブデータをバックアップしてください。</string>
     <string name="opt_cheats">チートを有効にする</string>

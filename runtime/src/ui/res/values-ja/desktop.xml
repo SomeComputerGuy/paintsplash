@@ -23,8 +23,10 @@
     <string name="pc_level_map_hint">プレイ中、GamePadのウィンドウにコースのマップを表示します。オフ：ゲームのGamePad画面。</string>
     <string name="pc_cut_top">キリトリをゲームのウィンドウに表示</string>
     <string name="pc_cut_top_hint">キリトリ中、線を描く画面をゲームのウィンドウに表示します。オフ：GamePadのウィンドウのままです。</string>
-    <string name="pc_page_advanced_hint">CPU待機の修正、ログ、シェーダーキャッシュ</string>
-    <string name="opt_page_advanced_hint">VSync、CPU待機の修正、ログ、シェーダーキャッシュ</string>
+    <string name="opt_page_controller_hint">各ボタンのはたらきを見て、ためし押ししたり、変えたりできます。スティックの調整もここです。認識されないコントローラーやWiiのコントローラーもここです</string>
+    <string name="opt_perf_hint">フレームレート、フレーム時間、負荷、温度、バッテリー、使用中の設定</string>
+    <string name="pc_page_advanced_hint">ゲームスレッドの追加、CPU待機の修正、ログ、シェーダーキャッシュ</string>
+    <string name="opt_page_advanced_hint">VSync、ゲームスレッドの追加、CPU待機の修正、ログ、シェーダーキャッシュ</string>
     <string name="pc_rumble_hint">最後に使ったコントローラーを振動させます。</string>
     <string name="pc_controller_note">%1$sを長押しすると設定、%2$sを押すとゲームメニューが開きます。</string>
     <string name="pc_keyboard">キーボード</string>
@@ -76,6 +78,7 @@
     <string name="update_no_file">Paint Splash %1$sが公開されていますが、このパソコン用のダウンロードはまだ準備中です。あとでもう一度試してください。</string>
     <string name="update_info">新しいバージョンはGitHubのプロジェクトのページから届きます。インストールの前に、ファイルが完全で、公開されているものと同じかを確認します。</string>
     <string name="pc_update_folder">この場所ではPaint Splashのファイルを入れかえることができません:\n%1$s\n\n新しいバージョンはGitHubからダウンロードできます:\n%2$s</string>
+    <string name="pc_update_flatpak">Paint SplashはFlatpakとしてインストールされているため、システムが入れかえます。GitHubから新しい.flatpakファイルをダウンロードし、Paint Splashを終了してから、ファイルを開いてインストールしてください:\n%1$s\n\nゲーム、セーブデータ、設定はそのまま残ります。</string>
     <string name="pc_update_page">新しいバージョンはGitHubからダウンロードできます:\n%1$s</string>
     <string name="pc_update_open">ページを開く</string>
     <string name="pc_update_curl">アップデートを確認するには、システムのライブラリlibcurlが必要ですが、見つかりませんでした。インストールするか、新しいバージョンをGitHubからダウンロードしてください:\n%1$s</string>

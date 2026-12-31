@@ -14,6 +14,7 @@ namespace {
 constexpr Color kInk = 0xFF2B2E24, kDark = 0xFF1E1923, kWash = 0x78FFFFFF, kDim = 0x99203448;
 constexpr float kTitleSize = 22, kHintSize = 17, kHeadSize = 24, kHeadBig = 26, kRowGap = 8, kSectionGap = 16, kIndent = 28, kGutter = 25, kLine = 1.19f;
 constexpr float kChosenText = 1.12f, kChosenPlate = 1.08f, kChosenHeight = 1.2f, kSlide = 0.8f, kPageStep = 0.7f, kPeekIn = 0.7f, kPeekFps = 60, kLean = 10, kCursorSwing = 0.12f, kCursorPeriod = 0.8f;
+constexpr float kTabMargin = 0.2f, kCorner = 200 / 276.0f, kCornerEdge = 0.2f;  // of a tab's height
 constexpr int kSliderStep = 5;
 constexpr Color kDotColor = 0xFFD9480F;
 constexpr float kDot = 9;
@@ -24,7 +25,7 @@ struct Look {
     Color dark;
 };
 constexpr Look kAmber{"Item.00", "Item.03", 0xFF9E5A0C}, kBlue{"Panel.00", "Panel.03", 0xFF1C82B6}, kCoral{"Status.00", "Status.03", 0xFF94291C};
-constexpr Look kLooks[] = {kAmber, kBlue, kCoral, kAmber, kBlue};
+constexpr Look kLooks[] = {kAmber, kBlue, kCoral};
 
 Color muted(Color c) {
     constexpr Color to = 0xFF5E7884;
@@ -548,7 +549,9 @@ void SettingsView::draw_tabs(Canvas& c, const GameArt& art, Rect page, float tal
         w.push_back(f.width(names.back(), 1) / f.height(1));
     }
     const bool has_music = on_music && art.get("Manual.01") && art.get("Manual.02") && art.get("ThmbSnd.02") && art.get("ThmbSnd.07");
-    const float margin = tall * 0.3f, gap = tall * 0.12f, side = (has_music ? tall + gap : 0) + (on_info ? tall + gap : 0), avail = page.w - (n - 1) * gap - side;
+    // the two round buttons stand at the edges of the picture, beside the page
+    const float margin = tall * kTabMargin, gap = tall * 0.12f, corner = tall * kCorner, edge = tall * kCornerEdge, beside = std::max(0.0f, edge + corner - page.x + gap);
+    const float avail = page.w - (n - 1) * gap - (has_music ? beside : 0) - (on_info ? beside : 0);
     cell_ = tall * 0.58f;
     for (int chosen = 0; chosen < n; chosen++) {
         float sum = 0, margins = 0;
@@ -561,12 +564,12 @@ void SettingsView::draw_tabs(Canvas& c, const GameArt& art, Rect page, float tal
     tab_at_.clear();
     float x = page.x;
     if (has_music) {
-        music_at_ = {page.x, page.y, tall, tall};
-        const Rect at = scaled(music_at_, top_ == kMusic && zone_ == kTabs ? 1 : 0.9f);
+        music_at_ = {edge, page.y + edge, corner, corner};
+        const Rect at = scaled(music_at_, top_ == kMusic && zone_ == kTabs ? kChosenPlate : 1);
         fitted(c, art.get(music_on ? "Manual.01" : "Manual.02"), at, 1);
         fitted(c, art.get(music_on ? "ThmbSnd.02" : "ThmbSnd.07"), at, 0.85f);
-        if (top_ == kMusic && zone_ == kTabs) cursor(c, art, music_at_, tall * kCursorSize * 0.8f);
-        x += tall + gap;
+        if (top_ == kMusic && zone_ == kTabs) cursor(c, art, music_at_, corner * kCursorSize);
+        x += beside;
     } else music_at_ = {};
     for (int i = 0; i < n; i++) {
         const bool on = i == tab_;
@@ -586,8 +589,8 @@ void SettingsView::draw_tabs(Canvas& c, const GameArt& art, Rect page, float tal
         info_at_ = {};
         return;
     }
-    info_at_ = {page.right() - tall, page.y, tall, tall};
-    const Rect at = scaled(info_at_, top_ == kInfo && zone_ == kTabs ? 1 : 0.9f);
+    info_at_ = {c.width() - edge - corner, page.y + edge, corner, corner};
+    const Rect at = scaled(info_at_, top_ == kInfo && zone_ == kTabs ? kChosenPlate : 1);
     const ImagePtr plate = art.get("Manual.01"), mark = art.get("lg_UI_Fld_Tab_ManualQ.00");
     if (plate && mark) {
         fitted(c, plate, at, 1);
@@ -597,7 +600,7 @@ void SettingsView::draw_tabs(Canvas& c, const GameArt& art, Rect page, float tal
         centred(c, U"?", kTitle, at, at.h * 0.7f, kWhite, kDark);
     }
     if (top_ != kInfo || zone_ != kTabs) return;
-    cursor(c, art, info_at_, tall * kCursorSize * 0.8f);
+    cursor(c, art, info_at_, corner * kCursorSize);
 }
 
 void SettingsView::draw_peekers(Canvas& c, Rect page, float unit) const {

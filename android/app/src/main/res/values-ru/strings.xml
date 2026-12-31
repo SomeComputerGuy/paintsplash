@@ -271,11 +271,11 @@
     <string name="opt_off">ВЫКЛ</string>
     <string name="opt_on">ВКЛ</string>
     <string name="opt_page_touch">Раскладка кнопок на экране</string>
-    <string name="opt_page_touch_hint">Перемещение, размер и скрытие кнопок; левый стик</string>
+    <string name="opt_page_touch_hint">Перемещение, размер и скрытие кнопок; левый стик; вибрация при касании</string>
     <string name="opt_face_down">Экраном вниз = пауза</string>
     <string name="opt_face_down_hint">Если положить устройство экраном вниз, игра встаёт на паузу, а экран гаснет. Поднимите его, чтобы продолжить. Не работает, пока подключён телевизор или другой экран.</string>
     <string name="opt_page_controller">Настройка кнопок</string>
-    <string name="opt_page_controller_hint">Посмотреть и попробовать, что делает каждая кнопка, или изменить её</string>
+    <string name="opt_page_controller_hint">Посмотреть и попробовать, что делает каждая кнопка, или изменить её; стики</string>
     <string name="opt_easy_buttons">Простые кнопки</string>
     <string name="opt_easy_buttons_hint">%1$s открывает настройки; %2$s выводит из пройденного уровня, а на карте мира открывает меню игры. На уровне %3$s открывает меню игры, %4$s закрывает его.</string>
     <string name="opt_button_pictures">Изображения кнопок</string>
@@ -293,7 +293,7 @@
     <string name="opt_edge_smoothing_hint">Способ игры слегка смягчает всё изображение. SMAA ищет сами края: изображение чётче, но нагрузка на графический чип больше. Выкл.: чётче всего; лучше при высоком разрешении.</string>
     <string name="opt_edge_smoothing_game">Как в игре</string>
     <string name="opt_page_quality">Качество изображения</string>
-    <string name="opt_page_quality_hint">Сглаживание краёв, глубина резкости, свечение, тени, фильтрация текстур</string>
+    <string name="opt_page_quality_hint">Сглаживание краёв, глубина резкости, свечение, тени, чёткие тени от солнца, HDR, фильтрация текстур, быстрые шейдеры</string>
     <string name="opt_page_looks">Цвета и резкость</string>
     <string name="opt_page_looks_hint">Резкость, насыщенность, яркость, контраст, гамма</string>
     <string name="opt_sharpening">Резкость</string>
@@ -311,8 +311,8 @@
     <string name="opt_group_more">Ещё</string>
     <string name="opt_page_states">Слоты сохранений</string>
     <string name="opt_group_delete">Удаление данных</string>
-    <string name="opt_page_advanced_hint">VSync, многопоточная отрисовка, исправление ожидания CPU, журнал, кэш шейдеров</string>
-    <string name="opt_page_advanced_hint_driver">Драйвер GPU, VSync, многопоточная отрисовка, исправление ожидания CPU, журнал, кэш шейдеров</string>
+    <string name="opt_page_advanced_hint">VSync, многопоточная отрисовка, дополнительный поток игры, исправление ожидания CPU, журнал, кэш шейдеров</string>
+    <string name="opt_page_advanced_hint_driver">Драйвер GPU, VSync, многопоточная отрисовка, дополнительный поток игры, исправление ожидания CPU, журнал, кэш шейдеров</string>
     <string name="opt_onscreen">Кнопки на экране</string>
     <string name="opt_onscreen_hint">До касания: скрыты, пока вы играете на геймпаде, и возвращаются при касании экрана. Никогда: настройки открываются жестом «Назад» или удержанием %1$s.</string>
     <string name="opt_onscreen_hint_easy">До касания: скрыты, пока вы играете на геймпаде, и возвращаются при касании экрана. Никогда: настройки открываются жестом «Назад» или кнопкой %1$s.</string>
@@ -348,7 +348,8 @@
     <string name="opt_packs">Наборы модов</string>
     <string name="opt_packs_hint">Графические паки Cemu и моды файлов игры, импортированные из .zip, .rar и .7z</string>
     <string name="opt_perf">Оверлей производительности</string>
-    <string name="opt_perf_hint">Частота кадров, нагрузка, температуры, батарея</string>
+    <string name="opt_perf_hint">Частота кадров, время кадра, нагрузка, температуры, батарея, текущие настройки, положение</string>
+    <string name="opt_perf_hint_tv">Частота кадров, время кадра, нагрузка, температуры, текущие настройки</string>
     <string name="opt_detailed_log">Подробный журнал</string>
     <string name="opt_detailed_log_hint">Добавляет в журнал статистику производительности. Нужно, только если вы сообщаете о проблеме.</string>
     <string name="opt_perf_move">Двигать оверлей</string>
@@ -775,12 +776,17 @@
     </string-array>
     <string name="opt_group_touch">Сенсорный экран</string>
     <string name="opt_group_sound">Звук</string>
+    <string name="opt_group_volume">Громкость</string>
+    <string name="opt_group_speakers">Колонки</string>
     <string name="opt_group_saving">Сохранение</string>
     <string name="opt_group_picture">Изображение</string>
     <string name="opt_group_controller">Геймпад</string>
     <string name="opt_group_text">Текст и меню</string>
     <string name="opt_group_playing">Во время игры</string>
-    <string name="opt_group_mods">Изменения игры</string>
+    <string name="opt_group_modifiers">Испытания и читы</string>
+    <string name="opt_group_battles">Бои и карты</string>
+    <string name="opt_group_speech">Разговоры</string>
+    <string name="opt_group_start">Начало игры</string>
     <string name="opt_group_cheats">Читы</string>
     <string name="cheats_backup">Сделайте копию сохранения игры, прежде чем использовать читы.</string>
     <string name="opt_cheats">Включить читы</string>

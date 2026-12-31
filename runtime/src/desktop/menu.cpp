@@ -61,7 +61,7 @@ namespace fs = std::filesystem;
 constexpr int kFrame = 33, kStick = 20000, kRest = 8000, kPictureWidth = 336;
 constexpr Uint64 kRepeatAfter = 400, kRepeatEvery = 110, kPictureLater = 1500;
 constexpr int kMinutes[] = {0, 2, 5, 10}, kBloom[] = {0, 25, 50, 75, 100}, kAround[] = {70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120, 125, 130}, kSaturations[] = {0, 25, 50, 75, 90, 100, 110, 125, 150, 175, 200}, kShadows[] = {0, 1, 2}, kFsr[] = {0, 1}, kScales[] = {0, 50, 75, 100, 150, 200, 300, 400};
-constexpr int kBoosts = 15, kModsTab = 4;
+constexpr int kBoosts = 15, kModsTab = 5;
 struct Language {
     const char *code, *name;
 };
@@ -407,7 +407,9 @@ std::vector<Row> graphics() {
     two.hint = text("pc_two_windows_hint", {second_window_key()});
     two.usual = 0;
     const Row profile{.kind = Row::Choice, .label = text("opt_profile"), .hint = text("opt_profile_hint"), .values = profiles::names(), .at = profiles::chosen(), .act = profiles::choose};
-    std::vector<Row> rows = {heading("opt_group_picture"), profile, best_menu::row(), best_menu::hint_row(), page("opt_page_res", text("opt_page_res_hint"), resolutions),
+    Row resolution_page = page("opt_page_res", text("opt_page_res_hint"), resolutions);
+    resolution_page.values = {scale_name(options::saved("res_scale", 0), 720)};
+    std::vector<Row> rows = {heading("opt_group_picture"), profile, best_menu::row(), best_menu::hint_row(), resolution_page,
             aspect(),
             rate, lossless::row(), page("opt_page_quality", text("opt_page_quality_hint"), quality), page("opt_page_looks", text("opt_page_looks_hint"), looks),
             overlay::row(), heading("opt_page_screen"),
@@ -490,6 +492,18 @@ Row volume(const char* key, const char* label, const char* hint) {
     return {.kind = Row::Slider, .label = text(label), .hint = text(hint), .values = {text("opt_volume_percent", {std::to_string(at)})}, .at = at, .act = [key](int to) { options::set(key, to); }, .usual = 100};
 }
 
+std::vector<Row> sound() {
+    std::vector<std::string> boosts = {text("opt_off")};
+    for (int i = 1; i <= kBoosts; i++) boosts.push_back(text("opt_audio_boost_db", {std::to_string(i)}));
+    Row boost{.kind = Row::Choice, .label = text("opt_audio_boost"), .hint = text("opt_audio_boost_hint"), .values = boosts,
+              .at = std::clamp(options::number("audio_boost_db", 0), 0, kBoosts), .act = [](int i) { options::set("audio_boost_db", i); }, .wrap = false, .usual = 0};
+    return {heading("opt_group_volume"), volume("music_volume", "opt_music_volume", "opt_music_volume_hint"),
+            volume("effects_volume", "opt_effects_volume", "opt_effects_volume_hint"),
+            volume("background_volume", "opt_background_volume", "opt_background_volume_hint"),
+            volume("gamepad_volume", "opt_gamepad_volume", "opt_gamepad_volume_hint"), boost,
+            heading("opt_group_speakers"), toggle("opt_surround", "opt_surround_hint", "surround_sound", false), speaker_menu::row()};
+}
+
 std::vector<Row> game() {
     std::vector<const Language*> offered;
     for (const Language& l : kLanguages)
@@ -502,14 +516,7 @@ std::vector<Row> game() {
     }
     language.act = [offered](int i) { options::set("language", offered[i]->code); };
     language.enabled = offered.size() > 1;
-    std::vector<std::string> boosts = {text("opt_off")};
-    for (int i = 1; i <= kBoosts; i++) boosts.push_back(text("opt_audio_boost_db", {std::to_string(i)}));
-    Row boost{.kind = Row::Choice, .label = text("opt_audio_boost"), .hint = text("opt_audio_boost_hint"), .values = boosts,
-              .at = std::clamp(options::number("audio_boost_db", 0), 0, kBoosts), .act = [](int i) { options::set("audio_boost_db", i); }, .wrap = false, .usual = 0};
-    std::vector<Row> rows = {heading("opt_group_sound"), volume("music_volume", "opt_music_volume", "opt_music_volume_hint"),
-            volume("effects_volume", "opt_effects_volume", "opt_effects_volume_hint"),
-            volume("background_volume", "opt_background_volume", "opt_background_volume_hint"),
-            volume("gamepad_volume", "opt_gamepad_volume", "opt_gamepad_volume_hint"), boost, toggle("opt_surround", "opt_surround_hint", "surround_sound", false), speaker_menu::row(), heading("opt_group_text"), language, heading("opt_group_files"),
+    std::vector<Row> rows = {heading("opt_group_text"), language, heading("opt_group_files"),
             {.kind = Row::Open, .label = text("opt_check_files"), .hint = text("opt_check_files_hint"), .act = [](int) { start_check(); }}, folders_menu::row(), heading("opt_group_trouble"), safe_mode(), reset_settings(), heading("opt_group_delete"),
             files_menu::remove_game()};
     if (!options::is_plain())  // in safe mode "Restart normally" is this button
@@ -535,8 +542,8 @@ void show(bool bare = false) {
     g_window = windows::lend();
     ss::set_pause(ss::kPauseMenu, true);
     pad::hold(true);
-    g_view.tabs = {{text("opt_saves"), with_reset(saves)}, {text("opt_graphics"), with_reset(graphics)}, {text("opt_controls"), with_reset(controls_menu::rows)},
-                   {text("opt_game"), with_reset(game)}, {text("opt_mods"), with_reset(mods_menu::rows)}};
+    g_view.tabs = {{text("opt_saves"), with_reset(saves)}, {text("opt_graphics"), with_reset(graphics)}, {text("opt_group_sound"), with_reset(sound)},
+                   {text("opt_controls"), with_reset(controls_menu::rows)}, {text("opt_game"), with_reset(game)}, {text("opt_mods"), with_reset(mods_menu::rows)}};
     g_view.quit = text("opt_quit");
     g_view.back = text("opt_back");
     g_view.on_close = leave_menu;

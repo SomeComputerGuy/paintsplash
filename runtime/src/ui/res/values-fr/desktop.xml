@@ -23,8 +23,10 @@
     <string name="pc_level_map_hint">Affiche une carte du niveau dans la fenêtre du GamePad pendant que vous jouez. Non : l\'image du GamePad du jeu.</string>
     <string name="pc_cut_top">Découpage dans la fenêtre du jeu</string>
     <string name="pc_cut_top_hint">Pendant un découpage, l\'image sur laquelle vous dessinez est dans la fenêtre du jeu. Non : elle reste dans la fenêtre du GamePad.</string>
-    <string name="pc_page_advanced_hint">Correctif d\'attente CPU, journal, cache des shaders</string>
-    <string name="opt_page_advanced_hint">VSync, correctif d\'attente CPU, journal, cache des shaders</string>
+    <string name="opt_page_controller_hint">Voir et essayer ce que fait chaque bouton, ou le changer ; sticks ; manettes non reconnues ; manettes Wii</string>
+    <string name="opt_perf_hint">Fréquence d\'images, temps par image, charge, températures, batterie, réglages utilisés</string>
+    <string name="pc_page_advanced_hint">Thread de jeu supplémentaire, correctif d\'attente CPU, journal, cache des shaders</string>
+    <string name="opt_page_advanced_hint">VSync, thread de jeu supplémentaire, correctif d\'attente CPU, journal, cache des shaders</string>
     <string name="pc_rumble_hint">Sur la dernière manette utilisée</string>
     <string name="pc_controller_note">Maintenez %1$s pour ouvrir les réglages. Appuyez sur %2$s pour le menu du jeu.</string>
     <string name="pc_keyboard">Clavier</string>
@@ -76,6 +78,7 @@
     <string name="update_no_file">Paint Splash %1$s est sorti, mais le téléchargement pour cet ordinateur n\'est pas encore prêt. Réessayez plus tard.</string>
     <string name="update_info">La nouvelle version vient de la page du projet sur GitHub. Avant de l\'installer, Paint Splash vérifie que le fichier est complet et correspond à celui publié sur cette page.</string>
     <string name="pc_update_folder">Cette copie de Paint Splash ne peut pas remplacer ses propres fichiers ici :\n%1$s\n\nVous pouvez télécharger la nouvelle version sur GitHub :\n%2$s</string>
+    <string name="pc_update_flatpak">Paint Splash est installé en Flatpak : c\'est votre système qui le remplace. Téléchargez le nouveau fichier .flatpak sur GitHub, fermez Paint Splash et ouvrez le fichier pour l\'installer :\n%1$s\n\nVotre jeu, vos sauvegardes et vos réglages restent en place.</string>
     <string name="pc_update_page">Vous pouvez télécharger la nouvelle version sur GitHub :\n%1$s</string>
     <string name="pc_update_open">Ouvrir la page</string>
     <string name="pc_update_curl">Pour rechercher des mises à jour, Paint Splash a besoin de la bibliothèque système libcurl, qui est introuvable. Installez-la ou téléchargez les nouvelles versions sur GitHub :\n%1$s</string>

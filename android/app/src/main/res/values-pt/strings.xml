@@ -267,11 +267,11 @@
     <string name="opt_off">DESLIGADO</string>
     <string name="opt_on">LIGADO</string>
     <string name="opt_page_touch">Disposição dos controlos no ecrã</string>
-    <string name="opt_page_touch_hint">Mover, redimensionar ou esconder botões; stick esquerdo</string>
+    <string name="opt_page_touch_hint">Mover, redimensionar ou esconder botões; stick esquerdo; vibrar ao tocar</string>
     <string name="opt_face_down">Virado para baixo = pausa</string>
     <string name="opt_face_down_hint">Com o dispositivo pousado de ecrã para baixo, o jogo fica em pausa e o ecrã desliga-se. Pega nele para continuar. Não faz nada enquanto houver uma TV ou outro ecrã ligado.</string>
     <string name="opt_page_controller">Configurar botões</string>
-    <string name="opt_page_controller_hint">Vê e experimenta o que cada botão faz, ou muda-o</string>
+    <string name="opt_page_controller_hint">Vê e experimenta o que cada botão faz, ou muda-o; sticks</string>
     <string name="opt_easy_buttons">Botões fáceis</string>
     <string name="opt_easy_buttons_hint">%1$s abre as definições; %2$s sai de um nível concluído ou, no mapa do mundo, abre o menu do jogo. Num nível, %3$s abre o menu do jogo e %4$s fecha-o.</string>
     <string name="opt_button_pictures">Imagens dos botões</string>
@@ -289,7 +289,7 @@
     <string name="opt_edge_smoothing_hint">A do jogo suaviza um pouco a imagem toda. SMAA procura os contornos: a imagem fica mais nítida, mas exige mais do chip gráfico. Desligado: o mais nítido; melhor em alta resolução.</string>
     <string name="opt_edge_smoothing_game">A do jogo</string>
     <string name="opt_page_quality">Qualidade da imagem</string>
-    <string name="opt_page_quality_hint">Suavização de contornos, profundidade de campo, bloom, sombras, filtragem de texturas</string>
+    <string name="opt_page_quality_hint">Suavização de contornos, profundidade de campo, bloom, sombras, sombras do sol mais nítidas, HDR, filtragem de texturas, shaders mais rápidos</string>
     <string name="opt_page_looks">Cores e nitidez</string>
     <string name="opt_page_looks_hint">Nitidez, saturação, brilho, contraste, gama</string>
     <string name="opt_sharpening">Nitidez</string>
@@ -307,8 +307,8 @@
     <string name="opt_group_more">Mais</string>
     <string name="opt_page_states">Estados guardados</string>
     <string name="opt_group_delete">Apagar dados</string>
-    <string name="opt_page_advanced_hint">VSync, renderização multithread, correção de espera da CPU, registo, cache de shaders</string>
-    <string name="opt_page_advanced_hint_driver">Driver da GPU, VSync, renderização multithread, correção de espera da CPU, registo, cache de shaders</string>
+    <string name="opt_page_advanced_hint">VSync, renderização multithread, thread de jogo adicional, correção de espera da CPU, registo, cache de shaders</string>
+    <string name="opt_page_advanced_hint_driver">Driver da GPU, VSync, renderização multithread, thread de jogo adicional, correção de espera da CPU, registo, cache de shaders</string>
     <string name="opt_onscreen">Controlos no ecrã</string>
     <string name="opt_onscreen_hint">Até tocar: escondidos enquanto usas um comando, voltam quando tocas no ecrã. Nunca: abre as definições com o gesto de retroceder ou mantendo %1$s premido.</string>
     <string name="opt_onscreen_hint_easy">Até tocar: escondidos enquanto usas um comando, voltam quando tocas no ecrã. Nunca: abre as definições com o gesto de retroceder ou com %1$s.</string>
@@ -344,7 +344,8 @@
     <string name="opt_packs">Pacotes de mods</string>
     <string name="opt_packs_hint">Pacotes gráficos Cemu e mods de ficheiros do jogo, importados de ficheiros .zip, .rar e .7z</string>
     <string name="opt_perf">Sobreposição de desempenho</string>
-    <string name="opt_perf_hint">Taxa de fotogramas, carga, temperaturas, bateria</string>
+    <string name="opt_perf_hint">Taxa de fotogramas, tempo de fotograma, carga, temperaturas, bateria, definições em uso, posição</string>
+    <string name="opt_perf_hint_tv">Taxa de fotogramas, tempo de fotograma, carga, temperaturas, definições em uso</string>
     <string name="opt_detailed_log">Registo detalhado</string>
     <string name="opt_detailed_log_hint">Acrescenta estatísticas de desempenho ao registo. Só é preciso para relatar um problema.</string>
     <string name="opt_perf_move">Mover a sobreposição</string>
@@ -779,12 +780,17 @@
     </string-array>
     <string name="opt_group_touch">Ecrã tátil</string>
     <string name="opt_group_sound">Som</string>
+    <string name="opt_group_volume">Volume</string>
+    <string name="opt_group_speakers">Colunas</string>
     <string name="opt_group_saving">Gravação</string>
     <string name="opt_group_picture">Imagem</string>
     <string name="opt_group_controller">Comando</string>
     <string name="opt_group_text">Texto e menu</string>
     <string name="opt_group_playing">Durante o jogo</string>
-    <string name="opt_group_mods">Alterações ao jogo</string>
+    <string name="opt_group_modifiers">Desafios e batotas</string>
+    <string name="opt_group_battles">Combates e cartas</string>
+    <string name="opt_group_speech">Diálogos</string>
+    <string name="opt_group_start">Início do jogo</string>
     <string name="opt_group_cheats">Batotas</string>
     <string name="cheats_backup">Faz uma cópia de segurança do jogo guardado antes de usar batotas.</string>
     <string name="opt_cheats">Ativar batotas</string>

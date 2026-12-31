@@ -267,11 +267,11 @@
     <string name="opt_off">UIT</string>
     <string name="opt_on">AAN</string>
     <string name="opt_page_touch">Indeling van besturing op scherm</string>
-    <string name="opt_page_touch_hint">Knoppen verplaatsen, vergroten of verbergen; linkerstick</string>
+    <string name="opt_page_touch_hint">Knoppen verplaatsen, vergroten of verbergen; linkerstick; trillen bij aanraken</string>
     <string name="opt_face_down">Ondersteboven = pauze</string>
     <string name="opt_face_down_hint">Ligt het apparaat met het scherm naar beneden, dan pauzeert het spel en gaat het scherm uit. Pak het op om verder te gaan. Doet niets zolang er een tv of ander scherm is aangesloten.</string>
     <string name="opt_page_controller">Knoppen instellen</string>
-    <string name="opt_page_controller_hint">Zien en uitproberen wat elke knop doet, of hem wijzigen</string>
+    <string name="opt_page_controller_hint">Zien en uitproberen wat elke knop doet, of hem wijzigen; sticks</string>
     <string name="opt_easy_buttons">Makkelijke knoppen</string>
     <string name="opt_easy_buttons_hint">%1$s opent de instellingen; %2$s verlaat een voltooid level of opent op de wereldkaart het spelmenu. In een level opent %3$s het spelmenu en sluit %4$s het.</string>
     <string name="opt_button_pictures">Knopafbeeldingen</string>
@@ -289,7 +289,7 @@
     <string name="opt_edge_smoothing_hint">Die van het spel maakt het hele beeld iets zachter. SMAA zoekt de randen zelf: het beeld blijft scherper, maar de grafische chip heeft meer werk. Uit: het scherpst; het best bij hoge resolutie.</string>
     <string name="opt_edge_smoothing_game">Die van het spel</string>
     <string name="opt_page_quality">Beeldkwaliteit</string>
-    <string name="opt_page_quality_hint">Randen gladmaken, scherptediepte, bloom, schaduwen, textuurfiltering</string>
+    <string name="opt_page_quality_hint">Randen gladmaken, scherptediepte, bloom, schaduwen, scherpere zonneschaduwen, HDR, textuurfiltering, snellere shaders</string>
     <string name="opt_page_looks">Kleuren en scherpte</string>
     <string name="opt_page_looks_hint">Verscherpen, verzadiging, helderheid, contrast, gamma</string>
     <string name="opt_sharpening">Verscherpen</string>
@@ -307,8 +307,8 @@
     <string name="opt_group_more">Meer</string>
     <string name="opt_page_states">Save states</string>
     <string name="opt_group_delete">Gegevens wissen</string>
-    <string name="opt_page_advanced_hint">VSync, multithreaded renderen, fix voor CPU-wachten, logboek, shadercache</string>
-    <string name="opt_page_advanced_hint_driver">GPU-driver, VSync, multithreaded renderen, fix voor CPU-wachten, logboek, shadercache</string>
+    <string name="opt_page_advanced_hint">VSync, multithreaded renderen, extra gamethread, fix voor CPU-wachten, logboek, shadercache</string>
+    <string name="opt_page_advanced_hint_driver">GPU-driver, VSync, multithreaded renderen, extra gamethread, fix voor CPU-wachten, logboek, shadercache</string>
     <string name="opt_onscreen">Besturing op scherm</string>
     <string name="opt_onscreen_hint">Tot aanraken: verborgen zolang je een controller gebruikt, terug als je het scherm aanraakt. Nooit: open de instellingen met het teruggebaar of door %1$s ingedrukt te houden.</string>
     <string name="opt_onscreen_hint_easy">Tot aanraken: verborgen zolang je een controller gebruikt, terug als je het scherm aanraakt. Nooit: open de instellingen met het teruggebaar of met %1$s.</string>
@@ -344,7 +344,8 @@
     <string name="opt_packs">Modpakketten</string>
     <string name="opt_packs_hint">Cemu-graphics packs en mods voor spelbestanden, geïmporteerd uit .zip-, .rar- en .7z-bestanden</string>
     <string name="opt_perf">Prestatieweergave</string>
-    <string name="opt_perf_hint">Framerate, belasting, temperaturen, batterij</string>
+    <string name="opt_perf_hint">Framerate, frametijd, belasting, temperaturen, batterij, gebruikte instellingen, positie</string>
+    <string name="opt_perf_hint_tv">Framerate, frametijd, belasting, temperaturen, gebruikte instellingen</string>
     <string name="opt_detailed_log">Uitgebreid logboek</string>
     <string name="opt_detailed_log_hint">Voegt prestatiecijfers toe aan het logboek. Alleen nodig als je een probleem meldt.</string>
     <string name="opt_perf_move">Weergave verplaatsen</string>
@@ -779,12 +780,17 @@
     </string-array>
     <string name="opt_group_touch">Touchscreen</string>
     <string name="opt_group_sound">Geluid</string>
+    <string name="opt_group_volume">Volume</string>
+    <string name="opt_group_speakers">Luidsprekers</string>
     <string name="opt_group_saving">Opslaan</string>
     <string name="opt_group_picture">Beeld</string>
     <string name="opt_group_controller">Controller</string>
     <string name="opt_group_text">Tekst en menu</string>
     <string name="opt_group_playing">Tijdens het spelen</string>
-    <string name="opt_group_mods">Spelwijzigingen</string>
+    <string name="opt_group_modifiers">Uitdagingen en cheats</string>
+    <string name="opt_group_battles">Gevechten en kaarten</string>
+    <string name="opt_group_speech">Gesprekken</string>
+    <string name="opt_group_start">Begin van het spel</string>
     <string name="opt_group_cheats">Cheats</string>
     <string name="cheats_backup">Maak een back-up van je spel-save voordat je cheats gebruikt.</string>
     <string name="opt_cheats">Cheats inschakelen</string>

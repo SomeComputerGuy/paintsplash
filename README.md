@@ -369,24 +369,35 @@ See the [full list](docs/FEATURES.md) for every feature.
 
 **Game changes** (**Settings > Mods**)
 
-- **Skip the opening fade** (on from the start): the title screen appears right away
-- **Intro Skip** (off from the start): skips the opening video when you start a new game
-- **Skip the Port Prisma opening** (off from the start): a new game starts on the world map, right after the first Paint Star, with the hammer, the 21 cards and the coins you have by then. The lessons for the hammer and battles are left out
-- **Shuffled cards** (off from the start): for a new game, the 518 battle cards that lie in white spots and blocks of the levels change places, by a number from 0000 to 9999 that you get or choose. The same number gives the same game on every device and with every copy of the game; the number is kept in the save, and the menu shows it. Things and their cards, shops, the big prizes for a painted level, enemy cards and cards from battles stay as they are, so nothing the story needs moves
-- **Instant text** (off from the start): speech bubbles show all their text at once
-- **Talk goes on while A is held** (off from the start): hold A, or a finger on the GamePad picture, and speech goes on by itself until a question comes
+*Battles and cards*
+
+- **Battle speed** (off from the start): animations and waiting in battles run 2 or 3 times as fast; choosing cards, timed attacks, blocks and speech keep their normal speed
 - **Skip battle card flick** (off from the start): confirms your painted battle cards automatically without needing to flick them upward
 - **Faster battle card menu** (off from the start): the panels and cards move in and out faster; choosing and painting keep their normal speed
-- **Battle speed** (off from the start): animations and waiting in battles run 2 or 3 times as fast; choosing cards, timed attacks, blocks and speech keep their normal speed
 - **Show enemy HP bars** (off from the start): in battle a small bar under each enemy shows how much HP it has left
 - **Show enemy damage numbers** (off from the start): shows floating damage numbers when enemies take damage in battle
 - **Show card stats and enemy max HP** (off from the start): adds card attack power and paint cost to card descriptions, and max HP to enemy names (labels are in English)
 - **Equal battle cards on one pile** (on from the start): in battle, cards that are the same lie on one pile that shows how many there are, so a big deck is quick to look through
-- **Show everything on the map** (off from the start): with two screens, the level map also shows areas and items you haven't found yet
-- **Cutouts on the top screen** (on from the start): with two screens, draw your cutout on the top one
 - **Card upgrades** (on from the start): with a full deck, a better card replaces its weaker version
 
-**Challenges** (**Settings > Mods > Enable challenges**, off from the start)
+*Speech*
+
+- **Instant text** (off from the start): speech bubbles show all their text at once
+- **Talk goes on while A is held** (off from the start): hold A, or a finger on the GamePad picture, and speech goes on by itself until a question comes
+
+*Starting the game*
+
+- **Skip the opening fade** (on from the start): the title screen appears right away
+- **Intro Skip** (off from the start): skips the opening video when you start a new game
+- **Skip the Port Prisma opening** (off from the start): a new game starts on the world map, right after the first Paint Star, with the hammer, the 21 cards and the coins you have by then. The lessons for the hammer and battles are left out
+- **Shuffled cards** (off from the start): for a new game, the 518 battle cards that lie in white spots and blocks of the levels change places, by a number from 0000 to 9999 that you get or choose. The same number gives the same game on every device and with every copy of the game; the number is kept in the save, and the menu shows it. Things and their cards, shops, the big prizes for a painted level, enemy cards and cards from battles stay as they are, so nothing the story needs moves
+
+*Screens*
+
+- **Show everything on the map** (off from the start): with two screens, the level map also shows areas and items you haven't found yet
+- **Cutouts on the top screen** (on from the start): with two screens, draw your cutout on the top one
+
+**Challenges** (**Settings > Mods > Challenges**, off from the start)
 
 - **Stronger enemies:** enemies deal double damage in battle
 - **More enemy HP:** enemies have higher HP in battle
@@ -406,7 +417,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 - **Fewer 1-Up Mushrooms:** removes 1-Up Mushrooms from Battle Spin
 - **No Roshambo coins:** Roshambo Temples no longer award coins
 
-**Cheats** (**Settings > Mods > Enable cheats**, off from the start)
+**Cheats** (**Settings > Mods > Cheats**, off from the start)
 
 Switch them on and off while you play. Back up your save first.
 

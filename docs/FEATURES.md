@@ -27,6 +27,7 @@
 - A second window on a computer
 - Computers: the display can switch to the game's resolution in full screen (off by default)
 - Level map
+- Face down to pause
 
 ## Graphics
 
@@ -45,6 +46,7 @@
 - Find the best settings: measures for about a minute what the device can hold, then asks; offered once per start when the game drops many pictures for several seconds (can be switched off)
 - Profiles for the AYN Thor, Shield TV Pro, Pixel 10/11, Pixel 10/11 Pro and Orange Pi 5
 - Turnip driver for Adreno, or your own driver package
+- CPU wait fix
 
 ## Frame rate
 
@@ -86,29 +88,27 @@
 - Set up controllers that are not recognised (computers)
 - A switch for the Wii Remote and the Wii U Pro Controller by Bluetooth (Windows and Mac; off by default, not yet tried with a real one)
 - Layout editor for the touch controls
-- Face down to pause
 
 ## Game changes
 
+- Battle speed (2 or 3 times)
+- Skip battle card flick
+- Faster battle card menu
+- Show enemy HP bars
+- Show enemy damage numbers
+- Show card stats and enemy max HP
+- Equal battle cards on one pile that shows how many there are
+- Card upgrades
+- Won cards of the red bonus room land side by side
+- Instant text
+- Talk goes on while A is held
 - Skip the opening fade
 - Intro Skip
 - A skips the title animation
 - Skip the Port Prisma opening
 - Shuffled cards by a number
-- Instant text
-- Talk goes on while A is held
-- Skip battle card flick
-- Faster battle card menu
-- Battle speed (2 or 3 times)
-- Show enemy HP bars
-- Show enemy damage numbers
-- Show card stats and enemy max HP
-- Equal battle cards on one pile that shows how many there are
 - Show everything on the map
 - Cutouts on the top screen
-- Card upgrades
-- Won cards of the red bonus room land side by side
-- CPU wait fix
 
 ## Challenges
 

@@ -271,11 +271,11 @@
     <string name="opt_off">AUS</string>
     <string name="opt_on">AN</string>
     <string name="opt_page_touch">Layout der Bildschirm-Steuerung</string>
-    <string name="opt_page_touch_hint">Tasten verschieben, vergrößern oder ausblenden; linker Stick</string>
+    <string name="opt_page_touch_hint">Tasten verschieben, vergrößern oder ausblenden; linker Stick; Vibrieren beim Tippen</string>
     <string name="opt_face_down">Umgedreht hinlegen = Pause</string>
     <string name="opt_face_down_hint">Liegt das Gerät mit dem Bildschirm nach unten, pausiert das Spiel und der Bildschirm geht aus. Heb es auf, um weiterzuspielen. Ohne Wirkung, solange ein Fernseher oder ein anderer Bildschirm verbunden ist.</string>
     <string name="opt_page_controller">Tasten einrichten</string>
-    <string name="opt_page_controller_hint">Sehen und ausprobieren, was jede Taste tut, oder sie ändern</string>
+    <string name="opt_page_controller_hint">Sehen und ausprobieren, was jede Taste tut, oder sie ändern; Sticks</string>
     <string name="opt_easy_buttons">Einfache Tasten</string>
     <string name="opt_easy_buttons_hint">%1$s öffnet die Einstellungen; %2$s verlässt ein geschafftes Level oder öffnet auf der Weltkarte das Spielmenü. In einem Level öffnet %3$s das Spielmenü und %4$s schließt es.</string>
     <string name="opt_button_pictures">Tastenbilder</string>
@@ -293,7 +293,7 @@
     <string name="opt_edge_smoothing_hint">Die des Spiels macht das ganze Bild etwas weicher. SMAA sucht die Kanten selbst: Das Bild bleibt schärfer, der Grafikchip hat mehr zu tun. Aus: am schärfsten; am besten bei hoher Auflösung.</string>
     <string name="opt_edge_smoothing_game">Die des Spiels</string>
     <string name="opt_page_quality">Bildqualität</string>
-    <string name="opt_page_quality_hint">Kantenglättung, Tiefenunschärfe, Bloom, Schatten, Texturfilterung</string>
+    <string name="opt_page_quality_hint">Kantenglättung, Tiefenunschärfe, Bloom, Schatten, schärfere Sonnenschatten, HDR, Texturfilterung, schnellere Shader</string>
     <string name="opt_page_looks">Farben und Schärfe</string>
     <string name="opt_page_looks_hint">Schärfen, Sättigung, Helligkeit, Kontrast, Gamma</string>
     <string name="opt_sharpening">Schärfen</string>
@@ -311,8 +311,8 @@
     <string name="opt_group_more">Mehr</string>
     <string name="opt_page_states">Speicherstände</string>
     <string name="opt_group_delete">Daten löschen</string>
-    <string name="opt_page_advanced_hint">VSync, Multithread-Rendering, Fix für CPU-Warten, Protokoll, Shader-Cache</string>
-    <string name="opt_page_advanced_hint_driver">GPU-Treiber, VSync, Multithread-Rendering, Fix für CPU-Warten, Protokoll, Shader-Cache</string>
+    <string name="opt_page_advanced_hint">VSync, Multithread-Rendering, zusätzlicher Spiel-Thread, Fix für CPU-Warten, Protokoll, Shader-Cache</string>
+    <string name="opt_page_advanced_hint_driver">GPU-Treiber, VSync, Multithread-Rendering, zusätzlicher Spiel-Thread, Fix für CPU-Warten, Protokoll, Shader-Cache</string>
     <string name="opt_onscreen">Bildschirm-Steuerung</string>
     <string name="opt_onscreen_hint">Bis Antippen aus: aus bei Controller-Nutzung, zurück bei Berührung. Nie: Die Einstellungen öffnen sich mit der Zurück-Geste oder langem Druck auf %1$s.</string>
     <string name="opt_onscreen_hint_easy">Bis Antippen aus: aus bei Controller-Nutzung, zurück bei Berührung. Nie: Die Einstellungen öffnen sich mit der Zurück-Geste oder mit %1$s.</string>
@@ -348,7 +348,8 @@
     <string name="opt_packs">Mod-Pakete</string>
     <string name="opt_packs_hint">Cemu-Grafikpakete und Mods für Spieldateien, importiert aus .zip-, .rar- und .7z-Dateien</string>
     <string name="opt_perf">Leistungs-Overlay</string>
-    <string name="opt_perf_hint">Bildrate, Last, Temperaturen, Akku</string>
+    <string name="opt_perf_hint">Bildrate, Bildzeit, Last, Temperaturen, Akku, benutzte Einstellungen, Position</string>
+    <string name="opt_perf_hint_tv">Bildrate, Bildzeit, Last, Temperaturen, benutzte Einstellungen</string>
     <string name="opt_detailed_log">Ausführliches Protokoll</string>
     <string name="opt_detailed_log_hint">Schreibt zusätzlich Leistungsdaten ins Protokoll. Nur nötig, wenn du ein Problem meldest.</string>
     <string name="opt_perf_move">Overlay verschieben</string>
@@ -788,12 +789,17 @@
     </string-array>
     <string name="opt_group_touch">Touchscreen</string>
     <string name="opt_group_sound">Ton</string>
+    <string name="opt_group_volume">Lautstärke</string>
+    <string name="opt_group_speakers">Lautsprecher</string>
     <string name="opt_group_saving">Speichern</string>
     <string name="opt_group_picture">Bild</string>
     <string name="opt_group_controller">Controller</string>
     <string name="opt_group_text">Text und Menü</string>
     <string name="opt_group_playing">Beim Spielen</string>
-    <string name="opt_group_mods">Spieländerungen</string>
+    <string name="opt_group_modifiers">Herausforderungen und Cheats</string>
+    <string name="opt_group_battles">Kämpfe und Karten</string>
+    <string name="opt_group_speech">Gespräche</string>
+    <string name="opt_group_start">Spielbeginn</string>
     <string name="opt_group_cheats">Cheats</string>
     <string name="cheats_backup">Sichere deinen Spielstand, bevor du Cheats benutzt.</string>
     <string name="opt_cheats">Cheats aktivieren</string>

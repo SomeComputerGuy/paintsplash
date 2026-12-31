@@ -23,8 +23,10 @@
     <string name="pc_level_map_hint">Toont tijdens het spelen een kaart van het level in het GamePad-venster. Uit: het GamePad-beeld van het spel.</string>
     <string name="pc_cut_top">Knippen in het spelvenster</string>
     <string name="pc_cut_top_hint">Tijdens het knippen staat het beeld waarop je tekent in het spelvenster. Uit: het blijft in het GamePad-venster.</string>
-    <string name="pc_page_advanced_hint">Fix voor CPU-wachten, logboek, shadercache</string>
-    <string name="opt_page_advanced_hint">VSync, fix voor CPU-wachten, logboek, shadercache</string>
+    <string name="opt_page_controller_hint">Zien en uitproberen wat elke knop doet, of hem wijzigen; sticks; niet-herkende controllers; Wii-controllers</string>
+    <string name="opt_perf_hint">Framerate, frametijd, belasting, temperaturen, batterij, gebruikte instellingen</string>
+    <string name="pc_page_advanced_hint">Extra gamethread, fix voor CPU-wachten, logboek, shadercache</string>
+    <string name="opt_page_advanced_hint">VSync, extra gamethread, fix voor CPU-wachten, logboek, shadercache</string>
     <string name="pc_rumble_hint">Op de controller die je het laatst hebt gebruikt</string>
     <string name="pc_controller_note">Houd %1$s ingedrukt voor de instellingen. Druk op %2$s voor het spelmenu.</string>
     <string name="pc_keyboard">Toetsenbord</string>
@@ -76,6 +78,7 @@
     <string name="update_no_file">Paint Splash %1$s is uit, maar de download voor deze computer is nog niet klaar. Probeer het later opnieuw.</string>
     <string name="update_info">De nieuwe versie komt van de GitHub-pagina van het project. Voor het installeren controleert Paint Splash of het bestand compleet is en hetzelfde is als het bestand dat daar staat.</string>
     <string name="pc_update_folder">Deze kopie van Paint Splash kan zijn eigen bestanden hier niet vervangen:\n%1$s\n\nJe kunt de nieuwe versie downloaden van GitHub:\n%2$s</string>
+    <string name="pc_update_flatpak">Paint Splash is geïnstalleerd als Flatpak, dus je systeem vervangt het. Download het nieuwe .flatpak-bestand van GitHub, sluit Paint Splash en open het bestand om het te installeren:\n%1$s\n\nJe spel, saves en instellingen blijven staan.</string>
     <string name="pc_update_page">Je kunt de nieuwe versie downloaden van GitHub:\n%1$s</string>
     <string name="pc_update_open">Pagina openen</string>
     <string name="pc_update_curl">Om naar updates te zoeken heeft Paint Splash de systeembibliotheek libcurl nodig, en die is niet gevonden. Installeer die of download nieuwe versies van GitHub:\n%1$s</string>

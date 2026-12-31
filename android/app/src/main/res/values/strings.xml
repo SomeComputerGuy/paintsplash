@@ -277,11 +277,11 @@
     <string name="opt_off">OFF</string>
     <string name="opt_on">ON</string>
     <string name="opt_page_touch">On-screen controls layout</string>
-    <string name="opt_page_touch_hint">Move, resize or hide buttons; left stick</string>
+    <string name="opt_page_touch_hint">Move, resize or hide buttons; left stick; buzz at a touch</string>
     <string name="opt_face_down">Face down = pause</string>
     <string name="opt_face_down_hint">When the device lies face down, the game pauses and the screen turns off. Pick it up to go on. Does nothing while a TV or another screen is connected.</string>
     <string name="opt_page_controller">Set up buttons</string>
-    <string name="opt_page_controller_hint">See and try what each button does, or change it</string>
+    <string name="opt_page_controller_hint">See and try what each button does, or change it; sticks</string>
     <string name="opt_easy_buttons">Easy buttons</string>
     <string name="opt_easy_buttons_hint">%1$s opens the settings; %2$s leaves a finished level or, on the world map, opens the Game Menu. In a level, %3$s opens the Game Menu and %4$s closes it.</string>
     <string name="opt_button_pictures">Button pictures</string>
@@ -299,7 +299,7 @@
     <string name="opt_edge_smoothing_hint">The game\'s own softens the whole picture a little. SMAA finds the edges themselves: the picture stays crisper, but it takes more of the graphics chip. Off: crispest; best at a high resolution.</string>
     <string name="opt_edge_smoothing_game">The game\'s own</string>
     <string name="opt_page_quality">Picture quality</string>
-    <string name="opt_page_quality_hint">Edge smoothing, depth of field, bloom, shadows, texture filtering, faster shaders</string>
+    <string name="opt_page_quality_hint">Edge smoothing, depth of field, bloom, shadows, sharper sun shadows, HDR, texture filtering, faster shaders</string>
     <string name="opt_page_looks">Colours and sharpness</string>
     <string name="opt_page_looks_hint">Sharpening, saturation, brightness, contrast, gamma</string>
     <string name="opt_sharpening">Sharpening</string>
@@ -317,8 +317,8 @@
     <string name="opt_group_more">More</string>
     <string name="opt_page_states">Save states</string>
     <string name="opt_group_delete">Delete data</string>
-    <string name="opt_page_advanced_hint">VSync, multithreaded rendering, CPU wait fix, log, shader cache</string>
-    <string name="opt_page_advanced_hint_driver">GPU driver, VSync, multithreaded rendering, CPU wait fix, log, shader cache</string>
+    <string name="opt_page_advanced_hint">VSync, multithreaded rendering, extra game thread, CPU wait fix, log, shader cache</string>
+    <string name="opt_page_advanced_hint_driver">GPU driver, VSync, multithreaded rendering, extra game thread, CPU wait fix, log, shader cache</string>
     <string name="opt_onscreen">On-screen controls</string>
     <string name="opt_onscreen_hint">Hide until touched: hidden while a controller is used, back on touch. Never: open the settings with the Back gesture or by holding %1$s.</string>
     <string name="opt_onscreen_hint_easy">Hide until touched: hidden while a controller is used, back on touch. Never: open the settings with the Back gesture or with %1$s.</string>
@@ -354,7 +354,8 @@
     <string name="opt_packs">Mod packs</string>
     <string name="opt_packs_hint">Cemu graphic packs and game file mods, imported from .zip, .rar and .7z files</string>
     <string name="opt_perf">Performance overlay</string>
-    <string name="opt_perf_hint">Frame rate, load, temperatures, battery</string>
+    <string name="opt_perf_hint">Frame rate, frame time, load, temperatures, battery, settings in use, position</string>
+    <string name="opt_perf_hint_tv">Frame rate, frame time, load, temperatures, settings in use</string>
     <string name="opt_detailed_log">Detailed log</string>
     <string name="opt_detailed_log_hint">Adds performance statistics to the log. Only needed when you report a problem.</string>
     <string name="opt_perf_move">Move the overlay</string>
@@ -778,12 +779,17 @@
     </string-array>
     <string name="opt_group_touch">Touch screen</string>
     <string name="opt_group_sound">Sound</string>
+    <string name="opt_group_volume">Volume</string>
+    <string name="opt_group_speakers">Speakers</string>
     <string name="opt_group_saving">Saving</string>
     <string name="opt_group_picture">Picture</string>
     <string name="opt_group_controller">Controller</string>
     <string name="opt_group_text">Text and menu</string>
     <string name="opt_group_playing">While playing</string>
-    <string name="opt_group_mods">Game changes</string>
+    <string name="opt_group_modifiers">Challenges and cheats</string>
+    <string name="opt_group_battles">Battles and cards</string>
+    <string name="opt_group_speech">Speech</string>
+    <string name="opt_group_start">Starting the game</string>
     <string name="opt_group_cheats">Cheats</string>
     <string name="cheats_backup">Back up your game save before using cheats.</string>
     <string name="opt_cheats">Enable cheats</string>

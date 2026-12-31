@@ -133,6 +133,7 @@ void apply() {
 ui::Row row() {
     Row r = page("fg_title", text(!there() ? "fg_not_installed" : g_tested ? "fg_dll_tested_hint" : "fg_dll_untested_hint"), rows);
     r.indent = true;
+    if (const int times = chosen() % kNative - kRate; there()) r.values = {times > 0 ? "×" + std::to_string(times) : text("opt_off")};
     return r;
 }
 

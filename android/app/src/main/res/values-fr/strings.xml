@@ -271,11 +271,11 @@
     <string name="opt_off">NON</string>
     <string name="opt_on">OUI</string>
     <string name="opt_page_touch">Disposition des commandes à l\'écran</string>
-    <string name="opt_page_touch_hint">Déplacer, redimensionner ou masquer des boutons ; stick gauche</string>
+    <string name="opt_page_touch_hint">Déplacer, redimensionner ou masquer des boutons ; stick gauche ; vibration au toucher</string>
     <string name="opt_face_down">Face contre table = pause</string>
     <string name="opt_face_down_hint">Quand l\'appareil est posé écran vers le bas, le jeu se met en pause et l\'écran s\'éteint. Soulevez-le pour continuer. Sans effet tant qu\'un téléviseur ou un autre écran est connecté.</string>
     <string name="opt_page_controller">Configurer les boutons</string>
-    <string name="opt_page_controller_hint">Voir et essayer ce que fait chaque bouton, ou le changer</string>
+    <string name="opt_page_controller_hint">Voir et essayer ce que fait chaque bouton, ou le changer ; sticks</string>
     <string name="opt_easy_buttons">Boutons simplifiés</string>
     <string name="opt_easy_buttons_hint">%1$s ouvre les réglages ; %2$s quitte un niveau terminé ou, sur la carte du monde, ouvre le menu du jeu. Dans un niveau, %3$s ouvre le menu du jeu et %4$s le ferme.</string>
     <string name="opt_button_pictures">Images des boutons</string>
@@ -293,7 +293,7 @@
     <string name="opt_edge_smoothing_hint">Celui du jeu adoucit un peu toute l\'image. SMAA cherche les contours : l\'image reste plus nette, mais la puce graphique travaille plus. Non : le plus net ; idéal en haute résolution.</string>
     <string name="opt_edge_smoothing_game">Celui du jeu</string>
     <string name="opt_page_quality">Qualité d\'image</string>
-    <string name="opt_page_quality_hint">Lissage des contours, profondeur de champ, bloom, ombres, filtrage des textures</string>
+    <string name="opt_page_quality_hint">Lissage des contours, profondeur de champ, bloom, ombres, ombres du soleil plus nettes, HDR, filtrage des textures, shaders plus rapides</string>
     <string name="opt_page_looks">Couleurs et netteté</string>
     <string name="opt_page_looks_hint">Netteté, saturation, luminosité, contraste, gamma</string>
     <string name="opt_sharpening">Netteté</string>
@@ -311,8 +311,8 @@
     <string name="opt_group_more">Plus</string>
     <string name="opt_page_states">États</string>
     <string name="opt_group_delete">Supprimer des données</string>
-    <string name="opt_page_advanced_hint">VSync, rendu multithread, correctif d\'attente CPU, journal, cache des shaders</string>
-    <string name="opt_page_advanced_hint_driver">Pilote GPU, VSync, rendu multithread, correctif d\'attente CPU, journal, cache des shaders</string>
+    <string name="opt_page_advanced_hint">VSync, rendu multithread, thread de jeu supplémentaire, correctif d\'attente CPU, journal, cache des shaders</string>
+    <string name="opt_page_advanced_hint_driver">Pilote GPU, VSync, rendu multithread, thread de jeu supplémentaire, correctif d\'attente CPU, journal, cache des shaders</string>
     <string name="opt_onscreen">Commandes à l\'écran</string>
     <string name="opt_onscreen_hint">Jusqu\'au toucher : cachées avec une manette, de retour au toucher. Jamais : ouvrez les réglages avec le geste Retour ou en maintenant %1$s.</string>
     <string name="opt_onscreen_hint_easy">Jusqu\'au toucher : cachées avec une manette, de retour au toucher. Jamais : ouvrez les réglages avec le geste Retour ou avec %1$s.</string>
@@ -348,7 +348,8 @@
     <string name="opt_packs">Packs de mods</string>
     <string name="opt_packs_hint">Packs graphiques Cemu et mods de fichiers du jeu, importés depuis des fichiers .zip, .rar et .7z</string>
     <string name="opt_perf">Superposition des performances</string>
-    <string name="opt_perf_hint">Fréquence d\'images, charge, températures, batterie</string>
+    <string name="opt_perf_hint">Fréquence d\'images, temps par image, charge, températures, batterie, réglages utilisés, position</string>
+    <string name="opt_perf_hint_tv">Fréquence d\'images, temps par image, charge, températures, réglages utilisés</string>
     <string name="opt_detailed_log">Journal détaillé</string>
     <string name="opt_detailed_log_hint">Ajoute des statistiques de performances au journal. Utile uniquement pour signaler un problème.</string>
     <string name="opt_perf_move">Déplacer la superposition</string>
@@ -788,12 +789,17 @@
     </string-array>
     <string name="opt_group_touch">Écran tactile</string>
     <string name="opt_group_sound">Son</string>
+    <string name="opt_group_volume">Volume</string>
+    <string name="opt_group_speakers">Enceintes</string>
     <string name="opt_group_saving">Sauvegarde</string>
     <string name="opt_group_picture">Image</string>
     <string name="opt_group_controller">Manette</string>
     <string name="opt_group_text">Texte et menu</string>
     <string name="opt_group_playing">Pendant le jeu</string>
-    <string name="opt_group_mods">Modifications du jeu</string>
+    <string name="opt_group_modifiers">Défis et triches</string>
+    <string name="opt_group_battles">Combats et cartes</string>
+    <string name="opt_group_speech">Dialogues</string>
+    <string name="opt_group_start">Début du jeu</string>
     <string name="opt_group_cheats">Triches</string>
     <string name="cheats_backup">Faites une copie de la sauvegarde du jeu avant d\'utiliser les triches.</string>
     <string name="opt_cheats">Activer les triches</string>
