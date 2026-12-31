@@ -492,7 +492,10 @@ bool ensure_pair(Pair& p, uint32_t w, uint32_t h, const VkFormat* formats, bool 
 
 bool ensure_shading(const Shading& s, uint32_t w, uint32_t h) {
     auto whole = [](uint32_t n) { return std::max((n + 255) / 256 * 256, 256u); };
-    if (s.w && !ensure_pair(S.maps, std::max(S.maps.width, whole(s.w)), std::max(S.maps.height, whole(s.h)), &kOrderFormat, true, S.castPass)) return false;
+    if (s.w && !ensure_pair(S.maps, std::max(S.maps.width, whole(s.w)), std::max(S.maps.height, whole(s.h)), &kOrderFormat, true, S.castPass)) {
+        refuse_larger_sun_maps();
+        return false;
+    }
     return ensure_pair(S.lit, w, h, kLitFormats, false, S.litPass, S.coverPass) && ensure_pair(S.deep, w, h, kDeepFormats, false, S.deepPass);
 }
 

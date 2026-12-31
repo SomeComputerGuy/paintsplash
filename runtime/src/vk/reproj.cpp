@@ -1099,13 +1099,17 @@ void lit(Surface* picture, Surface* light, Surface* normals) {
     S.litFrame = R.frame;
 }
 
+static void drop_pair(Pair& p) {
+    if (p.img[0].image) on_complete([old = p]() mutable { release_pair(old); });
+    p = Pair{};
+}
+
+void sun_maps_changed() { drop_pair(S.maps); }
+
 static void drop_shading() {
     if (!low_memory() || S.litFrame == ~0ull || R.frame - S.litFrame < 300) return;
     S.litFrame = ~0ull;
-    for (Pair* p : {&S.maps, &S.lit, &S.deep}) {
-        if (p->img[0].image) on_complete([old = *p]() mutable { release_pair(old); });
-        *p = Pair{};
-    }
+    for (Pair* p : {&S.maps, &S.lit, &S.deep}) drop_pair(*p);
     for (KeptImage* kept : {&S.light, &S.normals, &S.bare}) forget(*kept);
 }
 

@@ -81,7 +81,7 @@ float under(int m, int k, vec3 at, float slope) {
  float z = at.z - slope, sum = 0.0;
  vec2 invBare = 1.0 / vec2(textureSize(bareImg, 0));
  for (int i = 0; i < 4; i++) {
-  vec2 t = clamp((at.xy + (vec2(i & 1, i >> 1) * 2.0 - 1.0) * 0.0006) * size - 0.5, box.xy, max(box.zw - 1.01, box.xy)), f = fract(t);
+  vec2 t = clamp((at.xy + (vec2(i & 1, i >> 1) * 2.0 - 1.0) * (size > 1024.0 ? 0.0003 : 0.0006)) * size - 0.5, box.xy, max(box.zw - 1.01, box.xy)), f = fract(t);
   vec4 g = step(vec4(z), textureGather(bareImg, (floor(t) + to + 1.0) * invBare, 0).wzxy);
   sum += mix(mix(g.x, g.y, f.x), mix(g.z, g.w, f.x), f.y);
  }

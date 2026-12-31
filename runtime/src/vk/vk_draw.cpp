@@ -1034,6 +1034,9 @@ struct Module {
     bool ahead = true;
     bool built = false;
     bool relaxed = false;
+    bool sunFilter = false;                   // has the taps of the sun shadow filter (for_larger_sun_maps)
+    Module* larger = nullptr;                 // ... the same for sun maps of twice the size
+    Module* of = nullptr;                     // set in that one: the module it is made from
 };
 
 // How a translation's uniform buffers are filled, worked out once
@@ -1150,6 +1153,19 @@ static void spirv_cache_open_local(const std::string& dir) {
 
 namespace gfx {
 
+// The game's shadow filter takes four taps at +-0.6 texel of a sun map of 1024, a distance written into the program. In all of the game's
+// shader files the number stands only in programs that read the sun maps (units 10 and 11), five times for each map they read.
+constexpr uint32_t kSunTap = 0x3A19999A, kSign = 0x80000000u, kHalf = 0x00800000u;
+static bool has_sun_taps(const std::string& src) { return src.find("0x3a19999a") != std::string::npos && src.find("0xba19999a") != std::string::npos; }
+static bool for_larger_sun_maps(const Module* from, std::vector<uint32_t>& spirv) {
+    if (from->state.load(std::memory_order_acquire) != CS_READY || !spirv_cache_read(from->hash, spirv)) return false;
+    constexpr uint32_t kHeader = 5, kOpConstant = 43;
+    int changed = 0;
+    for (size_t i = kHeader; i < spirv.size() && spirv[i] >> 16; i += spirv[i] >> 16)
+        if (spirv[i] == (4u << 16 | kOpConstant) && i + 3 < spirv.size() && (spirv[i + 3] & ~kSign) == kSunTap) spirv[i + 3] -= kHalf, changed++;
+    return changed != 0;
+}
+
 static void compile_now(Module* m, uint64_t hash, uint64_t key, bool vertex, const std::string& src) {
     double t0 = now_ms();
     m->hash = hash;
@@ -1163,7 +1179,7 @@ static void compile_now(Module* m, uint64_t hash, uint64_t key, bool vertex, con
     else spirv.clear();
     if (spirv.empty()) {
         std::string log;
-        const bool compiled = compile_glsl(src.c_str(), vertex, spirv, log, m->relaxed);
+        const bool compiled = m->of ? for_larger_sun_maps(m->of, spirv) : compile_glsl(src.c_str(), vertex, spirv, log, m->relaxed);
         if (!compiled) {
             report_compile_error(src, key, log);
             m->state.store(CS_FAILED, std::memory_order_release);
@@ -1203,6 +1219,7 @@ static void compile_module(Module* m, uint64_t hash, uint64_t key, bool vertex, 
 static void start_module(Module* m) {
     if (m->state != CS_DEFERRED) return;
     m->state = CS_PENDING;
+    if (m->of) start_module(m->of);
     compile_module(m, m->hash, m->key, m->vertex, std::move(m->pending));
     m->pending = std::string();
 }
@@ -1274,6 +1291,7 @@ static Module* module_for(std::string src, uint64_t key, bool vertex, bool defer
     auto* m = new Module();
     m->hash = hash;
     m->relaxed = relaxed;
+    m->sunFilter = !vertex && has_sun_taps(src);
     g_modules[hash] = m;
     if (defer) {
         if (!optional) g_modules_new += !spirv_cache_known(hash);
@@ -1325,10 +1343,16 @@ static void compile_module(Module* m, uint64_t hash, uint64_t key, bool vertex, 
     }
     g_compiles_in_flight++;
     m->ahead = g_cache_replaying;
-    push_job([m, hash, key, vertex, src = std::move(src)] {
+    std::function<void()> job = [m, hash, key, vertex, src = std::move(src)] {
         compile_now(m, hash, key, vertex, src);
         g_compiles_in_flight--;
-    }, m, !g_cache_replaying, g_slow_pipelines.on());
+    };
+    if (m->of) {
+        std::lock_guard<std::mutex> lk(g_compile_m);
+        WaitingBuild waiting{{&m->of->state, nullptr}, job, m};
+        if (!waiting.ready()) return g_waiting_builds.push_back(std::move(waiting));
+    }
+    push_job(std::move(job), m, !g_cache_replaying, g_slow_pipelines.on());
 }
 
 static size_t g_modules_freed, g_modules_remade;
@@ -2615,10 +2639,24 @@ struct PipelineState {
 // Kept in intTargets' unused bits, so PipelineState (and the shader cache's pipeline recipes, which
 // hold it as it is) keeps its size: a larger one made every cached recipe unreadable.
 static uint32_t hud_cov_slot(const PipelineState& st) { return st.intTargets >> 28; }
+static Module* larger_sun_module(Module* m) {
+    if (!m->larger) {
+        auto* made = m->larger = new Module();
+        made->of = m;
+        made->hash = m->hash ^ 0x53554E3230343800ull;
+        made->key = m->key;
+        made->state = CS_DEFERRED;
+        g_modules[made->hash] = made;
+    }
+    return m->larger;
+}
 static Module* pixel_module(const Shader* ps, const PipelineState& st) {
     const bool writesStencil = (st.depthControl & (0x3Fu << 11)) || ((st.depthControl & 0x80u) && (st.depthControl & (0x3Fu << 23)));  // fail and pass operations, front and back
     const bool stencilOnly = st.pass.depth && st.pass.stencil && (st.depthControl & 3) == 1 && writesStencil;  // stencil test on, depth test off
-    return stencilOnly && ps->lateMod && ps->lateMod->state != CS_FAILED ? ps->lateMod : ps->mod;
+    Module* m = stencilOnly && ps->lateMod && ps->lateMod->state != CS_FAILED ? ps->lateMod : ps->mod;
+    if (m && m->sunFilter && sun_map_scale() != 1.0f)
+        if (Module* larger = larger_sun_module(m); larger->state != CS_FAILED) return larger;
+    return m;
 }
 constexpr uint32_t kTwinSlot = 8;
 static void set_hud_cov_slot(PipelineState& st, uint32_t slot) { st.intTargets = (st.intTargets & 0x0FFFFFFFu) | (slot << 28); }
@@ -3915,7 +3953,7 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
         if (v) {
             out.sampled[i] = sharp ? sharp : &s->img;  // prepared once the draw's textures are all resolved (prepare_sampled)
             out.surf[i] = s;
-            // the game's shadow filter steps from texel to texel: it is told the size a larger sun map really has
+            // the game's shadow filter asks for the size of the map to weigh the texels of each tap: a larger sun map tells its real one (its taps: for_larger_sun_maps)
             out.unitScale[unit] = is_sun_map(s) ? 1.0f : image_scale_x(s);
             out.unitScaleY[unit] = is_sun_map(s) ? 1.0f : image_scale_y(s);
             out.unitW[unit] = s->width;
@@ -5342,6 +5380,7 @@ static void make_changed_pipelines() {
 }
 
 static void cache_load() {
+    latch_sun_scale();
     struct Done { ~Done() { g_cache_state = 2; } } done;  // on every way out
     g_cache_state = 1;
     std::string path = cache_path();
@@ -7345,7 +7384,7 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
     }();
     (void)traceInit;
     if ((tracePS && R.frame >= traceFrom && R.frame <= traceTo && (regs[mmSQ_PGM_START_PS] << 8) == tracePS) ||
-        (capturing() && count <= 6 && regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START])) {
+        (capturing() && count <= 6)) {
         uint32_t vb = regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START];
         uint32_t stride = (regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + 2] >> 11) & 0xFFFF;
         char line[1024];
@@ -7447,6 +7486,11 @@ static bool pass_copy_hazard(Surface* const* colors, Surface* depth) {
     if (g_depth_copy.waits && depth && depth == g_depth_copy.to) return true;
     if (colors[0] && (shown_copy_waits(colors[0]) || pad_left_out(colors[0]))) return true;
     return tv_page_conflicts_pass(colors, depth);
+}
+
+void forget_remembered_draws() {
+    prep_invalidate();
+    g_post_sh_epoch++;
 }
 
 void reset_deferred_draws() {

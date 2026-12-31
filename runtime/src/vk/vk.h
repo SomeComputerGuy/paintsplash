@@ -357,6 +357,10 @@ bool create_surface_image(Surface* s, bool forRendering);
 bool create_surface_image_at(Surface* s, bool forRendering, float scale);
 float resolution_scale();
 bool is_sun_map(const Surface* s);
+float sun_map_scale();
+void latch_sun_scale();
+void forget_remembered_draws();
+void refuse_larger_sun_maps();
 void latch_resolution_scale();  // frame boundary (swap)
 // the overlay: {scale in effect, 3D view width, height} (any thread)
 void resolution_shown(float out[3]);

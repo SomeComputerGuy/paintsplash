@@ -21,6 +21,7 @@
 #include "texture_levels.h"
 #include "texture_swizzle.h"
 #include "vk.h"
+#include "reproj.h"
 #include "resscale_core.h"
 #include "vk_compile_journal.h"
 #include "vk_window.h"
@@ -231,14 +232,34 @@ void drc_physical(uint32_t& w, uint32_t& h) {
 static std::atomic<bool> g_sharp_shadows{false};
 static float g_sun_scale = 1.0f;
 static bool g_sun_refused = false;  // no memory for larger ones: not tried again until the setting changes
+static bool g_sun_larger = false;   // a larger one was made
+float sun_map_scale() { return g_sun_scale; }
 bool sharp_shadows() { return g_sharp_shadows.load(std::memory_order_relaxed); }
 void set_sharp_shadows(bool v) { g_sharp_shadows = v; LOG("[gfx] sharper sun shadows %s", v ? "on" : "off"); }
 bool is_sun_map(const Surface* s) { return s->width == 1024 && s->height == 1024 && s->format == 0x80E && s->slices == 1 && s->mips <= 1; }
-static void latch_sun_scale() {
+static void set_sun_scale(float to) {
+    if (std::exchange(g_sun_scale, to) == to) return;
+    rp::sun_maps_changed();
+    forget_remembered_draws();  // their pipelines (pixel_module)
+}
+void refuse_larger_sun_maps() {
+    if (g_sun_scale == 1.0f || g_sun_refused) return;
+    LOG("[gfx] no memory for sharper sun shadows: the game's own size");
+    g_sun_refused = true;
+}
+// before the larger ones are made: the three pictures grow by 12 MB each, the pieces of the interpolated pictures (reproj_shading.h) by
+// at most 24 MB for each picture shown
+static bool room_for_larger_sun_maps() {
+    constexpr int kSpare = 96;  // below this the textures are given back too (evict_textures)
+    const int room = memory_headroom();
+    return room < 0 || room >= kSpare + 36 + (rp::enabled() ? 24 * rp::multiplier() : 0);
+}
+void latch_sun_scale() {
     const bool on = sharp_shadows() && shadows();
-    if (!on) g_sun_refused = false;
+    if (!on) g_sun_refused = g_sun_larger = false;
     // interpolated pictures put up to four pieces of a map side by side (reproj_shading.h)
-    g_sun_scale = on && !g_sun_refused && R.props.limits.maxImageDimension2D >= 4 * 2048 ? 2.0f : 1.0f;
+    const bool larger = on && !g_sun_refused && R.props.limits.maxImageDimension2D >= 4 * 2048 && (g_sun_larger || room_for_larger_sun_maps());
+    set_sun_scale(larger ? 2.0f : 1.0f);
 }
 
 void latch_resolution_scale() {
@@ -563,11 +584,13 @@ bool create_surface_image_at(Surface* s, bool forRendering, float scaleOverride)
 }
 
 bool create_surface_image(Surface* s, bool forRendering) {
-    if (create_surface_image_at(s, forRendering, -1.0f)) return true;
+    if (create_surface_image_at(s, forRendering, -1.0f)) {
+        g_sun_larger |= s->rscale == 2.0f && is_sun_map(s);
+        return true;
+    }
     if (!forRendering || !is_sun_map(s) || g_sun_scale == 1.0f) return false;
-    LOG("[gfx] no memory for sharper sun shadows: the game's own size");
-    g_sun_refused = true;
-    g_sun_scale = 1.0f;
+    refuse_larger_sun_maps();
+    set_sun_scale(1.0f);
     for (auto& [a, other] : R.surfaces)
         if (other.get() != s && is_sun_map(other.get())) rescaled(other.get());
     return create_surface_image_at(s, forRendering, -1.0f);
