@@ -1884,6 +1884,8 @@ static LatteDecompilerOptions translate_options() {
     opt.strictMul = true;
     opt.finiteColorOutputs = true;
     opt.fastShaders = fast_shaders();
+    // also for the picture: Mali's driver (PanVK 26.2.4) answers textureQueryLevels inside a branch wrongly at some points, others in each
+    // picture, and the edges of the sun's shadows flickered
     opt.knownTextureSizes = true;
     swaps_bytes();
     return opt;
