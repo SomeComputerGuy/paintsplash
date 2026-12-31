@@ -427,6 +427,7 @@ static void compile_done() {
 
 static std::atomic<bool> g_making_changed{false};
 static bool g_cache_replaying = false;  // translating cache or head-start records, not the game's draws
+static bool g_first_visits = false;     // ... or programs the game has not drawn yet (first_visit.h)
 static unsigned compile_threads() {
     static const unsigned n = [] {
         unsigned v = std::clamp(std::thread::hardware_concurrency() / 2, 2u, 4u);
@@ -1067,6 +1068,7 @@ struct Shader {
     // false when the shader has more of them than the device allows
     bool dynamicUbos = false;
     bool used = false;                            // a draw asked for it this session (mark_used)
+    bool unrecorded = false;                      // made ahead (first_visit.h): the cache file gets it with its first draw
     uint32_t varsRange = 0;                       // size of the uniform-variable block
     uint32_t gatherUnits = 0;
     game_effects::Effect effect = game_effects::NONE;
@@ -2302,12 +2304,16 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
     auto& narrow = active_narrow();
     ShaderHot& hot = shader_hot(key, fast);
     g_shader_lookups++;
-    if (hot.s && hot.key == key && hot.fast == fast) { mark_used(hot.s); return hot.s; }
+    auto record_first_draw = [&](Shader* s) {
+        if (s->unrecorded && !g_cache_replaying) s->unrecorded = false, cache_record_shader(regs, vertex, link, anyInputs);
+    };
+    if (hot.s && hot.key == key && hot.fast == fast) { mark_used(hot.s); record_first_draw(hot.s); return hot.s; }
     g_shader_map_lookups++;
     auto it = shaders.find(key);
     if (it != shaders.end()) {
         hot = {key, it->second, fast};
         mark_used(it->second);
+        record_first_draw(it->second);
         return it->second;
     }
     uint64_t nkey = 0;
@@ -2344,6 +2350,7 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
             a->effect = twin->effect;
             a->splitAttrs = twin->splitAttrs;
             a->spareBones = twin->spareBones;
+            a->unrecorded = g_first_visits;
             shaders[key] = a;
             hot = {key, a, fast};
             mark_used(a);
@@ -2358,6 +2365,7 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
     s->key = key;
     s->vertex = vertex;
     s->takesAnyInputs = anyInputs;
+    s->unrecorded = g_first_visits;
     shaders[key] = s;
     hot = {key, s, fast};
     mark_used(s);
@@ -2681,10 +2689,12 @@ struct Pipeline {
     uint32_t users = 1;
     bool ahead = false;
     bool noPs = false;
+    bool unrecorded = false;                // made ahead (first_visit.h) and not drawn yet
 };
 static std::unordered_map<uint64_t, Pipeline*> g_pipelines;
 static std::unordered_map<uint64_t, Pipeline*> g_pipelines_by_content;
 static size_t g_pipelines_shared;
+static uint64_t g_made_pipeline;            // the key of the last one made
 static void drop_pipeline(Pipeline* pl) {
     if (--pl->users) return;
     if (auto it = g_pipelines_by_content.find(pl->content); it != g_pipelines_by_content.end() && it->second == pl) g_pipelines_by_content.erase(it);
@@ -2776,6 +2786,7 @@ static VkPipeline finished_pipeline(void* what) {
     return pl->status.load(std::memory_order_acquire) == CS_READY ? pl->pipeline : VK_NULL_HANDLE;
 }
 
+namespace first_visit { static void seen(const uint32_t* regs, const Shader* ps, const PipelineState& st); }
 static void cache_record_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, uint64_t fsKey, const PipelineState& st);
 static uint64_t recipe_hash(const uint32_t* regs, Shader* vs, Shader* ps, uint64_t fsKey, const PipelineState& st);
 static uint64_t cached_content(const uint32_t* regs, Shader* vs, Shader* ps, uint64_t fsKey, const PipelineState& st);
@@ -3097,14 +3108,19 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     h = fast_hash_bytes(&psDsl, sizeof(psDsl), h);
     h ^= fsKey;
     h = fast_hash_bytes(&st, sizeof st, h);
+    auto record_first_draw = [&](Pipeline* p) {
+        if (p->unrecorded && !g_cache_replaying) p->unrecorded = false, cache_record_pipeline(regs, vs, ps, fsKey, st);
+    };
     if (Pipeline** p = g_pipe_hot.find(h)) {
         (*p)->lastUse = R.frame;
+        record_first_draw(*p);
         return pipeline_usable(*p) ? *p : nullptr;
     }
     auto it = g_pipelines.find(h);
     if (it != g_pipelines.end()) {
         g_pipe_hot.put(h, it->second);
         it->second->lastUse = R.frame;
+        record_first_draw(it->second);
         return pipeline_usable(it->second) ? it->second : nullptr;
     }
     const bool early = unfinished(vm) || (pm && unfinished(pm));
@@ -3125,10 +3141,13 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     pl->lastUse = R.frame;
     pl->noPs = noPs;
     pl->recipe = recipe_hash(regs, vs, ps, fsKey, st);
+    pl->unrecorded = g_first_visits;
     g_pipelines[h] = pl;
+    g_made_pipeline = h;
     g_pipe_hot.put(h, pl);
     if (g_pipes_freed.empty() || !g_pipes_freed.count(h)) cache_record_pipeline(regs, vs, ps, fsKey, st);
     else g_pipes_remade++;
+    if (!g_cache_replaying) first_visit::seen(regs, ps, st);
     pl->layout = get_pipeline_layout(vs, noPs ? nullptr : ps);
 
     auto d = std::make_shared<PipelineDesc>();
@@ -5332,6 +5351,9 @@ static std::vector<CacheRecord> cache_records(FILE* f) {
 }
 
 static size_t evict_pipelines(size_t keep, uint64_t minAge);
+}  // namespace gfx
+#include "first_visit.h"
+namespace gfx {
 
 static void make_changed_pipelines() {
     struct Changed { const PipelineRecipe* r; Shader *vs, *ps; LatteFetchShader* fs; };
@@ -5559,6 +5581,7 @@ static void cache_load() {
             (heap_used() - heap0) >> 20, shaders.size(), sizeof(Shader), bindings >> 20, decs.size(),
             sizeof(LatteDecompilerShader), g_modules.size(), shaders.bucket_count());
     }
+    first_visit::start(slash == std::string::npos ? std::string(".") : path.substr(0, slash));
 }
 
 // build queued pipelines whose shaders have finished compiling, at most `budget` of them and only
@@ -5649,6 +5672,7 @@ void cache_warm_step() {
     if (t0) g_t_warm += now_ms() - t0;
     if ((R.frame & 255) == 0) shader_use_save();
     if (g_pending_pipelines.empty()) free_modules();
+    if (g_pending_pipelines.empty() && g_deferred_modules.empty()) first_visit::step(few ? maxInFlight : std::min(maxInFlight, 2));
     pipeline_budget_step();
     if (queued && g_pending_pipelines.empty()) {
         queued = false;
