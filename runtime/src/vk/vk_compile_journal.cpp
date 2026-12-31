@@ -74,7 +74,7 @@ size_t open(const std::string& dir, const std::string& key, const std::string& d
         FILE* out = nullptr;
         while (fread(&e, sizeof e, 1, f) == 1) {
             if (!e.crashed || !e.type) continue;
-            if (e.type & kGuessed) write_text(guessPath, driver);
+            if (e.type == (kModule | kGuessed) || e.type == (kPipeline | kGuessed)) write_text(guessPath, driver);
             e.type &= ~kGuessed;
             if (!out) out = fopen(failed.c_str(), "ab");
             if (out) fwrite(&e, sizeof e, 1, out);

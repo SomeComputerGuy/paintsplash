@@ -32,7 +32,9 @@ VkResult create_compute_pipelines(uint32_t count, const VkComputePipelineCreateI
 bool pipeline_cached(uint64_t content);
 bool pipeline_prepared(uint64_t content);  // ... in the cache of those not drawn yet (first_visit.h)
 void note_cached_pipeline(uint64_t content, bool prepared = false);
+void note_made_pipeline(uint64_t content, uint64_t lasting, bool prepared);  // the driver made it; 0 = no name
 size_t prepared_pipeline_bytes();
+size_t most_prepared_bytes();
 bool cached_pipelines_known();
 void renew_pipeline_caches();
 void request_cache_saves();

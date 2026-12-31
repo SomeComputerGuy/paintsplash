@@ -7,7 +7,7 @@
 namespace gfx::compile_journal {
 enum Type : uint32_t { kModule = 1, kPipeline = 2, kGlslang = 3, kTranslation = 4 };
 size_t open(const std::string& dir, const std::string& key, const std::string& driver);
-// a run crashed while it made something only for later (Guessed), with this device and driver version
+// the driver, in this version, crashed on something made only for later (Guessed)
 bool guessed_crashed();
 bool left_out(Type type, uint64_t id);
 void begin(Type type, uint64_t id);

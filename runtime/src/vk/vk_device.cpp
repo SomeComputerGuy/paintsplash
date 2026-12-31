@@ -1198,10 +1198,13 @@ struct DriverCache {
     VkPipelineCache object = VK_NULL_HANDLE;
     std::unordered_set<uint64_t> contents;
     std::atomic<size_t> savedBytes{0}, savedContents{0};
+    std::atomic<size_t> unsaved{0};                      // effects made since it was last asked to be saved
+    std::atomic<std::chrono::steady_clock::time_point> askedAt{std::chrono::steady_clock::now()};
+    std::atomic<bool> due{false};
+    void ask() { unsaved = 0, askedAt = std::chrono::steady_clock::now(), due = true; }
 };
 DriverCache g_drawn, g_prepared;
 std::mutex g_cached_pipelines_mutex;                     // of the contents
-std::atomic<size_t> g_cache_news{0};
 }
 
 VkResult create_graphics_pipeline(const VkGraphicsPipelineCreateInfo* ci, VkPipeline* out, bool prepared) {
@@ -1233,7 +1236,15 @@ bool pipeline_prepared(uint64_t content) {
 }
 void note_cached_pipeline(uint64_t content, bool prepared) {
     std::lock_guard lk(g_cached_pipelines_mutex);
-    g_cache_news += (prepared ? g_prepared : g_drawn).contents.insert(content).second;
+    (prepared ? g_prepared : g_drawn).contents.insert(content);
+}
+void note_made_pipeline(uint64_t content, uint64_t lasting, bool prepared) {
+    std::lock_guard lk(g_cached_pipelines_mutex);
+    DriverCache& c = prepared ? g_prepared : g_drawn;
+    bool fresh = !content;                               // without a name nobody knows whether an earlier session made it
+    for (uint64_t name : {content, lasting})
+        if (name) fresh |= c.contents.insert(name).second;
+    c.unsaved += fresh;
 }
 bool cached_pipelines_known() {
     std::lock_guard lk(g_cached_pipelines_mutex);
@@ -1243,6 +1254,7 @@ static size_t cache_bytes(VkPipelineCache cache) {
     size_t n = 0;
     return cache && vkGetPipelineCacheData(R.device, cache, &n, nullptr) == VK_SUCCESS ? n : 0;
 }
+size_t most_prepared_bytes() { return (low_memory() ? 12u : 32u) << 20; }
 size_t prepared_pipeline_bytes() {
     std::unique_lock lk(g_pipeline_mutex);
     return cache_bytes(g_prepared.object);
@@ -1274,6 +1286,12 @@ static void load_pipeline_cache(DriverCache& c) {
             }
         }
     }
+    // Room for the places the player is in now. The drawn ones among them are made for the other cache before the game goes on (make_changed_pipelines)
+    if (prepared && data.size() > most_prepared_bytes() / 3 * 2) {
+        LOG("[vk] pipeline cache of prepared effects: %zu KiB, starting empty", data.size() / 1024);
+        data.clear();
+        c.contents.clear();
+    }
     VkPipelineCacheCreateInfo ci{VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO};
     ci.initialDataSize = data.size();
     ci.pInitialData = data.empty() ? nullptr : data.data();
@@ -1300,8 +1318,9 @@ static void load_pipeline_caches() {
 }
 
 static void save_pipeline_cache(DriverCache& c) {
-    if (!c.object) return;
+    if (!c.due.exchange(false) || !c.object) return;
     if (const char* e = getenv("PAINTSPLASH_SHADER_CACHE"); e && !strcmp(e, "0")) return;
+    const auto t0 = std::chrono::steady_clock::now();
     const std::string path = pipeline_cache_path(&c == &g_prepared), tmp = path + ".tmp";
     std::vector<uint8_t> data;
     std::vector<uint64_t> contents;
@@ -1331,6 +1350,9 @@ static void save_pipeline_cache(DriverCache& c) {
         ok = fclose(f) == 0 && ok;
         if (ok && rename(tmp.c_str(), path.c_str()) == 0) c.savedBytes = driverBytes, c.savedContents = contents.size();
         else remove(tmp.c_str());
+        if (platform::detailed_log())
+            LOG("[vk] pipeline cache%s saved: %zu KiB, %lld ms", &c == &g_prepared ? " of prepared effects" : "", data.size() / 1024,
+                (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
     }
 }
 static void save_pipeline_cache_work() {
@@ -1344,24 +1366,28 @@ static BackgroundCheckpoint& pipeline_saver() {
 }
 
 void request_cache_saves() {
+    g_drawn.ask(), g_prepared.ask();
     pipeline_saver().request();
     spirv_cache_request_save();
 }
 
-// something new and the last time some minutes ago: a game that is closed by force loses little, and a few new effects do not write everything again
+// The app can be closed by force at any time, but each save writes the whole file: soon for many new effects, late for a few
 void save_caches_by_time() {
-    using clk = std::chrono::steady_clock;
-    static clk::time_point last = clk::now();
-    static size_t saved = 0;
-    constexpr size_t kMany = 50;
-    const size_t news = g_cache_news.load(std::memory_order_relaxed) - saved;
-    if (!news || clk::now() - last < std::chrono::minutes(news >= kMany ? 2 : 10)) return;
-    last = clk::now();
-    saved += news;
-    request_cache_saves();
+    constexpr size_t kMany = 16;
+    bool any = false;
+    for (DriverCache* c : {&g_drawn, &g_prepared}) {
+        const size_t n = c->unsaved;
+        if (!n || std::chrono::steady_clock::now() - c->askedAt.load() < std::chrono::minutes(n >= kMany ? 2 : 10)) continue;
+        c->ask();
+        any = true;
+    }
+    if (!any) return;
+    pipeline_saver().request();
+    spirv_cache_request_save();
 }
 
 void save_caches() {
+    g_drawn.ask(), g_prepared.ask();
     pipeline_saver().request();
     pipeline_saver().wait_idle();
     spirv_cache_save_and_wait();
@@ -4655,8 +4681,6 @@ void signal_frame_end() {
 void cache_warm_step();
 const char* capture_begin_frame();
 void report_stats(double frames);
-size_t pipelines_created();
-uint64_t compile_ms();
 extern uint64_t g_draws_left_out;
 
 void descriptor_cache_trim();
@@ -5064,8 +5088,6 @@ void swap() {
         report_stats(frames);
         frame_log::report(frames);
     }
-    // keep the driver's compiled pipelines across launches (the app can be killed at any time)
-    static size_t savedPipelines = 0;
     if (R.frame % 1800 == 0) {  // once a minute at 30 fps: the trend shows in the log a crash log carries
         char pn[200];
         platform::process_numbers(pn, sizeof pn);
@@ -5085,13 +5107,6 @@ void swap() {
         vmaCalculateStatistics(R.vma, &vs);
         LOG("[gfx] memory: %zu surfaces (%zu rendered to), %.0f MB in their images; all Vulkan memory %.0f MB in %u blocks",
             n, targets, bytes / 1048576.0, vs.total.statistics.blockBytes / 1048576.0, vs.total.statistics.blockCount);
-    }
-    static uint64_t savedMs = 0;
-    if (R.frame % 1800 == 0 || (R.frame % 300 == 0 && compile_ms() > savedMs + 2000)) {
-        savedMs = compile_ms();
-        if (spirv_cache_pending()) spirv_cache_request_save();
-        if (pipelines_created() != savedPipelines) pipeline_saver().request();
-        savedPipelines = pipelines_created();
     }
     evict_unused_textures(false);
     follow_controller();

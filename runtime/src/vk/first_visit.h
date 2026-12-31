@@ -2,7 +2,7 @@
 // Part of vk_draw.cpp. The game draws whatever it has never drawn before with a pipeline that the driver must compile first, and the picture stands still
 // meanwhile. The first real draw of a kind (one family of programs into one kind of target) gives the registers. The other programs of that kind which the
 // models of the room just opened use (game_programs.h), and then those of the rest of its level, are compiled in the background, into a cache of the driver
-// only. PAINTSPLASH_PREPARE_EFFECTS=0: off.
+// only. Only where new pipelines take long (vk_slow_pipelines.h). PAINTSPLASH_PREPARE_EFFECTS=0: off.
 #pragma once
 #include "../build_info.h"
 #include "game_programs.h"
@@ -67,9 +67,9 @@ void rest() {
         g_resting = false;
     }).detach();
 }
-size_t most_bytes() { return (low_memory() ? 12u : 32u) << 20; }
 uint64_t g_lastNew = 0;                                  // the picture in which the game last drew something new
-uint64_t g_opening = 0;                                  // ... in which it opened a place
+uint64_t g_opening = 0;                                  // ... in which it opened a room
+std::string g_file;                                      // what read_files keeps
 
 uint64_t pair_key(uint64_t vs, uint64_t ps) { return vs * 0x9E3779B97F4A7C15ull ^ ps; }
 
@@ -125,20 +125,20 @@ void look_at_opened(const Known& k) {
         std::lock_guard lk(g_opened_m);
         opened.swap(g_opened);
     }
-    bool changed = false;
+    bool moved = false, changed = false;
     for (const std::string& file : opened) {
         constexpr std::string_view kField = "arc/Fld_";
         if (file.starts_with(kField)) {
             const size_t a = file.find_first_of("_.", kField.size()), b = a == std::string::npos || file[a] == '.' ? a : file.find_first_of("_.", a + 1);
             const std::string l = file.substr(0, a), r = b == a ? std::string() : file.substr(0, b);
-            if (l != level) level = l, room = r, changed = true;
-            else if (!r.empty() && r != room) room = r, changed = true;
+            if (l != level) level = l, room = r, moved = true;
+            else if (!r.empty() && r != room) room = r, moved = true;
         } else if (const auto it = k.places.find(file); it != k.places.end()) {
             changed |= all.insert(it->second).second;
         }
     }
-    if (!changed) return;
-    g_opening = R.frame;
+    if (!moved && !changed) return;
+    if (moved) g_opening = R.frame;
     std::set<uint32_t> before;
     auto ask = [&](int rank, auto&& wanted) {
         g_asked[rank].clear();
@@ -312,9 +312,8 @@ static void start(const std::string& dir) {
         g_off = true;
         return;
     }
+    g_file = dir + "/programs.bin";
     g_on = true;
-    rest();
-    std::thread(read_files, dir + "/programs.bin").detach();
 }
 
 // the first draw of the game with a pipeline; made for it, or known from an earlier session (whose work goes on)
@@ -346,7 +345,7 @@ static void drawn(uint64_t lasting) {
     }
 }
 static void report() {
-    if (!g_on) return;
+    if (!g_known) return;
     std::string line;
     size_t waiting = 0;
     for (int i = 0; i < kRanks; i++) {
@@ -361,6 +360,12 @@ static void report() {
 // once per picture, when the pipelines this device knew already are made
 static void step(int maxInFlight) {
     static size_t rested = 0;                            // of g_made
+    static bool reading = false;
+    if (!g_on || !g_slow_pipelines.on()) return;
+    if (!std::exchange(reading, true)) {
+        rest();
+        std::thread(read_files, g_file).detach();
+    }
     const Known* k = g_known.load(std::memory_order_acquire);
     if (!k || g_resting) return;
     static std::pair setting(sun_map_scale(), fast_shaders());
@@ -383,13 +388,16 @@ static void step(int maxInFlight) {
     }
     if (g_compiles_in_flight < maxInFlight)
         std::erase_if(g_building, [&](Building& b) { return g_compiles_in_flight < maxInFlight && time_left() && go_on(b, regs, quiet); });
-    const size_t portion = low_memory() ? 16 : 64;
-    const bool enough = g_made - rested >= portion;
-    // the same line as for textures (vk_surfaces.cpp)
-    const int room = memory_headroom(), least = low_memory() ? 256 : 768;
-    if (g_bytes >= most_bytes()) {
-        for (auto& q : g_jobs) q.clear();                // full: enough for the rest of this session
-    } else if (quiet && !enough && (room < 0 || room >= least)) {
+    const int portion = low_memory() ? 16 : 64;
+    const bool enough = g_made - rested >= (size_t)portion;
+    constexpr int kLow = 128;                            // MB: below, the app calls memory low (checkMemory in MainActivity.java)
+    auto memory_for_one = [&] {
+        const int room = memory_room();
+        return room < 0 || room >= kLow + 2 * portion;
+    };
+    if (g_bytes >= most_prepared_bytes()) {
+        for (auto& q : g_jobs) q.clear();                // full until the next start (load_pipeline_cache)
+    } else if (quiet && !enough && next() != std::end(g_jobs) && memory_for_one()) {
         constexpr size_t kAtOnce = 8;
         while (next() != std::end(g_jobs) && g_building.size() < kAtOnce && time_left()) {
             const auto queue = next();

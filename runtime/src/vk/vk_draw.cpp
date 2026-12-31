@@ -1121,13 +1121,10 @@ static ShaderHot& shader_hot(uint64_t key, bool fast) {
 }
 // compiles (shaders and pipelines) started and not finished yet; background work holds back while it's high
 static std::atomic<int> g_compiles_in_flight{0};
-static std::atomic<size_t> g_pipelines_created{0};
-size_t pipelines_created() { return g_pipelines_created; }
 // time spent per stage, reported with the skip statistics
 static double g_t_decompile;
 static double g_t_warm;  // the render thread's background warm-up steps (cache_warm_step)
 static std::atomic<uint64_t> g_t_spirv_us{0}, g_t_pipeline_us{0};
-uint64_t compile_ms() { return (g_t_spirv_us + g_t_pipeline_us) / 1000; }
 static double now_ms() { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
 static void report_compile_error(const std::string& src, uint64_t key, const std::string& log) {
@@ -3343,9 +3340,7 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
         if (r != VK_SUCCESS) LOG("[gfx] pipeline creation failed: VkResult %d", (int)r);
         if (r != VK_SUCCESS && !recoverable_pipeline_failure(r)) VK_CHECK(r);
         if (r == VK_SUCCESS) {
-            g_pipelines_created++;
-            for (uint64_t c : {known, lasting})
-                if (c) note_cached_pipeline(c, prepared);
+            note_made_pipeline(known, lasting, prepared);
             rec::crumb_pipeline(pl->pipeline, vsKey, psKey);
         }
         pl->status.store(r == VK_SUCCESS ? CS_READY : CS_FAILED, std::memory_order_release);
