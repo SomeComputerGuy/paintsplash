@@ -11,6 +11,7 @@
 
 #include <powrprof.h>
 #elif defined(__APPLE__)
+#include <CoreFoundation/CFNumber.h>
 #include <IOKit/IOKitLib.h>
 #else
 #include <algorithm>
