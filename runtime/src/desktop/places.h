@@ -13,6 +13,7 @@ const std::filesystem::path& portable();
 bool from_hidden_copy();
 std::filesystem::path app_image();
 bool in_flatpak();
+bool out_of_reach(const std::filesystem::path& file);  // a file dropped on the window of a Flatpak can be one it may not see
 std::string shown(const std::filesystem::path& path);
 std::string label(folders::Kind kind);
 std::string day(int64_t time);

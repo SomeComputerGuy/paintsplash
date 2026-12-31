@@ -129,12 +129,14 @@ Have one of these, or another Android device? Tell us how it went!
   - If a blue warning pops up, choose **More info**, then **Run anyway**.
 - **Linux:** make the AppImage executable and start it.
   - **Flatpak:** open the .flatpak file with your software center and install it, or run `flatpak install --user` with the file name. Then start Paint Splash from the app menu. The first installation also downloads the runtime it needs from Flathub.
+  - A Flatpak only sees the files you choose with its buttons. Dropping a file on the window may not work.
 - **Steam Deck:** not yet tried on a real one.
   - Switch to **Desktop Mode** and download the .flatpak file.
   - Double-click it and choose **Install** in Discover.
   - Start Paint Splash from the app menu, pick your game there and let it get ready.
   - Close it, right-click it in the app menu and choose **Add to Steam**.
   - Go back to **Game Mode**. You find it in your library under **Non-Steam**.
+  - **HDR in Game Mode** needs one more part from Flathub, which does not come by itself: `flatpak install flathub org.freedesktop.Platform.VulkanLayer.gamescope//26.08` in Konsole. Everything else works without it.
 - **Mac:** unpack it and open `PaintSplash`.
   - macOS blocks it the first time, because the app is not notarized by Apple. Click **Done**.
   - Then open **System Settings > Privacy & Security** and click **Open Anyway**.
@@ -172,6 +174,7 @@ Have one of these, or another Android device? Tell us how it went!
 - Make an empty folder called `portable` next to the program, ideally before starting it for the first time.
 - Everything is kept in there from then on (what you already have isn't moved for you).
 - When you update by hand, move the folder next to the new program.
+- Not possible with the Flatpak.
 - **Mac tip:** if macOS ignores it, move `PaintSplash.app` on its own to another folder in Finder, put `portable` next to it and start it again.
 
 </details>

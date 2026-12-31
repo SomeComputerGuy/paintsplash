@@ -2,6 +2,7 @@
 <resources>
     <string name="pc_folder">Ou escolhe a pasta do teu jogo, com as pastas code, content e meta. É jogado a partir do sítio onde está.</string>
     <string name="pc_not_found">Não encontrado: %1$s</string>
+    <string name="pc_out_of_reach">O Paint Splash não consegue abrir isto, porque um Flatpak só vê o que escolhes com os seus botões:\n%1$s\n\nEscolhe-o com o botão em vez de o largares na janela.</string>
     <string name="pc_no_chooser">Não foi possível abrir o seletor de ficheiros. Larga antes o arquivo ou a pasta nesta janela.</string>
     <string name="pc_folder_bad">Não há nenhum jogo nesta pasta. São precisas as pastas code, content e meta, ou um arquivo (.wua).</string>
     <string name="pc_incomplete">É provavelmente uma cópia incompleta do jogo. Podes continuar, mas o jogo pode fechar. Uma cópia completa resolve isto.</string>
@@ -78,7 +79,6 @@
     <string name="update_no_file">O Paint Splash %1$s já saiu, mas a transferência para este computador ainda não está pronta. Tenta mais tarde.</string>
     <string name="update_info">A nova versão vem da página do projeto no GitHub. Antes de a instalar, o Paint Splash verifica se o ficheiro está completo e é igual ao que lá foi publicado.</string>
     <string name="pc_update_folder">Esta cópia do Paint Splash não consegue substituir os seus próprios ficheiros aqui:\n%1$s\n\nPodes transferir a nova versão do GitHub:\n%2$s</string>
-    <string name="pc_update_flatpak">O Paint Splash está instalado como Flatpak, por isso é o sistema que o substitui. Transfere o novo ficheiro .flatpak do GitHub, fecha o Paint Splash e abre o ficheiro para o instalar:\n%1$s\n\nO teu jogo, as gravações e as definições mantêm-se.</string>
     <string name="pc_update_flatpak">O Paint Splash está instalado como Flatpak, por isso é o sistema que o substitui. Transfere o novo ficheiro .flatpak do GitHub, fecha o Paint Splash e abre o ficheiro para o instalar:\n%1$s\n\nO teu jogo, as gravações e as definições mantêm-se.</string>
     <string name="pc_update_page">Podes transferir a nova versão do GitHub:\n%1$s</string>
     <string name="pc_update_open">Abrir página</string>

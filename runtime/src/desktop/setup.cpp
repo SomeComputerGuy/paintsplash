@@ -137,7 +137,7 @@ private:
     Next take(const std::string& path) {
         std::error_code e;
         problem_.clear();
-        if (!fs::is_directory(path, e)) return fs::exists(path, e) ? unpack(path) : refuse(text("pc_not_found", {path}));
+        if (!fs::is_directory(path, e)) return fs::exists(path, e) ? unpack(path) : refuse(text(places::in_flatpak() ? "pc_out_of_reach" : "pc_not_found", {path}));
         const fs::path game = find(path, false);
         if (!game.empty()) return use(game);
         const fs::path archive = find(path, true);

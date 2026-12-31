@@ -362,7 +362,7 @@ Next at_start(Stage& stage, const windows::Options& options, const std::string& 
     const update::Release& r = found.release;
     if (!open(stage, options, game)) return Next::Play;
     if (!can_install()) {
-        options::set(kFailed, r.version);
+        if (!places::in_flatpak()) options::set(kFailed, r.version);
         return after(ask(stage, title(r) + "\n\n" + about(r), "cs_offer_later", nullptr, &r));
     }
     if (!go) {

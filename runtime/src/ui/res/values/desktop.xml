@@ -2,6 +2,7 @@
 <resources>
     <string name="pc_folder">Or choose the folder of your game, with the folders code, content and meta. It is played from where it is.</string>
     <string name="pc_not_found">This was not found: %1$s</string>
+    <string name="pc_out_of_reach">Paint Splash can\'t open this, because a Flatpak only sees what you choose with its buttons:\n%1$s\n\nChoose it with the button instead of dropping it on the window.</string>
     <string name="pc_no_chooser">The file chooser could not be opened. Drop the archive or the folder on this window instead.</string>
     <string name="pc_folder_bad">There is no game in this folder. It needs the folders code, content and meta, or an archive (.wua).</string>
     <string name="pc_incomplete">This is probably an incomplete copy of the game. You can continue, but the game can crash. A complete copy fixes this.</string>
@@ -78,7 +79,6 @@
     <string name="update_no_file">Paint Splash %1$s is out, but the download for this computer is not ready yet. Try again later.</string>
     <string name="update_info">The new version comes from the project\'s page on GitHub. Before it is installed, Paint Splash checks that the file is complete and is the one published there.</string>
     <string name="pc_update_folder">This copy of Paint Splash can\'t replace its own files here:\n%1$s\n\nYou can download the new version from GitHub:\n%2$s</string>
-    <string name="pc_update_flatpak">Paint Splash is installed as a Flatpak, so your system replaces it. Download the new .flatpak file from GitHub, close Paint Splash and open the file to install it:\n%1$s\n\nYour game, saves and settings stay.</string>
     <string name="pc_update_flatpak">Paint Splash is installed as a Flatpak, so your system replaces it. Download the new .flatpak file from GitHub, close Paint Splash and open the file to install it:\n%1$s\n\nYour game, saves and settings stay.</string>
     <string name="pc_update_page">You can download the new version from GitHub:\n%1$s</string>
     <string name="pc_update_open">Open page</string>

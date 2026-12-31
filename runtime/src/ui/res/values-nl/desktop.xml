@@ -2,6 +2,7 @@
 <resources>
     <string name="pc_folder">Of kies de map van je spel, met de mappen code, content en meta. Het spel wordt vanaf die plek gespeeld.</string>
     <string name="pc_not_found">Niet gevonden: %1$s</string>
+    <string name="pc_out_of_reach">Paint Splash kan dit niet openen, want een Flatpak ziet alleen wat je met zijn knoppen kiest:\n%1$s\n\nKies het met de knop in plaats van het op het venster te slepen.</string>
     <string name="pc_no_chooser">De bestandskiezer kon niet worden geopend. Sleep in plaats daarvan het archief of de map op dit venster.</string>
     <string name="pc_folder_bad">In deze map staat geen spel. Nodig zijn de mappen code, content en meta, of een archief (.wua).</string>
     <string name="pc_incomplete">Dit is waarschijnlijk een onvolledige kopie van het spel. Je kunt doorgaan, maar het spel kan crashen. Een volledige kopie lost dit op.</string>
@@ -78,7 +79,6 @@
     <string name="update_no_file">Paint Splash %1$s is uit, maar de download voor deze computer is nog niet klaar. Probeer het later opnieuw.</string>
     <string name="update_info">De nieuwe versie komt van de GitHub-pagina van het project. Voor het installeren controleert Paint Splash of het bestand compleet is en hetzelfde is als het bestand dat daar staat.</string>
     <string name="pc_update_folder">Deze kopie van Paint Splash kan zijn eigen bestanden hier niet vervangen:\n%1$s\n\nJe kunt de nieuwe versie downloaden van GitHub:\n%2$s</string>
-    <string name="pc_update_flatpak">Paint Splash is geïnstalleerd als Flatpak, dus je systeem vervangt het. Download het nieuwe .flatpak-bestand van GitHub, sluit Paint Splash en open het bestand om het te installeren:\n%1$s\n\nJe spel, saves en instellingen blijven staan.</string>
     <string name="pc_update_flatpak">Paint Splash is geïnstalleerd als Flatpak, dus je systeem vervangt het. Download het nieuwe .flatpak-bestand van GitHub, sluit Paint Splash en open het bestand om het te installeren:\n%1$s\n\nJe spel, saves en instellingen blijven staan.</string>
     <string name="pc_update_page">Je kunt de nieuwe versie downloaden van GitHub:\n%1$s</string>
     <string name="pc_update_open">Pagina openen</string>

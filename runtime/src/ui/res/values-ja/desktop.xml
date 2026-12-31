@@ -2,6 +2,7 @@
 <resources>
     <string name="pc_folder">または、code、content、metaのフォルダが入ったゲームのフォルダを選んでください。その場所のまま遊べます。</string>
     <string name="pc_not_found">見つかりません：%1$s</string>
+    <string name="pc_out_of_reach">これは開けません。Flatpakからは、ボタンで選んだものしか見えません:\n%1$s\n\nウィンドウにドロップするのではなく、ボタンで選んでください。</string>
     <string name="pc_no_chooser">ファイルの選択画面を開けませんでした。アーカイブかフォルダをこのウィンドウにドロップしてください。</string>
     <string name="pc_folder_bad">このフォルダにゲームはありません。code、content、metaのフォルダか、アーカイブ（.wua）が必要です。</string>
     <string name="pc_incomplete">ゲームに足りないファイルがあるようです。続けられますが、ゲームが止まることがあります。すべてそろったものを使えば直ります。</string>
@@ -78,7 +79,6 @@
     <string name="update_no_file">Paint Splash %1$sが公開されていますが、このパソコン用のダウンロードはまだ準備中です。あとでもう一度試してください。</string>
     <string name="update_info">新しいバージョンはGitHubのプロジェクトのページから届きます。インストールの前に、ファイルが完全で、公開されているものと同じかを確認します。</string>
     <string name="pc_update_folder">この場所ではPaint Splashのファイルを入れかえることができません:\n%1$s\n\n新しいバージョンはGitHubからダウンロードできます:\n%2$s</string>
-    <string name="pc_update_flatpak">Paint SplashはFlatpakとしてインストールされているため、システムが入れかえます。GitHubから新しい.flatpakファイルをダウンロードし、Paint Splashを終了してから、ファイルを開いてインストールしてください:\n%1$s\n\nゲーム、セーブデータ、設定はそのまま残ります。</string>
     <string name="pc_update_flatpak">Paint SplashはFlatpakとしてインストールされているため、システムが入れかえます。GitHubから新しい.flatpakファイルをダウンロードし、Paint Splashを終了してから、ファイルを開いてインストールしてください:\n%1$s\n\nゲーム、セーブデータ、設定はそのまま残ります。</string>
     <string name="pc_update_page">新しいバージョンはGitHubからダウンロードできます:\n%1$s</string>
     <string name="pc_update_open">ページを開く</string>

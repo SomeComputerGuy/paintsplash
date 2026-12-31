@@ -2,6 +2,7 @@
 <resources>
     <string name="pc_folder">O elige la carpeta de tu juego, con las carpetas code, content y meta. Se juega desde donde está.</string>
     <string name="pc_not_found">No se ha encontrado: %1$s</string>
+    <string name="pc_out_of_reach">Paint Splash no puede abrirlo, porque un Flatpak solo ve lo que eliges con sus botones:\n%1$s\n\nElígelo con el botón en vez de soltarlo en la ventana.</string>
     <string name="pc_no_chooser">No se pudo abrir el selector de archivos. Suelta el archivo o la carpeta en esta ventana.</string>
     <string name="pc_folder_bad">En esta carpeta no hay ningún juego. Necesita las carpetas code, content y meta, o un archivo .wua.</string>
     <string name="pc_incomplete">Probablemente es una copia incompleta del juego. Puedes continuar, pero el juego puede cerrarse. Una copia completa lo soluciona.</string>
@@ -78,7 +79,6 @@
     <string name="update_no_file">Paint Splash %1$s ya ha salido, pero la descarga para este ordenador aún no está lista. Inténtalo más tarde.</string>
     <string name="update_info">La nueva versión viene de la página del proyecto en GitHub. Antes de instalarla, Paint Splash comprueba que el archivo está completo y es el mismo que se publicó allí.</string>
     <string name="pc_update_folder">Esta copia de Paint Splash no puede sustituir sus propios archivos aquí:\n%1$s\n\nPuedes descargar la nueva versión desde GitHub:\n%2$s</string>
-    <string name="pc_update_flatpak">Paint Splash está instalado como Flatpak, así que lo sustituye tu sistema. Descarga el nuevo archivo .flatpak desde GitHub, cierra Paint Splash y abre el archivo para instalarlo:\n%1$s\n\nTu juego, tus partidas y tus ajustes se conservan.</string>
     <string name="pc_update_flatpak">Paint Splash está instalado como Flatpak, así que lo sustituye tu sistema. Descarga el nuevo archivo .flatpak desde GitHub, cierra Paint Splash y abre el archivo para instalarlo:\n%1$s\n\nTu juego, tus partidas y tus ajustes se conservan.</string>
     <string name="pc_update_page">Puedes descargar la nueva versión desde GitHub:\n%1$s</string>
     <string name="pc_update_open">Abrir página</string>

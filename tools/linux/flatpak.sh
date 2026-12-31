@@ -32,6 +32,7 @@ sed "s/@VERSION@/${VERSION#v}/; s/@DATE@/$(date -u -d "@$DATE" +%F)/" "$SRC/tool
 appstreamcli validate --no-net "$SHARE/metainfo/$ID.metainfo.xml"
 appstreamcli compose --prefix=/ --origin=$ID --components=$ID --result-root="$APP/files" --data-dir="$SHARE/app-info/xmls" --icons-dir="$SHARE/app-info/icons/flatpak" "$APP/files"
 # all devices: controllers need /dev/input and /dev/hidraw*, and Flatpak before 1.16 has no smaller permission for them
-flatpak build-finish "$APP" --command=paintsplash --share=ipc --share=network --socket=wayland --socket=fallback-x11 --socket=pulseaudio --device=all --persist=.local/state
+# gamescope-0: the way of gamescope's Vulkan layer to HDR in the Steam Deck's Game Mode
+flatpak build-finish "$APP" --command=paintsplash --share=ipc --share=network --socket=wayland --socket=fallback-x11 --socket=pulseaudio --device=all --filesystem=xdg-run/gamescope-0:ro --persist=.local/state
 flatpak build-export --arch="$CPU" --disable-sandbox --timestamp="$(date -u -d "@$DATE" +%FT%TZ)" "$WORK/repo" "$APP" stable
 flatpak build-bundle --arch="$CPU" --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo "$WORK/repo" "$OUT/$NAME.flatpak" $ID stable

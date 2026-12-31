@@ -713,7 +713,8 @@ Wish event(const SDL_Event& e) {
         break;
     case SDL_EVENT_DROP_COMPLETE:
         if (g_dropped.empty()) break;
-        if (g_view.tab() == kModsTab) mods_menu::dropped(g_dropped);
+        if (places::out_of_reach(g_dropped[0])) tell_now(text("pc_out_of_reach", {g_dropped[0]}));
+        else if (g_view.tab() == kModsTab) mods_menu::dropped(g_dropped);
         else if (!lossless::dropped(g_dropped)) files_menu::dropped(g_dropped);
         g_dropped.clear();
         break;
