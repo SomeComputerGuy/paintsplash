@@ -8,6 +8,7 @@
 #include <random>
 #include <string_view>
 
+#include "../card_piles.h"
 #include "../card_shuffle.h"
 #include "chooser.h"
 #include "desktop.h"
@@ -220,7 +221,7 @@ std::vector<Row> rows() {
                             toggle("opt_hp_bars", "opt_hp_bars_hint", "hp_bars", false),
                             toggle("opt_show_damage", "opt_show_damage_hint", "show_damage", false),
                             toggle("opt_show_stats", "opt_show_stats_hint", "show_stats", false),
-                            toggle("opt_card_piles", "opt_card_piles_hint", "card_piles", false)};
+                            toggle("opt_card_piles", "opt_card_piles_hint", "card_piles", card_piles::kOnByDefault)};
     add_shuffle(all);
     if (options::number("two_windows", windows::count() == 2)) {
         if (level_page::wanted()) all.push_back(toggle("opt_level_map_all", "opt_level_map_all_hint", "level_map_all", false));

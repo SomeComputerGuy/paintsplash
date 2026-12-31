@@ -42,7 +42,7 @@ struct Tag {
     int count = 0;
 };
 
-std::atomic<bool> g_on{false};
+std::atomic<bool> g_on{kOnByDefault};
 std::vector<uint32_t> g_heads;
 std::vector<Pile> g_piles;
 std::array<Tag, kTags> g_tags;

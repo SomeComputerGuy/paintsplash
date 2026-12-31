@@ -1593,7 +1593,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         SafeStart.option("show_damage", prefs.getBoolean("show_damage", false) ? 1 : 0);
         SafeStart.option("show_stats", prefs.getBoolean("show_stats", false) ? 1 : 0);
         SafeStart.option("fast_shaders", prefs.getBoolean("fast_shaders", false) ? 1 : 0);
-        SafeStart.option("card_piles", prefs.getBoolean("card_piles", false) ? 1 : 0);
+        SafeStart.option("card_piles", prefs.getBoolean("card_piles", true) ? 1 : 0);
         SafeStart.option("card_upgrades", prefs.getBoolean("card_upgrades", true) ? 1 : 0);
         SafeStart.option("auto_state", prefs.getInt("auto_state", 0));
         SafeStart.option("challenges", prefs.getBoolean("challenges", false) ? 1 : 0);

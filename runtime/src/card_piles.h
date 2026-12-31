@@ -5,7 +5,7 @@
 struct Cpu;
 
 namespace card_piles {
-inline constexpr bool kOnByDefault = false;
+inline constexpr bool kOnByDefault = true;
 
 std::string patch();
 void enable(bool on);
