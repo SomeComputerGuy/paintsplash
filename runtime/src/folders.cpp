@@ -317,13 +317,16 @@ bool writable(const fs::path& folder) {
 int64_t changed(Kind kind, const fs::path& at) {
     std::vector<fs::path> files;
     list(kind, at, files);
-    int64_t newest = 0;
+    int64_t newest = 0, saved = 0;
     for (const fs::path& f : files) {
         struct stat st{};
         if (kind == Kind::Save && *f.begin() != "user") continue;
-        if (!stat(in(at, f).string().c_str(), &st)) newest = std::max<int64_t>(newest, st.st_mtime);
+        if (stat(in(at, f).string().c_str(), &st)) continue;
+        newest = std::max<int64_t>(newest, st.st_mtime);
+        // the game writes its other files (pr.bin, cf.bin) without a saving of the player too
+        if (kind == Kind::Save && f.filename().string().starts_with("data")) saved = std::max<int64_t>(saved, st.st_mtime);
     }
-    return newest;
+    return saved ? saved : newest;
 }
 
 bool make(Kind kind, const fs::path& at) {

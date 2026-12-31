@@ -244,8 +244,8 @@ static DWORD rename_once(const std::wstring& from, const std::wstring& to) {
     const DWORD n = GetFullPathNameW(to.c_str(), 32768, full, nullptr);
     std::vector<char> room(sizeof(FILE_RENAME_INFO) + (n + 1) * sizeof(wchar_t));
     auto* info = (FILE_RENAME_INFO*)room.data();
-    constexpr DWORD kReplace = 1, kPosix = 2;
-    info->Flags = kReplace | kPosix;
+    constexpr DWORD kReplace = 1, kPosix = 2, kAlsoReadOnly = 0x40;
+    info->Flags = kReplace | kPosix | kAlsoReadOnly;
     info->FileNameLength = n * sizeof(wchar_t);
     memcpy(info->FileName, full, (n + 1) * sizeof(wchar_t));
     const bool done = n && SetFileInformationByHandle(h, (FILE_INFO_BY_HANDLE_CLASS)22, info, (DWORD)room.size());

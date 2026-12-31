@@ -190,6 +190,7 @@ void copy_with_times(const fs::path& from, const fs::path& to, std::error_code& 
     fs::create_directories(to.parent_path(), e);
     fs::copy_file(from, to, fs::copy_options::overwrite_existing, e);
     std::error_code ignored;
+    fs::permissions(to, fs::perms::owner_write, fs::perm_options::add, ignored);  // not "read-only": the game writes it again
     if (const auto time = fs::last_write_time(from, ignored); !ignored) fs::last_write_time(to, time, ignored);
 }
 

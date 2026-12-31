@@ -46,6 +46,8 @@
 #include "update_menu.h"
 
 
+int fs_save_failures();
+
 namespace desktop::menu {
 
 ui::SettingsView g_view;
@@ -575,6 +577,8 @@ int key_way(SDL_Scancode key) {
 }
 
 void watch_results() {
+    static int told = 0;
+    if (const int failed = fs_save_failures(); std::exchange(told, failed) != failed) tell(text("game_not_saved"));
     ss::LastResult r = ss::last_result();
     if (g_saving) {
         const Uint64 passed = SDL_GetTicks() - g_saving;
@@ -586,13 +590,7 @@ void watch_results() {
     g_result = r.serial;
     if (!is_open() && r.slot == ss::kQuickSlot && (r.result == ss::Result::Loaded || r.result == ss::Result::Saved)) overlay::say(result_text(r));
     if (r.result == ss::Result::Loaded) return;
-    if (r.result != ss::Result::Saved) {
-        if (is_open()) tell_now(result_text(r));
-        else {
-            g_pending = result_text(r);
-            g_wanted = true;
-        }
-    }
+    if (r.result != ss::Result::Saved) tell(result_text(r));
     if (!is_open()) return;
     g_view.refill();
     g_refill_at = SDL_GetTicks() + kPictureLater;
@@ -631,6 +629,7 @@ ui::Rows with_reset(ui::Rows page) {
 }
 
 void tell(const std::string& words) {
+    if (is_open()) return tell_now(words);
     g_pending = words;
     g_wanted = true;
 }
