@@ -43,6 +43,10 @@ sed "s|@family@|$CPU|g; s|@lib_dir@|/app/lib|" gamescope/layer/$NAME.json.in > "
 {
   printf '\n\n==== The Vulkan layer of gamescope 3.17.4 (https://github.com/ValveSoftware/gamescope), unchanged, only in the Flatpak ====\n\n'
   cat gamescope/LICENSE
+  for p in gamescope-swapchain gamescope-limiter; do
+    printf '\n\n==== The protocol %s, in that layer ====\n\n' $p
+    sed -n '/<copyright>/,/<\/copyright>/{/copyright>/d;s/^ *//;p}' gamescope/protocol/$p.xml
+  done
   printf '\n\n==== vkroots, in that layer ====\n\n'
   cat vkroots/LICENSES/MIT.txt
   printf '\n\n==== GLM, in that layer ====\n\n'
