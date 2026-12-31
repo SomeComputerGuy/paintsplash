@@ -185,6 +185,7 @@
 ## Sound
 
 - Volume of the music, the effects, the background (wind, water, birds, crowds) and the GamePad speaker (menus, cards, cutouts), each on its own
+- Music while the game is being prepared: R skips to the next song, L goes back to the start of the song or to the one before (your own buttons and keys for L and R)
 - Volume boost
 - Surround sound (5.1) for speakers behind and beside you, off by default, with a speaker test (on Linux with PipeWire or PulseAudio; with ALSA alone the sound stays stereo)
 - GamePad speaker sounds

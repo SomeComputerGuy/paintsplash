@@ -9,6 +9,7 @@ extern "C" {
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <future>
@@ -27,7 +28,7 @@ extern "C" {
 namespace desktop::menu_audio {
 namespace {
 
-constexpr int kFade = 400, kCloses = 933, kStreams = 4, kHeader = 7;
+constexpr int kFade = 400, kCloses = 933, kStreams = 4, kHeader = 7, kCutsPerSecond = 25;
 constexpr float kCeiling = 31000 / 32768.0f, kRelease = 2.1e-4f;
 
 struct FreeContext { void operator()(AVCodecContext* c) const { avcodec_free_context(&c); } };
@@ -60,22 +61,51 @@ Stream stream(const SDL_AudioSpec& spec) {
 
 std::string track(const std::string& game, int song = 0) { return game + "/" + std::string(setup_songs::kSongs[song]); }
 
+struct Place {
+    int song = 0, frame = 0;
+};
+
 class Music {
 public:
-    Music(const std::string& game, int songs, float fade_in, int from) : songs_(songs), fade_in_(fade_in), game_(game), frames_(from), thread_([this](std::stop_token stop) { run(stop); }) {}
+    Music(const std::string& game, int songs, float fade_in, Place from) : songs_(songs), fade_in_(fade_in), game_(game), song_(from.song), frames_(from.frame), thread_([this](std::stop_token stop) { run(stop); }) {}
     void moved(const std::string& game) {
         const std::scoped_lock lock(mutex_);
         game_ = game;
     }
     void fade_out(int ms) { fade_out_ = ms; }
     bool leaves() const { return fade_out_ > 0; }
-    int at() const { return frames_; }
+    bool of_setup() const { return songs_ > 1; }
+    Place at() {
+        const std::scoped_lock lock(mutex_);
+        return {song_, frames_};
+    }
+    void step(bool forward) {
+        const std::scoped_lock lock(mutex_);
+        turn_to(setup_songs::step(song_, forward, (float)frames_ * frame_seconds_, [this](int song) { return there(song); }));
+        jump_ = true;
+    }
 
 private:
-    std::vector<char> read(int song) {
+    bool there(int song) const {
+        std::error_code e;
+        const auto size = std::filesystem::file_size(track(game_, song), e);
+        return !e && size > kHeader;
+    }
+
+    void turn_to(int song) {
+        song_ = song;
+        frames_ = 0;
+    }
+
+    void go_on() {
+        const std::scoped_lock lock(mutex_);
+        if (!jump_) turn_to(songs_ > 1 ? setup_songs::step(song_, true, 0, [this](int song) { return there(song); }) : 0);
+    }
+
+    std::vector<char> read() {
         const std::string file = [&] {
             const std::scoped_lock lock(mutex_);
-            return track(game_, song);
+            return track(game_, song_);
         }();
         std::ifstream in(file, std::ios::binary);
         return std::vector<char>((std::istreambuf_iterator<char>(in)), {});
@@ -83,26 +113,32 @@ private:
 
     void run(const std::stop_token& stop) {
         platform::set_thread_name("menu music");
-        int song = 0;
-        std::vector<char> all = read(song);
+        std::vector<char> all = read();
         const AVCodec* codec = avcodec_find_decoder(AV_CODEC_ID_AAC);
         const std::unique_ptr<AVCodecContext, FreeContext> context(codec ? avcodec_alloc_context3(codec) : nullptr);
         const std::unique_ptr<AVPacket, FreePacket> packet(av_packet_alloc());
         const std::unique_ptr<AVFrame, FreeFrame> frame(av_frame_alloc());
         if (!context || !packet || !frame || avcodec_open2(context.get(), codec, nullptr) < 0) return;
         Stream out;
-        std::vector<float> samples;
+        std::vector<float> samples, sent;
         bool heard = false;
-        int skip = frames_;
+        int skip = frames_, silent = 0;
         for (size_t at = 0; !stop.stop_requested();) {
-            if (at + kHeader > all.size()) {
-                if (!std::exchange(heard, false)) return;
+            if (jump_.exchange(false)) {
+                if (out) cut(out.get(), sent);
+                avcodec_flush_buffers(context.get());
+                all = read();
                 at = 0;
-                if (songs_ > 1) {
-                    do all = read(song = (song + 1) % songs_);
-                    while (all.empty() && song > 0);
-                }
-                if (song == 0) frames_ = 0;
+                skip = 0;
+                heard = false;
+            }
+            if (at + kHeader > all.size()) {
+                silent = std::exchange(heard, false) ? 0 : silent + 1;
+                if (silent >= songs_) return;
+                at = 0;
+                skip = 0;
+                go_on();
+                if (songs_ > 1) all = read();
                 continue;
             }
             const uint8_t* h = (const uint8_t*)all.data() + at;
@@ -121,21 +157,38 @@ private:
             if (av_new_packet(packet.get(), (int)size) < 0) return;
             std::copy_n(h, size, packet->data);
             at += size;
-            const int sent = avcodec_send_packet(context.get(), packet.get());
+            const int taken = avcodec_send_packet(context.get(), packet.get());
             av_packet_unref(packet.get());
-            if (sent < 0) continue;
+            if (taken < 0) continue;
             while (avcodec_receive_frame(context.get(), frame.get()) >= 0) {
                 const int channels = std::min(2, frame->ch_layout.nb_channels), rate = frame->sample_rate;
                 if (frame->format != AV_SAMPLE_FMT_FLTP || channels < 1) return;
                 heard = true;
+                frame_seconds_ = (float)frame->nb_samples / (float)rate;
                 if (!out && !(out = stream({SDL_AUDIO_F32, channels, rate}))) return;
                 samples.resize((size_t)frame->nb_samples * channels);
                 if (!mix(*frame, channels, rate, samples)) return drain(out.get());
                 if (!SDL_GetAudioStreamDevice(out.get())) SDL_BindAudioStream(device(), out.get());
                 SDL_PutAudioStreamData(out.get(), samples.data(), (int)(samples.size() * sizeof(float)));
-                while (SDL_GetAudioStreamQueued(out.get()) > (int)(rate * channels * sizeof(float) / 5) && !stop.stop_requested()) SDL_Delay(20);
+                sent.insert(sent.end(), samples.begin(), samples.end());
+                if (const size_t most = (size_t)rate * channels / 2; sent.size() > most) sent.erase(sent.begin(), sent.end() - (ptrdiff_t)most);
+                while (SDL_GetAudioStreamQueued(out.get()) > (int)(rate * channels * sizeof(float) / 5) && !stop.stop_requested() && !jump_) SDL_Delay(20);
             }
         }
+    }
+
+    // What waits to be heard ends within a moment; `sent`: the last samples given to the stream
+    static void cut(SDL_AudioStream* out, std::vector<float>& sent) {
+        SDL_AudioSpec spec;
+        if (!SDL_GetAudioStreamFormat(out, &spec, nullptr)) return;
+        SDL_LockAudioStream(out);
+        const size_t channels = (size_t)spec.channels, waiting = std::min((size_t)std::max(0, SDL_GetAudioStreamQueued(out)) / sizeof(float), sent.size()) / channels * channels;
+        SDL_ClearAudioStream(out);
+        sent.erase(sent.begin(), sent.end() - (ptrdiff_t)waiting);
+        sent.resize(std::min(waiting, (size_t)(spec.freq / kCutsPerSecond) * channels));
+        for (size_t i = 0; i < sent.size(); i++) sent[i] *= 1 - (float)(i / channels) * (float)channels / (float)sent.size();
+        SDL_PutAudioStreamData(out, sent.data(), (int)(sent.size() * sizeof(float)));
+        SDL_UnlockAudioStream(out);
     }
 
     static void drain(SDL_AudioStream* out) {
@@ -159,18 +212,22 @@ private:
     const float fade_in_;
     std::mutex mutex_;
     std::string game_;
+    int song_;
     float level_ = 0, limit_ = 1;
     std::atomic<int> fade_out_{0}, frames_;
+    std::atomic<float> frame_seconds_{1024 / 48000.0f};
+    std::atomic<bool> jump_{false};
     std::jthread thread_;
 };
 
 std::string g_game;
 std::unique_ptr<Music> g_music;
+Place g_place;
 std::future<std::vector<game_sounds::Wave>> g_loading;
 std::vector<game_sounds::Wave> g_waves;
 std::vector<Stream> g_streams;
 
-void start(const std::string& game, int songs, int from = 0) {
+void start(const std::string& game, int songs, Place from = {}) {
     if (g_music && !g_music->leaves()) return g_music->moved(game);
     g_music.reset();
     if (has_music(game)) g_music = std::make_unique<Music>(game, songs, (float)kFade, from);
@@ -249,11 +306,26 @@ void end() {
 
 bool setup_music_on() { return options::number("setup_music", 1) != 0; }
 
-int setup_music_at() { return g_music && !g_music->leaves() ? g_music->at() : 0; }
+static bool setup_music_plays() { return g_music && g_music->of_setup() && !g_music->leaves(); }
 
-void setup_music(const std::string& game, int from) {
-    if (!game.empty() && setup_music_on()) start(game, (int)std::size(setup_songs::kSongs), from);
-    else if (g_music) g_music->fade_out(kFade);
+std::string setup_music_at() {
+    if (setup_music_plays()) g_place = g_music->at();
+    return std::to_string(g_place.song) + ":" + std::to_string(g_place.frame);
+}
+
+void setup_music_from(const std::string& at) {
+    Place p;
+    if (sscanf(at.c_str(), "%d:%d", &p.song, &p.frame) == 2 && p.song >= 0 && p.song < setup_songs::kCount && p.frame >= 0) g_place = p;
+}
+
+void setup_music(const std::string& game) {
+    if (!game.empty() && setup_music_on()) return start(game, setup_songs::kCount, g_place);
+    if (setup_music_plays()) g_place = g_music->at();
+    if (g_music) g_music->fade_out(kFade);
+}
+
+void setup_music_step(bool forward) {
+    if (setup_music_plays()) g_music->step(forward);
 }
 
 void toggle_setup_music(const std::string& game) {

@@ -238,7 +238,7 @@ final class GameDialog extends Dialog {
         }
         if (capture != null && ofKeys) return capturesKey(e) || super.dispatchKeyEvent(e);
         if (capture == null || !(InputMapper.isController(e.getDevice()) || KeyEvent.isGamepadButton(code)))
-            return scrollWords(e) || super.dispatchKeyEvent(e);
+            return scrollWords(e) || capture == null && SetupMusic.key(e) || super.dispatchKeyEvent(e);
         if (code == KeyEvent.KEYCODE_BACK) code = KeyEvent.KEYCODE_BUTTON_SELECT;
         if (code == KeyEvent.KEYCODE_BUTTON_MODE) {
             if (e.getAction() == KeyEvent.ACTION_UP) dismiss();
@@ -263,8 +263,10 @@ final class GameDialog extends Dialog {
             return true;
         }
         if (capture != null && ofKeys) return capturesMouse(e) || super.dispatchGenericMotionEvent(e);
-        if (capture == null && InputMapper.isController(e.getDevice()) && e.getAction() == android.view.MotionEvent.ACTION_MOVE)
+        if (capture == null && InputMapper.isController(e.getDevice()) && e.getAction() == android.view.MotionEvent.ACTION_MOVE) {
             rightStick(e);
+            SetupMusic.motion(e);
+        }
         if (capture == null || !InputMapper.isController(e.getDevice())) return super.dispatchGenericMotionEvent(e);
         java.util.List<Integer> held = InputMapper.analogButtons(e);
         if (captureCode == 0 && !held.isEmpty()) {

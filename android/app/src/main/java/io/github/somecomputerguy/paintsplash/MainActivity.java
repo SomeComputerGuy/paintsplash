@@ -2628,7 +2628,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 workBackDown = k.getAction() == KeyEvent.ACTION_DOWN && (workBackDown || k.getRepeatCount() == 0);
                 return true;
             }
-            return k == null || super.dispatchKeyEvent(k);
+            return k == null || SetupMusic.key(k) || super.dispatchKeyEvent(k);
         }
         int code = e.getKeyCode();
         boolean controller = InputMapper.isController(e.getDevice()) || KeyEvent.isGamepadButton(code);
@@ -2774,6 +2774,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent e) {
         if (manual != null) return manual.motion(e) || super.dispatchGenericMotionEvent(e);
+        if (!started) SetupMusic.motion(e);
         if (started && mouse(e)) return true;
         if (started && mapper.onMotion(e)) {
             if (ControllerSetup.active) mapper.reset();

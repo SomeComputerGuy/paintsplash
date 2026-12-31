@@ -18,8 +18,10 @@ void end();
 void let_go();  // closes the output for a moment: the next sound opens it again
 bool has_music(const std::string& game);
 bool setup_music_on();
-int setup_music_at();
-void setup_music(const std::string& game, int from = 0);
+std::string setup_music_at();
+void setup_music_from(const std::string& at);
+void setup_music(const std::string& game);
+void setup_music_step(bool forward);
 void toggle_setup_music(const std::string& game);
 
 }  // namespace desktop::menu_audio

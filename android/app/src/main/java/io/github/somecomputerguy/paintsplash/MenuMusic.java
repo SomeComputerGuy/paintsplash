@@ -6,6 +6,9 @@ import android.media.AudioTrack;
 import android.media.MediaCodec;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
+import android.media.VolumeShaper;
+import android.os.Handler;
+import android.os.Looper;
 
 import java.io.File;
 import java.nio.ByteBuffer;
@@ -19,6 +22,7 @@ final class MenuMusic {
     static final String KEY = "menu_music";
     static final String TRACK = "content/sound/stream/BGM_SYS_Title_aac.aac";
     private static final int FADE_MS = 400;
+    static final int CUT_MS = 40;
     static final float CEILING = 31000f, RELEASE = 2.1e-4f;
 
     static final AudioAttributes SOUND = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
@@ -62,9 +66,11 @@ final class MenuMusic {
         volatile long at;
         final Level level = new Level();
         Supplier<File> next = () -> null;
+        long fadeIn = FADE_MS;
         private volatile boolean done;
         private volatile long fadeOutMs = -1;
         private volatile AudioTrack track;
+        private VolumeShaper shaper;
 
         Player(MainActivity a, File file, long from) {
             super("menu-music");
@@ -75,6 +81,20 @@ final class MenuMusic {
         }
 
         void fadeOut(long ms) { fadeOutMs = ms; }
+
+        /** ends within a moment, also what already waits to be heard */
+        void cut() {
+            AudioTrack t = track;
+            if (t == null) {
+                halt();
+                return;
+            }
+            try {
+                shaper = t.createVolumeShaper(new VolumeShaper.Configuration.Builder().setCurve(new float[] {0, 1}, new float[] {1, 0}).setDuration(CUT_MS).build());
+                shaper.apply(VolumeShaper.Operation.PLAY);
+            } catch (RuntimeException ignored) {}
+            new Handler(Looper.getMainLooper()).postDelayed(this::halt, 2 * CUT_MS);
+        }
 
         void halt() {
             done = true;
@@ -108,7 +128,7 @@ final class MenuMusic {
                         .setBufferSizeInBytes(Math.max(AudioTrack.getMinBufferSize(rate, mask, AudioFormat.ENCODING_PCM_16BIT), rate * ch / 5))
                         .setTransferMode(AudioTrack.MODE_STREAM).build();
                 track = out;
-                level.fade(1, FADE_MS, rate);
+                level.fade(1, fadeIn, rate);
                 if (!done) out.play();
                 MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
                 short[] pcm = new short[0];

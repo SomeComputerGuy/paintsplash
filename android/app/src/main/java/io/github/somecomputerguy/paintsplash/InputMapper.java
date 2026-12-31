@@ -18,6 +18,7 @@ final class InputMapper {
     // after the Wii U's buttons: both sticks up, down, left, right, then what the app does itself
     static final int LEFT_UP = 16, RIGHT_UP = LEFT_UP + 4, SAVE_STATE = RIGHT_UP + 4, LOAD_STATE = SAVE_STATE + 1, MUTE = SAVE_STATE + 2, FAST = SAVE_STATE + 3,
             PERF = SAVE_STATE + 4, SLOTS = SAVE_STATE + 5;
+    private static final int SHOULDER_L = 4, SHOULDER_R = 5;
     static final int SETTINGS = 9;  // the Wii U's +: its button also opens the settings, so it always has one
     static final int[] BITS = java.util.Arrays.copyOf(WIIU, SLOTS);  // those of the sticks and the app's stay here
     static final int WAYS, ACTIONS;
@@ -227,6 +228,23 @@ final class InputMapper {
         if (!selects && !(back && goes)) return null;
         return new KeyEvent(e.getDownTime(), e.getEventTime(), e.getAction(), selects ? KeyEvent.KEYCODE_DPAD_CENTER : KeyEvent.KEYCODE_BACK,
                 e.getRepeatCount(), e.getMetaState(), e.getDeviceId(), e.getScanCode(), e.getFlags(), e.getSource());
+    }
+
+    /** 1: the player has R on this button or key, -1: L; 0: neither, or the app's pages use it themselves */
+    static int shoulder(android.content.SharedPreferences p, InputDevice d, int code) {
+        switch (code) {
+            case KeyEvent.KEYCODE_DPAD_UP: case KeyEvent.KEYCODE_DPAD_DOWN: case KeyEvent.KEYCODE_DPAD_LEFT: case KeyEvent.KEYCODE_DPAD_RIGHT:
+            case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_NUMPAD_ENTER: case KeyEvent.KEYCODE_SPACE:
+            case KeyEvent.KEYCODE_TAB: case KeyEvent.KEYCODE_ESCAPE: case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_BUTTON_B:
+                return 0;
+            default: break;
+        }
+        boolean pad = isController(d) || KeyEvent.isGamepadButton(code);
+        InputMapper m = pad ? saved(p, d) : new InputMapper();
+        if (!pad) m.loadKeys(p.getString("key_map", ""));
+        else if (code == m.goingBack()) return 0;
+        int[] map = pad ? m.map : m.keys;
+        return code == map[SHOULDER_R] ? 1 : code == map[SHOULDER_L] ? -1 : 0;
     }
 
     /** a controller nobody has set up yet, whose letters may not be the Wii U's: its player may press either button to select */

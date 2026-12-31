@@ -21,7 +21,8 @@ extern "C" const char paintsplash_licenses[], paintsplash_licenses_end[];
 namespace desktop {
 namespace {
 
-constexpr int kCovers = 4, kFrame = 16, kIdle = 500, kStick = 20000, kRest = 8000, kFade = 400, kWheel = 3;
+constexpr int kCovers = 4, kFrame = 16, kIdle = 500, kStick = 20000, kRest = 8000, kTrigger = 16384, kFade = 400, kWheel = 3;
+constexpr int kL = 4, kR = 5;  // their places among controls::kBits
 constexpr ui::Color kDim = 0x99203448;
 constexpr const char *kStarted = "PAINTSPLASH_SETUP_START", *kMusic = "PAINTSPLASH_SETUP_MUSIC";
 
@@ -32,6 +33,10 @@ long long taken(const char* name) {
     const long long n = v ? atoll(v) : 0;
     unsetenv(name);
     return n;
+}
+
+void turn_music(const controls::ButtonMap& map, int code) {
+    if (code == map.code[kL] || code == map.code[kR]) menu_audio::setup_music_step(code == map.code[kR]);
 }
 
 void say(std::string words) {
@@ -51,7 +56,9 @@ ui::Dialog about() {
     return d;
 }
 
-Stage::Stage(std::string art, bool windowless) : art_(std::move(art)), windowless_(windowless), started_(taken(kStarted)), music_((int)taken(kMusic)) {
+Stage::Stage(std::string art, bool windowless) : art_(std::move(art)), windowless_(windowless), started_(taken(kStarted)) {
+    if (const char* at = getenv(kMusic)) menu_audio::setup_music_from(at);
+    unsetenv(kMusic);
     if (started_ <= 0 || started_ > now()) started_ = now();
 }
 
@@ -140,7 +147,7 @@ void Stage::draw() {
     if (page_.done >= 0 && !page_.info.empty() && look_ && menu_audio::has_music(game_)) {
         page_.music = game_;
         page_.music_on = menu_audio::setup_music_on();
-        if (page_.music_on && !quiet_) menu_audio::setup_music(game_, std::exchange(music_, 0));
+        if (page_.music_on && !quiet_) menu_audio::setup_music(game_);
     }
     const float t = seconds();
     canvas_.begin((float)w, (float)h);
@@ -219,11 +226,19 @@ int Stage::event(const SDL_Event& e) {
         case SDLK_SPACE:
             if (!e.key.repeat) return press();
             break;
-        default: break;
+        default:
+            if (!e.key.repeat) turn_music(controls::keys(), e.key.scancode);
+            break;
         }
         break;
     case SDL_EVENT_GAMEPAD_ADDED: SDL_OpenGamepad(e.gdevice.which); break;
     case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+        if (e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || e.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) {
+            const bool right = e.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, down = e.gaxis.value > kTrigger;
+            if (!std::exchange(triggers_[right], down) && down)
+                turn_music(controls::buttons(controls::describe(SDL_GetGamepadFromID(e.gaxis.which))), right ? controls::kRightTrigger : controls::kLeftTrigger);
+            break;
+        }
         if (e.gaxis.axis != SDL_GAMEPAD_AXIS_LEFTX && e.gaxis.axis != SDL_GAMEPAD_AXIS_LEFTY) break;
         if (abs(e.gaxis.value) < kRest) axis_ = false;
         else if (abs(e.gaxis.value) > kStick && !axis_) {
@@ -245,6 +260,7 @@ int Stage::event(const SDL_Event& e) {
             const bool back = controls::goes_back(map, e.gbutton.button);
             if (controls::selects(map, e.gbutton.button) || back && !controls::known(pad)) return press();
             if (back) return kBack;
+            turn_music(map, e.gbutton.button);
             break;
         }
         }
@@ -454,7 +470,7 @@ void Stage::hand_over(const ui::SetupPage& page) {
     if (!window_) return;
     wait_for_look();
     setenv(kStarted, std::to_string(started_).c_str(), 1);
-    if (const int at = menu_audio::setup_music_at(); at > 0) setenv(kMusic, std::to_string(at).c_str(), 1);
+    setenv(kMusic, menu_audio::setup_music_at().c_str(), 1);
     turn_to(page);
     view_.focus = -1;
     draw();

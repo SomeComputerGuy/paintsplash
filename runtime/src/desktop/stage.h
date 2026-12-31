@@ -78,8 +78,7 @@ private:
     std::future<std::shared_ptr<const ui::SetupLook>> loading_;
     Uint64 fades_ = 0;
     long long started_ = 0;
-    int music_ = 0;
-    bool visible_ = false, axis_ = false, told_ = false, quiet_ = false, fresh_ = false, carried_ = false;
+    bool visible_ = false, axis_ = false, told_ = false, quiet_ = false, fresh_ = false, carried_ = false, triggers_[2] = {};
 };
 
 void use_texts(const std::string& offered, const std::string& wanted);

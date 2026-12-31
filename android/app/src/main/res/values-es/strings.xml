@@ -530,7 +530,7 @@
     <string name="space_text">Este paso necesita unos %1$d MB de espacio libre; hay %2$d MB libres. Libera %3$d MB más e inténtalo de nuevo.</string>
     <string name="extract_failed">Error al extraer: %1$s</string>
     <string name="compile_running">Preparando el código del juego...</string>
-    <string name="compile_info">Estamos preparando el juego para tu dispositivo. Puede tardar varios minutos y algunas actualizaciones de la app lo necesitan de nuevo.\n\nMientras tanto, puedes usar otras apps. Si se interrumpe, seguirá donde se quedó.</string>
+    <string name="compile_info">Estamos preparando el juego para tu dispositivo. Puede tardar varios minutos y algunas actualizaciones de la app lo necesitan de nuevo.\n\nMientras tanto, puedes usar otras apps. Si se interrumpe, seguirá donde se quedó.\n\nMientras suena la música, R pasa a la siguiente canción. L vuelve al principio de la canción o a la anterior.</string>
     <string name="extract_info">Estamos copiando tu juego en la app. Solo hay que hacerlo una vez.\n\nMientras tanto, puedes usar otras apps. Si se interrumpe, volverá a empezar.</string>
     <string name="work_detail">%1$d&#160;%% · %2$d:%3$02d</string>
     <string name="compile_detail_split">Dividiendo el código · %1$d:%2$02d</string>
