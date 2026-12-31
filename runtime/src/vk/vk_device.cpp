@@ -1583,7 +1583,6 @@ static bool open_device() {
     en.independentBlend = avail.independentBlend;
     en.dualSrcBlend = avail.dualSrcBlend;
     en.logicOp = avail.logicOp;
-    en.geometryShader = avail.geometryShader;
     en.largePoints = avail.largePoints;
     en.occlusionQueryPrecise = avail.occlusionQueryPrecise;
     en.wideLines = avail.wideLines;

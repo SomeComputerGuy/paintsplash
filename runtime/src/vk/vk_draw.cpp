@@ -1081,6 +1081,7 @@ struct Shader {
     bool clampWanted = false;
     Module* clampMod = nullptr;
     Module* lateMod = nullptr;                // stencil after discard on Arm's driver (late_stencil_variant)
+    Module* rectMod = nullptr;                // for rectangles (rect_variant), made when the first is drawn
     uint64_t srcHash = 0;
     struct SplitAttr {
         uint32_t semantic;
@@ -1253,6 +1254,7 @@ static void start_module(Module* m) {
 static Module* module_for(std::string src, uint64_t key, bool vertex, bool defer, bool optional = false, bool relaxed = false);
 static bool depth_clamp_variant(const std::string& src, bool vertex, std::string& out);
 static bool late_stencil_variant(const std::string& src, std::string& out);
+static bool rect_variant(const std::string& src, std::string& out);
 
 static bool split_attributes(const Shader* sh, std::string& src) {
     for (auto& sa : sh->splitAttrs) {
@@ -1297,6 +1299,8 @@ static void compile_shader(Shader* sh, bool defer = false) {
     const bool relaxed = !sh->vertex && fast_shaders() && !vk_full_precision() && strstr(R.props.deviceName, "Mali-G52") == nullptr;
     if (sh->clampWanted && !R.features.depthClamp && depth_clamp_variant(src, sh->vertex, clampSrc))
         sh->clampMod = module_for(std::move(clampSrc), sh->key, sh->vertex, defer, false, relaxed);
+    std::string rectSrc;
+    if (sh->vertex && rect_variant(src, rectSrc)) sh->rectMod = module_for(std::move(rectSrc), sh->key, true, true, true);
     std::string lateSrc;
     if (!sh->vertex && sh->discards && R.driverID == VK_DRIVER_ID_ARM_PROPRIETARY && late_stencil_variant(src, lateSrc))
         sh->lateMod = module_for(std::move(lateSrc), sh->key, false, true, true, relaxed);
@@ -1360,6 +1364,35 @@ static bool late_stencil_variant(const std::string& src, std::string& out) {
     if (open == std::string::npos) return false;
     out = src;
     out.insert(open + 1, "\ngl_FragDepth = gl_FragCoord.z;");
+    return true;
+}
+
+// GX2's rectangles have three corners, the fourth lies opposite the longest side. Not a geometry shader's work: Metal, PanVK and
+// others have none. Each of the four points runs the program for all three corners and picks its own (build_indices numbers
+// them). Only for programs without vertex buffers: the game draws rectangles in one place, its surface copy.
+static bool rect_variant(const std::string& src, std::string& out) {
+    const size_t main = src.find("void main()");
+    if (main == std::string::npos || src.find("attrDataSem") != std::string::npos) return false;
+    out = src;
+    out.insert(main, "int rectCorner;\n#undef gl_VertexID\n#define gl_VertexID rectCorner\n#define main corner\n");
+    out += "\n#undef main\n"
+           "vec4 rectPoint(vec4 p[3], int longest, int n) {\n"
+           "if (n == 3) return longest == 0 ? p[1] - (p[2] - p[0]) : longest == 1 ? p[2] - (p[1] - p[0]) : p[2] + (p[1] - p[0]);\n"
+           "return p[longest == 0 ? 2 - n : longest == 1 && n != 2 ? 1 + n : longest == 1 ? 0 : n];\n}\n"
+           "void main() {\nvec4 at[3];\n";
+    std::string keep, pick;
+    static const char kOut[] = " out vec4 ";
+    for (size_t i = 0; (i = src.find(kOut, i)) != std::string::npos && i < main;) {
+        i += sizeof kOut - 1;
+        const std::string name = src.substr(i, src.find(';', i) - i);
+        out += "vec4 " + name + "At[3];\n";
+        keep += name + "At[i] = " + name + ";\n";
+        pick += name + " = rectPoint(" + name + "At, longest, gl_VertexIndex & 3);\n";
+    }
+    out += "for (int i = 0; i < 3; i++) {\nrectCorner = (gl_VertexIndex >> 2) * 3 + i;\ncorner();\nat[i] = gl_Position;\n" + keep + "}\n"
+           "float d01 = length(at[1].xy - at[0].xy), d02 = length(at[2].xy - at[0].xy), d12 = length(at[2].xy - at[1].xy);\n"
+           "int longest = d01 > d02 && d01 > d12 ? 0 : d02 > d01 && d02 > d12 ? 1 : 2;\n"
+           "gl_Position = rectPoint(at, longest, gl_VertexIndex & 3);\n" + pick + "}\n";
     return true;
 }
 
@@ -2378,6 +2411,7 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
             a->state.store(twin->state.load());
             a->clampWanted = twin->clampWanted;
             a->clampMod = twin->clampMod;
+            a->rectMod = twin->rectMod;
             a->lateMod = twin->lateMod;
             a->gatherUnits = twin->gatherUnits;
             a->discards = twin->discards;
@@ -2849,7 +2883,7 @@ static BuildTimes g_built[kBuiltKinds];
 
 // everything vkCreateGraphicsPipelines points to, kept alive for a background compile
 struct PipelineDesc {
-    VkPipelineShaderStageCreateInfo stages[3];
+    VkPipelineShaderStageCreateInfo stages[2];
     std::vector<VkVertexInputBindingDescription> bindings;
     std::vector<VkVertexInputAttributeDescription> attribs;
     VkPipelineVertexInputStateCreateInfo vi{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
@@ -2997,88 +3031,6 @@ static VkPipelineColorBlendAttachmentState coverage_blend(const VkPipelineColorB
     return c;
 }
 
-static VkShaderModule rect_gs_module(const uint32_t* regs, Shader* vs) {
-    static std::unordered_map<uint64_t, VkShaderModule> cache;
-    static std::unordered_set<uint64_t> failed;
-    LatteShader_UpdatePSInputs((uint32*)regs);
-    LatteShaderPSInputTable* table = LatteSHRC_GetPSInputTable();
-    std::vector<int32_t> sems;
-    std::string src = "#version 450\nlayout(triangles) in;\nlayout(triangle_strip) out;\nlayout(max_vertices = 4) out;\n"
-                      "in gl_PerVertex { vec4 gl_Position; } gl_in[];\n";
-    for (int pass = 0; pass < 2; pass++) {
-        for (uint32_t i = 0; i < 32; i++) {
-            if (!(vs->dec->outputParameterMask & (1u << i))) continue;
-            const int32_t sem = table->getVertexShaderOutParamSemanticId((uint32_t*)regs, (int32_t)i);
-            if (sem < 0) continue;
-            auto* imp = table->getPSImportBySemanticId(sem);
-            if (!imp) continue;
-            if (!pass) sems.push_back(sem);
-            char buf[224];
-            snprintf(buf, sizeof buf, "layout(location = %d) %s%s%s vec4 passParameterSem%d%s;\n",
-                     table->getPSImportLocationBySemanticId(sem), imp->isFlat ? "flat " : "",
-                     imp->isNoPerspective ? "noperspective " : "", pass ? "out" : "in", sem, pass ? "Out" : "In[]");
-            src += buf;
-        }
-    }
-    src += "vec4 gen4thVertexA(vec4 a, vec4 b, vec4 c) { return b - (c - a); }\n";
-    src += "vec4 gen4thVertexB(vec4 a, vec4 b, vec4 c) { return c - (b - a); }\n";
-    src += "vec4 gen4thVertexC(vec4 a, vec4 b, vec4 c) { return c + (b - a); }\n";
-    src += "void main() {\n";
-    src += "float d01 = length(gl_in[1].gl_Position.xy - gl_in[0].gl_Position.xy);\n";
-    src += "float d02 = length(gl_in[2].gl_Position.xy - gl_in[0].gl_Position.xy);\n";
-    src += "float d12 = length(gl_in[2].gl_Position.xy - gl_in[1].gl_Position.xy);\n";
-    char buf[256];
-    auto emit_seq = [&](const int (&seq)[4], char variant) {
-        for (int k = 0; k < 4; k++) {
-            if (seq[k] == 3) {
-                for (int32_t sem : sems) {
-                    snprintf(buf, sizeof buf, "passParameterSem%dOut = gen4thVertex%c(passParameterSem%dIn[0], passParameterSem%dIn[1], passParameterSem%dIn[2]);\n", sem, variant, sem, sem, sem);
-                    src += buf;
-                }
-                snprintf(buf, sizeof buf, "gl_Position = gen4thVertex%c(gl_in[0].gl_Position, gl_in[1].gl_Position, gl_in[2].gl_Position);\n", variant);
-                src += buf;
-            } else {
-                for (int32_t sem : sems) {
-                    snprintf(buf, sizeof buf, "passParameterSem%dOut = passParameterSem%dIn[%d];\n", sem, sem, seq[k]);
-                    src += buf;
-                }
-                snprintf(buf, sizeof buf, "gl_Position = gl_in[%d].gl_Position;\n", seq[k]);
-                src += buf;
-            }
-            src += "EmitVertex();\n";
-        }
-    };
-    const int seqA[4] = {2, 1, 0, 3}, seqB[4] = {1, 2, 0, 3}, seqC[4] = {0, 1, 2, 3};
-    src += "if (d01 > d02 && d01 > d12) {\n";
-    emit_seq(seqA, 'A');
-    src += "} else if (d02 > d01 && d02 > d12) {\n";
-    emit_seq(seqB, 'B');
-    src += "} else {\n";
-    emit_seq(seqC, 'C');
-    src += "}\n}\n";
-    const uint64_t hash = hash_bytes(src.data(), src.size(), 0x4753ull);
-    if (auto it = cache.find(hash); it != cache.end()) return it->second;
-    if (failed.count(hash)) return VK_NULL_HANDLE;
-    std::vector<uint32_t> spirv;
-    std::string log;
-    if (!compile_glsl_stage(src.c_str(), EShLangGeometry, spirv, log)) {
-        failed.insert(hash);
-        LOG("[gfx] rects geometry shader failed: %s", log.c_str());
-        return VK_NULL_HANDLE;
-    }
-    VkShaderModuleCreateInfo ci{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
-    ci.codeSize = spirv.size() * 4;
-    ci.pCode = spirv.data();
-    VkShaderModule mod = VK_NULL_HANDLE;
-    if (vkCreateShaderModule(R.device, &ci, nullptr, &mod) != VK_SUCCESS) {
-        failed.insert(hash);
-        LOG("[gfx] rects geometry shader module failed");
-        return VK_NULL_HANDLE;
-    }
-    cache[hash] = mod;
-    return mod;
-}
-
 static void log_vertex_layout(const PipelineDesc& d, bool wide) {
     static std::set<std::string> seen;
     if (!wide && (seen.size() >= 40 || std::none_of(d.attribs.begin(), d.attribs.end(), [](auto& a) {
@@ -3142,7 +3094,16 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     if (hud_cov_slot(st) && (!pm || !coverage_module(pm, hud_cov_slot(st) & kTwinSlot).module)) return nullptr;  // (never a pipeline without its module)
     // depth clamp emulated (depth_clamp_variant): the variant pair, once compiled; else as before
     Module* vm = vs->mod;
-    if (st.depthClamp && !R.features.depthClamp && vs->clampMod) {
+    if (st.topology == 0x11) {
+        if (!vs->rectMod) {
+            static bool told = false;
+            if (!std::exchange(told, true)) LOG("[gfx] a rectangle from vertex buffers is left out: program %016llx", (unsigned long long)vs->key);
+            return nullptr;
+        }
+        vm = vs->rectMod;
+        start_module(vm);
+        if (unfinished(vm)) needed_now(vm->ahead, vm);
+    } else if (st.depthClamp && !R.features.depthClamp && vs->clampMod) {
         start_module(vs->clampMod);
         if (vs->clampMod->state != CS_FAILED) {
             if (unfinished(vs->clampMod)) needed_now(vs->clampMod->ahead, vs->clampMod);
@@ -3178,12 +3139,6 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     }
     const bool early = unfinished(vm) || (pm && unfinished(pm));
     if ((!unfinished(vm) && !ensure_module(vm)) || (pm && !unfinished(pm) && !ensure_module(pm))) return nullptr;  // (freed: made again from the disk cache)
-    VkShaderModule gsMod = VK_NULL_HANDLE;
-    if (st.topology == 0x11) {
-        if (!R.features.geometryShader || g_building_ahead) return nullptr;
-        gsMod = rect_gs_module(regs, vs);
-        if (!gsMod) return nullptr;
-    }
     for (auto& sa : vs->splitAttrs)
         if (sa.tailLocation >= R.props.limits.maxVertexInputAttributes) {
             static std::atomic<uint64_t> dropped{0};
@@ -3205,13 +3160,9 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
 
     auto d = std::make_shared<PipelineDesc>();
     d->stages[0] = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_VERTEX_BIT, early ? VK_NULL_HANDLE : vm->module, "main", nullptr};
-    if (noPs) {
-        if (gsMod) d->stages[1] = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_GEOMETRY_BIT, gsMod, "main", nullptr};
-    } else {
+    if (!noPs)
         d->stages[1] = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_FRAGMENT_BIT,
                         hud_cov_slot(st) ? coverage_module(pm, hud_cov_slot(st) & kTwinSlot).module : early ? VK_NULL_HANDLE : pm->module, "main", nullptr};
-        if (gsMod) d->stages[2] = {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0, VK_SHADER_STAGE_GEOMETRY_BIT, gsMod, "main", nullptr};
-    }
     add_vertex_input(*d, regs, vs, fs);
     log_vertex_layout(*d, std::any_of(fs->bufferGroups.begin(), fs->bufferGroups.end(), [](auto& g) { return g.wide; }));
     describe_vertex_input(*d);
@@ -3309,7 +3260,7 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     d->dyn[7] = VK_DYNAMIC_STATE_LINE_WIDTH;
     d->dy.dynamicStateCount = 8;
     d->dy.pDynamicStates = d->dyn;
-    d->pi.stageCount = (noPs ? 1 : 2) + (gsMod ? 1 : 0);
+    d->pi.stageCount = noPs ? 1 : 2;
     d->pi.pStages = d->stages;
     d->pi.pVertexInputState = &d->vi;
     d->pi.pInputAssemblyState = &d->ia;
@@ -3322,7 +3273,7 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     d->pi.layout = pl->layout;
     d->pi.renderPass = get_render_pass(st.pass);
 
-    if (!gsMod && !hud_cov_slot(st)) pl->lasting = lasting_content(*d, vm, pm, st.pass);
+    if (!hud_cov_slot(st)) pl->lasting = lasting_content(*d, vm, pm, st.pass);
     if (g_first_visits && pipeline_cached(pl->lasting)) {
         g_pipelines.erase(h);
         g_pipe_hot.clear();
@@ -3334,7 +3285,7 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     const bool prepared = g_first_visits || (lasting && pipeline_prepared(lasting));
     if (prepared && !g_cache_replaying) first_visit::drawn(lasting);
 
-    if (g_slow_pipelines.on() && !gsMod && !hud_cov_slot(st)) {
+    if (g_slow_pipelines.on() && !hud_cov_slot(st)) {
         const uint64_t content = pipeline_content(*d, vm, pm);
         auto [same, isNew] = g_pipelines_by_content.emplace(content, pl);
         if (!isNew) {
@@ -3357,7 +3308,7 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     vm->built = true;
     if (pm) pm->built = true;
     const BuiltKind kind = newShader ? kNewShader : newPair ? kNewPair : kKnownPair;
-    const uint64_t known = gsMod || hud_cov_slot(st) ? 0 : cached_content(regs, vs, ps, fsKey, st);
+    const uint64_t known = hud_cov_slot(st) ? 0 : cached_content(regs, vs, ps, fsKey, st);
     auto build = [pl, d, vsKey = vs->key, psKey = noPs ? 0ull : ps->key, vm, pm, noPs, early, kind, known, lasting, prepared, guessed = g_first_visits] {
         if (early) {
             if (vm->state.load(std::memory_order_acquire) != CS_READY || (pm && pm->state.load(std::memory_order_acquire) != CS_READY)) {
@@ -4846,9 +4797,11 @@ static bool build_indices(uint32_t prim, uint32_t count, uint32_t indexType, uin
         for (uint32_t i = 0; i < count; i++) out.push_back(idx(i));
         if (count) out.push_back(idx(0));
         return true;
-    case 0x11:
+    case 0x11:  // rectangles -> list, the numbers as rect_variant reads them
+        if (indexAddr) return false;
         type = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
-        break;
+        for (uint32_t q = 0; q / 4 * 3 + 2 < count; q += 4) out.insert(out.end(), {q, q + 1, q + 2, q + 1, q + 3, q + 2});
+        return true;
     default:
         return false;
     }
@@ -5265,7 +5218,7 @@ static uint64_t recipe_hash(const uint32_t* regs, Shader* vs, Shader* ps, uint64
     return recipe_hash(make_recipe(regs, vs, ps, fsKey, st));
 }
 static uint64_t cached_content(PipelineRecipe r, const Shader* vs, const Shader* ps) {
-    r.vsKey = (r.st.depthClamp && !R.features.depthClamp && vs->clampMod ? vs->clampMod : vs->mod)->hash;
+    r.vsKey = (r.st.topology == 0x11 && vs->rectMod ? vs->rectMod : r.st.depthClamp && !R.features.depthClamp && vs->clampMod ? vs->clampMod : vs->mod)->hash;
     r.psKey = pixel_module(ps, r.st)->hash;
     return recipe_hash(r);
 }
@@ -5465,8 +5418,7 @@ static void make_changed_pipelines() {
         auto& shaders = active_shaders();
         const auto vs = shaders.find(r.vsKey), ps = shaders.find(r.psKey);
         const auto fs = g_fetch.find(r.fsKey);
-        if (vs == shaders.end() || ps == shaders.end() || fs == g_fetch.end() || !fs->second || !vs->second->mod || !ps->second->mod ||
-            r.st.topology == 0x11)
+        if (vs == shaders.end() || ps == shaders.end() || fs == g_fetch.end() || !fs->second || !vs->second->mod || !ps->second->mod)
             continue;
         const uint64_t content = cached_content(r, vs->second, ps->second);
         if (!seen.insert(content).second) continue;
@@ -5707,7 +5659,7 @@ static void build_pending_pipelines(int budget, int maxInFlight) {
         auto vi = shaders.find(r.vsKey), pi = shaders.find(r.psKey);
         auto fi = g_fetch.find(r.fsKey);
         if (vi == shaders.end() || pi == shaders.end() || fi == g_fetch.end() || !fi->second ||
-            shader_state(vi->second) == CS_FAILED || shader_state(pi->second) == CS_FAILED || r.st.topology == 0x11) {
+            shader_state(vi->second) == CS_FAILED || shader_state(pi->second) == CS_FAILED) {
             g_pending_pipelines[i] = g_pending_pipelines.back();  // unusable recipe
             g_pending_pipelines.pop_back();
             g_recipes_dropped++;
