@@ -114,5 +114,7 @@ final class MenuRules {
 
     static final int RECORD_THREAD_OFF = 2;
 
+    static boolean usualExtraThread() { return Runtime.getRuntime().availableProcessors() >= 4; }
+
     static boolean recordThread(int saved) { return saved != RECORD_THREAD_OFF; }
 }

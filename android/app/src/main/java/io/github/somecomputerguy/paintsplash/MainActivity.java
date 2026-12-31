@@ -146,7 +146,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             applyFrameGenSettings();
             setenv("PAINTSPLASH_APP_VERSION", CrashLogs.appVersion(this));
             if (!MenuRules.recordThread(prefs.getInt("record_thread", 0))) setenv("PAINTSPLASH_RECORD_THREAD", "0");
-            if (prefs.getBoolean("extra_thread", false)) setenv("PAINTSPLASH_EXTRA_THREAD", "1");
+            if (prefs.getBoolean("extra_thread", MenuRules.usualExtraThread())) setenv("PAINTSPLASH_EXTRA_THREAD", "1");
             if (prefs.getBoolean("hdr", false)) setenv("PAINTSPLASH_HDR", "1");
             // 60 fps (generated): in-between frames made on the GPU (vk/reproj.cpp); goes before LSFG
             if (prefs.getBoolean("fps_generated", false)) setenv("PAINTSPLASH_FPS_GENERATED", String.valueOf(builtinMultiplier()));

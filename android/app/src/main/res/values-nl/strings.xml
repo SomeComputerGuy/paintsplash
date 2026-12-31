@@ -387,7 +387,7 @@
     <string name="opt_record_thread">Multithreaded renderen</string>
     <string name="opt_record_thread_hint">Verdeelt het tekenwerk met een tweede CPU-kern. Sneller op de meeste apparaten, trager op een paar.</string>
     <string name="opt_extra_thread">Extra gamethread</string>
-    <string name="opt_extra_thread_hint">Het spel bereidt elk beeld voor op één CPU-kern meer. Kan helpen op apparaten met zes of meer kernen. Probeer het en vergelijk.</string>
+    <string name="opt_extra_thread_hint">Het spel bereidt elk beeld voor op één CPU-kern meer. Staat vanaf het begin aan op apparaten met vier of meer kernen.</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Verhelpt erg haperend beeld op sommige apparaten, met iets meer input-lag. Framegeneratie gebruikt het altijd.</string>
     <string name="opt_resolution">Renderresolutie</string>

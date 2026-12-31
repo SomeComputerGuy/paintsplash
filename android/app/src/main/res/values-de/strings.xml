@@ -391,7 +391,7 @@
     <string name="opt_record_thread">Multithread-Rendering</string>
     <string name="opt_record_thread_hint">Teilt die Zeichenarbeit mit einem zweiten CPU-Kern. Auf den meisten Geräten schneller, auf wenigen langsamer.</string>
     <string name="opt_extra_thread">Zusätzlicher Spiel-Thread</string>
-    <string name="opt_extra_thread_hint">Das Spiel bereitet jedes Bild auf einem CPU-Kern mehr vor. Kann auf Geräten mit sechs oder mehr Kernen helfen. Ausprobieren und vergleichen.</string>
+    <string name="opt_extra_thread_hint">Das Spiel bereitet jedes Bild auf einem CPU-Kern mehr vor. Auf Geräten mit vier oder mehr Kernen von Anfang an eingeschaltet.</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Behebt starkes Ruckeln auf manchen Geräten, mit etwas mehr Eingabeverzögerung. Die Bildgenerierung nutzt es immer.</string>
     <string name="opt_resolution">Renderauflösung</string>

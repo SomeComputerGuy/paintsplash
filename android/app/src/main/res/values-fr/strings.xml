@@ -391,7 +391,7 @@
     <string name="opt_record_thread">Rendu multithread</string>
     <string name="opt_record_thread_hint">Partage le travail de dessin avec un deuxième cœur du processeur. Plus rapide sur la plupart des appareils, plus lent sur quelques-uns.</string>
     <string name="opt_extra_thread">Thread de jeu supplémentaire</string>
-    <string name="opt_extra_thread_hint">Le jeu prépare chaque image avec un cœur de processeur de plus. Peut aider sur les appareils à six cœurs ou plus. Essaie et compare.</string>
+    <string name="opt_extra_thread_hint">Le jeu prépare chaque image avec un cœur de processeur de plus. Activé dès le départ sur les appareils à quatre cœurs ou plus.</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corrige les fortes saccades sur certains appareils, avec un peu plus de retard des commandes. La génération d\'images l\'utilise toujours.</string>
     <string name="opt_resolution">Résolution de rendu</string>

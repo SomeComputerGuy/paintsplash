@@ -386,7 +386,7 @@ int run(int argc, char** argv) {
     fs::create_directories(code, e);
     config::packs_dir = (data / (options::is_plain() ? "packs/.none" : "packs")).generic_string();
     setenv("PAINTSPLASH_CS_TASK_PERF", options::number("cs_task_perf", 1) ? "1" : "0", 1);
-    setenv("PAINTSPLASH_EXTRA_THREAD", options::number("extra_thread", 0) ? "1" : "0", 1);
+    setenv("PAINTSPLASH_EXTRA_THREAD", options::number("extra_thread", options::usual_extra_thread()) ? "1" : "0", 1);
     setenv("PAINTSPLASH_HDR", options::number("hdr", 0) ? "1" : "0", 1);
     setenv("PAINTSPLASH_SKIP_FADE", options::number("skip_fade", 1) ? "1" : "0", 1);
     if (!a.windows.handed_over) {

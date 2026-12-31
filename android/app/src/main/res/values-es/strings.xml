@@ -391,7 +391,7 @@
     <string name="opt_record_thread">Renderizado multihilo</string>
     <string name="opt_record_thread_hint">Reparte el trabajo de dibujo con un segundo núcleo de la CPU. Más rápido en la mayoría de dispositivos, más lento en unos pocos.</string>
     <string name="opt_extra_thread">Hilo de juego adicional</string>
-    <string name="opt_extra_thread_hint">El juego prepara cada imagen con un núcleo más de la CPU. Puede ayudar en dispositivos con seis núcleos o más. Pruébalo y compara.</string>
+    <string name="opt_extra_thread_hint">El juego prepara cada imagen con un núcleo más de la CPU. Activado desde el principio en dispositivos con cuatro núcleos o más.</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corrige los tirones fuertes en algunos dispositivos, con algo más de retraso en los controles. La generación de fotogramas siempre lo usa.</string>
     <string name="opt_resolution">Resolución de renderizado</string>

@@ -391,7 +391,7 @@
     <string name="opt_record_thread">Многопоточная отрисовка</string>
     <string name="opt_record_thread_hint">Делит работу отрисовки со вторым ядром CPU. Быстрее на большинстве устройств, медленнее на некоторых.</string>
     <string name="opt_extra_thread">Дополнительный поток игры</string>
-    <string name="opt_extra_thread_hint">Игра готовит каждый кадр ещё на одном ядре процессора. Может помочь на устройствах с шестью и более ядрами. Попробуйте и сравните.</string>
+    <string name="opt_extra_thread_hint">Игра готовит каждый кадр ещё на одном ядре процессора. На устройствах с четырьмя и более ядрами включено с самого начала.</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Устраняет сильные рывки на некоторых устройствах, немного увеличивая задержку ввода. Генерация кадров всегда использует VSync.</string>
     <string name="opt_resolution">Разрешение рендера</string>

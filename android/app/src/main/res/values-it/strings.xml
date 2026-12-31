@@ -391,7 +391,7 @@
     <string name="opt_record_thread">Rendering multithread</string>
     <string name="opt_record_thread_hint">Divide il lavoro di disegno con un secondo core della CPU. Più veloce sulla maggior parte dei dispositivi, più lento su pochi.</string>
     <string name="opt_extra_thread">Thread di gioco aggiuntivo</string>
-    <string name="opt_extra_thread_hint">Il gioco prepara ogni immagine con un core della CPU in più. Può aiutare sui dispositivi con sei o più core. Prova e confronta.</string>
+    <string name="opt_extra_thread_hint">Il gioco prepara ogni immagine con un core della CPU in più. Già attivo sui dispositivi con quattro o più core.</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corregge gli scatti forti su alcuni dispositivi, con un po\' più di ritardo dei comandi. La generazione di fotogrammi lo usa sempre.</string>
     <string name="opt_resolution">Risoluzione di rendering</string>

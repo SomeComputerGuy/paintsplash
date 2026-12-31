@@ -1739,7 +1739,7 @@ final class OptionsMenu extends Dialog {
         usualNext = 1;
         toggle(R.string.opt_record_thread, R.string.opt_record_thread_hint, MenuRules.recordThread(a.prefs.getInt("record_thread", 0)),
                 a::setRecordThread);
-        toggle(R.string.opt_extra_thread, R.string.opt_extra_thread_hint, modBool("extra_thread", false),
+        toggle(R.string.opt_extra_thread, R.string.opt_extra_thread_hint, modBool("extra_thread", MenuRules.usualExtraThread()),
                 a::setExtraThread);
         toggle(R.string.opt_cs_task_perf, R.string.opt_cs_task_perf_hint, modBool("cs_task_perf", true),
                 on -> a.setTaskPerf(on, this::fill));

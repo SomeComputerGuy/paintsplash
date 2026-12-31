@@ -1,6 +1,7 @@
 #pragma once
 #include <map>
 #include <string>
+#include <thread>
 
 namespace desktop::options {
 
@@ -19,5 +20,6 @@ void change(const std::map<std::string, std::string>& values);
 void apply_all();
 void plain();
 bool is_plain();
+inline bool usual_extra_thread() { return std::thread::hardware_concurrency() >= 4; }
 
 }  // namespace desktop::options

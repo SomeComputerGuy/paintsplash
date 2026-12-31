@@ -391,7 +391,7 @@
     <string name="opt_record_thread">マルチスレッド描画</string>
     <string name="opt_record_thread_hint">描画処理を2つ目のCPUコアに分担します。多くの端末で速くなりますが、一部ではおそくなることがあります。</string>
     <string name="opt_extra_thread">ゲームスレッドを追加</string>
-    <string name="opt_extra_thread_hint">ゲームが各画面を準備するとき、CPUコアをもう1つ使います。コアが6つ以上の機器で効果が出ることがあります。試して比べてください。</string>
+    <string name="opt_extra_thread_hint">ゲームが各画面を準備するとき、CPUコアをもう1つ使います。コアが4つ以上の機器では最初からオンです。</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">一部の端末で起きる強いカクつきをおさえますが、反応が少しおくれます。フレーム生成中は常にオンです。</string>
     <string name="opt_resolution">描画解像度</string>

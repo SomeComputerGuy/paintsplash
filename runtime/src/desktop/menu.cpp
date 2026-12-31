@@ -325,7 +325,7 @@ Row task_perf() {
 }
 
 Row extra_thread() {
-    Row r = toggle("opt_extra_thread", "opt_extra_thread_hint", "extra_thread", false);
+    Row r = toggle("opt_extra_thread", "opt_extra_thread_hint", "extra_thread", options::usual_extra_thread());
     r.act = [](int on) {
         options::set("extra_thread", on);
         const char* env = getenv("PAINTSPLASH_EXTRA_THREAD");
