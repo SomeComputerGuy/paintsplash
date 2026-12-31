@@ -1231,7 +1231,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void setupMusic(View page) {
         musicButton = page != null && SetupMusic.file(this) != null && GameIcons.get(GameIcons.MUSIC) != null
-                ? cornerButton(page, new GameUi.MusicIcon(), R.string.opt_group_sound, () -> {
+                ? cornerButton(page, new GameUi.MusicIcon(), R.string.opt_music_volume, () -> {
                     SetupMusic.tap(this);
                     musicShown();
                 }, true) : null;

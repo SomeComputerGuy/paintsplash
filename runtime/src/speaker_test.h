@@ -1,5 +1,5 @@
 #pragma once
-// Settings > Game: a short sound from each speaker in turn, sent out the way the game's sound goes.
+// Settings > Sound: a short sound from each speaker in turn, sent out the way the game's sound goes.
 
 namespace speaker_test {
 

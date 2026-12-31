@@ -122,6 +122,11 @@ int chosen(float hz) {
     return hz < kSlowDisplay ? 0 : hz * 1.1f < 30 * wanted ? 1 : wanted;
 }
 
+int shown() {
+    const int asked = options::number("frame_rate", 0);
+    return std::ranges::any_of(windows::refresh_rates(), [&](float hz) { return chosen(hz) == asked; }) ? asked : chosen();
+}
+
 bool generated() { return on() || (rate() > 0 && rate() < kRate); }
 
 void apply() {
@@ -133,7 +138,7 @@ void apply() {
 ui::Row row() {
     Row r = page("fg_title", text(!there() ? "fg_not_installed" : g_tested ? "fg_dll_tested_hint" : "fg_dll_untested_hint"), rows);
     r.indent = true;
-    if (const int times = chosen() % kNative - kRate; there()) r.values = {times > 0 ? "×" + std::to_string(times) : text("opt_off")};
+    if (const int times = shown() % kNative - kRate; there()) r.values = {times <= 0 ? text("opt_off") : !gfx::fg::last_error().empty() ? text("fg_not_working") : "×" + std::to_string(times)};
     return r;
 }
 

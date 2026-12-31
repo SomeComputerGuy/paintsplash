@@ -397,9 +397,7 @@ std::vector<Row> graphics() {
         rates.push_back(r.value);
         names.push_back(rate_name(r));
     }
-    const int asked = options::number("frame_rate", 0);
-    const bool comes = std::ranges::any_of(hz, [&](float at) { return lossless::chosen(at) == asked; });  // the display may switch for it in a moment
-    const auto at = std::find(rates.begin(), rates.end(), comes ? asked : lossless::chosen());
+    const auto at = std::find(rates.begin(), rates.end(), lossless::shown());
     Row rate{.kind = Row::Choice, .label = text("opt_interp"), .hint = text("opt_interp_hint"), .values = names, .at = at == rates.end() ? 0 : (int)(at - rates.begin()),
              .act = [rates](int i) { options::set("frame_rate", rates[i]); }};
     if (const auto usual = std::find(rates.begin(), rates.end(), profiles::standard("frame_rate", 0)); usual != rates.end()) rate.usual = (int)(usual - rates.begin());

@@ -529,7 +529,7 @@ void SettingsView::draw_row(Canvas& c, const GameArt& art, const Row& r, const P
     if (r.kind == Row::Toggle) draw_value(c, art, at.button, r.values[r.at], false, false, focused, down, dim);
     else if (r.kind == Row::Choice) draw_value(c, art, at.button, r.values[r.at], true, true, focused, down, dim);
     else if (r.kind == Row::Slider) draw_slider(c, art, at.button, r.values[0], r.at, focused, down, dim);
-    else if (r.kind == Row::Open) draw_value(c, art, at.button, r.values.empty() ? "" : r.values[0], false, r.values.empty(), focused, down, dim);
+    else if (r.kind == Row::Open) draw_value(c, art, at.button, r.values.empty() ? "" : r.values[0], false, true, focused, down, dim);
     else if (r.kind == Row::Delete) {
         capped(c, art.get("InfoBar"), at.button, 0xFF16295A);
         centred(c, wide(r.values[0]), kTitle, at.button.inset(px(26), 0), at.button.h * 0.5f, kWhite, kStripEdge);
@@ -697,7 +697,7 @@ void SettingsView::draw(Canvas& c, const GameArt& art, float seconds) {
                 slot_width_ = std::clamp(f.width(t, button * 0.62f / f.height(1)) + button * 0.9f, slot_width_, px(190));
                 continue;
             }
-            const float pad = r.kind == Row::Choice ? button * 1.82f : r.kind == Row::Delete ? px(52) : button * 0.9f;
+            const float pad = r.kind == Row::Choice ? button * 1.82f : r.kind == Row::Open ? button * 1.36f : r.kind == Row::Delete ? px(52) : button * 0.9f;
             value_width_ = std::max(value_width_, f.width(t, button * 0.62f / f.height(1)) + pad);
         }
     }
