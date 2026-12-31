@@ -9,6 +9,7 @@
 #include "../ui/texts.h"
 #include "menu.h"
 #include "options.h"
+#include "profiles.h"
 
 namespace desktop::menu {
 
@@ -34,19 +35,22 @@ inline Row title(const char* name) { return {.kind = Row::Title, .label = text(n
 
 inline Row toggle(const char* label, const char* hint, const char* option, bool usual) {
     return {.kind = Row::Toggle, .label = text(label), .hint = text(hint), .values = on_off(), .at = options::saved(option, usual) != 0,
-            .act = [option](int on) { options::set(option, on); }};
+            .act = [option](int on) { options::set(option, on); }, .usual = profiles::standard(option, usual) != 0};
 }
 
 template <size_t N>
 Row choice(const char* label, const char* hint, const char* option, const int (&numbers)[N], std::vector<std::string> names, int usual) {
     const int now = options::saved(option, usual);
     const auto* at = std::find(std::begin(numbers), std::end(numbers), now);
+    const auto* standard = std::find(std::begin(numbers), std::end(numbers), profiles::standard(option, usual));
     return {.kind = Row::Choice, .label = text(label), .hint = text(hint), .values = std::move(names), .at = at == std::end(numbers) ? 0 : (int)(at - numbers),
-            .act = [option, &numbers](int i) { options::set(option, numbers[i]); }};
+            .act = [option, &numbers](int i) { options::set(option, numbers[i]); }, .usual = standard == std::end(numbers) ? -1 : (int)(standard - numbers)};
 }
 
+ui::Rows with_reset(ui::Rows page);  // the page and, if it has options, "Reset this page"
+
 inline Row page(const char* label, const std::string& hint, ui::Rows rows) {
-    return {.kind = Row::Open, .label = text(label), .hint = hint, .act = [rows](int) { g_view.open(rows); }};
+    return {.kind = Row::Open, .label = text(label), .hint = hint, .act = [rows = with_reset(std::move(rows))](int) { g_view.open(rows); }};
 }
 
 inline void ask_titled(const std::string& head, const std::string& words, std::vector<ui::Button> buttons, std::function<void(int)> answer, int first = -1) {

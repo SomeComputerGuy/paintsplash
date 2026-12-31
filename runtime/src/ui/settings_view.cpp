@@ -15,6 +15,8 @@ constexpr Color kInk = 0xFF2B2E24, kDark = 0xFF1E1923, kWash = 0x78FFFFFF, kDim 
 constexpr float kTitleSize = 22, kHintSize = 17, kHeadSize = 24, kHeadBig = 26, kRowGap = 8, kSectionGap = 16, kIndent = 28, kGutter = 25, kLine = 1.19f;
 constexpr float kChosenText = 1.12f, kChosenPlate = 1.08f, kChosenHeight = 1.2f, kSlide = 0.8f, kPageStep = 0.7f, kPeekIn = 0.7f, kPeekFps = 60, kLean = 10, kCursorSwing = 0.12f, kCursorPeriod = 0.8f;
 constexpr int kSliderStep = 5;
+constexpr Color kDotColor = 0xFFD9480F;
+constexpr float kDot = 9;
 constexpr float kPi = 3.14159265f;
 
 struct Look {
@@ -505,6 +507,7 @@ void SettingsView::draw_row(Canvas& c, const GameArt& art, const Row& r, const P
         return;
     }
     float x = b.x + px(16);
+    if (r.changed()) c.round({b.x + px(5), b.cy() - px(kDot / 2), px(kDot), px(kDot)}, px(kDot / 2), kDotColor);
     if (r.kind == Row::Slot) {
         const Rect frame{x, b.cy() - px(31.5f), px(112), px(63)};
         c.fill(frame, 0x33000000);

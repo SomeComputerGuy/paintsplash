@@ -18,6 +18,8 @@ struct Row {
     bool wrap = true, enabled = true, indent = false;
     ImagePtr picture;
     bool first = true, second = true;
+    int usual = -1;  // the place in values it has when nobody changed it
+    bool changed() const { return usual >= 0 && enabled && at != usual; }
 };
 
 using Rows = std::function<std::vector<Row>()>;

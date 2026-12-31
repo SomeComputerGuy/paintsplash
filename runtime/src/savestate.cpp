@@ -30,6 +30,7 @@
 #include <deque>
 #include <map>
 #include <memory>
+#include <filesystem>
 #include <mutex>
 #include <system_error>
 #include <thread>
@@ -1018,6 +1019,17 @@ SlotInfo slot_info(int slot) {
         info.created = (int64_t)h.created;
     }
     return info;
+}
+
+bool delete_state(int slot) {
+    if (slot < 1 || slot > kAllSlots || g_loading.load()) return false;
+    std::unique_lock<std::mutex> io(g_io, std::try_to_lock);
+    if (!io || writes_pending()) return false;
+    std::error_code e;
+    if (!std::filesystem::remove(slot_path(slot), e) || e) return false;
+    std::filesystem::remove(slot_path(slot, "png"), e);
+    LOG("[savestate] %s: deleted", slot_label(slot).c_str());
+    return true;
 }
 
 void request_save(int slot, std::function<void(bool, const std::string&)> done) {

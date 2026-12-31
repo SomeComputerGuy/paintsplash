@@ -18,6 +18,7 @@ struct Found {
 
 struct Kept {
     std::string folder, when;
+    bool imported = false;  // set aside before a file was brought in, not by the game's own saving
 };
 
 void use(const std::string& data);
@@ -28,7 +29,8 @@ std::string write(const std::string& file, const Parts& parts);
 
 Found read(const std::vector<std::string>& files);
 Found read_kept(const std::string& folder);
-std::string restore(const Parts& parts, std::vector<int>& refused);
+Found read_cemu(const std::string& folder);
+std::string restore(const Parts& parts, std::vector<int>& refused, bool from_kept = false);
 void forget();
 std::vector<Kept> kept();
 

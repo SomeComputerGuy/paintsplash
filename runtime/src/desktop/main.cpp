@@ -29,6 +29,7 @@
 #include "../gameid.h"
 #include "../gx2/gx2.h"
 #include "../packs.h"
+#include "../kept_saves.h"
 #include "../platform.h"
 #include "../recomp/build_code.h"
 #include "../recomp/loader.h"
@@ -492,6 +493,7 @@ int run(int argc, char** argv) {
     options::apply_all();
     crash_info::set("app", "Paint Splash " + std::string(build::version()) + " (" + build::commit() + ")");
     last_session::prepare(config::save_dir);
+    kept_saves::start(data);
     start_begins();
     g_before_end = finish_saves;
     pthread_detach(platform::deep_thread([] {

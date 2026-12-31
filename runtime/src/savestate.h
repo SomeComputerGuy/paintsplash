@@ -94,6 +94,7 @@ struct SlotInfo {
 enum class Fit { Fits, OlderApp, NewerApp, OtherGame, Damaged };
 Fit fit(const std::string& file);
 SlotInfo slot_info(int slot);           // 1..kAllSlots
+bool delete_state(int slot);              // false: it is being written, or the file cannot be deleted
 void request_save(int slot, std::function<void(bool ok, const std::string& why)> done = nullptr);
 void request_load(int slot, std::function<void(bool ok, const std::string& why)> done = nullptr);
 // the app goes to the background (UI thread): saves into kLastSlot; returns once the game has been

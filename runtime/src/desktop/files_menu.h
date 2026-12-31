@@ -9,6 +9,7 @@ namespace desktop::files_menu {
 
 ui::Row back_up();
 ui::Row restore();
+ui::Row kept_saves();
 ui::Row delete_save();
 ui::Row remove_game();
 void dropped(const std::vector<std::string>& files);

@@ -22,6 +22,7 @@
 #include <unordered_map>
 
 #include "../fast_scene.h"
+#include "../kept_saves.h"
 #include "../mem_writes.h"
 #include "../one_picture.h"
 #include "../packs.h"
@@ -588,6 +589,7 @@ HLE(coreinit, FSCloseFile) {
         }
         if (!of->final_host.empty() && ok && rename(of->part.c_str(), of->final_host.c_str()) == 0) {
             if (int d = open(of->final_host.substr(0, of->final_host.rfind('/')).c_str(), O_RDONLY | O_DIRECTORY); d >= 0) { fsync(d); close(d); }
+            kept_saves::written();
         } else if (!of->final_host.empty()) {
             unlink(of->part.c_str());
             LOG("[fs] writing %s failed; the save is unchanged", of->final_host.c_str());

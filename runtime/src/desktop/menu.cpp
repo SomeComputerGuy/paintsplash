@@ -128,10 +128,32 @@ Row slot(int n) {
             .picture = info.used ? slot_picture(info.path) : nullptr, .first = n <= ss::kSlots, .second = loads};
 }
 
+std::vector<Row> delete_states() {
+    std::vector<Row> rows = {title("opt_delete_state")};
+    for (int n = 1; n <= ss::kAllSlots; n++) {
+        const ss::SlotInfo info = ss::slot_info(n);
+        if (!info.used) continue;
+        const std::string about = info.area.empty() ? info.when : info.when + " · " + info.area;
+        rows.push_back({.kind = Row::Delete, .label = slot_name(n), .hint = about, .values = {text("delete_save_go")}, .act = [n, about](int) {
+                            sure("delete_state_title", slot_name(n) + "\n" + about + "\n\n" + text("delete_state_text"), "delete_save_go", [n] {
+                                if (!ss::delete_state(n)) tell_now(text("delete_state_failed"));
+                                g_view.refill();
+                            });
+                        }});
+    }
+    if (rows.size() == 1) rows.push_back({.kind = Row::Note, .label = text("opt_slot_empty")});
+    return rows;
+}
+
 std::vector<Row> states() {
     std::vector<Row> rows = {title("opt_page_states")};
-    for (int n = 1; n <= ss::kAllSlots; n++)
-        if (n <= ss::kSlots || ss::slot_info(n).used) rows.push_back(slot(n));
+    bool any = false;
+    for (int n = 1; n <= ss::kAllSlots; n++) {
+        const bool used = ss::slot_info(n).used;
+        any |= used;
+        if (n <= ss::kSlots || used) rows.push_back(slot(n));
+    }
+    if (any) rows.push_back({.kind = Row::Open, .label = text("opt_delete_state"), .act = [](int) { g_view.open(delete_states); }});
     return rows;
 }
 
@@ -146,6 +168,26 @@ Row reset_settings() {
             }};
 }
 
+void reset_page(const ui::Rows& page) {
+    std::map<std::string, int> done;
+    for (;;) {  // the last one first: what belongs to an option stands below it and goes with it. Twice: a profile brings its own values
+        const std::vector<Row> rows = page();
+        const auto next = std::find_if(rows.rbegin(), rows.rend(), [&](const Row& r) { return r.changed() && done[r.label] < 2; });
+        if (next == rows.rend()) break;
+        done[next->label]++;
+        next->act(next->usual);
+    }
+    g_view.refill();
+}
+
+void ask_reset(const ui::Rows& page) {
+    std::string names;
+    for (const Row& r : page())
+        if (r.changed()) names += "\n" + r.label;
+    if (names.empty()) return tell_now(text("reset_page_none"), "opt_reset_page");
+    sure("reset_page_title", text("reset_page_text") + "\n" + names, "reset_settings_go", [page] { reset_page(page); });
+}
+
 std::vector<Row> saves() {
     std::vector<Row> rows;
     if (windows::count() == 1 && (game_state::now() & game_state::kCanLeave))
@@ -155,7 +197,7 @@ std::vector<Row> saves() {
                 }}};
     std::vector<Row> usual = {heading("opt_group_saving"), page("opt_page_states", "", states),
             choice("opt_auto_state", "opt_auto_state_hint", "auto_state", kMinutes, ui::text_list("auto_state_modes"), 0),
-            toggle("opt_leave_state", "opt_leave_state_hint", "leave_state", false), files_menu::back_up(), files_menu::restore(), heading("opt_group_delete"),
+            toggle("opt_leave_state", "opt_leave_state_hint", "leave_state", false), files_menu::kept_saves(), files_menu::back_up(), files_menu::restore(), heading("opt_group_delete"),
             files_menu::delete_save()};
     rows.insert(rows.end(), usual.begin(), usual.end());
     return rows;
@@ -290,7 +332,8 @@ Row aspect() {
     }
     const auto at = std::find(modes.begin(), modes.end(), now);
     return refilling({.kind = Row::Choice, .label = text(options::number("two_windows", windows::count() == 2) ? "opt_aspect_tv" : "opt_aspect"), .hint = text("opt_aspect_hint"),
-                      .values = names, .at = at == modes.end() ? 0 : (int)(at - modes.begin()), .act = [modes](int i) { options::set("tv_aspect", modes[i]); }});
+                      .values = names, .at = at == modes.end() ? 0 : (int)(at - modes.begin()), .act = [modes](int i) { options::set("tv_aspect", modes[i]); },
+                      .usual = (int)(std::find(modes.begin(), modes.end(), profiles::standard("tv_aspect", 0)) - modes.begin())});
 }
 
 struct Rate {
@@ -321,14 +364,16 @@ std::vector<Row> graphics() {
     const auto at = std::find(rates.begin(), rates.end(), lossless::chosen());
     Row rate{.kind = Row::Choice, .label = text("opt_interp"), .hint = text("opt_interp_hint"), .values = names, .at = at == rates.end() ? 0 : (int)(at - rates.begin()),
              .act = [rates](int i) { options::set("frame_rate", rates[i]); }};
+    if (const auto usual = std::find(rates.begin(), rates.end(), profiles::standard("frame_rate", 0)); usual != rates.end()) rate.usual = (int)(usual - rates.begin());
     Row two = refilling(toggle("pc_two_windows", "pc_two_windows_hint", "two_windows", windows::count() == 2));
     two.hint = text("pc_two_windows_hint", {second_window_key()});
-    const Row profile{.kind = Row::Choice, .label = text("opt_profile"), .hint = text("opt_profile_hint"), .values = profiles::names(), .at = profiles::chosen(), .act = profiles::choose};
+    two.usual = 0;
+    const Row profile{.kind = Row::Choice, .label = text("opt_profile"), .hint = text("opt_profile_hint"), .values = profiles::names(), .at = profiles::chosen(), .act = profiles::choose, .usual = profiles::device()};
     std::vector<Row> rows = {heading("opt_group_picture"), profile, best_menu::row(scale_name, rate_name), page("opt_page_res", text("opt_page_res_hint"), resolutions),
             aspect(),
             rate, lossless::row(), page("opt_page_quality", text("opt_page_quality_hint"), quality),
             overlay::row(), heading("opt_page_screen"),
-            {.kind = Row::Toggle, .label = text("pc_fullscreen"), .hint = fullscreen_key(), .values = on_off(), .at = windows::fullscreen(), .act = [](int on) { windows::set_fullscreen(on); }},
+            {.kind = Row::Toggle, .label = text("pc_fullscreen"), .hint = fullscreen_key(), .values = on_off(), .at = windows::fullscreen(), .act = [](int on) { windows::set_fullscreen(on); }, .usual = 0},
             two};
     if (options::number("two_windows", windows::count() == 2)) rows.push_back(toggle("opt_level_map", "pc_level_map_hint", "level_map", true));
     rows.push_back(heading("opt_group_more"));
@@ -379,7 +424,7 @@ Row restart() {
 
 Row volume(const char* key, const char* label, const char* hint) {
     const int at = std::clamp(options::number(key, 100), 0, 100);
-    return {.kind = Row::Slider, .label = text(label), .hint = text(hint), .values = {text("opt_volume_percent", {std::to_string(at)})}, .at = at, .act = [key](int to) { options::set(key, to); }};
+    return {.kind = Row::Slider, .label = text(label), .hint = text(hint), .values = {text("opt_volume_percent", {std::to_string(at)})}, .at = at, .act = [key](int to) { options::set(key, to); }, .usual = 100};
 }
 
 std::vector<Row> game() {
@@ -397,7 +442,7 @@ std::vector<Row> game() {
     std::vector<std::string> boosts = {text("opt_off")};
     for (int i = 1; i <= kBoosts; i++) boosts.push_back(text("opt_audio_boost_db", {std::to_string(i)}));
     Row boost{.kind = Row::Choice, .label = text("opt_audio_boost"), .hint = text("opt_audio_boost_hint"), .values = boosts,
-              .at = std::clamp(options::number("audio_boost_db", 0), 0, kBoosts), .act = [](int i) { options::set("audio_boost_db", i); }, .wrap = false};
+              .at = std::clamp(options::number("audio_boost_db", 0), 0, kBoosts), .act = [](int i) { options::set("audio_boost_db", i); }, .wrap = false, .usual = 0};
     std::vector<Row> rows = {heading("opt_group_sound"), volume("music_volume", "opt_music_volume", "opt_music_volume_hint"),
             volume("effects_volume", "opt_effects_volume", "opt_effects_volume_hint"), boost, toggle("opt_surround", "opt_surround_hint", "surround_sound", false), speaker_menu::row(), heading("opt_group_text"), language, heading("opt_group_files"),
             {.kind = Row::Open, .label = text("opt_check_files"), .hint = text("opt_check_files_hint"), .act = [](int) { start_check(); }}, folders_menu::row(), heading("opt_group_trouble"), safe_mode(), reset_settings(), heading("opt_group_delete"),
@@ -425,7 +470,8 @@ void show(bool bare = false) {
     g_window = windows::lend();
     ss::set_pause(ss::kPauseMenu, true);
     pad::hold(true);
-    g_view.tabs = {{text("opt_saves"), saves}, {text("opt_graphics"), graphics}, {text("opt_controls"), controls_menu::rows}, {text("opt_game"), game}, {text("opt_mods"), mods_menu::rows}};
+    g_view.tabs = {{text("opt_saves"), with_reset(saves)}, {text("opt_graphics"), with_reset(graphics)}, {text("opt_controls"), with_reset(controls_menu::rows)},
+                   {text("opt_game"), with_reset(game)}, {text("opt_mods"), with_reset(mods_menu::rows)}};
     g_view.quit = text("opt_quit");
     g_view.back = text("opt_back");
     g_view.on_close = leave_menu;
@@ -543,6 +589,16 @@ void prepare(const std::string& game, const std::string& folder, const std::stri
 }
 
 void open() { g_wanted = !is_open(); }
+
+ui::Rows with_reset(ui::Rows page) {
+    return [page = std::move(page)] {
+        std::vector<Row> rows = page();
+        if (std::none_of(rows.begin(), rows.end(), [](const Row& r) { return r.usual >= 0; })) return rows;
+        const auto data = std::find_if(rows.begin(), rows.end(), [](const Row& r) { return r.kind == Row::Heading && r.label == text("opt_group_delete"); });
+        rows.insert(data, Row{.kind = Row::Delete, .label = text("opt_reset_page"), .hint = text("opt_reset_page_hint"), .values = {text("reset_settings_go")}, .act = [page](int) { ask_reset(page); }});
+        return rows;
+    };
+}
 
 void tell(const std::string& words) {
     g_pending = words;
