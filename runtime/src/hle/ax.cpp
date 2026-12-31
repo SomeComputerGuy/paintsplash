@@ -299,7 +299,7 @@ bool voice_stats_on() {
 void log_stats() {
     static int frame = 0;
     if (!voice_stats_on() || ++frame % 333) return;
-    int n = 0, fmt[3] = {}, filt[3] = {}, loops = 0, streams = 0;
+    int n = 0, fmt[3] = {}, filt[5] = {}, loops = 0, streams = 0;
     for (Voice& v : g_voices) {
         if (!v.acquired || v.state != 1) continue;
         n++;
@@ -314,8 +314,8 @@ void log_stats() {
         (unsigned long long)dr);
     LOG("[ax] sfx started %u, sfx mean level %.1f", g_sfx_started, g_sfx_energy / (333.0 * kSamples));
     g_sfx_energy = 0;
-    LOG("[ax] %d playing: adpcm %d pcm16 %d pcm8 %d | tap %d linear %d none %d | looping %d stream %d | aux cb %d%d%d final mix %d%d",
-        n, fmt[0], fmt[1], fmt[2], filt[0], filt[1], filt[2], loops, streams, !!g_aux_cb[0], !!g_aux_cb[1], !!g_aux_cb[2],
+    LOG("[ax] %d playing: adpcm %d pcm16 %d pcm8 %d | tap %d linear %d none %d tap 12k %d tap 8k %d | looping %d stream %d | aux cb %d%d%d final mix %d%d",
+        n, fmt[0], fmt[1], fmt[2], filt[0], filt[1], filt[2], filt[3], filt[4], loops, streams, !!g_aux_cb[0], !!g_aux_cb[1], !!g_aux_cb[2],
         !!g_final_mix_cb[0], !!g_final_mix_cb[1]);
 }
 

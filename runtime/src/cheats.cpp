@@ -43,11 +43,11 @@ constexpr uint32_t kExcellent = 7;
 constexpr uint32_t kGuardForbidden = 45, kAttackKind = 4468, kFrog = 10478, kTail = 10481, kHelmet = 10475;
 const release::Code kGuards{0x02120DF8}, kStartGuard{0x02120558}, kStartFrog{0x02120054}, kStartTail{0x0212019C}, kStartHelmet{0x02120298}, kSuitWorks{0x021C0C38};
 constexpr uint32_t kNotDrawnYet = ~0u;
-constexpr uint32_t kBattleStart = 160, kHammered = 1, kJumpedOn = 2, kSetMusic = 16, kResult = 40, kWon = 1, kForBattle = 64, kBackInPlace = 27;
+constexpr uint32_t kBattleStart = 160, kHammered = 1, kJumpedOn = 2, kSetMusic = 16, kSetEvent = 36, kResult = 40, kWon = 1, kForBattle = 64, kBackInPlace = 27;
 constexpr std::string_view kBossMusic = "BOSS_";
-const release::Code kBattleEnemy{0x022ED040}, kBattleSet{0x022EC234}, kHoldPlace{0x025DDE0C};
+const release::Code kBattleEnemy{0x022ED040}, kBattleSet{0x022EC234}, kHoldPlace{0x025DDE0C}, kSetNamed{0x021EC508}, kScriptText{0x0211E564};
 constexpr uint32_t kSpinPrice = 0x20, kFacesPrice = 0x34, kSlowPrice = 0x38, kNumbersSize = 80, kBattleButtons = 0x288, kSpinButtons = 0x270, kButtonsReady = 2, kBattleMap = 0x90, kBattleEvent = 0x354, kHueysCoins = 10;
-constexpr std::string_view kSpinLesson = "btl/event/as_btl_event_tn_ba_01";
+constexpr std::string_view kSpinLesson = "btl/event/as_btl_event_tn_ba_01", kLessons = "btl/event/as_btl_event_tn_";
 const release::Data kBattleUi{0x100B5F44}, kAlignCoins{0x10092A78}, kSpinButton{0x1001EBFC}, kFacesButton{0x10020988}, kSlowButton{0x1002095C}, kButtonCoins{0x1001ED90}, kButtonShadow{0x1001EB04}, kCoinsLabel{0x1001EC14};
 const release::Code kBattleNumbers{0x021EC81C};
 std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_no_kamek{false}, g_spin{false}, g_strike{false}, g_things{false}, g_shop{false}, g_fill_by_hearts{false}, g_fill_by_mushrooms{false}, g_keep_hp{false}, g_keep{false}, g_attacks{false}, g_blocks{false}, g_replicas{false}, g_stock{false}, g_copies{false}, g_spin_things{false};
@@ -266,15 +266,23 @@ release::Code best_guard(Cpu* c, uint32_t attack, uint32_t unit, uint32_t part) 
     return ld8(unit + kHelmet) && from_above ? kStartHelmet : kStartGuard;
 }
 
+// the row that describes the battle with the enemy Mario has met, and a text of such a row
+uint32_t met_set(Cpu* c) {
+    const uint32_t people = ld32(kPeople), enemy = people ? guest_call(c, kBattleEnemy, {people}) : 0;
+    return enemy ? guest_call(c, kBattleSet, {enemy}) : 0;
+}
+std::string set_text(uint32_t set, uint32_t field) {
+    const uint32_t text = ok(set, field + 4) ? ld32(set + field) : 0;
+    return text ? mem::read_cstr(text) : "";
+}
+
 bool won_at_once(Cpu* c) {
     if (!g_on.load(std::memory_order_relaxed) || !g_strike.load(std::memory_order_relaxed)) return false;
     const uint32_t people = ld32(kPeople);
     if (!ok(people, kBattleStart + 4) || !ok(ld32(kBattles), kResult + 4)) return false;
     const uint32_t start = ld32(people + kBattleStart);
     if (start != kHammered && start != kJumpedOn) return false;
-    const uint32_t enemy = guest_call(c, kBattleEnemy, {people});
-    const uint32_t set = enemy ? guest_call(c, kBattleSet, {enemy}) : 0, music = ok(set, kSetMusic + 4) ? ld32(set + kSetMusic) : 0;
-    return !music || !mem::read_cstr(music).starts_with(kBossMusic);
+    return !set_text(met_set(c), kSetMusic).starts_with(kBossMusic);
 }
 
 void hurt(uint32_t unit, double hp) { stf32(unit + kUnitHp, unlimited() && unit == mario() ? ldf32(unit + kUnitMostHp) : hp); }
@@ -359,6 +367,9 @@ b 0x%08X
 0x%08X = bla import.paintsplash.HueyPays
 0x%08X = bla import.paintsplash.BattleCardSlots
 0x%08X = bla import.paintsplash.LoadedBattleCardSlots
+0x%08X = bla import.paintsplash.FieldBattleCardSlots
+0x%08X = bla import.paintsplash.ScriptBattleCardSlots
+0x%08X = bla import.paintsplash.MapBattleCardSlots
 )ASM", release::code(0x02212230), release::code(0x02212294), release::code(0x02181270), release::code(0x021814D0), release::code(0x022CB468), release::code(0x02211048), release::code(0x0221222C), release::code(0x02212290),
              release::code(0x02212320), release::code(0x0218126C), release::code(0x021814CC), release::code(0x022CB464),
              release::code(0x0261F2FC), release::code(0x02621F7C), release::code(0x0261F3DC), release::code(0x0262332C), release::code(0x026233D0),
@@ -369,7 +380,7 @@ b 0x%08X
              release::code(0x0231F770), release::code(0x0213DD40), release::code(0x02144274), release::code(0x0213C458), release::code(0x022C7374),
              release::code(0x022B3A28), release::code(0x022B3B08),
              release::code(0x021EC878), release::code(0x021A5830), release::code(0x024C43A4),
-             release::code(0x022B3CDC), release::code(0x022B5580));
+             release::code(0x022B3CDC), release::code(0x022B5580), release::code(0x02488CFC), release::code(0x0248875C), release::code(0x0263C93C));
     return text;
 }
 
@@ -475,13 +486,19 @@ HLE(paintsplash, BattleSkipped) {
     c->r[7] = kBackInPlace;
 }
 
-// how many cards Mario plays in a turn; the save keeps its own number
-static uint32_t card_slots(uint32_t pouch) {
+// how many cards Mario plays in a turn; the save keeps its own number. Huey's lessons are for the game's number: he wants every card
+// painted, and more of them can need more paint than there is
+static uint32_t card_slots(uint32_t pouch, uint32_t set) {
     const uint32_t saved = ld32(pouch + kCardSlots);
-    return g_on.load(std::memory_order_relaxed) ? std::max<uint32_t>(saved, g_card_slots.load(std::memory_order_relaxed)) : saved;
+    const uint32_t wanted = g_on.load(std::memory_order_relaxed) ? g_card_slots.load(std::memory_order_relaxed) : 0;
+    return wanted > saved && !set_text(set, kSetEvent).starts_with(kLessons) ? wanted : saved;
 }
-HLE(paintsplash, BattleCardSlots) { c->r[5] = card_slots(c->r[12]); }
-HLE(paintsplash, LoadedBattleCardSlots) { c->r[8] = card_slots(c->r[8]); }
+HLE(paintsplash, BattleCardSlots) { c->r[5] = card_slots(c->r[12], met_set(c)); }
+HLE(paintsplash, LoadedBattleCardSlots) { c->r[8] = card_slots(c->r[8], met_set(c)); }
+// battles a script starts, and those with the thief on the world map: they name their row themselves
+HLE(paintsplash, FieldBattleCardSlots) { c->r[10] = card_slots(c->r[12], guest_call(c, kSetNamed, {guest_call(c, kScriptText, {c->r[24]})})); }
+HLE(paintsplash, ScriptBattleCardSlots) { c->r[31] = card_slots(c->r[9], guest_call(c, kSetNamed, {guest_call(c, kScriptText, {c->r[25]})})); }
+HLE(paintsplash, MapBattleCardSlots) { c->r[8] = card_slots(c->r[12], guest_call(c, kSetNamed, {c->r[4]})); }
 
 HLE(paintsplash, ShopStocks) {
     const uint32_t offer = c->r[3], shop_task = c->r[27];

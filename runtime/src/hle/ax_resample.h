@@ -11,7 +11,7 @@
 
 namespace ax_resample {
 
-// Voices: the DSP's 4-tap filter with 64 phases. Taps are oldest first, the point lies between the second and third.
+// Voices: 4 taps and 64 phases as in the DSP, but not its own table: the numbers are a windowed sinc. Taps are oldest first, the point lies between the second and third.
 constexpr int kPhases = 64;
 using Taps = std::array<std::array<float, 4>, kPhases>;
 

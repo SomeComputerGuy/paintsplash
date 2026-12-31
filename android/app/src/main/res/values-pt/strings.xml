@@ -815,7 +815,7 @@
     <string name="opt_cheat_partner_dmg">Aliados mais fortes</string>
     <string name="opt_cheat_partner_dmg_hint">As cartas de inimigos causam mais dano em combate.</string>
     <string name="opt_cheat_card_slots">Mais cartas por turno</string>
-    <string name="opt_cheat_card_slots_hint">Usa este número de cartas em cada turno desde o início do jogo. O teu jogo guardado mantém o seu próprio número.</string>
+    <string name="opt_cheat_card_slots_hint">Usa este número de cartas em cada turno desde o início do jogo. O teu jogo guardado mantém o seu próprio número. A alteração conta a partir do próximo combate.</string>
     <string name="opt_cheat_boss_spin">Objetos de chefe na roleta</string>
     <string name="opt_cheat_boss_spin_hint">Substitui as amostras na roleta de combate pela carta de objeto real necessária para o chefe atual.</string>
     <string name="opt_cheat_level_paint">Mais tinta ao subir de nível</string>

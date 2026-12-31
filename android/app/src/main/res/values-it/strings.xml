@@ -824,7 +824,7 @@
     <string name="opt_cheat_partner_dmg">Alleati più forti</string>
     <string name="opt_cheat_partner_dmg_hint">Le carte nemico infliggono più danni in battaglia.</string>
     <string name="opt_cheat_card_slots">Più carte per turno</string>
-    <string name="opt_cheat_card_slots_hint">Gioca questo numero di carte in ogni turno fin dall\'inizio. Il salvataggio mantiene il proprio numero.</string>
+    <string name="opt_cheat_card_slots_hint">Gioca questo numero di carte in ogni turno fin dall\'inizio. Il salvataggio mantiene il proprio numero. Le modifiche valgono dalla prossima battaglia.</string>
     <string name="opt_cheat_boss_spin">Oggetti boss in Gira la carta!</string>
     <string name="opt_cheat_boss_spin_hint">Sostituisce le repliche in Gira la carta! con la vera carta oggetto necessaria per il boss attuale.</string>
     <string name="opt_cheat_level_paint">Più colore a ogni livello</string>

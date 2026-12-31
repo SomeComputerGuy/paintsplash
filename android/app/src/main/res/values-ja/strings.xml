@@ -818,7 +818,7 @@
     <string name="opt_cheat_partner_dmg">なかまの攻撃力アップ</string>
     <string name="opt_cheat_partner_dmg_hint">バトルで敵カード（なかま）のダメージが増えます。</string>
     <string name="opt_cheat_card_slots">1ターンに使えるカードを増やす</string>
-    <string name="opt_cheat_card_slots_hint">ゲームの最初から、1ターンにこの枚数のカードを使えます。セーブデータの枚数は変わりません。</string>
+    <string name="opt_cheat_card_slots_hint">ゲームの最初から、1ターンにこの枚数のカードを使えます。セーブデータの枚数は変わりません。変更は次のバトルから有効です。</string>
     <string name="opt_cheat_boss_spin">ボス戦のモノをスロットに出す</string>
     <string name="opt_cheat_boss_spin_hint">ラッキースロットのサンプルの枠を、現在のボス戦に必要な本物のモノカードに置き換えます。</string>
     <string name="opt_cheat_level_paint">レベルアップで最大ペンキ増加</string>

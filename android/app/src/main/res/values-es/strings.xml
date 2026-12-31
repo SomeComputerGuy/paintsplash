@@ -824,7 +824,7 @@
     <string name="opt_cheat_partner_dmg">Aliados más fuertes</string>
     <string name="opt_cheat_partner_dmg_hint">Las cartas de enemigos infligen más daño en combate.</string>
     <string name="opt_cheat_card_slots">Más cartas por turno</string>
-    <string name="opt_cheat_card_slots_hint">Usa esta cantidad de cartas en cada turno desde el principio. Tu partida guardada conserva su propio número.</string>
+    <string name="opt_cheat_card_slots_hint">Usa esta cantidad de cartas en cada turno desde el principio. Tu partida guardada conserva su propio número. El cambio vale a partir del próximo combate.</string>
     <string name="opt_cheat_boss_spin">Objetos de jefe en el carrusel</string>
     <string name="opt_cheat_boss_spin_hint">Sustituye las copias del carrusel por la carta de objeto real necesaria para el combate contra el jefe actual.</string>
     <string name="opt_cheat_level_paint">Más pintura al subir de nivel</string>

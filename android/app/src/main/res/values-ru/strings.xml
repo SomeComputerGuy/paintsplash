@@ -811,7 +811,7 @@
     <string name="opt_cheat_partner_dmg">Более сильные напарники</string>
     <string name="opt_cheat_partner_dmg_hint">Карты врагов наносят больше урона в бою.</string>
     <string name="opt_cheat_card_slots">Больше карт за ход</string>
-    <string name="opt_cheat_card_slots_hint">Столько карт можно разыграть за ход с самого начала игры. В сохранении остаётся своё число.</string>
+    <string name="opt_cheat_card_slots_hint">Столько карт можно разыграть за ход с самого начала игры. В сохранении остаётся своё число. Изменение действует со следующего боя.</string>
     <string name="opt_cheat_boss_spin">Вещи для боссов в боевой рулетке</string>
     <string name="opt_cheat_boss_spin_hint">Заменяет копии в боевой рулетке на настоящую карту вещи, нужную для текущего боя с боссом.</string>
     <string name="opt_cheat_level_paint">Больше краски за уровень</string>

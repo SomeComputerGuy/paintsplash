@@ -824,7 +824,7 @@
     <string name="opt_cheat_partner_dmg">Stärkere Partner</string>
     <string name="opt_cheat_partner_dmg_hint">Gegnerkarten verursachen im Kampf mehr Schaden.</string>
     <string name="opt_cheat_card_slots">Mehr Kampfkarten pro Runde</string>
-    <string name="opt_cheat_card_slots_hint">So viele Karten kannst du von Anfang an in jeder Runde einsetzen. Dein Spielstand behält seine eigene Zahl.</string>
+    <string name="opt_cheat_card_slots_hint">So viele Karten kannst du von Anfang an in jeder Runde einsetzen. Dein Spielstand behält seine eigene Zahl. Eine Änderung gilt ab dem nächsten Kampf.</string>
     <string name="opt_cheat_boss_spin">Boss-Dinge am Kartenrad</string>
     <string name="opt_cheat_boss_spin_hint">Ersetzt Kopie-Felder am Kartenrad durch die echte Dings-Karte für den aktuellen Bosskampf.</string>
     <string name="opt_cheat_level_paint">Mehr Farbe beim Levelaufstieg</string>
