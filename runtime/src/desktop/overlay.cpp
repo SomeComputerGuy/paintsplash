@@ -15,6 +15,7 @@
 #include <thread>
 
 #include "../android/jni_bridge.h"
+#include "../button_pictures.h"
 #include "../game_state.h"
 #include "../ui/font.h"
 #include "../vk/vk_window.h"
@@ -224,23 +225,21 @@ std::vector<Row> page_rows() {
     static constexpr std::pair<int, const char*> kItems[] = {{kFps, "perf_fps"}, {kFrame, "perf_frame"}, {kCpu, "perf_cpu"}, {kGpu, "perf_gpu"},
                                                              {kCpuHeat, "perf_temp_cpu"}, {kGpuHeat, "perf_temp_gpu"}, {kSettings, "perf_settings"}};
     const bool shown = options::number("perf_hud", 0);
-    std::vector<Row> rows = {title("opt_perf"), {.kind = Row::Toggle, .label = text("perf_show"), .values = on_off(), .at = shown, .act = [](int on) { options::set("perf_hud", on); }}};
+    std::vector<Row> rows = {title("opt_perf"), {.kind = Row::Toggle, .label = text("perf_show"), .values = on_off(), .at = shown, .act = [](int on) { options::set("perf_hud", on); }, .usual = 0}};
     for (const auto& [bit, name] : kItems)
         if (items() & bit)
             rows.push_back({.kind = Row::Toggle, .label = text(name), .values = on_off(), .at = (options::number("perf_items", kAll) & bit) != 0,
                             .act = [bit = bit](int on) {
                                 const int now = options::number("perf_items", kAll);
                                 options::set("perf_items", on ? now | bit : now & ~bit);
-                            }, .enabled = shown, .indent = true});
+                            }, .enabled = shown, .indent = true, .usual = 1});
     return rows;
 }
 
-std::string fast_button() {
-    constexpr int kR = 5;
-    if (!pad::used_last()) return controls::key_name(controls::keys().code[kR]);
-    const controls::Pad p = pad::last();
-    const std::string mark = p.key.empty() ? "R" : controls::short_mark(p, pad::map_of(p.id).code[kR]);
-    return mark == "R" && ui::has_game_fonts() ? "\uE084" : mark;
+void hold_hint(SDL_Window* game, const char* words, button_pictures::Slot slot, float at) {
+    const std::string mark = pad::button(slot, "");
+    if (mark.empty()) g_hint.hide();
+    else g_hint.show(game, text(words, {mark == "R" && ui::has_game_fonts() ? "\uE084" : mark}), kHint, at);
 }
 
 }  // namespace
@@ -267,12 +266,12 @@ void tick(SDL_Window* game) {
     static Uint64 tip_until = 0;
     if (title && !tip_until) tip_until = now + kTip;
     if (game_state::now() & game_state::kFilm && options::number("fast_scene_used", 0)) options::set("fast_scene_used", 0);
-    if (g_listening) g_hint.show(game, text("mic_hold"), kHint, kHintAt);
+    if (g_listening) hold_hint(game, "mic_hold", button_pictures::kA, kHintAt);
     else if (game_state::now() & game_state::kFastScene) {
         if (!options::number("fast_scene_used", 0)) options::set("fast_scene_used", 1);
         g_hint.show(game, text("fast_scene_on"), kHint, kFastAt);
     } else if (title && now < tip_until && options::number("fullscreen", -1) < 0 && !windows::fullscreen()) g_hint.show(game, text("pc_fullscreen_tip", {fullscreen_key()}), kHint, kHintAt);
-    else if (game_state::now() & game_state::kFastHint && !options::number("fast_scene_used", 0)) g_hint.show(game, text(game_state::now() & game_state::kFilm ? "film_hint" : "fast_scene_hint", {fast_button()}), kHint, kFastAt);
+    else if (game_state::now() & game_state::kFastHint && !options::number("fast_scene_used", 0)) hold_hint(game, game_state::now() & game_state::kFilm ? "film_hint" : "fast_scene_hint", button_pictures::kR, kFastAt);
     else g_hint.hide();
     if (!options::number("perf_hud", 0)) return g_figures.hide();
     if (now < g_next) return;

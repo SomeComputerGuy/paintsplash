@@ -64,7 +64,7 @@ struct Press {
 };
 bool next(Press& press);
 controls::Pad last();
-bool used_last();
+std::string button(int slot, const char* none = "\u2014");  // the name of what does the Wii U's button now, as the game's pictures show it
 controls::ButtonMap map_of(SDL_JoystickID id);
 void maps_changed();
 void tell_marks();

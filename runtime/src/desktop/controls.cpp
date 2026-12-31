@@ -14,6 +14,7 @@ using ui::text;
 
 constexpr const char *kAnyPad = "pad_map", *kKeyMap = "key_map";
 constexpr int kFace[] = {SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_NORTH};
+constexpr SDL_GamepadButtonLabel kRightJoyCon[] = {SDL_GAMEPAD_BUTTON_LABEL_A, SDL_GAMEPAD_BUTTON_LABEL_X, SDL_GAMEPAD_BUTTON_LABEL_B, SDL_GAMEPAD_BUTTON_LABEL_Y};
 
 template <int N>
 Map<N> read(const std::string& name, const Map<N>& usual) {
@@ -45,6 +46,8 @@ const char* letter(SDL_GamepadButtonLabel l) {
     default: return nullptr;
     }
 }
+
+int bit_of(int code) { return code < kLeftTrigger ? code : SDL_GAMEPAD_BUTTON_COUNT + code - kLeftTrigger; }
 
 }  // namespace
 
@@ -84,6 +87,12 @@ Pad describe(SDL_Gamepad* p) {
     d.name = name ? name : "?";
     d.type = SDL_GetGamepadType(p);
     for (int i = 0; i < 4; i++) d.face[i] = SDL_GetGamepadButtonLabel(p, (SDL_GamepadButton)kFace[i]);
+    d.has = 0;
+    for (int b = 0; b < SDL_GAMEPAD_BUTTON_COUNT; b++) d.has |= (uint32_t)SDL_GamepadHasButton(p, (SDL_GamepadButton)b) << b;
+    d.has |= (uint32_t)SDL_GamepadHasAxis(p, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) << bit_of(kLeftTrigger) | (uint32_t)SDL_GamepadHasAxis(p, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) << bit_of(kRightTrigger);
+    // held sideways: SDL gives a single Joy-Con the letters of a whole controller
+    if (d.type == SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT) std::fill(std::begin(d.face), std::end(d.face), SDL_GAMEPAD_BUTTON_LABEL_UNKNOWN);
+    if (d.type == SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT) std::copy(std::begin(kRightJoyCon), std::end(kRightJoyCon), d.face);
     return d;
 }
 
@@ -160,30 +169,22 @@ std::string mark(const Pad& pad, int code) {
     static constexpr struct {
         const char *text, *shape;
     } kOther[] = {{"A", "btn_cross"}, {"B", "btn_circle"}, {"X", "btn_square"}, {"Y", "btn_triangle"}};
+    const std::string name = short_mark(pad, code);
+    if (!pad.key.empty()) return name.empty() ? "\u2014" : name;
     for (int i = 0; i < 4; i++)
-        if (code == kFace[i]) {
-            if (pad.key.empty()) return std::string(kOther[i].text) + " / " + text(kOther[i].shape);
-            if (const char* l = letter(pad.face[i])) return l;
-            return is_sony(pad) ? text(kOther[i].shape) : kOther[i].text;
-        }
+        if (code == kFace[i]) return std::string(kOther[i].text) + " / " + text(kOther[i].shape);
     switch (code) {
-    case kNone: return "\u2014";
     case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: return "L1 / LB";
     case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: return "R1 / RB";
     case kLeftTrigger: return "L2 / LT";
     case kRightTrigger: return "R2 / RT";
-    case SDL_GAMEPAD_BUTTON_BACK: return is_sony(pad) ? "Create / Share" : "Select / View";
-    case SDL_GAMEPAD_BUTTON_START: return is_sony(pad) ? "Options" : "Start / Menu";
-    case SDL_GAMEPAD_BUTTON_LEFT_STICK: return "L3";
-    case SDL_GAMEPAD_BUTTON_RIGHT_STICK: return "R3";
+    case SDL_GAMEPAD_BUTTON_BACK: return "Select / View";
+    case SDL_GAMEPAD_BUTTON_START: return "Start / Menu";
     case SDL_GAMEPAD_BUTTON_DPAD_UP:
     case SDL_GAMEPAD_BUTTON_DPAD_DOWN:
     case SDL_GAMEPAD_BUTTON_DPAD_LEFT:
     case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: return ui::text_list("wiiu_buttons").at(12 + code - SDL_GAMEPAD_BUTTON_DPAD_UP);
-    default: {
-        const char* s = SDL_GetGamepadStringForButton((SDL_GamepadButton)code);
-        return s ? s : std::to_string(code);
-    }
+    default: return name.empty() ? "\u2014" : name;
     }
 }
 
@@ -194,27 +195,46 @@ std::string place(const Pad& pad, int code) {
     return mark(pad, code);
 }
 
+// The usual names of the maker's buttons: no controller tells what is printed on it
 std::string short_mark(const Pad& pad, int code) {
-    static constexpr const char *kShapes[] = {"\u2715", "\u25CB", "\u25A1", "\u25B3"}, *kLetters[] = {"A", "B", "X", "Y"};
-    static constexpr struct {
-        int code;
-        const char *nintendo, *sony, *other;
-    } kMarks[] = {{SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, "L", "L1", "LB"}, {SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, "R", "R1", "RB"}, {kLeftTrigger, "ZL", "L2", "LT"},
-                  {kRightTrigger, "ZR", "R2", "RT"}, {SDL_GAMEPAD_BUTTON_BACK, "\u2212", "Create", "Select"}, {SDL_GAMEPAD_BUTTON_START, "+", "Options", "Start"},
-                  {SDL_GAMEPAD_BUTTON_LEFT_STICK, "L3", "L3", "L3"}, {SDL_GAMEPAD_BUTTON_RIGHT_STICK, "R3", "R3", "R3"}, {SDL_GAMEPAD_BUTTON_DPAD_UP, "\u2191", "\u2191", "\u2191"},
-                  {SDL_GAMEPAD_BUTTON_DPAD_DOWN, "\u2193", "\u2193", "\u2193"}, {SDL_GAMEPAD_BUTTON_DPAD_LEFT, "\u2190", "\u2190", "\u2190"}, {SDL_GAMEPAD_BUTTON_DPAD_RIGHT, "\u2192", "\u2192", "\u2192"}};
-    const bool sony = is_sony(pad), nintendo = pad.face[0] == SDL_GAMEPAD_BUTTON_LABEL_B;
+    enum Maker { Other, Sony, Nintendo, JoyCons, LeftJoyCon, RightJoyCon, GameCube, Steam, Makers };
+    static constexpr const char *kShapes[] = {"\u2715", "\u25CB", "\u25A1", "\u25B3"}, *kLetters[] = {"A", "B", "X", "Y"}, *kSideways[] = {"\u2193", "\u2192", "\u2190", "\u2191"},
+                                 *kArrows[] = {"\u2191", "\u2193", "\u2190", "\u2192"};
+    static constexpr int kCodes[] = {SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, kLeftTrigger, kRightTrigger, SDL_GAMEPAD_BUTTON_BACK, SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_LEFT_STICK,
+                                     SDL_GAMEPAD_BUTTON_RIGHT_STICK, SDL_GAMEPAD_BUTTON_MISC1, SDL_GAMEPAD_BUTTON_RIGHT_PADDLE1, SDL_GAMEPAD_BUTTON_LEFT_PADDLE1, SDL_GAMEPAD_BUTTON_RIGHT_PADDLE2, SDL_GAMEPAD_BUTTON_LEFT_PADDLE2,
+                                     SDL_GAMEPAD_BUTTON_MISC2, SDL_GAMEPAD_BUTTON_MISC3, SDL_GAMEPAD_BUTTON_MISC4, SDL_GAMEPAD_BUTTON_MISC5, SDL_GAMEPAD_BUTTON_MISC6, SDL_GAMEPAD_BUTTON_TOUCHPAD};
+    static constexpr const char* kNames[Makers][std::size(kCodes)] = {
+        {"LB", "RB", "LT", "RT", "Select", "Start", "L3", "R3", "Share", "P1", "P3", "P2", "P4", "M2", "M3", "M4", "M5", "M6", "Touchpad"},
+        {"L1", "R1", "L2", "R2", "Create", "Options", "L3", "R3", "Mic", "RB", "LB", "R Fn", "L Fn", "M2", "M3", "M4", "M5", "M6", "Touchpad"},
+        {"L", "R", "ZL", "ZR", "\u2212", "+", "L3", "R3", "Capture", "GR", "GL", "P2", "P4", "C", "M3", "M4", "M5", "M6", "Touchpad"},
+        {"L", "R", "ZL", "ZR", "\u2212", "+", "L3", "R3", "Capture", "R SR", "L SL", "R SL", "L SR", "C", "M3", "M4", "M5", "M6", "Touchpad"},
+        {"SL", "SR", "ZL", "", "", "\u2212", "L3", "", "Capture", "", "L", "", "ZL", "", "", "", "", "", ""},
+        {"SL", "SR", "", "ZR", "", "+", "R3", "", "", "R", "", "ZR", "", "C", "", "", "", "", ""},
+        {"ZL", "Z", "L", "R", "\u2212", "Start", "L3", "R3", "Capture", "P1", "P3", "P2", "P4", "C", "L", "R", "M5", "M6", "Touchpad"},
+        {"L1", "R1", "L2", "R2", "Select", "Start", "L3", "R3", "QAM", "R4", "L4", "R5", "L5", "M2", "M3", "M4", "M5", "M6", "Touchpad"}};
+    if (code == kNone || !(pad.has >> bit_of(code) & 1)) return "";
+    const Maker maker = pad.type == SDL_GAMEPAD_TYPE_GAMECUBE                        ? GameCube
+                        : pad.type == SDL_GAMEPAD_TYPE_STEAM                         ? Steam
+                        : pad.type == SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT   ? LeftJoyCon
+                        : pad.type == SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT  ? RightJoyCon
+                        : pad.type == SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR   ? JoyCons
+                        : is_sony(pad)                                               ? Sony
+                        : pad.face[0] == SDL_GAMEPAD_BUTTON_LABEL_B                  ? Nintendo
+                                                                                     : Other;
     for (int f = 0; f < 4; f++)
-        if (code == kFace[f]) return sony ? kShapes[f] : letter(pad.face[f]) ? letter(pad.face[f]) : kLetters[f];
-    for (const auto& m : kMarks)
-        if (code == m.code) return nintendo ? m.nintendo : sony ? m.sony : m.other;
-    return "";
+        if (code == kFace[f]) return maker == Sony ? kShapes[f] : maker == LeftJoyCon ? kSideways[f] : letter(pad.face[f]) ? letter(pad.face[f]) : kLetters[f];
+    if (code >= SDL_GAMEPAD_BUTTON_DPAD_UP && code <= SDL_GAMEPAD_BUTTON_DPAD_RIGHT) return kArrows[code - SDL_GAMEPAD_BUTTON_DPAD_UP];
+    if (code == SDL_GAMEPAD_BUTTON_BACK && pad.type == SDL_GAMEPAD_TYPE_PS4) return "Share";
+    if (code == SDL_GAMEPAD_BUTTON_BACK && pad.type == SDL_GAMEPAD_TYPE_PS3) return "Select";
+    if (code == SDL_GAMEPAD_BUTTON_START && pad.type == SDL_GAMEPAD_TYPE_PS3) return "Start";
+    const auto* at = std::find(std::begin(kCodes), std::end(kCodes), code);
+    return at == std::end(kCodes) ? "" : kNames[maker][at - kCodes];
 }
 
-std::string short_marks(const Pad& pad, const ButtonMap& map) {
+std::string short_marks(const Pad& pad, const ButtonMap& map, bool easy) {
     if (pad.key.empty()) return "";
     std::string all;
-    for (int i = 0; i < kButtons; i++) all += (i ? "," : "") + short_mark(pad, map.code[i != kPlus || !easy() ? i : kGameMenu]);
+    for (int i = 0; i < kButtons; i++) all += (i ? "," : "") + short_mark(pad, map.code[i != kPlus || !easy ? i : kGameMenu]);
     return all;
 }
 
@@ -233,7 +253,6 @@ button_art::Style style(const Pad& pad) {
     case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT:
     case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT:
     case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR: return Style::Nintendo;
-    case SDL_GAMEPAD_TYPE_GAMECUBE: return Style::WiiU;
     default: return is_sony(pad) ? Style::PlayStation : pad.key.empty() ? Style::WiiU : Style::Letters;
     }
 }

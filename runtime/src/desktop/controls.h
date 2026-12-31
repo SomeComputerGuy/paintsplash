@@ -31,6 +31,7 @@ struct Pad {
     std::string key, name;
     SDL_GamepadType type = SDL_GAMEPAD_TYPE_UNKNOWN;
     SDL_GamepadButtonLabel face[4] = {};
+    uint32_t has = ~0u;  // its buttons, then the two triggers
 };
 Pad describe(SDL_Gamepad* pad);
 
@@ -57,7 +58,7 @@ std::vector<std::string> names(bool easy = false);
 std::string mark(const Pad& pad, int code);
 std::string place(const Pad& pad, int code);
 std::string short_mark(const Pad& pad, int code);
-std::string short_marks(const Pad& pad, const ButtonMap& map);
+std::string short_marks(const Pad& pad, const ButtonMap& map, bool easy);
 std::string key_marks(const KeyMap& map);
 button_art::Style style(const Pad& pad);
 Pad pad_like(button_art::Style style);

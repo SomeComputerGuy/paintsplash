@@ -56,7 +56,7 @@ Uint64 g_tap_until = 0, g_hold_since = 0;
 uint32_t g_tap = 0, g_ignored = 0;
 int g_hold_code = controls::kNone;
 SDL_JoystickID g_hold_pad = 0, g_new = 0;
-bool g_held = false, g_settings = false, g_rumble = true, g_used_last = false, g_keys_used = false;
+bool g_held = false, g_settings = false, g_rumble = true, g_keys_used = false;
 game_menu::Input g_input = game_menu::Input::Touch;
 
 Stick scaled(float x, float y) {
@@ -135,7 +135,6 @@ void use_keys(bool on) {
 void note_input(game_menu::Input input) {
     g_input = input;
     if (input == game_menu::Input::Pad) use_keys(false);
-    if (input != game_menu::Input::Touch) g_used_last = input == game_menu::Input::Pad;
     game_menu::used(input, input == game_menu::Input::Keys ? controls::key_name(g_keys.code[controls::kGameMenu]) : "");
 }
 
@@ -237,7 +236,7 @@ void init() {
 
 void event(const SDL_Event& e) {
     switch (e.type) {
-    case SDL_EVENT_KEYMAP_CHANGED: if (g_keys_used) tell_marks(); break;
+    case SDL_EVENT_KEYMAP_CHANGED: tell_marks(); break;
     case SDL_EVENT_GAMEPAD_ADDED: add(e.gdevice.which); break;
     case SDL_EVENT_GAMEPAD_REMOVED: remove(e.gdevice.which); break;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
@@ -340,8 +339,6 @@ bool next(Press& p) {
     return true;
 }
 
-bool used_last() { return g_used_last; }
-
 controls::Pad last() {
     const Open* p = find(g_last);
     return p ? p->about : controls::Pad{};
@@ -358,9 +355,16 @@ void tell_marks() {
     const int chosen = options::number("button_pictures", 0);
     Style style = chosen > 0 && chosen <= (int)Style::Keyboard + 1 ? (Style)(chosen - 1) : g_keys_used || !p ? Style::Keyboard : controls::style(p->about);
     const controls::ButtonMap map = p ? p->map : controls::buttons({});
-    const std::string marks = style == Style::Keyboard ? controls::key_marks(g_keys) : chosen ? controls::short_marks(controls::pad_like(style), style == Style::WiiU ? controls::usual_buttons() : map)
-                                                                                       : controls::short_marks(p->about, map);
+    const std::string marks = style == Style::Keyboard ? controls::key_marks(g_keys)
+                              : style == Style::WiiU   ? controls::short_marks(controls::pad_like(style), controls::usual_buttons(), false)
+                                                       : controls::short_marks(chosen ? controls::pad_like(style) : p->about, map, controls::easy());
     button_pictures::set(style, marks);
+}
+
+std::string button(int slot, const char* none) {
+    const button_pictures::Look look = button_pictures::look();
+    if (g_keys_used || look.style == button_art::Style::Keyboard) return g_keys.code[slot] == controls::kNone ? none : controls::key_name(g_keys.code[slot]);
+    return look.names[slot].empty() ? none : look.names[slot];
 }
 
 void maps_changed() {

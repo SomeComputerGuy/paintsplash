@@ -118,17 +118,24 @@ Row scraps() {
     static constexpr std::array kTimes{1, 2, 5, 10};
     const auto now = std::ranges::find(kTimes, options::saved("cheat_scraps", 1));
     return {.kind = Row::Choice, .label = text("opt_cheat_scraps"), .hint = text("opt_cheat_scraps_hint"), .values = {text("opt_off"), "×2", "×5", "×10"},
-            .at = now == kTimes.end() ? 0 : (int)(now - kTimes.begin()), .act = [](int i) { options::set("cheat_scraps", kTimes[i]); }, .indent = true};
+            .at = now == kTimes.end() ? 0 : (int)(now - kTimes.begin()), .act = [](int i) { options::set("cheat_scraps", kTimes[i]); }, .indent = true, .usual = 0};
 }
 
 Row card_slots() {
     return {.kind = Row::Choice, .label = text("opt_cheat_card_slots"), .hint = text("opt_cheat_card_slots_hint"), .values = {text("opt_off"), "2", "3", "4"},
-            .at = std::clamp(options::saved("cheat_card_slots", 1), 1, 4) - 1, .act = [](int i) { options::set("cheat_card_slots", i + 1); }, .indent = true};
+            .at = std::clamp(options::saved("cheat_card_slots", 1), 1, 4) - 1, .act = [](int i) { options::set("cheat_card_slots", i + 1); }, .indent = true, .usual = 0};
+}
+
+Row talk_on() {
+    Row row = toggle("opt_talk_on", "opt_talk_on_hint", "talk_on", false);
+    row.label = text("opt_talk_on", {pad::button(0)});
+    row.hint = text("opt_talk_on_hint", {pad::button(0)});
+    return row;
 }
 
 Row battle_speed() {
     return {.kind = Row::Choice, .label = text("opt_battle_speed"), .hint = text("opt_battle_speed_hint"), .values = {text("opt_off"), "×2", "×3"},
-            .at = std::clamp(options::saved("battle_speed", 1), 1, 3) - 1, .act = [](int i) { options::set("battle_speed", i + 1); }};
+            .at = std::clamp(options::saved("battle_speed", 1), 1, 3) - 1, .act = [](int i) { options::set("battle_speed", i + 1); }, .usual = 0};
 }
 
 std::vector<const char*> conflicts(std::string_view name) {
@@ -171,7 +178,7 @@ std::vector<Row> rows() {
                             toggle("opt_skip_fade", "opt_skip_fade_hint", "skip_fade", true),
                             toggle("opt_intro_skip", "opt_intro_skip_hint", "intro_skip", false),
                             toggle("opt_instant_text", "opt_instant_text_hint", "instant_text", false),
-                            toggle("opt_talk_on", "opt_talk_on_hint", "talk_on", false),
+                            talk_on(),
                             toggle("opt_auto_flick", "opt_auto_flick_hint", "auto_flick", false),
                             toggle("opt_fast_cards", "opt_fast_cards_hint", "fast_cards", false),
                             battle_speed(),
