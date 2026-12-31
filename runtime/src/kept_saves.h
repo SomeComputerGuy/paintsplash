@@ -34,6 +34,7 @@ bool put_away(const std::filesystem::path& save, const std::filesystem::path& ho
 // copy of the present save goes to those that always stay. false: it could not be put away, the state must not be loaded.
 bool make_way(uint64_t of);
 bool make_way(uint64_t of, const std::filesystem::path& save, const std::filesystem::path& home);
+void reads_save();  // the game reads its save (title, also after Game Over): from here on it plays that one, no longer a loaded state
 uint64_t playing(const std::filesystem::path& save);  // key of the save the running game belongs to, 0: it was never saved
 bool same(const std::filesystem::path& a, const std::filesystem::path& b);  // what the game wrote; empty folders and mlc, which the program makes itself, do not count
 bool room(const std::filesystem::path& save, const std::filesystem::path& home);

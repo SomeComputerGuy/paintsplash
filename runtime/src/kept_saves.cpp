@@ -41,7 +41,7 @@ struct Shared {
     fs::path save, home;             // from here on: under work
     bool first = true;               // the save has not been looked at yet since the start
     bool beside = false;             // there was a save when the state of another game was loaded
-    std::atomic<uint64_t> other{0};  // that state's save, until the game saves: the save on the disk is not of the game that runs
+    std::atomic<uint64_t> other{0};  // that state's save, until the game saves or reads its save again: the one on the disk is not of the game that runs
 };
 Shared& shared() {
     static Shared& s = *new Shared;
@@ -143,14 +143,17 @@ void note(const fs::path& save, const fs::path& home, bool compared, bool replac
     s.first = false;
 }
 
-// Only for a save folder that was changed while the program did not run (by hand, or the program was ended right after a
-// saving): nothing says then whose save it is. Another game's: more than an hour of play is gone, or the play time has grown
-// more than the clock allows (times 4: fast play)
-bool other_game(const fs::path& before, const fs::path& now) {
+// More than an hour of play would be gone: an old state of the same game was loaded and the game saved there
+bool much_lost(const About& a, const About& b) { return a.number != b.number || (b.minutes >= 0 && a.minutes > b.minutes + 60); }
+
+// unseen: the save folder was changed while the program did not run (by hand, or the program was ended right after a saving),
+// nothing says then whose save it is. Another game's: the play time has grown more than the clock allows (times 4: fast play)
+bool worth_keeping(const fs::path& before, const fs::path& now, bool unseen) {
     const About a = about(before), b = about(now);
-    if (a.minutes < 0 || b.minutes < 0) return false;
+    if (much_lost(a, b)) return true;
+    if (!unseen || a.minutes < 0 || b.minutes < 0) return false;
     const int64_t passed = std::max<int64_t>(0, folders::changed(Kind::Save, now) - folders::changed(Kind::Save, before)) / 60;
-    return a.number != b.number || a.minutes > b.minutes + 60 || b.minutes > a.minutes + 60 + 4 * passed;
+    return b.minutes > a.minutes + 60 + 4 * passed;
 }
 
 bool keep_latest(const fs::path& save, const fs::path& home, bool for_good) {
@@ -277,11 +280,11 @@ bool settle_now(const fs::path& save, const fs::path& home, const std::function<
         if (here && same(latest, save)) return tidy(save, home), note(save, home, true, false), true;
         if (unchanged && !unchanged()) return false;
         replaced = !here || !same_progress(latest, save);
-        const auto changed_outside = [&] {
+        const auto unseen = [&] {
             const auto list = keys(home);
-            return s.first && (list.empty() || list.back() != key_of(save)) && other_game(latest, save);
+            return s.first && (list.empty() || list.back() != key_of(save));
         };
-        if (replaced ? !keep_latest(save, home, !here || s.other || changed_outside()) : !folders::remove(Kind::Save, latest)) return false;
+        if (replaced ? !keep_latest(save, home, !here || s.other || worth_keeping(latest, save, unseen())) : !folders::remove(Kind::Save, latest)) return false;
     }
     if (!here) {
         std::error_code e;
@@ -350,6 +353,16 @@ bool make_way(uint64_t of) {
         home = shared().home;
     }
     return home.empty() || make_way(of, save, home);
+}
+
+void reads_save() {
+    Shared& s = shared();
+    if (!s.other) return;
+    const std::lock_guard<std::mutex> lock(s.work);
+    // what the loaded game has just saved still counts as its own
+    if (!settle_now(s.save, s.home, nullptr)) s.first = true;
+    s.other = 0;
+    LOG("[saves] the game goes on from its own save");
 }
 
 uint64_t playing(const fs::path& save) {

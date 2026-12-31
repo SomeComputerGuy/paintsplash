@@ -289,6 +289,7 @@ int32_t open_file(const std::string& gpath, const std::string& mode, uint32_t ou
             }
             hp = part;
         }
+        if (save && !writable && gpath.ends_with("/data00.bin")) kept_saves::reads_save();
         f = fopen(hp.c_str(), m.c_str());
         TRACE("[fs] open %s (%s) -> %s", gpath.c_str(), mode.c_str(), f ? "ok" : "not found");
         if (!f) { unlink(part.c_str()); note_save_failure(final_host); err = FS_NOT_FOUND; }
