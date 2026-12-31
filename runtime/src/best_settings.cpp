@@ -72,7 +72,7 @@ World world(bool two) {
     w.pad_display = gfx::resscale::auto_scale(854, 480, x, y, true) * 100;
     const gfx::Play p = gfx::last_play();
     w.between = p.between;
-    w.played = {p.current, p.steady, p.game_ms, p.scale * 100, p.between_fixed_ms, p.between_sized_ms};
+    w.played = {p.current, p.steady, p.game_ms, p.between_fixed_ms, p.between_sized_ms};
     LOG("[best] %d pictures a second wanted; the last second of play%s: %.1f, the game's thread %.2f ms a picture, lowest resolution %.2fx, in between %.2f ms + %.2f at 1x", w.target,
         p.current ? "" : " (not whole)", p.steady, p.game_ms, p.scale, p.between_fixed_ms, p.between_sized_ms);
     return w;

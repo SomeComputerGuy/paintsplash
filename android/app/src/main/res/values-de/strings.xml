@@ -360,6 +360,7 @@
     <string name="best_running">Messung: %1$d %%\nNoch etwa %2$d Sekunden.\n\nDas Spiel steht still. Das Gerät kann warm werden.</string>
     <string name="best_found">Gemessen für „%1$s“ an diesem Ort. Vollere Orte können mehr brauchen:</string>
     <string name="best_lightest">„%1$s“ ist hier nicht zu schaffen, auch nicht mit deutlich leichteren Einstellungen. Diese kommen am nächsten heran. Ist es auch damit noch langsam, starte noch einmal:</string>
+    <string name="best_step">Eine Stufe leichter reicht für „%1$s“ bei diesem Bild noch nicht, kommt aber näher heran. Nimm diese und spiele weiter. Ist es noch langsam, starte noch einmal mitten im langsamen Moment:</string>
     <string name="best_lightest_same">„%1$s“ ist hier nicht zu schaffen: Auch deutlich leichtere Einstellungen wären kaum schneller als deine. Deine bleiben, wie sie sind. Eine niedrigere Bildrate würde helfen, falls du eine wählen kannst.</string>
     <string name="best_line">%1$s: %2$s (jetzt: %3$s)</string>
     <string name="best_same">Deine Einstellungen sind schon die besten, die dieses Gerät hier mit „%1$s“ schafft.</string>

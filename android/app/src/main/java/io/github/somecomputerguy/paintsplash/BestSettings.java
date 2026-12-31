@@ -7,7 +7,7 @@ import android.os.Looper;
 final class BestSettings {
     private BestSettings() {}
 
-    static final int IDLE = 0, RUNNING = 1, FOUND = 2, SAME = 3, LIGHTEST = 4, PROCESSOR = 5, LATER = 6, MEMORY = 8, OTHER = 9, EDGE = 10, HEAVIER = 11;
+    static final int IDLE = 0, RUNNING = 1, FOUND = 2, SAME = 3, LIGHTEST = 4, PROCESSOR = 5, LATER = 6, MEMORY = 8, OTHER = 9, EDGE = 10, HEAVIER = 11, STEP = 12;
     static final int KEEP = Integer.MIN_VALUE, FIRST = 4, EVERY = 250;
 
     static void ask(MainActivity a, String rate, Runnable changed) {
@@ -108,13 +108,13 @@ final class BestSettings {
         String leftOut = r[3] != 0 ? "\n\n" + a.getString(R.string.best_left_out) : "";
         boolean any = false;
         for (int i = FIRST; i < r.length; i++) any |= r[i] != KEEP;
-        if (!any || r[0] != FOUND && r[0] != LIGHTEST) {
+        if (!any || r[0] != FOUND && r[0] != LIGHTEST && r[0] != STEP) {
             tell(a, r[0] == LIGHTEST ? a.getString(R.string.best_lightest_same, rate) : r[0] == SAME ? a.getString(R.string.best_same, rate) + leftOut : r[0] == PROCESSOR ? a.getString(R.string.best_processor, rate) : r[0] == OTHER ? a.getString(R.string.best_other, rate)
                     : r[0] == EDGE ? a.getString(R.string.best_edge, rate) : r[0] == HEAVIER ? a.getString(R.string.best_heavier, rate)
                     : a.getString(r[0] == LATER ? R.string.best_later : r[0] == MEMORY ? R.string.best_memory : R.string.best_failed));
             return;
         }
-        StringBuilder words = new StringBuilder(a.getString(r[0] == FOUND ? R.string.best_found : R.string.best_lightest, rate)).append('\n');
+        StringBuilder words = new StringBuilder(a.getString(r[0] == FOUND ? R.string.best_found : r[0] == STEP ? R.string.best_step : R.string.best_lightest, rate)).append('\n');
         for (int i = 0; i < options.length; i++)
             if (r[FIRST + i] != KEEP)
                 words.append('\n').append(a.getString(R.string.best_line, a.getString(label(a, options[i])), value(a, options[i], r[FIRST + i]), value(a, options[i], now[i])));
@@ -124,7 +124,7 @@ final class BestSettings {
             changed.run();
         };
         GameDialog d = new GameDialog(a).title(R.string.opt_best).message(words);
-        if (r[0] == FOUND) d.button(R.string.best_keep, null).button(R.string.best_use, take).primary().show();
+        if (r[0] != LIGHTEST) d.button(R.string.best_keep, null).button(R.string.best_use, take).primary().show();
         else d.button(R.string.best_use, take).button(R.string.best_keep, null).primary().show();
     }
 }

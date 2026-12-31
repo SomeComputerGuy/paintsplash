@@ -22,7 +22,6 @@ struct Played {
     bool current = false;  // at this place, with the settings of now
     double steady = 0;     // pictures a second
     double game = 0;       // the game's own thread at work, without its waits; 0 when not known
-    double scale = 0;      // the lowest resolution in percent (dynamic resolution)
     double between_fixed = 0, between_sized = 0;  // pictures in between: the part that does not follow the resolution, the other at 100 %
 };
 
@@ -77,13 +76,13 @@ public:
         now_ = all(before, old_);
         chip_ = before.gpu > 0 ? before.gpu + between(old_) : now_;
         const double rate = w_.played.steady / w_.target;
-        const bool held = rate >= kHeld, as_set = w_.played.scale * kSame >= scale(old_);  // not lowered by dynamic resolution
+        const bool held = rate >= kHeld;  // also when dynamic resolution did it: a lower one would only take the sharp moments away
         missed_ = rate < dynres::Controller::kMissed;
         const bool easy = now_ <= share(kEasy);
         limit_ = share(missed_ ? kEasy : kMost);
         up_ = held && easy;
         if (easy && !held && (!missed_ || w_.played.game <= share(1))) return with(State::Other);
-        if (!easy && !missed_ && ((held && as_set) || now_ <= limit_)) return with(kept());
+        if (!easy && !missed_ && (held || now_ <= limit_)) return with(kept());
         low_ = high_ = old_;
         if (up_) {
             out_.memory = before.refused;
@@ -135,7 +134,8 @@ private:
         if (!missed_) return with(kept());
         if (holds) return with(State::Other);
         limit_ = std::max(game, light * kHardly);  // then the graphics are not the slower part, or as fast as they get
-        if (now_ > limit_) return close(State::Lightest, pick());
+        const bool more = scale(low_) > kScales[0] * kSame && game <= share(1);  // lower ones could still do it
+        if (now_ > limit_) return close(more ? State::Step : State::Lightest, pick());
         return with(game > share(1) && chip_ <= game ? State::Processor : State::Lightest);
     }
 

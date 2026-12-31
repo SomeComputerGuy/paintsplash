@@ -68,16 +68,17 @@ void show(const best_settings::Report& r) {
     case State::Lightest:
         if (r.values.empty()) return tell_now(text("best_lightest_same", {rate}), "opt_best");
         break;
-    case State::Found: break;
+    case State::Found:
+    case State::Step: break;
     default: return tell_now(text("best_failed"), "opt_best");
     }
-    std::string words = text(r.state == State::Found ? "best_found" : "best_lightest", {rate}) + "\n";
+    std::string words = text(r.state == State::Found ? "best_found" : r.state == State::Step ? "best_step" : "best_lightest", {rate}) + "\n";
     for (const Named& n : kNamed)
         if (const auto it = r.values.find(n.option); it != r.values.end())
             words += "\n" + text("best_line", {text(n.label), value_name(n, it->second), value_name(n, options::number(n.option, n.usual))});
     words += left_out;
-    const Button keep{text("best_keep"), r.state == State::Found ? Button::Cancel : Button::Main}, take{text("best_use"), r.state == State::Found ? Button::Main : Button::Normal};
-    const int taken = r.state == State::Found ? 1 : 0;
+    const int taken = r.state == State::Lightest ? 0 : 1;
+    const Button keep{text("best_keep"), taken ? Button::Cancel : Button::Main}, take{text("best_use"), taken ? Button::Main : Button::Normal};
     ask("opt_best", words, taken ? std::vector{keep, take} : std::vector{take, keep}, [r, taken](int i) {
         if (i != taken) return;
         for (const auto& [name, value] : r.values) options::set(name, value);

@@ -360,6 +360,7 @@
     <string name="best_running">Midiendo: %1$d %%\nQuedan unos %2$d segundos.\n\nEl juego está parado. El dispositivo puede calentarse.</string>
     <string name="best_found">Medido para «%1$s» en este lugar. Otros con más movimiento pueden exigir más:</string>
     <string name="best_lightest">«%1$s» no se alcanza aquí ni con ajustes claramente más ligeros. Estos son los que más se acercan. Si con ellos sigue yendo lento, vuelve a empezar:</string>
+    <string name="best_step">Un paso más ligero aún no basta para «%1$s» en esta imagen, pero se acerca más. Usa estos y sigue jugando. Si sigue lento, vuelve a empezar en medio del momento lento:</string>
     <string name="best_lightest_same">«%1$s» no se alcanza aquí: ni siquiera unos ajustes claramente más ligeros serían mucho más rápidos que los tuyos. Los tuyos se quedan como están. Ayudaría una velocidad de imagen más baja, si puedes elegirla.</string>
     <string name="best_line">%1$s: %2$s (ahora: %3$s)</string>
     <string name="best_same">Tus ajustes ya son los mejores que este dispositivo aguanta aquí con «%1$s».</string>

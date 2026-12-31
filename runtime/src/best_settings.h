@@ -22,6 +22,7 @@ enum class State {
     Other,      // some pictures of play came late, but the paused one is fast enough
     Edge,       // the player's are as much as the device holds
     Heavier,    // the paused picture is too heavy, play before it was not
+    Step,       // `values` are one resolution step lower and still too slow for the paused picture; lower ones were not tried
 };
 
 struct Report {

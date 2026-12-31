@@ -356,6 +356,7 @@
     <string name="best_running">Meten: %1$d %%\nNog ongeveer %2$d seconden.\n\nHet spel staat stil. Het apparaat kan warm worden.</string>
     <string name="best_found">Gemeten voor ‘%1$s’ op deze plek. Drukkere plekken kunnen meer vragen:</string>
     <string name="best_lightest">‘%1$s’ is hier niet haalbaar, ook niet met duidelijk lichtere instellingen. Deze komen het dichtst in de buurt. Is het daarmee nog traag, begin dan opnieuw:</string>
+    <string name="best_step">Eén stap lichter is voor ‘%1$s’ bij dit beeld nog niet genoeg, maar komt dichterbij. Gebruik deze en speel verder. Is het nog traag, begin dan opnieuw midden in het trage moment:</string>
     <string name="best_lightest_same">‘%1$s’ is hier niet haalbaar: zelfs duidelijk lichtere instellingen zouden nauwelijks sneller zijn dan die van jou. Die van jou blijven zoals ze zijn. Een lagere beeldsnelheid zou helpen, als je er een kunt kiezen.</string>
     <string name="best_line">%1$s: %2$s (nu: %3$s)</string>
     <string name="best_same">Je instellingen zijn al de beste die dit apparaat hier met ‘%1$s’ aankan.</string>
