@@ -209,7 +209,7 @@
     <string name="opt_card_upgrades">Karten aufwerten</string>
     <string name="opt_card_upgrades_hint">Ist dein Deck voll, ersetzt eine bessere Version einer Karte die schwächere, die du hast.</string>
     <string name="opt_bonus_cards">Gewonnene Karten nebeneinander</string>
-    <string name="opt_bonus_cards_hint">Im roten Bonusraum fallen gewonnene Kampfkarten nebeneinander statt übereinander.</string>
+    <string name="opt_bonus_cards_hint">Im roten, blauen und gelben Bonusraum fallen gewonnene Kampfkarten nebeneinander statt übereinander.</string>
     <string name="opt_cs_task_perf">Fix für CPU-Warten</string>
     <string name="opt_cs_task_perf_hint">Verhindert, dass das Spiel beim Warten CPU-Zeit verschwendet. Wirkt nach einem Neustart.</string>
     <string name="cs_task_perf_ask">Deine Speicherstände lassen sich nach einem Neustart mit dieser Änderung nicht laden. Stellst du sie zurück, gehen sie wieder. Dein Spielstand funktioniert in beiden Fällen.</string>
@@ -625,15 +625,15 @@
     <string name="opt_group_trouble">Bei Problemen</string>
     <string name="opt_check_files">Spieldateien prüfen</string>
     <string name="opt_check_files_hint">Liest alle Spieldateien und zeigt, ob welche fehlen oder beschädigt sind. Das kann einige Minuten dauern; du kannst es anhalten.</string>
-    <string name="opt_restart">Neu starten</string>
-    <string name="opt_restart_hint">Beendet das Spiel und startet es sofort wieder.</string>
-    <string name="restart_text">Das Spiel speichert an bestimmten Stellen von selbst. Alles seit dem letzten Speichern geht verloren.</string>
     <string name="opt_safe_restart">Im sicheren Modus neu starten</string>
     <string name="opt_safe_restart_hint">Startet dieses eine Mal das reine Spiel: Originalauflösung, 30 fps, keine Mods, keine Cheats und keine unserer anderen Zusätze. Beim nächsten Start gelten wieder deine eigenen Einstellungen.</string>
     <string name="opt_normal_restart">Normal neu starten</string>
     <string name="opt_normal_restart_hint">Der sichere Modus ist an. Startet das Spiel wieder mit deinen eigenen Einstellungen.</string>
     <string name="safe_restart_text">Ungespeicherter Fortschritt geht verloren.</string>
     <string name="check_running">Spieldateien werden geprüft...</string>
+    <string name="opt_restart">Neu starten</string>
+    <string name="opt_restart_hint">Beendet das Spiel und startet es sofort wieder.</string>
+    <string name="restart_text">Das Spiel speichert an bestimmten Stellen von selbst. Alles seit dem letzten Speichern geht verloren.</string>
     <string name="check_ok">Alle %1$d Spieldateien sind vorhanden und unbeschädigt.</string>
     <string name="check_changed">Alle %1$d Spieldateien sind vorhanden, aber einige weichen vom Originalspiel ab. Das ist normal, wenn deine Kopie eine Mod enthält. Wenn nicht, importiere das Spiel noch einmal aus deiner ursprünglichen Spieldatei (.wua).</string>
     <string name="check_incomplete">Die Spieldateien sind unvollständig</string>
@@ -869,7 +869,7 @@
     <string name="opt_challenge_enemy_dmg">Stärkere Gegner</string>
     <string name="opt_challenge_enemy_dmg_hint">Gegner verursachen im Kampf doppelten Schaden. Schaltet „Unbegrenzte KP“ aus.</string>
     <string name="opt_challenge_enemy_hp">Mehr Gegner-KP</string>
-    <string name="opt_challenge_enemy_hp_hint">Gegner haben im Kampf mehr KP. Schaltet „Ein Treffer genügt“ aus.</string>
+    <string name="opt_challenge_enemy_hp_hint">Gegner haben im Kampf mehr KP.</string>
     <string name="opt_challenge_boss_paint">Bosse nutzen Roys Farbeffekte</string>
     <string name="opt_challenge_boss_paint_hint">Fügt den Angriffen von Mutant-Tyranha, Wendy und Iggy farbige Statuseffekte hinzu.</string>
     <string name="opt_challenge_battle_sets">Schwerere Gegnergruppen</string>

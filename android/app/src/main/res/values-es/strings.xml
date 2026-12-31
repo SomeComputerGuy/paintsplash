@@ -209,7 +209,7 @@
     <string name="opt_card_upgrades">Mejora de cartas</string>
     <string name="opt_card_upgrades_hint">Con el mazo lleno, una versión mejor de una carta sustituye a la más débil que tienes.</string>
     <string name="opt_bonus_cards">Cartas ganadas una junto a otra</string>
-    <string name="opt_bonus_cards_hint">En la sala de bonificación roja, las cartas de combate que ganas caen una junto a otra y no una encima de otra.</string>
+    <string name="opt_bonus_cards_hint">En las salas de bonificación roja, azul y amarilla, las cartas de combate que ganas caen una junto a otra y no una encima de otra.</string>
     <string name="opt_cs_task_perf">Corrección de espera de CPU</string>
     <string name="opt_cs_task_perf_hint">Evita que el juego malgaste tiempo de CPU mientras espera. Se aplica tras reiniciar.</string>
     <string name="cs_task_perf_ask">Con este cambio, tus estados guardados no se podrán cargar tras reiniciar. Si lo deshaces, volverán a cargarse. Tu partida funciona en ambos casos.</string>
@@ -625,15 +625,15 @@
     <string name="opt_group_trouble">Si algo va mal</string>
     <string name="opt_check_files">Comprobar archivos del juego</string>
     <string name="opt_check_files_hint">Lee todos los archivos del juego y muestra si falta alguno o está dañado. Puede tardar unos minutos; puedes detenerlo.</string>
-    <string name="opt_restart">Reiniciar</string>
-    <string name="opt_restart_hint">Cierra el juego y vuelve a iniciarlo enseguida.</string>
-    <string name="restart_text">El juego se guarda solo en ciertos momentos. Se pierde todo lo hecho desde el último guardado.</string>
     <string name="opt_safe_restart">Reiniciar en modo seguro</string>
     <string name="opt_safe_restart_hint">Inicia esta vez el juego original: resolución original, 30 fps, sin mods, sin trucos y sin nuestros demás añadidos. Tus ajustes vuelven en el siguiente inicio.</string>
     <string name="opt_normal_restart">Reiniciar normalmente</string>
     <string name="opt_normal_restart_hint">El modo seguro está activado. Inicia el juego de nuevo con tus ajustes.</string>
     <string name="safe_restart_text">Se pierde el progreso no guardado.</string>
     <string name="check_running">Comprobando los archivos del juego...</string>
+    <string name="opt_restart">Reiniciar</string>
+    <string name="opt_restart_hint">Cierra el juego y vuelve a iniciarlo enseguida.</string>
+    <string name="restart_text">El juego se guarda solo en ciertos momentos. Se pierde todo lo hecho desde el último guardado.</string>
     <string name="check_ok">Los %1$d archivos del juego están y no tienen daños.</string>
     <string name="check_changed">Los %1$d archivos del juego están, pero algunos son distintos del juego original. Es normal si tu copia contiene un mod. Si no, importa el juego otra vez desde tu archivo original del juego (.wua).</string>
     <string name="check_incomplete">Los archivos del juego están incompletos</string>
@@ -869,7 +869,7 @@
     <string name="opt_challenge_enemy_dmg">Enemigos más fuertes</string>
     <string name="opt_challenge_enemy_dmg_hint">Los enemigos infligen el doble de daño en combate. Desactiva «PC ilimitados».</string>
     <string name="opt_challenge_enemy_hp">Más PC enemigos</string>
-    <string name="opt_challenge_enemy_hp_hint">Los enemigos tienen más PC en combate. Desactiva «Un golpe basta».</string>
+    <string name="opt_challenge_enemy_hp_hint">Los enemigos tienen más PC en combate.</string>
     <string name="opt_challenge_boss_paint">Los jefes usan los efectos de pintura de Roy</string>
     <string name="opt_challenge_boss_paint_hint">Añade efectos de estado de pintura de colores a los ataques de Floro Piraña, Wendy e Iggy.</string>
     <string name="opt_challenge_battle_sets">Grupos de enemigos más duros</string>

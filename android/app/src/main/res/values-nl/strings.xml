@@ -205,7 +205,7 @@
     <string name="opt_card_upgrades">Kaarten verbeteren</string>
     <string name="opt_card_upgrades_hint">Met een vol deck vervangt een betere versie van een kaart de zwakkere die je hebt.</string>
     <string name="opt_bonus_cards">Gewonnen kaarten naast elkaar</string>
-    <string name="opt_bonus_cards_hint">In de rode bonuskamer vallen gewonnen gevechtskaarten naast elkaar in plaats van op elkaar.</string>
+    <string name="opt_bonus_cards_hint">In de rode, blauwe en gele bonuskamer vallen gewonnen gevechtskaarten naast elkaar in plaats van op elkaar.</string>
     <string name="opt_cs_task_perf">Fix voor CPU-wachten</string>
     <string name="opt_cs_task_perf_hint">Voorkomt dat het spel CPU-tijd verspilt terwijl het wacht. Werkt na een herstart.</string>
     <string name="cs_task_perf_ask">Met deze wijziging laden je save states niet meer na een herstart. Zet je het terug, dan laden ze weer. Je spel-save werkt in beide gevallen.</string>
@@ -617,15 +617,15 @@
     <string name="opt_group_trouble">Bij problemen</string>
     <string name="opt_check_files">Spelbestanden controleren</string>
     <string name="opt_check_files_hint">Leest alle spelbestanden en laat zien of er iets ontbreekt of beschadigd is. Dit kan een paar minuten duren; je kunt het stoppen.</string>
-    <string name="opt_restart">Herstarten</string>
-    <string name="opt_restart_hint">Sluit het spel en start het meteen weer.</string>
-    <string name="restart_text">Het spel slaat op bepaalde momenten zelf op. Alles sinds de laatste keer gaat verloren.</string>
     <string name="opt_safe_restart">Herstarten in veilige modus</string>
     <string name="opt_safe_restart_hint">Start deze ene keer het gewone spel: originele resolutie, 30 fps, geen mods, geen cheats en geen van onze andere toevoegingen. Bij de volgende start gelden je eigen instellingen weer.</string>
     <string name="opt_normal_restart">Normaal herstarten</string>
     <string name="opt_normal_restart_hint">De veilige modus is aan. Start het spel opnieuw met je eigen instellingen.</string>
     <string name="safe_restart_text">Niet-opgeslagen voortgang gaat verloren.</string>
     <string name="check_running">Spelbestanden controleren...</string>
+    <string name="opt_restart">Herstarten</string>
+    <string name="opt_restart_hint">Sluit het spel en start het meteen weer.</string>
+    <string name="restart_text">Het spel slaat op bepaalde momenten zelf op. Alles sinds de laatste keer gaat verloren.</string>
     <string name="check_ok">Alle %1$d spelbestanden zijn er en zijn onbeschadigd.</string>
     <string name="check_changed">Alle %1$d spelbestanden zijn er, maar sommige wijken af van het originele spel. Dat is normaal als je kopie een mod bevat. Zo niet, importeer het spel dan opnieuw vanuit je originele spelbestand (.wua).</string>
     <string name="check_incomplete">De spelbestanden zijn onvolledig</string>
@@ -860,7 +860,7 @@
     <string name="opt_challenge_enemy_dmg">Sterkere vijanden</string>
     <string name="opt_challenge_enemy_dmg_hint">Vijanden richten in gevechten dubbele schade aan. Schakelt “Onbeperkte HP” uit.</string>
     <string name="opt_challenge_enemy_hp">Meer HP voor vijanden</string>
-    <string name="opt_challenge_enemy_hp_hint">Vijanden hebben meer HP in gevechten. Schakelt “Eén klap is genoeg” uit.</string>
+    <string name="opt_challenge_enemy_hp_hint">Vijanden hebben meer HP in gevechten.</string>
     <string name="opt_challenge_boss_paint">Bazen gebruiken Roys verfeffecten</string>
     <string name="opt_challenge_boss_paint_hint">Voegt gekleurde verfstatuseffecten toe aan aanvallen van Petey Piranha, Wendy en Iggy.</string>
     <string name="opt_challenge_battle_sets">Moeilijkere vijandgroepen</string>

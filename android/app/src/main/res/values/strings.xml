@@ -215,7 +215,7 @@
     <string name="opt_card_upgrades">Card upgrades</string>
     <string name="opt_card_upgrades_hint">With a full deck, a better version of a card replaces the weaker one you hold.</string>
     <string name="opt_bonus_cards">Won cards side by side</string>
-    <string name="opt_bonus_cards_hint">In the red bonus room, the battle cards you win fall next to each other instead of on top of each other.</string>
+    <string name="opt_bonus_cards_hint">In the red, blue and yellow bonus rooms, the battle cards you win fall next to each other instead of on top of each other.</string>
     <string name="opt_cs_task_perf">CPU wait fix</string>
     <string name="opt_cs_task_perf_hint">Stops the game wasting CPU time while it waits. Applies after a restart.</string>
     <string name="cs_task_perf_ask">The save states you have won\'t load after a restart with this change. Switch it back and they load again. Your game save works either way.</string>
@@ -615,15 +615,15 @@
     <string name="opt_group_trouble">If something goes wrong</string>
     <string name="opt_check_files">Check game files</string>
     <string name="opt_check_files_hint">Reads all game files and shows whether any are missing or damaged. This can take a few minutes; you can stop it.</string>
-    <string name="opt_restart">Restart</string>
-    <string name="opt_restart_hint">Closes the game and starts it again right away.</string>
-    <string name="restart_text">The game saves by itself at certain points. Everything since the last save is lost.</string>
     <string name="opt_safe_restart">Restart in safe mode</string>
     <string name="opt_safe_restart_hint">Starts the plain game this one time: original resolution, 30 fps, no mods, no cheats and none of our other additions. Your own settings come back at the next start.</string>
     <string name="opt_normal_restart">Restart normally</string>
     <string name="opt_normal_restart_hint">Safe mode is on. Starts the game again with your own settings.</string>
     <string name="safe_restart_text">Unsaved progress is lost.</string>
     <string name="check_running">Checking the game files...</string>
+    <string name="opt_restart">Restart</string>
+    <string name="opt_restart_hint">Closes the game and starts it again right away.</string>
+    <string name="restart_text">The game saves by itself at certain points. Everything since the last save is lost.</string>
     <string name="check_ok">All %1$d game files are there and undamaged.</string>
     <string name="check_changed">All %1$d game files are there, but some differ from the original game. That is normal if your copy contains a mod. If it does not, import the game again from your original game file (.wua).</string>
     <string name="check_incomplete">The game files are incomplete</string>

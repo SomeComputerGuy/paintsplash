@@ -209,7 +209,7 @@
     <string name="opt_card_upgrades">Cartes améliorées</string>
     <string name="opt_card_upgrades_hint">Quand votre jeu de cartes est plein, une meilleure version d\'une carte remplace la plus faible que vous avez.</string>
     <string name="opt_bonus_cards">Cartes gagnées côte à côte</string>
-    <string name="opt_bonus_cards_hint">Dans la salle bonus rouge, les cartes de combat gagnées tombent côte à côte et non les unes sur les autres.</string>
+    <string name="opt_bonus_cards_hint">Dans les salles bonus rouge, bleue et jaune, les cartes de combat gagnées tombent côte à côte et non les unes sur les autres.</string>
     <string name="opt_cs_task_perf">Correctif d\'attente CPU</string>
     <string name="opt_cs_task_perf_hint">Empêche le jeu de gaspiller du temps processeur pendant qu\'il attend. Pris en compte après un redémarrage.</string>
     <string name="cs_task_perf_ask">Avec ce changement, vos états ne pourront plus être chargés après un redémarrage. Revenez en arrière et ils se chargeront à nouveau. Votre sauvegarde fonctionne dans les deux cas.</string>
@@ -625,15 +625,15 @@
     <string name="opt_group_trouble">En cas de problème</string>
     <string name="opt_check_files">Vérifier les fichiers du jeu</string>
     <string name="opt_check_files_hint">Lit tous les fichiers du jeu et indique s\'il en manque ou s\'ils sont abîmés. Cela peut prendre quelques minutes ; vous pouvez l\'arrêter.</string>
-    <string name="opt_restart">Redémarrer</string>
-    <string name="opt_restart_hint">Ferme le jeu et le relance aussitôt.</string>
-    <string name="restart_text">Le jeu sauvegarde tout seul à certains moments. Tout ce qui suit la dernière sauvegarde est perdu.</string>
     <string name="opt_safe_restart">Redémarrer en mode sans échec</string>
     <string name="opt_safe_restart_hint">Lance cette fois le jeu d\'origine : résolution d\'origine, 30 i/s, sans mods, sans triches et sans nos autres ajouts. Vos réglages reviennent au prochain lancement.</string>
     <string name="opt_normal_restart">Redémarrer normalement</string>
     <string name="opt_normal_restart_hint">Le mode sans échec est actif. Relance le jeu avec vos réglages.</string>
     <string name="safe_restart_text">La progression non sauvegardée est perdue.</string>
     <string name="check_running">Vérification des fichiers du jeu...</string>
+    <string name="opt_restart">Redémarrer</string>
+    <string name="opt_restart_hint">Ferme le jeu et le relance aussitôt.</string>
+    <string name="restart_text">Le jeu sauvegarde tout seul à certains moments. Tout ce qui suit la dernière sauvegarde est perdu.</string>
     <string name="check_ok">Les %1$d fichiers du jeu sont présents et intacts.</string>
     <string name="check_changed">Les %1$d fichiers du jeu sont présents, mais certains diffèrent du jeu d\'origine. C\'est normal si votre copie contient un mod. Sinon, importez de nouveau le jeu depuis votre fichier de jeu d\'origine (.wua).</string>
     <string name="check_incomplete">Les fichiers du jeu sont incomplets</string>
@@ -869,7 +869,7 @@
     <string name="opt_challenge_enemy_dmg">Ennemis plus forts</string>
     <string name="opt_challenge_enemy_dmg_hint">Les ennemis infligent le double de dégâts en combat. Désactive « PV illimités ».</string>
     <string name="opt_challenge_enemy_hp">Plus de PV ennemis</string>
-    <string name="opt_challenge_enemy_hp_hint">Les ennemis ont plus de PV en combat. Désactive « Un seul coup suffit ».</string>
+    <string name="opt_challenge_enemy_hp_hint">Les ennemis ont plus de PV en combat.</string>
     <string name="opt_challenge_boss_paint">Les boss utilisent la peinture de Roy</string>
     <string name="opt_challenge_boss_paint_hint">Ajoute des altérations de peinture colorée aux attaques de Flora Piranha, Wendy et Iggy.</string>
     <string name="opt_challenge_battle_sets">Groupes d\'ennemis plus coriaces</string>
