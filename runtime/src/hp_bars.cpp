@@ -88,7 +88,8 @@ bool draw(Cpu* c, uint32_t at, uint32_t camera, Bar& bar) {
     const uint32_t unit = bar.unit, model = guest_call(c, kObject, {at + kModel}), player = ok(model, 0x100) ? ld32(model + kPlayer) : 0;
     if (!ok(player) || !ok(ld32(player), 2 * kSlots)) return false;
     for (const uint32_t axis : {kX, kY, kZ}) stf32(from + axis - kX, ldf32(unit + axis));
-    if (!guest_call(c, kOnScreen, {camera, to, from}) || std::abs(ldf32(to)) > 1 || std::abs(ldf32(to + 4)) > 1) return false;
+    const double edge = bar.visible ? 1 : 0.95;  // apart, so that a bar never blinks
+    if (!guest_call(c, kOnScreen, {camera, to, from}) || std::abs(ldf32(to)) > edge || std::abs(ldf32(to + 4)) > edge) return false;
     const double level = std::clamp(ldf32(unit + kHp) / ldf32(unit + kMostHp), 0.0, 1.0), step = 1.0 / real60::pictures(kStepsToFollow);
     bar.shown = bar.shown < level ? std::min(level, bar.shown + step) : std::max(level, bar.shown - step);
     set_level(c, player, 0, bar.shown);
