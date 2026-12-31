@@ -103,6 +103,11 @@ bool there() {
 
 int native_fps(int rate) { return rate >= kNative240 ? 240 : rate >= kNative180 ? 180 : rate >= kNative90 ? 90 : rate >= kNative120 ? 120 : rate >= kNative ? 60 : 30; }
 
+int pictures(int rate) {
+    const int times = rate % kNative;
+    return native_fps(rate) * (times == 1 ? 2 : std::max(times > kRate ? times - kRate : times % kRate, 1));
+}
+
 int chosen() { return chosen(windows::refresh_rate()); }
 
 int chosen(float hz) {

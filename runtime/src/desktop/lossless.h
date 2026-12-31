@@ -16,6 +16,7 @@ int chosen();
 int chosen(float hz);  // on a display with this rate
 int shown();  // for the menu: the display may switch for the chosen rate in a moment
 int native_fps(int rate);
+int pictures(int rate);  // shown in a second
 void apply();
 ui::Row row();
 bool dropped(const std::vector<std::string>& files);

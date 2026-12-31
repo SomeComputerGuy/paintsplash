@@ -27,6 +27,7 @@
 #include "../vk/native_window.h"
 #include "../vk/vk_window.h"
 #include "desktop.h"
+#include "display_keeper.h"
 #include "display_mode.h"
 #include "level_page.h"
 #include "lossless.h"
@@ -206,6 +207,11 @@ bool on_a_display(const SDL_Rect& window) {
     return found;
 }
 
+bool on_x11() { return !strcmp(SDL_GetCurrentVideoDriver(), "x11"); }
+void keep_display() {
+    if (on_x11()) display_keeper::start();
+}
+
 void match_display() {
     g_match_at = 0;
     const SDL_DisplayID display = SDL_GetDisplayForWindow(g_game.sdl);
@@ -213,20 +219,26 @@ void match_display() {
     if (display_mode::same(SDL_GetWindowFullscreenMode(g_game.sdl), mode ? &*mode : nullptr)) return;
     if (mode) LOG("[window] full screen: %dx%d at %.2f Hz", mode->w, mode->h, mode->refresh_rate);
     else LOG("[window] full screen: the desktop's resolution");
+    if (mode && fullscreen()) keep_display();
     if (!SDL_SetWindowFullscreenMode(g_game.sdl, mode ? &*mode : nullptr)) LOG("[window] not possible: %s", SDL_GetError());
+    if (!mode) display_keeper::stop();
 }
 
 bool matched() { return g_game.sdl && fullscreen() && SDL_GetWindowFullscreenMode(g_game.sdl); }
 
 void full_screen(ANativeWindow& w, bool on) {
     if (on && &w == &g_game) match_display();
-    const bool switches_back = !on && &w == &g_game && matched() && !strcmp(SDL_GetCurrentVideoDriver(), "x11");
+    if (on && SDL_GetWindowFullscreenMode(w.sdl)) keep_display();
+    const bool switches_back = !on && &w == &g_game && matched() && on_x11();
     const bool done = SDL_SetWindowFullscreen(w.sdl, on);
-    if (const Frame& f = g_options.game; switches_back && f.placed() && !f.maximised) {
-        // window managers push the window into the smaller screen
+    if (switches_back) {
         SDL_SyncWindow(w.sdl);
-        SDL_SetWindowSize(w.sdl, f.width, f.height);
-        SDL_SetWindowPosition(w.sdl, f.x, f.y);
+        display_keeper::stop();
+        // window managers push the window into the smaller screen
+        if (const Frame& f = g_options.game; f.placed() && !f.maximised) {
+            SDL_SetWindowSize(w.sdl, f.width, f.height);
+            SDL_SetWindowPosition(w.sdl, f.x, f.y);
+        }
     }
     if (done || !on || !SDL_GetWindowFullscreenMode(w.sdl)) return;
     LOG("[window] the display does not switch: %s", SDL_GetError());
@@ -268,6 +280,7 @@ bool create(ANativeWindow& w, const char* title, const Frame& frame, SDL_Window*
 #endif
     // Wayland tells on which of several displays a window is once it is shown
     if (&w == &g_game && ((flags() & SDL_WINDOW_HIDDEN) || !several_displays())) match_display();
+    if (frame.fullscreen && SDL_GetWindowFullscreenMode(w.sdl)) keep_display();
     frame.apply(w.sdl);
     read_size(w);
     return true;

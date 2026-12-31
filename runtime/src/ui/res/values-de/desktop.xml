@@ -18,7 +18,7 @@
     <string name="pc_fullscreen_mac">Option+Return</string>
     <string name="pc_fullscreen_tip">Für Vollbild %1$s drücken</string>
     <string name="pc_match_display">Bildschirmauflösung ans Spiel anpassen</string>
-    <string name="pc_match_display_hint">Im Vollbild wechselt der Bildschirm auf die Auflösung des Spiels. Schneller auf langsamen Grafikchips, aber Menüs und Texte sind weniger scharf.</string>
+    <string name="pc_match_display_hint">Im Vollbild wechselt der Bildschirm auf die Auflösung des Spiels. Schneller auf langsamen Grafikchips, aber Menüs und Texte sind weniger scharf. Ohne Wirkung, solange die Auflösung auf Automatisch steht.</string>
     <string name="pc_two_windows">Zweites Fenster für das GamePad</string>
     <string name="pc_two_windows_hint">TV-Bild und GamePad-Bild bekommen je ein eigenes Fenster. %1$s macht dasselbe.</string>
     <string name="pc_level_map_hint">Zeigt beim Spielen eine Karte des Levels im GamePad-Fenster. Aus: das GamePad-Bild des Spiels.</string>
