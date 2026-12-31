@@ -147,7 +147,7 @@ void after_step(Cpu* c) {
     const auto now = Clock::now();
     const bool plays = field_plays();
     const uint32_t state = game_state::read();
-    const bool battle = state & game_state::kBattle, runs = battle_runs(c, state), speech = runs && talk_is(c, kBusy);
+    const bool battle = state & game_state::kBattle, runs = battle_runs(c, state), speech = battle && !(state & game_state::kMenu) && talk_is(c, kBusy);
     const bool elsewhere = settings_button::scene() != 'D' || state & (game_state::kTitle | game_state::kBattle | game_state::kMenu | game_state::kCutout);
     const bool scene = plays && !elsewhere && mario_held();
     const bool asked = g_asked || ((scene || speech || races()) && talk_asks(c));
