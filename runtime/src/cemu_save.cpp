@@ -1,11 +1,14 @@
 #include "cemu_save.h"
 
+#include <sys/stat.h>
+
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
 #include <deque>
 #include <fstream>
 #include <iterator>
+#include <set>
 
 #include "release.h"
 
@@ -14,7 +17,7 @@ namespace {
 
 namespace fs = std::filesystem;
 
-constexpr int kDepth = 9, kMostFolders = 4000;
+constexpr int kDepth = 16, kMostFolders = 4000;
 constexpr size_t kSaveFile = 16 << 20, kProgress = 716, kSetup = 12, kSum = 8;
 
 std::string small(std::string s) {
@@ -46,11 +49,20 @@ bool other_game(const fs::path& account) {
     return small(user.filename().string()) == "user" && title_folder(title) && !title_in(title);
 }
 
-// the large folders of an emulator that hold no saves
+bool is_account(const std::string& name) { return name.size() == 8 && name[0] == '8' && name.find_first_not_of("0123456789abcdefABCDEF") == name.npos; }
+
+// the large folders of an emulator that hold no saves, and what this program keeps beside its own save
 bool skipped(const std::string& folder) {
-    static const char* const names[] = {"title", "sys", "content", "code", "shadercache", "graphicpacks", "gameprofiles", "resources", "screenshots"};
+    static const std::set<std::string> names = {"title", "sys", "content", "code", "shadercache", "graphicpacks", "gameprofiles", "resources", "screenshots", "save-latest", "save-restored"};
     const std::string name = small(folder);
-    return name.starts_with(".") || std::any_of(std::begin(names), std::end(names), [&](const char* n) { return name == n; });
+    return (name.starts_with(".") && name != ".local" && name != ".var") || name.starts_with("save-kept-") || name.starts_with("save-before-import") || names.contains(name);
+}
+
+// the ways to Cemu's saves are looked at first: the home folder of a computer has more folders than are looked into
+bool on_the_way(const std::string& folder) {
+    static const std::set<std::string> names = {".local", "share", ".var", "app", "info.cemu.cemu", "data", "appdata", "roaming", "local", "library", "application support", "emulation", "saves", "cemu", "mlc01", "usr", "save", "00050000", "user"};
+    const std::string name = small(folder);
+    return names.contains(name) || is_account(name) || title_in(name);
 }
 
 uint32_t crc32(const std::string& bytes, size_t n) {
@@ -81,10 +93,9 @@ std::vector<fs::path> files_in(const fs::path& folder, bool any) {
     return out;
 }
 
-struct Candidate {
-    fs::path folder;
-    uint64_t title;
-    fs::file_time_type changed;
+struct Place {
+    fs::path folder, real;  // real: without links
+    int depth;
 };
 
 }  // namespace
@@ -103,38 +114,56 @@ bool whole(const std::string& name, const std::string& bytes) {
     return strtoul(sum.c_str(), &end, 16) == crc32(bytes, bytes.size() - kSum) && !*end;
 }
 
-Found look(const fs::path& chosen, uint64_t title) {
+Found look(const fs::path& chosen, uint64_t title, const std::function<bool()>& stop) {
     std::error_code e;
     fs::path top = fs::absolute(chosen, e).lexically_normal();
     if (!top.has_filename()) top = top.parent_path();
-    std::vector<Candidate> all;
-    std::deque<std::pair<fs::path, int>> open = {{top, 0}};
-    for (int seen = 0; !open.empty() && seen < kMostFolders; seen++) {
-        const auto [folder, depth] = open.front();
-        open.pop_front();
-        if (const fs::path data = folder / "data00.bin"; fs::is_regular_file(data, e) && !other_game(folder)) all.push_back({folder, title_of(folder), fs::last_write_time(data, e)});
-        if (depth == kDepth) continue;
-        std::error_code f;
-        for (fs::directory_iterator it(folder, f), end; !f && it != end; it.increment(f)) {
-            std::error_code g;
-            if (it->is_directory(g) && !it->is_symlink(g) && !skipped(it->path().filename().string())) open.emplace_back(it->path(), depth + 1);
-        }
-    }
+    fs::path real = fs::canonical(top, e);
+    if (e) real = top;
     Found found;
-    if (all.empty()) return found;
-    const auto rank = [&](const Candidate& c) { return c.title == title ? 2 : c.title ? 0 : 1; };
-    std::sort(all.begin(), all.end(), [&](const Candidate& a, const Candidate& b) { return rank(a) != rank(b) ? rank(a) > rank(b) : a.changed > b.changed; });
-    found.title = all[0].title;
-    if (!rank(all[0])) {
-        found.seen = Seen::OtherRegion;
-        return found;
+    std::vector<std::pair<Save, fs::file_time_type>> all;
+    std::set<fs::path> known = {real};
+    std::deque<Place> open = {{top, real, 0}};
+    int seen = 0;
+    for (; !open.empty() && seen < kMostFolders; seen++) {
+        if (stop && stop()) return {};
+        const Place at = open.front();
+        open.pop_front();
+        if (const fs::path data = at.folder / "data00.bin"; fs::is_regular_file(data, e) && !other_game(at.folder) && !other_game(at.real)) {
+            Save save{.folder = at.folder, .title = title_of(at.folder)};
+            if (!save.title) save.title = title_of(at.real);
+            for (const fs::path& f : {at.folder, at.real})
+                if (save.account.empty() && is_account(f.filename().string())) save.account = f.filename().string();
+            struct stat st{};
+            if (!stat(data.string().c_str(), &st)) save.saved = st.st_mtime;
+            all.emplace_back(std::move(save), fs::last_write_time(data, e));
+        }
+        if (at.depth == kDepth) continue;
+        std::vector<Place> first;
+        std::error_code f;
+        for (fs::directory_iterator it(at.folder, f), end; !f && it != end; it.increment(f)) {
+            std::error_code g;
+            const fs::path name = it->path().filename();
+            if (!it->is_directory(g) || skipped(name.string())) continue;
+            Place in{it->path(), at.real / name, at.depth + 1};
+            if (it->symlink_status(g).type() != fs::file_type::directory) in.real = fs::canonical(it->path(), g);
+            if (g || !known.insert(in.real).second) continue;
+            if (on_the_way(name.string())) first.push_back(std::move(in));
+            else open.push_back(std::move(in));
+        }
+        open.insert(open.begin(), first.begin(), first.end());
     }
-    found.user = files_in(all[0].folder, false);
-    if (all[0].title) found.common = files_in(all[0].folder.parent_path() / "common", true);
+    found.cut_short = !open.empty();
+    const auto rank = [&](const Save& s) { return s.title == title ? 2 : s.title ? 0 : 1; };
+    std::sort(all.begin(), all.end(), [&](const auto& a, const auto& b) { return rank(a.first) != rank(b.first) ? rank(a.first) > rank(b.first) : a.second != b.second ? a.second > b.second : a.first.folder < b.first.folder; });
     std::string bytes;
-    const bool good = std::all_of(found.user.begin(), found.user.end(), [&](const fs::path& f) { return readable(f, bytes) && whole(f.filename().string(), bytes); }) &&
-                      std::all_of(found.common.begin(), found.common.end(), [&](const fs::path& f) { return readable(f, bytes); });
-    found.seen = good ? Seen::Save : Seen::Damaged;
+    for (auto& [save, changed] : all) {
+        save.user = files_in(save.folder, false);
+        if (save.title) save.common = files_in(save.folder.parent_path() / "common", true);
+        save.whole = std::all_of(save.user.begin(), save.user.end(), [&](const fs::path& f) { return readable(f, bytes) && whole(f.filename().string(), bytes); }) &&
+                     std::all_of(save.common.begin(), save.common.end(), [&](const fs::path& f) { return readable(f, bytes); });
+        found.saves.push_back(std::move(save));
+    }
     return found;
 }
 

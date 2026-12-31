@@ -189,6 +189,7 @@
     <string name="opt_kept_saves">Eerdere saves</string>
     <string name="opt_kept_saves_hint">Telkens als je in het spel opslaat, blijft de vorige save bewaard: de laatste vijf. Hier kun je er een terughalen.</string>
     <string name="kept_saves_none">Er is nog geen eerdere save. De eerste verschijnt hier nadat je opnieuw in het spel hebt opgeslagen.</string>
+    <string name="kept_saves_full">Er is te weinig vrije ruimte op dit apparaat om eerdere saves te bewaren. Maak ruimte vrij, dan worden ze weer bewaard; het spel zelf slaat nog steeds op.</string>
     <string name="kept_save_title">Deze save terughalen?</string>
     <string name="kept_save_text">Opgeslagen op %1$s.\n\nJe huidige save gaat niet verloren: die komt in deze lijst. Het spel herstart. Niet-opgeslagen voortgang gaat verloren.</string>
     <string name="kept_save_go">Terughalen</string>
@@ -199,7 +200,11 @@
     <string name="backup_cemu">Een Cemu-map kiezen</string>
     <string name="backup_cemu_hint">Haalt de hele spel-save van de emulator Cemu in één keer binnen. Kies de map mlc01 van Cemu, een map daarboven of de map van de save.</string>
     <string name="backup_cemu_none">In deze map staat geen save van Paper Mario: Color Splash.</string>
-    <string name="backup_cemu_region">De save in deze map is van een andere versie van het spel.\n\nVersie van de save: %1$s\nJouw spel: %2$s\n\nEr is niets gewijzigd.</string>
+    <string name="backup_cemu_limit">Het zoeken is na 4000 mappen gestopt. Is je save niet gevonden, kies dan de map mlc01 van Cemu zelf.</string>
+    <string name="backup_cemu_choose">Welke save?</string>
+    <string name="backup_saved_on">Opgeslagen op %1$s</string>
+    <string name="backup_cemu_account">Cemu-account %1$s</string>
+    <string name="backup_cemu_region">Deze save is van een andere versie van het spel.\n\nVersie van de save: %1$s\nJouw spel: %2$s\n\nHij werkt ook in jouw spel. Wil je hem gebruiken?</string>
     <string name="backup_cemu_damaged">De save in deze map is onvolledig of beschadigd. Er is niets gewijzigd.</string>
     <string name="region_usa">VS</string>
     <string name="region_eur">Europa</string>

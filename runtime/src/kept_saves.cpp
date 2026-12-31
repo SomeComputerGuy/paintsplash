@@ -5,7 +5,6 @@
 #include <condition_variable>
 #include <cstdio>
 #include <cstring>
-#include <ctime>
 #include <fstream>
 #include <iterator>
 #include <mutex>
@@ -27,6 +26,7 @@ using folders::Kind;
 
 constexpr const char *kKept = "save-kept-", *kLatest = "save-latest", *kImported = "save-before-import", *kRemoving = "-removing", *kCopying = "-copying";
 constexpr auto kQuiet = std::chrono::seconds(2);
+constexpr auto kNoRoom = std::chrono::minutes(1);
 constexpr int kTries = 10;
 
 struct Shared {
@@ -68,7 +68,7 @@ bool bytes_of(const fs::path& file, std::string& out) {
     return in.is_open() && !in.bad();
 }
 
-bool same(const fs::path& a, const fs::path& b, bool (*counts)(const fs::path&) = [](const fs::path&) { return true; }) {
+bool same_files(const fs::path& a, const fs::path& b, bool (*counts)(const fs::path&)) {
     auto files = files_of(a), others = files_of(b);
     std::erase_if(files, std::not_fn(counts));
     std::erase_if(others, std::not_fn(counts));
@@ -79,22 +79,21 @@ bool same(const fs::path& a, const fs::path& b, bool (*counts)(const fs::path&) 
 
 // pr.bin and cf.bin also change without a saving of the player
 bool same_progress(const fs::path& a, const fs::path& b) {
-    return same(a, b, [](const fs::path& f) { return f.filename().string().starts_with("data"); });
+    return same_files(a, b, [](const fs::path& f) { return f.filename().string().starts_with("data"); });
 }
 
-// later than every name there is, also when the clock was set back
+// UTC, and later than every name there is: also when the clock was set back
 std::string stamp(const std::vector<fs::path>& before) {
-    time_t at = time(nullptr);
-    struct tm t{};
-    if (!before.empty() && sscanf(before[0].filename().string().c_str() + strlen(kKept), "%4d%2d%2d-%2d%2d%2d", &t.tm_year, &t.tm_mon, &t.tm_mday, &t.tm_hour, &t.tm_min, &t.tm_sec) == 6) {
-        t.tm_year -= 1900;
-        t.tm_mon--;
-        t.tm_isdst = -1;
-        at = std::max(at, mktime(&t) + 1);
-    }
-    char out[32];
-    localtime_r(&at, &t);
-    strftime(out, sizeof out, "%Y%m%d-%H%M%S", &t);
+    using namespace std::chrono;
+    auto at = floor<seconds>(system_clock::now());
+    int y, mo, d, h, mi, s;
+    if (!before.empty() && sscanf(before[0].filename().string().c_str() + strlen(kKept), "%4d%2d%2d-%2d%2d%2d", &y, &mo, &d, &h, &mi, &s) == 6)
+        at = std::max(at, sys_days{year{y} / mo / d} + hours{h} + minutes{mi} + seconds{s + 1});
+    const auto day = floor<days>(at);
+    const year_month_day date{day};
+    const hh_mm_ss time{at - day};
+    char out[64];
+    snprintf(out, sizeof out, "%04d%02u%02u-%02d%02d%02d", (int)date.year(), (unsigned)date.month(), (unsigned)date.day(), (int)time.hours().count(), (int)time.minutes().count(), (int)time.seconds().count());
     return out;
 }
 
@@ -130,14 +129,19 @@ void tidy(const fs::path& save, const fs::path& home) {
         if (same(f, save) || ++n > kMost) folders::remove(Kind::Save, f);
 }
 
-void finish_removing(const fs::path& home) {
-    std::vector<fs::path> left;
+std::vector<fs::path> cut_off(const fs::path& home, const char* ending) {
+    std::vector<fs::path> out;
     std::error_code e;
     for (fs::directory_iterator it(home, e), end; !e && it != end; it.increment(e)) {
         const std::string name = it->path().filename().string();
-        if ((name.starts_with(kKept) || name.starts_with(kLatest)) && name.ends_with(kRemoving)) left.push_back(home / name.substr(0, name.size() - strlen(kRemoving)));
+        if ((name.starts_with(kKept) || name.starts_with(kLatest)) && name.ends_with(ending)) out.push_back(home / name.substr(0, name.size() - strlen(ending)));
     }
-    for (const fs::path& f : left) folders::finish_removing(Kind::Save, f);
+    return out;
+}
+
+void clear_up(const fs::path& home) {
+    for (const fs::path& f : cut_off(home, kRemoving)) folders::finish_removing(Kind::Save, f);
+    for (const fs::path& f : cut_off(home, kCopying)) folders::forget_unfinished(f);
 }
 
 void watch(const fs::path& save, const fs::path& home) {
@@ -148,10 +152,13 @@ void watch(const fs::path& save, const fs::path& home) {
         std::lock_guard<std::mutex> lock(s.wake);
         return s.writes;
     };
+    bool full = false;
     for (uint64_t done = 0;;) {
         {
             std::unique_lock<std::mutex> lock(s.wake);
-            s.woken.wait(lock, [&] { return s.writes != done; });
+            const auto written = [&] { return s.writes != done; };
+            if (full) s.woken.wait_for(lock, kNoRoom, written);
+            else s.woken.wait(lock, written);
             for (uint64_t seen = done; seen != s.writes;) {
                 seen = s.writes;
                 s.woken.wait_for(lock, kQuiet, [&] { return s.writes != seen; });
@@ -159,11 +166,15 @@ void watch(const fs::path& save, const fs::path& home) {
             done = s.writes;
         }
         bool ok = false;
-        for (int tries = 0; !ok && tries < kTries && writes() == done; tries++) {
+        const bool before = full;
+        full = false;
+        for (int tries = 0; !ok && !full && tries < kTries && writes() == done; tries++) {
             if (tries) std::this_thread::sleep_for(kQuiet);
             ok = settle(save, home, [&] { return writes() == done && !fs_save_busy(std::chrono::steady_clock::now()); });
+            full = !ok && !room(save, home);
         }
-        if (!ok && writes() == done) LOG("[saves] the game save could not be copied");
+        if (full != before) LOG("[saves] %s", full ? "too little free space to keep earlier saves" : "there is space again for earlier saves");
+        if (!ok && !full && writes() == done) LOG("[saves] the game save could not be copied");
     }
 }
 
@@ -178,14 +189,24 @@ std::vector<Kept> list(const fs::path& home) {
 std::vector<fs::path> all(const fs::path& home) {
     std::vector<fs::path> out = named(home, kKept);
     out.push_back(home / kLatest);
+    for (const fs::path& f : cut_off(home, kCopying)) out.push_back(folders::unfinished(f));
     return out;
+}
+
+bool same(const fs::path& a, const fs::path& b) {
+    return same_files(a, b, [](const fs::path&) { return true; });
+}
+
+bool room(const fs::path& save, const fs::path& home) {
+    std::error_code e;
+    const auto space = fs::space(home, e);
+    return e || space.available >= folders::size_of(Kind::Save, save) + folders::kSpare;
 }
 
 bool settle(const fs::path& save, const fs::path& home, const std::function<bool()>& unchanged) {
     const std::lock_guard<std::mutex> lock(shared().work);
     const fs::path latest = home / kLatest;
-    folders::forget_unfinished(latest);
-    finish_removing(home);
+    clear_up(home);
     const bool here = folders::holds(Kind::Save, save);
     if (folders::holds(Kind::Save, latest)) {
         if (here && same(latest, save)) return tidy(save, home), true;
@@ -193,6 +214,7 @@ bool settle(const fs::path& save, const fs::path& home, const std::function<bool
         if (here && same_progress(latest, save) ? !folders::remove(Kind::Save, latest) : !keep_latest(save, home)) return false;
     }
     if (!here) return true;
+    if (!room(save, home)) return false;
     folders::Copy job{Kind::Save, save, latest, nullptr, "", 0, 0};
     if (folders::copy(job) != folders::Result::Done) return false;
     if (unchanged && !unchanged()) {

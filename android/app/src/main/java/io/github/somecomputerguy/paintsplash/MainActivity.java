@@ -4250,19 +4250,43 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void pickCemuFolder() { startPicker(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PICK_CEMU); }
 
     private void importCemu(android.net.Uri tree) {
-        final CemuSave[] found = {null};
+        final CemuSave.Found[] found = {null};
         String title = GameCheck.title(new File(gameDir()));
-        withProgress(R.string.backup_scanning, () -> {
-            found[0] = CemuSave.look("file".equals(tree.getScheme()) ? new CemuSave.Folder(new File(tree.getPath())) : new CemuSave.Document(getContentResolver(), tree), title);
+        java.util.concurrent.atomic.AtomicBoolean stop = new java.util.concurrent.atomic.AtomicBoolean();
+        withProgress(R.string.backup_scanning, stop, () -> {
+            found[0] = CemuSave.look("file".equals(tree.getScheme()) ? new CemuSave.Folder(new File(tree.getPath())) : new CemuSave.Document(getContentResolver(), tree), title, stop::get);
             return "";
         }, r -> {
             if (r.startsWith("!")) info(getString(R.string.backup_failed, r.substring(1)));
-            else if (found[0].seen == CemuSave.NOTHING) info(getString(R.string.backup_cemu_none));
-            else if (found[0].seen == CemuSave.OTHER_REGION) info(getString(R.string.backup_cemu_region, region(found[0].title), region(title)));
-            else if (found[0].seen == CemuSave.DAMAGED) info(getString(R.string.backup_cemu_damaged));
-            else chooseWhatToImport(Backup.fromCemu(found[0]));
+            else if (found[0].saves.isEmpty()) info(getString(found[0].cutShort ? R.string.backup_cemu_limit : R.string.backup_cemu_none));
+            else if (found[0].saves.size() == 1) takeCemu(found[0].saves.get(0), found[0].cutShort);
+            else {
+                if (openMenu == null || !openMenu.isShowing()) showMenu(new OptionsMenu(this));
+                openMenu.chooseSave(found[0]);
+            }
         });
     }
+
+    void takeCemu(CemuSave save, boolean cutShort) {
+        if (!save.whole) {
+            info(getString(R.string.backup_cemu_damaged));
+            return;
+        }
+        String title = GameCheck.title(new File(gameDir())), about = getString(R.string.backup_saved_on, savedOn(save.saved)), whose = whose(save);
+        if (!whose.isEmpty()) about += "\n" + whose;
+        if (!save.title.isEmpty() && !save.title.equals(title)) about += "\n\n" + getString(R.string.backup_cemu_region, region(save.title), region(title));
+        if (cutShort) about += "\n\n" + getString(R.string.backup_cemu_limit);
+        chooseWhatToImport(Backup.fromCemu(save), about + "\n\n");
+    }
+
+    /** the account, and the version of the game where it is another one */
+    String whose(CemuSave save) {
+        String who = save.account == null ? "" : getString(R.string.backup_cemu_account, save.account);
+        if (!save.title.isEmpty() && !save.title.equals(GameCheck.title(new File(gameDir())))) who += (who.isEmpty() ? "" : ", ") + region(save.title);
+        return who;
+    }
+
+    String savedOn(long at) { return OptionsMenu.date(this, at, "yMMMdHHmmss"); }
 
     private String region(String title) {
         return getString(title.equals(GameCheck.TITLE_IDS[0]) ? R.string.region_jpn : title.equals(GameCheck.TITLE_IDS[1]) ? R.string.region_usa : R.string.region_eur);
@@ -4296,11 +4320,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 return "";
             }, r -> {
                 if (r.startsWith("!")) info(getString(R.string.backup_failed, r.substring(1)));
-                else chooseWhatToImport(found[0]);
+                else chooseWhatToImport(found[0], "");
             });
             return;
         }
-        chooseWhatToImport(Backup.fromFiles(names, kept, getString(R.string.backup_picked_files)));
+        chooseWhatToImport(Backup.fromFiles(names, kept, getString(R.string.backup_picked_files)), "");
     }
 
     /** runs `work` off the UI thread behind a progress dialog; `done` gets null or an error */
@@ -4342,8 +4366,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }, "progress").start();
     }
 
-    void withProgress(int message, java.util.concurrent.Callable<String> work, java.util.function.Consumer<String> done) {
+    void withProgress(int message, java.util.concurrent.Callable<String> work, java.util.function.Consumer<String> done) { withProgress(message, null, work, done); }
+
+    /** `stop`: the dialog has a Cancel that sets it, and `done` is not called then */
+    private void withProgress(int message, java.util.concurrent.atomic.AtomicBoolean stop, java.util.concurrent.Callable<String> work, java.util.function.Consumer<String> done) {
         GameDialog progress = new GameDialog(this).message(message).cancelable(false);
+        if (stop != null) progress.button(R.string.opt_cancel, () -> stop.set(true));
         progress.show();
         new Thread(() -> {
             String r;
@@ -4354,7 +4382,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             }
             final String res = r;
             runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed()) return;
+                if (isFinishing() || isDestroyed() || stop != null && stop.get()) return;
                 progress.dismiss();
                 done.accept(res);
             });
@@ -4410,7 +4438,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     // what to import: the game save and/or the save states found
-    private void chooseWhatToImport(Backup.Found f) {
+    private void chooseWhatToImport(Backup.Found f, String about) {
         List<Integer> slots = f.slots();
         if (f.empty()) {
             info(getString(R.string.backup_nothing_files));
@@ -4420,7 +4448,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         boolean hasSave = mine != null && mine.length > 0;
         boolean[] on = {!f.saveUser.isEmpty() && (!hasSave || slots.isEmpty() && !f.hasSettings), !slots.isEmpty(), f.hasSettings};
         GameDialog d = new GameDialog(this).title(R.string.backup_import_title);
-        if (!f.saveUser.isEmpty() || f.hasSettings) d.message(R.string.backup_import_note);
+        if (!f.saveUser.isEmpty() || f.hasSettings) d.message(about + getString(R.string.backup_import_note));
         if (!f.saveUser.isEmpty()) d.toggle(getString(hasSave ? R.string.backup_import_save : R.string.backup_save), on[0], v -> on[0] = v);
         if (on[1]) d.toggle(getString(R.string.backup_import_states, android.text.TextUtils.join(", ", slots)), true, v -> on[1] = v);
         if (on[2]) d.toggle(getString(R.string.backup_import_settings), true, v -> on[2] = v);

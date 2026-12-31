@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+#include "../cemu_save.h"
+
 namespace desktop::backup {
 
 struct Parts {
@@ -13,7 +15,9 @@ struct Parts {
 struct Found {
     Parts parts;
     std::vector<int> slots;
-    std::string error;
+    std::string error, about;
+    std::vector<cemu_save::Save> saves;  // more than one: the player chooses, take() brings it in
+    bool cut_short = false;
 };
 
 struct Kept {
@@ -27,12 +31,17 @@ int states_megabytes();
 std::string name(const Parts& parts);
 std::string write(const std::string& file, const Parts& parts);
 
-Found read(const std::vector<std::string>& files);
+using Stop = std::function<bool()>;
+Found read(const std::vector<std::string>& files, const Stop& stop);
 Found read_kept(const std::string& folder);
-Found read_cemu(const std::string& folder);
+Found read_cemu(const std::string& folder, const Stop& stop);
+Found take(const cemu_save::Save& save);
+std::string day(const cemu_save::Save& save);
+std::string whose(const cemu_save::Save& save);
 std::string restore(const Parts& parts, std::vector<int>& refused, bool from_kept = false);
 void forget();
 std::vector<Kept> kept();
+bool room_to_keep();
 
 bool finish();
 bool delete_save();

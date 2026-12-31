@@ -172,7 +172,7 @@ Row reset_settings() {
 
 void reset_page(const ui::Rows& page) {
     std::map<std::string, int> done;
-    for (;;) {  // the last one first: what belongs to an option stands below it and goes with it. Twice: a profile brings its own values
+    for (;;) {  // the last one first: what belongs to an option stands below it and goes with it
         const std::vector<Row> rows = page();
         const auto next = std::find_if(rows.rbegin(), rows.rend(), [&](const Row& r) { return r.changed() && done[r.label] < 2; });
         if (next == rows.rend()) break;
@@ -370,7 +370,7 @@ std::vector<Row> graphics() {
     Row two = refilling(toggle("pc_two_windows", "pc_two_windows_hint", "two_windows", windows::count() == 2));
     two.hint = text("pc_two_windows_hint", {second_window_key()});
     two.usual = 0;
-    const Row profile{.kind = Row::Choice, .label = text("opt_profile"), .hint = text("opt_profile_hint"), .values = profiles::names(), .at = profiles::chosen(), .act = profiles::choose, .usual = profiles::device()};
+    const Row profile{.kind = Row::Choice, .label = text("opt_profile"), .hint = text("opt_profile_hint"), .values = profiles::names(), .at = profiles::chosen(), .act = profiles::choose};
     std::vector<Row> rows = {heading("opt_group_picture"), profile, best_menu::row(scale_name, rate_name), page("opt_page_res", text("opt_page_res_hint"), resolutions),
             aspect(),
             rate, lossless::row(), page("opt_page_quality", text("opt_page_quality_hint"), quality),

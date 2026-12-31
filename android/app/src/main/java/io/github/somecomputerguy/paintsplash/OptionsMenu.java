@@ -1021,7 +1021,7 @@ final class OptionsMenu extends Dialog {
             fill();
             int again = rowLike(name, i);
             if (again < rows.getChildCount() && reset(again) != null) done.put(name, 2);  // it asks something first
-            i = rows.getChildCount();  // a profile brings its own values
+            i = rows.getChildCount();
         }
     }
 
@@ -1333,9 +1333,10 @@ final class OptionsMenu extends Dialog {
     private void keptPage() {
         pageTitle(R.string.opt_kept_saves);
         java.util.List<Backup.Kept> kept = Backup.kept(a.baseDir());
+        if (!Native.roomForSaves(Folders.save(a.baseDir()).getPath(), a.baseDir().getPath())) note(a.getString(R.string.kept_saves_full));
         if (kept.isEmpty()) note(a.getString(R.string.kept_saves_none));
         for (Backup.Kept k : kept) {
-            String when = date(k.at, "yMMMdHHmmss");
+            String when = a.savedOn(k.at);
             submenu(when, k.imported ? a.getString(R.string.opt_import_aside) : null, "", () -> new GameDialog(getContext()).title(R.string.kept_save_title)
                     .message(a.getString(R.string.kept_save_text, when))
                     .button(R.string.opt_cancel, null)
@@ -1343,8 +1344,24 @@ final class OptionsMenu extends Dialog {
         }
     }
 
-    private String date(long at, String parts) {
-        java.util.Locale loc = a.getResources().getConfiguration().getLocales().get(0);
+    void chooseSave(CemuSave.Found found) {
+        Runnable which = () -> {
+            pageTitle(R.string.backup_cemu_choose);
+            for (CemuSave s : found.saves) submenu(a.savedOn(s.saved), s.account == null ? s.folder : a.whose(s), "", () -> a.takeCemu(s, false));
+            if (found.cutShort) note(a.getString(R.string.backup_cemu_limit));
+        };
+        if (loading == null) {
+            openPage(which);
+            return;
+        }
+        openers.push(-1);
+        page = which;
+    }
+
+    private String date(long at, String parts) { return date(a, at, parts); }
+
+    static String date(android.content.Context c, long at, String parts) {
+        java.util.Locale loc = c.getResources().getConfiguration().getLocales().get(0);
         return new java.text.SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(loc, parts), loc).format(new java.util.Date(at));
     }
 
@@ -1498,7 +1515,6 @@ final class OptionsMenu extends Dialog {
     private void graphics() {
         group(R.string.opt_group_picture);
         String[] profiles = {a.getString(R.string.preset_custom), a.getString(R.string.profile_ayn_thor), a.getString(R.string.profile_shield_pro), a.getString(R.string.profile_pixel_pro), a.getString(R.string.profile_pixel), a.getString(R.string.profile_orange_pi)};
-        usualNext = Profiles.thisDevice();
         choice(R.string.opt_profile, R.string.opt_profile_hint, profiles, Profiles.current(a.prefs), i -> Profiles.apply(a, i));
         submenu(R.string.opt_best, R.string.opt_best_hint, "", () -> BestSettings.ask(a, rateName(frameRate(frameRates())), this::fill));
         pageRow(R.string.opt_page_res, R.string.opt_page_res_hint,

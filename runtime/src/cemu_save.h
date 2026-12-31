@@ -1,20 +1,27 @@
 #pragma once
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <vector>
 
-// The game save in a folder of the Cemu emulator (mlc01/usr/save/00050000/TITLE/user/ACCOUNT), found from any folder
+// The game saves in a folder of the Cemu emulator (mlc01/usr/save/00050000/TITLE/user/ACCOUNT), found from any folder
 // above or inside it. Android has the same rules in CemuSave.java, for the folders its chooser gives.
 namespace cemu_save {
 
-enum class Seen { Nothing, Save, OtherRegion, Damaged };
-struct Found {
-    Seen seen = Seen::Nothing;
+struct Save {
+    std::filesystem::path folder;
     uint64_t title = 0;  // 0: not known
+    std::string account;
+    int64_t saved = 0;
+    bool whole = false;
     std::vector<std::filesystem::path> user, common;
 };
-Found look(const std::filesystem::path& chosen, uint64_t title);
+struct Found {
+    std::vector<Save> saves;  // those of the title first, then the newest first
+    bool cut_short = false;   // there were more folders than it looks into
+};
+Found look(const std::filesystem::path& chosen, uint64_t title, const std::function<bool()>& stop = nullptr);
 
 bool save_name(const std::string& name);
 bool whole(const std::string& name, const std::string& bytes);

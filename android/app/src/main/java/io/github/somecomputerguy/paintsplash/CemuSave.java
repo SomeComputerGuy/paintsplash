@@ -11,24 +11,32 @@ import java.io.InputStream;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.regex.Pattern;
 
-/** The game's save in a folder of the Cemu emulator (mlc01/usr/save/00050000/TITLE/user/ACCOUNT); the same rules as cemu_save.cpp */
+/** A save of the game in a folder of the Cemu emulator (mlc01/usr/save/00050000/TITLE/user/ACCOUNT); the same rules as cemu_save.cpp */
 final class CemuSave {
-    static final int NOTHING = 0, SAVE = 1, OTHER_REGION = 2, DAMAGED = 3;
-    private static final int DEPTH = 9, MOST_FOLDERS = 4000, SAVE_FILE = 16 << 20, PROGRESS = 716, SETUP = 12, SUM = 8;
-    private static final Pattern NAME = Pattern.compile("(cf|pr|data\\d\\d)\\.bin"), TITLE = Pattern.compile("1[0-9a-f]{7}");
-    private static final Set<String> SKIPPED = Set.of("title", "sys", "content", "code", "shadercache", "graphicpacks", "gameprofiles", "resources", "screenshots");
+    private static final int DEPTH = 16, MOST_FOLDERS = 4000, SAVE_FILE = 16 << 20, PROGRESS = 716, SETUP = 12, SUM = 8;
+    private static final Pattern NAME = Pattern.compile("(cf|pr|data\\d\\d)\\.bin"), TITLE = Pattern.compile("1[0-9a-f]{7}"),
+            ACCOUNT = Pattern.compile("8[0-9a-fA-F]{7}"), SKIPPED_START = Pattern.compile("(?!\\.local$|\\.var$)\\..*|save-kept-.*|save-before-import.*");
+    private static final Set<String> SKIPPED = Set.of("title", "sys", "content", "code", "shadercache", "graphicpacks", "gameprofiles", "resources", "screenshots",
+            "save-latest", "save-restored", "save-importing");
+    private static final Set<String> ON_THE_WAY = Set.of(".local", "share", ".var", "app", "info.cemu.cemu", "data", "appdata", "roaming", "local", "library", "application support",
+            "emulation", "saves", "cemu", "mlc01", "usr", "save", "00050000", "user");
 
     /** a file or a folder of what was chosen */
     interface Node {
         /** the names of the folders down to this one, as far as they are known */
         List<String> path();
+        /** its place without links */
+        String real();
         String name();
         boolean folder();
         long changed();
@@ -37,16 +45,24 @@ final class CemuSave {
         InputStream open() throws IOException;
     }
 
-    int seen = NOTHING;
-    String title = "";
+    /** the title is empty and the account null where they are not known */
+    String title = "", account, folder;
+    long saved;
+    boolean whole = true;
     final Map<String, Uri> user = new LinkedHashMap<>(), common = new LinkedHashMap<>();
+
+    static final class Found {
+        /** those of the title first, then the newest first */
+        final List<CemuSave> saves = new ArrayList<>();
+        /** there were more folders than it looks into */
+        boolean cutShort;
+    }
 
     private static final class Place {
         final Node folder;
         final Place in;
         final List<String> path;
         List<Node> children;
-        long changed;
 
         Place(Node folder, Place in, List<String> path) {
             this.folder = folder;
@@ -54,6 +70,8 @@ final class CemuSave {
             this.path = path;
         }
     }
+
+    private static List<String> parts(String path) { return Arrays.asList(path.split("[/:]")); }
 
     private static String titleIn(String folder) {
         for (String id : GameCheck.TITLE_IDS) if (folder.equalsIgnoreCase(id.substring(8))) return id;
@@ -96,71 +114,89 @@ final class CemuSave {
         }
     }
 
-    static CemuSave look(Node top, String title) {
+    static Found look(Node top, String title, BooleanSupplier stop) {
         List<String> path = top.path();
-        List<Place> all = new ArrayList<>();
+        Found found = new Found();
+        Set<String> known = new HashSet<>();
+        known.add(top.real());
         ArrayDeque<Place> open = new ArrayDeque<>();
         open.add(new Place(top, null, path));
         for (int seen = 0; !open.isEmpty() && seen < MOST_FOLDERS; seen++) {
+            if (stop.getAsBoolean()) return new Found();
             Place at = open.poll();
             try {
                 at.children = at.folder.children();
             } catch (IOException | RuntimeException e) {
                 continue;
             }
+            List<Place> first = new ArrayList<>();
             for (Node c : at.children) {
-                String name = c.name();
+                String name = c.name(), small = name.toLowerCase(Locale.ROOT);
                 if (!c.folder()) {
-                    if (!name.equals("data00.bin") || otherGame(at.path)) continue;
-                    at.changed = c.changed();
-                    all.add(at);
-                } else if (at.path.size() - path.size() < DEPTH && !name.startsWith(".") && !SKIPPED.contains(name.toLowerCase(Locale.ROOT))) {
-                    List<String> p = new ArrayList<>(at.path);
-                    p.add(name);
-                    open.add(new Place(c, at, p));
+                    if (name.equals("data00.bin") && !otherGame(at.path) && !otherGame(parts(at.folder.real()))) found.saves.add(save(at, c.changed()));
+                    continue;
                 }
+                if (at.path.size() - path.size() >= DEPTH || SKIPPED.contains(small) || SKIPPED_START.matcher(small).matches() || !known.add(c.real())) continue;
+                List<String> p = new ArrayList<>(at.path);
+                p.add(name);
+                Place in = new Place(c, at, p);
+                if (ON_THE_WAY.contains(small) || ACCOUNT.matcher(small).matches() || !titleIn(small).isEmpty()) first.add(in);
+                else open.add(in);
             }
+            for (int i = first.size() - 1; i >= 0; i--) open.addFirst(first.get(i));
         }
-        CemuSave found = new CemuSave();
-        Place best = null;
-        int rank = -1;
-        for (Place p : all) {
-            String t = titleOf(p.path);
-            int r = t.isEmpty() ? 1 : t.equals(title) ? 2 : 0;
-            if (r < rank || r == rank && p.changed <= best.changed) continue;
-            best = p;
-            rank = r;
-            found.title = t;
-        }
-        if (best == null) return found;
-        found.seen = rank == 0 ? OTHER_REGION : SAVE;
-        if (rank == 0) return found;
-        for (Node f : best.children)
+        found.cutShort = !open.isEmpty();
+        found.saves.sort(Comparator.comparingInt((CemuSave s) -> s.title.equals(title) ? 0 : s.title.isEmpty() ? 1 : 2).thenComparing(s -> -s.saved).thenComparing(s -> s.folder));
+        return found;
+    }
+
+    private static CemuSave save(Place at, long changed) {
+        CemuSave s = new CemuSave();
+        List<String> real = parts(at.folder.real());
+        s.saved = changed;
+        s.folder = String.join("/", at.path);
+        s.title = titleOf(at.path).isEmpty() ? titleOf(real) : titleOf(at.path);
+        for (List<String> p : Arrays.asList(real, at.path))
+            if (!p.isEmpty() && ACCOUNT.matcher(p.get(p.size() - 1)).matches()) s.account = p.get(p.size() - 1);
+        for (Node f : at.children)
             if (!f.folder() && NAME.matcher(f.name()).matches()) {
                 byte[] b = read(f);
-                if (b == null || !whole(f.name(), b)) found.seen = DAMAGED;
-                found.user.put(f.name(), f.uri());
+                s.whole &= b != null && whole(f.name(), b);
+                s.user.put(f.name(), f.uri());
             }
-        if (found.title.isEmpty() || best.in == null || best.in.children == null) return found;
-        for (Node c : best.in.children) {
+        if (s.title.isEmpty() || at.in == null || at.in.children == null) return s;
+        for (Node c : at.in.children) {
             if (!c.folder() || !c.name().equalsIgnoreCase("common")) continue;
             try {
                 for (Node f : c.children()) {
                     if (f.folder()) continue;
-                    if (read(f) == null) found.seen = DAMAGED;
-                    found.common.put(f.name(), f.uri());
+                    s.whole &= read(f) != null;
+                    s.common.put(f.name(), f.uri());
                 }
             } catch (IOException | RuntimeException e) {
-                found.seen = DAMAGED;
+                s.whole = false;
             }
         }
-        return found;
+        return s;
     }
 
     static final class Folder implements Node {
         private final File file;
+        private final String real;
 
-        Folder(File file) { this.file = file; }
+        Folder(File file) { this(file, null); }
+
+        private Folder(File file, String in) {
+            this.file = file;
+            String at = in + "/" + file.getName();
+            if (in == null || java.nio.file.Files.isSymbolicLink(file.toPath()))
+                try {
+                    at = file.getCanonicalPath();
+                } catch (IOException e) {
+                    at = file.getAbsolutePath();
+                }
+            real = at;
+        }
 
         @Override public List<String> path() {
             List<String> l = new ArrayList<>();
@@ -168,6 +204,7 @@ final class CemuSave {
             return l;
         }
 
+        @Override public String real() { return real; }
         @Override public String name() { return file.getName(); }
         @Override public boolean folder() { return file.isDirectory(); }
         @Override public long changed() { return file.lastModified(); }
@@ -180,7 +217,7 @@ final class CemuSave {
             if (in == null) throw new IOException("cannot read " + file);
             Arrays.sort(in);
             List<Node> l = new ArrayList<>();
-            for (File f : in) if (!java.nio.file.Files.isSymbolicLink(f.toPath())) l.add(new Folder(f));
+            for (File f : in) l.add(new Folder(f, real));
             return l;
         }
     }
@@ -204,8 +241,9 @@ final class CemuSave {
         }
 
         // the identity of a document of the device's storage is its path: primary:Cemu/mlc01
-        @Override public List<String> path() { return new ArrayList<>(Arrays.asList(id.split("[/:]"))); }
+        @Override public List<String> path() { return new ArrayList<>(parts(id)); }
 
+        @Override public String real() { return id; }
         @Override public String name() { return name; }
         @Override public boolean folder() { return folder; }
         @Override public long changed() { return changed; }

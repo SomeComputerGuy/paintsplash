@@ -193,6 +193,7 @@
     <string name="opt_kept_saves">Salvataggi precedenti</string>
     <string name="opt_kept_saves_hint">A ogni salvataggio nel gioco viene conservato quello precedente: gli ultimi cinque. Qui puoi riprenderne uno.</string>
     <string name="kept_saves_none">Non c\'è ancora un salvataggio precedente. Il primo appare qui dopo che hai salvato di nuovo nel gioco.</string>
+    <string name="kept_saves_full">Su questo dispositivo c\'è troppo poco spazio libero per conservare i salvataggi precedenti. Libera spazio e verranno conservati di nuovo; il gioco continua a salvare.</string>
     <string name="kept_save_title">Riprendere questo salvataggio?</string>
     <string name="kept_save_text">Salvato il %1$s.\n\nIl tuo salvataggio attuale non va perso: passa in questo elenco. Il gioco si riavvia. I progressi non salvati vanno persi.</string>
     <string name="kept_save_go">Riprendi</string>
@@ -203,7 +204,11 @@
     <string name="backup_cemu">Scegli una cartella di Cemu</string>
     <string name="backup_cemu_hint">Porta qui in una volta tutto il salvataggio dell\'emulatore Cemu. Scegli la cartella mlc01 di Cemu, una che la contiene o quella del salvataggio.</string>
     <string name="backup_cemu_none">In questa cartella non c\'è nessun salvataggio di Paper Mario: Color Splash.</string>
-    <string name="backup_cemu_region">Il salvataggio in questa cartella è di un\'altra versione del gioco.\n\nVersione del salvataggio: %1$s\nIl tuo gioco: %2$s\n\nNon è stato cambiato nulla.</string>
+    <string name="backup_cemu_limit">La ricerca si è fermata dopo 4000 cartelle. Se il tuo salvataggio non è stato trovato, scegli direttamente la cartella mlc01 di Cemu.</string>
+    <string name="backup_cemu_choose">Quale salvataggio?</string>
+    <string name="backup_saved_on">Salvato il %1$s</string>
+    <string name="backup_cemu_account">Account Cemu %1$s</string>
+    <string name="backup_cemu_region">Questo salvataggio è di un\'altra versione del gioco.\n\nVersione del salvataggio: %1$s\nIl tuo gioco: %2$s\n\nFunziona anche con il tuo gioco. Vuoi usarlo?</string>
     <string name="backup_cemu_damaged">Il salvataggio in questa cartella è incompleto o danneggiato. Non è stato cambiato nulla.</string>
     <string name="region_usa">USA</string>
     <string name="region_eur">Europa</string>

@@ -193,6 +193,7 @@
     <string name="opt_kept_saves">Sauvegardes précédentes</string>
     <string name="opt_kept_saves_hint">À chaque sauvegarde dans le jeu, la précédente est gardée : les cinq dernières. Vous pouvez en reprendre une ici.</string>
     <string name="kept_saves_none">Il n\'y a pas encore de sauvegarde précédente. La première apparaît ici quand vous avez de nouveau sauvegardé dans le jeu.</string>
+    <string name="kept_saves_full">Il n\'y a pas assez d\'espace libre sur cet appareil pour garder les sauvegardes précédentes. Libérez de l\'espace et elles seront de nouveau gardées ; le jeu, lui, sauvegarde toujours.</string>
     <string name="kept_save_title">Reprendre cette sauvegarde ?</string>
     <string name="kept_save_text">Sauvegardée le %1$s.\n\nVotre sauvegarde actuelle n\'est pas perdue : elle passe dans cette liste. Le jeu redémarre. La progression non sauvegardée est perdue.</string>
     <string name="kept_save_go">Reprendre</string>
@@ -203,7 +204,11 @@
     <string name="backup_cemu">Choisir un dossier de Cemu</string>
     <string name="backup_cemu_hint">Reprend d\'un coup toute la sauvegarde du jeu de l\'émulateur Cemu. Choisissez le dossier mlc01 de Cemu, un dossier qui le contient ou celui de la sauvegarde.</string>
     <string name="backup_cemu_none">Ce dossier ne contient aucune sauvegarde de Paper Mario: Color Splash.</string>
-    <string name="backup_cemu_region">La sauvegarde de ce dossier vient d\'une autre version du jeu.\n\nVersion de la sauvegarde : %1$s\nVotre jeu : %2$s\n\nRien n\'a été changé.</string>
+    <string name="backup_cemu_limit">La recherche s\'est arrêtée après 4000 dossiers. Si votre sauvegarde n\'a pas été trouvée, choisissez directement le dossier mlc01 de Cemu.</string>
+    <string name="backup_cemu_choose">Quelle sauvegarde ?</string>
+    <string name="backup_saved_on">Sauvegardée le %1$s</string>
+    <string name="backup_cemu_account">Compte Cemu %1$s</string>
+    <string name="backup_cemu_region">Cette sauvegarde vient d\'une autre version du jeu.\n\nVersion de la sauvegarde : %1$s\nVotre jeu : %2$s\n\nElle fonctionne aussi avec votre jeu. Voulez-vous l\'utiliser ?</string>
     <string name="backup_cemu_damaged">La sauvegarde de ce dossier est incomplète ou endommagée. Rien n\'a été changé.</string>
     <string name="region_usa">États-Unis</string>
     <string name="region_eur">Europe</string>

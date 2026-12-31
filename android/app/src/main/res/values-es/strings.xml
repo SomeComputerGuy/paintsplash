@@ -193,6 +193,7 @@
     <string name="opt_kept_saves">Partidas anteriores</string>
     <string name="opt_kept_saves_hint">Cada vez que guardas en el juego se conserva la partida anterior: las cinco últimas. Aquí puedes recuperar una.</string>
     <string name="kept_saves_none">Aún no hay ninguna partida anterior. La primera aparece aquí cuando vuelvas a guardar en el juego.</string>
+    <string name="kept_saves_full">Este dispositivo tiene muy poco espacio libre para conservar partidas anteriores. Libera espacio y se volverán a conservar; el juego sigue guardando.</string>
     <string name="kept_save_title">¿Recuperar esta partida?</string>
     <string name="kept_save_text">Guardada el %1$s.\n\nTu partida actual no se pierde: pasa a esta lista. El juego se reinicia. Se pierde el progreso no guardado.</string>
     <string name="kept_save_go">Recuperar</string>
@@ -203,7 +204,11 @@
     <string name="backup_cemu">Elegir una carpeta de Cemu</string>
     <string name="backup_cemu_hint">Trae de una vez toda la partida del emulador Cemu. Elige la carpeta mlc01 de Cemu, una que la contenga o la carpeta de la partida.</string>
     <string name="backup_cemu_none">En esta carpeta no hay ninguna partida de Paper Mario: Color Splash.</string>
-    <string name="backup_cemu_region">La partida de esta carpeta es de otra versión del juego.\n\nVersión de la partida: %1$s\nTu juego: %2$s\n\nNo se ha cambiado nada.</string>
+    <string name="backup_cemu_limit">La búsqueda se ha detenido tras 4000 carpetas. Si no ha encontrado tu partida, elige directamente la carpeta mlc01 de Cemu.</string>
+    <string name="backup_cemu_choose">¿Qué partida?</string>
+    <string name="backup_saved_on">Guardada el %1$s</string>
+    <string name="backup_cemu_account">Cuenta de Cemu %1$s</string>
+    <string name="backup_cemu_region">Esta partida es de otra versión del juego.\n\nVersión de la partida: %1$s\nTu juego: %2$s\n\nTambién funciona en tu juego. ¿Quieres usarla?</string>
     <string name="backup_cemu_damaged">La partida de esta carpeta está incompleta o dañada. No se ha cambiado nada.</string>
     <string name="region_usa">EE. UU.</string>
     <string name="region_eur">Europa</string>

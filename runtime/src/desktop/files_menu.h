@@ -13,7 +13,7 @@ ui::Row kept_saves();
 ui::Row delete_save();
 ui::Row remove_game();
 void dropped(const std::vector<std::string>& files);
-void work(const char* status, std::function<std::function<void()>()> job);
+void work(const char* status, std::function<std::function<void()>()> job, bool can_stop = false);
 void tick();
 void reset();
 

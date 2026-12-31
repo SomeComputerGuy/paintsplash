@@ -1,5 +1,6 @@
 #include "files_menu.h"
 
+#include <atomic>
 #include <chrono>
 #include <filesystem>
 #include <future>
@@ -21,6 +22,9 @@ const std::vector<SDL_DialogFileFilter> kZip = {{"Paint Splash .zip", "zip"}}, k
 std::future<std::function<void()>> g_job;
 Parts g_parts, g_has;
 Found g_found;
+std::atomic<bool> g_stop{false};
+
+bool stopped() { return g_stop; }
 
 void part(ui::Dialog& d, const std::string& label, bool Parts::*which) {
     if (g_has.*which) d.toggles.push_back({label, g_parts.*which, [which](bool on) { g_parts.*which = on; }});
@@ -78,8 +82,19 @@ void put_back(bool from_kept) {
     });
 }
 
+void take(const cemu_save::Save& save);
+
+std::vector<Row> which_save(const Found& found) {
+    std::vector<Row> rows = {title("backup_cemu_choose")};
+    for (const cemu_save::Save& s : found.saves)
+        rows.push_back({.kind = Row::Open, .label = backup::day(s), .hint = s.account.empty() ? s.folder.string() : backup::whose(s), .act = [s](int) { take(s); }});
+    if (found.cut_short) rows.push_back({.kind = Row::Note, .label = text("backup_cemu_limit")});
+    return rows;
+}
+
 void show_found(const Found& found) {
     if (!found.error.empty()) return tell_now(found.error, "backup_title");
+    if (!found.saves.empty()) return g_view.open([found] { return which_save(found); });
     g_found = found;
     g_has = g_parts = found.parts;
     const bool mine = backup::there().save;
@@ -88,18 +103,26 @@ void show_found(const Found& found) {
     for (int n : g_found.slots) slots += (slots.empty() ? "" : ", ") + std::to_string(n);
     ui::Dialog d;
     d.title = text("backup_import_title");
-    if (g_has.save || g_has.settings) d.text = text("backup_import_note");
+    for (const std::string& line : {found.about, found.cut_short ? text("backup_cemu_limit") : "", g_has.save || g_has.settings ? text("backup_import_note") : ""})
+        if (!line.empty()) d.text += (d.text.empty() ? "" : "\n\n") + line;
     part(d, text(mine ? "backup_import_save" : "backup_save"), &Parts::save);
     part(d, text("backup_import_states", {slots}), &Parts::states);
     part(d, text("backup_import_settings"), &Parts::settings);
     choose_parts(std::move(d), "backup_import_go", [] { put_back(false); });
 }
 
-void look_at(const std::vector<std::string>& files) {
-    work("backup_scanning", [files]() -> std::function<void()> {
-        const Found found = backup::read(files);
+void take(const cemu_save::Save& save) {
+    work("backup_scanning", [save]() -> std::function<void()> {
+        const Found found = backup::take(save);
         return [found] { show_found(found); };
     });
+}
+
+void look_at(const std::vector<std::string>& files) {
+    work("backup_scanning", [files]() -> std::function<void()> {
+        const Found found = backup::read(files, stopped);
+        return [found] { show_found(found); };
+    }, true);
 }
 
 void ask_cemu() {
@@ -107,9 +130,9 @@ void ask_cemu() {
         if (!opened) return tell_now(text("pc_drop_file"));
         if (chosen.empty()) return;
         work("backup_scanning", [folder = chosen[0]]() -> std::function<void()> {
-            const Found found = backup::read_cemu(folder);
+            const Found found = backup::read_cemu(folder, stopped);
             return [found] { show_found(found); };
-        });
+        }, true);
     });
 }
 
@@ -142,13 +165,14 @@ void bring_back(const std::string& folder) {
 
 std::vector<Row> kept_page() {
     std::vector<Row> rows = {title("opt_kept_saves")};
+    if (!backup::room_to_keep()) rows.push_back({.kind = Row::Note, .label = text("kept_saves_full")});
     for (const auto& k : backup::kept())
         rows.push_back({.kind = Row::Open, .label = k.when, .hint = k.imported ? text("opt_import_aside") : "", .act = [k](int) {
                             ask("kept_save_title", text("kept_save_text", {k.when}), {{text("opt_cancel"), ui::Button::Cancel}, {text("kept_save_go"), ui::Button::Main}}, [folder = k.folder](int i) {
                                 if (i == 1) bring_back(folder);
                             });
                         }});
-    if (rows.size() == 1) rows.push_back({.kind = Row::Note, .label = text("kept_saves_none")});
+    if (rows.back().kind != Row::Open) rows.push_back({.kind = Row::Note, .label = text("kept_saves_none")});
     return rows;
 }
 
@@ -196,21 +220,26 @@ void dropped(const std::vector<std::string>& files) {
     if (!g_job.valid() && !g_view.asking()) look_at(files);
 }
 
-void work(const char* status, std::function<std::function<void()>()> job) {
+void work(const char* status, std::function<std::function<void()>()> job, bool can_stop) {
     if (g_job.valid()) return;
-    ask(nullptr, text(status), {}, nullptr);
+    g_stop = false;
+    if (can_stop) ask(nullptr, text(status), {{text("opt_cancel"), ui::Button::Cancel}}, [](int) { g_stop = true; });
+    else ask(nullptr, text(status), {}, nullptr);
     g_job = std::async(std::launch::async, std::move(job));
 }
 
 void tick() {
     chooser::tick();
     if (!g_job.valid() || g_job.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+    const auto then = g_job.get();
+    if (g_stop) return;
     g_view.dismiss();
-    g_job.get()();
+    then();
 }
 
 void reset() {
     chooser::forget();
+    g_stop = true;
     if (g_job.valid()) g_job.wait();
     g_job = {};
 }

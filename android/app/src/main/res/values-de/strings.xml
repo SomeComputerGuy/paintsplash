@@ -193,6 +193,7 @@
     <string name="opt_kept_saves">Frühere Spielstände</string>
     <string name="opt_kept_saves_hint">Bei jedem Speichern im Spiel wird der vorherige Spielstand aufbewahrt: die letzten fünf. Hier kannst du einen zurückholen.</string>
     <string name="kept_saves_none">Es gibt noch keinen früheren Spielstand. Der erste erscheint hier, wenn du im Spiel erneut gespeichert hast.</string>
+    <string name="kept_saves_full">Auf diesem Gerät ist zu wenig Speicher frei, um frühere Spielstände aufzubewahren. Schaffe etwas Platz, dann werden sie wieder aufbewahrt. Das Spiel selbst speichert weiterhin.</string>
     <string name="kept_save_title">Diesen Spielstand zurückholen?</string>
     <string name="kept_save_text">Gespeichert am %1$s.\n\nDein jetziger Spielstand geht nicht verloren: Er kommt in diese Liste. Das Spiel startet neu. Ungespeicherter Fortschritt geht verloren.</string>
     <string name="kept_save_go">Zurückholen</string>
@@ -203,7 +204,11 @@
     <string name="backup_cemu">Cemu-Ordner auswählen</string>
     <string name="backup_cemu_hint">Holt den ganzen Spielstand des Emulators Cemu auf einmal. Wähle den Ordner mlc01 von Cemu, einen Ordner darüber oder den Ordner des Spielstands.</string>
     <string name="backup_cemu_none">In diesem Ordner ist kein Spielstand von Paper Mario: Color Splash.</string>
-    <string name="backup_cemu_region">Der Spielstand in diesem Ordner ist von einer anderen Version des Spiels.\n\nVersion des Spielstands: %1$s\nDein Spiel: %2$s\n\nEs wurde nichts geändert.</string>
+    <string name="backup_cemu_limit">Die Suche hat nach 4000 Ordnern aufgehört. Wurde dein Spielstand nicht gefunden, wähle direkt den Ordner mlc01 von Cemu.</string>
+    <string name="backup_cemu_choose">Welcher Spielstand?</string>
+    <string name="backup_saved_on">Gespeichert am %1$s</string>
+    <string name="backup_cemu_account">Cemu-Konto %1$s</string>
+    <string name="backup_cemu_region">Dieser Spielstand ist von einer anderen Version des Spiels.\n\nVersion des Spielstands: %1$s\nDein Spiel: %2$s\n\nEr funktioniert auch in deinem Spiel. Möchtest du ihn verwenden?</string>
     <string name="backup_cemu_damaged">Der Spielstand in diesem Ordner ist unvollständig oder beschädigt. Es wurde nichts geändert.</string>
     <string name="region_usa">USA</string>
     <string name="region_eur">Europa</string>

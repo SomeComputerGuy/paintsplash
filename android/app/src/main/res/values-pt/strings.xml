@@ -189,6 +189,7 @@
     <string name="opt_kept_saves">Jogos guardados anteriores</string>
     <string name="opt_kept_saves_hint">Sempre que guardas no jogo, o jogo guardado anterior é mantido: os últimos cinco. Aqui podes recuperar um.</string>
     <string name="kept_saves_none">Ainda não há nenhum jogo guardado anterior. O primeiro aparece aqui depois de voltares a guardar no jogo.</string>
+    <string name="kept_saves_full">Há pouco espaço livre neste dispositivo para manter os jogos guardados anteriores. Liberta espaço e voltam a ser mantidos; o jogo continua a guardar.</string>
     <string name="kept_save_title">Recuperar este jogo guardado?</string>
     <string name="kept_save_text">Guardado em %1$s.\n\nO teu jogo guardado atual não se perde: passa para esta lista. O jogo reinicia. O progresso não guardado perde-se.</string>
     <string name="kept_save_go">Recuperar</string>
@@ -199,7 +200,11 @@
     <string name="backup_cemu">Escolher uma pasta do Cemu</string>
     <string name="backup_cemu_hint">Traz de uma vez todo o jogo guardado do emulador Cemu. Escolhe a pasta mlc01 do Cemu, uma pasta acima dela ou a pasta do jogo guardado.</string>
     <string name="backup_cemu_none">Nesta pasta não há nenhum jogo guardado de Paper Mario: Color Splash.</string>
-    <string name="backup_cemu_region">O jogo guardado nesta pasta é de outra versão do jogo.\n\nVersão do jogo guardado: %1$s\nO teu jogo: %2$s\n\nNada foi alterado.</string>
+    <string name="backup_cemu_limit">A procura parou depois de 4000 pastas. Se o teu jogo guardado não foi encontrado, escolhe diretamente a pasta mlc01 do Cemu.</string>
+    <string name="backup_cemu_choose">Que jogo guardado?</string>
+    <string name="backup_saved_on">Guardado em %1$s</string>
+    <string name="backup_cemu_account">Conta do Cemu %1$s</string>
+    <string name="backup_cemu_region">Este jogo guardado é de outra versão do jogo.\n\nVersão do jogo guardado: %1$s\nO teu jogo: %2$s\n\nTambém funciona no teu jogo. Queres usá-lo?</string>
     <string name="backup_cemu_damaged">O jogo guardado nesta pasta está incompleto ou danificado. Nada foi alterado.</string>
     <string name="region_usa">EUA</string>
     <string name="region_eur">Europa</string>

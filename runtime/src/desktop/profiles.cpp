@@ -54,8 +54,6 @@ std::vector<std::string> names() {
 
 int chosen() { return std::clamp(options::number(kKey, kCustom), 0, (int)kProfiles.size() - 1); }
 
-int device() { return this_device(); }
-
 int standard(const std::string& name, int usual) {
     for (const auto& [known, value] : kProfiles[chosen() == kCustom ? this_device() : chosen()].second)
         if (name == known) return value;

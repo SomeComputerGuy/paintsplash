@@ -376,7 +376,7 @@ final class Backup {
     }
 
     // what kept_saves.cpp keeps beside the program's own files
-    private static final Pattern KEPT_NAME = Pattern.compile("save-kept-\\d{8}-\\d{6}(-\\d+)?"), LATEST_NAME = Pattern.compile("save-latest(-copying)?");
+    private static final Pattern KEPT_NAME = Pattern.compile("save-kept-\\d{8}-\\d{6}(-\\d+)?"), KEPT_FILES = Pattern.compile("(" + KEPT_NAME + "|save-latest)(-copying)?");
 
     static final class Kept {
         final File folder;
@@ -427,14 +427,7 @@ final class Backup {
         return user != null && user.length > 0;
     }
 
-    private static boolean same(File a, File b) throws IOException {
-        if (a.isDirectory() != b.isDirectory()) return false;
-        if (!a.isDirectory()) return a.length() == b.length() && java.util.Arrays.equals(Files.readAllBytes(a.toPath()), Files.readAllBytes(b.toPath()));
-        String[] x = a.list(), y = b.list();
-        if (x == null || y == null || x.length != y.length) return false;
-        for (String n : x) if (!new File(b, n).exists() || !same(new File(a, n), new File(b, n))) return false;
-        return true;
-    }
+    private static boolean same(File a, File b) { return Native.sameSave(a.getPath(), b.getPath()); }
 
     private static boolean giveBack(File aside, File save) {
         String[] in = save.isDirectory() ? aside.list((d, n) -> !SAVE_PARTS.contains(n)) : null;
@@ -443,7 +436,7 @@ final class Backup {
         return left;
     }
 
-    private static boolean nameAside(File base, File last, long at) throws IOException {
+    private static boolean nameAside(File base, File last, long at) {
         boolean foreign = giveBack(last, Folders.save(base)), spare = !holdsSave(last);
         for (File f : setAside(base)) spare |= !f.equals(last) && same(f, last);
         for (File f : keptByGame(base)) spare |= same(f, last);
@@ -605,7 +598,7 @@ final class Backup {
             if (in != null)
                 for (String n : in) {
                     if (n.endsWith(REMOVING)) n = n.substring(0, n.length() - REMOVING.length());
-                    if (ASIDE_NAME.matcher(n).matches() || KEPT_NAME.matcher(n).matches() || LATEST_NAME.matcher(n).matches()) all.add(new File(where, n));
+                    if (ASIDE_NAME.matcher(n).matches() || KEPT_FILES.matcher(n).matches()) all.add(new File(where, n));
                 }
             all.add(new File(where, "save-importing"));
         }

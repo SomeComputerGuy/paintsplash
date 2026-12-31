@@ -193,6 +193,7 @@
     <string name="opt_kept_saves">Прежние сохранения</string>
     <string name="opt_kept_saves_hint">При каждом сохранении в игре прежнее сохранение остаётся: последние пять. Здесь можно вернуть любое из них.</string>
     <string name="kept_saves_none">Прежних сохранений пока нет. Первое появится здесь, когда вы снова сохранитесь в игре.</string>
+    <string name="kept_saves_full">На устройстве слишком мало свободного места, чтобы хранить прежние сохранения. Освободите место, и они снова будут храниться; сама игра по-прежнему сохраняется.</string>
     <string name="kept_save_title">Вернуть это сохранение?</string>
     <string name="kept_save_text">Сохранено: %1$s.\n\nНынешнее сохранение не пропадёт: оно попадёт в этот список. Игра перезапустится. Несохранённый прогресс теряется.</string>
     <string name="kept_save_go">Вернуть</string>
@@ -203,7 +204,11 @@
     <string name="backup_cemu">Выбрать папку Cemu</string>
     <string name="backup_cemu_hint">Переносит сразу всё сохранение игры из эмулятора Cemu. Выберите папку mlc01, папку, в которой она лежит, или папку самого сохранения.</string>
     <string name="backup_cemu_none">В этой папке нет сохранения Paper Mario: Color Splash.</string>
-    <string name="backup_cemu_region">Сохранение в этой папке от другой версии игры.\n\nВерсия сохранения: %1$s\nВаша игра: %2$s\n\nНичего не изменено.</string>
+    <string name="backup_cemu_limit">Поиск остановился после 4000 папок. Если ваше сохранение не найдено, выберите саму папку mlc01 из Cemu.</string>
+    <string name="backup_cemu_choose">Какое сохранение?</string>
+    <string name="backup_saved_on">Сохранено: %1$s</string>
+    <string name="backup_cemu_account">Учётная запись Cemu: %1$s</string>
+    <string name="backup_cemu_region">Это сохранение от другой версии игры.\n\nВерсия сохранения: %1$s\nВаша игра: %2$s\n\nОно работает и в вашей игре. Использовать его?</string>
     <string name="backup_cemu_damaged">Сохранение в этой папке неполное или повреждено. Ничего не изменено.</string>
     <string name="region_usa">США</string>
     <string name="region_eur">Европа</string>

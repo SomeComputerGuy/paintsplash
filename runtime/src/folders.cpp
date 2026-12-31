@@ -29,7 +29,6 @@ constexpr const char *kNames[kKinds] = {"game", "save", "states",
 #endif
 constexpr const char *kCopying = "-copying", *kRemoving = "-removing";
 constexpr const char *kJob = "job", *kPart = "part", *kOld = "old", *kLeft = "left", *kMade = "made";
-constexpr uint64_t kSpare = 32ull << 20;
 constexpr size_t kBuffer = 1 << 20;
 
 std::vector<const char*> parts(Kind kind) {

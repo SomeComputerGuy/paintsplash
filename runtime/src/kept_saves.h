@@ -20,6 +20,8 @@ std::vector<std::filesystem::path> all(const std::filesystem::path& home);
 
 bool settle(const std::filesystem::path& save, const std::filesystem::path& home, const std::function<bool()>& unchanged = nullptr);
 bool put_aside(const std::filesystem::path& save, const std::filesystem::path& home);
+bool same(const std::filesystem::path& a, const std::filesystem::path& b);  // the files of two saves; empty folders do not count
+bool room(const std::filesystem::path& save, const std::filesystem::path& home);
 bool latest_is(const std::filesystem::path& home, const std::filesystem::path& save);
 
 void start(const std::filesystem::path& home);

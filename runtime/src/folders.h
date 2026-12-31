@@ -22,6 +22,7 @@ std::filesystem::path base_of(Kind kind, const std::filesystem::path& chosen);
 
 uint64_t size_of(Kind kind, const std::filesystem::path& at);
 
+constexpr uint64_t kSpare = 32ull << 20;  // stays free besides a copy
 enum class Result { Done, Stopped, NoSpace, NotWritten, Different };
 struct Copy {
     Kind kind;

@@ -193,6 +193,7 @@
     <string name="opt_kept_saves">以前のセーブデータ</string>
     <string name="opt_kept_saves_hint">ゲーム内でセーブするたびに、その前のセーブデータを残します（最新の5つ）。ここから戻せます。</string>
     <string name="kept_saves_none">以前のセーブデータはまだありません。ゲーム内でもう一度セーブすると、ここに表示されます。</string>
+    <string name="kept_saves_full">空き容量が足りないため、以前のセーブデータを残せません。空きを増やすと、また残るようになります。ゲームのセーブはこれまでどおりできます。</string>
     <string name="kept_save_title">このセーブデータに戻しますか？</string>
     <string name="kept_save_text">セーブした日時：%1$s\n\n今のセーブデータはなくなりません。このリストに移ります。ゲームは再起動します。セーブしていない進行状況は失われます。</string>
     <string name="kept_save_go">戻す</string>
@@ -203,7 +204,11 @@
     <string name="backup_cemu">Cemuのフォルダーを選ぶ</string>
     <string name="backup_cemu_hint">エミュレーターCemuのセーブデータをまとめて取り込みます。Cemuのmlc01フォルダー、その上のフォルダー、またはセーブデータのフォルダーを選んでください。</string>
     <string name="backup_cemu_none">このフォルダーには「ペーパーマリオ カラースプラッシュ」のセーブデータがありません。</string>
-    <string name="backup_cemu_region">このフォルダーのセーブデータは、ゲームの別のバージョンのものです。\n\nセーブデータ：%1$s\nお使いのゲーム：%2$s\n\n何も変えていません。</string>
+    <string name="backup_cemu_limit">フォルダーを4000個まで調べて終わりました。セーブデータが見つからないときは、Cemuのmlc01フォルダーを直接選んでください。</string>
+    <string name="backup_cemu_choose">どのセーブデータにしますか？</string>
+    <string name="backup_saved_on">セーブした日時：%1$s</string>
+    <string name="backup_cemu_account">Cemuのアカウント：%1$s</string>
+    <string name="backup_cemu_region">これは、ゲームの別のバージョンのセーブデータです。\n\nセーブデータ：%1$s\nお使いのゲーム：%2$s\n\nお使いのゲームでも使えます。使いますか？</string>
     <string name="backup_cemu_damaged">このフォルダーのセーブデータは不完全か、こわれています。何も変えていません。</string>
     <string name="region_usa">アメリカ</string>
     <string name="region_eur">ヨーロッパ</string>

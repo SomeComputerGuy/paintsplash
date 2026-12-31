@@ -16,7 +16,6 @@
 #include <set>
 #include <thread>
 
-#include "../cemu_save.h"
 #include "../folders.h"
 #include "../kept_saves.h"
 #include "../release.h"
@@ -92,10 +91,10 @@ bool drop(const fs::path& path) {
     return true;
 }
 
-std::vector<fs::path> files_in(const fs::path& dir) {
+std::vector<fs::path> files_in(const fs::path& dir, const Stop& stop = nullptr) {
     std::vector<fs::path> out;
     std::error_code e;
-    for (fs::recursive_directory_iterator it(dir, e), end; !e && it != end; it.increment(e))
+    for (fs::recursive_directory_iterator it(dir, e), end; !e && it != end && !(stop && stop()); it.increment(e))
         if (it->is_regular_file(e)) out.push_back(it->path().lexically_relative(dir));
     std::sort(out.begin(), out.end());
     return out;
@@ -106,17 +105,6 @@ std::vector<fs::path> save_files(const fs::path& save) {
     for (const char* part : {"user", "common"})
         for (const fs::path& f : files_in(save / part)) out.push_back(part / f);
     return out;
-}
-
-std::string bytes_of(const fs::path& file) {
-    std::ifstream in(file, std::ios::binary);
-    return {std::istreambuf_iterator<char>(in), {}};
-}
-
-bool same(const fs::path& a, const fs::path& b) {
-    const auto files = save_files(a);
-    if (files != save_files(b)) return false;
-    return std::all_of(files.begin(), files.end(), [&](const fs::path& f) { return bytes_of(a / f) == bytes_of(b / f); });
 }
 
 std::vector<fs::path> kept_folders() {
@@ -151,7 +139,7 @@ bool keep(const fs::path& save) {
     std::error_code e;
     if (!fs::exists(save, e)) return true;
     const auto before = kept_folders();
-    if (!holds_save(save) || kept_saves::latest_is(g_data, save) || std::any_of(before.begin(), before.end(), [&](const fs::path& f) { return same(f, save); })) return drop(save);
+    if (!holds_save(save) || kept_saves::latest_is(g_data, save) || std::any_of(before.begin(), before.end(), [&](const fs::path& f) { return kept_saves::same(f, save); })) return drop(save);
     const std::string base = std::string(kKept) + stamp("-%Y%m%d-%H%M%S", time(nullptr));
     fs::path to = g_data / base;
     for (int i = 2; fs::exists(to, e); i++) to = g_data / (base + "-" + std::to_string(i));
@@ -239,7 +227,7 @@ std::string unzip(const fs::path& file) {
     return r == ARCHIVE_EOF ? "" : damaged;
 }
 
-std::string take(const fs::path& file) {
+std::string take_file(const fs::path& file) {
     std::error_code e;
     const std::string name = file.filename().string(), ending = fs::path(name).extension().string();
     if (ending == ".zip" || ending == ".ZIP") return unzip(file);
@@ -258,6 +246,8 @@ void copy_with_times(const fs::path& from, const fs::path& to, std::error_code& 
     if (const auto time = fs::last_write_time(from, ignored); !ignored) fs::last_write_time(to, time, ignored);
 }
 
+uint64_t mine() { return release::title_of(release::id()); }
+
 const char* region(uint64_t title) {
     release::Id id = release::Id::CS_USA;
     release::of_title(title, id);
@@ -273,6 +263,14 @@ Found look() {
         if (fs::is_regular_file(in / "states" / ("slot" + std::to_string(n) + ".bin"), e)) f.slots.push_back(n);
     f.parts.states = !f.slots.empty();
     return f;
+}
+
+Found with_saves(cemu_save::Found& seen, const char* nothing) {
+    Found found = seen.saves.size() == 1 ? take(seen.saves[0]) : look();
+    if (seen.saves.size() > 1) found.saves = std::move(seen.saves);
+    found.cut_short = seen.cut_short;
+    if (found.error.empty() && !found.parts.any() && found.saves.empty()) found.error = text(found.cut_short ? "backup_cemu_limit" : nothing);
+    return found;
 }
 
 }  // namespace
@@ -337,24 +335,26 @@ std::string write(const std::string& file, const Parts& parts) {
     return text("files_not_written");
 }
 
-Found read(const std::vector<std::string>& files) {
+Found read(const std::vector<std::string>& files, const Stop& stop) {
     forget();
     std::error_code e;
     std::string error;
+    cemu_save::Found saves;
     for (const std::string& f : files) {
         if (!fs::is_directory(f, e)) {
-            error = take(f);
-        } else if (cemu_save::look(f, release::title_of(release::id())).seen != cemu_save::Seen::Nothing) {
-            return read_cemu(f);
+            error = take_file(f);
         } else {
-            for (const fs::path& inside : files_in(f))
-                if (error.empty() && inside.extension() == ".bin") error = take(fs::path(f) / inside);
+            saves = cemu_save::look(f, mine(), stop);
+            if (std::any_of(saves.saves.begin(), saves.saves.end(), [](const auto& s) { return s.title != 0; })) continue;
+            for (const fs::path& inside : files_in(f, stop))
+                if (error.empty() && inside.extension() == ".bin" && (saves.saves.empty() || slot_of(inside.filename().string()))) error = take_file(fs::path(f) / inside);
         }
         if (!error.empty()) break;
     }
     if (const fs::path save = g_data / kIncoming / "save"; save_files(save) == std::vector<fs::path>{"user/cf.bin"}) fs::remove_all(save, e);
-    Found found = look();
-    found.error = !error.empty() ? text("backup_failed", {error}) : found.parts.any() ? "" : text("backup_nothing_files");
+    Found found;
+    if (error.empty()) found = with_saves(saves, "backup_nothing_files");
+    else found.error = text("backup_failed", {error});
     if (!found.error.empty()) forget();
     return found;
 }
@@ -372,25 +372,38 @@ Found read_kept(const std::string& folder) {
     return found;
 }
 
-Found read_cemu(const std::string& folder) {
+Found read_cemu(const std::string& folder, const Stop& stop) {
     forget();
-    const uint64_t mine = release::title_of(release::id());
-    const cemu_save::Found save = cemu_save::look(folder, mine);
-    Found found;
+    cemu_save::Found saves = cemu_save::look(folder, mine(), stop);
+    return with_saves(saves, "backup_cemu_none");
+}
+
+Found take(const cemu_save::Save& save) {
+    const fs::path to = g_data / kIncoming / "save";
     std::error_code e;
-    switch (save.seen) {
-    case cemu_save::Seen::Nothing: found.error = text("backup_cemu_none"); break;
-    case cemu_save::Seen::OtherRegion: found.error = text("backup_cemu_region", {text(region(save.title)), text(region(mine))}); break;
-    case cemu_save::Seen::Damaged: found.error = text("backup_cemu_damaged"); break;
-    case cemu_save::Seen::Save:
-        for (const auto& [part, files] : {std::pair("user", &save.user), std::pair("common", &save.common)})
-            for (const fs::path& f : *files)
-                if (!e) copy_with_times(f, g_data / kIncoming / "save" / part / f.filename(), e);
-        found = look();
-        if (e || !found.parts.save) found.error = text("backup_failed", {text("files_not_written")});
+    fs::remove_all(to, e);
+    Found found;
+    if (!save.whole) {
+        found.error = text("backup_cemu_damaged");
+        return found;
     }
-    if (!found.error.empty()) forget();
+    for (const auto& [part, files] : {std::pair("user", &save.user), std::pair("common", &save.common)})
+        for (const fs::path& f : *files)
+            if (!e) copy_with_times(f, to / part / f.filename(), e);
+    found = look();
+    if (e || !found.parts.save) found.error = text("backup_failed", {text("files_not_written")});
+    found.about = text("backup_saved_on", {day(save)});
+    if (const std::string who = whose(save); !who.empty()) found.about += "\n" + who;
+    if (save.title && save.title != mine()) found.about += "\n\n" + text("backup_cemu_region", {text(region(save.title)), text(region(mine()))});
     return found;
+}
+
+std::string day(const cemu_save::Save& save) { return stamp(kDay, save.saved); }
+
+std::string whose(const cemu_save::Save& save) {
+    std::string who = save.account.empty() ? "" : text("backup_cemu_account", {save.account});
+    if (save.title && save.title != mine()) who += (who.empty() ? "" : ", ") + text(region(save.title));
+    return who;
 }
 
 std::string restore(const Parts& parts, std::vector<int>& refused, bool from_kept) {
@@ -449,6 +462,8 @@ std::vector<Kept> kept() {
     return out;
 }
 
+bool room_to_keep() { return kept_saves::room(at(Kind::Save), g_data); }
+
 bool finish() {
     std::error_code e;
     bool ok = true;
@@ -457,7 +472,7 @@ bool finish() {
     if (holds_save(ready) && fs::exists(save.parent_path(), e)) {
         if (places::all().custom(Kind::Save)) {
             folders::Copy job{Kind::Save, ready, save, nullptr, "", 0, 0};
-            if (same(ready, save) || folders::copy(job) == folders::Result::Done) {
+            if (kept_saves::same(ready, save) || folders::copy(job) == folders::Result::Done) {
                 drop(ready);
                 if (!job.kept.empty() && kept_saves::latest_is(g_data, job.kept)) folders::remove(Kind::Save, job.kept);
             } else e = std::make_error_code(std::errc::io_error);
