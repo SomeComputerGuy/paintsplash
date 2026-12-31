@@ -39,7 +39,8 @@ import java.util.List;
 public final class MainActivity extends Activity implements SurfaceHolder.Callback, ControlsView.Listener {
     private static final String TAG = "paintsplash";
     static volatile MainActivity instance;
-    private static boolean libraryLoaded, started;
+    private static boolean libraryLoaded;
+    static boolean started;
 
     // screen layouts
     // "TV, GamePad on demand": the GamePad picture is shown instead of the TV picture (screen button)
