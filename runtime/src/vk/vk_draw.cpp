@@ -3534,14 +3534,7 @@ struct CachedView {
 static std::unordered_map<uint64_t, CachedView> g_views;
 static HotCache<VkImageView, 1024> g_views_hot;  // the frame's views first; cleared with g_views' erasures
 
-static VkImageView texture_view(Surface* s, Image& img, VkImageViewType type, const uint32_t* words) {
-    LATTE_SQ_TEX_RESOURCE_WORD1_N w1;
-    LATTE_SQ_TEX_RESOURCE_WORD4_N w4;
-    memcpy(&w1, &words[1], 4);
-    memcpy(&w4, &words[4], 4);
-    uint32_t sel[4];
-    texture_swizzle::components(LatteTexture_ReconstructGX2Format(w1, w4), words[4], sel);
-    if (s->fmt.depth) sel[0] = 0, sel[1] = 1, sel[2] = 2, sel[3] = 3;  // depth: shaders read .x
+static VkImageView swizzled_view(Surface* s, Image& img, VkImageViewType type, const std::array<uint32_t, 4>& sel) {
     uint64_t key = (uint64_t)(uintptr_t)img.image ^ ((uint64_t)type << 56) ^ ((uint64_t)(sel[0] | sel[1] << 4 | sel[2] << 8 | sel[3] << 12) << 40);
     if (VkImageView* hv = g_views_hot.find(key)) return *hv;
     auto it = g_views.find(key);
@@ -3582,6 +3575,16 @@ static VkImageView texture_view(Surface* s, Image& img, VkImageViewType type, co
     g_views[key] = {img.image, v};
     g_views_hot.put(key, v);
     return v;
+}
+
+static VkImageView texture_view(Surface* s, Image& img, VkImageViewType type, const uint32_t* words) {
+    LATTE_SQ_TEX_RESOURCE_WORD1_N w1;
+    LATTE_SQ_TEX_RESOURCE_WORD4_N w4;
+    memcpy(&w1, &words[1], 4);
+    memcpy(&w4, &words[4], 4);
+    std::array<uint32_t, 4> sel{0, 1, 2, 3};  // depth: shaders read .x
+    if (!s->fmt.depth) texture_swizzle::components(LatteTexture_ReconstructGX2Format(w1, w4), words[4], sel.data());
+    return swizzled_view(s, img, type, sel);
 }
 
 // Graphics > Picture quality > bloom strength (percent; 100 is the original game)
@@ -3728,13 +3731,13 @@ static Surface* feedback_copy(Surface* s, bool replaced) {
 }
 
 // The picture drawn anew from itself
-static void draw_anew(Surface* s, void (*pass)(Image&, Image&, bool, looks::Frame)) {
+static void draw_anew(Surface* s, void (*pass)(Image&, VkImageView, Image&, bool, looks::Frame)) {
     g_copy_read_too = true;  // the game's own copy is not lent for this
     Surface* const was = feedback_copy(s, true);
     if (!was) return;
     before_write(s->img, true);
     first_use(s->img, true);
-    pass(was->img, s->img, R.tv.srgb, get_framebuffer);
+    pass(was->img, swizzled_view(was, was->img, VK_IMAGE_VIEW_TYPE_2D, {0, 1, 2, 3}), s->img, R.tv.srgb, get_framebuffer);
     g_feedback_swaps.clear();
     s->img.contents = 0;
     s->img.lastPass = {};

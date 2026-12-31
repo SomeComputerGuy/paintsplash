@@ -3589,7 +3589,7 @@ bool present_frame_between() {
     const int placeMode = padOnly ? on.secondMode : on.tvMode;
     if (generate) fit(place, *to.picture, to.rect, size, placeMode);
     const std::optional<VkExtent2D> large = generate ? drawn_larger(*to.picture, place, size, placeMode) : std::nullopt;
-    const bool small = large && make_small(to.picture->img, format);
+    const bool small = large && looks::can_enlarge(large->width, large->height, bright, padOnly ? kPadPlace : kTvPlace, true) && make_small(to.picture->img, format);
     if (small) {
         to.size = {to.picture->img.width, to.picture->img.height};
         std::copy_n(std::array{0.0f, 0.0f, 1.0f, 1.0f}.data(), 4, to.rect);

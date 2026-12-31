@@ -261,8 +261,6 @@ Push sized(uint32_t w, uint32_t h, bool linear) {
     return p;
 }
 
-VkImageView whole(Image& img) { return attachment_view(img, 0); }
-
 void copied(Image& from, Image& to) {
     prepare(from, Use::COPY_SRC);
     prepare(to, Use::COPY_DST);
@@ -278,47 +276,55 @@ Colours colours() {
     return {(float)g_sharp / 100, (float)g_saturation / 100, (float)g_brightness / 100, (float)g_contrast / 100, (float)g_gamma / 100};
 }
 
-void smooth(Image& from, Image& to, bool linear, Frame frame) {
+void smooth(Image& from, VkImageView seen, Image& to, bool linear, Frame frame) {
     const uint32_t w = from.width, h = from.height;
     const Made &edge = made(EDGE, VK_FORMAT_R8G8_UNORM), &weight = made(WEIGHT, VK_FORMAT_R8G8B8A8_UNORM), &blend = made(BLEND, to.format);
-    if (!edge.pipe || !weight.pipe || !blend.pipe || !table(g_area, areaTexBytes, sizeof areaTexBytes, AREATEX_WIDTH, AREATEX_HEIGHT, VK_FORMAT_R8G8_UNORM) ||
+    if (!seen || !edge.pipe || !weight.pipe || !blend.pipe || !table(g_area, areaTexBytes, sizeof areaTexBytes, AREATEX_WIDTH, AREATEX_HEIGHT, VK_FORMAT_R8G8_UNORM) ||
         !table(g_search, searchTexBytes, sizeof searchTexBytes, SEARCHTEX_WIDTH, SEARCHTEX_HEIGHT, VK_FORMAT_R8_UNORM) || !ensure(g_edges, w, h, VK_FORMAT_R8G8_UNORM, edge.pass) ||
         !ensure(g_weights, w, h, VK_FORMAT_R8G8B8A8_UNORM, weight.pass))
         return copied(from, to);
     const Push push = sized(w, h, linear);
     for (Image* i : {&from, &g_area.img, &g_search.img}) prepare(*i, Use::SAMPLED);
     prepare(g_edges.img, Use::COLOR);
-    run(EDGE, edge, g_edges.fb, w, h, {whole(from)}, push);
+    run(EDGE, edge, g_edges.fb, w, h, {seen}, push);
     prepare(g_edges.img, Use::SAMPLED);
     prepare(g_weights.img, Use::COLOR);
     run(WEIGHT, weight, g_weights.fb, w, h, {g_edges.view, g_area.view, g_search.view}, push);
     prepare(g_weights.img, Use::SAMPLED);
     prepare(to, Use::COLOR);
-    const VkImageView view = whole(to);
-    run(BLEND, blend, frame(blend.pass, &view, 1, w, h), w, h, {whole(from), g_weights.view}, push);
+    const VkImageView view = attachment_view(to, 0);
+    run(BLEND, blend, frame(blend.pass, &view, 1, w, h), w, h, {seen, g_weights.view}, push);
 }
 
-void colour(Image& from, Image& to, bool linear, Frame frame) {
+void colour(Image& from, VkImageView seen, Image& to, bool linear, Frame frame) {
     const uint32_t w = from.width, h = from.height;
     const Made& m = made(COLOURS, to.format);
-    if (!m.pipe) return copied(from, to);
+    if (!seen || !m.pipe) return copied(from, to);
     const Colours c = colours();
     Push push = sized(w, h, linear);
     push.look[0] = c.saturation, push.look[1] = c.brightness, push.look[2] = c.contrast, push.look[3] = 1 / c.gamma;
     push.how[0] = c.sharp, push.how[2] = hdr::highest();
     prepare(from, Use::SAMPLED);
     prepare(to, Use::COLOR);
-    const VkImageView view = whole(to);
-    run(COLOURS, m, frame(m.pass, &view, 1, w, h), w, h, {whole(from)}, push);
+    const VkImageView view = attachment_view(to, 0);
+    run(COLOURS, m, frame(m.pass, &view, 1, w, h), w, h, {seen}, push);
 }
 
 bool enlarges() { return g_fsr.load(std::memory_order_relaxed); }
 
-Enlarged enlarge(const Source& from, uint32_t width, uint32_t height, bool bright, int place, bool between) {
-    const VkFormat format = bright ? hdr::kBetween : VK_FORMAT_R8G8B8A8_UNORM;
+static VkFormat large_format(bool bright) { return bright ? hdr::kBetween : VK_FORMAT_R8G8B8A8_UNORM; }
+static Target& large_picture(int place, bool between) { return between ? g_between : g_large[place][1]; }
+
+bool can_enlarge(uint32_t width, uint32_t height, bool bright, int place, bool between) {
+    const VkFormat format = large_format(bright);
     const Made &easu = made(EASU, format), &rcas = made(RCAS, format);
-    Target &first = g_large[place][0], &last = between ? g_between : g_large[place][1];
-    if (!easu.pipe || !rcas.pipe || !ensure(first, width, height, format, easu.pass) || !ensure(last, width, height, format, rcas.pass)) return {};
+    return easu.pipe && rcas.pipe && ensure(g_large[place][0], width, height, format, easu.pass) && ensure(large_picture(place, between), width, height, format, rcas.pass);
+}
+
+Enlarged enlarge(const Source& from, uint32_t width, uint32_t height, bool bright, int place, bool between) {
+    if (!can_enlarge(width, height, bright, place, between)) return {};
+    const Made &easu = made(EASU, large_format(bright)), &rcas = made(RCAS, large_format(bright));
+    Target &first = g_large[place][0], &last = large_picture(place, between);
     Push push;
     push.size[0] = (float)from.width, push.size[1] = (float)from.height, push.size[2] = (float)width, push.size[3] = (float)height;
     push.how[0] = bright ? hdr::kLight : 1, push.how[1] = from.linear, push.how[2] = bright && !from.kept ? hdr::kKept : 1;
