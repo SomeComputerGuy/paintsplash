@@ -208,8 +208,8 @@ bool on_a_display(const SDL_Rect& window) {
 }
 
 bool on_x11() { return !strcmp(SDL_GetCurrentVideoDriver(), "x11"); }
-void keep_display() {
-    if (on_x11()) display_keeper::start();
+void keep_display(const SDL_DisplayMode& mode) {
+    if (on_x11()) display_keeper::start(mode.w, mode.h);
 }
 
 void match_display() {
@@ -219,7 +219,7 @@ void match_display() {
     if (display_mode::same(SDL_GetWindowFullscreenMode(g_game.sdl), mode ? &*mode : nullptr)) return;
     if (mode) LOG("[window] full screen: %dx%d at %.2f Hz", mode->w, mode->h, mode->refresh_rate);
     else LOG("[window] full screen: the desktop's resolution");
-    if (mode && fullscreen()) keep_display();
+    if (mode && fullscreen()) keep_display(*mode);
     if (!SDL_SetWindowFullscreenMode(g_game.sdl, mode ? &*mode : nullptr)) LOG("[window] not possible: %s", SDL_GetError());
     if (!mode) display_keeper::stop();
 }
@@ -228,7 +228,7 @@ bool matched() { return g_game.sdl && fullscreen() && SDL_GetWindowFullscreenMod
 
 void full_screen(ANativeWindow& w, bool on) {
     if (on && &w == &g_game) match_display();
-    if (on && SDL_GetWindowFullscreenMode(w.sdl)) keep_display();
+    if (const SDL_DisplayMode* const mode = on ? SDL_GetWindowFullscreenMode(w.sdl) : nullptr) keep_display(*mode);
     const bool switches_back = !on && &w == &g_game && matched() && on_x11();
     const bool done = SDL_SetWindowFullscreen(w.sdl, on);
     if (switches_back) {

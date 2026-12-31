@@ -24,6 +24,10 @@ constexpr const char* kName = "--keep-display";
 constexpr int kReadyWithin = 3000;
 int g_tell = -1;
 
+struct Size {
+    int width = 0, height = 0;
+};
+
 #define X11_FUNCTIONS(F) F(XOpenDisplay) F(XSync) F(XGrabServer) F(XUngrabServer) F(XSetErrorHandler)
 #define XRANDR_FUNCTIONS(F) \
     F(XRRGetScreenResourcesCurrent) F(XRRFreeScreenResources) F(XRRGetCrtcInfo) F(XRRFreeCrtcInfo) F(XRRSetCrtcConfig) F(XRRSetScreenSize)
@@ -49,6 +53,7 @@ struct Library {
 struct Output {
     RRCrtc id;
     int x, y;
+    Size size;
     RRMode mode;
     Rotation rotation;
     std::vector<RROutput> outputs;
@@ -67,20 +72,21 @@ Displays look(const Library& x, Display* d) {
     for (int i = 0; i < r->ncrtc; i++) {
         XRRCrtcInfo* const c = x.XRRGetCrtcInfo(d, r, r->crtcs[i]);
         if (!c) continue;
-        if (c->mode) now.all.push_back({r->crtcs[i], c->x, c->y, c->mode, c->rotation, {c->outputs, c->outputs + c->noutput}});
+        if (c->mode) now.all.push_back({r->crtcs[i], c->x, c->y, {(int)c->width, (int)c->height}, c->mode, c->rotation, {c->outputs, c->outputs + c->noutput}});
         x.XRRFreeCrtcInfo(c);
     }
     x.XRRFreeScreenResources(r);
     return now;
 }
 
-void put_back(const Library& x, Display* d, const Displays& before) {
+// a display with another size than the game's was set by the player meanwhile and stays
+void put_back(const Library& x, Display* d, const Displays& before, Size game) {
     const Window root = DefaultRootWindow(d);
     const Displays now = look(x, d);
     std::vector<const Output*> changed;
     for (const Output& o : before.all)
         for (const Output& n : now.all)
-            if (n.id == o.id && n.mode != o.mode) changed.push_back(&o);
+            if (n.id == o.id && n.mode != o.mode && n.size.width == game.width && n.size.height == game.height) changed.push_back(&o);
     XRRScreenResources* const r = changed.empty() ? nullptr : x.XRRGetScreenResourcesCurrent(d, root);
     if (!r) return;
     x.XGrabServer(d);
@@ -94,8 +100,12 @@ void put_back(const Library& x, Display* d, const Displays& before) {
 
 }  // namespace
 
-void start() {
-    if (g_tell >= 0) return;
+void start(int width, int height) {
+    const Size game{width, height};
+    if (g_tell >= 0) {
+        (void)!write(g_tell, &game, sizeof game);
+        return;
+    }
     int orders[2], ready[2];
     if (pipe2(orders, O_CLOEXEC) != 0) return;
     if (pipe2(ready, O_CLOEXEC) != 0) {
@@ -121,13 +131,18 @@ void start() {
     char yes = 0;
     const bool there = child > 0 && poll(&p, 1, kReadyWithin) == 1 && read(ready[0], &yes, 1) == 1;
     close(ready[0]);
-    if (there) g_tell = orders[1];
-    else close(orders[1]);
+    if (!there) {
+        close(orders[1]);
+        return;
+    }
+    g_tell = orders[1];
+    (void)!write(g_tell, &game, sizeof game);
 }
 
 void stop() {
     if (g_tell < 0) return;
-    (void)!write(g_tell, "", 1);
+    const Size none;
+    (void)!write(g_tell, &none, sizeof none);
     close(std::exchange(g_tell, -1));
 }
 
@@ -146,8 +161,9 @@ int run(int argc, char** argv) {
     before.mm_height = DisplayHeightMM(d, DefaultScreen(d));
     (void)!write(out, "1", 1);
     close(out);
-    char told;
-    if (read(in, &told, 1) != 1) put_back(x, d, before);
+    Size game;
+    while (read(in, &game, sizeof game) == sizeof game) {}
+    if (game.width) put_back(x, d, before, game);
     return 0;
 }
 
