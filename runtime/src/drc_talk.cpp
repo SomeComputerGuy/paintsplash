@@ -112,9 +112,9 @@ HLE(drc_talk, TailScene) { c->r[4] = moved(ld32(c->r[31])) ? c->r[0] : ld32(c->r
 HLE(drc_talk, TailTarget) {
     const uint32_t window = c->r[5] = ld32(c->r[31]), frame = c->r[29];
     if (!moved(window)) return;
-    g_bubble_width = ldf32(frame + 8) - ldf32(frame);
+    g_bubble_width = (ldf32(frame + 8) - ldf32(frame)) / g_part.x;
     stf32(c->r[1] + 8, card_layout::across(g_part.x, kBubbleOf.x, false));
-    stf32(c->r[1] + 12, kBubbleOf.y);
+    stf32(c->r[1] + 12, kBubbleOf.y * g_part.y);
 }
 
 HLE(drc_talk, Speaker) {
