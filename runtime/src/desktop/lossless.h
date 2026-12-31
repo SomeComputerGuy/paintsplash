@@ -6,7 +6,7 @@
 
 namespace desktop::lossless {
 
-constexpr int kRate = 100, kNative = 1000, kNative120 = 2000, kNative90 = 3000, kNative180 = 4000;
+constexpr int kRate = 100, kNative = 1000, kNative120 = 2000, kNative90 = 3000, kNative180 = 4000, kNative240 = 5000;
 constexpr float kSlowDisplay = 45;
 
 void use(const std::string& data);

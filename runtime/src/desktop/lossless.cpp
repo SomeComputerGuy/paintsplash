@@ -101,11 +101,15 @@ bool there() {
     return fs::is_regular_file(g_dll, e);
 }
 
-int native_fps(int rate) { return rate >= kNative180 ? 180 : rate >= kNative90 ? 90 : rate >= kNative120 ? 120 : rate >= kNative ? 60 : 30; }
+int native_fps(int rate) { return rate >= kNative240 ? 240 : rate >= kNative180 ? 180 : rate >= kNative90 ? 90 : rate >= kNative120 ? 120 : rate >= kNative ? 60 : 30; }
 
 int chosen() {
     int wanted = options::number("frame_rate", 0);
     const float hz = windows::refresh_rate();
+    if (native_fps(wanted) == 240) {
+        if (hz * 1.1f >= 240) return wanted;
+        wanted = kNative180;
+    }
     if (const int fps = native_fps(wanted); fps % 90 == 0) {
         if (real60::even(fps, hz)) return wanted;
         if (real60::even(90, hz)) return kNative90;
