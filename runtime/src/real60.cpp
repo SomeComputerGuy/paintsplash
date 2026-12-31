@@ -809,6 +809,7 @@ HLE(paintsplash, Real60Step) {
     const int align = g_on ? g_parts : 1;
     const int whole = g_on ? g_parts : 2, times = fast_scene::races() ? 1 : fast_scene::g_unshown + 1;
     const bool fast = fast_scene::on();
+    const float ticks = ((float)c->f[12].ps0 - 0.1f) * scale;
     if (fast && reset) whole_steps(1.0f, limit, align, done, true);
     if (reset || times == 1) {
         g_owed = g_passed = 0;
