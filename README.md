@@ -242,6 +242,7 @@ The first time you open Paint Splash, it asks whether to check for updates each 
 - **Controls:** play by touch, with a controller, or with keyboard and mouse
 - **Languages:** every language of your release (the European one also has German, Italian, Dutch, Russian and Portuguese)
 - **Resolution:** sharper than on the Wii U, up to four times the resolution, depending on your display
+- **Colours and sharpness:** sharpening, saturation, brightness, contrast and gamma to your taste; at first exactly the game's own
 - **HDR:** the game's light above white on a TV or monitor with HDR, off from the start
 - **Frame rate:** smoother if your device can keep up, 60 or even 120 fps
 - **Cutouts on the top screen**
@@ -487,7 +488,7 @@ Paint Splash builds on ZeldaWWHDRecomp, its Android port, WindWakerHD-Android-Pl
 - The Color Splash "Improve Performance" Cemu graphic pack (CC0-1.0, `licenses/LICENSE-CC0.txt`): the built-in performance fix.
 
 **Libraries:**
-- **In `runtime/third_party/`:** [{fmt}](https://github.com/fmtlib/fmt) (MIT), [Zstandard](https://github.com/facebook/zstd) (BSD-3-Clause) and LZMA SDK (public domain)
+- **In `runtime/third_party/`:** [{fmt}](https://github.com/fmtlib/fmt) (MIT), [Zstandard](https://github.com/facebook/zstd) (BSD-3-Clause), [FidelityFX Super Resolution 1](https://github.com/GPUOpen-Effects/FidelityFX-FSR) (MIT) and LZMA SDK (public domain)
 - **Downloaded by the build:** glslang, Vulkan Memory Allocator, volk, libadrenotools, libarchive, XZ Utils and LLVM
 - **Also for computers:** SDL (Zlib), FFmpeg (LGPL-2.1-or-later) and stb_truetype
 - **Also for the Mac:** MoltenVK (Apache-2.0)

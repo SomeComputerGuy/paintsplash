@@ -543,20 +543,29 @@ layout(set=0,binding=1) uniform sampler2D nowImg;
 layout(set=0,binding=2) uniform sampler2D thenImg;
 layout(location=0) in vec2 uv;
 layout(location=0) out vec4 result;
-layout(push_constant) uniform P { vec4 curve; } p;
+layout(push_constant) uniform P { vec4 curve, look, how; } p;
 const vec3 kWeight = vec3(0.298912, 0.586611, 0.114478);
 vec3 shown(vec3 c) {
  c *= p.curve.x;
  float a = dot(c, kWeight) + 0.001, m = p.curve.z * a;
  return min(c * m * (m / (p.curve.y * p.curve.y) + 1.0) / (m + 1.0) / a, p.curve.w);
 }
+vec3 coloured(vec3 c) {  // colours.frag
+ c = max(c * p.look.y, 0.0);
+ if (p.how.y > 0.5) c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
+ c = (pow(c, vec3(p.look.w)) - 0.5) * p.look.z + 0.5;
+ c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, p.look.x), 0.0);
+ if (p.how.y > 0.5) c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
+ return min(c, p.curve.w);
+}
 void main() {
  ivec2 at = ivec2(gl_FragCoord.xy);
  vec3 scene = texelFetch(sceneImg, at, 0).rgb, now = texelFetch(nowImg, at, 0).rgb, then = texelFetch(thenImg, at, 0).rgb;
  result = vec4(scene, 1.0);
  if (now == then) return;
- vec3 was = shown(now);
- result.rgb = clamp(scene + (shown(then) - was) * min(1.0, (dot(scene, kWeight) + 0.02) / (dot(was, kWeight) + 0.02)), 0.0, p.curve.w);
+ vec3 was = shown(now), will = shown(then);
+ if (p.how.x > 0.5) was = coloured(was), will = coloured(will);
+ result.rgb = clamp(scene + (will - was) * min(1.0, (dot(scene, kWeight) + 0.02) / (dot(was, kWeight) + 0.02)), 0.0, p.curve.w);
 }
 )glsl";
 

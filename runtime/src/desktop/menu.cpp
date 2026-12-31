@@ -59,7 +59,7 @@ namespace fs = std::filesystem;
 
 constexpr int kFrame = 33, kStick = 20000, kRest = 8000, kPictureWidth = 336;
 constexpr Uint64 kRepeatAfter = 400, kRepeatEvery = 110, kPictureLater = 1500;
-constexpr int kMinutes[] = {0, 2, 5, 10}, kBloom[] = {0, 25, 50, 75, 100}, kShadows[] = {0, 1, 2}, kScales[] = {0, 50, 75, 100, 150, 200, 300, 400};
+constexpr int kMinutes[] = {0, 2, 5, 10}, kBloom[] = {0, 25, 50, 75, 100}, kAround[] = {70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120, 125, 130}, kSaturations[] = {0, 25, 50, 75, 90, 100, 110, 125, 150, 175, 200}, kShadows[] = {0, 1, 2}, kScales[] = {0, 50, 75, 100, 150, 200, 300, 400};
 constexpr int kBoosts = 15, kModsTab = 4;
 struct Language {
     const char *code, *name;
@@ -278,6 +278,21 @@ std::vector<Row> quality() {
     return rows;
 }
 
+std::vector<Row> looks() {
+    const auto percent = [](const auto& numbers) {
+        std::vector<std::string> names;
+        for (int n : numbers) names.push_back(std::to_string(n) + "%");
+        return names;
+    };
+    std::vector<std::string> sharp = percent(kBloom);
+    sharp[0] = text("opt_off");
+    return {title("opt_page_looks"), choice("opt_sharpening", "opt_sharpening_hint", "sharpening", kBloom, sharp, 0),
+            choice("opt_saturation", "opt_saturation_hint", "saturation", kSaturations, percent(kSaturations), 100),
+            choice("opt_brightness", "opt_brightness_hint", "brightness", kAround, percent(kAround), 100),
+            choice("opt_contrast", "opt_contrast_hint", "contrast", kAround, percent(kAround), 100),
+            choice("opt_gamma", "opt_gamma_hint", "gamma", kAround, percent(kAround), 100)};
+}
+
 Row task_perf() {
     Row r = toggle("opt_cs_task_perf", "opt_cs_task_perf_hint", "cs_task_perf", true);
     r.act = [](int on) {
@@ -374,7 +389,7 @@ std::vector<Row> graphics() {
     const Row profile{.kind = Row::Choice, .label = text("opt_profile"), .hint = text("opt_profile_hint"), .values = profiles::names(), .at = profiles::chosen(), .act = profiles::choose};
     std::vector<Row> rows = {heading("opt_group_picture"), profile, best_menu::row(scale_name, rate_name), page("opt_page_res", text("opt_page_res_hint"), resolutions),
             aspect(),
-            rate, lossless::row(), page("opt_page_quality", text("opt_page_quality_hint"), quality),
+            rate, lossless::row(), page("opt_page_quality", text("opt_page_quality_hint"), quality), page("opt_page_looks", text("opt_page_looks_hint"), looks),
             overlay::row(), heading("opt_page_screen"),
             {.kind = Row::Toggle, .label = text("pc_fullscreen"), .hint = fullscreen_key(), .values = on_off(), .at = windows::fullscreen(), .act = [](int on) { windows::set_fullscreen(on); }, .usual = 0},
             two};

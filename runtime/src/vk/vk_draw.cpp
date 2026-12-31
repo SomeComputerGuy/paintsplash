@@ -19,6 +19,7 @@ constexpr uint32_t kSgPsTex = 1u << 1, kSgVsTex = 1u << 2, kSgScissor = 1u << 3;
 #include "area_sample.h"
 #include "game_effects.h"
 #include "hdr.h"
+#include "looks.h"
 #include "shadow_blocks.h"
 #include "texture_swizzle.h"
 #include "hud_coverage.h"
@@ -3768,6 +3769,31 @@ static Surface* feedback_copy(Surface* s, bool replaced) {
                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, levels, r);
     return c;
 }
+
+// The picture drawn anew from itself
+static void draw_anew(Surface* s, void (*pass)(Image&, Image&, bool, looks::Frame)) {
+    g_copy_read_too = true;  // the game's own copy is not lent for this
+    Surface* const was = feedback_copy(s, true);
+    if (!was) return;
+    before_write(s->img, true);
+    first_use(s->img, true);
+    pass(was->img, s->img, R.tv.srgb, get_framebuffer);
+    g_feedback_swaps.clear();
+    s->img.contents = 0;
+    s->img.lastPass = {};
+    mark_gpu_written(s);
+}
+
+// The player's colours: where the game smooths the edges of its 3D picture, its counters and texts come after it
+struct Looks {
+    Surface* picture = nullptr;
+    ~Looks() {
+        const bool plain = picture && picture->img.image && picture->img.type == VK_IMAGE_TYPE_2D && picture->img.layers == 1 && picture->img.mips == 1 && picture->fmt.kind == FormatInfo::FLOAT;
+        if (!plain || scene_unseen() || !looks::colours().any()) return;
+        draw_anew(picture, looks::colour);
+        prep_invalidate();
+    }
+};
 
 // textures of one stage, resolved before the render pass begins
 // image pixels per guest pixel of a rescaled surface, x and y: the image's size over the guest's,
@@ -7850,7 +7876,11 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     }
     if (!vs || !ps || shader_state(vs) == CS_FAILED || shader_state(ps) == CS_FAILED) { g_skip[SK_NO_SHADER]++; return; }
     rp::scene_over();
-    if (ps->effect == game_effects::EDGE_SMOOTHING && game_effects::rewrites_own_picture(regs[mmCB_COLOR0_BASE], &regs[REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS])) rp::scene_ends(color_target(regs, 0), depth_target(regs));
+    Looks after;
+    if (ps->effect == game_effects::EDGE_SMOOTHING && game_effects::rewrites_own_picture(regs[mmCB_COLOR0_BASE], &regs[REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS])) {
+        after.picture = color_target(regs, 0);
+        rp::scene_ends(after.picture, depth_target(regs));
+    }
     if (effect_off(regs, ps->effect)) { g_skip[SK_EFFECT_OFF]++; return; }
     if (ps->effect == game_effects::DARK_CORNERS && !g_corners.redrawing && tall_picture()) {
         hold(g_corners, regs, prim, count, indexType, indexAddr, baseVertex, instances);
@@ -8135,7 +8165,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         replaced = replaced_targets(regs, coverKind, vs, ps, fs, indexType, indexAddr, baseVertex, colors, targetMask, w, h, k, ky);
     }
     uint32_t twinSlot = 0;
-    if ((replaced & 1) && mask == 1 && ps->effect == game_effects::EDGE_SMOOTHING && g_twin.asked == &colors[0]->img && !scene_unseen() && ps->mod &&
+    if ((replaced & 1) && mask == 1 && ps->effect == game_effects::EDGE_SMOOTHING && g_twin.asked == &colors[0]->img && !scene_unseen() && !looks::colours().any() && ps->mod &&
         colors[0]->fmt.kind == FormatInfo::FLOAT && std::none_of(colors + 1, colors + 8, [](const Surface* c) { return c != nullptr; }))
         if (const CovModule m = coverage_module(ps->mod, true); m.module)
             if (Surface* const t = twin_target(colors[0])) {

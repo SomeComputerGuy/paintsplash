@@ -1544,6 +1544,7 @@ final class OptionsMenu extends Dialog {
         pageRow(R.string.fg_title, !a.hasFrameGenDll() ? R.string.fg_not_installed
                 : a.frameGenDllTested() ? R.string.fg_dll_tested_hint : R.string.fg_dll_untested_hint, a.frameGenLabel(), this::frameGenPage);
         pageRow(R.string.opt_page_quality, R.string.opt_page_quality_hint, "", this::qualityPage);
+        pageRow(R.string.opt_page_looks, R.string.opt_page_looks_hint, "", this::looksPage);
         pageRow(R.string.opt_perf, R.string.opt_perf_hint, a.getString(a.prefs.getBoolean("perf_hud", false) ? R.string.opt_on : R.string.opt_off),
                 this::perfPage);
         screens();
@@ -1626,6 +1627,23 @@ final class OptionsMenu extends Dialog {
         usualNext = usual("fast_shaders", false) ? 1 : 0;
         toggle(R.string.opt_fast_shaders, R.string.opt_fast_shaders_hint, a.prefs.getBoolean("fast_shaders", Native.getOption("fast_shaders") != 0),
                on -> a.setBool("fast_shaders", on));
+    }
+
+    private void looksPage() {
+        pageTitle(R.string.opt_page_looks);
+        int[] around = {70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120, 125, 130};
+        look(R.string.opt_sharpening, R.string.opt_sharpening_hint, "sharpening", new int[] {0, 25, 50, 75, 100});
+        look(R.string.opt_saturation, R.string.opt_saturation_hint, "saturation", new int[] {0, 25, 50, 75, 90, 100, 110, 125, 150, 175, 200});
+        look(R.string.opt_brightness, R.string.opt_brightness_hint, "brightness", around);
+        look(R.string.opt_contrast, R.string.opt_contrast_hint, "contrast", around);
+        look(R.string.opt_gamma, R.string.opt_gamma_hint, "gamma", around);
+    }
+
+    private void look(int label, int hint, String key, int[] pcts) {
+        String[] names = new String[pcts.length];
+        for (int i = 0; i < pcts.length; i++) names[i] = key.equals("sharpening") && pcts[i] == 0 ? a.getString(R.string.opt_off) : pcts[i] + "%";
+        usualNext = indexOf(pcts, (int) SafeStart.STOCK.get(key));
+        choice(label, hint, names, indexOf(pcts, a.look(key)), i -> a.setLook(key, pcts[i]));
     }
 
     private void screens() {

@@ -14,6 +14,7 @@
 
 #include "between_draws.h"
 #include "hdr.h"
+#include "looks.h"
 #include "moving_draws.h"
 #include "real60.h"
 #include "reproj_shaders.h"
@@ -737,7 +738,8 @@ Input in_between(VkCommandBuffer cmd, const Input& scene, float time) {
         between::draw_over(cmd, light, time, ground);
     }
     const between::Curve c = between::curve();
-    const Push curve{{{c.exposure, c.white, c.key, hdr::highest()}}};
+    const looks::Colours own = looks::colours();
+    const Push curve{{{c.exposure, c.white, c.key, hdr::highest()}, {own.saturation, own.brightness, own.contrast, 1 / own.gamma}, {own.recolours() ? 1.0f : 0.0f, R.tv.srgb ? 1.0f : 0.0f}}};
     const ProfName mist("fog and blur");
     run_pass(cmd, "3D picture in between", S.scenePass, S.then, {scene, input(between::through_mist(cmd, *p.after, 0)), input(between::through_mist(cmd, light, time))}, {pipeline_for(kThen, S.scenePass), &curve});
     prepare(scene_depth(), Use::SAMPLED);

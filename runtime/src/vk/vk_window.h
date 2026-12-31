@@ -113,6 +113,11 @@ void set_vsync(bool v);
 void set_drc_window_tv(bool on);
 int bloom_strength();
 void set_bloom_strength(int pct);
+void set_sharpening(int pct);  // 0 to 100
+void set_saturation(int pct);  // these: 100 is the game's own picture
+void set_brightness(int pct);
+void set_contrast(int pct);
+void set_gamma(int pct);
 int shadows();
 void set_shadows(int v);
 bool sharp_shadows();

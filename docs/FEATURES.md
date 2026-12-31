@@ -38,6 +38,7 @@
 - HDR for a TV or monitor that has it: the light above white that the Wii U cut off, with a setting for the brightness of white (off by default)
 - Depth of field on or off
 - Bloom strength
+- Colours and sharpness: sharpening, saturation, brightness, contrast and gamma of the 3D picture; counters, texts and menus keep their own (nothing changed by default)
 - Fewer short stops in new places: many effects are prepared in the background while you play, from your own game files
 - Performance overlay
 - Find the best settings: measures for about a minute what the device can hold, then asks

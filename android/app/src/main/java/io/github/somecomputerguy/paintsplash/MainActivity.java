@@ -1512,6 +1512,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void applyOptions() {
         SafeStart.option("bloom_strength", prefs.getInt("bloom_strength", Native.getOption("bloom_strength")));
+        for (String key : LOOKS) SafeStart.option(key, look(key));
         SafeStart.option("edge_smoothing", prefs.getBoolean("edge_smoothing", true) ? 1 : 0);
         SafeStart.option("depth_of_field", prefs.getBoolean("depth_of_field", true) ? 1 : 0);
         SafeStart.option("shadows", shadows());
@@ -2524,9 +2525,17 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     /** the overlay's settings lines: the picture quality settings not at their default (the resolution and the driver are in ControlsView) */
     java.util.List<String> perfSettingsLines() {
-        return PerfLine.quality(Native.getOption("edge_smoothing") != 0, Native.getOption("depth_of_field") != 0,
+        java.util.List<String> l = PerfLine.quality(Native.getOption("edge_smoothing") != 0, Native.getOption("depth_of_field") != 0,
                 Native.getOption("bloom_strength"), Native.getOption("shadows"), Native.getOption("sharp_shadows") != 0, Native.getOption("aniso") != 0,
                 Native.getOption("fast_shaders") != 0);
+        int sharp = SafeStart.used("sharpening", look("sharpening"));
+        if (sharp > 0) l.add("Sharpened " + sharp + "%");
+        for (String key : LOOKS)
+            if (!key.equals("sharpening") && SafeStart.used(key, look(key)) != 100) {
+                l.add("Own colours");
+                break;
+            }
+        return l;
     }
 
     // "Qualcomm Adreno driver v762.24 (07/17/24)" -> "Qualcomm v762.24",
@@ -3252,6 +3261,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
 
     private final SharedPreferences.OnSharedPreferenceChangeListener profileWatch = Profiles::watch;
+
+    static final String[] LOOKS = {"sharpening", "saturation", "brightness", "contrast", "gamma"};
+
+    int look(String key) { return prefs.getInt(key, (int) SafeStart.STOCK.get(key)); }
+
+    void setLook(String key, int pct) {
+        prefs.edit().putInt(key, pct).apply();
+        SafeStart.option(key, pct);
+    }
 
     void setBloom(int pct) {
         prefs.edit().putInt("bloom_strength", pct).apply();

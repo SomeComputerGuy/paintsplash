@@ -17,7 +17,7 @@ final class SafeStart {
             Map.entry("res_scale", 100), Map.entry("res_scale_drc", 100), Map.entry("dyn_res_min", 0),
             Map.entry("tv_aspect", 0), Map.entry("drc_shape", DrcShape.FIT), Map.entry("title_once", 0),
             Map.entry("cut_top", false), Map.entry("both_below", false),
-            Map.entry("bloom_strength", 100), Map.entry("edge_smoothing", 1), Map.entry("depth_of_field", 1),
+            Map.entry("bloom_strength", 100), Map.entry("sharpening", 0), Map.entry("saturation", 100), Map.entry("brightness", 100), Map.entry("contrast", 100), Map.entry("gamma", 100), Map.entry("edge_smoothing", 1), Map.entry("depth_of_field", 1),
             Map.entry("shadows", 2), Map.entry("sharp_shadows", 0), Map.entry("hdr_white", 0), Map.entry("aniso", 0),
             Map.entry(FrameRate.KEY_60, false), Map.entry("fps_generated", false), Map.entry("fg_enabled", false), Map.entry("frame_rate", FrameRate.OFF),
             Map.entry("auto_state", 0), Map.entry("surround_sound", 0), Map.entry("leave_state", false), Map.entry("perf_hud", false),

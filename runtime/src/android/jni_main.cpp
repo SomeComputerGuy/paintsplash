@@ -715,6 +715,11 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     std::string n = jstr(env, name);
     if (n != "capture" && n != "memory_headroom" && n != "memory_threshold") crash_info::option(n, value);
     if (n == "bloom_strength") gfx::set_bloom_strength(value);
+    else if (n == "sharpening") gfx::set_sharpening(value);
+    else if (n == "saturation") gfx::set_saturation(value);
+    else if (n == "brightness") gfx::set_brightness(value);
+    else if (n == "contrast") gfx::set_contrast(value);
+    else if (n == "gamma") gfx::set_gamma(value);
     else if (n == "edge_smoothing") gfx::set_edge_smoothing(value != 0);
     else if (n == "depth_of_field") gfx::set_depth_of_field(value != 0);
     else if (n == "shadows") gfx::set_shadows(value);

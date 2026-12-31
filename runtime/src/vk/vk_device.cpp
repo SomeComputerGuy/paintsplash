@@ -35,6 +35,7 @@
 #include "../last_pictures.h"
 #include "gx2/gx2.h"
 #include "hdr.h"
+#include "looks.h"
 #include "fg_pace.h"
 #include "lsfg.h"
 #include "reproj.h"
@@ -4594,6 +4595,7 @@ struct PlayedWith {
     float flow = 0, tv = 0, drc = 0;
     int shadows = 0;
     bool fine = false, blur = false, smooth = false, aniso = false, sharp = false;
+    looks::Colours colours;
     bool operator==(const PlayedWith&) const = default;
 };
 static PlayedWith played_with() {
@@ -4611,6 +4613,7 @@ static PlayedWith played_with() {
     resolution_wanted(scales);
     p.tv = scales[0], p.drc = scales[1];
     p.shadows = shadows(), p.blur = depth_of_field(), p.smooth = edge_smoothing(), p.aniso = aniso_enabled(), p.sharp = sharp_shadows();
+    p.colours = looks::colours();
     return p;
 }
 static LastPictures g_played;  // all with g_played_with and at one place
