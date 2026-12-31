@@ -56,6 +56,7 @@
 #include "profiles.h"
 #include "stage.h"
 #include "steam_overlay.h"
+#include "teach.h"
 #include "updater.h"
 #include "wayland_startup.h"
 
@@ -351,6 +352,7 @@ int run(int argc, char** argv) {
     if (!places::lock()) return say(stage, a.windows, ui::text("pc_running"));
     if (!places::change(stage, a.windows)) leave();
     options::load(places::all().at(Kind::Settings).string());
+    teach::recall();
     profiles::first_start();
     if (getenv(kSafeMode)) options::plain();
     if (options::number("forget_shaders", 0)) {

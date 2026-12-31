@@ -45,6 +45,15 @@
     <string name="opt_slot_incompatible">%1$s · from another version of Paint Splash, can\'t be loaded</string>
     <string name="pc_menu_tag">Menu</string>
     <string name="pc_keys_note">Choose a Wii U button, then press the key for it. If that key is already in use, the two swap, so every Wii U button keeps a key. Esc always opens the settings, %1$s the second window, %2$s full screen. In the settings, the arrow keys, Enter and Esc always work, and so do the keys chosen here.</string>
+    <string name="teach_title">Controller that is not recognised</string>
+    <string name="teach_hint">If a controller does nothing in the game: press its buttons one after another, and from then on it works</string>
+    <string name="teach_begin">Press any button on the controller.</string>
+    <string name="teach_offer">%1$s is connected, but Paint Splash does not know its buttons.\n\nTo set it up, press any button on it. Then press its buttons one after another as asked, and from then on it works.</string>
+    <string name="teach_none">All connected controllers are recognised and work without this.\n\nIf yours is missing, check that it is connected and switched on.</string>
+    <string name="teach_step">Press this one (%1$s of %2$s)</string>
+    <string name="teach_step_text">Not on your controller? Press a button you already used, or choose Skip.</string>
+    <string name="teach_skip">Skip</string>
+    <string name="teach_too_few">The bottom and the right face button are needed at least. Nothing was changed.</string>
     <string name="pc_drop_file">The file chooser could not be opened. Drop the file on this window instead.</string>
     <string name="pc_not_deleted">Some files could not be deleted. Try it again.</string>
     <string name="backup_import_how">Choose a backup (PaintSplash-...zip) made here or by Paint Splash on Android, or drop it on this window. Single files work too: those of a game save (data00.bin, pr.bin, cf.bin), also from Cemu, or slot1–5.bin and .png of save states. Choose them together.</string>

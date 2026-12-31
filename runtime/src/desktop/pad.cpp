@@ -23,6 +23,7 @@
 #include "pointer.h"
 #include "shortcuts.h"
 #include "steam_overlay.h"
+#include "teach.h"
 
 namespace desktop::pad {
 namespace {
@@ -64,7 +65,7 @@ std::thread g_player;
 Uint64 g_tap_until = 0, g_hold_since = 0;
 uint32_t g_tap = 0, g_ignored = 0;
 int g_hold_code = controls::kNone;
-SDL_JoystickID g_hold_pad = 0, g_new = 0;
+SDL_JoystickID g_hold_pad = 0, g_new = 0, g_unknown = 0;
 bool g_held = false, g_settings = false, g_rumble = true, g_keys_used = false;
 game_menu::Input g_input = game_menu::Input::Touch;
 
@@ -284,11 +285,13 @@ void init() {
         for (int i = 0; i < n; i++) add(ids[i]);
         SDL_free(ids);
     }
+    teach::open();
     tell_marks();
     g_player = std::thread(play);
 }
 
 void event(const SDL_Event& e) {
+    if (teach::event(e) && !g_held && !steam_overlay::open()) g_unknown = e.jbutton.which;
     switch (e.type) {
     case SDL_EVENT_KEYMAP_CHANGED: tell_marks(); break;
     case SDL_EVENT_GAMEPAD_ADDED: add(e.gdevice.which); break;
@@ -480,6 +483,13 @@ bool take_new(controls::Pad& pad) {
     if (!p) return false;
     pad = p->about;
     return true;
+}
+
+SDL_JoystickID take_unknown() { return std::exchange(g_unknown, 0); }
+
+void taught(SDL_JoystickID id) {
+    remove(id);
+    add(id);
 }
 
 void close() {

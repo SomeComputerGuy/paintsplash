@@ -726,6 +726,9 @@ Wish tick() {
         } else if (controls::Pad pad; pad::take_new(pad)) {
             show(true);
             if (is_open()) controls_menu::offer(pad, [] { g_leaving = true; });
+        } else if (const SDL_JoystickID id = pad::take_unknown()) {
+            show(true);
+            if (is_open()) controls_menu::offer_lesson(id, [] { g_leaving = true; });
         }
         return g_wish;
     }

@@ -11,6 +11,7 @@ namespace desktop::controls_menu {
 
 std::vector<ui::Row> rows();
 void offer(const controls::Pad& pad, std::function<void()> end);
+void offer_lesson(SDL_JoystickID unknown, std::function<void()> end);
 bool event(const SDL_Event& e);
 void tick();
 void reset();

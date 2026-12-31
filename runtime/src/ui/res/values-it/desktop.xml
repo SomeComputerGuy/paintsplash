@@ -45,6 +45,15 @@
     <string name="opt_slot_incompatible">%1$s · da un\'altra versione di Paint Splash, non si può caricare</string>
     <string name="pc_menu_tag">Menu</string>
     <string name="pc_keys_note">Scegli un pulsante Wii U, poi premi il tasto da usare. Se quel tasto è già in uso, i due si scambiano, così ogni pulsante mantiene un tasto. Esc apre sempre le impostazioni, %1$s la seconda finestra, %2$s lo schermo intero. Nelle impostazioni funzionano sempre le frecce, Invio ed Esc, oltre ai tasti scelti qui.</string>
+    <string name="teach_title">Controller non riconosciuto</string>
+    <string name="teach_hint">Se un controller non fa nulla nel gioco: premi i suoi pulsanti uno dopo l\'altro e da quel momento funziona</string>
+    <string name="teach_begin">Premi un pulsante qualsiasi del controller.</string>
+    <string name="teach_offer">%1$s è collegato, ma Paint Splash non conosce i suoi pulsanti.\n\nPer configurarlo, premi un suo pulsante qualsiasi. Poi premi i pulsanti uno dopo l\'altro come richiesto e da quel momento funziona.</string>
+    <string name="teach_none">Tutti i controller collegati sono riconosciuti e funzionano senza questo.\n\nSe manca il tuo, controlla che sia collegato e acceso.</string>
+    <string name="teach_step">Premi questo (%1$s di %2$s)</string>
+    <string name="teach_step_text">Il tuo controller non ce l\'ha? Premi un pulsante già usato o scegli Salta.</string>
+    <string name="teach_skip">Salta</string>
+    <string name="teach_too_few">Servono almeno il pulsante in basso e quello a destra dei quattro sulla destra. Non è stato cambiato nulla.</string>
     <string name="pc_drop_file">Impossibile aprire il selettore dei file. Trascina invece il file su questa finestra.</string>
     <string name="pc_not_deleted">Non è stato possibile eliminare alcuni file. Riprova.</string>
     <string name="backup_import_how">Scegli un backup (PaintSplash-...zip) fatto qui o con Paint Splash su Android, oppure trascinalo su questa finestra. Vanno bene anche file singoli: quelli di un salvataggio (data00.bin, pr.bin, cf.bin), anche di Cemu, o slot1–5.bin e .png degli stati. Sceglili insieme.</string>

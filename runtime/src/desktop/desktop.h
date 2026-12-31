@@ -91,6 +91,8 @@ controls::ButtonMap map_of(SDL_JoystickID id);
 void maps_changed();
 void tell_marks();
 bool take_new(controls::Pad& pad);
+SDL_JoystickID take_unknown();
+void taught(SDL_JoystickID id);
 }  // namespace pad
 
 class Stage;

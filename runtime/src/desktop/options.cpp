@@ -203,6 +203,12 @@ std::string word(const std::string& name, const std::string& otherwise) {
     return it == g_values.end() ? otherwise : it->second;
 }
 
+std::map<std::string, std::string> all_of(const std::string& start) {
+    std::map<std::string, std::string> all;
+    for (auto it = g_values.lower_bound(start); it != g_values.end() && it->first.starts_with(start); ++it) all.insert(*it);
+    return all;
+}
+
 void set(const std::string& name, const std::string& value) {
     g_plain.erase(name);
     g_values[name] = value;

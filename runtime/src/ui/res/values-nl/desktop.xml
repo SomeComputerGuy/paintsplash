@@ -45,6 +45,15 @@
     <string name="opt_slot_incompatible">%1$s · van een andere versie van Paint Splash, kan niet worden geladen</string>
     <string name="pc_menu_tag">Menu</string>
     <string name="pc_keys_note">Kies een Wii U-knop en druk op de toets ervoor. Is die toets al in gebruik, dan wisselen de twee, zodat elke knop een toets houdt. Esc opent altijd de instellingen, %1$s het tweede venster, %2$s het volledige scherm. In de instellingen werken altijd de pijltoetsen, Enter en Esc, en ook de toetsen die je hier kiest.</string>
+    <string name="teach_title">Controller wordt niet herkend</string>
+    <string name="teach_hint">Doet een controller niets in het spel: druk zijn knoppen een voor een in en vanaf dan werkt hij</string>
+    <string name="teach_begin">Druk op een willekeurige knop van de controller.</string>
+    <string name="teach_offer">%1$s is verbonden, maar Paint Splash kent zijn knoppen niet.\n\nDruk op een willekeurige knop ervan om hem in te stellen. Druk daarna de knoppen een voor een in zoals gevraagd en vanaf dan werkt hij.</string>
+    <string name="teach_none">Alle verbonden controllers worden herkend en werken zonder dit.\n\nOntbreekt die van jou, controleer dan of hij verbonden is en aanstaat.</string>
+    <string name="teach_step">Druk op deze (%1$s van %2$s)</string>
+    <string name="teach_step_text">Zit die niet op je controller? Druk op een knop die je al gebruikt hebt of kies Overslaan.</string>
+    <string name="teach_skip">Overslaan</string>
+    <string name="teach_too_few">Minstens de onderste en de rechter van de vier knoppen rechts zijn nodig. Er is niets veranderd.</string>
     <string name="pc_drop_file">De bestandskiezer kon niet worden geopend. Sleep het bestand in plaats daarvan naar dit venster.</string>
     <string name="pc_not_deleted">Sommige bestanden konden niet worden verwijderd. Probeer het opnieuw.</string>
     <string name="backup_import_how">Kies een back-up (PaintSplash-...zip) die hier of met Paint Splash op Android is gemaakt, of sleep hem naar dit venster. Losse bestanden kan ook: die van een spel-save (data00.bin, pr.bin, cf.bin), ook uit Cemu, of slot1–5.bin en .png van save states. Kies ze samen.</string>

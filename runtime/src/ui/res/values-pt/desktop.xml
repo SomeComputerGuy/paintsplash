@@ -45,6 +45,15 @@
     <string name="opt_slot_incompatible">%1$s · de outra versão do Paint Splash, não pode ser carregado</string>
     <string name="pc_menu_tag">Menu</string>
     <string name="pc_keys_note">Escolhe um botão da Wii U e prime a tecla para ele. Se essa tecla já estiver em uso, as duas trocam, e assim cada botão fica com uma tecla. Esc abre sempre as definições, %1$s a segunda janela, %2$s o ecrã inteiro. Nas definições funcionam sempre as setas, Enter e Esc, e também as teclas escolhidas aqui.</string>
+    <string name="teach_title">Comando não reconhecido</string>
+    <string name="teach_hint">Se um comando não faz nada no jogo: prime os botões um a um e a partir daí funciona</string>
+    <string name="teach_begin">Prime qualquer botão do comando.</string>
+    <string name="teach_offer">%1$s está ligado, mas o Paint Splash não conhece os seus botões.\n\nPara o configurar, prime qualquer botão do comando. Depois prime os botões um a um, como pedido, e a partir daí funciona.</string>
+    <string name="teach_none">Todos os comandos ligados são reconhecidos e funcionam sem isto.\n\nSe falta o teu, verifica se está ligado.</string>
+    <string name="teach_step">Prime este (%1$s de %2$s)</string>
+    <string name="teach_step_text">O teu comando não o tem? Prime um botão que já usaste ou escolhe Saltar.</string>
+    <string name="teach_skip">Saltar</string>
+    <string name="teach_too_few">São precisos pelo menos o botão de baixo e o da direita dos quatro à direita. Nada foi alterado.</string>
     <string name="pc_drop_file">Não foi possível abrir o seletor de ficheiros. Larga antes o ficheiro nesta janela.</string>
     <string name="pc_not_deleted">Não foi possível apagar alguns ficheiros. Tenta de novo.</string>
     <string name="backup_import_how">Escolhe uma cópia de segurança (PaintSplash-...zip) feita aqui ou com o Paint Splash no Android, ou larga-a nesta janela. Também servem ficheiros soltos: os de um jogo guardado (data00.bin, pr.bin, cf.bin), também do Cemu, ou slot1–5.bin e .png de estados guardados. Escolhe-os juntos.</string>
