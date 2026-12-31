@@ -373,6 +373,17 @@ void set_fullscreen(bool on) {
     options::set("fullscreen", on);
 }
 
+Options place() {
+    Options o = g_options;
+    if (fullscreen()) {
+        o.x = o.y = SDL_WINDOWPOS_CENTERED_DISPLAY(SDL_GetDisplayForWindow(g_game.sdl));
+        return o;
+    }
+    SDL_GetWindowSize(g_game.sdl, &o.width, &o.height);
+    SDL_GetWindowPosition(g_game.sdl, &o.x, &o.y);
+    return o;
+}
+
 float refresh_rate() {
     const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(g_game.sdl ? SDL_GetDisplayForWindow(g_game.sdl) : SDL_GetPrimaryDisplay());
     return mode && mode->refresh_rate > 0 ? mode->refresh_rate : 60;

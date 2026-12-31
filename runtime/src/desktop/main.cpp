@@ -554,7 +554,11 @@ int run(int argc, char** argv) {
     overlay::hide();
     level_page::stop();
     pad::close();
+    std::string size, at;
     if (windows::shown()) {
+        const windows::Options place = windows::place();
+        size = std::to_string(place.width) + "x" + std::to_string(place.height);
+        at = std::to_string(place.x) + "," + std::to_string(place.y);
         last_session::leave();
         windows::keep_answering(finish_saves);
         std::thread([] {
@@ -573,6 +577,12 @@ int run(int argc, char** argv) {
     if (wish == Wish::Restart || wish == Wish::Plain) {
         if (wish == Wish::Plain) setenv(kSafeMode, "1", 1);
         else unsetenv(kSafeMode);
+        for (auto [name, value] : {std::pair("--size", &size), std::pair("--at", &at)}) {
+            if (value->empty()) continue;
+            const auto old = std::find_if(again.begin(), again.end() - 1, [&](const char* s) { return s && !strcmp(s, name); });
+            if (old != again.end() - 1) *(old + 1) = value->data();
+            else again.insert(again.end() - 1, {const_cast<char*>(name), value->data()});
+        }
         LOG("[exit] starting again");
         return start_new();
     }

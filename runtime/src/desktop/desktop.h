@@ -36,6 +36,7 @@ int count();
 bool wide();
 bool fullscreen();
 void set_fullscreen(bool on);
+Options place();
 float refresh_rate();
 SDL_Window* game();
 bool pad_size(int& width, int& height);
