@@ -307,7 +307,7 @@ float library_gain(const Voice& v) {
     if (!ld32(v.vpb + kVpbCallbackEx)) return 1.0f;
     float power[2] = {};
     for (int c = 0; c < 4; c++)
-        for (const ChMix& m : v.tv[c]) power[c / 2] += (float)m.vol * (float)m.vol;
+        for (const ChMix& m : v.tv[c]) power[c & 1] += (float)m.vol * (float)m.vol;
     return 1.0f / std::sqrt(surround_mix::library_turned_down(power[0], power[1]));
 }
 
