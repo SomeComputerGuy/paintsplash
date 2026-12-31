@@ -1,5 +1,5 @@
-// The battle card menu: the left stick only moves along the cards, and its panels can move in faster.
-// Both ideas from Color-Splash-NX and Color Splash Recolored (MPL-2.0).
+// The battle card menu: the left stick only moves along the cards, and its panels can move in faster. No crash without a card in the hand.
+// The first two ideas from Color-Splash-NX and Color Splash Recolored (MPL-2.0).
 #include "card_menu.h"
 
 #include <atomic>
@@ -12,7 +12,7 @@ namespace card_menu {
 namespace {
 const release::Data kBattlePhases{0x100B5F48}, kUi{0x100B5F44};
 const release::Code kPresses{0x021924CC};
-constexpr uint32_t kPhases = 0x18, kPhase = 0x64, kPicksCards = 6, kPart = 0x10, kPlayer = 3, kWindow = 0x1C, kStep = 0x2C2C, kAsks = 2;
+constexpr uint32_t kPhases = 0x18, kPhase = 0x64, kPicksCards = 6, kPart = 0x10, kPlayer = 3, kWindow = 0x1C, kStep = 0x2C2C, kAsks = 2, kPanel = 0x668;
 
 std::atomic<bool> g_fast{false};
 
@@ -21,8 +21,10 @@ bool ok(uint32_t p) { return p >= mem::kMem2Start && p <= mem::kMem2End - 0x3000
 
 // the presses as the card menu reads them, without the bits 0x00800000 (stick up: confirm) and 0x00400000 (stick down: back)
 std::string patch() {
-    char text[128];
-    snprintf(text, sizeof text, "[CardMenu]\nmoduleMatches = 0x7467d6cf, 0xca6b9a52\n0x%08X = rlwinm r3, r31, 0, 10, 7\n", (uint32_t)kPresses);
+    char text[320];
+    snprintf(text, sizeof text, "[CardMenu]\nmoduleMatches = 0x7467d6cf, 0xca6b9a52\n0x%08X = rlwinm r3, r31, 0, 10, 7\n"
+             "[CardMenuUSv0]\nmoduleMatches = 0x7467d6cf\n0x021992A8 = bla import.card_menu.NamesCard\n"
+             "[CardMenuEUv0]\nmoduleMatches = 0xca6b9a52\n0x021992BC = bla import.card_menu.NamesCard\n", (uint32_t)kPresses);
     return text;
 }
 
@@ -35,5 +37,11 @@ int unseen_steps() {
     if (!ok(phases) || ld32(phases + kPhase) != kPicksCards || !ok(window)) return 0;
     const uint32_t turn = ld32(phases + kPhases + 4 * kPicksCards);
     return ok(turn) && (ld32(turn + kPart) != kPlayer || ld32(window + kStep) < kAsks) ? 2 : 0;
+}
+
+// The name of the chosen card is only written in phase 6. With an empty hand the game still takes card 0 as chosen and follows a pointer that was never set.
+HLE(card_menu, NamesCard) {
+    const uint32_t panel = ld32(kUi) + kPanel;
+    c->r[0] = ld32(panel + 8) == ld32(panel + 4) ? 0 : ld32(c->r[12] + kPhase);
 }
 }
