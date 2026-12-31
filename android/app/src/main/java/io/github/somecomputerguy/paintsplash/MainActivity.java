@@ -1255,6 +1255,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private String songKeys() {
         boolean keys = setupKeys;
         for (int id : InputDevice.getDeviceIds()) keys |= !controllerConnected() && InputMapper.keyboard(InputDevice.getDevice(id));
+        if (!keys && !controllerConnected()) return "";
         String all = "";
         for (boolean right : new boolean[] {true, false}) {
             String name = right ? "R" : "L";
