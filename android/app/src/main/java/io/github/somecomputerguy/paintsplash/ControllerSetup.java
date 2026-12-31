@@ -108,7 +108,7 @@ final class ControllerSetup {
             if (markName(code).isEmpty()) continue;
             String what = gameNames(m, code);
             TextView r = new TextView(a);
-            r.setText(markName(code) + "  →  " + what);
+            r.setText(InputMapper.word(a, markName(code)) + "  →  " + what);
             r.setTextColor(GameUi.INK);
             r.setTextSize(15);
             r.setPadding(px(10), px(3), px(10), px(3));

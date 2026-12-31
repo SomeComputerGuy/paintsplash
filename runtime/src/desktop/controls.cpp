@@ -165,12 +165,20 @@ std::vector<std::string> names(bool easy) {
     return n;
 }
 
+// The game's text fonts have neither PlayStation's signs nor the minus sign: one of them would bring the whole sentence in another font
+std::string word(const std::string& mark) {
+    static constexpr const char* kWords[][2] = {{"\u2715", "btn_cross"}, {"\u25CB", "btn_circle"}, {"\u25A1", "btn_square"}, {"\u25B3", "btn_triangle"}};
+    for (const auto& w : kWords)
+        if (mark == w[0]) return text(w[1]);
+    return mark == "\u2212" ? "\u2013" : mark;
+}
+
 std::string mark(const Pad& pad, int code) {
     static constexpr struct {
         const char *text, *shape;
     } kOther[] = {{"A", "btn_cross"}, {"B", "btn_circle"}, {"X", "btn_square"}, {"Y", "btn_triangle"}};
     const std::string name = short_mark(pad, code);
-    if (!pad.key.empty()) return name.empty() ? "\u2014" : name;
+    if (!pad.key.empty()) return name.empty() ? "\u2014" : word(name);
     for (int i = 0; i < 4; i++)
         if (code == kFace[i]) return std::string(kOther[i].text) + " / " + text(kOther[i].shape);
     switch (code) {

@@ -297,6 +297,17 @@ final class InputMapper {
         return l;
     }
 
+    /** a mark as it stands in a sentence: the game's text font has no PlayStation signs and would give way to another one */
+    static String word(Context c, String mark) {
+        switch (mark) {
+            case "✕": return c.getString(R.string.btn_cross);
+            case "○": return c.getString(R.string.btn_circle);
+            case "□": return c.getString(R.string.btn_square);
+            case "△": return c.getString(R.string.btn_triangle);
+            default: return mark;
+        }
+    }
+
     /** as name(), with its place for the face buttons */
     String placeName(Context c, int code) {
         int[] places = {R.string.btn_bottom, R.string.btn_right, R.string.btn_top, R.string.btn_left};
@@ -306,7 +317,7 @@ final class InputMapper {
 
     /** as name(); no controller connected: the names of the usual makers */
     String listName(Context c, int code) {
-        if (InputDevice.getDevice(mapUser) != null) return name(code);
+        if (InputDevice.getDevice(mapUser) != null) return word(c, name(code));
         String[] wiiu = c.getResources().getStringArray(R.array.wiiu_buttons);
         switch (code) {
             case KeyEvent.KEYCODE_BUTTON_A: return "A / " + c.getString(R.string.btn_cross);

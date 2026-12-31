@@ -55,7 +55,7 @@ void captured() {
 std::vector<Row> buttons_page() {
     const controls::Pad pad = pad::last();
     const controls::ButtonMap map = controls::buttons(pad);
-    const std::string held = pad.key.empty() ? "Select" : controls::short_mark(pad, SDL_GAMEPAD_BUTTON_BACK), note = controls::easy() || held.empty() ? text("opt_buttons_note_easy") : text("opt_buttons_note", {held});
+    const std::string held = pad.key.empty() ? "Select" : controls::word(controls::short_mark(pad, SDL_GAMEPAD_BUTTON_BACK)), note = controls::easy() || held.empty() ? text("opt_buttons_note_easy") : text("opt_buttons_note", {held});
     std::vector<Row> rows = {title("opt_buttons"), {.kind = Row::Note, .label = (pad.name.empty() ? "" : text("cs_buttons_for", {pad.name}) + "\n\n") + note}};
     const std::vector<std::string> names = controls::names(controls::easy());
     for (int i = 0; i < controls::kButtons; i++)
@@ -120,7 +120,7 @@ std::string use(int code) {
 }
 
 ui::Dialog try_page() {
-    const std::string done = controls::mark(g_pad, SDL_GAMEPAD_BUTTON_START), again = controls::short_mark(g_pad, SDL_GAMEPAD_BUTTON_BACK);
+    const std::string done = controls::mark(g_pad, SDL_GAMEPAD_BUTTON_START), again = controls::word(controls::short_mark(g_pad, SDL_GAMEPAD_BUTTON_BACK));
     const bool change = controls::letters_differ(g_pad), says = change && !again.empty();
     ui::Dialog p;
     p.title = text("cs_try_title");
@@ -185,7 +185,7 @@ Row easy_buttons() {
     const auto name = [&](int slot) {
         const int code = map.code[slot];
         if (code >= SDL_GAMEPAD_BUTTON_DPAD_UP && code <= SDL_GAMEPAD_BUTTON_DPAD_RIGHT) return ui::text_list("wiiu_buttons").at(12 + code - SDL_GAMEPAD_BUTTON_DPAD_UP);
-        const std::string mark = controls::short_mark(pad, code);
+        const std::string mark = controls::word(controls::short_mark(pad, code));
         return mark.empty() ? std::string("\u2014") : mark;
     };
     row.hint = text("opt_easy_buttons_hint", {name(controls::kPlus), name(controls::kGameMenu), name(13), name(12)});

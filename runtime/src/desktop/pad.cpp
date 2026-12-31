@@ -364,7 +364,7 @@ void tell_marks() {
 std::string button(int slot, const char* none) {
     const button_pictures::Look look = button_pictures::look();
     if (g_keys_used || look.style == button_art::Style::Keyboard) return g_keys.code[slot] == controls::kNone ? none : controls::key_name(g_keys.code[slot]);
-    return look.names[slot].empty() ? none : look.names[slot];
+    return look.names[slot].empty() ? none : controls::word(look.names[slot]);
 }
 
 void maps_changed() {

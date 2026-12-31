@@ -2333,14 +2333,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return buttonNames[i].isEmpty() ? null : buttonNames[i];
     }
 
-    private String shown(String button) { return button == null ? "—" : GameFont.sign(button); }
+    private String shown(String button) { return button == null ? "—" : GameFont.sign(InputMapper.word(this, button)); }
 
     String leaveMark() { return shown(button(9, controls.controlsVisible())); }
 
     /** the controller button that selects in the menus */
     String selectMark() {
         InputDevice d = padInUse();
-        return d == null ? "A" : GameFont.sign(mapper.name(InputMapper.menuSelect(d)));
+        return d == null ? "A" : shown(mapper.name(InputMapper.menuSelect(d)));
     }
 
     String talkMark() { return shown(button(0, controls.controlsVisible())); }
@@ -4642,7 +4642,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         fastShown = now;
         fastButton = button;
         if (now == Native.STATE_FAST) prefs.edit().putBoolean("fast_scene_used", true).apply();
-        fastHint.show(pictureFrame(), now == Native.STATE_FAST ? getString(R.string.fast_scene_on) : button == null ? null : getString((Native.gameState & Native.STATE_FILM) != 0 ? R.string.film_hint : R.string.fast_scene_hint, GameFont.sign(button)));
+        fastHint.show(pictureFrame(), now == Native.STATE_FAST ? getString(R.string.fast_scene_on) : button == null ? null : getString((Native.gameState & Native.STATE_FILM) != 0 ? R.string.film_hint : R.string.fast_scene_hint, shown(button)));
     }
 
     private FrameLayout pictureFrame() {

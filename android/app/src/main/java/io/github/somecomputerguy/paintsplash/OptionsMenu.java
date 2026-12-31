@@ -2150,7 +2150,7 @@ final class OptionsMenu extends Dialog {
         group(R.string.opt_group_controller);
         pageRow(R.string.opt_page_controller, R.string.opt_page_controller_hint, "", this::controllerPage);
         usualNext = 1;
-        toggle(rowText(a.getString(R.string.opt_easy_buttons), a.getString(R.string.opt_easy_buttons_hint, GameFont.sign(a.inputMapper().mark(9)), GameFont.sign(a.inputMapper().mark(8)), directionName(13), directionName(12))),
+        toggle(rowText(a.getString(R.string.opt_easy_buttons), a.getString(R.string.opt_easy_buttons_hint, GameFont.sign(InputMapper.word(a, a.inputMapper().mark(9))), GameFont.sign(InputMapper.word(a, a.inputMapper().mark(8))), directionName(13), directionName(12))),
                 a.easyButtons(), on -> {
                     a.setEasyButtons(on);
                     fill();
@@ -2165,7 +2165,7 @@ final class OptionsMenu extends Dialog {
         if (a.tv) return;
         group(R.string.opt_group_touch);
         usualNext = OnscreenControls.UNTIL_TOUCHED;
-        choice(rowText(a.getString(R.string.opt_onscreen), a.getString(a.easyButtons() ? R.string.opt_onscreen_hint_easy : R.string.opt_onscreen_hint, GameFont.sign(a.inputMapper().mark(9)))), a.getResources().getStringArray(R.array.onscreen_modes),
+        choice(rowText(a.getString(R.string.opt_onscreen), a.getString(a.easyButtons() ? R.string.opt_onscreen_hint_easy : R.string.opt_onscreen_hint, GameFont.sign(InputMapper.word(a, a.inputMapper().mark(9))))), a.getResources().getStringArray(R.array.onscreen_modes),
                 OnscreenControls.mode(a.prefs, a.tv), a::setOnscreenMode);
         String[] styles = {a.getString(R.string.controls_classic), a.getString(R.string.controls_flexible)};
         usualNext = 0;
@@ -2186,7 +2186,7 @@ final class OptionsMenu extends Dialog {
     private String directionName(int i) {
         int code = a.inputMapper().map[i];
         return code >= KeyEvent.KEYCODE_DPAD_UP && code <= KeyEvent.KEYCODE_DPAD_RIGHT ? a.getResources().getStringArray(R.array.wiiu_buttons)[12 + code - KeyEvent.KEYCODE_DPAD_UP]
-                : GameFont.sign(a.inputMapper().mark(i));
+                : GameFont.sign(InputMapper.word(a, a.inputMapper().mark(i)));
     }
 
     private boolean touchLive() { return OnscreenControls.mode(a.prefs, a.tv) != OnscreenControls.NEVER; }

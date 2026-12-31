@@ -57,6 +57,7 @@ bool easy();
 std::vector<std::string> names(bool easy = false);
 std::string mark(const Pad& pad, int code);
 std::string place(const Pad& pad, int code);
+std::string word(const std::string& mark);  // a short mark as it stands in a sentence
 std::string short_mark(const Pad& pad, int code);
 std::string short_marks(const Pad& pad, const ButtonMap& map, bool easy);
 std::string key_marks(const KeyMap& map);
