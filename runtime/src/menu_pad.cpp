@@ -20,12 +20,12 @@ namespace {
 constexpr float kWidth = 1280, kHeight = 720, kHeader = 100, kBinDown = 220, kSellRow = 528, kSellRows = 265;
 constexpr int kTouchFrames = 5, kMissingFrames = 20;
 constexpr int kFitting = 7;
-constexpr std::chrono::milliseconds kAlone{90}, kTogether{115}, kPageHeld{600}, kPageAgain{470};
+constexpr std::chrono::milliseconds kTogether{110}, kPageHeld{600}, kPageAgain{470};
 constexpr uint32_t kClose = 4, kWindowOk = 7, kPageBack = 4, kPageNext = 5, kShopBuy = 0, kShopBack = 2, kShopNext = 3, kShopChosen = 0xFA, kCardName = 23, kDonate = 0x19A;
 constexpr uint32_t kHolePanel = 0x8924, kHoleCards = 2, kHolePaint = 6, kHoleCardName = 2, kBinAt = 0x2A0;
 constexpr uint32_t kSelling = 13, kSellReady = 14, kSellName = 6, kSellCard = 32, kPanelTouch = 5;
 constexpr uint32_t kBattleCards = 0x668, kBattleStep = 0x6D0, kBattleInfo = 0x6D4, kBattleAsks = 0x1F34, kBattleLocks = 0x1F41, kBattleWindow = 0x1C, kWindowStep = 0x2C2C, kWindowAsks = 2, kChooses = 1, kPlays = 2, kBattleSpins = 0x38200, kSpinRuns = 0x10200;
-constexpr float kDonePainting = 500;
+constexpr float kDonePainting = 500, kSpinBelow = 130;
 constexpr uint32_t kDirs = input::kUp | input::kDown | input::kLeft | input::kRight;
 constexpr uint32_t kShoulders = input::kL | input::kR | input::kZL | input::kZR;
 enum Page { kStatus, kCards, kItems, kHelp };
@@ -194,8 +194,13 @@ const Target* find(const std::vector<Target>& all, uint32_t layout, uint32_t id)
     return nullptr;
 }
 
+uint32_t live_settings() {
+    const uint32_t system = ld32(kSystem), settings = ok(system) ? ld32(system + 0x10) : 0;
+    return ok(settings) ? ld32(settings) : 0;
+}
+
 void cards(Cpu* c, uint32_t panel) {
-    const uint32_t system = ld32(kSystem), settings = ok(system) ? ld32(system + 0x10) : 0, live = ok(settings) ? ld32(settings) : 0;
+    const uint32_t live = live_settings();
     const uint32_t state = ld32(panel + 0x68), type = ok(live) ? ld32(live + 8) : 0;
     if (!ok(live) || (state != 3 && state != 4 && state != kPanelTouch)) return;
     st32(live + 8, 1);
@@ -546,6 +551,14 @@ void turn_page(Cpu* c, uint32_t panel, bool on) {
     guest_call(c, kPlaySound, {kSoundOwner, kCursorSound, 0, 0x21});
 }
 
+// With two displays and the touch controls of its settings the game reads no button here: the button on the picture is touched instead.
+void touch_spin_button(uint32_t ui) {
+    const uint32_t live = live_settings();
+    if (!ok(live) || ld32(live + 8) == 1) return;
+    for (const Target& t : battle_buttons(ui))
+        if (std::fabs(t.box.x() - kWidth / 2) < 40 && t.box.y() < kSpinBelow) return touch(t.box, t.box);
+}
+
 // While cards are chosen, L and R page through them, and only both together reach the game, which starts the Battle Spin.
 void shoulders(Cpu* c, input::PadState& pad, uint32_t pressed, uint32_t state) {
     constexpr uint32_t kBoth = input::kL | input::kR;
@@ -568,9 +581,10 @@ void shoulders(Cpu* c, input::PadState& pad, uint32_t pressed, uint32_t state) {
     s.kept |= fresh;
     if (fresh == kBoth || (fresh && s.one && now - s.since <= kTogether)) {
         s.one = s.kept = 0;
+        if (!(state & game_state::kOffTv)) touch_spin_button(ui);
     } else if (fresh) {
         s.since = now;
-        s.next = s.one ? now : now + kAlone;
+        s.next = s.one ? now : now + kTogether;
         s.one = fresh;
         s.waits = true;
     }
@@ -730,7 +744,7 @@ void read(Cpu* c, input::PadState& pad) {
         g_page = 0;
         g_tabs_due = 0;
         g_shared_a = false;
-        g_finger = {};
+        if (!(state & game_state::kChoosing) || pad.touch || !move_finger(pad)) g_finger = {};
         return show({});
     }
     if (pad.touch) {
