@@ -785,7 +785,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     whenWritten(R.string.opt_restart, () -> whenInFront(() -> {
                         if (keeps && Native.leaveStateOutcome() != 1) askRestartUnsaved();
                         else restartApp();
-                    });
+                    }));
                 }).show();
     }
 
