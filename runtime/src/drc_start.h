@@ -1,6 +1,6 @@
 #pragma once
 #include <cstdint>
-#include "real60.h"
+#include "native_rate.h"
 
 namespace drc_start {
 constexpr uint32_t kBlack = 0xFF000000;
@@ -15,7 +15,7 @@ public:
         } else if (waiting_) {
             const bool dark = veil >> 24 == 255;
             dark_ |= dark;
-            waiting_ = dark_ ? dark : ++frames_ < real60::pictures(kPatience);
+            waiting_ = dark_ ? dark : ++frames_ < native_rate::pictures(kPatience);
         }
         return waiting_ && !only_picture ? kBlack : veil;
     }

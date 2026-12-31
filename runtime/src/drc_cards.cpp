@@ -12,7 +12,7 @@
 #include "drc_turn.h"
 #include "game_state.h"
 #include "menu_pad.h"
-#include "real60.h"
+#include "native_rate.h"
 #include "release.h"
 #include "runtime.h"
 #include "title_view.h"
@@ -292,7 +292,7 @@ float on_swap(bool on, float width, float height) {
     const bool in_list = !g_one && drc_lists::shown() && !drc_screen::other_now() && width < height * card_layout::kGameAspect;
     const bool wanted = sized && (in_menu || in_list || drc_screen::battle_now());
     if (wanted) g_view = in_menu || in_list ? View::Menu : View::Battle;
-    g_opened = g_one ? wanted : drc_turn::turn().spread(g_opened, wanted, 1 / kOpenFrames / real60::pictures(1));
+    g_opened = g_one ? wanted : drc_turn::turn().spread(g_opened, wanted, 1 / kOpenFrames / native_rate::pictures(1));
     set_scales();
     set_row(wanted ? g_view : View::Battle);
     if (cards) {

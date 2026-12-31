@@ -9,7 +9,7 @@
 #include <cstring>
 
 #include "game_state.h"
-#include "real60.h"
+#include "native_rate.h"
 #include "release.h"
 #include "runtime.h"
 #include "savestate.h"
@@ -114,7 +114,7 @@ bool draw(Cpu* c, uint32_t at, uint32_t camera, Bar& bar) {
     for (const uint32_t axis : {kX, kY, kZ}) stf32(from + axis - kX, ldf32(unit + axis));
     const double edge = bar.visible ? 1 : 0.95;  // apart, so that a bar never blinks
     if (!guest_call(c, kOnScreen, {camera, to, from}) || std::abs(ldf32(to)) > edge || std::abs(ldf32(to + 4)) > edge) return false;
-    const double level = std::clamp(ldf32(unit + kHp) / ldf32(unit + kMostHp), 0.0, 1.0), step = 1.0 / real60::pictures(kStepsToFollow);
+    const double level = std::clamp(ldf32(unit + kHp) / ldf32(unit + kMostHp), 0.0, 1.0), step = 1.0 / native_rate::pictures(kStepsToFollow);
     bar.shown = bar.shown < level ? std::min(level, bar.shown + step) : std::max(level, bar.shown - step);
     set_level(c, player, 0, bar.shown);
     set_level(c, player, 1, 0);
@@ -189,8 +189,8 @@ void update(Cpu* c) {
             bar.shown = known ? was->shown : unit ? std::clamp(ldf32(unit + kHp) / ldf32(unit + kMostHp), 0.0, 1.0) : 0;
             bar.waited = known ? was->waited : 0;
         }
-        bar.waited = unit && seen ? std::min(bar.waited + 1, real60::pictures(kStepsToAppear)) : 0;
-        const bool visible = bar.waited == real60::pictures(kStepsToAppear) && draw(c, at, camera, bar);
+        bar.waited = unit && seen ? std::min(bar.waited + 1, native_rate::pictures(kStepsToAppear)) : 0;
+        const bool visible = bar.waited == native_rate::pictures(kStepsToAppear) && draw(c, at, camera, bar);
         if (visible != bar.visible) guest_call(c, visible ? kShow : kHide, {at});
         bar.visible = visible;
         if (visible) guest_call(c, kPlace, {at});

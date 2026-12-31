@@ -11,7 +11,7 @@
 
 #include "best_search.h"
 #include "platform.h"
-#include "real60.h"
+#include "native_rate.h"
 #include "runtime.h"
 #include "savestate.h"
 #include "vk/resscale_core.h"
@@ -64,7 +64,7 @@ void use(const Values& v) {
 
 World world(bool two) {
     World w;
-    w.target = real60::pictures(30);
+    w.target = native_rate::pictures(30);
     w.two = two;
     uint32_t x = 0, y = 0;
     gfx::tv_physical(x, y);

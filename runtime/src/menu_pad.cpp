@@ -11,7 +11,7 @@
 #include "fast_scene.h"
 #include "game_menu.h"
 #include "game_state.h"
-#include "real60.h"
+#include "native_rate.h"
 #include "release.h"
 #include "runtime.h"
 
@@ -162,14 +162,14 @@ uint32_t gallery() {
 }
 
 void touch(const Box& from, const Box& to, bool hold = false) {
-    g_finger = {real60::pictures(&from == &to ? kTouchFrames : 4 * kTouchFrames), 0, hold, from.x(), from.y(), to.x(), to.y()};
+    g_finger = {native_rate::pictures(&from == &to ? kTouchFrames : 4 * kTouchFrames), 0, hold, from.x(), from.y(), to.x(), to.y()};
 }
 
 bool move_finger(input::PadState& pad) {
     Finger& f = g_finger;
     if (!f.frames) return false;
     if (f.hold && (g_buttons & input::kA)) f.at = std::min(f.at, f.frames - 2);
-    const float k = std::clamp((f.at / (float)real60::pictures(1) - 4) / 10, 0.f, 1.f);
+    const float k = std::clamp((f.at / (float)native_rate::pictures(1) - 4) / 10, 0.f, 1.f);
     pad.touch = true;
     pad.tx = (f.x0 + (f.x1 - f.x0) * k) / kWidth;
     pad.ty = (f.y0 + (f.y1 - f.y0) * k) / kHeight;
@@ -250,7 +250,7 @@ const Target* chosen(const std::vector<Target>& all, float top = kHeader) {
         g_missing = 0;
         return t;
     }
-    if (g_at.layout && ++g_missing < real60::pictures(kMissingFrames)) return nullptr;
+    if (g_at.layout && ++g_missing < native_rate::pictures(kMissingFrames)) return nullptr;
     g_missing = 0;
     const Target* best = nullptr;
     auto size = [](const Target& t) { return (t.box.x1 - t.box.x0) * (t.box.y1 - t.box.y0); };
@@ -341,7 +341,7 @@ void game_menu(Cpu* c, uint32_t menu, input::PadState& pad, uint32_t pressed, bo
             pad.buttons &= ~(kDirs | input::kA);
             pad.lx = pad.ly = 0;
             static unsigned loops = 0;
-            const float out = 3 + 3 * std::sin(++loops % real60::pictures(kPulse) * 6.2831853f / real60::pictures(kPulse));
+            const float out = 3 + 3 * std::sin(++loops % native_rate::pictures(kPulse) * 6.2831853f / native_rate::pictures(kPulse));
             return mark({basket.x0 - out, basket.y0 - out, basket.x1 + out, basket.y1 + out});
         }
         if (g_on_card) {
@@ -621,7 +621,7 @@ void battle(input::PadState& pad, uint32_t pressed, uint32_t state) {
     if (chooses && !all.empty() && !card_box(ui + kBattleCards, card)) all.clear();
     if (g_touch_used) g_on_card = true;
     const Target* at = g_on_card ? nullptr : find(all, ui, g_at.id);
-    const bool waits = !g_on_card && !at && ++g_missing < real60::pictures(kMissingFrames);
+    const bool waits = !g_on_card && !at && ++g_missing < native_rate::pictures(kMissingFrames);
     if (!waits) g_missing = 0;
     if (waits) {
         keep_way();

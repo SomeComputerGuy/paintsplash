@@ -99,7 +99,7 @@ void set_drc_unseen(bool unseen);
 void set_drc_back(uint32_t rgb);
 int drc_ready();
 void set_game_drawn(bool drawn);
-void set_game_step(int parts);  // real60::kStepParts are 1/30 s
+void set_game_step(int parts);  // native_rate::kStepParts are 1/30 s
 bool game_shown();
 bool drc_spread();
 uint64_t frames_submitted();

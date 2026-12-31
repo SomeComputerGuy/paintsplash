@@ -1,7 +1,7 @@
 // Host OS services: macOS (Mach) and Android/Linux implementations.
 #include "platform.h"
 #include "crash_info.h"
-#include "real60.h"
+#include "native_rate.h"
 
 #include <fcntl.h>
 #include <poll.h>
@@ -239,7 +239,7 @@ void perf_hint_frame() {
         g_hint_cpu[i] = *now;
         i++;
     }
-    const int64_t target = 26000000 / real60::pictures(1);
+    const int64_t target = 26000000 / native_rate::pictures(1);
     const bool changed = std::exchange(g_adpf.targetNs, target) != target;
     if (!g_adpf.session) {
         APerformanceHintManager* m = g_adpf.getManager();

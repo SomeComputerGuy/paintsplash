@@ -27,7 +27,7 @@ constexpr uint32_t kSgPsTex = 1u << 1, kSgVsTex = 1u << 2, kSgScissor = 1u << 3;
 #include "between_draws.h"
 #include "moving.h"
 #include "moving_draws.h"
-#include "real60.h"
+#include "native_rate.h"
 #include "reproj.h"
 #include "../../third_party/paintsplash_vk/sampler_filtering.h"
 #include "Cafe/HW/Latte/Core/FetchShader.h"
@@ -6652,7 +6652,7 @@ void note(const uint32_t* regs, const Prepared& P, uint32_t prim, uint32_t count
     if ((map >= 0 || contact) && !rp::affordable()) return;
     if (g_now.frame != R.frame) {
         const auto now = std::chrono::steady_clock::now();
-        if (now - std::exchange(g_begun, now) > std::chrono::duration<double>(1.2 / real60::pictures(30))) g_late = R.frame;
+        if (now - std::exchange(g_begun, now) > std::chrono::duration<double>(1.2 / native_rate::pictures(30))) g_late = R.frame;
         std::swap(g_now, g_before);
         g_now.begin(R.frame);
         g_kept.clear();

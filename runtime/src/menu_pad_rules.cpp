@@ -1,5 +1,5 @@
 #include "menu_pad.h"
-#include "real60.h"
+#include "native_rate.h"
 
 #include <algorithm>
 #include <cmath>
@@ -38,11 +38,11 @@ Dir direction(uint32_t buttons, float x, float y, Dir last) {
 Dir Repeat::step(Dir now) {
     if (now != last) {
         last = now;
-        wait = real60::pictures(kFirst);
+        wait = native_rate::pictures(kFirst);
         return now;
     }
     if (now == kNone || --wait > 0) return kNone;
-    wait = real60::pictures(kNext);
+    wait = native_rate::pictures(kNext);
     return now;
 }
 }

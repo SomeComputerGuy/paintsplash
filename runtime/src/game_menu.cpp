@@ -9,7 +9,7 @@
 
 #include "game_state.h"
 #include "input.h"
-#include "real60.h"
+#include "native_rate.h"
 #include "release.h"
 #include "runtime.h"
 #include "savestate.h"
@@ -46,7 +46,7 @@ bool g_written = false;
 bool wanted(bool shown) {
     using namespace game_state;
     if (!g_until.load(std::memory_order_relaxed)) return false;
-    if (frames() < g_until && !(now() & (kMenu | kBattle | kCutout))) return shown && (frames() / real60::pictures(2) & 1);
+    if (frames() < g_until && !(now() & (kMenu | kBattle | kCutout))) return shown && (frames() / native_rate::pictures(2) & 1);
     g_until = 0;
     return false;
 }
@@ -85,7 +85,7 @@ uint32_t with_sign(uint32_t text) {
 bool toggle() {
     using namespace game_state;
     if (now() & kMenuOpen) return true;
-    g_until = frames() + real60::pictures(kFrames);
+    g_until = frames() + native_rate::pictures(kFrames);
     return false;
 }
 

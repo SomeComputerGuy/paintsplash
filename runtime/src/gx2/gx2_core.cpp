@@ -36,7 +36,7 @@
 #include "../game_state.h"
 #include "../release.h"
 #include "../one_picture.h"
-#include "../real60.h"
+#include "../native_rate.h"
 #include "../scene_camera.h"
 #include "../savestate.h"
 #include "../settings_button.h"
@@ -743,7 +743,7 @@ static void execute_one(Op op, const uint32* p, uint32 n) {
             gfx::set_off_tv_drawn(n > 16 && p[16]);
             gfx::set_page_drawn(n > 19 && p[19]);
             gfx::set_scene_covered(n > 21 && p[21]);
-            gfx::set_game_step(n > 20 ? (int)p[20] : real60::kStepParts);
+            gfx::set_game_step(n > 20 ? (int)p[20] : native_rate::kStepParts);
         }
         gfx::set_game_drawn(n > 11 && p[11]);
 #endif
@@ -858,10 +858,10 @@ static bool uncapped() {
 
 // All in twelfths of a vsync. At Native 30 and 60 everything happens at whole ones.
 static uint32 picture_time() {
-    const uint32 at30 = real60::on() ? std::max<uint32>(g_swap_interval / 2, 1) * 2 : g_swap_interval;
-    return at30 * kVsyncClock.perVsync / real60::parts();
+    const uint32 at30 = native_rate::on() ? std::max<uint32>(g_swap_interval / 2, 1) * 2 : g_swap_interval;
+    return at30 * kVsyncClock.perVsync / native_rate::parts();
 }
-static uint32 vsync_grain() { return real60::on() ? std::min<uint32>(picture_time(), kVsyncClock.perVsync) : kVsyncClock.perVsync; }
+static uint32 vsync_grain() { return native_rate::on() ? std::min<uint32>(picture_time(), kVsyncClock.perVsync) : kVsyncClock.perVsync; }
 static uint64_t vsync_grained() { return vsync_index() / vsync_grain() * vsync_grain(); }
 
 static uint64_t flip_due() { return (g_last_flip_vsync + picture_time() + vsync_grain() - 1) / vsync_grain() * vsync_grain(); }
@@ -1244,7 +1244,7 @@ HLE(gx2, GX2SwapScanBuffers) {
     const uint32_t size = gfx::drc_physical();
     const level_entry::State& entry = level_entry::next();
     const bool shown = entry.level && gfx::drc_shape() == 2 && drc_turn::cover() == drc_turn::kWhole && level_entry::fits((float)(size >> 16), (float)(size & 0xFFFF));
-    emit_host(OP_SWAP, {f32_as_u32(drc_cards::on_swap(gfx::drc_shape() == 2, (float)(size >> 16), (float)(size & 0xFFFF))), f32_as_u32(drc_screen::next()), cut_top::veil(drc_fade::next()), drc_turn::turn().hides_game(), drc_cards::whole(), entry.level, f32_as_u32(entry.circle), f32_as_u32(entry.fold), f32_as_u32(entry.tear), f32_as_u32(entry.travel), title_view::unseen(), title_view::drawn(settings_button::scene()), cut_top::next().parts, f32_as_u32(cut_top::next().missing[0]), f32_as_u32(cut_top::next().missing[1]), f32_as_u32(cut_top::next().white), game_state::now() & game_state::kOffTv, shown, f32_as_u32(entry.paper), game_state::now() & (game_state::kChoosing | game_state::kCardsLeaving | game_state::kMenu), (uint32)real60::take_step(), game_state::now() & (game_state::kChoosing | game_state::kMenuOpen)});
+    emit_host(OP_SWAP, {f32_as_u32(drc_cards::on_swap(gfx::drc_shape() == 2, (float)(size >> 16), (float)(size & 0xFFFF))), f32_as_u32(drc_screen::next()), cut_top::veil(drc_fade::next()), drc_turn::turn().hides_game(), drc_cards::whole(), entry.level, f32_as_u32(entry.circle), f32_as_u32(entry.fold), f32_as_u32(entry.tear), f32_as_u32(entry.travel), title_view::unseen(), title_view::drawn(settings_button::scene()), cut_top::next().parts, f32_as_u32(cut_top::next().missing[0]), f32_as_u32(cut_top::next().missing[1]), f32_as_u32(cut_top::next().white), game_state::now() & game_state::kOffTv, shown, f32_as_u32(entry.paper), game_state::now() & (game_state::kChoosing | game_state::kCardsLeaving | game_state::kMenu), (uint32)native_rate::take_step(), game_state::now() & (game_state::kChoosing | game_state::kMenuOpen)});
 #else
     emit_host(OP_SWAP, {});
 #endif

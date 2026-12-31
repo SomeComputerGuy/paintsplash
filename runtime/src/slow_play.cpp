@@ -5,7 +5,7 @@
 #include <cmath>
 
 #include "game_state.h"
-#include "real60.h"
+#include "native_rate.h"
 #include "runtime.h"
 
 namespace slow_play {
@@ -25,7 +25,7 @@ bool on_swap(uint32_t state) {
     }
     const Clock::time_point now = Clock::now();
     if (offered) return now < until;
-    const int rate = real60::pictures(30);
+    const int rate = native_rate::pictures(30);
     if (last == Clock::time_point{} || Seconds(now - from).count() >= kWindow) from = now, dropped = 0;
     // a single stall counts little, however long it is
     if (last != Clock::time_point{}) dropped += (int)std::clamp(std::round(Seconds(now - last).count() * rate) - 1, 0.0, 3.0);

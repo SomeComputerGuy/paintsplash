@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <filesystem>
 
-#include "../real60.h"
+#include "../native_rate.h"
 #include "../vk/lsfg.h"
 #include "../vk/vk_window.h"
 #include "chooser.h"
@@ -112,8 +112,8 @@ int chosen(float hz) {
         wanted = kNative180;
     }
     if (const int fps = native_fps(wanted); fps % 90 == 0) {
-        if (real60::even(fps, hz)) return wanted;
-        if (real60::even(90, hz)) return kNative90;
+        if (native_rate::even(fps, hz)) return wanted;
+        if (native_rate::even(90, hz)) return kNative90;
         wanted = fps > 120 ? kNative120 : kNative;
     }
     if (wanted > kNative120 && hz * 1.1f >= 120 && hz * 1.1f < 240) return kNative120;
@@ -125,7 +125,7 @@ int chosen(float hz) {
 bool generated() { return on() || (rate() > 0 && rate() < kRate); }
 
 void apply() {
-    real60::set_rate(windows::refresh_rate() * 1.1f < 60 ? 30 : native_fps(chosen()));
+    native_rate::set_rate(windows::refresh_rate() * 1.1f < 60 ? 30 : native_fps(chosen()));
     gfx::request_frame_generation(on(), g_dll.string().c_str(), options::number("fg_quality", 0), options::number("fg_flow", 50) / 100.0f, std::max(rate() - kRate, 2), options::number("fg_ui_detection", 1));
     gfx::request_builtin_frame_generation(rate() < kRate ? rate() : 0);
 }

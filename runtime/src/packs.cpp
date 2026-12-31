@@ -43,7 +43,7 @@
 #include "extra_worker.h"
 #include "lz11.h"
 #include "one_picture.h"
-#include "real60.h"
+#include "native_rate.h"
 #include "reshuffled.h"
 #include "recomp/program.h"
 #include "runtime.h"
@@ -783,8 +783,8 @@ void init(const std::string& gameDir) {
     builtin("patch_sound_volume.asm", sound_volume::kPatch, "music and effects volume");
     builtin("patch_tv_sound.asm", tv_sound::kPatch, "surround sound");
     builtin("patch_game_menu.asm", game_menu::kPatch, "Game Menu button");
-    if (builtin("patch_real60.asm", real60::patch().c_str(), "60 steps a second"))
-        for (uint32_t a : real60::called()) g_patch.entries.push_back(a);
+    if (builtin("patch_native_rate.asm", native_rate::patch().c_str(), "60 steps a second"))
+        for (uint32_t a : native_rate::called()) g_patch.entries.push_back(a);
     builtin("patch_cut_top.asm", cut_top::kPatch, "cutouts on the top display");
     builtin("patch_menu_turn.asm", drc_turn::kPatch, "Game Menu over the cover");
     builtin("patch_under_page.asm", under_page::kPatch, "nothing drawn under a whole page");

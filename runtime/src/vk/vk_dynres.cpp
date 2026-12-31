@@ -9,7 +9,7 @@
 
 #include "dynres_core.h"
 #include "platform.h"
-#include "real60.h"
+#include "native_rate.h"
 #include "runtime.h"
 #include "vk.h"
 
@@ -194,8 +194,8 @@ float dynres_scale(float setting) {
         w.seconds = el;
         w.busyMs = busyNs / 1e6;
         w.frames = g_frames;
-        w.targetFps = 30.0 * real60::pictures(1);
-        if (real60::on()) w.budgetMs = dynres::kMostOfPicture * 1000 / real60::pictures(30);
+        w.targetFps = 30.0 * native_rate::pictures(1);
+        if (native_rate::on()) w.budgetMs = dynres::kMostOfPicture * 1000 / native_rate::pictures(30);
         g_window = now;
         g_frames = 0;
         const dynres::Decision d = g_ctl.decide(w);

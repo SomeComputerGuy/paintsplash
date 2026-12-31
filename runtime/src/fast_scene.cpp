@@ -10,7 +10,7 @@
 #include "gx2/gx2_cmd.h"
 #include "input.h"
 #include "level_entry.h"
-#include "real60.h"
+#include "native_rate.h"
 #include "release.h"
 #include "runtime.h"
 #include "savestate.h"
@@ -153,7 +153,7 @@ void after_step(Cpu* c) {
     const bool elsewhere = settings_button::scene() != 'D' || state & (game_state::kTitle | game_state::kBattle | game_state::kMenu | game_state::kCutout);
     const bool scene = plays && !elsewhere && mario_held();
     const bool asked = g_asked > 0 || ((scene || speech || races()) && talk_asks(c));
-    if (g_asked > 0) g_asked = g_asked - std::min(real60::share(), 1.0f);
+    if (g_asked > 0) g_asked = g_asked - std::min(native_rate::share(), 1.0f);
     g_offered = (scene || speech) && !asked;
     const bool fast = g_held && !g_stopped && !asked && (battle ? speech || (runs && races()) : !elsewhere && (scene || (races() && !plays)));
     g_unshown = runs && !asked && !speech && !fast ? g_battle_speed - 1 : 0;
@@ -167,7 +167,7 @@ void after_step(Cpu* c) {
     if (fast) {
         g_ran = now;
         g_pictures++;
-        g_sound = std::min(g_sound + (int64_t)(kSoundPicture * real60::share()), kSoundMost);
+        g_sound = std::min(g_sound + (int64_t)(kSoundPicture * native_rate::share()), kSoundMost);
     }
     if (!on()) return;
     for (const auto latest = Clock::now() + kOrdersWait; ld32(kSoundOrders + kOrdersUsed) > kOrdersLeft && Clock::now() < latest;) std::this_thread::sleep_for(std::chrono::microseconds(100));
@@ -224,7 +224,7 @@ void wait_for_sound(Clock::time_point latest) {
 }
 
 HLE(paintsplash, SceneDraws) {
-    const bool more = races() ? hurries() && (g_unseen_steps < kUnseenLeast || Clock::now() - g_shown < kEach) : g_unshown && real60::behind();
+    const bool more = races() ? hurries() && (g_unseen_steps < kUnseenLeast || Clock::now() - g_shown < kEach) : g_unshown && native_rate::behind();
     g_unseen = more && !picture_copied();
     c->r[12] = g_unseen ? 0xFF : ld8(c->r[30] + kBlankPictures);
 }

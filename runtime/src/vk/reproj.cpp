@@ -16,7 +16,7 @@
 #include "hdr.h"
 #include "looks.h"
 #include "moving_draws.h"
-#include "real60.h"
+#include "native_rate.h"
 #include "reproj_shaders.h"
 #include "runtime.h"
 #include "still_picture.h"
@@ -480,7 +480,7 @@ void set_enabled(bool on, int multiplier) {
     S.enabled = on;
     S.multiplier = std::clamp(multiplier, 2, 4);
     forget_cost();
-    LOG("[framegen] built-in %d fps generation %s", real60::pictures(30) * S.multiplier, on ? "on" : "off");
+    LOG("[framegen] built-in %d fps generation %s", native_rate::pictures(30) * S.multiplier, on ? "on" : "off");
 }
 
 static std::atomic<float> g_fixed_ms{0}, g_sized_ms{0};
@@ -526,7 +526,7 @@ static bool rests() {
         return resting;
     }
     const double passed = std::chrono::duration<double>(now - std::exchange(last, now)).count();
-    if (const int wanted = real60::pictures(30); std::exchange(pace, wanted) != wanted) resting = false, mean = 1.0 / pace;
+    if (const int wanted = native_rate::pictures(30); std::exchange(pace, wanted) != wanted) resting = false, mean = 1.0 / pace;
     if (std::exchange(frame, R.frame) + 1 != R.frame) {
         if (resting && now >= until) resting = false, mean = 1.0 / pace;
         return resting;

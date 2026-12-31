@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace real60 {
+namespace native_rate {
 
 std::string patch();
 std::vector<uint32_t> called();  // functions of the game that we call ourselves: the recompiler must keep them, also when our patch replaces their only call

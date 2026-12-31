@@ -41,7 +41,7 @@
 #include "reproj.h"
 #include "deep_thread.h"
 #include "platform.h"
-#include "real60.h"
+#include "native_rate.h"
 #include "runtime.h"
 #include "savestate.h"
 #include "vk.h"
@@ -1898,7 +1898,7 @@ static bool gen_paced() { return gen_on() && (gen_multiplier() > 2 || native_win
 static float g_rate_requested = -1.0f;
 static void request_display_rate(ANativeWindow* window, bool force) {
     if (!window) return;
-    const int shown = real60::pictures(30);
+    const int shown = native_rate::pictures(30);
     float rate;
     int8_t compat = ANATIVEWINDOW_FRAME_RATE_COMPATIBILITY_DEFAULT;
     if (gen_on()) {
@@ -2371,7 +2371,7 @@ bool keep_last_picture() {
     static int kept = 0;
     const std::unique_lock<std::mutex> wl = window_for_drawing();
     if (g_off_tv_drawn == g_off_tv_layout && !(g_pad_old && (g_drc_visible || (g_cut.load(std::memory_order_relaxed) & cut_top::kTop)))) kept = 0;
-    else if (kept < real60::pictures(kPatience)) return ++kept;
+    else if (kept < native_rate::pictures(kPatience)) return ++kept;
     return false;
 }
 
@@ -3205,7 +3205,7 @@ void fg_present_thread() {
         if (job.submission) job.arrival = wait_record_submitted(job.submission);
         if (last != Clock::time_point{}) {
             double d = std::chrono::duration<double>(job.arrival - last).count();
-            if (d > 0.004 / std::max(real60::pictures(1) / 2, 1) && d < 0.2) interval += (d - interval) * 0.1;
+            if (d > 0.004 / std::max(native_rate::pictures(1) / 2, 1) && d < 0.2) interval += (d - interval) * 0.1;
         }
         last = job.arrival;
         if (!job.shots.empty()) {
@@ -3442,7 +3442,7 @@ bool present_frame_between() {
     const Clock::time_point now = Clock::now();
     if (last != Clock::time_point{}) {
         const double d = std::chrono::duration<double>(now - last).count();
-        if (d > 0.004 / std::max(real60::pictures(1) / 2, 1) && d < 0.2) interval += (d - interval) * 0.1;
+        if (d > 0.004 / std::max(native_rate::pictures(1) / 2, 1) && d < 0.2) interval += (d - interval) * 0.1;
     }
     last = now;
     const bool paced = gen_paced();
@@ -3507,7 +3507,7 @@ bool present_frame_between() {
     int64_t at[FgPacer::kMaxSlots] = {};
     float time[FgPacer::kMaxSlots] = {};
     if (planned) {
-        steps = std::clamp((int)((33'366'667 / real60::pictures(1) + clock.period / 2) / clock.period), 2, steps);
+        steps = std::clamp((int)((33'366'667 / native_rate::pictures(1) + clock.period / 2) / clock.period), 2, steps);
         planned = fg_plan(pacing, ns_of(arrival), g_frames_submitted.load(), real.submitId, 0, steps, rp::real_slot(steps), at, time, clock);
     }
     const int realAt = rp::real_slot(steps);
@@ -3676,7 +3676,7 @@ bool present_frame_fg() {
     Clock::time_point now = Clock::now();
     if (last != Clock::time_point{}) {
         double d = std::chrono::duration<double>(now - last).count();
-        if (d > 0.004 / std::max(real60::pictures(1) / 2, 1) && d < 0.2) interval += (d - interval) * 0.1;
+        if (d > 0.004 / std::max(native_rate::pictures(1) / 2, 1) && d < 0.2) interval += (d - interval) * 0.1;
     }
     last = now;
     bool generate = !g_showing_again && gen_multiplier() / interval <= native_window::display_rate() * 1.1;
@@ -4669,7 +4669,7 @@ struct PlayedWith {
 };
 static PlayedWith played_with() {
     PlayedWith p;
-    p.parts = real60::parts();
+    p.parts = native_rate::parts();
     {
         std::lock_guard<std::mutex> lk(g_fg_req_mutex);
         const FgRequest& r = g_fg_req;

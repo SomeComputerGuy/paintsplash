@@ -10,7 +10,7 @@
 
 #include "cheats.h"
 #include "game_state.h"
-#include "real60.h"
+#include "native_rate.h"
 #include "release.h"
 #include "runtime.h"
 #include "savestate.h"
@@ -105,7 +105,7 @@ double pace(Cpu* c, uint32_t unit) {
             return kStill;
         }
         let_go();
-        if (s.steps > real60::pictures(kAttackBegins) && !guest_call(c, kAttacks, {unit})) s = {};
+        if (s.steps > native_rate::pictures(kAttackBegins) && !guest_call(c, kAttacks, {unit})) s = {};
     }
     return s.unit && challenge(g_faster) && enemy(unit) ? kFaster : 1;
 }
@@ -166,7 +166,7 @@ void show_mark(Cpu* c) {
         stf32(from + 4, ldf32(unit + kY) + std::max(ldf32(unit + kTall), 1.0));
         stf32(from + 8, ldf32(unit + kZ));
         guest_call(c, kOnScreen, {camera, to, from});
-        const double grows = 3 + 1.5 * std::max(0.0, 1 - g_strike.steps / (double)real60::pictures(8));
+        const double grows = 3 + 1.5 * std::max(0.0, 1 - g_strike.steps / (double)native_rate::pictures(8));
         stf32(model + 0xA8, std::clamp(ldf32(to), -0.95, 0.95) * 640);
         stf32(model + 0xAC, std::clamp(ldf32(to + 4), -0.8, 0.75) * 360 + 20 + 14 * grows);
         stf32(model + 0xB0, 0);
@@ -239,7 +239,7 @@ void on_swap() {
     g_turn = 0;
     if (!walks_in_level(pouch)) return;
     const int most = std::max(1, (int)ld32(pouch + kPouchMostHp));
-    if (++g_drained < real60::pictures((int)(30 * kDrainSeconds / most))) return;
+    if (++g_drained < native_rate::pictures((int)(30 * kDrainSeconds / most))) return;
     g_drained = 0;
     lose_hp(pouch, 1);
 }
@@ -298,8 +298,8 @@ HLE(hard_mode, EnemyStrikes) {
     if (s.kind != Kind::Feint || s.waits_from || c->r[3] != s.unit + kAttack) return;
     GuestVolatileGuard guard(c);
     s.script = guest_call(c, kNowRunning, {ld32(kScripts)});
-    s.waits_from = s.steps + real60::pictures(kSwing);
-    s.waits_until = s.waits_from + real60::pictures(one_of(kWaitLeast, kWaitMost));
+    s.waits_from = s.steps + native_rate::pictures(kSwing);
+    s.waits_until = s.waits_from + native_rate::pictures(one_of(kWaitLeast, kWaitMost));
 }
 
 // The script of every ordinary enemy that Mario touches without a hit of his own
