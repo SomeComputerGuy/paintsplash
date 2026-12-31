@@ -27,7 +27,8 @@
 namespace desktop::pad {
 namespace {
 
-constexpr int kTriggerDown = 16384, kStickUsed = 16384;
+constexpr int kTriggerDown = 16384;
+constexpr float kStickUsed = 0.5f, kStickLetGo = 0.4f;
 constexpr Uint64 kTap = 100;
 constexpr size_t kPatterns = 5;
 constexpr Uint16 kMotors[] = {0x4000, 0x8000, 0xFFFF};
@@ -40,6 +41,7 @@ struct Open {
     controls::ButtonMap map;
     controls::Sticks sticks;
     std::set<int> down;
+    bool used[2] = {};  // each stick, until it is let go
 };
 
 using controls::scaled;
@@ -262,9 +264,16 @@ void event(const SDL_Event& e) {
         const int axis = e.gaxis.axis;
         if (Open* p = find(e.gaxis.which); p && axis >= SDL_GAMEPAD_AXIS_LEFT_TRIGGER) {
             pressed(*p, axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER ? controls::kLeftTrigger : controls::kRightTrigger, e.gaxis.value > kTriggerDown);
-        } else if (p && std::abs(e.gaxis.value) > kStickUsed) {
-            last_used(*p);
-            if (!g_held) note_input(game_menu::Input::Pad);
+        } else if (p) {
+            const bool right = axis == SDL_GAMEPAD_AXIS_RIGHTX || axis == SDL_GAMEPAD_AXIS_RIGHTY;
+            const Stick s = pushed(p->sdl, right);
+            const float far = std::hypot(s.x, s.y);
+            const bool was = p->used[right];
+            p->used[right] = far > (was ? kStickLetGo : kStickUsed);
+            if (p->used[right] && !was) {
+                last_used(*p);
+                if (!g_held) note_input(game_menu::Input::Pad);
+            }
         }
         break;
     }
@@ -363,6 +372,11 @@ bool next(Press& p) {
 
 controls::Pad last() {
     const Open* p = find(g_last);
+    return p ? p->about : controls::Pad{};
+}
+
+controls::Pad about(SDL_JoystickID id) {
+    const Open* p = find(id);
     return p ? p->about : controls::Pad{};
 }
 

@@ -2279,13 +2279,14 @@ final class OptionsMenu extends Dialog {
 
     @Override
     public boolean dispatchGenericMotionEvent(android.view.MotionEvent e) {
-        if (sticks == null || !sticks.isAttachedToWindow() || !InputMapper.isController(e.getDevice()) || e.getAction() != android.view.MotionEvent.ACTION_MOVE) return super.dispatchGenericMotionEvent(e);
-        float[] pushed = InputMapper.pushed(e);
-        if (a.inputMapper().mapUser != e.getDeviceId() && Math.max(Math.hypot(pushed[0], pushed[1]), Math.hypot(pushed[2], pushed[3])) > 0.5) {
+        if (!InputMapper.isController(e.getDevice()) || e.getAction() != android.view.MotionEvent.ACTION_MOVE) return super.dispatchGenericMotionEvent(e);
+        boolean used = a.inputMapper().stickUsed(e);
+        if (sticks == null || !sticks.isAttachedToWindow()) return super.dispatchGenericMotionEvent(e);
+        if (used && a.inputMapper().mapUser != e.getDeviceId()) {
             a.usePadMap(e.getDevice());
             fill();
         }
-        sticks.show(pushed);
+        if (a.inputMapper().mapUser == e.getDeviceId()) sticks.show(InputMapper.pushed(e));
         boolean hat = e.getAxisValue(android.view.MotionEvent.AXIS_HAT_X) != 0 || e.getAxisValue(android.view.MotionEvent.AXIS_HAT_Y) != 0, was = hatHeld;
         hatHeld = hat;
         return !hat && !was || super.dispatchGenericMotionEvent(e);  // the sticks only: Android makes D-pad presses of what is left

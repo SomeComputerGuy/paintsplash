@@ -2941,7 +2941,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         mapper.thorLetters = InputMapper.odinThor(d);
         mapper.gameCube = InputMapper.isGameCube(d);
         loadButtonMap();
-        if (key != null) prefs.edit().putString("pad_name@" + key, d.getName()).apply();
+        if (key != null && !java.util.Objects.equals(d.getName(), prefs.getString("pad_name@" + key, null))) prefs.edit().putString("pad_name@" + key, d.getName()).apply();
         pushInput();
     }
 

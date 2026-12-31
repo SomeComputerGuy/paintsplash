@@ -81,6 +81,7 @@ struct Press {
 };
 bool next(Press& press);
 controls::Pad last();
+controls::Pad about(SDL_JoystickID id);
 controls::Push stick_of(SDL_JoystickID id, bool right);  // as it is pushed, before the dead zone
 std::string button(int slot, const char* none = "\u2014");  // the name of what does the Wii U's button now, as the game's pictures show it
 controls::ButtonMap map_of(SDL_JoystickID id);

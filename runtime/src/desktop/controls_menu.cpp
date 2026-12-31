@@ -24,8 +24,21 @@ Uint64 g_held_since = 0;
 controls::Pad g_pad;
 std::set<int> g_down;
 std::function<void()> g_end;
-size_t g_sticks_page = 0;
-controls::Pad g_sticks_pad;
+SDL_JoystickID g_captured_on = 0;
+
+struct PadPage {  // the open page, if it is one about a controller
+    size_t depth = 0;
+    int tab = 0;
+    bool sticks = false;
+    controls::Pad pad;
+
+    bool shown() const { return depth && depth == g_view.depth() && tab == g_view.tab(); }
+} g_page;
+
+const controls::Pad& page_for_last(bool sticks) {
+    g_page = {g_view.depth(), g_view.tab(), sticks, pad::last()};
+    return g_page.pad;
+}
 
 void end() {
     g_mode = Mode::None;
@@ -68,7 +81,7 @@ void head(std::vector<Row>& rows, int slot) {
 }
 
 std::vector<Row> buttons_page() {
-    const controls::Pad pad = pad::last();
+    const controls::Pad& pad = page_for_last(false);
     const controls::ButtonMap map = controls::buttons(pad);
     const std::string held = pad.key.empty() ? "Select" : controls::word(controls::short_mark(pad, SDL_GAMEPAD_BUTTON_BACK)), note = controls::easy() || held.empty() ? text("opt_buttons_note_easy") : text("opt_buttons_note", {held});
     std::vector<Row> rows = {title("opt_buttons"), {.kind = Row::Note, .label = (pad.name.empty() ? "" : text("cs_buttons_for", {pad.name}) + "\n\n") + note}};
@@ -185,11 +198,11 @@ void layout() {
 std::string percent(int n) { return text("opt_volume_percent", {std::to_string(n)}); }
 
 void draw_sticks(ui::Canvas& c, ui::Rect to) {
-    const controls::Sticks set = controls::sticks(g_sticks_pad);
+    const controls::Sticks set = controls::sticks(g_page.pad);
     ui::StickPicture picture;
     for (int i = 0; i < 2; i++) {
         const controls::Zone& zone = i ? set.right : set.left;
-        const controls::Push raw = pad::stick_of(g_sticks_pad.id, i), game = controls::scaled(raw.x, raw.y, zone);
+        const controls::Push raw = pad::stick_of(g_page.pad.id, i), game = controls::scaled(raw.x, raw.y, zone);
         const auto far = [](const controls::Push& p) { return percent((int)std::lround(std::min(1.0f, std::hypot(p.x, p.y)) * 100)); };
         picture.sticks[i] = {raw.x, raw.y, (float)zone.dead / 100, (float)zone.full / 100, text(i ? "stick_right" : "stick_left"), text("stick_shows", {far(raw), far(game)})};
     }
@@ -199,12 +212,12 @@ void draw_sticks(ui::Canvas& c, ui::Rect to) {
 Row stick_row(const char* label, bool right, bool full) {
     const auto number = [right, full](controls::Sticks& s) -> int& { return full ? (right ? s.right : s.left).full : (right ? s.right : s.left).dead; };
     const int least = full ? controls::kFullLeast : 0, most = full ? 100 : controls::kDeadMost;
-    controls::Sticks now = controls::sticks(g_sticks_pad), usual;
+    controls::Sticks now = controls::sticks(g_page.pad), usual;
     Row row{.kind = Row::Choice, .label = text(label), .hint = text(label + std::string("_hint")), .at = (number(now) - least) / controls::kStickStep,
             .act = [number, least](int i) {
-                controls::Sticks s = controls::sticks(g_sticks_pad);
+                controls::Sticks s = controls::sticks(g_page.pad);
                 number(s) = least + i * controls::kStickStep;
-                controls::keep(g_sticks_pad, s);
+                controls::keep(g_page.pad, s);
                 pad::maps_changed();
             }, .wrap = false, .usual = (number(usual) - least) / controls::kStickStep};
     for (int n = least; n <= most; n += controls::kStickStep) row.values.push_back(percent(n));
@@ -212,16 +225,14 @@ Row stick_row(const char* label, bool right, bool full) {
 }
 
 std::vector<Row> sticks_page() {
-    g_sticks_page = g_view.depth();
-    return {title("opt_sticks"), {.kind = Row::Note, .label = (g_sticks_pad.name.empty() ? "" : text("cs_buttons_for", {g_sticks_pad.name}) + "\n\n") + text("sticks_note"), .art = draw_sticks, .art_height = kSticks},
+    const controls::Pad& pad = page_for_last(true);
+    return {title("opt_sticks"), {.kind = Row::Note, .label = (pad.name.empty() ? "" : text("cs_buttons_for", {pad.name}) + "\n\n") + text("sticks_note"), .art = draw_sticks, .art_height = kSticks},
             heading("stick_left"), stick_row("stick_dead", false, false), stick_row("stick_full", false, true),
             heading("stick_right"), stick_row("stick_dead", true, false), stick_row("stick_full", true, true)};
 }
 
 std::vector<Row> controller_page() {
-    g_sticks_page = 0;
-    const controls::Pad pad = pad::last();
-    g_sticks_pad = pad;
+    const controls::Pad& pad = page_for_last(false);
     const bool usual = controls::buttons(pad) == controls::usual_buttons();
     Row buttons = page("opt_buttons", text("opt_buttons_hint"), buttons_page);
     buttons.values = {text(usual ? "opt_buttons_default" : "opt_buttons_custom")};
@@ -343,9 +354,11 @@ void tick() {
                 end();
             }
         } else if (g_mode == Mode::Try) try_press(p);
-        else if (p.down && g_captured == controls::kNone) g_captured = p.code;
-        else if (!p.down && p.code == g_captured) {
-            const controls::Pad pad = pad::last();
+        else if (p.down && g_captured == controls::kNone) {
+            g_captured = p.code;
+            g_captured_on = p.pad;
+        } else if (!p.down && p.code == g_captured && p.pad == g_captured_on) {
+            const controls::Pad pad = pad::about(p.pad);
             controls::ButtonMap map = controls::buttons(pad);
             choose(map, p.code, controls::usual_buttons());
             controls::keep(pad, map);
@@ -353,6 +366,7 @@ void tick() {
             captured();
         }
     }
+    if (g_mode == Mode::None && g_page.shown() && pad::last().id != g_page.pad.id) g_view.refill();
     if (g_mode == Mode::Try && g_holding != controls::kNone && SDL_GetTicks() - g_held_since >= kHold) {
         const bool done = std::exchange(g_holding, controls::kNone) == SDL_GAMEPAD_BUTTON_START;
         g_view.dismiss();
@@ -363,9 +377,9 @@ void tick() {
 void reset() {
     g_mode = Mode::None;
     g_end = nullptr;
-    g_sticks_page = 0;
+    g_page = {};
 }
 
-bool sticks_shown() { return g_sticks_page && g_view.depth() == g_sticks_page; }
+bool sticks_shown() { return g_page.sticks && g_page.shown(); }
 
 }  // namespace desktop::controls_menu

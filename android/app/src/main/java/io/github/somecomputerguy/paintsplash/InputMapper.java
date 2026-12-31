@@ -46,6 +46,7 @@ final class InputMapper {
     private static final class Pad {
         final java.util.Map<Integer, Integer> pressed = new java.util.HashMap<>();  // controller buttons held
         float lx, ly, rx, ry, hatX, hatY;
+        boolean leftTrigger, rightTrigger;
     }
 
     private final java.util.Map<Integer, Pad> pads = new java.util.HashMap<>();
@@ -412,8 +413,22 @@ final class InputMapper {
 
     float lx, ly, rx, ry;          // controller sticks
     private boolean kW, kA, kS, kD, kUp, kDown, kLeft, kRight;
-    long lastControllerInput;      // uptime ms, to hide the on-screen controls while a controller is used
-    boolean motionActive;          // the last onMotion moved a stick past its dead zone, a trigger or the hat
+    boolean motionActive;          // the last onMotion pushed a stick, a trigger or the hat
+    private static final float STICK_USED = 0.5f, STICK_LET_GO = 0.4f;
+    private final java.util.Map<Integer, boolean[]> used = new java.util.HashMap<>();  // each controller's sticks, until they are let go
+
+    /** a stick was pushed: once, when it passes half way */
+    boolean stickUsed(MotionEvent e) {
+        float[] s = pushed(e);
+        boolean[] was = used.computeIfAbsent(e.getDeviceId(), k -> new boolean[2]);
+        boolean now = false;
+        for (int i = 0; i < 2; i++) {
+            boolean on = Math.hypot(s[2 * i], s[2 * i + 1]) > (was[i] ? STICK_LET_GO : STICK_USED);
+            now |= on && !was[i];
+            was[i] = on;
+        }
+        return now;
+    }
 
     static boolean isController(InputDevice d) {
         if (d == null) return false;
@@ -458,7 +473,6 @@ final class InputMapper {
             if (bitFor(code) == 0 && !p.pressed.containsKey(code)) return false;
             press(p, code, down);
             recompute();
-            lastControllerInput = e.getEventTime();
             return true;
         }
         switch (code) {
@@ -526,8 +540,7 @@ final class InputMapper {
                 e.getAxisValue(zrz ? MotionEvent.AXIS_Z : MotionEvent.AXIS_RX), -e.getAxisValue(zrz ? MotionEvent.AXIS_RZ : MotionEvent.AXIS_RY)};
     }
 
-    /** Sticks, triggers and hat switches of a controller; true if taken (motionActive: really used; sticks
-     * resting on a table jitter around their centre and send events too) */
+    /** Sticks, triggers and hat switches of a controller; true if taken */
     boolean onMotion(MotionEvent e) {
         InputDevice dev = e.getDevice();
         if (!isController(dev) || e.getAction() != MotionEvent.ACTION_MOVE) return false;
@@ -553,7 +566,9 @@ final class InputMapper {
             press(p, KeyEvent.KEYCODE_BUTTON_R2, rt > 0.5f);
         // D-pad reported as a hat, as the D-pad's buttons
         float hx = e.getAxisValue(MotionEvent.AXIS_HAT_X), hy = e.getAxisValue(MotionEvent.AXIS_HAT_Y);
-        motionActive = lx != 0 || ly != 0 || rx != 0 || ry != 0 || lt > 0.5f || rt > 0.5f || hx != p.hatX || hy != p.hatY;
+        motionActive = stickUsed(e) || lt > 0.5f && !p.leftTrigger || rt > 0.5f && !p.rightTrigger || hx != p.hatX || hy != p.hatY;
+        p.leftTrigger = lt > 0.5f;
+        p.rightTrigger = rt > 0.5f;
         if (hx != p.hatX || hy != p.hatY) {
             p.hatX = hx;
             p.hatY = hy;
@@ -563,7 +578,6 @@ final class InputMapper {
             press(p, KeyEvent.KEYCODE_DPAD_DOWN, hy > 0.5f);
         }
         recompute();
-        if (motionActive) lastControllerInput = e.getEventTime();
         return true;
     }
 
@@ -573,6 +587,7 @@ final class InputMapper {
     float keyRY() { return (kUp ? 1f : 0f) - (kDown ? 1f : 0f); }
 
     boolean deviceGone(int id) {
+        used.remove(id);
         if (pads.remove(id) == null) return false;
         recompute();
         return true;
