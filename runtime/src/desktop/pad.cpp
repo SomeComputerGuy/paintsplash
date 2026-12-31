@@ -237,6 +237,7 @@ void init() {
 
 void event(const SDL_Event& e) {
     switch (e.type) {
+    case SDL_EVENT_KEYMAP_CHANGED: if (g_keys_used) tell_marks(); break;
     case SDL_EVENT_GAMEPAD_ADDED: add(e.gdevice.which); break;
     case SDL_EVENT_GAMEPAD_REMOVED: remove(e.gdevice.which); break;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
