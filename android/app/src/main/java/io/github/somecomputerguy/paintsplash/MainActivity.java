@@ -739,6 +739,22 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             d.message(getString(R.string.gpu_lost_custom, driver))
                     .button(R.string.gpu_lost_start, then)
                     .button(R.string.gpu_lost_choose_other, () -> pickDriverThen(then))
+    void askRestart() {
+        if (!started) {
+            restartApp();
+            return;
+        }
+        new GameDialog(this).title(R.string.opt_restart)
+                .message(getString(R.string.opt_restart_hint) + (leaveState() ? "" : "\n\n" + getString(R.string.restart_text)))
+                .button(R.string.opt_cancel, null)
+                .button(R.string.res_restart_now, () -> {
+                    if (switching) return;
+                    switching = true;
+                    if (!sessionOver && leaveState()) Native.saveStateOnLeave();
+                    whenWritten(R.string.opt_restart, this::restartApp);
+                }).show();
+    }
+
                     .button(R.string.gpu_lost_system_driver, () -> {
                         prefs.edit().putString("gpu_driver", "").commit();
                         then.run();

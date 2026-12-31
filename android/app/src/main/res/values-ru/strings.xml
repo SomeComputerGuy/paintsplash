@@ -584,6 +584,9 @@
     <string name="opt_normal_restart_hint">Включён безопасный режим. Перезапускает игру с вашими настройками.</string>
     <string name="safe_restart_text">Несохранённый прогресс теряется.</string>
     <string name="check_running">Проверка файлов игры...</string>
+    <string name="opt_restart">Перезапустить</string>
+    <string name="opt_restart_hint">Закрывает игру и сразу запускает её снова.</string>
+    <string name="restart_text">Игра сама сохраняется в определённые моменты. Всё, что было после последнего сохранения, теряется.</string>
     <string name="check_ok">Все файлы игры (%1$d) на месте и не повреждены.</string>
     <string name="check_changed">Все файлы игры (%1$d) на месте, но некоторые отличаются от оригинала. Это нормально, если в вашей копии есть мод. Если нет, импортируйте игру снова из исходного файла игры (.wua).</string>
     <string name="check_incomplete">Файлы игры неполные</string>

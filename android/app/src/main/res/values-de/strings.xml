@@ -596,6 +596,9 @@
     <string name="opt_normal_restart_hint">Der sichere Modus ist an. Startet das Spiel wieder mit deinen eigenen Einstellungen.</string>
     <string name="safe_restart_text">Ungespeicherter Fortschritt geht verloren.</string>
     <string name="check_running">Spieldateien werden geprüft...</string>
+    <string name="opt_restart">Neu starten</string>
+    <string name="opt_restart_hint">Beendet das Spiel und startet es sofort wieder.</string>
+    <string name="restart_text">Das Spiel speichert an bestimmten Stellen von selbst. Alles seit dem letzten Speichern geht verloren.</string>
     <string name="check_ok">Alle %1$d Spieldateien sind vorhanden und unbeschädigt.</string>
     <string name="check_changed">Alle %1$d Spieldateien sind vorhanden, aber einige weichen vom Originalspiel ab. Das ist normal, wenn deine Kopie eine Mod enthält. Wenn nicht, importiere das Spiel noch einmal aus deiner ursprünglichen Spieldatei (.wua).</string>
     <string name="check_incomplete">Die Spieldateien sind unvollständig</string>

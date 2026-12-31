@@ -590,6 +590,9 @@
     <string name="opt_normal_restart_hint">今はセーフモードです。自分の設定でゲームを起動し直します。</string>
     <string name="safe_restart_text">セーブしていない進行状況は失われます。</string>
     <string name="check_running">ゲームファイルを確認しています…</string>
+    <string name="opt_restart">再起動</string>
+    <string name="opt_restart_hint">ゲームを終了して、すぐにもう一度起動します。</string>
+    <string name="restart_text">ゲームは決まったタイミングで自動的にセーブされます。最後のセーブより後の進行状況は失われます。</string>
     <string name="check_ok">%1$d個のゲームファイルはすべてそろっていて、壊れていません。</string>
     <string name="check_changed">%1$d個のゲームファイルはすべてそろっていますが、元のゲームとちがうものがあります。Modを入れたゲームなら問題ありません。入れていない場合は、元のゲームファイル（.wua）からもう一度読み込んでください。</string>
     <string name="check_incomplete">ゲームファイルが足りません</string>

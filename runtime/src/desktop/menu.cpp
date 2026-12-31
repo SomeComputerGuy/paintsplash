@@ -361,6 +361,15 @@ std::vector<Row> game() {
     const std::vector<Row> updates = update_menu::rows();
     rows.insert(std::find_if(rows.begin(), rows.end(), [](const Row& r) { return r.label == text("opt_group_trouble"); }), updates.begin(), updates.end());
     return rows;
+Row restart() {
+    return {.kind = Row::Open, .label = text("opt_restart"), .hint = text("opt_restart_hint"), .act = [](int) {
+                ask("opt_restart", text("opt_restart_hint") + (options::number("leave_state", 0) ? "" : "\n\n" + text("restart_text")),
+                    {{text("opt_cancel"), Button::Cancel}, {text("res_restart_now"), Button::Main}}, [](int i) {
+                        if (i == 1) g_wish = Wish::Restart;
+                    });
+            }};
+}
+
 }
 
 void leave_menu() {
@@ -386,6 +395,8 @@ void show(bool bare = false) {
     g_view.on_sound = menu_audio::play;
     g_view.on_quit = [] { sure("opt_quit", text("quit_confirm"), "opt_quit", [] { g_wish = Wish::Quit; }); };
     g_view.on_info = [] { g_view.ask(about(), nullptr); };
+    if (!options::is_plain())  // in safe mode "Restart normally" is this button
+        rows.insert(std::find_if(rows.begin(), rows.end(), [](const Row& r) { return r.label == text("opt_safe_restart"); }), restart());
     g_view.music_on = menu_audio::menu_music_on();
     g_view.on_music = menu_audio::has_music(g_game) ? std::function<void()>([] {
         menu_audio::toggle_menu_music();

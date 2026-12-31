@@ -245,7 +245,7 @@ The first time you open Paint Splash, it asks whether to check for updates each 
 - **Frame rate:** smoother if your device can keep up, 60 or even 120 fps
 - **Cutouts on the top screen**
 - **Saves:** save states, and picking up right where you left off
-- **Backups and safety:** backups of your save and settings in one file, and a safe mode if something goes wrong
+- **Backups and safety:** backups of your save and settings in one file, a restart button, and a safe mode if something goes wrong
 - **Menus:** the game's own art, music and sounds
 - **Mods, challenges, and cheats:** game changes (including card upgrades and battle helpers), optional challenge modifiers, and cheats such as unlimited paint
 - **Adreno drivers:** the Turnip graphics driver is built in, and you can add your own

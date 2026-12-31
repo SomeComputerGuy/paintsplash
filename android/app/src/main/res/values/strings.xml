@@ -586,6 +586,9 @@
     <string name="opt_normal_restart_hint">Safe mode is on. Starts the game again with your own settings.</string>
     <string name="safe_restart_text">Unsaved progress is lost.</string>
     <string name="check_running">Checking the game files...</string>
+    <string name="opt_restart">Restart</string>
+    <string name="opt_restart_hint">Closes the game and starts it again right away.</string>
+    <string name="restart_text">The game saves by itself at certain points. Everything since the last save is lost.</string>
     <string name="check_ok">All %1$d game files are there and undamaged.</string>
     <string name="check_changed">All %1$d game files are there, but some differ from the original game. That is normal if your copy contains a mod. If it does not, import the game again from your original game file (.wua).</string>
     <string name="check_incomplete">The game files are incomplete</string>

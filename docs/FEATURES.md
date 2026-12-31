@@ -148,3 +148,4 @@
 - Music and Effects volume
 - Volume boost
 - GamePad speaker sounds
+- Restart button in the settings (Game, If something goes wrong)

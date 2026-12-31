@@ -1593,7 +1593,10 @@ final class OptionsMenu extends Dialog {
         }
         group(R.string.opt_group_trouble);
         if (MainActivity.safeStart) submenu(R.string.opt_normal_restart, R.string.opt_normal_restart_hint, "", a::askSwitchSafe);
-        else submenu(R.string.opt_safe_restart, R.string.opt_safe_restart_hint, "", a::askSwitchSafe);
+        else {
+            submenu(R.string.opt_restart, R.string.opt_restart_hint, "", a::askRestart);
+            submenu(R.string.opt_safe_restart, R.string.opt_safe_restart_hint, "", a::askSwitchSafe);
+        }
         deleteRow(R.string.opt_reset_settings, R.string.opt_reset_settings_hint, R.string.reset_settings_go, a::askResetSettings);
         group(R.string.opt_group_delete);
         String copy = a.gameCopy();

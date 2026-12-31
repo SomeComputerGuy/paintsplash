@@ -588,6 +588,9 @@
     <string name="opt_normal_restart_hint">De veilige modus is aan. Start het spel opnieuw met je eigen instellingen.</string>
     <string name="safe_restart_text">Niet-opgeslagen voortgang gaat verloren.</string>
     <string name="check_running">Spelbestanden controleren...</string>
+    <string name="opt_restart">Herstarten</string>
+    <string name="opt_restart_hint">Sluit het spel en start het meteen weer.</string>
+    <string name="restart_text">Het spel slaat op bepaalde momenten zelf op. Alles sinds de laatste keer gaat verloren.</string>
     <string name="check_ok">Alle %1$d spelbestanden zijn er en zijn onbeschadigd.</string>
     <string name="check_changed">Alle %1$d spelbestanden zijn er, maar sommige wijken af van het originele spel. Dat is normaal als je kopie een mod bevat. Zo niet, importeer het spel dan opnieuw vanuit je originele spelbestand (.wua).</string>
     <string name="check_incomplete">De spelbestanden zijn onvolledig</string>
