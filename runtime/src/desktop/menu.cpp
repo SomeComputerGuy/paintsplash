@@ -40,7 +40,6 @@
 #include "places.h"
 #include "profiles.h"
 #include "rows.h"
-#include "speaker_menu.h"
 #include "update_menu.h"
 
 
@@ -362,6 +361,15 @@ Row safe_mode() {
             }};
 }
 
+Row restart() {
+    return {.kind = Row::Open, .label = text("opt_restart"), .hint = text("opt_restart_hint"), .act = [](int) {
+                ask("opt_restart", text("opt_restart_hint") + (options::number("leave_state", 0) ? "" : "\n\n" + text("restart_text")),
+                    {{text("opt_cancel"), Button::Cancel}, {text("res_restart_now"), Button::Main}}, [](int i) {
+                        if (i == 1) g_wish = Wish::Restart;
+                    });
+            }};
+}
+
 Row volume(const char* key, const char* label, const char* hint) {
     const int at = std::clamp(options::number(key, 100), 0, 100);
     return {.kind = Row::Slider, .label = text(label), .hint = text(hint), .values = {text("opt_volume_percent", {std::to_string(at)})}, .at = at, .act = [key](int to) { options::set(key, to); }};
@@ -384,21 +392,14 @@ std::vector<Row> game() {
     Row boost{.kind = Row::Choice, .label = text("opt_audio_boost"), .hint = text("opt_audio_boost_hint"), .values = boosts,
               .at = std::clamp(options::number("audio_boost_db", 0), 0, kBoosts), .act = [](int i) { options::set("audio_boost_db", i); }, .wrap = false};
     std::vector<Row> rows = {heading("opt_group_sound"), volume("music_volume", "opt_music_volume", "opt_music_volume_hint"),
-            volume("effects_volume", "opt_effects_volume", "opt_effects_volume_hint"), boost, toggle("opt_surround", "opt_surround_hint", "surround_sound", false), speaker_menu::row(), heading("opt_group_text"), language, heading("opt_group_files"),
+            volume("effects_volume", "opt_effects_volume", "opt_effects_volume_hint"), boost, toggle("opt_surround", "opt_surround_hint", "surround_sound", false), heading("opt_group_text"), language, heading("opt_group_files"),
             {.kind = Row::Open, .label = text("opt_check_files"), .hint = text("opt_check_files_hint"), .act = [](int) { start_check(); }}, folders_menu::row(), heading("opt_group_trouble"), safe_mode(), reset_settings(), heading("opt_group_delete"),
             files_menu::remove_game()};
+    if (!options::is_plain())  // in safe mode "Restart normally" is this button
+        rows.insert(std::find_if(rows.begin(), rows.end(), [](const Row& r) { return r.label == text("opt_safe_restart"); }), restart());
     const std::vector<Row> updates = update_menu::rows();
     rows.insert(std::find_if(rows.begin(), rows.end(), [](const Row& r) { return r.label == text("opt_group_trouble"); }), updates.begin(), updates.end());
     return rows;
-Row restart() {
-    return {.kind = Row::Open, .label = text("opt_restart"), .hint = text("opt_restart_hint"), .act = [](int) {
-                ask("opt_restart", text("opt_restart_hint") + (options::number("leave_state", 0) ? "" : "\n\n" + text("restart_text")),
-                    {{text("opt_cancel"), Button::Cancel}, {text("res_restart_now"), Button::Main}}, [](int i) {
-                        if (i == 1) g_wish = Wish::Restart;
-                    });
-            }};
-}
-
 }
 
 void leave_menu() {
@@ -424,8 +425,6 @@ void show(bool bare = false) {
     g_view.on_sound = menu_audio::play;
     g_view.on_quit = [] { sure("opt_quit", text("quit_confirm"), "opt_quit", [] { g_wish = Wish::Quit; }); };
     g_view.on_info = [] { g_view.ask(about(), nullptr); };
-    if (!options::is_plain())  // in safe mode "Restart normally" is this button
-        rows.insert(std::find_if(rows.begin(), rows.end(), [](const Row& r) { return r.label == text("opt_safe_restart"); }), restart());
     g_view.music_on = menu_audio::menu_music_on();
     g_view.on_music = menu_audio::has_music(g_game) ? std::function<void()>([] {
         menu_audio::toggle_menu_music();
@@ -649,7 +648,6 @@ Wish tick() {
     files_menu::tick();
     update_menu::tick();
     best_menu::tick();
-    speaker_menu::tick();
     const bool opened = !unseen && g_view.unseen();
     if (opened) {
         g_same_page = false;
@@ -686,7 +684,6 @@ void close(bool back_to_game) {
     files_menu::reset();
     update_menu::reset();
     best_menu::reset();
-    speaker_menu::reset();
     g_dropped.clear();
     g_window = nullptr;
     if (!g_view.bare) menu_audio::play(ui::Sound::Close);
