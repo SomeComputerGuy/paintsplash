@@ -179,6 +179,8 @@
     <string name="opt_intro_skip_hint">はじめから遊ぶとき、最初のムービーが流れません。</string>
     <string name="opt_instant_text">メッセージを一気に表示</string>
     <string name="opt_instant_text_hint">ふきだしの文章を一度にすべて表示します。</string>
+    <string name="opt_talk_on">Aを押し続けて会話を進める</string>
+    <string name="opt_talk_on_hint">Aボタン、またはGamePadの画面を押し続けている間、会話が自動で進みます。質問では止まります。</string>
     <string name="opt_unused_cards">使わなかったカードを戻す</string>
     <string name="opt_unused_cards_hint">バトルで選んだのに使わなかったカードが、塗ったペンキごと手元に戻ります。</string>
     <string name="opt_card_upgrades">カードの入れ替え</string>

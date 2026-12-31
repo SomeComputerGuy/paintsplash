@@ -179,6 +179,8 @@
     <string name="opt_intro_skip_hint">Una partida nueva empieza sin el vídeo del principio.</string>
     <string name="opt_instant_text">Texto instantáneo</string>
     <string name="opt_instant_text_hint">Los bocadillos muestran todo el texto de una vez.</string>
+    <string name="opt_talk_on">Mantener A para seguir el diálogo</string>
+    <string name="opt_talk_on_hint">Mientras mantengas A o un dedo en la imagen del GamePad, los diálogos avanzan solos. Se detienen en las preguntas.</string>
     <string name="opt_unused_cards">Conservar cartas sin usar</string>
     <string name="opt_unused_cards_hint">Las cartas de combate que elegiste y no usaste vuelven a tu mazo, con su pintura.</string>
     <string name="opt_card_upgrades">Mejora de cartas</string>

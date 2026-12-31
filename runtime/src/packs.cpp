@@ -32,6 +32,7 @@
 #include "gameid.h"
 #include "instant_text.h"
 #include "fast_scene.h"
+#include "talk_on.h"
 #include "intro_skip.h"
 #include "extra_worker.h"
 #include "lz11.h"
@@ -678,6 +679,7 @@ void init(const std::string& gameDir) {
     builtin("patch_film_end.asm", kCsFilmEndAsm, "opening film end");
     builtin("patch_intro_skip.asm", intro_skip::kPatch, "intro film");
     builtin("patch_instant_text.asm", instant_text::kPatch, "instant text");
+    builtin("patch_talk_on.asm", talk_on::kPatch, "talk goes on while A is held");
     builtin("patch_fast_scene.asm", fast_scene::kPatch, "fast forward of a scene");
     builtin("patch_sound_volume.asm", sound_volume::kPatch, "music and effects volume");
     builtin("patch_tv_sound.asm", tv_sound::kPatch, "surround sound");

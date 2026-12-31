@@ -183,6 +183,8 @@
     <string name="opt_intro_skip_hint">A new game starts without the video at the beginning.</string>
     <string name="opt_instant_text">Instant text</string>
     <string name="opt_instant_text_hint">Speech bubbles show all their text at once.</string>
+    <string name="opt_talk_on">Hold A to keep speech going</string>
+    <string name="opt_talk_on_hint">While you hold A, or a finger on the GamePad picture, speech goes on by itself. It stops at questions.</string>
     <string name="opt_fast_shaders">Faster shaders</string>
     <string name="opt_fast_shaders_hint">Speeds up GPU shading using lighter lighting and reflection math. The picture may differ slightly from the Wii U.</string>
     <string name="opt_unused_cards">Keep unused cards</string>

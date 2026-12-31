@@ -43,6 +43,7 @@
 #include "../input.h"
 #include "../fast_scene.h"
 #include "../instant_text.h"
+#include "../talk_on.h"
 #include "../intro_skip.h"
 #include "../packs.h"
 #include "../platform.h"
@@ -712,6 +713,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "card_upgrades") card_upgrades::enable(value != 0);
     else if (n == "intro_skip") intro_skip::enable(value != 0);
     else if (n == "instant_text") instant_text::enable(value != 0);
+    else if (n == "talk_on") talk_on::enable(value != 0);
     else if (n == "battle_speed") fast_scene::set_battle_speed(value);
     else if (n == "fast_shaders") gfx::set_fast_shaders(value != 0);
     else if (n == "cut_top") cut_top::want(value != 0);

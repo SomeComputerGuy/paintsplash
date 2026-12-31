@@ -171,6 +171,7 @@ std::vector<Row> rows() {
                             toggle("opt_skip_fade", "opt_skip_fade_hint", "skip_fade", true),
                             toggle("opt_intro_skip", "opt_intro_skip_hint", "intro_skip", false),
                             toggle("opt_instant_text", "opt_instant_text_hint", "instant_text", false),
+                            toggle("opt_talk_on", "opt_talk_on_hint", "talk_on", false),
                             toggle("opt_auto_flick", "opt_auto_flick_hint", "auto_flick", false),
                             battle_speed(),
                             toggle("opt_show_damage", "opt_show_damage_hint", "show_damage", false),

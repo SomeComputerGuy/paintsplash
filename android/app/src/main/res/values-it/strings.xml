@@ -179,6 +179,8 @@
     <string name="opt_intro_skip_hint">Una nuova partita comincia senza il video iniziale.</string>
     <string name="opt_instant_text">Testo istantaneo</string>
     <string name="opt_instant_text_hint">I fumetti mostrano subito tutto il testo.</string>
+    <string name="opt_talk_on">Tieni premuto A per continuare i dialoghi</string>
+    <string name="opt_talk_on_hint">Finché tieni premuto A, o un dito sull\'immagine del GamePad, i dialoghi vanno avanti da soli. Si fermano alle domande.</string>
     <string name="opt_unused_cards">Conserva le carte non usate</string>
     <string name="opt_unused_cards_hint">Le carte battaglia scelte ma non usate tornano nel tuo mazzo, con il loro colore.</string>
     <string name="opt_card_upgrades">Carte migliorate</string>

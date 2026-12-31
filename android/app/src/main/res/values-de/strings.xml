@@ -179,6 +179,8 @@
     <string name="opt_intro_skip_hint">Ein neues Spiel beginnt ohne das Video am Anfang.</string>
     <string name="opt_instant_text">Text sofort anzeigen</string>
     <string name="opt_instant_text_hint">Sprechblasen zeigen den ganzen Text auf einmal.</string>
+    <string name="opt_talk_on">A halten: Gespräche laufen weiter</string>
+    <string name="opt_talk_on_hint">Solange du A oder einen Finger auf dem GamePad-Bild hältst, laufen Gespräche von selbst weiter. Bei Fragen halten sie an.</string>
     <string name="opt_unused_cards">Unbenutzte Karten behalten</string>
     <string name="opt_unused_cards_hint">Kampfkarten, die du gewählt, aber nicht benutzt hast, kommen samt Farbe zurück in dein Deck.</string>
     <string name="opt_card_upgrades">Karten aufwerten</string>

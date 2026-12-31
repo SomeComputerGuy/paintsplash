@@ -179,6 +179,8 @@
     <string name="opt_intro_skip_hint">Une nouvelle partie commence sans la vidéo du début.</string>
     <string name="opt_instant_text">Texte instantané</string>
     <string name="opt_instant_text_hint">Les bulles affichent tout leur texte d\'un coup.</string>
+    <string name="opt_talk_on">Maintenir A pour continuer les dialogues</string>
+    <string name="opt_talk_on_hint">Tant que vous maintenez A, ou un doigt sur l\'image du GamePad, les dialogues avancent tout seuls. Ils s\'arrêtent aux questions.</string>
     <string name="opt_unused_cards">Garder les cartes inutilisées</string>
     <string name="opt_unused_cards_hint">Les cartes de combat choisies mais non utilisées reviennent dans votre jeu de cartes, avec leur peinture.</string>
     <string name="opt_card_upgrades">Cartes améliorées</string>
