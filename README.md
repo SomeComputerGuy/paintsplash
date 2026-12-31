@@ -295,8 +295,22 @@ See the [full list](docs/FEATURES.md) for every feature.
 | F10 (Mac: fn+F10) | Second window |
 | F11 or Alt+Enter (Mac: Option+Return) | Full screen |
 
-- You can change the keys.
-- The mouse is the touch pen.
+- Android uses the same keys. The last three rows are for computers.
+- You can change the keys, and give any button or action to the right, middle and side mouse buttons or the wheel.
+- The left mouse button is the touch pen.
+
+**Your own controls** (**Settings > Controls**)
+
+- **Buttons:** move any button, or put a stick direction on a button.
+- **Shortcuts:** save and load a save state, mute, fast-forward and more. They have no button until you choose one.
+- **Sticks:** dead zone and range. A live picture shows what the game gets.
+- **Vibration:** weak, normal or strong. Touch buttons can buzz too.
+
+**Controllers on computers**
+
+- Your controller is not recognised? Choose **"Controller that is not recognised"** on the controller page and press its buttons one after another.
+- Wii Remote (also with Nunchuk or Classic Controller) and Wii U Pro Controller: pair them in your system's Bluetooth settings. They have no motion or pointer controls here. Linux also needs your system's rules for game controllers (the package is often called `steam-devices`).
+- A Wii Remote has no stick: put the stick directions on its D-pad, or plug in a Nunchuk.
 
 **Touch**
 

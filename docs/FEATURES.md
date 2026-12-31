@@ -70,7 +70,14 @@
 - Easy buttons
 - Button pictures of your own controller in the game: Wii U, Xbox, PlayStation, Nintendo, keyboard
 - Fast-forward cutscenes, also speech in battles
-- Change any button
+- Change any button, also with a keyboard on Android
+- Mouse buttons and wheel for any button or action
+- Stick directions on buttons
+- Shortcuts for saving and loading a state, mute, fast-forward and more
+- Dead zone and range of the sticks, with a live picture
+- Vibration strength, buzz for the touch buttons
+- Set up controllers that are not recognised (computers)
+- Wii Remote and Wii U Pro Controller by Bluetooth (computers)
 - Layout editor for the touch controls
 - Face down to pause
 
