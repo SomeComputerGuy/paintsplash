@@ -5,6 +5,7 @@
 #pragma once
 #include "../build_info.h"
 #include "game_programs.h"
+#include <numeric>
 
 namespace gfx::first_visit {
 namespace {
@@ -34,7 +35,7 @@ struct Known {
     std::vector<uint64_t> hashes;                        // of found.stages, as program_hash
     std::unordered_map<uint64_t, std::vector<uint32_t>> pairs;
     std::vector<std::vector<uint32_t>> uses;             // by family
-    std::vector<uint32_t> layouts;                       // the most common first
+    std::vector<uint32_t> layouts;                       // the most common first, enough for most models
 };
 std::atomic<Known*> g_known{nullptr};
 bool g_on = false;
@@ -79,6 +80,9 @@ void read_files(std::string file) {
     for (const auto& u : k->found.uses) models[u.layout] += u.models;
     for (uint32_t i = 0; i < models.size(); i++) k->layouts.push_back(i);
     std::stable_sort(k->layouts.begin(), k->layouts.end(), [&](uint32_t a, uint32_t b) { return models[a] > models[b]; });
+    constexpr double kMostModels = 0.9;                  // the rest is four fifths of the layouts, each for one or two models
+    double left = kMostModels * std::accumulate(models.begin(), models.end(), 0.0);
+    k->layouts.erase(std::find_if(k->layouts.begin(), k->layouts.end(), [&](uint32_t l) { return (left -= models[l]) < 0; }), k->layouts.end());
     LOG("[gfx] the game's programs: %zu pairs, %zu uses by its models (%s, %.1f s)", k->found.programs.size(), k->found.uses.size(),
         kept ? "kept" : "read from its files", (now_ms() - t0) / 1000);
     g_known.store(k.release(), std::memory_order_release);
