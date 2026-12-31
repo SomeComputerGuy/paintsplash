@@ -401,7 +401,6 @@ void give_back_redrawn();
 void make_redrawn();
 int memory_line();      // MB above the low-memory line that stay free (vk_dynres.cpp)
 int memory_room();      // as memory_headroom, read now
-int memory_taken(int room);  // MB less room than when the game was started, 0 when not known
 int memory_headroom();  // MB above Android's low-memory line (set_memory_headroom), -1 when not known
 // 60 fps (generated, reproj.cpp): from the first layout on the TV picture each HUD draw also writes how
 // much it covers (vk_draw.cpp); the coverage of `frame`'s HUD if every HUD draw wrote it, else null

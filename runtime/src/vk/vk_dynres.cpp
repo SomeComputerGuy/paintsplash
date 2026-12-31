@@ -51,6 +51,7 @@ void dynres_gpu_interval(double startNs, double endNs) {
 }
 
 std::atomic<int> g_mem_threshold{-1};  // Android's low-memory line in MB (MainActivity), -1 not known
+void set_memory_threshold(int mb) { g_mem_threshold = mb; }
 
 namespace {
 // /proc/meminfo's field in MB, -1 when not readable
@@ -92,11 +93,6 @@ int memory_room() {
     const int thr = g_mem_threshold.load(std::memory_order_relaxed), avail = thr < 0 ? -1 : meminfo_mb("MemAvailable");
     return avail < 0 ? memory_headroom() : std::max(0, avail - thr);
 }
-static std::atomic<int> g_room_at_start{-1};
-void set_memory_threshold(int mb) {
-    if (g_mem_threshold.exchange(mb) < 0) g_room_at_start = memory_room();
-}
-int memory_taken(int room) { return g_room_at_start < 0 ? 0 : std::max(0, g_room_at_start - room); }
 namespace {
 // the room above the low-memory line: Java's reading (every 2 s) or, fresher, MemAvailable read here every
 // 250 ms against Java's line, the lower of both (a load can eat 300 MB in 4 s: Tegra X1, 2026-11-02)
