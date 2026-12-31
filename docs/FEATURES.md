@@ -8,7 +8,7 @@
 - Android TV
 - Windows
 - Windows on ARM
-- Linux, as an AppImage, a Flatpak or a plain folder
+- Linux (x86-64 and 64-bit ARM), as an AppImage, a Flatpak or a `.tar.gz`
 - Mac
 
 ## Game versions
@@ -41,9 +41,9 @@
 - HDR for a TV or monitor that has it: the light above white that the Wii U cut off, with a setting for the brightness of white (off by default)
 - Depth of field on or off
 - Bloom strength
-- Colors and sharpness: sharpening, saturation, brightness, contrast and gamma of the 3D picture; counters, texts and menus keep their own (nothing changed by default)
+- Colors and sharpness: sharpening, saturation, brightness, contrast and gamma of the 3D picture; counters, text and menus stay as they are (nothing changed by default)
 - Performance overlay: frame rate, load, temperatures; on request battery charge and power use in watts
-- Find the best settings: measures for about a minute what the device can hold, then asks; offered once per start when the game drops many pictures for several seconds (can be switched off)
+- Find the best settings: measures for about a minute what the device can hold, then asks before it changes anything; offered once per start when the game drops many frames for several seconds (can be switched off)
 - Profiles for the AYN Thor, Shield TV Pro, Pixel 10/11, Pixel 10/11 Pro and Orange Pi 5
 - Turnip driver for Adreno, or your own driver package
 - CPU wait fix
@@ -100,12 +100,12 @@
 - Show card stats and enemy max HP
 - Equal battle cards on one pile that shows how many there are
 - Card upgrades
-- Won cards of the red bonus room land side by side
+- Cards won in the red bonus room land side by side (always on)
 - Instant text
 - Hold A to keep speech going
 - Skip the opening fade
 - Intro Skip
-- A skips the title animation
+- A skips the title animation (always on)
 - Skip the Port Prisma opening
 - Shuffled cards by a number
 - Show everything on the map
@@ -150,7 +150,7 @@
 - Mushrooms heal fully
 - Keep unused cards
 - Never lose cards
-- Painted cards (including real Thing cards)
+- Painted cards (with an option for real Thing cards too)
 - Replicas count as real
 - No limit on Things
 - Real Things in Battle Spin
@@ -173,10 +173,10 @@
 
 - Save states, each can be deleted (Saves, Save states)
 - Continue where I left off
-- The last five game saves are kept by themselves: each time you save in the game, the save before it is put aside. A save with over an hour more play than the new one always stays. Bring one back under Saves, Earlier saves; the save you had then goes into the list
+- The last five game saves are kept automatically: each time you save in the game, the save before it is put aside. A save with over an hour more play time than the new one always stays. Bring one back under Settings > Saves > Earlier saves; your present save then goes into the list
 - Start a new game at any time (Saves): your save goes to the earlier saves and always stays there
 - Backup and restore
-- A game save from the Cemu emulator: choose Cemu's folder under Saves, Restore, and the whole save comes in at once. With several accounts you choose whose. A save from another region works too and is asked about first; a damaged one is refused
+- A game save from the Cemu emulator: choose Cemu's folder under Settings > Saves > Restore. With several accounts you choose which one. A save from another region works too, after a question; a damaged one is refused
 - Your own folders
 - Portable mode on a computer
 - In the settings, a dot marks each option that is not at its default; Reset this page puts the options of one page back. With a profile, its values count as the default. The profile itself stays

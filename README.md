@@ -50,7 +50,7 @@ Setup refuses versions it can't play. These are the ones it plays:
 | Japan | `00050000-1F600900` | 16 |
 | Europe | `00050000-1F600B00` | 0 |
 
-To compare yours, check the SHA-256 of `code/main.rpx`:
+If you have a decrypted folder and want to compare yours, check the SHA-256 of `code/main.rpx`:
 
 - **USA and Japan:** `0b6993a5b83e9e0a844c0fea549503ebf728399f64406cae17fd4cff27e219dc`
 - **Europe:** `6c6369eaf984994ac64cde79b4244a4622bab5dc153e0e07a4fe5f5d60d7f7b2`
@@ -94,7 +94,7 @@ Every computer also needs a graphics driver with Vulkan.
 - **Windows 11 on ARM:** `windows-aarch64`
 - **Linux on 64-bit ARM:** `linux-aarch64`
 
-**Linux:** both versions come as .AppImage, .flatpak and .tar.gz. For the .tar.gz, unpack it and start `paintsplash`.
+**Linux:** both builds (`linux-x86_64` and `linux-aarch64`) come as `.AppImage`, `.flatpak` and `.tar.gz`. For the `.tar.gz`, unpack it and start `paintsplash`.
 
 </details>
 
@@ -127,7 +127,7 @@ Have one of these, or another Android device? Tell us how it went!
   - **TV controls:** you need a controller to play. The remote only works in the menus.
 - **Windows:** unpack the whole folder and start `PaintSplash.exe`.
   - If a blue warning pops up, choose **More info**, then **Run anyway**.
-- **Linux:** make the AppImage executable and start it.
+- **Linux:** make the AppImage executable (in the file's properties, or with `chmod +x`) and start it.
   - **Flatpak:** open the .flatpak file with your software center and install it, or run `flatpak install --user` with the file name. Then start Paint Splash from the app menu. The first installation also downloads the runtime it needs from Flathub.
   - A Flatpak only sees the files you choose with its buttons. Dropping a file on the window may not work.
 - **Steam Deck:** not yet tried on a real one.
@@ -145,7 +145,7 @@ Have one of these, or another Android device? Tell us how it went!
 <details>
 <summary><b>4. Pick your game and play</b></summary>
 
-- **Pick the file:** choose your `.wua` file.
+- **Pick the file:** choose your `.wua` file, or on a computer your decrypted game folder.
   - **Computer:** you can also drop it on the window.
   - **TV:** you can also copy it into the folder the app shows you.
 - **First-time setup:** the app prepares the game for your device.
@@ -174,7 +174,7 @@ Have one of these, or another Android device? Tell us how it went!
 - Everything is kept in there from then on (what you already have isn't moved for you).
 - When you update by hand, move the folder next to the new program.
 - Not possible with the Flatpak.
-- **Mac tip:** if macOS ignores it, move `PaintSplash.app` on its own to another folder in Finder, put `portable` next to it and start it again.
+- **Mac tip:** if macOS ignores the `portable` folder, move `PaintSplash.app` on its own to another folder in Finder, put `portable` next to it and start it again.
 
 </details>
 
@@ -187,7 +187,7 @@ The first time you open Paint Splash, it asks whether to check for updates each 
 
 - **Internet use:** The app only connects to the internet for updates. It does not send any information about you or your game. Like any visit to a website, GitHub sees your IP address.
 - **Android:** You need to give Paint Splash permission to install apps once. When it asks for this, choose **Open settings** and turn on the switch for Paint Splash.
-  - On Android 11 or older, Android also asks you to confirm each update.
+  - On Android 11, Android also asks you to confirm each update.
 - **Windows, Linux, and macOS:** Paint Splash replaces its own files and restarts. Your game, saves and settings stay where they are.
   - **Flatpak:** it tells you about a new version and opens the download page. Install the new file like the first one. Your game, saves and settings stay.
   - The folder, app, or AppImage keeps its original name, so an old version number in the name may not match the version inside. **Settings > Game > Updates** shows the version you have.
@@ -258,7 +258,7 @@ The first time you open Paint Splash, it asks whether to check for updates each 
 - **Colors and sharpness:** sharpening, saturation, brightness, contrast and gamma to your taste; at first exactly the game's own
 - **Edges and enlarging:** SMAA for smooth edges with a crisper picture, FSR 1 where the picture is smaller than your display; both off from the start
 - **HDR:** the game's light above white on a TV or monitor with HDR, off from the start
-- **Frame rate:** smoother if your device can keep up, 60 or even 120 fps
+- **Frame rate:** smoother if your device can keep up, up to 240 fps
 - **Cutouts on the top screen**
 - **Saves:** save states, picking up right where you left off, your last five game saves to go back to, and a new game at any time with your present save kept
 - **Backups and safety:** backups of your save and settings in one file, a game save brought in from the Cemu emulator, a restart button, and a safe mode if something goes wrong
@@ -287,7 +287,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 | L / R while choosing battle cards | A page of cards to the left / right |
 | L + R while choosing battle cards | Battle Spin |
 
-- These are the usual names. The game shows those of your own controller, also when you move a button.
+- These are the usual names. The game shows the buttons of your own controller, also after you change them.
 - In battle, the screen shows which button does what.
 - Want **Start** to be **+**? Turn off **"Easy buttons"** under **Settings > Controls**.
 
@@ -317,14 +317,14 @@ See the [full list](docs/FEATURES.md) for every feature.
 
 **Your own controls** (**Settings > Controls**)
 
-- **Buttons:** move any button, or put a stick direction on a button.
+- **Buttons:** change any button, or put a stick direction on a button.
 - **Shortcuts:** save and load a save state, mute, fast-forward and more. They have no button until you choose one. The moment before a load is kept in the list of save states.
 - **Sticks:** dead zone and range. A live picture shows what the game gets.
 - **Vibration:** weak, normal or strong. Touch buttons can buzz too.
 
 **Controllers on computers**
 
-- Your controller is not recognized? Choose **"Controller that is not recognized"** on the controller page and press its buttons one after another.
+- Your controller is not recognized? Choose **"Controller that is not recognized"** under **Settings > Controls** and press its buttons one after another.
 - Wii Remote and Wii U Pro Controller: not yet tried with a real one. Linux makes them game controllers by itself. On Windows and Mac, turn on **Settings > Controls > Set up buttons > Wii Remote and Wii U Pro Controller** once your system has paired them. The DolphinBar is not supported. They have no motion or pointer controls here.
 - A Wii Remote has no stick: put the stick directions on its D-pad. On Windows and Mac you can also plug in a Nunchuk; on Linux its stick does not reach Paint Splash.
 
@@ -345,7 +345,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 | **Native 30** | As on the Wii U |
 | **Native 60** | The game itself draws 60 fps; needs a fast device |
 | **Native 120** | The game itself draws 120 fps; needs a very fast device and a 120 Hz display |
-| **Native 90 and 180** | The game itself draws 90 or 180 fps; needs a very fast device and a display of 90, 180 or 360 Hz |
+| **Native 90 and 180** | The game itself draws 90 or 180 fps; needs a very fast device and a display of 90, 180 or 360 Hz for 90, of 180 or 360 Hz for 180 |
 | **Native 240** | The game itself draws 240 fps; needs an extremely fast device and a 240 Hz display |
 | **Interpolated 60, 90, 120 or 240** | Adds extra frames in between; 240 is made from Native 120 |
 | **Lossless 60, 90, 120 or 240** | Same with Lossless Scaling, using your own `Lossless.dll` (tested with 3.2.2) |
@@ -371,7 +371,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 **Known problems with Interpolated 60, 90 and 120**
 
 - With less than 4.5 GB of memory, dust, water, fog and other transparent effects get no extra frames
-- When Mario turns around, you may see a thin strip beside him, or miss him for a single frame
+- When Mario turns around, you may see a thin strip beside him, or he may disappear for a single frame
 
 </details>
 
@@ -477,7 +477,7 @@ Switch them on and off while you play. Back up your save first.
 - **With 3 GB of memory (like the Shield TV Pro):**
   - Android may close the game soon after you press **Home**.
   - Save in the game first, or turn on **"Continue where I left off"** under **Settings > Saves**.
-  - Loading a save state after playing for a while can end the game too.
+  - Loading a save state after playing for a while can make Android close the game too.
 - **Foldables:**
   - After unfolding, the bottom screen can stay covered until Mario can walk again.
   - If you unfold during a battle, the game stays on one screen until the battle ends.
