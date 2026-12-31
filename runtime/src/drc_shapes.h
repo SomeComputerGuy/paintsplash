@@ -17,6 +17,7 @@ void fit_shade(uint32_t model, card_layout::Scale window);
 struct Drawing {
     const char* shape;
     std::vector<card_layout::Piece> (*make)(card_layout::Scale part);
+    bool lying = false;  // the shape lies in x and z, a bone sets it upright
 };
 struct Pose {
     const char* bone;

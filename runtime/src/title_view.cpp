@@ -657,21 +657,29 @@ void shape_banner(uint32_t model) {
     }
 }
 
-// The title's loading backdrop is 16:9; enlarge it uniformly to cover a wider or taller picture
-// so the whole image shows from the first frame instead of masking the sides.
-void shape_boot_bg(uint32_t model) {
-    if (!g_taller.on() || strncmp(drc_shapes::name(model), "BootBg", 6)) return;
-    const float cover = std::max(g_taller.wide, g_taller.up);
-    const uint32_t count = ld16(model + 0x44), shapes = ld32(model + 0x4C);
-    for (uint32_t i = 0; i < count; i++) {
-        const uint32_t at = shapes + i * 0x34, matrix = ld32(at + 0x30);
-        if (!ok(matrix)) continue;
-        float rows[8];
-        void* const to = ppc_ptr(matrix + ld8(model + 0x86) * 0x100);
-        memcpy(rows, to, sizeof rows);
-        for (int k = 0; k < 8; k++) rows[k] *= cover;
-        memcpy(to, rows, sizeof rows);
-    }
+// The picture of the title that stands until its scene is there has the logo in it and is the middle of that scene point for point:
+// so it keeps its size, and its outermost strips, sky at the sides, are mirrored and stretched to the edges.
+std::vector<card_layout::Piece> boot_picture(card_layout::Scale part) {
+    constexpr int kPicture = 255, kLeft = 17, kRight = 11, kTop = 6, kBottom = 4;  // up to the grass, the logo and the pipe
+    constexpr float kX = card_layout::kHalfWidth, kY = card_layout::kHalfHeight, kPast = 1;
+    const float side = part.x < 1 ? card_layout::extra_side(part) + kPast : 0, more = part.y < 1 ? kY * (1 / part.y - 1) + kPast : 0;
+    std::vector<card_layout::Piece> pieces;
+    auto add = [&](float x0, float x1, float y0, float y1, int u0, int u1, int v0, int v1) {
+        pieces.push_back({{{{x0, y0}, (uint8_t)u0, (uint8_t)v0}, {{x1, y0}, (uint8_t)u1, (uint8_t)v0}, {{x1, y1}, (uint8_t)u1, (uint8_t)v1}, {{x0, y1}, (uint8_t)u0, (uint8_t)v1}}});
+    };
+    // where two pieces meet, the last step is left out: at the very edge the texture's filter takes in the opposite one
+    const int u = side > 0, v = more > 0;
+    const float x = kX - u * 2 * kX / kPicture, y = kY - v * 2 * kY / kPicture;
+    add(-x, x, -y, y, u, kPicture - u, kPicture - v, v);
+    if (u) add(-kX - side, -x, -kY, kY, kLeft, u, kPicture, 0), add(x, kX + side, -kY, kY, kPicture - u, kPicture - kRight, kPicture, 0);
+    if (v) add(-kX, kX, -kY - more, -y, 0, kPicture, kPicture - kBottom, kPicture - v), add(-kX, kX, y, kY + more, 0, kPicture, v, kTop);
+    return pieces;
+}
+
+void widen_boot_picture(uint32_t model) {
+    constexpr int kSlot = 27;
+    constexpr drc_shapes::Drawing kPictures[] = {{"Bg__MtBg", boot_picture, true}, {"Bg_color__Mt_BgColor", boot_picture, true}};
+    if (!strcmp(drc_shapes::name(model), "BootBg")) drc_shapes::draw(model, kSlot, kPictures, {1 / g_taller.wide, 1 / g_taller.up});
 }
 
 void place_part(uint32_t part, uint32_t matrix) {
@@ -728,7 +736,7 @@ HLE(paintsplash, SheetPlace) {
     c->r[4] = ld8(c->r[31] + 0x86);
     title_view::widen_level_card(c->r[31]);
     title_view::shape_banner(c->r[31]);
-    title_view::shape_boot_bg(c->r[31]);
+    title_view::widen_boot_picture(c->r[31]);
     title_view::widen_belts(c->r[31]);
 }
 

@@ -91,12 +91,12 @@ constexpr Block kFrame{0, card_layout::kMostPieces * 4}, kHole{0, tutorial_layou
     kPage{0, card_layout::kMostPagePieces * 4};
 constexpr uint32_t kFrameMemory = (kFrame.size() + 0x3F) & ~0x3Fu, kHoleMemory = (kHole.size() + 0x3F) & ~0x3Fu, kMostHoles = 12;
 constexpr uint32_t kPages = kFrameMemory + kMostHoles * kHoleMemory, kPageMemory = (kPage.size() + 0x3F) & ~0x3Fu, kMostPages = 4;
-constexpr uint32_t kLists = kPages + kMostPages * kPageMemory, kMostLists = 27;
+constexpr uint32_t kLists = kPages + kMostPages * kPageMemory, kMostLists = 29;
 constexpr uint32_t kUnmoved = 0x08000000, kUnscaled = 0x03000000, kPosed = 1, kLocalX = 28, kLocalY = 44, kMostBones = 48;
 constexpr float kShadowHalf = 320, kShadeWidth = 1.3f;
 
 template <class Make>
-void redraw(Shape shape, Block block, uint32_t picture, Scale part, Make make) {
+void redraw(Shape shape, Block block, uint32_t picture, Scale part, Make make, bool lying = false) {
     const uint32_t positions = shape.buffer(0), normals = shape.buffer(1), mesh = shape.mesh();
     const uint32_t range = follow(mesh + 0x10), indices = follow(mesh + 0x14);
     const bool ours = ld32(positions) == block.positions();
@@ -111,8 +111,9 @@ void redraw(Shape shape, Block block, uint32_t picture, Scale part, Make make) {
         for (int i : {0, 1, 2, 0, 2, 3}) st16(index, (uint16_t)(count + i)), index += 2;
         for (const auto& corner : piece) {
             st16(vertex, to_half(corner.at.x));
-            st16(vertex + 2, to_half(corner.at.y));
-            st32(vertex + 4, to_half(1));
+            st16(vertex + 2, lying ? 0 : to_half(corner.at.y));
+            st16(vertex + 4, lying ? to_half(-corner.at.y) : 0);
+            st16(vertex + 6, to_half(1));
             st8(vertex + 8, corner.u);
             st8(vertex + 9, corner.v);
             st32(block.normals() + kNormal * count, normal);
@@ -250,7 +251,7 @@ void draw(uint32_t model, int slot, std::span<const Drawing> drawings, Scale par
     each_shape(file, [&](uint32_t, const char* name, Shape shape) {
         for (size_t i = 0; i < drawings.size(); i++)
             if (const size_t n = strlen(drawings[i].shape); drawings[i].shape[n - 1] == '_' ? !strncmp(name, drawings[i].shape, n) : !strcmp(name, drawings[i].shape))
-                redraw(shape, {g_memory + kLists + (slot + (uint32_t)i) * kPageMemory, kPage.vertices}, 0, part, drawings[i].make);
+                redraw(shape, {g_memory + kLists + (slot + (uint32_t)i) * kPageMemory, kPage.vertices}, 0, part, drawings[i].make, drawings[i].lying);
     });
 }
 
