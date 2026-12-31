@@ -293,6 +293,7 @@ static void seen(const uint32_t* regs, const Shader* ps, const PipelineState& st
 
 // once per picture, when the pipelines this device knew already are made
 static void step(int maxInFlight) {
+    static size_t cleaned = 0;                           // of g_made
     const Known* k = g_known.load(std::memory_order_acquire);
     if (!k) return;
     for (auto& s : std::exchange(g_sights, {})) queue(*k, s);
@@ -315,6 +316,8 @@ static void step(int maxInFlight) {
     if (next() == std::end(g_jobs) && g_building.empty()) {
         LOG("[gfx] effects made ahead by frame %llu: %zu, %zu ready before", (unsigned long long)R.frame, g_made, g_ready);
         request_cache_saves();
+        if (g_made != std::exchange(cleaned, g_made))    // the shader compiler's freed memory, about 100 MB
+            std::thread([] { platform::LowPriority low; platform::trim_heap(); }).detach();
     }
 }
 }  // namespace gfx::first_visit
