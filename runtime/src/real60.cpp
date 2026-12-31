@@ -602,7 +602,7 @@ b 0x%08X
 
 namespace {
 const release::Data kTimer{0x100B5F30}, kPad{0x100B5EDC}, kRoom{0x100B5EF8}, kBattle{0x100B5F40}, kBattleUi{0x100B5F44};
-constexpr uint32_t kTurnBattle = 12, kTurnStep = 16, kTurnChooses = 3, kChosenCard = 1728;
+constexpr uint32_t kTurnBattle = 12, kTurnStep = 16, kTurnChooses = 3, kTurnAt = 20, kTurnLooks = 20, kChosenCard = 1728, kCardWindow = 28, kCardBack = 0x2C4A, kFlees = 0x2C4B;
 constexpr uint32_t kRoomState = 8, kRoomFills = 1, kRoomWaits = 2;
 constexpr uint32_t kSteps[] = {40, 52, 88, 136, 184};
 constexpr size_t kBase = 2, kField = 3;
@@ -986,9 +986,10 @@ bool starting(uint32_t function, uint32_t object) {
 }
 
 bool card_waits(uint32_t turn) {
+// The card window takes these back after two steps of its own: the turn has to look at once, or the menu stays locked.
     if (turn < mem::kMem2Start || turn >= mem::kMem2End || ld32(turn + kTurnBattle) != ld32(kBattle) || ld32(turn + kTurnStep) != kTurnChooses) return false;
-    const uint32_t ui = ld32(kBattleUi);
-    return ui && (int32_t)ld32(ui + kChosenCard) >= 0;
+    const uint32_t ui = ld32(kBattleUi), window = ui ? ld32(ui + kCardWindow) : 0;
+    return ui && ((int32_t)ld32(ui + kChosenCard) >= 0 || (window && ld32(turn + kTurnAt) == kTurnLooks && (ld8(window + kCardBack) || ld8(window + kFlees))));
 }
 }
 
