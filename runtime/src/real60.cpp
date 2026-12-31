@@ -273,13 +273,13 @@ struct Instead {
     const char* first;
     const char* text;
 };
-const Instead kInstead[] = {  // whole functions that we do ourselves at Native 60
+const Instead kInstead[] = {  // whole functions that we do ourselves at Native 60 and above
     {0x0224FCB4, "mflr r0", "import.paintsplash.Real60Jump"},
     {0x022C45A0, "mflr r0", "import.paintsplash.Real60ItemMoves"},
     {0x022ADD0C, "stwu r1, -0x18(r1)", "import.paintsplash.Real60WindRot"},
 };
 
-// Parts of functions that run once for every whole step, from the state at its beginning. What they show is half of the way in the first half; the second half runs the same whole step again, with what is true then.
+// Parts of functions that run once for every whole step, from the state at its beginning. Every picture of the step runs it again, with what is true then, and shows the share of the way that belongs to it.
 struct Section {
     uint32_t from;
     const char* first;
@@ -1161,7 +1161,7 @@ HLE(paintsplash, Real60HitNormal) {
     c->r[4] = none && t_keeps == object ? object + kNormal : found;
 }
 
-// A script that asks where a figure was before gets the place one whole step ago, not half a step or, for a figure that scripts move, the place where it still stands.
+// A script that asks where a figure was before gets the place one whole step ago, not one picture or, for a figure that scripts move, the place where it still stands.
 // Only the main thread copies the places (0225F9C4).
 namespace {
 constexpr uint32_t kPlaceBefore = 672, kOtherPlaceBefore = 708, kFreeOnStack = 8, kDrawnPlace = 696;
@@ -1204,7 +1204,7 @@ HLE(paintsplash, Real60PlaceBefore) { c->r[3] = place_before(c, c->r[3], kPlaceB
 HLE(paintsplash, Real60OtherPlaceBefore) { c->r[3] = place_before(c, c->r[3], kOtherPlaceBefore, true); }
 
 // What an item meets (floor, walls) and what follows from it are decided once in a whole step, at its end and over its whole way, as with 30 pictures: a card out of a block is still lower than the
-// top of the block after half a step, as the block jumps as well, and would be put down on it. In the first half the item only shows where it would stand; the second half goes on from where it was.
+// top of the block in the middle of a step, as the block jumps as well, and would be put down on it. Until the step is whole the item only shows where it would stand and goes on from where it was.
 namespace {
 constexpr release::Code kMeets{0x022806B8}, kDecides{0x022601E0};
 constexpr uint32_t kJumpTicks = 20, kJumpKind = 24, kItemMotion = 2384, kFalls = 0, kFirstCount = 16;
@@ -1618,7 +1618,7 @@ REAL60_WAY_OF(9, 8, 10)
     }
 REAL60_RIDE_WAY(12, 11)
 REAL60_RIDE_WAY(12, 13)
-// After a step the ride leaves the directions it must not take. When that was in the first half, the second still goes the way of the whole step.
+// After a step the ride leaves the directions it must not take. When that was before the end of the step, the rest of it still goes the way of the whole step.
 namespace {
 struct Direction {
     uint32_t ride = 0, picture = 0;
@@ -1926,13 +1926,13 @@ HLE(paintsplash, Real60Letters) {
     c->r[12] = (doing == kWrites && each() != 1.0f && !g_rounds ? kWaits : doing) << 2;
 }
 
-// A time that is over after half a step stays just short of its end until the step is whole.
+// A time that is over in the middle of a step stays just short of its end until the step is whole.
 namespace {
 constexpr double kShort = 1.0 / 1024;
 double until(double time, double end) { return whole() ? time : std::min(time, end - kShort); }
 }
 
-// A value that goes a share of the way to its target in every whole step: the second half goes from where the whole step began to the target of now.
+// A value that goes a share of the way to its target in every whole step: every picture goes from where the whole step began to the target of now.
 namespace {
 double smooth(uint32_t at, double now, double gap, double share) {
     if (!splits()) return gap * share + now;
@@ -1988,7 +1988,7 @@ HLE(paintsplash, Real60RideNear) {
     HLE(paintsplash, Real60SmoothStep_##to##_##gap##_##share##_##now##_##base##_##offset) {   \
         c->f[to].ps0 = c->f[to].ps1 = (float)smooth(c->r[base] + offset, c->f[now].ps0, c->f[gap].ps0, c->f[share].ps0 * (splits() ? (double)g_parts / g_step : 1)); \
     }
-// Spilt paint grows as far as its outermost drop. When the drop is gone in the second half, the first half has not grown either.
+// Spilt paint grows as far as its outermost drop. When the drop is gone at the end of a step, the paint has not grown in the pictures before either.
 HLE(paintsplash, Real60PaintSpreads) {
     const uint32_t at = c->r[3] + 16;
     c->f[9].ps0 = c->f[9].ps1 = ldf32(c->r[3] + 28);
@@ -2030,13 +2030,13 @@ HLE(paintsplash, Real60Twist) {
     stf32(at, (float)c->f[1].ps0);
 }
 
-// The ride is pushed away from walls once in a whole step, from where it is at the end of it. The first half shows half of the push, the second half takes that back and pushes from its own place.
+// The ride is pushed away from walls once in a whole step, from where it is at the end of it. Until then every picture shows its share of the push; the last one takes that back and pushes from its own place.
 namespace {
 struct PushHalf {
     uint32_t figure = 0, picture = 0;
     double x = 0, z = 0;
 } g_from_walls;
-// The share of the push that this picture gives, and how much of it only shows the half of a whole step.
+// The share of the push that this picture gives, and how much of it only shows a part of a whole step.
 void from_walls(Cpu* c, double x, double z, double share) {
     const int ticks = g_done + g_step, wholes = ticks / g_parts, rem = ticks % g_parts;
     const double left = splits() ? int_pow(1 - share, wholes) : 1 - share, shown = splits() && rem ? left * share * rem / g_parts : 0;
@@ -2066,7 +2066,7 @@ HLE(paintsplash, Real60FromWalls) {
     if (splits()) from_walls(c, c->f[12].ps0, c->f[11].ps0, c->f[10].ps0);
     else c->f[31].ps0 = c->f[31].ps1 = (float)std::fma(c->f[11].ps0, c->f[10].ps0, c->f[31].ps0);
 }
-// Paint in slow motion: how fast it goes is asked at the end of the whole step, also in the first half of it.
+// Paint in slow motion: how fast it goes is asked at the end of the whole step, also in the pictures before.
 namespace {
 void slow_paint(Cpu* c, double speed) {
     double ticks = c->f[28].ps0 * speed;
@@ -2459,7 +2459,7 @@ HLE(paintsplash, Real60NearlyThere) {
         if (!whole() && now_left > 0) left = std::max(left, kShort);                          \
         c->f[to].ps0 = c->f[to].ps1 = left;                                                   \
     }
-// Something that is over when the time is above or below the end. In the first half of a whole step it stays at the end.
+// Something that is over when the time is above or below the end. Until the step is whole it stays at the end.
 #define REAL60_NOT_OVER(end, time)                                                            \
     HLE(paintsplash, Real60NotOver_##end##_##time) {                                          \
         const bool over = c->f[time].ps0 >= c->f[end].ps0;                                    \
@@ -2499,7 +2499,7 @@ HLE(paintsplash, Real60Until_9_12) {
         cr_set_f(c, 0, whole() ? c->f[what].ps0 : std::min(c->f[what].ps0, c->f[end].ps0), c->f[end].ps0); \
     }
 REAL60_NOT_ABOVE(3, 12) REAL60_NOT_ABOVE(1, 0)
-// What moves on from state to state and stays in some of them for one picture stays there for the whole step: what comes after a state that went on in the first half waits for the next step.
+// What moves on from state to state and stays in some of them for one picture stays there for the whole step: what comes after a state that went on before the end of the step waits for the next one.
 namespace {
 constexpr uint32_t kNoState = 255;
 struct State {
@@ -2626,7 +2626,7 @@ HLE(paintsplash, Real60TiltDown) {
     HLE(paintsplash, Real60Smooth_##to##_##gap##_##share##_##now) {                           \
         c->f[to].ps0 = c->f[to].ps1 = (float)(c->f[gap].ps0 * part(c->f[share].ps0) + c->f[now].ps0); \
     }
-// A time that stands at zero in the picture it begins in: when that was the first half, the second half still belongs to that step.
+// A time that stands at zero in the picture it begins in: the rest of the whole step still belongs to that picture.
 #define REAL60_ADD_LATER(to, now, one)                                                        \
     HLE(paintsplash, Real60AddLater_##to##_##now##_##one) {                                   \
         const int rem = std::min(g_step, g_parts - g_done);                                   \
@@ -2644,7 +2644,7 @@ REAL60_ADD_LATER(0, 13, 0)
     HLE(paintsplash, Real60Roll_##roll##_##chance) {                                          \
         cr_set_f(c, 0, whole() ? c->f[roll].ps0 : c->f[chance].ps0, c->f[chance].ps0);        \
     }
-// A push that keeps 3/4 of its speed after every whole step: two half steps together go as far as the whole one.
+// A push that keeps 3/4 of its speed after every whole step: its parts together go as far as the whole one.
 namespace {
 double kept_after(double kept, double steps) {
     if (steps == 1.0) return kept;
@@ -2679,7 +2679,7 @@ HLE(paintsplash, Real60SlowingKeptBack) {
         g_visits[at] = {g_picture, 0, true, false};                                           \
     }
 REAL60_TIME_SET(0, 31, 16) REAL60_TIME_SET(11, 30, 20) REAL60_TIME_SET(13, 30, 20)
-// Times that a decision starts and that run in the same picture: started in the second half, they have run for the whole step.
+// Times that a decision starts and that run in the same picture: started in the middle of a step, they have run for the whole of it.
 #define REAL60_UNTIL_FROM(time, end, one, base, offset)                                       \
     HLE(paintsplash, Real60UntilFrom_##time##_##end##_##one##_##base##_##offset) {            \
         const double ran = c->f[time].ps0 + missed(c->r[base] + offset, c->f[one].ps0);       \
