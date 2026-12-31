@@ -44,6 +44,23 @@ void keep(const Pad& pad, const ButtonMap& map);
 bool known(const Pad& pad);
 bool asked(const Pad& pad);
 void set_asked(const Pad& pad);
+
+constexpr int kStickStep = 5, kDeadMost = 45, kFullLeast = 50;
+struct Zone {
+    int dead = 15, full = 100;  // percent of the way
+    bool operator==(const Zone&) const = default;
+};
+struct Push {
+    float x = 0, y = 0;
+};
+Push scaled(float x, float y, const Zone& zone);
+struct Sticks {
+    Zone left, right;
+    bool operator==(const Sticks&) const = default;
+};
+Sticks sticks(const Pad& pad);
+void keep(const Pad& pad, const Sticks& sticks);
+
 bool selects(const ButtonMap& map, int code);
 bool goes_back(const ButtonMap& map, int code);
 

@@ -114,4 +114,22 @@ void PadPicture::draw(Canvas& c, Rect to) const {
     p.text(note, 500, 588, 34, kInk, 960);
 }
 
+void StickPicture::draw(Canvas& c, Rect to) const {
+    constexpr float kWide = 700, kTall = 230, kWay = 72, kDot = 13;
+    const float k = std::min(to.w / kWide, to.h / kTall);
+    const Pen p{c, k, to.cx() - kWide * k / 2, to.cy() - kTall * k / 2};
+    for (int i = 0; i < 2; i++) {
+        const Stick& s = sticks[i];
+        const float x = 175 + 350 * (float)i, y = 114;
+        const auto disc = [&](float r, Color edge, Color fill) { p.shape(p.at(x - r, y - r, x + r, y + r), r, 2, edge, fill); };
+        p.text(s.name, x, 12, 20, kInk, 330);
+        disc(kWay + kDot, kInk, kBody);
+        disc(kWay * s.full, kTag, kWhite);
+        if (s.dead > 0) disc(std::max(4.0f, kWay * s.dead), kGrey, kShoulder);
+        const float length = std::hypot(s.x, s.y), far = length > 1 ? 1 / length : 1, dx = x + s.x * far * kWay, dy = y - s.y * far * kWay;
+        p.shape(p.at(dx - kDot, dy - kDot, dx + kDot, dy + kDot), kDot, 3, kInk, length > s.dead ? kLit : kGrey);
+        p.text(s.note, x, 218, 17, kInk, 330);
+    }
+}
+
 }  // namespace ui

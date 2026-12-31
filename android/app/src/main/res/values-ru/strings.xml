@@ -76,6 +76,16 @@
     <string name="btn_square">Квадрат</string>
     <string name="btn_triangle">Треугольник</string>
     <string name="opt_buttons_reset">Сбросить на умолчания</string>
+    <string name="opt_sticks">Стики</string>
+    <string name="opt_sticks_hint">Мёртвая зона и ход, для изношенных стиков</string>
+    <string name="sticks_note">Отклоните стик: на картинке видно, насколько он отклонён и что получает игра. На этой странице стики не двигают меню, выбирайте крестовиной.</string>
+    <string name="stick_left">Левый стик</string>
+    <string name="stick_right">Правый стик</string>
+    <string name="stick_dead">Мёртвая зона</string>
+    <string name="stick_dead_hint">Насколько нужно отклонить стик, чтобы игра это заметила. Увеличьте, если Марио идёт сам.</string>
+    <string name="stick_full">Полный ход с</string>
+    <string name="stick_full_hint">С этого места игра считает стик отклонённым полностью. Уменьшите, если Марио не бежит на полной скорости.</string>
+    <string name="stick_shows">Отклонён на %1$s · в игре %2$s</string>
     <!-- the controller setup (ControllerSetup) -->
     <string name="cs_title">Настройка геймпада</string>
     <string name="cs_menu_hint">Посмотреть, что делает каждая кнопка в игре, и попробовать их</string>

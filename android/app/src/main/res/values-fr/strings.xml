@@ -76,6 +76,16 @@
     <string name="btn_square">Carré</string>
     <string name="btn_triangle">Triangle</string>
     <string name="opt_buttons_reset">Rétablir les réglages par défaut</string>
+    <string name="opt_sticks">Sticks</string>
+    <string name="opt_sticks_hint">Zone morte et course, pour les sticks usés</string>
+    <string name="sticks_note">Bougez un stick : l\'image montre son inclinaison et ce que le jeu reçoit. Sur cette page, les sticks ne déplacent pas le menu ; utilisez la croix directionnelle.</string>
+    <string name="stick_left">Stick gauche</string>
+    <string name="stick_right">Stick droit</string>
+    <string name="stick_dead">Zone morte</string>
+    <string name="stick_dead_hint">Inclinaison à partir de laquelle le jeu réagit. Augmentez-la si Mario marche tout seul.</string>
+    <string name="stick_full">À fond dès</string>
+    <string name="stick_full_hint">À partir d\'ici, le jeu voit le stick incliné à fond. Réduisez si Mario n\'atteint pas sa vitesse maximale.</string>
+    <string name="stick_shows">Incliné %1$s · dans le jeu %2$s</string>
     <!-- the controller setup (ControllerSetup) -->
     <string name="cs_title">Configurer la manette</string>
     <string name="cs_menu_hint">Voir ce que fait chaque bouton dans le jeu et les essayer</string>

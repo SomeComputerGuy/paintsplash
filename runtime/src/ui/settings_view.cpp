@@ -448,7 +448,7 @@ float SettingsView::row_height(const Row& r, float width) const {
     };
     if (r.kind == Row::Heading) return sp(kHeadSize) * 1.3f + px(18);
     if (r.kind == Row::Title) return sp(kHeadBig) * 1.3f + px(18);
-    if (r.kind == Row::Note) return tall(r.label, kText, kHintSize, width - px(24)) + px(18);
+    if (r.kind == Row::Note) return px(r.art_height) + tall(r.label, kText, kHintSize, width - px(24)) + px(18);
     const float button = r.kind == Row::Slot ? 2 * slot_width_ + px(10) + px(48) : r.kind == Row::Open && r.values.empty() ? px(48) * 1.3f : value_width_;
     const float room = width - px(32) - px(17) - button - (r.kind == Row::Slot ? px(128) : 0);
     return std::max(px(r.kind == Row::Slot ? 83 : 58), tall(r.label, kTextLight, kTitleSize, room) + tall(r.hint, kText, kHintSize, room) + px(20));
@@ -503,7 +503,8 @@ void SettingsView::draw_row(Canvas& c, const GameArt& art, const Row& r, const P
     };
     if (r.kind == Row::Heading || r.kind == Row::Title) return;
     if (r.kind == Row::Note) {
-        text(r.label, kText, kHintSize, b.x + px(12), b.y + px(4), b.w - px(24), 0);
+        if (r.art) r.art(c, {b.x, b.y, b.w, px(r.art_height)});
+        text(r.label, kText, kHintSize, b.x + px(12), b.y + px(4 + r.art_height), b.w - px(24), 0);
         return;
     }
     float x = b.x + px(16);

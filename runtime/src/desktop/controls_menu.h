@@ -14,5 +14,6 @@ void offer(const controls::Pad& pad, std::function<void()> end);
 bool event(const SDL_Event& e);
 void tick();
 void reset();
+bool sticks_shown();
 
 }  // namespace desktop::controls_menu

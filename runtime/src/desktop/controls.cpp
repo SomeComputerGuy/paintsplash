@@ -1,6 +1,7 @@
 #include "controls.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 
 #include "../input.h"
@@ -12,7 +13,7 @@ namespace {
 
 using ui::text;
 
-constexpr const char *kAnyPad = "pad_map", *kKeyMap = "key_map";
+constexpr const char *kAnyPad = "pad_map", *kKeyMap = "key_map", *kSticks = "pad_sticks";
 constexpr int kFace[] = {SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_NORTH};
 constexpr SDL_GamepadButtonLabel kRightJoyCon[] = {SDL_GAMEPAD_BUTTON_LABEL_A, SDL_GAMEPAD_BUTTON_LABEL_X, SDL_GAMEPAD_BUTTON_LABEL_B, SDL_GAMEPAD_BUTTON_LABEL_Y};
 
@@ -126,6 +127,22 @@ bool known(const Pad& pad) { return pad.face[1] == SDL_GAMEPAD_BUTTON_LABEL_A ||
 
 bool asked(const Pad& pad) { return options::number("pad_asked@" + pad.key, 0) != 0; }
 void set_asked(const Pad& pad) { options::set("pad_asked@" + pad.key, 1); }
+
+Push scaled(float x, float y, const Zone& zone) {
+    const float length = std::hypot(x, y), dead = (float)zone.dead / 100;
+    if (length <= dead) return {};
+    const float s = std::min(1.0f, (length - dead) / ((float)zone.full / 100 - dead)) / length;
+    return {x * s, y * s};
+}
+
+Sticks sticks(const Pad& pad) {
+    const Map<4> usual{{15, 100, 15, 100}}, any = read(kSticks, usual), m = pad.key.empty() ? any : read(kSticks + ("@" + pad.key), any);
+    for (int i = 0; i < 4; i++)
+        if (i % 2 ? m.code[i] < kFullLeast || m.code[i] > 100 : m.code[i] < 0 || m.code[i] > kDeadMost) return {};
+    return {{m.code[0], m.code[1]}, {m.code[2], m.code[3]}};
+}
+
+void keep(const Pad& pad, const Sticks& s) { write(pad.key.empty() ? kSticks : kSticks + ("@" + pad.key), Map<4>{{s.left.dead, s.left.full, s.right.dead, s.right.full}}); }
 
 bool selects(const ButtonMap& map, int code) { return code == (map.code[0] == SDL_GAMEPAD_BUTTON_SOUTH ? SDL_GAMEPAD_BUTTON_SOUTH : SDL_GAMEPAD_BUTTON_EAST); }
 bool goes_back(const ButtonMap& map, int code) { return code == (map.code[0] == SDL_GAMEPAD_BUTTON_SOUTH ? SDL_GAMEPAD_BUTTON_EAST : SDL_GAMEPAD_BUTTON_SOUTH); }

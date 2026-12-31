@@ -18,6 +18,8 @@ struct Row {
     bool wrap = true, enabled = true, indent = false;
     ImagePtr picture;
     bool first = true, second = true;
+    std::function<void(Canvas&, Rect)> art;  // a note may have a picture above its words, drawn anew each time
+    float art_height = 0;
     int usual = -1;  // the place in values it has when nobody changed it
     bool changed() const { return usual >= 0 && enabled && at != usual; }
 };

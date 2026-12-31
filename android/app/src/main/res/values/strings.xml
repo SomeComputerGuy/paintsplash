@@ -75,6 +75,16 @@
     <string name="btn_square">Square</string>
     <string name="btn_triangle">Triangle</string>
     <string name="opt_buttons_reset">Reset to default</string>
+    <string name="opt_sticks">Sticks</string>
+    <string name="opt_sticks_hint">Dead zone and range, for worn sticks</string>
+    <string name="sticks_note">Move a stick: the picture shows how far it is pushed and what the game gets. On this page the sticks do not move through the menu, the D-pad does.</string>
+    <string name="stick_left">Left stick</string>
+    <string name="stick_right">Right stick</string>
+    <string name="stick_dead">Dead zone</string>
+    <string name="stick_dead_hint">How far the stick is pushed before the game notices. Larger if Mario walks by himself.</string>
+    <string name="stick_full">Full push at</string>
+    <string name="stick_full_hint">From here on the game sees a full push. Smaller if Mario does not reach full speed.</string>
+    <string name="stick_shows">Pushed %1$s · in the game %2$s</string>
     <!-- the controller setup (ControllerSetup) -->
     <string name="cs_title">Set up controller</string>
     <string name="cs_menu_hint">See what each button does in the game and try them out</string>

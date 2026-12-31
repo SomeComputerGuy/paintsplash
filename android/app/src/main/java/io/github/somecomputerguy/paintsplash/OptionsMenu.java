@@ -2228,6 +2228,48 @@ final class OptionsMenu extends Dialog {
         pageRow(R.string.opt_buttons, R.string.opt_buttons_hint,
                 a.getString(a.inputMapper().isDefaultMap() ? R.string.opt_buttons_default : R.string.opt_buttons_custom),
                 this::buttonsPage);
+        pageRow(R.string.opt_sticks, R.string.opt_sticks_hint,
+                a.getString(a.inputMapper().usualSticks() ? R.string.opt_buttons_default : R.string.opt_buttons_custom),
+                this::sticksPage);
+    }
+
+    private StickPicture sticks;  // while its page shows
+    private boolean hatHeld;
+
+    private void sticksPage() {
+        pageTitle(R.string.opt_sticks);
+        String pad = a.padName();
+        StickPicture picture = new StickPicture(getContext(), a.inputMapper());
+        if (sticks != null) picture.show(sticks.pushed());
+        sticks = picture;
+        rows.addView(sticks, new LinearLayout.LayoutParams(-1, px(StickPicture.TALL)));
+        note((pad != null ? a.getString(R.string.cs_buttons_for, pad) + "\n\n" : "") + a.getString(R.string.sticks_note));
+        for (int side : new int[] {InputMapper.LEFT, InputMapper.RIGHT}) {
+            group(side == InputMapper.LEFT ? R.string.stick_left : R.string.stick_right);
+            stickRow(R.string.stick_dead, R.string.stick_dead_hint, side, 0, InputMapper.DEAD_MOST, 15);
+            stickRow(R.string.stick_full, R.string.stick_full_hint, side + 1, InputMapper.FULL_LEAST, 100, 100);
+        }
+    }
+
+    private void stickRow(int label, int hint, int which, int least, int most, int usual) {
+        String[] steps = new String[(most - least) / InputMapper.STICK_STEP + 1];
+        for (int i = 0; i < steps.length; i++) steps[i] = a.getString(R.string.opt_volume_percent, least + i * InputMapper.STICK_STEP);
+        usualNext = (usual - least) / InputMapper.STICK_STEP;
+        choice(row(label, hint), steps, (a.inputMapper().sticks[which] - least) / InputMapper.STICK_STEP, false, i -> a.setStick(which, least + i * InputMapper.STICK_STEP));
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(android.view.MotionEvent e) {
+        if (sticks == null || !sticks.isAttachedToWindow() || !InputMapper.isController(e.getDevice()) || e.getAction() != android.view.MotionEvent.ACTION_MOVE) return super.dispatchGenericMotionEvent(e);
+        float[] pushed = InputMapper.pushed(e);
+        if (a.inputMapper().mapUser != e.getDeviceId() && Math.max(Math.hypot(pushed[0], pushed[1]), Math.hypot(pushed[2], pushed[3])) > 0.5) {
+            a.usePadMap(e.getDevice());
+            fill();
+        }
+        sticks.show(pushed);
+        boolean hat = e.getAxisValue(android.view.MotionEvent.AXIS_HAT_X) != 0 || e.getAxisValue(android.view.MotionEvent.AXIS_HAT_Y) != 0, was = hatHeld;
+        hatHeld = hat;
+        return !hat && !was || super.dispatchGenericMotionEvent(e);  // the sticks only: Android makes D-pad presses of what is left
     }
 
     private static final Object HEADING = new Object();

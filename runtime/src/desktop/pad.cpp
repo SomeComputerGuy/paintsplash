@@ -26,7 +26,6 @@
 namespace desktop::pad {
 namespace {
 
-constexpr float kDeadZone = 0.15f;
 constexpr int kTriggerDown = 16384, kStickUsed = 16384;
 constexpr Uint64 kTap = 100;
 constexpr size_t kPatterns = 5;
@@ -38,10 +37,12 @@ struct Open {
     SDL_Gamepad* sdl;
     controls::Pad about;
     controls::ButtonMap map;
+    controls::Sticks sticks;
     std::set<int> down;
 };
 
-struct Stick { float x = 0, y = 0; };
+using controls::scaled;
+using Stick = controls::Push;
 
 std::vector<Open> g_pads;
 controls::KeyMap g_keys = controls::usual_keys();
@@ -59,15 +60,13 @@ SDL_JoystickID g_hold_pad = 0, g_new = 0;
 bool g_held = false, g_settings = false, g_rumble = true, g_keys_used = false;
 game_menu::Input g_input = game_menu::Input::Touch;
 
-Stick scaled(float x, float y) {
-    const float length = std::hypot(x, y);
-    if (length <= kDeadZone) return {};
-    const float s = std::min(1.0f, (length - kDeadZone) / (1 - kDeadZone)) / length;
-    return {x * s, y * s};
+Stick pushed(SDL_Gamepad* p, bool right) {
+    return {SDL_GetGamepadAxis(p, right ? SDL_GAMEPAD_AXIS_RIGHTX : SDL_GAMEPAD_AXIS_LEFTX) / 32767.0f, -SDL_GetGamepadAxis(p, right ? SDL_GAMEPAD_AXIS_RIGHTY : SDL_GAMEPAD_AXIS_LEFTY) / 32767.0f};
 }
 
-Stick stick(SDL_Gamepad* p, SDL_GamepadAxis x, SDL_GamepadAxis y) {
-    return scaled(SDL_GetGamepadAxis(p, x) / 32767.0f, -SDL_GetGamepadAxis(p, y) / 32767.0f);
+Stick stick(const Open& p, bool right) {
+    const Stick s = pushed(p.sdl, right);
+    return scaled(s.x, s.y, right ? p.sticks.right : p.sticks.left);
 }
 
 void further(Stick& s, const Stick& other) {
@@ -86,8 +85,8 @@ void send() {
     for (const Open& p : g_pads) {
         for (int i = 0; i < controls::kButtons; i++)
             if (p.down.contains(p.map.code[i]) && !waits(p.map, p.map.code[i])) bits |= controls::kBits[i];
-        further(left, stick(p.sdl, SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY));
-        further(right, stick(p.sdl, SDL_GAMEPAD_AXIS_RIGHTX, SDL_GAMEPAD_AXIS_RIGHTY));
+        further(left, stick(p, false));
+        further(right, stick(p, true));
     }
     if ((bits & (input::kUp | input::kDown)) && controls::easy()) bits |= input::kEasy;
     const bool* down = SDL_GetKeyboardState(nullptr);
@@ -100,8 +99,8 @@ void send() {
         if (i != controls::kGameMenu && i != controls::kPlus && held(i)) bits |= controls::kBits[i];
     g_ignored &= bits;
     const auto keys = [&](int minus, int plus) { return (float)held(plus) - (float)held(minus); };
-    further(left, scaled(keys(controls::kLeftLeft, controls::kLeftRight), keys(controls::kLeftDown, controls::kLeftUp)));
-    further(right, scaled(keys(controls::kRightLeft, controls::kRightRight), keys(controls::kRightDown, controls::kRightUp)));
+    further(left, scaled(keys(controls::kLeftLeft, controls::kLeftRight), keys(controls::kLeftDown, controls::kLeftUp), {}));
+    further(right, scaled(keys(controls::kRightLeft, controls::kRightRight), keys(controls::kRightDown, controls::kRightUp), {}));
     bits &= ~g_ignored;
     pointer::steer(bits, left.x, left.y, right.x, right.y);
     input::set_pad(bits | (SDL_GetTicks() < g_tap_until ? g_tap : 0), left.x, left.y, right.x, right.y);
@@ -201,7 +200,7 @@ void add(SDL_JoystickID id) {
     if (find(id)) return;
     if (SDL_Gamepad* p = SDL_OpenGamepad(id)) {
         const controls::Pad about = controls::describe(p);
-        g_pads.push_back({p, about, controls::buttons(about), {}});
+        g_pads.push_back({p, about, controls::buttons(about), controls::sticks(about), {}});
         std::lock_guard<std::mutex> lk(g_mutex);
         g_last = id;
         tell_marks();
@@ -344,6 +343,11 @@ controls::Pad last() {
     return p ? p->about : controls::Pad{};
 }
 
+controls::Push stick_of_last(bool right) {
+    const Open* p = find(g_last);
+    return p ? pushed(p->sdl, right) : controls::Push{};
+}
+
 controls::ButtonMap map_of(SDL_JoystickID id) {
     const Open* p = find(id);
     return p ? p->map : controls::usual_buttons();
@@ -369,7 +373,10 @@ std::string button(int slot, const char* none) {
 
 void maps_changed() {
     g_keys = controls::keys();
-    for (Open& p : g_pads) p.map = controls::buttons(p.about);
+    for (Open& p : g_pads) {
+        p.map = controls::buttons(p.about);
+        p.sticks = controls::sticks(p.about);
+    }
     tell_marks();
     if (g_input == game_menu::Input::Keys) note_input(g_input);
 }

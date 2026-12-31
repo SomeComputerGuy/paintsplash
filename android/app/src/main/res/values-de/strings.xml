@@ -76,6 +76,16 @@
     <string name="btn_square">Quadrat</string>
     <string name="btn_triangle">Dreieck</string>
     <string name="opt_buttons_reset">Auf Standard zurücksetzen</string>
+    <string name="opt_sticks">Sticks</string>
+    <string name="opt_sticks_hint">Totzone und Weg, für abgenutzte Sticks</string>
+    <string name="sticks_note">Bewege einen Stick: Das Bild zeigt, wie weit er gedrückt ist und was im Spiel ankommt. Auf dieser Seite bewegen die Sticks nicht das Menü, das macht das Steuerkreuz.</string>
+    <string name="stick_left">Linker Stick</string>
+    <string name="stick_right">Rechter Stick</string>
+    <string name="stick_dead">Totzone</string>
+    <string name="stick_dead_hint">So weit lässt sich der Stick drücken, bevor das Spiel es bemerkt. Größer, wenn Mario von selbst läuft.</string>
+    <string name="stick_full">Voll gedrückt ab</string>
+    <string name="stick_full_hint">Ab hier gilt der Stick im Spiel als ganz gedrückt. Kleiner, wenn Mario nicht das volle Tempo erreicht.</string>
+    <string name="stick_shows">Gedrückt %1$s · im Spiel %2$s</string>
     <!-- the controller setup (ControllerSetup) -->
     <string name="cs_title">Controller einrichten</string>
     <string name="cs_menu_hint">Sehen, was jede Taste im Spiel tut, und alle ausprobieren</string>

@@ -76,6 +76,16 @@
     <string name="btn_square">シカク</string>
     <string name="btn_triangle">サンカク</string>
     <string name="opt_buttons_reset">標準に戻す</string>
+    <string name="opt_sticks">スティック</string>
+    <string name="opt_sticks_hint">古くなったスティックのための遊びと範囲の調整</string>
+    <string name="sticks_note">スティックを倒すと、倒した量とゲームに伝わる量が図に出ます。このページではスティックでメニューは動きません。十字ボタンで選んでください。</string>
+    <string name="stick_left">Lスティック</string>
+    <string name="stick_right">Rスティック</string>
+    <string name="stick_dead">遊び</string>
+    <string name="stick_dead_hint">ここまで倒してもゲームは反応しません。マリオが勝手に歩くときは大きくします。</string>
+    <string name="stick_full">最大になる位置</string>
+    <string name="stick_full_hint">ここから先は、いっぱいに倒したことになります。マリオが全速で走らないときは小さくします。</string>
+    <string name="stick_shows">倒した量 %1$s · ゲーム %2$s</string>
     <!-- the controller setup (ControllerSetup) -->
     <string name="cs_title">コントローラーの設定</string>
     <string name="cs_menu_hint">ゲーム内でのボタンのはたらきを確認して、ためし押しできます</string>

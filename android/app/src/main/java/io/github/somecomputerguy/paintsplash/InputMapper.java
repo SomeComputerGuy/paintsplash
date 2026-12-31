@@ -413,10 +413,43 @@ final class InputMapper {
         return Math.max(-1f, Math.min(1f, (v - Math.signum(v) * flat) / (1f - flat)));
     }
 
-    private static float radialScale(float x, float y) {
-        float len = (float) Math.hypot(x, y);
-        if (len <= 0.15f) return 0f;
-        return Math.min(1f, (len - 0.15f) / 0.85f) / len;
+    static final int LEFT = 0, RIGHT = 2, STICK_STEP = 5, DEAD_MOST = 45, FULL_LEAST = 50;
+    private static final int[] STICKS = {15, 100, 15, 100};
+    final int[] sticks = STICKS.clone();  // dead zone and full push of the left stick, then of the right one, percent
+
+    void loadSticks(String s) {
+        System.arraycopy(STICKS, 0, sticks, 0, 4);
+        String[] f = s == null ? new String[0] : s.split(",");
+        if (f.length != 4) return;
+        try {
+            int[] n = new int[4];
+            for (int i = 0; i < 4; i++) {
+                n[i] = Integer.parseInt(f[i].trim());
+                if (i % 2 == 0 ? n[i] < 0 || n[i] > DEAD_MOST : n[i] < FULL_LEAST || n[i] > 100) return;
+            }
+            System.arraycopy(n, 0, sticks, 0, 4);
+        } catch (NumberFormatException e) {
+            // the usual ones
+        }
+    }
+
+    String sticksString() { return sticks[0] + "," + sticks[1] + "," + sticks[2] + "," + sticks[3]; }
+
+    boolean usualSticks() { return java.util.Arrays.equals(sticks, STICKS); }
+
+    float radialScale(float x, float y, int stick) {
+        float len = (float) Math.hypot(x, y), dead = sticks[stick] / 100f;
+        if (len <= dead) return 0f;
+        return Math.min(1f, (len - dead) / (sticks[stick + 1] / 100f - dead)) / len;
+    }
+
+    /** left x, y, right x, y as the sticks are pushed, y up */
+    static float[] pushed(MotionEvent e) {
+        InputDevice dev = e.getDevice();
+        // right stick: Z/RZ on most controllers, RX/RY on some
+        boolean zrz = dev.getMotionRange(MotionEvent.AXIS_Z) != null && dev.getMotionRange(MotionEvent.AXIS_RZ) != null;
+        return new float[] {e.getAxisValue(MotionEvent.AXIS_X), -e.getAxisValue(MotionEvent.AXIS_Y),
+                e.getAxisValue(zrz ? MotionEvent.AXIS_Z : MotionEvent.AXIS_RX), -e.getAxisValue(zrz ? MotionEvent.AXIS_RZ : MotionEvent.AXIS_RY)};
     }
 
     /** Sticks, triggers and hat switches of a controller; true if taken (motionActive: really used; sticks
@@ -425,16 +458,12 @@ final class InputMapper {
         InputDevice dev = e.getDevice();
         if (!isController(dev) || e.getAction() != MotionEvent.ACTION_MOVE) return false;
         Pad p = pad(e.getDeviceId());
-        float lx = e.getAxisValue(MotionEvent.AXIS_X);
-        float ly = -e.getAxisValue(MotionEvent.AXIS_Y);
-        // right stick: Z/RZ on most controllers, RX/RY on some
-        boolean zrz = dev.getMotionRange(MotionEvent.AXIS_Z) != null && dev.getMotionRange(MotionEvent.AXIS_RZ) != null;
-        float rx = zrz ? e.getAxisValue(MotionEvent.AXIS_Z) : e.getAxisValue(MotionEvent.AXIS_RX);
-        float ry = -(zrz ? e.getAxisValue(MotionEvent.AXIS_RZ) : e.getAxisValue(MotionEvent.AXIS_RY));
-        float sl = radialScale(lx, ly);
+        float[] raw = pushed(e);
+        float lx = raw[0], ly = raw[1], rx = raw[2], ry = raw[3];
+        float sl = radialScale(lx, ly, LEFT);
         lx *= sl;
         ly *= sl;
-        float sr = radialScale(rx, ry);
+        float sr = radialScale(rx, ry, RIGHT);
         rx *= sr;
         ry *= sr;
         p.lx = lx;

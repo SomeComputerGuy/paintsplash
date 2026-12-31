@@ -76,6 +76,16 @@
     <string name="btn_square">Cuadrado</string>
     <string name="btn_triangle">Triángulo</string>
     <string name="opt_buttons_reset">Restablecer predeterminados</string>
+    <string name="opt_sticks">Sticks</string>
+    <string name="opt_sticks_hint">Zona muerta y recorrido, para sticks gastados</string>
+    <string name="sticks_note">Mueve un stick: la imagen muestra cuánto lo inclinas y qué recibe el juego. En esta página los sticks no mueven el menú; usa la cruceta.</string>
+    <string name="stick_left">Stick izquierdo</string>
+    <string name="stick_right">Stick derecho</string>
+    <string name="stick_dead">Zona muerta</string>
+    <string name="stick_dead_hint">Cuánto hay que inclinar el stick para que el juego lo note. Auméntala si Mario camina solo.</string>
+    <string name="stick_full">Tope a partir de</string>
+    <string name="stick_full_hint">Desde aquí el juego lo cuenta como inclinado del todo. Redúcelo si Mario no llega a su velocidad máxima.</string>
+    <string name="stick_shows">Inclinado %1$s · en el juego %2$s</string>
     <!-- the controller setup (ControllerSetup) -->
     <string name="cs_title">Configurar mando</string>
     <string name="cs_menu_hint">Mira qué hace cada botón en el juego y pruébalos</string>

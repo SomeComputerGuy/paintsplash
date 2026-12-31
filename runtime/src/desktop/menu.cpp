@@ -683,7 +683,7 @@ Wish event(const SDL_Event& e) {
         break;
     case SDL_EVENT_GAMEPAD_BUTTON_UP: g_repeat_at = 0; break;
     case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
-        if (e.gaxis.axis != SDL_GAMEPAD_AXIS_LEFTX && e.gaxis.axis != SDL_GAMEPAD_AXIS_LEFTY) break;
+        if ((e.gaxis.axis != SDL_GAMEPAD_AXIS_LEFTX && e.gaxis.axis != SDL_GAMEPAD_AXIS_LEFTY) || controls_menu::sticks_shown()) break;
         const int side = e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTX ? 1 : 2;
         if (abs(e.gaxis.value) < kRest && g_axis == side) {
             g_axis = 0;

@@ -73,6 +73,16 @@
     <string name="btn_square">Vierkant</string>
     <string name="btn_triangle">Driehoek</string>
     <string name="opt_buttons_reset">Naar standaard terugzetten</string>
+    <string name="opt_sticks">Sticks</string>
+    <string name="opt_sticks_hint">Dode zone en bereik, voor versleten sticks</string>
+    <string name="sticks_note">Beweeg een stick: de afbeelding toont hoe ver hij is geduwd en wat het spel krijgt. Op deze pagina bewegen de sticks niet door het menu, dat doet de richtingsknop.</string>
+    <string name="stick_left">Linkerstick</string>
+    <string name="stick_right">Rechterstick</string>
+    <string name="stick_dead">Dode zone</string>
+    <string name="stick_dead_hint">Hoe ver je de stick duwt voordat het spel het merkt. Groter als Mario vanzelf loopt.</string>
+    <string name="stick_full">Volledig vanaf</string>
+    <string name="stick_full_hint">Vanaf hier ziet het spel de stick als helemaal ingeduwd. Kleiner als Mario niet op volle snelheid komt.</string>
+    <string name="stick_shows">Geduwd %1$s · in het spel %2$s</string>
     <string name="cs_title">Controller instellen</string>
     <string name="cs_menu_hint">Zien wat elke knop in het spel doet en ze uitproberen</string>
     <string name="cs_no_controller">Er is geen controller aangesloten. Sluit er een aan (of druk op een van zijn knoppen) en probeer het opnieuw.</string>

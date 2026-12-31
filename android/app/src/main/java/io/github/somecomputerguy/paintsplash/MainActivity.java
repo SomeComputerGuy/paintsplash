@@ -2856,6 +2856,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void loadButtonMap() {
         mapper.loadMap(padKey == null ? prefs.getString("pad_map", "") : prefs.getString("pad_map@" + padKey, mapper.thorLetters ? "" : prefs.getString("pad_map", "")));
+        mapper.loadSticks(prefs.getString(padKey == null ? "pad_sticks" : "pad_sticks@" + padKey, prefs.getString("pad_sticks", "")));
         tellButtonMarks();
     }
 
@@ -2899,6 +2900,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void savePadMap() {
         prefs.edit().putString(padKey == null ? "pad_map" : "pad_map@" + padKey, mapper.mapString()).apply();
         tellButtonMarks();
+    }
+
+    void setStick(int which, int percent) {
+        mapper.sticks[which] = percent;
+        prefs.edit().putString(padKey == null ? "pad_sticks" : "pad_sticks@" + padKey, mapper.sticksString()).apply();
     }
 
     void resetButtons() {

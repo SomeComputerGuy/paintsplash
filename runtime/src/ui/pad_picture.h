@@ -19,4 +19,14 @@ struct PadPicture {
     void draw(Canvas& canvas, Rect to) const;
 };
 
+struct StickPicture {
+    struct Stick {
+        float x = 0, y = 0;     // -1..1, +y = up
+        float dead = 0, full = 1;
+        std::string name, note;
+    } sticks[2];
+
+    void draw(Canvas& canvas, Rect to) const;
+};
+
 }  // namespace ui
