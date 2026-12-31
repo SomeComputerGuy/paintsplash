@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 #pragma once
-#include <atomic>
 #include <cstdint>
 #include <string>
 #include <utility>
@@ -40,7 +39,7 @@ struct Found {
     uint64_t bytesRead = 0;
 };
 
-bool read(const std::string& content, const std::atomic<bool>& stop, Found& out);
+bool read(const std::string& content, Found& out);
 bool save(const std::string& path, uint64_t key, const Found& found);
 bool load(const std::string& path, uint64_t key, Found& out);
 

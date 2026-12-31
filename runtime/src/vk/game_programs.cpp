@@ -382,7 +382,7 @@ void read_model(Files& files, const File& file, uint64_t at, uint64_t end) {
 }
 }  // namespace
 
-bool read(const std::string& content, const std::atomic<bool>& stop, Found& out) {
+bool read(const std::string& content, Found& out) {
     Files files{out};
     std::error_code error;
     auto list = [&](const std::string& dir, const char* end) {
@@ -408,7 +408,6 @@ bool read(const std::string& content, const std::atomic<bool>& stop, Found& out)
     std::set<std::string> seen;
     for (const std::string& path : list(content + "/Effect", ".ptcl.lz")) files.effects(whole(path));
     for (const std::string& path : list(content + "/arc", ".lzarc")) {
-        if (stop) return false;
         File f(path);
         uint8_t head[12];
         if (f.read(0, head, 12) != 12) continue;
@@ -419,7 +418,7 @@ bool read(const std::string& content, const std::atomic<bool>& stop, Found& out)
         Bytes table(n * kEntry);
         if (f.read(12, table.data(), table.size()) != table.size()) continue;
         const Reader r{table};
-        for (uint32_t i = 0; i < n && !stop; i++) {
+        for (uint32_t i = 0; i < n; i++) {
             const char* name = (const char*)&table[i * kEntry];
             const std::string file(name, strnlen(name, kName));
             const uint64_t at = r.word(i * kEntry + kName), size = r.word(i * kEntry + kName + 4);
@@ -427,7 +426,6 @@ bool read(const std::string& content, const std::atomic<bool>& stop, Found& out)
         }
     }
     for (const std::string& path : list(content + "/Graphics", ".bfres.lz")) {
-        if (stop) return false;
         const File f(path);
         const std::string name = path.substr(content.size() + 1, path.size() - content.size() - 1 - 3);
         if (seen.lower_bound(name + ":") != seen.end() && !seen.lower_bound(name + ":")->compare(0, name.size() + 1, name + ":")) continue;

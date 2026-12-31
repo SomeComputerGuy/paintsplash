@@ -38,7 +38,6 @@ struct Known {
     std::vector<std::vector<uint32_t>> uses;             // by family
 };
 std::atomic<Known*> g_known{nullptr};
-std::atomic<bool> g_stop{false};
 bool g_on = false;
 std::vector<std::shared_ptr<const Sight>> g_sights;      // seen before the files were read
 std::unordered_set<uint64_t> g_seen;
@@ -62,7 +61,7 @@ void read_files(std::string file) {
     const double t0 = now_ms();
     const bool kept = game_programs::load(file, key, k->found);
     if (!kept) {
-        if (!game_programs::read(content, g_stop, k->found)) return;
+        if (!game_programs::read(content, k->found)) return;
         game_programs::save(file, key, k->found);
     }
     for (const auto& s : k->found.stages) {
