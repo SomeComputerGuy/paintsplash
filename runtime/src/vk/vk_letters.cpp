@@ -52,10 +52,15 @@ bool font_sheets(const Surface* s) {
 
 bool holds(const Pictures& p, uint64_t hash) { return hash && std::find(std::begin(p.hashes), std::end(p.hashes), hash) != std::end(p.hashes); }
 
-const Pictures* picture(const Surface* s) {
+const Pictures* picture(const Surface* s, uint64_t& hash) {
     if (s->mips != 1 || s->slices != 1) return nullptr;
     for (const Pictures& p : kPictures)
-        if (p.format == s->format && p.width == s->width && p.height == s->height && holds(p, s->contentHash)) return &p;
+        if (p.format == s->format && p.width == s->width && p.height == s->height) {
+            const uint64_t h = picture_hash(mem::ptr(s->addr), s->dataSize);
+            if (!holds(p, h)) return nullptr;
+            hash = h;
+            return &p;
+        }
     return nullptr;
 }
 
@@ -125,7 +130,8 @@ bool show(LetterSheet& s) {
 }
 
 LetterSheet* letter_sheet(const Surface* s, const std::vector<uint8_t>& data, bool blocks) {
-    const Pictures* set = picture(s);
+    uint64_t own = s->contentHash;
+    const Pictures* set = picture(s, own);
     if (!set && !font_sheets(s)) return nullptr;
     static NoDestroy<std::map<uint64_t, LetterSheet>> sheets;
     std::vector<LetterSheet*> fresh;
@@ -143,12 +149,12 @@ LetterSheet* letter_sheet(const Surface* s, const std::vector<uint8_t>& data, bo
         fresh.push_back(&sheet);
         return &sheet;
     };
-    LetterSheet* sheet = add(s->contentHash, s->addr);
+    LetterSheet* sheet = add(own, s->addr);
     if (fresh.empty()) return sheet;
     for (int k = -kNeighbours; set && k <= kNeighbours; k++) {
         const uint32_t addr = s->addr + (uint32_t)k * s->dataSize;
         if (addr < mem::kMem2Start || addr > mem::kMem2End - s->dataSize) continue;
-        const uint64_t hash = content_hash(mem::ptr(addr), s->dataSize);
+        const uint64_t hash = picture_hash(mem::ptr(addr), s->dataSize);
         if (holds(*set, hash)) add(hash, addr);
     }
     std::thread([fresh, in = blocks || set, out = s->fmt.hostCompressed] {

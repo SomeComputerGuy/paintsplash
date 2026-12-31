@@ -27,4 +27,3 @@ void PaintsplashValueRanges_prove(LatteDecompilerShaderContext* shaderContext);
 // are certainly fixed-point numbers from -1 to 1. The proof uses it for the assumption, the renderer for
 // the test.
 bool LatteDecompiler_isFixedPointTexture(const uint32* words);
-bool LatteDecompiler_isFiniteFloatTexture(const uint32* words);

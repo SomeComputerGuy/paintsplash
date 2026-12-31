@@ -28,6 +28,7 @@ void vk_note_device_lost();
 void wait_fence(VkFence f);
 // vkCreateGraphicsPipelines with the pipeline cache, one at a time where the driver needs it (vk_device.cpp)
 VkResult create_graphics_pipeline(const VkGraphicsPipelineCreateInfo* ci, VkPipeline* out);
+VkResult create_compute_pipelines(uint32_t count, const VkComputePipelineCreateInfo* cis, VkPipeline* out);
 bool pipeline_cached(uint64_t content);
 void note_cached_pipeline(uint64_t content);
 bool cached_pipelines_known();
@@ -93,7 +94,6 @@ struct Surface {
     uint32_t swizzle = 0;
     bool isDepth = false;
     bool gpuWritten = false;   // contents produced by the GPU; never reload from guest memory
-    bool knownFinite = false;
     bool evicted = false;
     uint64_t writeSeq = 0;     // when the GPU last wrote it (several surfaces can alias one address)
     uint64_t contentHash = 0;  // hash of guest data at last upload
@@ -345,6 +345,7 @@ void write_back_linear();  // GX2DrawDone: render results the CPU reads, to gues
 void shader_cache_flush();
 void upload_surface(Surface* s);
 uint64_t content_hash(const uint8_t* p, size_t n);
+uint64_t picture_hash(const uint8_t* p, size_t n);
 std::vector<uint8_t> stored_blocks(const Surface* s, uint32_t addr);
 LetterSheet* letter_sheet(const Surface* s, const std::vector<uint8_t>& data, bool blocks);
 Image* sharp_letters(LetterSheet* sheet);

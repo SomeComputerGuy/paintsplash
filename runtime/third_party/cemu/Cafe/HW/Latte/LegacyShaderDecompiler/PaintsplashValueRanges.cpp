@@ -90,23 +90,6 @@ bool LatteDecompiler_isFixedPointTexture(const uint32* words)
 	}
 }
 
-bool LatteDecompiler_isFiniteFloatTexture(const uint32* words)
-{
-	using enum Latte::E_HWFMT;
-	if ((words[4] & 0x300) != 0)
-		return false;
-	switch ((Latte::E_HWFMT)(words[1] >> 26))
-	{
-	case HWFMT_10_11_11_FLOAT:
-	case HWFMT_16_16_16_16_FLOAT:
-	case HWFMT_16_16_FLOAT:
-	case HWFMT_16_FLOAT:
-		return true;
-	default:
-		return false;
-	}
-}
-
 namespace
 {
 	// A computed bound beyond this counts as infinite. The largest float is 3.4e38; the difference is room
@@ -244,7 +227,6 @@ namespace
 		};
 		std::vector<AssumptionNode> assumptionNodes{1};
 		static constexpr uint32 kTextureInputs = 0x10000; // 16384 uniforms would reach it, no program has so many
-		static constexpr uint32 kFiniteFloatInputs = 0x20000;
 
 		// the range of an input that is tested before each draw
 		Range restingOnInput(uint32 input, double lo, double hi)
@@ -272,9 +254,7 @@ namespace
 				const AssumptionNode node = assumptionNodes[open.back()];
 				assumptionNodes[open.back()] = {};
 				open.pop_back();
-				if (node.input >= kFiniteFloatInputs)
-					ctx->shader->finiteFloatTextures |= 1u << (node.input - kFiniteFloatInputs);
-				else if (node.input >= kTextureInputs)
+				if (node.input >= kTextureInputs)
 					ctx->shader->fixedPointTextures |= 1u << (node.input - kTextureInputs);
 				else if (node.input)
 				{
@@ -870,8 +850,6 @@ namespace
 			const uint32* words = ctx->contextRegisters + Latte::REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS + unit * 7;
 			if (LatteDecompiler_isFixedPointTexture(words))
 				return restingOnInput(kTextureInputs + unit, -1.001, 1.001);
-			if (LatteDecompiler_isFiniteFloatTexture(words))
-				return restingOnInput(kFiniteFloatInputs + unit, -65536.0, 65536.0);
 			return unknownRange();
 		}
 
@@ -942,7 +920,6 @@ namespace
 		void run()
 		{
 			setInputRanges();
-			uint8 boundedFP16 = 0xFF;
 			// executionMasked: at the outer level a condition was set without a push, or an ELSE stands: from
 			// here on a clause may be skipped although its stack depth is 0. (An ALU_PUSH_BEFORE clause already
 			// has the depth after its push, so it is never at the outer level.)
@@ -967,7 +944,7 @@ namespace
 					cf.exportFinite = 0; // has room for 8 registers, as many as there are colour targets
 					for (uint32 b = 0; b <= cf.exportBurstCount && b < 8; b++)
 					{
-						uint32 finite = 0, resting = 0, bounded = 0;
+						uint32 finite = 0, resting = 0;
 						for (int chan = 0; chan < 4; chan++)
 						{
 							const uint32 from = cf.exportComponentSel[chan];
@@ -977,7 +954,6 @@ namespace
 								: cf.exportSourceGPR + b < 128 ? gprRanges[cf.exportSourceGPR + b][from] : unknownRange();
 							finite |= (uint32)e.isFinite() << chan;
 							resting |= (uint32)(e.assumptionNode != 0) << chan;
-							bounded |= (uint32)(e.isFinite() && e.lo >= -65000.0 && e.hi <= 65000.0) << chan;
 						}
 						if (finite != 15)
 							finite &= ~resting;
@@ -985,12 +961,6 @@ namespace
 						for (int chan = 0; chan < 4; chan++)
 							if (((finite & resting) >> chan) & 1)
 								relyOn(gprRanges[cf.exportSourceGPR + b][cf.exportComponentSel[chan]].assumptionNode);
-						if (cf.exportType == 0 && cf.exportArrayBase + b < 8)
-						{
-							const sint32 target = LatteDecompiler_getColorOutputIndexFromExportIndex(ctx, cf.exportArrayBase + b);
-							if (target >= 0 && target < 8 && (bounded != 15 || (finite != 15 && resting != 0)))
-								boundedFP16 &= ~(uint8)(1u << target);
-						}
 					}
 					continue;
 				}
@@ -1028,7 +998,6 @@ namespace
 							e.assumptionNode = assumptions;
 						}
 			}
-			ctx->shader->exportBoundedFP16 = boundedFP16 & (uint8)ctx->shader->pixelColorOutputMask;
 		}
 	};
 }

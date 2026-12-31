@@ -385,7 +385,7 @@ bool create_pipelines() {
     VkResult made;
     {
         compile_journal::Scope journal(compile_journal::kPipeline, ids[0]);
-        made = vkCreateComputePipelines(R.device, R.pipelineCache, (uint32_t)cis.size(), cis.data(), nullptr, pipes.data());
+        made = create_compute_pipelines((uint32_t)cis.size(), cis.data(), pipes.data());
     }
     for (auto m : mods) vkDestroyShaderModule(R.device, m, nullptr);
     if (made != VK_SUCCESS) {

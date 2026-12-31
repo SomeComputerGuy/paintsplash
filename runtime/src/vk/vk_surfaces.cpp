@@ -73,6 +73,30 @@ __attribute__((target("crc"))) static uint64_t content_hash_crc(const uint8_t* p
 }
 #endif
 
+// The same on every processor: vk_letters.cpp knows pictures of the game by it
+uint64_t picture_hash(const uint8_t* p, size_t n) {
+    const size_t step = n > (1 << 16) ? 64 : 8;
+    uint64_t a = 0x243F6A8885A308D3ull, b = 0x13198A2E03707344ull, c = 0xA4093822299F31D0ull, d = 0x082EFA98EC4E6C89ull;
+    auto lane = [](uint64_t& h, const uint8_t* q) {
+        uint64_t w;
+        memcpy(&w, q, 8);
+        h = (h ^ w) * 0x9E3779B97F4A7C15ull;
+        h ^= h >> 29;
+    };
+    const size_t skew = step == 64 ? 8 : 0;
+    size_t i = 0;
+    for (; i + 3 * step + skew + 8 <= n; i += 4 * step) {
+        lane(a, p + i);
+        lane(b, p + i + step + skew);
+        lane(c, p + i + 2 * step);
+        lane(d, p + i + 3 * step + skew);
+    }
+    for (; i + 8 <= n; i += step) lane(a, p + i);
+    if (step == 8)
+        for (; i < n; i++) a = (a ^ p[i]) * 0x100000001B3ull;
+    return (a ^ (b << 17 | b >> 47)) * 0xFF51AFD7ED558CCDull ^ (c ^ (d << 41 | d >> 23)) * 0xC4CEB9FE1A85EC53ull ^ n;
+}
+
 uint64_t content_hash(const uint8_t* p, size_t n) {
 #ifdef SURF_HAS_CRC32
     if (g_surf_has_crc) return content_hash_crc(p, n);
@@ -102,26 +126,7 @@ uint64_t content_hash(const uint8_t* p, size_t n) {
         for (; i < n; i++) a = _mm_crc32_u8((uint32_t)a, p[i]);
     return (a ^ (b << 17 | b >> 47)) * 0xFF51AFD7ED558CCDull ^ (c ^ (d << 41 | d >> 23)) * 0xC4CEB9FE1A85EC53ull ^ n;
 #else
-    const size_t step = n > (1 << 16) ? 64 : 8;
-    uint64_t a = 0x243F6A8885A308D3ull, b = 0x13198A2E03707344ull, c = 0xA4093822299F31D0ull, d = 0x082EFA98EC4E6C89ull;
-    auto lane = [](uint64_t& h, const uint8_t* q) {
-        uint64_t w;
-        memcpy(&w, q, 8);
-        h = (h ^ w) * 0x9E3779B97F4A7C15ull;
-        h ^= h >> 29;
-    };
-    const size_t skew = step == 64 ? 8 : 0;
-    size_t i = 0;
-    for (; i + 3 * step + skew + 8 <= n; i += 4 * step) {
-        lane(a, p + i);
-        lane(b, p + i + step + skew);
-        lane(c, p + i + 2 * step);
-        lane(d, p + i + 3 * step + skew);
-    }
-    for (; i + 8 <= n; i += step) lane(a, p + i);
-    if (step == 8)
-        for (; i < n; i++) a = (a ^ p[i]) * 0x100000001B3ull;
-    return (a ^ (b << 17 | b >> 47)) * 0xFF51AFD7ED558CCDull ^ (c ^ (d << 41 | d >> 23)) * 0xC4CEB9FE1A85EC53ull ^ n;
+    return picture_hash(p, n);
 #endif
 }
 
@@ -729,7 +734,6 @@ Surface* adopt_newer_alias(Surface* s) {
     vkCmdCopyImage(command_buffer(), newest->img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, s->img.image,
                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, n, regions);
     mark_gpu_written(s);
-    s->knownFinite = (s->format == newest->format) ? newest->knownFinite : false;
     static int logged = 0;
     if (logged++ < 8) LOG("[gfx] %08X: format %X view takes the texels of format %X", s->addr, s->format, newest->format);
     return s;
@@ -1405,7 +1409,7 @@ void evict_unused_textures(bool all) {
 // a sampled CPU texture: upload it if its memory changed (checked once per frame)
 // The sparse sample (256 words spread over the texture, nearly all cache misses: ~5% of the render
 // thread at 60 fps) is skipped while the game hasn't written the texture's pages since the last
-// comparison (mem_writes.h, as vertex buffers); still taken on one frame in 16 (spread by address),
+// comparison (mem_writes.h, as vertex buffers); still taken on one frame in 256 (spread by address),
 // counting what the tracking missed, and after our own writes (lastCheckedFrame ~0: copies, readbacks).
 static const bool g_track_texture_writes = [] { const char* e = getenv("PAINTSPLASH_TRACK_WRITES"); return !e || atoi(e) != 0; }();
 uint64_t g_stat_texture_stale;
@@ -1513,7 +1517,7 @@ static VkPipeline bc_decoder() {
     ci.layout = g_bc.layout;
     if (!compile_journal::left_out(compile_journal::kPipeline, pipelineId)) {
         compile_journal::Scope journal(compile_journal::kPipeline, pipelineId);
-        r = vkCreateComputePipelines(R.device, R.pipelineCache, 1, &ci, nullptr, &g_bc.pipe);
+        r = create_compute_pipelines(1, &ci, &g_bc.pipe);
     }
     vkDestroyShaderModule(R.device, mod, nullptr);
     if (r != VK_SUCCESS) g_bc.pipe = VK_NULL_HANDLE;
@@ -1582,6 +1586,7 @@ static bool bc_self_test() {
     struct Done {
         Upload out;
         std::vector<uint8_t> cpu;
+        std::vector<uint8_t> gpu;
         unsigned mode;
     };
     std::vector<Done> done;
@@ -1602,19 +1607,27 @@ static bool bc_self_test() {
                            &reference[((size_t)py * bw * 4 + px) * 4], f.hostBytesPerBlock);
                 }
         Upload out = bc_decode_gpu(f, blocks, bw, bh, 1);
-        done.push_back({out, std::move(cpu), run.type | (run.sign ? 256u : 0u)});
+        done.push_back({out, std::move(cpu), {}, run.type | (run.sign ? 256u : 0u)});
     }
     VkMemoryBarrier mb{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
     mb.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
     mb.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
     vkCmdPipelineBarrier(command_buffer(), VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &mb, 0, nullptr,
                          0, nullptr);
+    on_complete([&done] {
+        for (Done& d : done) {
+            if (d.out.ptr) {
+                d.gpu.resize(d.cpu.size());
+                memcpy(d.gpu.data(), d.out.ptr, d.cpu.size());
+            }
+        }
+    });
     wait_idle();
     for (const Done& d : done) {
         for (size_t i = 0; i < d.cpu.size(); i++) {
-            if (!d.out.ptr || d.out.ptr[i] != d.cpu[i]) {
-                LOG("[vk] BC self-test: mode %u byte %zu GPU %d CPU %d", d.mode, i, d.out.ptr ? (int)d.out.ptr[i] : -1,
-                    (int)d.cpu[i]);
+            if (d.gpu.size() != d.cpu.size() || d.gpu[i] != d.cpu[i]) {
+                LOG("[vk] BC self-test: mode %u byte %zu GPU %d CPU %d", d.mode, i,
+                    i < d.gpu.size() ? (int)d.gpu[i] : -1, (int)d.cpu[i]);
                 return false;
             }
         }
@@ -1793,7 +1806,6 @@ void upload_surface(Surface* s) {
     if (hash == s->contentHash) return;
     s->contentHash = hash;
     s->letters = nullptr;
-    s->knownFinite = false;
     s->writeSeq = next_write_seq();  // fresh CPU data is now the newest version of this memory
     g_stat_uploads++;
 
@@ -2182,10 +2194,6 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
                            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &b, linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST);
         }
         mark_gpu_written(dst);
-        if (!dst->isDepth) {
-            const bool fullCopy = dst->img.layers == 1 && src->img.layers == 1;
-            dst->knownFinite = fullCopy ? src->knownFinite : (dst->knownFinite && src->knownFinite);
-        }
         if (copied) dst->clearSeq = dst->writeSeq;
         if (!dst->isDepth) {
             LinearCopy lc{};
@@ -2225,6 +2233,7 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
             uint32_t dofs = element_offset(di, dtm, x, y, dstSlice, bpp, dswz, &dci);
             memcpy(mem::ptr(dbase + dofs), mem::ptr(sbase + so), f.bytesPerBlock);
         }
+    g_inval_gen++;
     memw::mark(dbase, (uint32_t)std::min<uint64_t>(di.surfSize, 0xFFFFFFFFu));  // (kept vertex copies, vk_draw.cpp)
     // force re-upload of any texture made from the destination
     auto dr = R.surfaces.equal_range(dbase);
@@ -2245,9 +2254,9 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
 void ss_reset_surfaces() {
     reset_deferred_draws();
     reset_deferred_device_state();
+    g_inval_gen++;
     for (auto& [a, s] : R.surfaces) {
         s->dirty = true;
-        s->knownFinite = false;
         s->lastCheckedFrame = ~0ull;
     }
 }
@@ -2426,7 +2435,6 @@ void ss_load_surfaces(ss::FileReader& r) {
         if (!s || s->slices != 1 || s->img.layers != 1 || !texels_readable(s)) continue;
         write_guest_texels(s, texels);
         mark_gpu_written(s);
-        s->knownFinite = false;
         s->writeStreak = 1;
         s->lastSampledFrame = R.frame;
         s->sampledSinceWrite = sampled;

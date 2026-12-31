@@ -224,8 +224,6 @@ struct LatteDecompilerShader
 	static constexpr float kCheckedUniformEnd = 4294967296.0f;
 	std::vector<uint32> checkedUniforms;
 	uint32 fixedPointTextures{};
-	uint32 finiteFloatTextures{};
-	uint8 exportBoundedFP16{0};
 	// keys in shader state cache
 	std::vector<uint64> m_shaderStateCacheKeys;
 };

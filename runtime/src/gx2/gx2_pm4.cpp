@@ -490,6 +490,7 @@ static inline uint32_t host_dl_lock(HostDlSlot& slot) {
     uint32_t s = slot.seq.load(std::memory_order_relaxed) & ~1u;
     while (!slot.seq.compare_exchange_weak(s, s + 1u, std::memory_order_acquire, std::memory_order_relaxed))
         s &= ~1u;
+    std::atomic_thread_fence(std::memory_order_release);  // a reader that sees a new value also sees the odd count
     return s;
 }
 

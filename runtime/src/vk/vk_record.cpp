@@ -260,7 +260,7 @@ void CmdDrawIndexedCoalesce(VkCommandBuffer cmd, uint32_t indices, uint32_t inst
         size_t payload = align_up(g_last_draw_indexed + sizeof(Header), alignof(DrawIndexed));
         DrawIndexed prev;
         memcpy(&prev, g_stream.data.data() + payload, sizeof(prev));
-        if (prev.instances == 1 && prev.firstInstance == 0 && prev.vertexOffset == vertexOffset &&
+        if (prev.instances == 1 && prev.firstInstance == 0 && prev.vertexOffset == vertexOffset && prev.indices % 3 == 0 &&
             prev.firstIndex + prev.indices == firstIndex) {
             prev.indices += indices;
             memcpy(g_stream.data.data() + payload, &prev, sizeof(prev));

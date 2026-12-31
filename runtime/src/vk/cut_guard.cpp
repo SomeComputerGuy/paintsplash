@@ -114,7 +114,7 @@ bool make(Program& p, const char* src, const std::vector<VkDescriptorType>& type
     VkResult r;
     {
         compile_journal::Scope journal(compile_journal::kPipeline, pipelineId);
-        r = vkCreateComputePipelines(R.device, R.pipelineCache, 1, &ci, nullptr, &p.pipe);
+        r = create_compute_pipelines(1, &ci, &p.pipe);
     }
     vkDestroyShaderModule(R.device, ci.stage.module, nullptr);
     if (r != VK_SUCCESS) p.pipe = VK_NULL_HANDLE;
