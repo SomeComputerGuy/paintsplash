@@ -13,6 +13,7 @@ struct Passes {
     const char *idShader = nullptr, *pictureShader = nullptr;
     VkRenderPass cast = VK_NULL_HANDLE;
     const char *castShader = nullptr, *castAgainShader = nullptr;
+    bool bright = false;
 };
 enum Way { AHEAD, BACK };
 struct Found {

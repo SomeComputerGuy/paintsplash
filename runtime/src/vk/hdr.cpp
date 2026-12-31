@@ -20,7 +20,8 @@ namespace {
 
 enum class Out : int { Normal, Pq, Linear };
 
-std::atomic<int> g_white{kWhite}, g_driver{-1}, g_display{0};
+std::atomic<int> g_white{0}, g_driver{-1}, g_display{0};  // g_white 0: automatic
+std::atomic<float> g_system_white{0}, g_headroom{0};
 std::atomic<Out> g_out{Out::Normal};
 int g_chosen_for = -1;
 bool g_colour_spaces = false, g_metadata = false, g_mark_window = false;
@@ -45,6 +46,19 @@ bool markable(const VkSurfaceFormatKHR& f) {
 #endif
 }
 
+float white() {
+    if (const int chosen = g_white.load(std::memory_order_relaxed)) return (float)chosen;
+    const float system = g_system_white.load(std::memory_order_relaxed);
+    return system > 0 ? std::clamp(system, 80.0f, 500.0f) : (float)kWhite;
+}
+
+// macOS counts light in units of the display's white, not in cd/m2
+#ifdef __APPLE__
+constexpr Out kOrder[] = {Out::Linear, Out::Pq};
+#else
+constexpr Out kOrder[] = {Out::Pq, Out::Linear};
+#endif
+
 }  // namespace
 
 bool wanted() {
@@ -59,14 +73,16 @@ bool live() { return g_out.load(std::memory_order_relaxed) != Out::Normal; }
 
 float highest() { return live() && !fg::loaded() ? kLight : 1.0f; }
 
-void open_curve(std::string& s) {
+bool open_cut(std::string& s, game_effects::Effect effect) {
+    const bool curve = effect == game_effects::TONE_CURVE;
     int n = 0;
     for (const std::string c : {"x", "y", "z"}) {
-        const std::string cut = "min(PV1f" + c + ", 1.0)";
+        const std::string value = (curve ? "PV1f" : "R0f.") + c, cut = curve ? "min(" + value + ", 1.0)" : "clamp(" + value + ", 0.0, 1.0)";
         const size_t at = s.find(cut);
-        if (at != std::string::npos && ++n) s.replace(at, cut.size(), "min(PV1f" + c + ", intBitsToFloat(uf_remappedPS[0].w))");
+        if (at != std::string::npos && ++n) s.replace(at, cut.size(), (curve ? "min(" + value : "clamp(" + value + ", 0.0") + ", intBitsToFloat(uf_remappedPS[0].w))");
     }
-    if (n != 3) LOG("[hdr] the tone curve looks different (%d of 3): highlights stay at white", n);
+    if (n != 3) LOG("[hdr] the %s looks different (%d of 3): highlights stay at white", curve ? "tone curve" : "contrast pass", n);
+    return n == 3;
 }
 
 bool final_picture(const SurfaceDesc& d) {
@@ -111,7 +127,7 @@ bool choose(const std::vector<VkSurfaceFormatKHR>& offered, VkSurfaceFormatKHR& 
     g_chosen_for = g_display.load(std::memory_order_relaxed);
     g_mark_window = false;
     if (!g_chosen_for) return false;
-    for (const Out out : {Out::Pq, Out::Linear})
+    for (const Out out : kOrder)
         for (const auto& f : offered)
             if (out_of(f) == out) {
                 to = f;
@@ -148,18 +164,34 @@ void created(ANativeWindow* window, VkSwapchainKHR swapchain, const VkSurfaceFor
     LOG("[hdr] the window shows %s", out == Out::Pq ? "HDR10" : out == Out::Linear ? "scRGB" : "the normal range");
 }
 
-void push(float to[2], float scale) {
-    const Out out = g_out.load(std::memory_order_relaxed);
-    const float white = (float)g_white.load(std::memory_order_relaxed);
-    to[0] = out == Out::Pq ? white : out == Out::Linear ? -white : 0;
+void push(float to[4], float scale) {
+    float unit = white(), peak = kPeak, power = 2.2f;
+    if (g_out.load(std::memory_order_relaxed) == Out::Linear) {
+#ifdef __APPLE__
+        const int chosen = g_white.load(std::memory_order_relaxed);
+        unit = chosen ? (float)chosen / kWhite : 1.0f;
+        peak = std::min(g_headroom.load(std::memory_order_relaxed), (float)kPeak / kWhite);
+        power = 0;  // as macOS decodes the picture of a normal window
+        to[2] = std::max(peak / unit, 1.05f);
+#else
+        to[2] = peak / unit;
+        unit /= 80;
+#endif
+        unit = -unit;
+    } else {
+        to[2] = peak / unit;
+    }
+    to[0] = unit;
     to[1] = scale;
+    to[3] = power;
 }
 
 }  // namespace hdr
 
-int hdr_white() { return hdr::g_white; }
-void set_hdr_white(int nits) { hdr::g_white = std::clamp(nits, 80, 500); }
-void set_hdr_display(bool on) {
+void set_hdr_white(int nits) { hdr::g_white = nits ? std::clamp(nits, 80, 500) : 0; }
+void set_hdr_display(bool on, float white, float headroom) {
+    hdr::g_headroom = headroom;
+    if (std::abs(hdr::g_system_white.exchange(white) - white) >= 10 && hdr::wanted()) LOG("[hdr] the system's white: %.0f cd/m2", white);
     if (hdr::g_display.exchange(on) != on) LOG("[hdr] the display %s HDR", on ? "has" : "has no");
 }
 HdrOffer hdr_offer() {

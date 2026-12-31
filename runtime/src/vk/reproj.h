@@ -29,6 +29,7 @@ struct Shown {
     float rect[4];
     VkExtent2D size;
     VkFormat format;
+    bool bright;  // the pictures keep light above white (hdr_range.h)
     float upscale;
     int steps;
     float time[3];
@@ -40,6 +41,5 @@ void record(VkCommandBuffer cmd, const Shown& to);
 void forget_image(VkImage img);
 void forget_window_views(bool immediate = false);
 void sun_maps_changed();  // their size
-std::string with_light_range(const char* src);  // every fragment shader of the generated pictures goes through it
 void destroy();
 }  // namespace gfx::rp

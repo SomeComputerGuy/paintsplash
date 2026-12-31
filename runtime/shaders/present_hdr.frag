@@ -1,11 +1,11 @@
 #version 450
 // present.frag for a window in HDR: the picture up to white as there, the light above it on top.
-// light.x: brightness of white in cd/m2: > 0 HDR10, < 0 scRGB, 0 the normal range; light.y: what the input is divided by
-layout(push_constant) uniform PC { vec4 rect; vec4 opts; vec2 cut; vec2 turn; vec2 sides; vec2 light; } pc;
+// light.x: brightness of white, > 0 in cd/m2 for HDR10, < 0 in units of scRGB; light.y: what the input is multiplied by
+// range.x: the brightest light, white is 1; range.y: the power a display decodes a normal picture with, 0 for the exact sRGB curve
+layout(push_constant) uniform PC { vec4 rect; vec4 opts; vec2 cut; vec2 turn; vec2 sides; vec2 light; vec2 range; } pc;
 layout(set = 0, binding = 0) uniform sampler2D tex;
 layout(location = 0) in vec2 uv;
 layout(location = 0) out vec4 color;
-const float kPeak = 1000.0;
 vec3 upscale(vec2 uv, float sharp) {  // as in present.frag
     vec2 size = vec2(textureSize(tex, 0));
     vec2 pos = uv * size;
@@ -34,23 +34,17 @@ void main() {
     vec2 d = max(fwidth(uv) * size, vec2(1e-4));
     bool enlarged = max(d.x, d.y) < 0.95;
     vec3 c = max(enlarged && pc.opts.y > 0.0 ? upscale(uv, pc.opts.y) : texture(tex, uv).rgb, 0.0) * pc.light.y;
-    if (pc.light.x == 0.0) c = min(c, 1.0);
     float shade = (1.0 - pc.sides.y * smoothstep(1.0, 1.1, abs(uv.x * 2.0 - 1.0) * pc.sides.x)) * (1.0 - pc.opts.z);
-    bool lin = pc.opts.x > 0.5;
-    if (lin && (shade != 1.0 || pc.light.x == 0.0)) c = encoded(c), lin = false;
-    if (!lin) c *= shade;
-    if (pc.light.x == 0.0) {
-        color = vec4(c, 1.0);
-        return;
-    }
-    if (!lin) c = decoded(c);
-    float white = abs(pc.light.x), most = max(c.r, max(c.g, c.b)), top = kPeak / white, knee = 0.5 * (1.0 + top);
+    if (pc.opts.x > 0.5) c = encoded(c);
+    c *= shade;
+    c = pc.range.y > 0.0 ? pow(c, vec3(pc.range.y)) : decoded(c);
+    float most = max(c.r, max(c.g, c.b)), top = pc.range.x, knee = 0.5 * (1.0 + top);
     if (most > knee) c *= (top - (top - knee) * exp((knee - most) / (top - knee))) / most;
     if (pc.light.x < 0.0) {
-        color = vec4(c * white / 80.0, 1.0);
+        color = vec4(c * -pc.light.x, 1.0);
         return;
     }
     c = mat3(0.627404, 0.069097, 0.016391, 0.329283, 0.919540, 0.088013, 0.043313, 0.011362, 0.895595) * c;
-    vec3 y = pow(min(c * white / 10000.0, 1.0), vec3(0.1593017578125));
+    vec3 y = pow(min(c * pc.light.x / 10000.0, 1.0), vec3(0.1593017578125));
     color = vec4(pow((0.8359375 + 18.8515625 * y) / (1.0 + 18.6875 * y), vec3(78.84375)), 1.0);
 }

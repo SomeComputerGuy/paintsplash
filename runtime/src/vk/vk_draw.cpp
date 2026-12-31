@@ -1265,7 +1265,7 @@ static bool split_attributes(const Shader* sh, std::string& src) {
 // defer (the cache replay) a new module is only created, keeping the source, and compiled later
 static void compile_shader(Shader* sh, bool defer = false) {
     std::string src = sh->dec->strBuf_shaderSource->c_str();
-    if (sh->effect == game_effects::TONE_CURVE && hdr::wanted()) hdr::open_curve(src);
+    if ((sh->effect == game_effects::TONE_CURVE || sh->effect == game_effects::CONTRAST) && hdr::wanted()) hdr::open_cut(src, sh->effect);
     if (sh->vertex && !split_attributes(sh, src)) {
         sh->state = CS_FAILED;
         free_source(sh);
@@ -4460,7 +4460,7 @@ static StageBind prepare_stage(const uint32_t* regs, Shader* sh, bool vertex,
                 }
                 if (sh->effect == game_effects::BLOOM_EXTRACT && (uint32_t)dec->uniform.loc_remapped + 2 * 4 <= size)
                     game_effects::scale_bloom((float*)dst, bloom_strength());
-                if (sh->effect == game_effects::TONE_CURVE && hdr::wanted() && (uint32_t)dec->uniform.loc_remapped + 4 * 4 <= size)
+                if ((sh->effect == game_effects::TONE_CURVE || sh->effect == game_effects::CONTRAST) && hdr::wanted() && (uint32_t)dec->uniform.loc_remapped + 4 * 4 <= size)
                     ((float*)dst)[3] = hdr::highest();
                 if ((effect == game_effects::GLOW_BLUR && !vertex) || effect == game_effects::EDGE_SMOOTHING) {
                     float wide, up, down;
@@ -6273,6 +6273,7 @@ struct Maker {
     VkDescriptorSetLayout set = VK_NULL_HANDLE;
     VkPipelineLayout layout = VK_NULL_HANDLE;
     VkPipeline idPipe = VK_NULL_HANDLE, picturePipe = VK_NULL_HANDLE;
+    VkRenderPass drawsIn = VK_NULL_HANDLE;
     bool cast = false, solid = false;
     bool wanted = false;
 };
@@ -6305,6 +6306,18 @@ struct Thing {
 
 Passes g_passes;
 FlatTable<Maker*> g_makers;
+int state_of(Maker& k) {
+    const int state = k.state.load(std::memory_order_acquire);
+    if (state != CS_READY || k.cast || k.drawsIn == g_passes.picture) return state;
+    // the window went into or out of HDR
+    on_complete([old = std::array{k.idPipe, k.picturePipe}] {
+        for (VkPipeline p : old) vkDestroyPipeline(R.device, p, nullptr);
+    });
+    k.idPipe = k.picturePipe = VK_NULL_HANDLE;
+    k.desc = PipelineDesc{};
+    k.state = CS_DEFERRED;
+    return CS_DEFERRED;
+}
 std::chrono::steady_clock::time_point g_begun;
 uint64_t g_late = 0;
 struct Drawn {
@@ -6386,8 +6399,8 @@ VkShaderModule compiled(const std::string& src, bool vertex) {
     return vkCreateShaderModule(R.device, &ci, nullptr, &m) == VK_SUCCESS ? m : VK_NULL_HANDLE;
 }
 
-VkPipeline make(Maker& k, const std::string& vertex, const char* fragment, VkRenderPass pass, bool ordered, bool layered) {
-    VkShaderModule mods[2] = {compiled(vertex, true), k.solid ? VK_NULL_HANDLE : compiled(rp::with_light_range(fragment), false)};
+VkPipeline make(Maker& k, const std::string& vertex, const std::string& fragment, VkRenderPass pass, bool ordered, bool layered) {
+    VkShaderModule mods[2] = {compiled(vertex, true), k.solid ? VK_NULL_HANDLE : compiled(fragment, false)};
     VkPipeline pipe = VK_NULL_HANDLE;
     if (mods[0] && (mods[1] || k.solid)) {
         PipelineDesc& d = k.desc;
@@ -6501,7 +6514,7 @@ Maker* maker_for(const uint32_t* regs, const Prepared& P, uint32_t prim, VkPrimi
         drawn.maker = known;
     }
     Maker* k = drawn.maker;
-    if (k->state.load(std::memory_order_acquire) != CS_DEFERRED || !may_make(figure || k->wanted, cast)) return k;
+    if (state_of(*k) != CS_DEFERRED || !may_make(figure || k->wanted, cast)) return k;
     k->state = CS_PENDING;
     const auto& rm = P.vs->dec->resourceMapping;
     const std::string src = prim == 0x11 ? std::string() : source_again(regs, P.vs, P.fs);
@@ -6514,6 +6527,7 @@ Maker* maker_for(const uint32_t* regs, const Prepared& P, uint32_t prim, VkPrimi
     k->vs = P.vs;
     k->cast = cast;
     k->solid = solid;
+    k->drawsIn = g_passes.picture;
     std::vector<VkDescriptorSetLayoutBinding> b;
     auto add = [&](int at, bool twice) {
         if (at < 0) return;
@@ -6525,7 +6539,7 @@ Maker* maker_for(const uint32_t* regs, const Prepared& P, uint32_t prim, VkPrimi
     VkDescriptorSetLayoutCreateInfo dci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     dci.bindingCount = (uint32_t)b.size();
     dci.pBindings = b.data();
-    VK_CHECK(vkCreateDescriptorSetLayout(R.device, &dci, nullptr, &k->set));
+    if (!k->set) VK_CHECK(vkCreateDescriptorSetLayout(R.device, &dci, nullptr, &k->set));
     const VkDescriptorSetLayout sets[2] = {k->set, g_passes.inputs};
     const VkPushConstantRange push{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(Push)};
     VkPipelineLayoutCreateInfo lci{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
@@ -6533,15 +6547,16 @@ Maker* maker_for(const uint32_t* regs, const Prepared& P, uint32_t prim, VkPrimi
     lci.pSetLayouts = sets;
     lci.pushConstantRangeCount = 1;
     lci.pPushConstantRanges = &push;
-    VK_CHECK(vkCreatePipelineLayout(R.device, &lci, nullptr, &k->layout));
+    if (!k->layout) VK_CHECK(vkCreatePipelineLayout(R.device, &lci, nullptr, &k->layout));
     add_vertex_input(k->desc, regs, P.vs, P.fs);
     k->desc.ia.topology = topology;
     k->desc.rs.cullMode = sides & 3;
     k->desc.rs.frontFace = sides & 4 ? VK_FRONT_FACE_CLOCKWISE : VK_FRONT_FACE_COUNTER_CLOCKWISE;
     g_compiles_in_flight++;
     push_job([k, passes = g_passes] {
-        k->idPipe = make(*k, k->ids, k->cast ? passes.castShader : passes.idShader, k->cast ? passes.cast : passes.ids, k->cast, false);
-        k->picturePipe = make(*k, k->picture, k->cast ? passes.castAgainShader : passes.pictureShader, k->cast ? passes.cast : passes.picture, true, !k->cast);
+        const auto text = [&](const char* s) { return hdr::with_light_range(s, passes.bright); };
+        k->idPipe = make(*k, k->ids, text(k->cast ? passes.castShader : passes.idShader), k->cast ? passes.cast : passes.ids, k->cast, false);
+        k->picturePipe = make(*k, k->picture, text(k->cast ? passes.castAgainShader : passes.pictureShader), k->cast ? passes.cast : passes.picture, true, !k->cast);
         k->ids = k->picture = std::string();
         k->state.store(k->idPipe && k->picturePipe ? CS_READY : CS_FAILED, std::memory_order_release);
         g_compiles_in_flight--;
@@ -6879,7 +6894,7 @@ static Found collect(std::vector<Thing>& things, size_t many, uint32_t depth, st
     for (size_t n = 0; n < many && found.size() < kMost; n++) {
         Thing& t = things[n];
         if (t.depth != depth) continue;
-        const int made = t.maker->state.load(std::memory_order_acquire);
+        const int made = state_of(*t.maker);
         if (made != CS_READY && made != CS_DEFERRED) continue;
         bool moves[2] = {false, false}, known[2] = {true, true};
         float gone[2] = {};
@@ -7455,8 +7470,8 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
         return true;
     }();
     (void)traceInit;
-    if ((tracePS && R.frame >= traceFrom && R.frame <= traceTo && (regs[mmSQ_PGM_START_PS] << 8) == tracePS) ||
-        (capturing() && count <= 6 && regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START])) {
+    if (regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START] && ((tracePS && R.frame >= traceFrom && R.frame <= traceTo && (regs[mmSQ_PGM_START_PS] << 8) == tracePS) ||
+                                                 (capturing() && count <= 6))) {
         uint32_t vb = regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START];
         uint32_t stride = (regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + 2] >> 11) & 0xFFFF;
         char line[1024];

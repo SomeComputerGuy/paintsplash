@@ -108,6 +108,11 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
+      - name: The shaders of the generated pictures compile
+        run: |
+          ninja -C build/linux shader_test
+          build/linux/shader_test runtime/src/vk
+
       - name: Replacing the running program
         run: |
           ninja -C build/linux update_test

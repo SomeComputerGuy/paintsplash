@@ -1685,6 +1685,7 @@ struct Swapchain {
     VkSurfaceKHR surface = VK_NULL_HANDLE;
     VkSwapchainKHR sc = VK_NULL_HANDLE;
     VkFormat format = VK_FORMAT_UNDEFINED;
+    bool hdr = false;
     VkExtent2D extent{};
     int turn = 0;
     bool turnOnly = false;
@@ -1737,7 +1738,7 @@ std::vector<VkSemaphore> g_acquire_free;
 VkDescriptorSetLayout g_present_dsl = VK_NULL_HANDLE;
 VkPipelineLayout g_present_layout = VK_NULL_HANDLE;
 VkShaderModule g_present_vs = VK_NULL_HANDLE, g_present_fs = VK_NULL_HANDLE, g_present_fs_fast = VK_NULL_HANDLE, g_present_fs_hdr = VK_NULL_HANDLE;
-constexpr uint32_t kPresentPush = 56, kPresentPushHdr = 64;
+constexpr uint32_t kPresentPush = 56, kPresentPushHdr = 72;
 
 template <size_t N> VkShaderModule make_module(const uint32_t (&spv)[N]) {
     VkShaderModuleCreateInfo ci{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
@@ -1986,7 +1987,7 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
             if (sc.format == VK_FORMAT_UNDEFINED || f.format == sc.format) break;
         }
     if (main) hdr::look_at(fmts);
-    const bool inHdr = main && hdr::choose(fmts, fmt), hdrWindow = main && hdr::wanted();
+    const bool inHdr = main && hdr::choose(fmts, fmt);
     // the window's size in its current orientation; the compositor applies any rotation not drawn here
     VkExtent2D ext = native_window::extent(sc.window, caps);
     if (!ext.width || !ext.height) { retireOld(); return false; }
@@ -2038,8 +2039,9 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
     }
     retireOld();
     if (main) hdr::created(sc.window, sc.sc, fmt, inHdr);
+    const bool hdrWindow = main && hdr::live();
     if (!turnOnly || ext.width != sc.extent.width || ext.height != sc.extent.height) sc.generation++;
-    if (sc.format != fmt.format) {
+    if (sc.format != fmt.format || sc.hdr != hdrWindow) {
         if (sc.pass) vkDestroyRenderPass(R.device, sc.pass, nullptr);
         if (sc.pipeline) vkDestroyPipeline(R.device, sc.pipeline, nullptr);
         if (sc.pipelineFast) vkDestroyPipeline(R.device, sc.pipelineFast, nullptr);
@@ -2066,6 +2068,7 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
         make_pass(VK_ATTACHMENT_LOAD_OP_CLEAR, sc.pass, sc.pipeline, sc.pipelineFast);
         make_pass(VK_ATTACHMENT_LOAD_OP_DONT_CARE, sc.passNoClear, sc.pipelineNoClear, sc.pipelineNoClearFast);
         sc.format = fmt.format;
+        sc.hdr = hdrWindow;
     }
     sc.extent = ext;
     sc.turn = turn;
@@ -2240,15 +2243,15 @@ static bool backdrop_tv(const ScreenRect& tv, bool drcVisible) {
 }
 
 // present_hdr.frag needs the brightness of white too; the other shaders of this layout do not read it
-uint32_t push_size(float (&pc)[16], float scale) {
-    if (!hdr::wanted()) return kPresentPush;
+uint32_t push_size(float (&pc)[18], float scale) {
+    if (!hdr::live()) return kPresentPush;
     hdr::push(pc + 14, scale);
     return kPresentPushHdr;
 }
 
 void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode = 0, float aspect = 0, bool edges = false, std::array<float, 2> cut = {}, int turn = 0, bool shade = false, VkPipeline fullPipe = VK_NULL_HANDLE, VkPipeline fastPipe = VK_NULL_HANDLE) {
     if (!scr.img.image) return;
-    float pc[16];
+    float pc[18];
     if (aspect > 0) fit(r, aspect, pc, ext, mode);
     else fit(r, scr, pc, ext, mode);
     const bool larger = mode == 2 || (aspect <= 0 && (scr.tall > 1 || scr.wide > 1));
@@ -2815,21 +2818,24 @@ void fg_show(uint32_t idx, bool paced, int64_t desired, FgSent sent, const VkSub
 struct FgOwn {
     Image img;
     VkImageView view = VK_NULL_HANDLE;
+    bool bright = false;  // keeps light above white (hdr::kBetween, hdr::kKept)
 };
 FgOwn g_fg_own[2][3];
-VkImageView fg_view_of(const Image* img) {
+const FgOwn* fg_own_of(const Image* img) {
     for (auto& set : g_fg_own)
         for (FgOwn& own : set)
-            if (&own.img == img) return own.view;
-    return fg::view_of(img);
+            if (&own.img == img) return &own;
+    return nullptr;
 }
 
 FgShow fg_present(const Image* img, bool timed, bool paced = false, int64_t desired = 0, const FgSent& sent = {}) {
     std::lock_guard<std::mutex> wl(g_window_mutex);
     if (!ensure_swapchain(g_sc)) return FgShow::FAILED;
     request_display_rate(g_sc.window, false);
-    const VkImageView view = fg_view_of(img);
-    if (!view) return FgShow::FAILED;
+    const FgOwn* const own = fg_own_of(img);
+    const bool bright = own && own->bright;
+    const VkImageView view = own ? own->view : fg::view_of(img);
+    if (!view || (bright && !hdr::live())) return FgShow::FAILED;
     const uint32_t ring = paced ? 12 : 3;
     g_fg_next %= ring;
     const uint32_t slot = g_fg_next;
@@ -2898,9 +2904,9 @@ FgShow fg_present(const Image* img, bool timed, bool paced = false, int64_t desi
     vkCmdSetScissor(cmd, 0, 1, &sc);
     if (VkPipeline pipe = noClear ? g_sc.pipelineNoClear : g_sc.pipeline) {
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
-    float pc[16] = {0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1};  // the whole window; already display encoded
+    float pc[18] = {0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1};  // the whole window; already display encoded
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_present_layout, 0, 1, &set, 0, nullptr);
-    vkCmdPushConstants(cmd, g_present_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, push_size(pc, img->format == hdr::kBetween ? 2 : 1), pc);
+    vkCmdPushConstants(cmd, g_present_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, push_size(pc, bright ? 1 / hdr::kKept : 1), pc);
     vkCmdDraw(cmd, 4, 1, 0, 0);
     }
     vkCmdEndRenderPass(cmd);
@@ -3276,15 +3282,16 @@ void drop_composed() {
         }
 }
 
-FgOwn* fg_own_images(VkExtent2D size, VkFormat format) {
+FgOwn* fg_own_images(VkExtent2D size, VkFormat format, bool bright) {
     static int turn = 0;
     const Image& has = g_fg_own[0][0].img;
-    if (has.image && (has.width != size.width || has.height != size.height || has.format != format)) drop_composed();
+    if (has.image && (has.width != size.width || has.height != size.height || has.format != format || g_fg_own[0][0].bright != bright)) drop_composed();
     if (!has.image)
         for (auto& set : g_fg_own)
             for (FgOwn& own : set) {
                 if (!create_image(own.img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, format, size.width, size.height, 1, 1, 1, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, false, false, false)) return nullptr;
                 own.view = make_view(own.img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
+                own.bright = bright;
             }
     turn ^= 1;
     return g_fg_own[turn];
@@ -3323,7 +3330,7 @@ void start_present_thread() {
     });
 }
 
-void draw_over(VkCommandBuffer cmd, VkRenderPass pass, const Composed& on, Screen* shade) {
+void draw_over(VkCommandBuffer cmd, VkRenderPass pass, const Composed& on, Screen* shade, bool bright) {
     static std::unordered_map<VkRenderPass, VkPipeline> pipes[2];
     const auto [it, fresh] = pipes[shade != nullptr].emplace(pass, VK_NULL_HANDLE);
     if (fresh) it->second = create_present_pipeline(pass, shade != nullptr);
@@ -3335,7 +3342,7 @@ void draw_over(VkCommandBuffer cmd, VkRenderPass pass, const Composed& on, Scree
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, it->second);
     if (!shade) {
         const float dark = R.drc.dark;
-        if (hdr::wanted()) R.drc.dark = 0.5f + dark / 2;  // generated pictures are kept halved (hdr::kBetween)
+        if (bright) R.drc.dark = 1 - (1 - dark) * hdr::kKept;
         draw_screen(cmd, R.drc, on.second, g_sc.extent);
         R.drc.dark = dark;
     }
@@ -3365,6 +3372,7 @@ bool present_frame_between() {
     VkExtent2D size;
     VkFormat format;
     uint32_t atOnce;
+    bool bright;
     {
         const frame_log::Timed timed(frame_log::g_display);
         fg_wait_present(false);
@@ -3373,7 +3381,7 @@ bool present_frame_between() {
                 const std::unique_lock<std::mutex> wl = window_for_drawing();
                 if (!g_sc.window) return false;
                 if (draw_window(real, 0, "real picture", nullptr, &on)) {
-                    size = g_sc.extent, format = g_sc.format, atOnce = g_sc.atOnce;
+                    size = g_sc.extent, format = g_sc.format, atOnce = g_sc.atOnce, bright = hdr::live();
                     break;
                 }
                 if (!g_sc.sc || g_sc.stale || g_sc.covered || native_window::covered(g_sc.window)) return false;
@@ -3384,7 +3392,7 @@ bool present_frame_between() {
     }
     const Clock::time_point arrival = Clock::now();
     std::unique_lock<std::mutex> wl;
-    const bool direct = !hdr::wanted() && g_display_timing && (int)atOnce >= gen_multiplier();
+    const bool direct = !bright && g_display_timing && (int)atOnce >= gen_multiplier();
     auto show = [&](std::vector<FgShot> shots) {
         if (direct) {
             std::unique_lock<std::mutex> here;
@@ -3419,10 +3427,10 @@ bool present_frame_between() {
     }
     const int realAt = rp::real_slot(steps);
     if (planned) generate = steps - std::count(at, at + steps, FgPacer::kDrop) > 1;
-    if (hdr::wanted()) format = hdr::kBetween;
-    FgOwn* const own = hdr::wanted() || (steps > 2 && (int)atOnce < steps) ? fg_own_images(size, format) : nullptr;
+    if (bright) format = hdr::kBetween;
+    FgOwn* const own = bright || (steps > 2 && (int)atOnce < steps) ? fg_own_images(size, format, bright) : nullptr;
     const bool padOnly = on.first.w < 0 && on.second_drawn && !on.backdrop;
-    generate = generate && (padOnly ? !g_page_drawn && R.drc.dark <= 0 : on.tv && !on.hidden && !on.cut);
+    generate = generate && (own || !bright) && (padOnly ? !g_page_drawn && R.drc.dark <= 0 : on.tv && !on.hidden && !on.cut);
     auto time_of = [&](int slot) {
         if (!planned) return arrival + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(generate ? std::min(g_game_step / 1e9, 2 * interval) * slot / steps : 0));
         return Clock::time_point(std::chrono::nanoseconds(at[slot] - clock.lead - clock.period / 2));
@@ -3438,6 +3446,7 @@ bool present_frame_between() {
     to.picture = padOnly ? &R.drc : &R.tv;
     to.size = size;
     to.format = format;
+    to.bright = bright;
     to.upscale = kUpscaleSharpness;
     to.steps = steps;
     for (int k = 0; k + 1 < steps; k++) {
@@ -3480,8 +3489,8 @@ bool present_frame_between() {
         }
     };
     to.over = [&](VkCommandBuffer cmd, VkRenderPass pass) {
-        if (g_dark_sides.load(std::memory_order_relaxed) > 0 && wide_of(*to.picture) > 1.01f) draw_over(cmd, pass, on, to.picture);
-        if (on.second_drawn && !padOnly) draw_over(cmd, pass, on, nullptr);
+        if (g_dark_sides.load(std::memory_order_relaxed) > 0 && wide_of(*to.picture) > 1.01f) draw_over(cmd, pass, on, to.picture, bright);
+        if (on.second_drawn && !padOnly) draw_over(cmd, pass, on, nullptr, bright);
     };
     std::vector<VkSemaphore> frees, dones;
     auto hand_in = [&](const WindowPicture& p) {
