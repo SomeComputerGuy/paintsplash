@@ -501,6 +501,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private boolean foldersReady() {
         Folders.start(this);
+        Backup.exportCopy(getCacheDir()).delete();
+        try { Backup.undoImport(baseDir(), prefs); } catch (IOException | RuntimeException undoFailure) { Log.e("paintsplash", "the unfinished import stays", undoFailure); }
         Backup.recoverAtStart(baseDir(), getFilesDir(), getNoBackupFilesDir(), new File(gameDir()), unpackingDir());
         Backup.deleteTree(new File(unpackingDir(), "game-extracting"));
         try { Backup.recoverSave(baseDir()); } catch (IOException recoverFailure) { Log.e("paintsplash", "save recovery failed", recoverFailure); }
@@ -4487,7 +4489,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void doExport(android.net.Uri file) {
         withProgress(R.string.backup_exporting, () -> {
             try {
-                Backup.export(getContentResolver(), file, baseDir(), exportSave, exportStates, exportSettings, prefs);
+                Backup.export(getContentResolver(), file, getCacheDir(), baseDir(), exportSave, exportStates, exportSettings, prefs);
             } catch (IOException e) {
                 throw backupError(e);
             }

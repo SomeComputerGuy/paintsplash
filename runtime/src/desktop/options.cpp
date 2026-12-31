@@ -92,7 +92,7 @@ bool split_volumes() {
     return g_values.try_emplace("gamepad_volume", effects).second || background;
 }
 
-void save() {
+bool save() {
     const std::string part = g_file + ".new";
     bool ok = false;
     {
@@ -103,6 +103,7 @@ void save() {
     std::error_code e;
     if (ok) std::filesystem::rename(part, g_file, e);
     if (!ok || e) LOG("[settings] not written: %s", g_file.c_str());
+    return ok && !e;
 }
 
 void apply(const std::string& name) {
@@ -181,8 +182,7 @@ void load(const std::string& file) {
     sanitize_conflicts();
 }
 
-void replace(const std::string& file) {
-    g_exchanged = true;
+bool replace(const std::string& file) {
     const std::string own = g_file;
     const auto before = g_values;
     load(file);
@@ -196,7 +196,11 @@ void replace(const std::string& file) {
     if (!g_is_plain) migrate_unused_cards();
     split_volumes();
     sanitize_conflicts();
-    save();
+    if (!save()) {
+        g_values = before;
+        return false;
+    }
+    return g_exchanged = true;
 }
 
 bool exchanged() { return g_exchanged; }

@@ -38,6 +38,9 @@ using ui::text;
 constexpr uint64_t kSaveFile = 16ull << 20, kSaveAll = 128ull << 20, kState = 512ull << 20, kAll = 5 * kState + kSaveAll;
 constexpr int kMaxEntries = 2048;
 constexpr const char *kSettings = "desktop-settings.txt", *kIncoming = "restoring", *kReady = "save-restored", *kKept = "save-before-import", *kRemoving = "-removing";
+// kUndo is there while a restore puts its files in place: "save" in it = it brings a save (kReady), "settings" = those before it.
+// The states before it are in kBefore in their folder, an empty file there: that slot was empty
+constexpr const char *kUndo = "restore-undo", *kBefore = "before-import";
 constexpr auto kSaveTime = std::chrono::seconds(15);
 
 fs::path g_data;
@@ -89,6 +92,51 @@ bool drop(const fs::path& path) {
     fs::rename(path, away, e);
     if (e) return false;
     fs::remove_all(away, e);
+    return true;
+}
+
+bool set_states_aside(const fs::path& states, const std::vector<int>& slots) {
+    std::error_code e;
+    const fs::path before = states / kBefore;
+    if (!fs::create_directory(before, e)) return false;
+    for (int n : slots)
+        for (const char* ending : {".bin", ".png"}) {
+            const std::string name = "slot" + std::to_string(n) + ending;
+            if (fs::exists(states / name, e)) fs::rename(states / name, before / name, e);
+            else if (!e && !std::ofstream(before / name)) return false;
+            if (e) return false;
+        }
+    sync(before);
+    sync(states);
+    return true;
+}
+
+// All a restore has put in place that did not come to its end. The settings: only at the start, before they are read
+bool take_back(bool at_start) {
+    std::error_code e;
+    const fs::path undo = g_data / kUndo, states = at(Kind::States), before = states / kBefore;
+    if (!fs::exists(undo, e)) return !e;
+    if (fs::exists(undo / "save", e) && !drop(g_data / kReady)) return false;
+    if (places::all().missing(Kind::States)) return false;
+    std::vector<fs::path> names;
+    if (fs::exists(before, e))
+        for (fs::directory_iterator it(before, e), end; !e && it != end; it.increment(e)) names.push_back(it->path().filename());
+    for (const fs::path& name : names) {
+        if (e) return false;
+        if (fs::file_size(before / name, e)) fs::rename(before / name, states / name, e);
+        else if (!e && (fs::remove(states / name, e), !e)) fs::remove(before / name, e);
+    }
+    if (e) return false;
+    sync(states);
+    if (at_start && fs::exists(undo / "settings", e)) {
+        std::ifstream in(undo / "settings", std::ios::binary);
+        const std::string text(std::istreambuf_iterator<char>(in), {});
+        if (!in.is_open() || in.bad() || !folders::write_whole(at(Kind::Settings), text)) return false;
+    }
+    if (!drop(undo)) return false;
+    sync(g_data);
+    drop(before);
+    LOG("[backup] a restore that did not end is taken back");
     return true;
 }
 
@@ -420,39 +468,62 @@ std::string whose(const cemu_save::Save& save) {
 }
 
 std::string restore(const Parts& parts, std::vector<int>& refused, bool from_kept) {
-    const fs::path in = g_data / kIncoming;
+    const fs::path in = g_data / kIncoming, undo = g_data / kUndo, states = at(Kind::States);
+    const std::string failed = text("backup_failed", {text("files_not_written")});
     std::error_code e;
     refused.assign(5, 0);
     sync_all(in);
-    if (from_kept && !kept_saves::put_away(at(Kind::Save), g_data)) {
-        forget();
-        return text("backup_failed", {text("files_not_written")});
-    }
+    std::vector<int> slots;
     if (parts.states) {
-        const fs::path states = at(Kind::States);
         if (!places::all().custom(Kind::States)) fs::create_directories(states, e);
         for (int n : look().slots) {
+            const ss::Fit fit = ss::fit((in / "states" / ("slot" + std::to_string(n) + ".bin")).string());
+            if (fit == ss::Fit::Fits) slots.push_back(n);
+            else refused[(int)fit]++;
+        }
+    }
+    const auto prepare = [&] {
+        if ((from_kept && !kept_saves::put_away(at(Kind::Save), g_data)) || !take_back(false) || !drop(states / kBefore)) return false;
+        const fs::path made = in / kUndo;
+        fs::create_directories(made, e);
+        if (e || (parts.save && !folders::write_whole(made / "save", ""))) return false;
+        if (parts.settings && fs::exists(at(Kind::Settings), e)) fs::copy_file(at(Kind::Settings), made / "settings", e);
+        if (e) return false;
+        sync_all(made);
+        fs::rename(made, undo, e);
+        sync(g_data);
+        return !e;
+    };
+    const auto put_in_place = [&] {
+        if (!slots.empty() && !set_states_aside(states, slots)) return false;
+        for (int n : slots) {
             const std::string slot = "slot" + std::to_string(n);
-            const ss::Fit fit = ss::fit((in / "states" / (slot + ".bin")).string());
-            if (fit != ss::Fit::Fits) {
-                refused[(int)fit]++;
-                continue;
-            }
-            if (!move_file(in / "states" / (slot + ".bin"), states / (slot + ".bin"))) return text("backup_failed", {text("files_not_written")});
-            fs::remove(states / (slot + ".png"), e);
+            if (!move_file(in / "states" / (slot + ".bin"), states / (slot + ".bin"))) return false;
             move_file(in / "states" / (slot + ".png"), states / (slot + ".png"));
         }
-        sync(states);
-        e.clear();
+        if (!slots.empty()) sync(states);
+        if (parts.save) {
+            if (!drop(g_data / kReady)) return false;
+            fs::rename(in / "save", g_data / kReady, e);
+            if (e) return false;
+            sync(g_data);
+        }
+        if (parts.settings && !options::replace((in / kSettings).string())) return false;
+        if (drop(undo)) return true;
+        if (parts.settings) options::replace((undo / "settings").string());
+        return false;
+    };
+    bool ok = prepare();
+    if (ok && !put_in_place()) {
+        take_back(false);
+        ok = false;
     }
-    if (parts.settings) options::replace((in / kSettings).string());
-    if (parts.save) {
-        if (drop(g_data / kReady)) fs::rename(in / "save", g_data / kReady, e);
-        else e = std::make_error_code(std::errc::io_error);
+    if (ok) {
         sync(g_data);
+        drop(states / kBefore);
     }
     forget();
-    return e ? text("backup_failed", {text("files_not_written")}) : "";
+    return ok ? "" : failed;
 }
 
 void forget() {
@@ -481,10 +552,11 @@ bool room_to_keep() { return kept_saves::room(at(Kind::Save), g_data); }
 
 bool finish() {
     std::error_code e;
-    bool ok = true;
+    bool ok = take_back(true);
     forget();
+    if (ok && drop(at(Kind::States) / kBefore)) fs::remove_all(at(Kind::States) / (std::string(kBefore) + kRemoving), e);
     const fs::path save = at(Kind::Save), ready = g_data / kReady;
-    if (holds_save(ready) && fs::exists(save.parent_path(), e)) {
+    if (ok && holds_save(ready) && fs::exists(save.parent_path(), e)) {
         if (places::all().custom(Kind::Save)) {
             folders::Copy job{Kind::Save, ready, save, nullptr, "", 0, 0};
             if (kept_saves::same(ready, save) || folders::copy(job) == folders::Result::Done) {
@@ -493,7 +565,7 @@ bool finish() {
             } else e = std::make_error_code(std::errc::io_error);
         } else if (keep(save)) fs::rename(ready, save, e);
         else e = std::make_error_code(std::errc::io_error);
-        ok = !e;
+        ok &= !e;
         LOG("[backup] the restored save %s", e ? "could not be put in place" : "is in place");
         sync(g_data);
     }

@@ -8,7 +8,7 @@ namespace desktop::options {
 void load(const std::string& file);
 void clear();
 bool empty();
-void replace(const std::string& file);
+bool replace(const std::string& file);
 bool exchanged();  // cleared or replaced as a whole since the start
 int number(const std::string& name, int otherwise);  // as the running game has it: safe mode's value first
 int saved(const std::string& name, int otherwise);   // as the player set it: what the rows show
