@@ -2689,6 +2689,7 @@ struct Pipeline {
     bool ahead = false;
     bool noPs = false;
     bool unrecorded = false;                // made ahead (first_visit.h) and not drawn yet
+    bool drawn = false;                     // by the game, in this session
 };
 static std::unordered_map<uint64_t, Pipeline*> g_pipelines;
 static std::unordered_map<uint64_t, Pipeline*> g_pipelines_by_content;
@@ -2785,7 +2786,7 @@ static VkPipeline finished_pipeline(void* what) {
     return pl->status.load(std::memory_order_acquire) == CS_READY ? pl->pipeline : VK_NULL_HANDLE;
 }
 
-namespace first_visit { static void seen(const uint32_t* regs, const Shader* ps, const PipelineState& st); }
+namespace first_visit { static void seen(const uint32_t* regs, const Shader* ps, const PipelineState& st, bool made); }
 static void cache_record_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, uint64_t fsKey, const PipelineState& st);
 static uint64_t recipe_hash(const uint32_t* regs, Shader* vs, Shader* ps, uint64_t fsKey, const PipelineState& st);
 static uint64_t cached_content(const uint32_t* regs, Shader* vs, Shader* ps, uint64_t fsKey, const PipelineState& st);
@@ -3108,7 +3109,10 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     h ^= fsKey;
     h = fast_hash_bytes(&st, sizeof st, h);
     auto record_first_draw = [&](Pipeline* p) {
-        if (p->unrecorded && !g_cache_replaying) p->unrecorded = false, cache_record_pipeline(regs, vs, ps, fsKey, st);
+        if (p->drawn || g_cache_replaying) return;
+        p->drawn = true;
+        if (std::exchange(p->unrecorded, false)) cache_record_pipeline(regs, vs, ps, fsKey, st);
+        first_visit::seen(regs, ps, st, false);
     };
     if (Pipeline** p = g_pipe_hot.find(h)) {
         (*p)->lastUse = R.frame;
@@ -3146,7 +3150,7 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
     g_pipe_hot.put(h, pl);
     if (g_pipes_freed.empty() || !g_pipes_freed.count(h)) cache_record_pipeline(regs, vs, ps, fsKey, st);
     else g_pipes_remade++;
-    if (!g_cache_replaying) first_visit::seen(regs, ps, st);
+    if (!g_cache_replaying) pl->drawn = true, first_visit::seen(regs, ps, st, true);
     pl->layout = get_pipeline_layout(vs, noPs ? nullptr : ps);
 
     auto d = std::make_shared<PipelineDesc>();

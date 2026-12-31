@@ -268,11 +268,11 @@ static void start(const std::string& dir) {
     std::thread(read_files, dir + "/programs.bin").detach();
 }
 
-// a pipeline was made for a draw of the game
-static void seen(const uint32_t* regs, const Shader* ps, const PipelineState& st) {
+// the first draw of the game with a pipeline; made for it, or known from an earlier session (whose work goes on)
+static void seen(const uint32_t* regs, const Shader* ps, const PipelineState& st, bool made) {
     if (!g_on || hud_cov_slot(st) || !ps->dec) return;
-    g_lastNew = R.frame;
-    constexpr size_t kMostWaiting = 64;
+    if (made) g_lastNew = R.frame;
+    constexpr size_t kMostWaiting = 160;
     const Known* k = g_known.load(std::memory_order_acquire);
     if (!k && g_sights.size() >= kMostWaiting) return;
     auto hash = [&](uint32_t start) { return program_hash(regs[start] << 8, regs[start + 1] << 3); };
