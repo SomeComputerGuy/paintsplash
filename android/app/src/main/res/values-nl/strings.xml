@@ -710,7 +710,7 @@
     <string name="opt_background_volume">Achtergrond</string>
     <string name="opt_background_volume_hint">Wind, water, vogels en publiek.</string>
     <string name="opt_gamepad_volume">GamePad-luidspreker</string>
-    <string name="opt_gamepad_volume_hint">De geluiden die op de Wii U alleen uit de luidspreker van de GamePad kwamen.</string>
+    <string name="opt_gamepad_volume_hint">De geluiden van menu\'s, kaarten en het knippen, ook met één scherm. Op de Wii U kwamen ze alleen uit de luidspreker van de GamePad.</string>
     <string name="opt_volume_percent">%1$d%%</string>
     <string name="opt_audio_boost">Volumeversterking</string>
     <string name="opt_audio_boost_hint">Maakt het spel luider. Harde momenten worden begrensd, zodat het niet kraakt.</string>

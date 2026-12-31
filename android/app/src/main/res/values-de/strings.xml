@@ -719,7 +719,7 @@
     <string name="opt_background_volume">Hintergrund</string>
     <string name="opt_background_volume_hint">Wind, Wasser, Vögel und Publikum.</string>
     <string name="opt_gamepad_volume">GamePad-Lautsprecher</string>
-    <string name="opt_gamepad_volume_hint">Die Töne, die auf der Wii U nur aus dem Lautsprecher des GamePads kamen.</string>
+    <string name="opt_gamepad_volume_hint">Die Töne von Menüs, Karten und beim Ausschneiden, auch mit nur einem Bildschirm. Auf der Wii U kamen sie nur aus dem Lautsprecher des GamePads.</string>
     <string name="opt_volume_percent">%1$d&#160;%%</string>
     <string name="opt_audio_boost">Lautstärke-Boost</string>
     <string name="opt_audio_boost_hint">Macht das Spiel lauter. Laute Stellen werden abgefangen, damit nichts knistert.</string>

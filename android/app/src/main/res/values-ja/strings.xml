@@ -713,7 +713,7 @@
     <string name="opt_background_volume">環境音</string>
     <string name="opt_background_volume_hint">風、水、鳥、観客などの音です。</string>
     <string name="opt_gamepad_volume">GamePadのスピーカー</string>
-    <string name="opt_gamepad_volume_hint">Wii UではGamePadのスピーカーからだけ鳴っていた音です。</string>
+    <string name="opt_gamepad_volume_hint">メニュー、カード、キリトリの音です。画面が1つのときも鳴ります。Wii UではGamePadのスピーカーからだけ鳴っていました。</string>
     <string name="opt_volume_percent">%1$d%%</string>
     <string name="opt_audio_boost">音量ブースト</string>
     <string name="opt_audio_boost_hint">ゲームの音を大きくします。大きな音は、ノイズが出ないようにおさえます。</string>

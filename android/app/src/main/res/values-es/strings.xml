@@ -719,7 +719,7 @@
     <string name="opt_background_volume">Ambiente</string>
     <string name="opt_background_volume_hint">Viento, agua, pájaros y público.</string>
     <string name="opt_gamepad_volume">Altavoz del GamePad</string>
-    <string name="opt_gamepad_volume_hint">Los sonidos que en Wii U solo salían por el altavoz del GamePad.</string>
+    <string name="opt_gamepad_volume_hint">Los sonidos de los menús, las cartas y los recortes, también con una sola pantalla. En Wii U solo salían por el altavoz del GamePad.</string>
     <string name="opt_volume_percent">%1$d&#160;%%</string>
     <string name="opt_audio_boost">Refuerzo de volumen</string>
     <string name="opt_audio_boost_hint">Sube el volumen del juego. Los momentos fuertes se contienen para que no crepiten.</string>

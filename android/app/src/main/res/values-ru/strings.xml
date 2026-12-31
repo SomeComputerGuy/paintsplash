@@ -706,7 +706,7 @@
     <string name="opt_background_volume">Окружение</string>
     <string name="opt_background_volume_hint">Ветер, вода, птицы и толпа.</string>
     <string name="opt_gamepad_volume">Динамик GamePad</string>
-    <string name="opt_gamepad_volume_hint">Звуки, которые на Wii U шли только из динамика GamePad.</string>
+    <string name="opt_gamepad_volume_hint">Звуки меню, карт и вырезания, в том числе с одним экраном. На Wii U они шли только из динамика GamePad.</string>
     <string name="opt_volume_percent">%1$d%%</string>
     <string name="opt_audio_boost">Усиление громкости</string>
     <string name="opt_audio_boost_hint">Делает игру громче. Громкие моменты сглаживаются, чтобы звук не трещал.</string>

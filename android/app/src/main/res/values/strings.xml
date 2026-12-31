@@ -709,7 +709,7 @@
     <string name="opt_background_volume">Background</string>
     <string name="opt_background_volume_hint">Wind, water, birds and crowds.</string>
     <string name="opt_gamepad_volume">GamePad speaker</string>
-    <string name="opt_gamepad_volume_hint">The sounds that only the GamePad\'s speaker played on the Wii U.</string>
+    <string name="opt_gamepad_volume_hint">The sounds of menus, cards and cutouts, with one screen too. On the Wii U only the GamePad\'s speaker played them.</string>
     <string name="opt_volume_percent">%1$d%%</string>
     <string name="opt_audio_boost">Volume boost</string>
     <string name="opt_audio_boost_hint">Makes the game louder. Loud moments are held back so they don\'t crackle.</string>

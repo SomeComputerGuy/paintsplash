@@ -1554,7 +1554,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (ed != null) ed.commit();
     }
 
+    /** Up to v0.8.0 the volume of the effects was theirs too: they start with it. */
+    static void splitVolumes(SharedPreferences prefs) {
+        SharedPreferences.Editor ed = prefs.edit();
+        for (String key : new String[] {"background_volume", "gamepad_volume"})
+            if (!prefs.contains(key)) ed.putInt(key, prefs.getInt("effects_volume", 100));
+        ed.commit();
+    }
+
     void applyGameOptions() {
+        splitVolumes(prefs);
         if (!safeStart) {
             if (!prefs.getBoolean("unused_cards_migrated", false)) {
                 SharedPreferences.Editor ed = prefs.edit().putBoolean("unused_cards_migrated", true);
@@ -1986,8 +1995,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     boolean padOnBottom() { return drcDisplay != null && wantedPictures().padOn == Pictures.SECOND; }
 
     boolean menuButtonMoves() { return padWindowWanted() && wantedPictures().padOn != Pictures.TV && drcShapeSetting() != DrcShape.EXTEND; }
-
-    boolean twoPictures() { return !wantedPictures().one(); }
 
     boolean padWindowWanted() { return drcDisplay != null && wantedPictures().padOn != Pictures.NO_DISPLAY; }
 

@@ -86,6 +86,13 @@ bool migrate_unused_cards() {
     return true;
 }
 
+// up to v0.8.0 the volume of the effects was theirs too: they start with it
+bool split_volumes() {
+    const std::string effects = std::to_string(raw_int("effects_volume", 100));
+    const bool background = g_values.try_emplace("background_volume", effects).second;
+    return g_values.try_emplace("gamepad_volume", effects).second || background;
+}
+
 void save() {
     const std::string part = g_file + ".new";
     bool ok = false;
@@ -180,6 +187,7 @@ void replace(const std::string& file) {
     }
     g_values.try_emplace("profile", "0");
     if (!g_is_plain) migrate_unused_cards();
+    split_volumes();
     sanitize_conflicts();
     save();
 }
@@ -235,11 +243,12 @@ void change(const std::map<std::string, std::string>& values) {
 void set(const std::string& name, int value) { set(name, std::to_string(value)); }
 
 void apply_all() {
+    bool dirty = split_volumes();
     if (!g_is_plain) {
-        bool dirty = migrate_unused_cards();
+        dirty |= migrate_unused_cards();
         dirty |= sanitize_conflicts();
-        if (dirty) save();
     }
+    if (dirty) save();
     for (const char* name : {"res_scale", "res_scale_drc", "dyn_res", "edge_smoothing", "depth_of_field", "bloom_strength", "shadows", "sharp_shadows", "hdr_white", "aniso", "vsync",
                              "tv_aspect", "frame_rate", "auto_state", "audio_boost_db", "surround_sound", "music_volume", "effects_volume", "background_volume", "gamepad_volume", "easy_buttons", "rumble", "rumble_strength", "detailed_log",
                              "challenges", "challenge_enemy_dmg", "challenge_enemy_hp", "challenge_boss_paint", "challenge_battle_sets",

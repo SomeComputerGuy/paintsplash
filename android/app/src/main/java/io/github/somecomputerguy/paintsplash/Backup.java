@@ -294,6 +294,7 @@ final class Backup {
         if (!p.containsKey(Profiles.OWN)) ed.remove(Profiles.OWN);
         if (!ed.commit()) return false;
         MainActivity.sanitizeModConflicts(prefs);
+        MainActivity.splitVolumes(prefs);
         return true;
     }
 
