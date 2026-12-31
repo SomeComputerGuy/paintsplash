@@ -16,6 +16,7 @@
 #include <memory>
 #include <set>
 #include <thread>
+#include <tuple>
 
 #include "../folders.h"
 #include "../kept_saves.h"
@@ -228,6 +229,32 @@ bool exchange(const fs::path& ready, const fs::path& save) {
     if (e) fs::rename(old, save, back);
     else if (!holds_save(old) || is_kept(old)) drop(old);
     return !e;
+}
+
+bool same_disk(const fs::path& a, const fs::path& b) {
+    struct stat x{}, y{};
+    return !stat(a.string().c_str(), &x) && !stat(b.string().c_str(), &y) && x.st_dev == y.st_dev;
+}
+
+// "": the folders of the save and the states have the room for what is copied there. In the usual ones it only gets another name
+std::string no_room(const fs::path& in, bool save, const std::vector<int>& slots) {
+    std::error_code e;
+    const fs::path states = at(Kind::States), home = at(Kind::Save).parent_path();
+    const uint64_t for_save = save && places::all().custom(Kind::Save) ? folders::size_of(Kind::Save, in / "save") + folders::kSpare : 0;
+    uint64_t for_states = 0;
+    if (!slots.empty() && !same_disk(in, states))
+        for (int n : slots)
+            for (const char* ending : {".bin", ".png"})
+                if (const uint64_t size = fs::file_size(in / "states" / ("slot" + std::to_string(n) + ending), e); !e) for_states += size;
+    const bool one = same_disk(home, states);
+    for (const auto& [kind, folder, own, other] : {std::tuple(Kind::Save, home, for_save, for_states), std::tuple(Kind::States, states, for_states, for_save)}) {
+        const uint64_t need = own + (one ? other : 0);
+        const auto space = fs::space(folder, e);
+        if (!own || e || space.available >= need) continue;
+        const uint64_t needs = (need + (1 << 20) - 1) >> 20, has = space.available >> 20;
+        return places::label(kind) + ": " + places::shown(at(kind)) + "\n\n" + text("space_text", {std::to_string(needs), std::to_string(has), std::to_string(needs - has)});
+    }
+    return "";
 }
 
 struct Closed {
@@ -515,6 +542,10 @@ std::string restore(const Parts& parts, std::vector<int>& refused, bool from_kep
             else refused[(int)fit]++;
         }
     }
+    if (const std::string full = no_room(in, parts.save, slots); !full.empty()) {
+        forget();
+        return full;
+    }
     const auto prepare = [&] {
         if ((from_kept && !kept_saves::put_away(at(Kind::Save), g_data)) || !take_back(Settings::Untouched) || !drop(states / kBefore)) return false;
         const fs::path made = in / kUndo;
@@ -599,7 +630,7 @@ bool finish() {
         else if (places::all().custom(Kind::Save)) {
             folders::Copy job{Kind::Save, ready, save, nullptr, "", 0, 0};
             if (kept_saves::same(ready, save) || folders::copy(job) == folders::Result::Done) {
-                drop(ready);
+                if (!drop(ready)) e = std::make_error_code(std::errc::io_error);  // it would go in again, over what is played until then
                 if (!job.kept.empty() && is_kept(job.kept)) folders::remove(Kind::Save, job.kept);
             } else e = std::make_error_code(std::errc::io_error);
         } else if (!exchange(ready, save)) e = std::make_error_code(std::errc::io_error);
