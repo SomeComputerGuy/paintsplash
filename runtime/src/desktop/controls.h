@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+#include "../button_art.h"
+
 namespace desktop::controls {
 
 constexpr int kNone = -1, kLeftTrigger = 100, kRightTrigger = 101;
@@ -56,6 +58,9 @@ std::string mark(const Pad& pad, int code);
 std::string place(const Pad& pad, int code);
 std::string short_mark(const Pad& pad, int code);
 std::string short_marks(const Pad& pad, const ButtonMap& map);
+std::string key_marks(const KeyMap& map);
+button_art::Style style(const Pad& pad);
+Pad pad_like(button_art::Style style);
 std::string key_name(int code);
 
 }  // namespace desktop::controls

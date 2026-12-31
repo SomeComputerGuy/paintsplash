@@ -185,6 +185,15 @@
     <string name="opt_page_controller_hint">Zien en uitproberen wat elke knop doet, of hem wijzigen</string>
     <string name="opt_easy_buttons">Makkelijke knoppen</string>
     <string name="opt_easy_buttons_hint">%1$s opent de instellingen; %2$s verlaat een voltooid level of opent op de wereldkaart het spelmenu. In een level opent D-pad omlaag het spelmenu en sluit D-pad omhoog het.</string>
+    <string name="opt_button_pictures">Knopafbeeldingen</string>
+    <string name="opt_button_pictures_hint">De knoppen die het spel toont in tekstballonnen, menu\'s en gevechten. Automatisch: die van je controller.</string>
+    <string-array name="button_pictures">
+        <item>Automatisch</item>
+        <item>Wii U</item>
+        <item>Xbox</item>
+        <item>PlayStation</item>
+        <item>Nintendo</item>
+    </string-array>
     <string name="opt_page_res">Resolutie</string>
     <string name="opt_page_res_hint">Renderresolutie, dynamische resolutie</string>
     <string name="opt_edge_smoothing">Randen gladmaken</string>

@@ -446,6 +446,7 @@ Paint Splash builds on ZeldaWWHDRecomp, its Android port, WindWakerHD-Android-Pl
   - Two tell it how newer Qualcomm chips store images
   - One stops an error the graphics chip reports for every frame on Adreno 7xx
 - [Color-Splash-Reshuffled](https://github.com/L5050/Color-Splash-Reshuffled) (GPL-3.0; `cs-headers` MIT): inspiration and reference for the built-in challenge, quality-of-life and cheat options.
+- [Recolored](https://github.com/Flunnk/Recolored) (MPL-2.0): the drawing of the controller buttons in `runtime/src/button_art.cpp`.
 - The Color Splash "Improve Performance" Cemu graphic pack (CC0-1.0, `licenses/LICENSE-CC0.txt`): the built-in performance fix.
 
 **Libraries:**

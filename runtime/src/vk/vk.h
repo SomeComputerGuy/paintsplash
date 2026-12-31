@@ -112,6 +112,7 @@ struct Surface {
     uint32_t mipChainLevels = 0;      // ... and how many of its levels are valid
     bool mipsInPlace = false;         // the image itself was given the levels (with_mip_chain)
     LetterSheet* letters = nullptr;
+    bool buttons = false;             // shows a button of the controller (button_pictures.h)
     Surface* volume = nullptr;        // a render target with slices, as the 3D texture the game samples
     uint64_t volumeSeq = ~0ull;       // writeSeq of the source when volume was last copied
     bool aliased = false;             // another colour surface of the same texel bits shares the address
@@ -347,7 +348,9 @@ void upload_surface(Surface* s);
 uint64_t content_hash(const uint8_t* p, size_t n);
 uint64_t picture_hash(const uint8_t* p, size_t n);
 std::vector<uint8_t> stored_blocks(const Surface* s, uint32_t addr);
-LetterSheet* letter_sheet(const Surface* s, const std::vector<uint8_t>& data, bool blocks);
+bool paint_buttons(const Surface* s, std::vector<uint8_t>& data, bool blocks);
+LetterSheet* letter_sheet(const Surface* s, const std::vector<uint8_t>& data, bool blocks, LetterSheet* before);
+void follow_controller();  // frame boundary
 Image* sharp_letters(LetterSheet* sheet);
 // a private image like `like` (render targets the game doesn't know about)
 bool create_surface_image(Surface* s, bool forRendering);

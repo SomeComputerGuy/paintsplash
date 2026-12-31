@@ -189,6 +189,15 @@
     <string name="opt_page_controller_hint">各ボタンのはたらきを見て、ためし押ししたり、変えたりできます</string>
     <string name="opt_easy_buttons">かんたんボタン</string>
     <string name="opt_easy_buttons_hint">%1$sで設定を開きます。%2$sでクリア済みのコースを出ます（ワールドマップではゲームメニューを開きます）。コースでは十字ボタン下でゲームメニューを開き、十字ボタン上で閉じます。</string>
+    <string name="opt_button_pictures">ボタンの絵</string>
+    <string name="opt_button_pictures_hint">ふきだし、メニュー、バトルに出るボタンの絵です。「自動」は使っているコントローラーに合わせます。</string>
+    <string-array name="button_pictures">
+        <item>自動</item>
+        <item>Wii U</item>
+        <item>Xbox</item>
+        <item>PlayStation</item>
+        <item>Nintendo</item>
+    </string-array>
     <string name="opt_page_res">解像度</string>
     <string name="opt_page_res_hint">描画解像度、動的解像度</string>
     <string name="opt_edge_smoothing">ふちのなめらかさ</string>

@@ -189,6 +189,15 @@
     <string name="opt_page_controller_hint">Sehen und ausprobieren, was jede Taste tut, oder sie ändern</string>
     <string name="opt_easy_buttons">Einfache Tasten</string>
     <string name="opt_easy_buttons_hint">%1$s öffnet die Einstellungen; %2$s verlässt ein geschafftes Level oder öffnet auf der Weltkarte das Spielmenü. In einem Level öffnet Steuerkreuz unten das Spielmenü und Steuerkreuz oben schließt es.</string>
+    <string name="opt_button_pictures">Tastenbilder</string>
+    <string name="opt_button_pictures_hint">Die Tasten, die das Spiel in Sprechblasen, Menüs und Kämpfen zeigt. Automatisch: die deines Controllers.</string>
+    <string-array name="button_pictures">
+        <item>Automatisch</item>
+        <item>Wii U</item>
+        <item>Xbox</item>
+        <item>PlayStation</item>
+        <item>Nintendo</item>
+    </string-array>
     <string name="opt_page_res">Auflösung</string>
     <string name="opt_page_res_hint">Renderauflösung, dynamische Auflösung</string>
     <string name="opt_edge_smoothing">Kantenglättung</string>

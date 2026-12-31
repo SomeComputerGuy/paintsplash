@@ -1437,6 +1437,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Native.setOption("one_picture", drcDisplay != null && wantedPictures().one() ? 1 : 0);
         Native.setOption("drc_shape", drcShape());
         Native.setOption("easy_buttons", easyButtons() ? 1 : 0);
+        tellButtonMarks();
         SafeStart.option("title_once", 1);
         SafeStart.option("dyn_res_min", prefs.getInt("dyn_res_min", 0) > 0 ? DYN_RES_MIN : 0);
         applyGameOptions();
@@ -2694,7 +2695,25 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         tellButtonMarks();
     }
 
-    private void tellButtonMarks() { Native.setButtonMarks(mapper.marks(InputDevice.getDevice(mapper.mapUser))); }
+    int buttonPictures() { return MenuRules.pick(prefs.getInt("button_pictures", 0), InputMapper.PICTURES, 0); }
+
+    private void tellButtonMarks() {
+        InputDevice d = InputDevice.getDevice(mapper.mapUser);
+        int chosen = buttonPictures();
+        if (chosen == 0) Native.setButtonMarks(mapper.marks(d, easyButtons()), InputMapper.style(d));
+        else Native.setButtonMarks(mapper.marks(chosen - 1, easyButtons()), chosen - 1);
+    }
+
+    void setButtonPictures(int which) {
+        prefs.edit().putInt("button_pictures", which).apply();
+        tellButtonMarks();
+    }
+
+    void setEasyButtons(boolean on) {
+        prefs.edit().putBoolean("easy_buttons", on).apply();
+        Native.setOption("easy_buttons", on ? 1 : 0);
+        tellButtonMarks();
+    }
 
     /** the assignment of controller d (null: none connected) in use */
     void usePadMap(InputDevice d) {

@@ -4665,6 +4665,7 @@ void swap() {
         savedPipelines = pipelines_created();
     }
     evict_unused_textures(false);
+    follow_controller();
     trim_upload_chunks();
     descriptor_cache_trim();
     R.picture++;

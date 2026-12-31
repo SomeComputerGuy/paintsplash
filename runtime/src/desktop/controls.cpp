@@ -214,8 +214,36 @@ std::string short_mark(const Pad& pad, int code) {
 std::string short_marks(const Pad& pad, const ButtonMap& map) {
     if (pad.key.empty()) return "";
     std::string all;
-    for (int i = 0; i < kButtons; i++) all += (i ? "," : "") + short_mark(pad, map.code[i]);
+    for (int i = 0; i < kButtons; i++) all += (i ? "," : "") + short_mark(pad, map.code[i != kPlus || !easy() ? i : kGameMenu]);
     return all;
+}
+
+std::string key_marks(const KeyMap& map) {
+    std::string all;
+    for (int i = 0; i < kButtons; i++) all += (i ? "," : "") + button_art::key_label(key_name(map.code[i]));
+    return all;
+}
+
+button_art::Style style(const Pad& pad) {
+    using button_art::Style;
+    switch (pad.type) {
+    case SDL_GAMEPAD_TYPE_XBOX360:
+    case SDL_GAMEPAD_TYPE_XBOXONE: return Style::Xbox;
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO:
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT:
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT:
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR: return Style::Nintendo;
+    default: return is_sony(pad) ? Style::PlayStation : Style::WiiU;
+    }
+}
+
+Pad pad_like(button_art::Style style) {
+    Pad p;
+    p.key = "-";
+    if (style == button_art::Style::PlayStation) p.face[0] = SDL_GAMEPAD_BUTTON_LABEL_CROSS;
+    else if (style == button_art::Style::Xbox) p.face[0] = SDL_GAMEPAD_BUTTON_LABEL_A, p.face[1] = SDL_GAMEPAD_BUTTON_LABEL_B, p.face[2] = SDL_GAMEPAD_BUTTON_LABEL_X, p.face[3] = SDL_GAMEPAD_BUTTON_LABEL_Y;
+    else p.face[0] = SDL_GAMEPAD_BUTTON_LABEL_B, p.face[1] = SDL_GAMEPAD_BUTTON_LABEL_A, p.face[2] = SDL_GAMEPAD_BUTTON_LABEL_Y, p.face[3] = SDL_GAMEPAD_BUTTON_LABEL_X;
+    return p;
 }
 
 std::string key_name(int code) {

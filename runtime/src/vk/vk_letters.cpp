@@ -3,6 +3,7 @@
 #include <map>
 #include <thread>
 
+#include "button_pictures.h"
 #include "letters.h"
 #include "no_destroy.h"
 #include "runtime.h"
@@ -17,6 +18,8 @@ struct LetterSheet {
     std::vector<uint8_t> small, large;
     std::atomic<bool> made{false};
     bool failed = false;
+    uint64_t look = 0;              // whose buttons it shows (button_pictures.h)
+    LetterSheet* before = nullptr;  // shown until this one is made
 };
 
 namespace {
@@ -44,6 +47,17 @@ constexpr Pictures kPictures[] = {
                        0x621c59e25c1ae325, 0x4b78d6a892684425, 0x4a997972962d3103}},
 };
 
+struct Buttons {
+    button_pictures::Look look;
+    uint64_t before = 0;
+};
+Buttons& buttons() {
+    static NoDestroy<Buttons> b;
+    return b.value;
+}
+
+NoDestroy<std::map<uint64_t, LetterSheet>> g_sheets;
+
 bool font_sheets(const Surface* s) {
     if ((s->format != kBC4 && s->format != kBC5) || s->mips != 1 || s->width > kLargest || s->height > kLargest || s->addr < 0x10000000 + kHead) return false;
     const uint32_t head = s->addr - kHead;
@@ -64,7 +78,7 @@ const Pictures* picture(const Surface* s, uint64_t& hash) {
     return nullptr;
 }
 
-void make_colour(LetterSheet& s) {
+void decode_colour(LetterSheet& s) {
     const uint32_t w = s.width, h = s.height, blocks = (w + 3) / 4, wide = 16 * blocks;
     std::vector<uint8_t> rows((size_t)wide * 4), small((size_t)4 * w * h);
     for (uint32_t y = 0; y < h; y++) {
@@ -72,6 +86,11 @@ void make_colour(LetterSheet& s) {
         memcpy(&small[(size_t)4 * y * w], &rows[(size_t)(y % 4) * wide], 4 * w);
     }
     s.small = std::move(small);
+}
+
+void make_colour(LetterSheet& s) {
+    const uint32_t w = s.width, h = s.height;
+    decode_colour(s);
     s.large.resize(4 * s.small.size());
     letters::enlarge_picture(s.small.data(), (int)w, (int)h, s.large.data());
     s.made = true;
@@ -110,6 +129,22 @@ void make(LetterSheet& s, bool blocksIn, bool blocksOut) {
     s.made = true;
 }
 
+void make_buttons(LetterSheet& s, const std::vector<const button_pictures::Spot*>& spots) {
+    decode_colour(s);
+    const int w = (int)s.width, h = (int)s.height, wide = 2 * w;
+    s.large.resize(4 * s.small.size());
+    for (int y = 0; y < 2 * h; y++) {
+        const uint8_t *near = &s.small[(size_t)(y / 2) * w * 4], *far = &s.small[(size_t)std::clamp(y / 2 + (y % 2 ? 1 : -1), 0, h - 1) * w * 4];
+        for (int x = 0; x < wide; x++) {
+            const int a = x / 2 * 4, b = std::clamp(x / 2 + (x % 2 ? 1 : -1), 0, w - 1) * 4;
+            for (int c = 0; c < 4; c++) s.large[((size_t)y * wide + x) * 4 + c] = (uint8_t)((9 * near[a + c] + 3 * near[b + c] + 3 * far[a + c] + far[b + c] + 8) / 16);
+        }
+    }
+    button_pictures::paint(spots, buttons().look, s.small.data(), 1);
+    button_pictures::paint(spots, buttons().look, s.large.data(), 2);
+    s.made = true;
+}
+
 bool show(LetterSheet& s) {
     if (!create_image(s.img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, s.format, 2 * s.width, 2 * s.height, 1, s.layers, 2,
                       VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, false, false, false))
@@ -129,14 +164,83 @@ bool show(LetterSheet& s) {
 }
 }
 
-LetterSheet* letter_sheet(const Surface* s, const std::vector<uint8_t>& data, bool blocks) {
+bool paint_buttons(const Surface* s, std::vector<uint8_t>& data, bool blocks) {
+    if (s->mips != 1) return false;
+    if (s->format == kBC3Srgb) return button_pictures::sized(s->width, s->height) && !button_pictures::spots(s->width, s->height, picture_hash(mem::ptr(s->addr), s->dataSize)).empty();
+    if (s->format != kBC4 || !font_sheets(s)) return false;
+    const button_pictures::Font font = button_pictures::font(s->addr - 0x2000);
+    if (!font.buttons || !buttons().look.key) return font.buttons;
+    const int w = (int)s->width, h = (int)s->height, row = w / 4 * 8;
+    std::vector<uint8_t> decoded;
+    if (blocks) {
+        decoded.resize((size_t)w * h * s->slices);
+        for (size_t y = 0; y < (size_t)h / 4 * s->slices; y++) convert_row(Convert::BC4U, &data[y * row], &decoded[y * 4 * w], w / 4, w);
+    }
+    for (const button_pictures::Box& b : button_pictures::paint(font, buttons().look, blocks ? decoded.data() : data.data(), w, h)) {
+        if (!blocks) continue;
+        const int x0 = b.x / 4 * 4, y0 = b.y / 4 * 4, wide = (b.x + b.width + 3) / 4 * 4 - x0, high = (b.y + b.height + 3) / 4 * 4 - y0;
+        std::vector<uint8_t> part((size_t)wide * high);
+        for (int y = 0; y < high; y++) memcpy(&part[(size_t)y * wide], &decoded[((size_t)b.layer * h + y0 + y) * w + x0], wide);
+        const std::vector<uint8_t> packed = letters::packed(&part, 1, wide, high);
+        for (int y = 0; y < high / 4; y++) memcpy(&data[((size_t)b.layer * h / 4 + y0 / 4 + y) * row + x0 / 4 * 8], &packed[(size_t)y * wide * 2], wide * 2);
+    }
+    return true;
+}
+
+void follow_controller() {
+    Buttons& b = buttons();
+    if (button_pictures::key() == b.look.key) return;
+    const uint64_t kept = b.look.key;
+    b.look = button_pictures::look();
+    const auto stale = [&](const LetterSheet* s) { return s && s->look && s->look != kept && s->look != b.look.key && s->made; };
+    for (auto& [address, s] : R.surfaces) {
+        if (!s->buttons) continue;
+        s->contentHash = 0;
+        s->dirty = true;
+        s->lastCheckedFrame = ~0ull;
+        if (stale(s->letters)) s->letters = nullptr;
+    }
+    std::vector<Image> old;
+    for (auto& [hash, s] : g_sheets.value)
+        if (stale(s.before)) s.before = nullptr;
+    for (auto it = g_sheets.value.begin(); it != g_sheets.value.end();) {
+        if (!stale(&it->second)) {
+            ++it;
+            continue;
+        }
+        if (it->second.img.image) old.push_back(it->second.img);
+        it = g_sheets.value.erase(it);
+    }
+    if (!old.empty()) retire_images(old);
+    next_write_seq();
+}
+
+LetterSheet* letter_sheet(const Surface* s, const std::vector<uint8_t>& data, bool blocks, LetterSheet* before) {
+    const uint64_t look = s->buttons ? buttons().look.key : 0;
+    if (s->buttons && s->format == kBC3Srgb) {
+        if (!look) return nullptr;
+        const uint64_t hash = picture_hash(mem::ptr(s->addr), s->dataSize);
+        const auto [it, isNew] = g_sheets.value.try_emplace(hash ^ look);
+        LetterSheet& sheet = it->second;
+        if (isNew) {
+            sheet.look = look;
+            sheet.format = VK_FORMAT_R8G8B8A8_SRGB;
+            sheet.width = s->width;
+            sheet.height = s->height;
+            sheet.planes = kColour;
+            sheet.small = stored_blocks(s, s->addr);
+            make_buttons(sheet, button_pictures::spots(s->width, s->height, hash));
+        }
+        return &sheet;
+    }
     uint64_t own = s->contentHash;
     const Pictures* set = picture(s, own);
     if (!set && !font_sheets(s)) return nullptr;
-    static NoDestroy<std::map<uint64_t, LetterSheet>> sheets;
+    own ^= look;
+    std::map<uint64_t, LetterSheet>& sheets = g_sheets.value;
     std::vector<LetterSheet*> fresh;
     const auto add = [&](uint64_t hash, uint32_t addr) {
-        const auto [it, isNew] = sheets.value.try_emplace(hash);
+        const auto [it, isNew] = sheets.try_emplace(hash);
         LetterSheet& sheet = it->second;
         if (!isNew) return &sheet;
         const bool colour = s->format == kBC3Srgb;
@@ -146,6 +250,10 @@ LetterSheet* letter_sheet(const Surface* s, const std::vector<uint8_t>& data, bo
         sheet.layers = s->slices;
         sheet.planes = colour ? kColour : s->format == kBC4 ? 1 : 2;
         sheet.small = set ? stored_blocks(s, addr) : data;
+        if (s->buttons) {
+            sheet.look = look;
+            sheet.before = before && !before->img.image ? before->before : before;
+        }
         fresh.push_back(&sheet);
         return &sheet;
     };
@@ -165,7 +273,8 @@ LetterSheet* letter_sheet(const Surface* s, const std::vector<uint8_t>& data, bo
 
 Image* sharp_letters(LetterSheet* sheet) {
     if (!sheet || sheet->failed) return nullptr;
-    if (!sheet->img.image && (!sheet->made || (sheet->failed = !show(*sheet)))) return nullptr;
+    if (!sheet->img.image && !sheet->made) return sheet->before && sheet->before->img.image ? &sheet->before->img : nullptr;
+    if (!sheet->img.image && (sheet->failed = !show(*sheet))) return nullptr;
     return &sheet->img;
 }
 }

@@ -189,6 +189,15 @@
     <string name="opt_page_controller_hint">Vedi e prova cosa fa ogni tasto, o cambialo</string>
     <string name="opt_easy_buttons">Tasti facili</string>
     <string name="opt_easy_buttons_hint">%1$s apre le impostazioni; %2$s esce da un livello completato o, sulla mappa del mondo, apre il menu di gioco. In un livello, croce giù apre il menu di gioco e croce su lo chiude.</string>
+    <string name="opt_button_pictures">Immagini dei tasti</string>
+    <string name="opt_button_pictures_hint">I tasti che il gioco mostra in fumetti, menu e battaglie. Automatico: quelli del controller che usi.</string>
+    <string-array name="button_pictures">
+        <item>Automatico</item>
+        <item>Wii U</item>
+        <item>Xbox</item>
+        <item>PlayStation</item>
+        <item>Nintendo</item>
+    </string-array>
     <string name="opt_page_res">Risoluzione</string>
     <string name="opt_page_res_hint">Risoluzione di rendering, risoluzione dinamica</string>
     <string name="opt_edge_smoothing">Bordi più morbidi</string>

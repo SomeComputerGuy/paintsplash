@@ -13,12 +13,14 @@
 
 #include "../android/jni_bridge.h"
 #include "../battle_marks.h"
+#include "../button_pictures.h"
 #include "../game_menu.h"
 #include "../input.h"
 #include "../platform.h"
 #include "../runtime.h"
 #include "controls.h"
 #include "desktop.h"
+#include "options.h"
 #include "pointer.h"
 #include "steam_overlay.h"
 
@@ -55,7 +57,7 @@ Uint64 g_tap_until = 0, g_hold_since = 0;
 uint32_t g_tap = 0, g_ignored = 0;
 int g_hold_code = controls::kNone;
 SDL_JoystickID g_hold_pad = 0, g_new = 0;
-bool g_held = false, g_settings = false, g_rumble = true, g_used_last = false;
+bool g_held = false, g_settings = false, g_rumble = true, g_used_last = false, g_keys_used = false;
 game_menu::Input g_input = game_menu::Input::Touch;
 
 Stick scaled(float x, float y) {
@@ -127,15 +129,15 @@ Open* find(SDL_JoystickID id) {
     return at == g_pads.end() ? nullptr : &*at;
 }
 
-void note_input(game_menu::Input input) {
-    g_input = input;
-    if (input != game_menu::Input::Touch) g_used_last = input == game_menu::Input::Pad;
-    game_menu::used(input, input == game_menu::Input::Keys ? controls::key_name(g_keys.code[controls::kGameMenu]) : "");
+void use_keys(bool on) {
+    if (std::exchange(g_keys_used, on) != on) tell_marks();
 }
 
-void tell_marks() {
-    const Open* p = find(g_last);
-    battle_marks::set(p ? controls::short_marks(p->about, p->map) : "");
+void note_input(game_menu::Input input) {
+    g_input = input;
+    if (input == game_menu::Input::Pad) use_keys(false);
+    if (input != game_menu::Input::Touch) g_used_last = input == game_menu::Input::Pad;
+    game_menu::used(input, input == game_menu::Input::Keys ? controls::key_name(g_keys.code[controls::kGameMenu]) : "");
 }
 
 bool first_press(const controls::Pad& pad) {
@@ -230,6 +232,7 @@ void init() {
         for (int i = 0; i < n; i++) add(ids[i]);
         SDL_free(ids);
     }
+    tell_marks();
     g_player = std::thread(play);
 }
 
@@ -256,6 +259,7 @@ void event(const SDL_Event& e) {
     case SDL_EVENT_KEY_DOWN:
         if (g_held || e.key.repeat) break;
         note_input(game_menu::Input::Keys);
+        if (g_keys.slot_of(e.key.scancode) != controls::kNone || e.key.scancode == controls::second_key(g_keys, 0)) use_keys(true);
         if (e.key.scancode == SDL_SCANCODE_ESCAPE) g_settings = true;
         else if (const int slot = g_keys.slot_of(e.key.scancode); (slot == controls::kGameMenu || slot == controls::kPlus) && !(e.key.mod & SDL_KMOD_ALT)) hold_begins(e.key.scancode, 0);
         break;
@@ -346,6 +350,18 @@ controls::Pad last() {
 controls::ButtonMap map_of(SDL_JoystickID id) {
     const Open* p = find(id);
     return p ? p->map : controls::usual_buttons();
+}
+
+void tell_marks() {
+    using button_art::Style;
+    const Open* p = find(g_last);
+    const int chosen = options::number("button_pictures", 0);
+    Style style = chosen > 0 && chosen <= (int)Style::Keyboard + 1 ? (Style)(chosen - 1) : g_keys_used || !p ? Style::Keyboard : controls::style(p->about);
+    const controls::ButtonMap map = p ? p->map : controls::buttons({});
+    const std::string marks = style == Style::Keyboard ? controls::key_marks(g_keys) : chosen ? controls::short_marks(controls::pad_like(style), style == Style::WiiU ? controls::usual_buttons() : map)
+                                                                                       : controls::short_marks(p->about, map);
+    button_pictures::set(style, marks);
+    battle_marks::set(marks);
 }
 
 void maps_changed() {

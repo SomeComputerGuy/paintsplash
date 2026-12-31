@@ -195,6 +195,15 @@
     <string name="opt_page_controller_hint">See and try what each button does, or change it</string>
     <string name="opt_easy_buttons">Easy buttons</string>
     <string name="opt_easy_buttons_hint">%1$s opens the settings; %2$s leaves a finished level or, on the world map, opens the Game Menu. In a level, D-pad down opens the Game Menu and D-pad up closes it.</string>
+    <string name="opt_button_pictures">Button pictures</string>
+    <string name="opt_button_pictures_hint">The buttons the game shows in speech bubbles, menus and battles. Automatic: those of the controller you use.</string>
+    <string-array name="button_pictures">
+        <item>Automatic</item>
+        <item>Wii U</item>
+        <item>Xbox</item>
+        <item>PlayStation</item>
+        <item>Nintendo</item>
+    </string-array>
     <string name="opt_page_res">Resolution</string>
     <string name="opt_page_res_hint">Rendering resolution, dynamic resolution</string>
     <string name="opt_edge_smoothing">Edge smoothing</string>

@@ -1949,10 +1949,10 @@ final class OptionsMenu extends Dialog {
         pageRow(R.string.opt_page_controller, R.string.opt_page_controller_hint, "", this::controllerPage);
         toggle(rowText(a.getString(R.string.opt_easy_buttons), a.getString(R.string.opt_easy_buttons_hint, GameFont.sign(a.inputMapper().mark(9)), GameFont.sign(a.inputMapper().mark(8)))),
                 a.easyButtons(), on -> {
-                    a.prefs.edit().putBoolean("easy_buttons", on).apply();
-                    Native.setOption("easy_buttons", on ? 1 : 0);
+                    a.setEasyButtons(on);
                     fill();
                 });
+        choice(R.string.opt_button_pictures, R.string.opt_button_pictures_hint, a.getResources().getStringArray(R.array.button_pictures), a.buttonPictures(), a::setButtonPictures);
         InputDevice d = ControllerInfo.firstNotPassedOn();
         LinearLayout r = rowText(a.getString(R.string.opt_rumble),
                 d == null ? a.tv ? null : a.getString(R.string.opt_rumble_hint) : a.getString(R.string.opt_rumble_hint_missing, d.getName()));

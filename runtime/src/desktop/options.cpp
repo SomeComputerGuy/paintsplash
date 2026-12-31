@@ -113,7 +113,11 @@ void apply(const std::string& name) {
         menu_audio::set_effects_volume(sound_volume::gain(number(name, 100)));
     }
     else if (name == "cut_top") windows::options_changed();
-    else if (name == "easy_buttons") game_menu::set_easy(on(true));
+    else if (name == "easy_buttons") {
+        game_menu::set_easy(on(true));
+        pad::tell_marks();
+    }
+    else if (name == "button_pictures") pad::tell_marks();
     else if (name == "unused_cards") unused_cards::enable(on(false));
     else if (name == "card_upgrades") card_upgrades::enable(on(true));
     else if (name == "intro_skip") intro_skip::enable(on(false));

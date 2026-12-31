@@ -5,6 +5,7 @@
 #include <cstring>
 #include <mutex>
 
+#include "button_pictures.h"
 #include "game_state.h"
 #include "release.h"
 #include "runtime.h"
@@ -20,7 +21,9 @@ moduleMatches = 0xca6b9a52
 )ASM";
 
 namespace {
-enum Button { kA, kB, kX, kY, kL, kR, kZL, kZR, kMinus, kPlus, kL3, kR3, kUp, kDown, kLeft, kRight, kButtons };
+using Button = button_pictures::Slot;
+using enum button_pictures::Slot;
+constexpr Button kButtons = kSlots;
 enum Font { kRound, kBlock };
 using Marks = std::array<std::string, kButtons>;
 
@@ -112,7 +115,10 @@ const Label* label_of(uint32_t name, uint32_t caller) {
     return nullptr;
 }
 
-std::u16string drawn(const std::string& mark, Font font) {
+std::u16string drawn(Button button, Font font) {
+    const std::string& mark = g_marks[button];
+    if (!mark.empty() && font == kRound)
+        if (const char16_t sign = button_pictures::glyph(button)) return {sign};
     for (const Glyph& g : kGlyphs) {
         if (mark != g.name) continue;
         const bool lacks = release::id() == release::Id::CS_JPN && g.round >= kShoulders && g.round <= kLastShoulder;
@@ -138,12 +144,14 @@ void set(const std::string& names) {
 
 void update(Cpu* c, bool buttons_used) {
     static unsigned loads = 0;
+    static uint64_t look = 0;
     Marks marks;
     if (buttons_used && (game_state::now() & game_state::kOffTv)) {
         std::lock_guard<std::mutex> lk(g_mutex);
         marks = g_given;
     }
     if (marks != g_marks) g_marks = marks, g_stale = true;
+    if (const uint64_t now = button_pictures::key(); now != look) look = now, g_stale = true;
     if (const unsigned n = ss::load_count(); n != loads) loads = n, g_stale = true, g_spin = 0;
     if (!(game_state::now() & game_state::kBattle)) g_spin = 0;
     if (!g_stale) return;
@@ -159,10 +167,10 @@ HLE(battle_marks, Text) {
     const Label* label = label_of(c->r[27], ld32(c->r[1] + kCallerSaved));
     if (label && !strncmp(label->name, "btlSlot", 7)) g_spin = c->r[25];
     c->r[5] = 0;
-    std::u16string s = label ? drawn(g_marks[label->button], label->font) : u"";
+    std::u16string s = label ? drawn(label->button, label->font) : u"";
     if (s.empty()) return;
     if (label->also != kButtons)
-        if (const std::u16string other = drawn(g_marks[label->also], label->font); !other.empty()) s += u'/' + other;
+        if (const std::u16string other = drawn(label->also, label->font); !other.empty()) s += u'/' + other;
     s += u' ';
     for (uint32_t p = game_text; s.size() < kLongest && ld16(p); p += 2) s += (char16_t)ld16(p);
     for (size_t i = 0; i <= s.size(); i++) st16(text + 2 * i, s.c_str()[i]);

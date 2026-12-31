@@ -185,6 +185,15 @@
     <string name="opt_page_controller_hint">Vê e experimenta o que cada botão faz, ou muda-o</string>
     <string name="opt_easy_buttons">Botões fáceis</string>
     <string name="opt_easy_buttons_hint">%1$s abre as definições; %2$s sai de um nível concluído ou, no mapa do mundo, abre o menu do jogo. Num nível, D-pad para baixo abre o menu do jogo e D-pad para cima fecha-o.</string>
+    <string name="opt_button_pictures">Imagens dos botões</string>
+    <string name="opt_button_pictures_hint">Os botões que o jogo mostra em balões de fala, menus e batalhas. Automático: os do comando que usas.</string>
+    <string-array name="button_pictures">
+        <item>Automático</item>
+        <item>Wii U</item>
+        <item>Xbox</item>
+        <item>PlayStation</item>
+        <item>Nintendo</item>
+    </string-array>
     <string name="opt_page_res">Resolução</string>
     <string name="opt_page_res_hint">Resolução de renderização, resolução dinâmica</string>
     <string name="opt_edge_smoothing">Suavização de contornos</string>

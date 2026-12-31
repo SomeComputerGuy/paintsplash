@@ -190,6 +190,13 @@ Row easy_buttons() {
     return row;
 }
 
+Row button_pictures() {
+    static constexpr int kStyles[] = {0, 1, 2, 3, 4, 5};
+    std::vector<std::string> names = ui::text_list("button_pictures");
+    names.push_back(text("pc_keyboard"));
+    return choice("opt_button_pictures", "opt_button_pictures_hint", "button_pictures", kStyles, std::move(names), 0);
+}
+
 void try_press(const pad::Press& p) {
     if (p.pad != g_pad.id) return;
     if (p.down) {
@@ -207,7 +214,7 @@ void try_press(const pad::Press& p) {
 }  // namespace
 
 std::vector<Row> rows() {
-    std::vector<Row> rows = {heading("opt_group_controller"), page("opt_page_controller", text("opt_page_controller_hint"), controller_page), easy_buttons(), toggle("opt_rumble", "pc_rumble_hint", "rumble", true)};
+    std::vector<Row> rows = {heading("opt_group_controller"), page("opt_page_controller", text("opt_page_controller_hint"), controller_page), easy_buttons(), button_pictures(), toggle("opt_rumble", "pc_rumble_hint", "rumble", true)};
     if (options::number("rumble", 1) && pad::can_rumble())
         rows.push_back({.kind = Row::Open, .label = text("opt_rumble_test"), .act = [](int) { pad::test_rumble(); }});
     if (!controls::easy()) rows.push_back({.kind = Row::Note, .label = text("pc_controller_note")});

@@ -189,6 +189,15 @@
     <string name="opt_page_controller_hint">Посмотреть и попробовать, что делает каждая кнопка, или изменить её</string>
     <string name="opt_easy_buttons">Простые кнопки</string>
     <string name="opt_easy_buttons_hint">%1$s открывает настройки; %2$s выводит из пройденного уровня, а на карте мира открывает меню игры. На уровне крестовина вниз открывает меню игры, крестовина вверх закрывает его.</string>
+    <string name="opt_button_pictures">Изображения кнопок</string>
+    <string name="opt_button_pictures_hint">Кнопки, которые игра показывает в репликах, меню и боях. Авто: кнопки вашего контроллера.</string>
+    <string-array name="button_pictures">
+        <item>Авто</item>
+        <item>Wii U</item>
+        <item>Xbox</item>
+        <item>PlayStation</item>
+        <item>Nintendo</item>
+    </string-array>
     <string name="opt_page_res">Разрешение</string>
     <string name="opt_page_res_hint">Разрешение рендера, динамическое разрешение</string>
     <string name="opt_edge_smoothing">Сглаживание краёв</string>

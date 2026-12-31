@@ -190,10 +190,35 @@ final class InputMapper {
         }
     }
 
-    String marks(InputDevice d) {
-        if (d == null) return "";
+    static final int PICTURES = 5;  // the setting: automatic, then the first four of button_art::Style
+    static final int WII_U = 0, XBOX = 1, PLAYSTATION = 2, NINTENDO = 3, LETTERS = 5;
+
+    /** whose pictures the game shows for this controller; WII_U also for one of an unknown kind */
+    static int style(InputDevice d) {
+        if (d == null) return WII_U;
+        if (odinThor(d)) return LETTERS;
+        if (isSony(d)) return PLAYSTATION;
+        if (isNintendo(d)) return NINTENDO;
+        return d.getVendorId() == 0x045E || d.getName() != null && d.getName().toLowerCase(java.util.Locale.ROOT).contains("xbox") ? XBOX : WII_U;
+    }
+
+    String marks(InputDevice d, boolean easy) { return d == null ? "" : marks(isSony(d), isNintendo(d), easy, map); }
+
+    String marks(int style, boolean easy) {
+        return marks(style == PLAYSTATION, style == NINTENDO || style == WII_U, easy && style != WII_U, style == WII_U ? DEFAULT_MAP : map);
+    }
+
+    private String marks(boolean sony, boolean nintendo, boolean easy, int[] map) {
         StringBuilder b = new StringBuilder();
-        for (int i = 0; i < map.length; i++) b.append(i == 0 ? "" : ",").append(shortMark(map[i], isSony(d), isNintendo(d)));
+        for (int i = 0; i < map.length; i++) {
+            int code = map[i == 9 && easy ? 8 : i], place = map != DEFAULT_MAP && thorLetters && (sony || nintendo) ? placeOf(code) : -1;
+            for (int k = 0; k < 4 && place >= 0; k++)
+                if (ANDROID_PLACES[k] == place) {
+                    code = FACE_CODES[k];
+                    break;
+                }
+            b.append(i == 0 ? "" : ",").append(shortMark(code, sony, nintendo));
+        }
         return b.toString();
     }
 

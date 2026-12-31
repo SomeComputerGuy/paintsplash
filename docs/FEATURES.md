@@ -60,6 +60,7 @@
 - Keyboard and mouse
 - TV remote in the menus
 - Easy buttons
+- Button pictures of your own controller in the game: Wii U, Xbox, PlayStation, Nintendo, keyboard
 - Fast-forward cutscenes
 - Change any button
 - Layout editor for the touch controls
