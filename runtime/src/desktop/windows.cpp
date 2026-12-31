@@ -39,8 +39,8 @@ struct ANativeWindow {
     SDL_Window* sdl = nullptr;
 #ifdef __APPLE__
     SDL_MetalView view = nullptr;
-    std::atomic<bool> covered{false};
 #endif
+    std::atomic<bool> covered{false};
     std::atomic<int> width{0}, height{0};
 };
 int32_t ANativeWindow_getWidth(ANativeWindow* w) { return w->width; }
@@ -69,7 +69,6 @@ VkResult create_surface(VkInstance instance, ANativeWindow* window, VkSurfaceKHR
 }
 
 bool mailbox_never_tears() { return false; }
-bool covered(ANativeWindow* window) { return window->covered; }
 int64_t slept() { return (int64_t)(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) - clock_gettime_nsec_np(CLOCK_UPTIME_RAW)); }
 #else
 const char* vulkan_library() {
@@ -88,7 +87,6 @@ std::vector<const char*> instance_extensions() {
 }
 
 bool mailbox_never_tears() { return !strcmp(SDL_GetCurrentVideoDriver(), "wayland"); }
-bool covered(ANativeWindow*) { return false; }
 int64_t slept() { return 0; }
 
 VkResult create_surface(VkInstance instance, ANativeWindow* window, VkSurfaceKHR* surface) {
@@ -97,6 +95,8 @@ VkResult create_surface(VkInstance instance, ANativeWindow* window, VkSurfaceKHR
     return VK_ERROR_INITIALIZATION_FAILED;
 }
 #endif
+
+bool covered(ANativeWindow* window) { return window->covered; }
 
 VkExtent2D extent(ANativeWindow* window, const VkSurfaceCapabilitiesKHR& caps) {
     if (caps.currentExtent.width != UINT32_MAX) return caps.currentExtent;
@@ -220,7 +220,15 @@ bool matched() { return g_game.sdl && fullscreen() && SDL_GetWindowFullscreenMod
 
 void full_screen(ANativeWindow& w, bool on) {
     if (on && &w == &g_game) match_display();
-    if (SDL_SetWindowFullscreen(w.sdl, on) || !on || !SDL_GetWindowFullscreenMode(w.sdl)) return;
+    const bool switches_back = !on && &w == &g_game && matched() && !strcmp(SDL_GetCurrentVideoDriver(), "x11");
+    const bool done = SDL_SetWindowFullscreen(w.sdl, on);
+    if (const Frame& f = g_options.game; switches_back && f.placed() && !f.maximised) {
+        // window managers push the window into the smaller screen
+        SDL_SyncWindow(w.sdl);
+        SDL_SetWindowSize(w.sdl, f.width, f.height);
+        SDL_SetWindowPosition(w.sdl, f.x, f.y);
+    }
+    if (done || !on || !SDL_GetWindowFullscreenMode(w.sdl)) return;
     LOG("[window] the display does not switch: %s", SDL_GetError());
     SDL_SetWindowFullscreenMode(w.sdl, nullptr);
     SDL_SetWindowFullscreen(w.sdl, true);
@@ -590,6 +598,10 @@ void look_for_cover() {
         const bool covered = w->sdl && (SDL_GetWindowFlags(w->sdl) & (SDL_WINDOW_OCCLUDED | SDL_WINDOW_MINIMIZED));
         if (w->covered.exchange(covered) != covered && w == &g_game) LOG("[window] %s", covered ? "covered: the game goes on without it" : "seen again");
     }
+#else
+    // minimised in a switched display it takes no picture: each one would fail and ask for a new swapchain
+    const bool covered = (SDL_GetWindowFlags(g_game.sdl) & SDL_WINDOW_MINIMIZED) && matched();
+    if (g_game.covered.exchange(covered) != covered) LOG("[window] %s", covered ? "minimised: the game goes on without it" : "seen again");
 #endif
 }
 
