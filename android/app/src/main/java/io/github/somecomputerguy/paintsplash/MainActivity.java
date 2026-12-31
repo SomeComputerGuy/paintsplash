@@ -265,8 +265,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void tellHdrDisplay() {
         Display game = tvOutput != null && tvOutput.showing() ? tvOutput.display() : getDisplay();
         int pad = pictures == null ? Pictures.NO_DISPLAY : pictures.padOn;
-        // null: the GamePad picture has no display of its own
-        Display second = ownGamePad ? getDisplay() : pad == Pictures.SECOND ? secondDisplay() : pad == Pictures.TV ? tvDisplay() : null;
+        // null: the GamePad picture has no window
+        Display second = ownGamePad || pad == Pictures.BELOW ? getDisplay() : pad == Pictures.SECOND ? secondDisplay() : pad == Pictures.TV ? tvDisplay() : null;
         int peak = hdrPeak(game), secondPeak = hdrPeak(second), white = builtInWhite(game, peak), secondWhite = builtInWhite(second, secondPeak);
         if (white > 0 && secondWhite > 0) white = secondWhite = Math.min(white, secondWhite);  // side by side they must look the same
         Native.setOption("hdr_white_of_display", white);

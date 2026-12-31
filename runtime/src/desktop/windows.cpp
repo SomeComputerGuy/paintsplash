@@ -556,6 +556,7 @@ void set_count(int count) {
         keep_answering([] { gfx::set_drc_window(nullptr); });
         g_options.pad = pad_frame();
         destroy(g_pad);
+        gfx::set_hdr_display(false, 0, 0, true);
     }
     options_for_count();
     send_physical();
