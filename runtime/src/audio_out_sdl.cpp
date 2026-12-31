@@ -79,13 +79,9 @@ void open_stream() {  // g_stream_mutex held
 }
 
 // headphones, another output, a receiver switched off or on: ask again
-void watch() {
+void watch(Output opened) {
     platform::set_thread_name("sound output");
-    Output opened, last;
-    {
-        std::lock_guard<std::mutex> lk(g_stream_mutex);
-        opened = last = output();
-    }
+    Output last = opened;
     for (;;) {
         std::this_thread::sleep_for(std::chrono::milliseconds(500));
         std::lock_guard<std::mutex> lk(g_stream_mutex);
@@ -107,7 +103,7 @@ void watch() {
 void start_watch() {  // g_stream_mutex held
     if (g_watched || !g_surround) return;
     g_watched = true;
-    std::thread(watch).detach();
+    std::thread(watch, output()).detach();
 }
 
 }  // namespace
@@ -131,6 +127,13 @@ void set_surround(bool on) {
     if (g_surround.exchange(on) == on || !g_stream) return;
     open_stream();
     start_watch();
+}
+
+void end() {
+    std::lock_guard<std::mutex> lk(g_stream_mutex);
+    g_surround = g_active = false;
+    if (g_stream) SDL_DestroyAudioStream(g_stream);
+    g_stream = nullptr;
 }
 
 int channels() { return g_channels; }

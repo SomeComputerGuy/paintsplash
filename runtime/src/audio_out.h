@@ -7,6 +7,9 @@ namespace audio {
 constexpr int kRate = 48000;
 
 void init();                                    // opens the default output device (safe to call twice)
+#if !defined(__ANDROID__)
+void end();                                     // before SDL_Quit: nothing here uses SDL's output any more
+#endif
 void set_surround(bool on);                     // the setting; 5.1 goes out when the device takes it
 int channels();                                 // what the device gets now: 2 or 6
 void push(const int16_t* pcm, int frames, int channels, bool test = false);  // interleaved, order as in audio_queue.h

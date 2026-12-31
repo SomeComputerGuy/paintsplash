@@ -24,6 +24,7 @@
 #include <thread>
 #include <vector>
 
+#include "../audio_out.h"
 #include "../build_info.h"
 #include "../crash_info.h"
 #include "../deep_thread.h"
@@ -201,6 +202,7 @@ int g_left = 0;
 [[noreturn]] void leave() {
     log_flush();
     menu_audio::end();
+    audio::end();
     SDL_Quit();
     _exit(g_left);
 }
