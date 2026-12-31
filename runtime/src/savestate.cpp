@@ -441,14 +441,24 @@ std::shared_ptr<SlotPicture> request_picture(int slot) {
 
 // The state and its picture take their places one right after the other: until then the slot keeps the old pair.
 // png.tmp is whole before tmp goes, and goes before tmp when the state failed (tidy_slots).
+// The last session's state does not wait for its picture: the app may be ended at any moment.
 bool commit_tmp_slot(int slot, bool ok, const std::shared_ptr<SlotPicture>& picture) {
-    const std::string tmp = slot_path(slot, "tmp"), png = slot_path(slot, "png"), png_tmp = slot_path(slot, "png.tmp");
+    const std::string tmp = slot_path(slot, "tmp"), png = slot_path(slot, "png");
+    const bool state_first = slot == kLastSlot;
+    const std::string png_tmp = slot_path(slot, state_first ? "png.part" : "png.tmp");
     bool pictured = false, late = false;
+    // never a new state beside an old picture
+    const auto place = [&] {
+        if (!pictured) unlink(png.c_str());
+        return rename(tmp.c_str(), slot_path(slot).c_str()) == 0;
+    };
+    if (ok && state_first) ok = place();
     if (ok) {
         std::unique_lock<std::mutex> lk(picture->mu);
         late = picture->late = !picture->cv.wait_for(lk, std::chrono::seconds(2), [&] { return picture->made; });
         pictured = !late && write_picture(png_tmp, picture->png);
-        ok = rename(tmp.c_str(), slot_path(slot).c_str()) == 0;
+        lk.unlock();
+        if (!state_first) ok = place();
     }
     if (!ok) {
         unlink(png_tmp.c_str());
