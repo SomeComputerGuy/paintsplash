@@ -543,7 +543,7 @@ void output_frame(Cpu* c) {
             pcm[i * 2 + 1] = out(lr[1][i] + (int32_t)(pad[1][i] * pad_gain));
         }
     }
-    if (const bool fast = fast_scene::on(); fast || g_silent) {
+    if (const bool fast = fast_scene::races(); fast || g_silent) {
         if (fast && g_silent) memset(pcm, 0, sizeof pcm);
         else for (int i = 0; i < kSamples48; i++)
             for (int ch = 0; ch < channels; ch++) pcm[i * channels + ch] = (int16_t)(pcm[i * channels + ch] * (fast ? kSamples48 - 1 - i : i) / kSamples48);
@@ -592,10 +592,10 @@ void frame_thread() {
         output_frame(c);
         g_aux_frame = 1 - g_aux_frame;
         threads::service_end();
-        if (fast_scene::on()) fast_scene::wait_for_sound(next);
+        if (fast_scene::races()) fast_scene::wait_for_sound(next);
         else std::this_thread::sleep_until(next);
         auto now = std::chrono::steady_clock::now();
-        if (fast_scene::on() || now - next > std::chrono::milliseconds(30)) next = now;  // don't try to catch up after a stall
+        if (fast_scene::races() || now - next > std::chrono::milliseconds(30)) next = now;  // don't try to catch up after a stall
     }
 }
 

@@ -52,9 +52,10 @@ moduleMatches = 0xca6b9a52
 
 namespace {
 using Clock = std::chrono::steady_clock;
-const release::Data kPlayers{0x100B5EF0}, kField{0x100B5EEC}, kTalk{0x100B5F7C}, kSoundOrders{0x10169804}, kGraphics{0x100B5EC8};
-const release::Code kWindow{0x025E4910}, kWindowObject{0x025E4604}, kChoosing{0x025E52F0}, kCopiesPicture{0x0236BBAC};
-constexpr uint32_t kFieldPlaying = 0x0B, kHolds = 0xC58, kHeld = 8, kLetGo = 0x10, kWindows = 24, kCalls = 160, kWaitsForA = 76;
+const release::Data kPlayers{0x100B5EF0}, kField{0x100B5EEC}, kBattles{0x100B5F40}, kBattlePhases{0x100B5F48}, kTalk{0x100B5F7C}, kSoundOrders{0x10169804}, kGraphics{0x100B5EC8};
+const release::Code kWindow{0x025E4910}, kWindowObject{0x025E4604}, kChoosing{0x025E52F0}, kCopiesPicture{0x0236BBAC}, kAttacks{0x021B362C};
+constexpr uint32_t kFieldPlaying = 0x0B, kHolds = 0xC58, kHeld = 8, kLetGo = 0x10, kWindows = 24, kCalls = 160, kBusy = 52, kWaitsForA = 76;
+constexpr uint32_t kPhases = 0x18, kPhase = 0x64, kPicksCards = 6, kPart = 0x10, kCardsCome = 1, kCardsGo = 4, kCommands = 0x88, kOpenCommand = 0x40, kGuard = 1, kUnits = 0x84, kUnit = 0x18, kFirstEnemy = 3, kUnitPlaces = 27;
 constexpr uint32_t kOrdersUsed = 0x38, kOrdersLeft = 4;
 constexpr auto kOrdersWait = std::chrono::milliseconds(50);
 constexpr int64_t kSoundPicture = 33'367, kSoundFrame = 3'000, kSoundMost = 100'000;
@@ -66,7 +67,7 @@ constexpr auto kGap = std::chrono::milliseconds(500), kHintAfter = std::chrono::
 std::atomic<bool> g_offered{false}, g_press{false}, g_held{false}, g_down{false};
 std::atomic<Clock::time_point> g_pressed{};
 std::atomic<int64_t> g_sound{0};
-std::atomic<int> g_asked{0};
+std::atomic<int> g_asked{0}, g_battle_speed{1};
 uint64_t g_pictures = 0;
 Clock::time_point g_since, g_shown, g_ran, g_scene, g_scene_from, g_film, g_film_from;
 bool g_unseen = false;
@@ -89,18 +90,36 @@ bool mario_held() {
     return ok(mario) && (ld32(mario + kHolds) & (kHeld | kLetGo)) == kHeld;
 }
 
-bool talk_waits(Cpu* c) {
+bool talk_is(Cpu* c, uint32_t what) {
     static const uint32_t handle = mem::host_alloc(16, 4);
     const uint32_t talk = ld32(kTalk), slot = ok(talk) ? ld32(talk + kWindows) : 0;
     if (!ok(slot) || !ld32(slot + 4)) return false;
     guest_call(c, kWindow, {handle, talk, 0});
     const uint32_t window = guest_call(c, kWindowObject, {handle});
-    return ok(window) && guest_call(c, ld32(ld32(window + kCalls) + kWaitsForA), {window});
+    return ok(window) && guest_call(c, ld32(ld32(window + kCalls) + what), {window});
 }
 
 bool talk_asks(Cpu* c) {
     const uint32_t talk = ld32(kTalk);
     return ok(talk) && guest_call(c, kChoosing, {talk});
+}
+
+bool enemy_attacks(Cpu* c, uint32_t battle) {
+    const uint32_t units = ld32(battle + kUnits);
+    for (uint32_t n = kFirstEnemy; ok(units) && n < kUnitPlaces; n++) {
+        const uint32_t place = ld32(units + kUnit + 4 * n), unit = ok(place) ? ld32(place) : 0;
+        if (ok(unit) && guest_call(c, kAttacks, {unit})) return true;
+    }
+    return false;
+}
+
+// a battle in which no press of the player counts now: no cards are picked, no attack of Mario's is timed, no enemy strikes
+bool battle_runs(Cpu* c, uint32_t state) {
+    const uint32_t battle = ld32(kBattles), phases = ld32(kBattlePhases), commands = ok(battle) ? ld32(battle + kCommands) : 0;
+    if (!(state & game_state::kBattle) || state & (game_state::kMenu | game_state::kChoosing | game_state::kLooking) || !ok(phases) || !ok(commands)) return false;
+    const uint32_t turn = ld32(phases + kPhases + 4 * kPicksCards), part = ok(turn) ? ld32(turn + kPart) : 0;
+    const bool picks = ld32(phases + kPhase) == kPicksCards && part != kCardsCome && part != kCardsGo;
+    return !picks && ld32(commands + kOpenCommand) <= kGuard && !enemy_attacks(c, battle);
 }
 
 bool picture_copied() {
@@ -111,7 +130,7 @@ bool picture_copied() {
 }
 
 void run(bool on) {
-    if (g_on.exchange(on) == on) return;
+    if (g_races.exchange(on) == on) return;
     if (on) {
         g_pictures = 0;
         g_since = Clock::now();
@@ -126,22 +145,27 @@ void after_step(Cpu* c) {
     if (const unsigned n = ss::load_count(); std::exchange(loads, n) != n) stop();
     const auto now = Clock::now();
     const bool plays = field_plays();
-    const bool elsewhere = settings_button::scene() != 'D' || game_state::read() & (game_state::kTitle | game_state::kBattle | game_state::kMenu | game_state::kCutout);
+    const uint32_t state = game_state::read();
+    const bool battle = state & game_state::kBattle, runs = battle_runs(c, state), speech = runs && talk_is(c, kBusy);
+    const bool elsewhere = settings_button::scene() != 'D' || state & (game_state::kTitle | game_state::kBattle | game_state::kMenu | game_state::kCutout);
     const bool scene = plays && !elsewhere && mario_held();
-    const bool asked = g_asked || ((scene || on()) && talk_asks(c));
+    const bool asked = g_asked || ((scene || speech || races()) && talk_asks(c));
     if (g_asked) g_asked--;
-    g_offered = scene && !asked;
-    const bool fast = g_held && !g_stopped && !elsewhere && !asked && (scene || (on() && !plays));
+    g_offered = (scene || speech) && !asked;
+    const bool fast = g_held && !g_stopped && !asked && (battle ? speech || (runs && races()) : !elsewhere && (scene || (races() && !plays)));
+    g_unshown = runs && !asked && !speech && !fast ? g_battle_speed - 1 : 0;
     if (now - g_scene > kGap) g_scene_from = now;
-    if (scene) g_scene = now;
-    if (drc_fade::next() || level_entry::next().level || elsewhere || asked) g_scene_from = now - g_scene_from < kHintAfter ? now : Clock::time_point{};
-    g_between = !plays;
+    if (scene || speech) g_scene = now;
+    if (drc_fade::next() || level_entry::next().level || (elsewhere && !speech) || asked) g_scene_from = now - g_scene_from < kHintAfter ? now : Clock::time_point{};
+    g_between = !plays && !battle;
     run(fast);
-    g_press = fast && !g_press && talk_waits(c);
-    if (!fast) return;
-    g_ran = now;
-    g_pictures++;
-    g_sound = std::min(g_sound + kSoundPicture / real60::pictures(1), kSoundMost);
+    g_press = fast && !g_press && talk_is(c, kWaitsForA);
+    if (fast) {
+        g_ran = now;
+        g_pictures++;
+        g_sound = std::min(g_sound + kSoundPicture / real60::pictures(1), kSoundMost);
+    }
+    if (!on()) return;
     for (const auto latest = Clock::now() + kOrdersWait; ld32(kSoundOrders + kOrdersUsed) > kOrdersLeft && Clock::now() < latest;) std::this_thread::sleep_for(std::chrono::microseconds(100));
 }
 }
@@ -176,8 +200,10 @@ void read(input::PadState& pad) {
     g_held = down && (g_held || g_offered);
     if (!down) g_stopped = false;
     if (g_held) pad.buttons &= ~input::kR;
-    if (g_held && on() && g_press) pad.buttons |= input::kA;
+    if (g_held && races() && g_press) pad.buttons |= input::kA;
 }
+
+void set_battle_speed(int times) { g_battle_speed = std::clamp(times, 1, 3); }
 
 void on_swap(Cpu* c) {
     g_shown = Clock::now();
@@ -186,12 +212,13 @@ void on_swap(Cpu* c) {
 }
 
 void wait_for_sound(Clock::time_point latest) {
-    for (auto now = Clock::now(); on() && g_sound < kSoundFrame && now < latest; now = Clock::now()) std::this_thread::sleep_for(std::chrono::microseconds(250));
+    for (auto now = Clock::now(); races() && g_sound < kSoundFrame && now < latest; now = Clock::now()) std::this_thread::sleep_for(std::chrono::microseconds(250));
     if (g_sound >= kSoundFrame) g_sound -= kSoundFrame;
 }
 
 HLE(paintsplash, SceneDraws) {
-    g_unseen = hurries() && (g_unseen_steps < kUnseenLeast || Clock::now() - g_shown < kEach) && !picture_copied();
+    const bool more = races() ? hurries() && (g_unseen_steps < kUnseenLeast || Clock::now() - g_shown < kEach) : g_unseen_steps < g_unshown;
+    g_unseen = more && !picture_copied();
     c->r[12] = g_unseen ? 0xFF : ld8(c->r[30] + kBlankPictures);
 }
 

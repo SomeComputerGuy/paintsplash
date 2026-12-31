@@ -806,6 +806,8 @@
     <string name="update_failed">Não foi possível instalar a atualização. Continuas com a versão %1$s.</string>
     <string name="opt_auto_flick">Ignorar lançamento de cartas</string>
     <string name="opt_auto_flick_hint">Confirma automaticamente as cartas pintadas em combate sem precisares de as deslizar para cima.</string>
+    <string name="opt_battle_speed">Velocidade de combate</string>
+    <string name="opt_battle_speed_hint">As animações e as esperas nos combates são mais rápidas. A escolha de cartas, os ataques com ritmo, as defesas e os diálogos mantêm a velocidade normal.</string>
     <string name="opt_show_damage">Mostrar dano nos inimigos</string>
     <string name="opt_show_damage_hint">Mostra números de dano flutuantes quando os inimigos sofrem dano em combate.</string>
     <string name="opt_show_stats">Mostrar dados das cartas e PV máx. dos inimigos</string>

@@ -68,7 +68,7 @@
 - TV remote in the menus
 - Easy buttons
 - Button pictures of your own controller in the game: Wii U, Xbox, PlayStation, Nintendo, keyboard
-- Fast-forward cutscenes
+- Fast-forward cutscenes, also speech in battles
 - Change any button
 - Layout editor for the touch controls
 - Face down to pause
@@ -79,6 +79,7 @@
 - Intro Skip
 - Instant text
 - Skip battle card flick
+- Battle speed (2 or 3 times)
 - Show enemy damage numbers
 - Show card stats and enemy max HP
 - Show everything on the map

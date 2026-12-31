@@ -3650,7 +3650,7 @@ bool present_frame_fg() {
     return true;
 }
 bool present() {
-    if (fast_scene::on()) {
+    if (fast_scene::races()) {
         if (gen_on()) fg_wait_present(true);
         return present_frame();
     }

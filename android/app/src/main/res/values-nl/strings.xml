@@ -806,6 +806,8 @@
     <string name="update_failed">De update kon niet worden geïnstalleerd. Je hebt nog steeds versie %1$s.</string>
     <string name="opt_auto_flick">Kaarten omhoog vegen overslaan</string>
     <string name="opt_auto_flick_hint">Bevestigt je geverfde gevechtskaarten automatisch zonder ze omhoog te hoeven vegen.</string>
+    <string name="opt_battle_speed">Gevechtssnelheid</string>
+    <string name="opt_battle_speed_hint">Animaties en wachttijden in gevechten gaan sneller. Kaarten kiezen, aanvallen met timing, blokkeren en gesprekken houden hun normale snelheid.</string>
     <string name="opt_show_damage">Schade aan vijanden tonen</string>
     <string name="opt_show_damage_hint">Toont zwevende schadegetallen wanneer vijanden schade oplopen in gevechten.</string>
     <string name="opt_show_stats">Kaartwaarden en max-HP vijanden tonen</string>
