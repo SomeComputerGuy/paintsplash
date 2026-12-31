@@ -26,7 +26,7 @@ struct Code {
 const Code kSites[] = {
     {0x0211A5F0, "b _Real60First"}, {0x0211A71C, "b _Real60Last"}, {0x02116288, "b _Real60ScriptStep"},
     {0x0228DBE4, "bla import.paintsplash.Real60ItemMeets"}, {0x022604C8, "bla import.paintsplash.Real60ItemDecides"},
-    {0x0228D3E4, "bla import.paintsplash.Real60MarioMeets"}, {0x0228D5DC, "bla import.paintsplash.Real60MarioMoves"},
+    {0x0228D3E4, "bla import.paintsplash.Real60MarioMeets"}, {0x0228D518, "bla import.paintsplash.Real60MarioMeetsThing"}, {0x0228D5DC, "bla import.paintsplash.Real60MarioMoves"},
     {0x022A66C4, "bla import.paintsplash.Real60SandCatches"},
     {0x02329000, "bla import.paintsplash.Real60RunGround"}, {0x02328CC8, "bla import.paintsplash.Real60RunGround"},
     {0x0225FA84, "bla import.paintsplash.Real60StateWaits"},
@@ -1514,16 +1514,14 @@ HLE(paintsplash, Real60FigureMeets) {
     }
 }
 
-// Someone who stands in the way of Mario pushes him back in four parts of the way he has gone. In a whole step that is its whole way; the sub-steps before its end only show where he would stand.
+// Someone or something that stands in the way of Mario pushes him back in four parts of the way he has gone. In a whole step that is its whole way; the sub-steps before its end only show where he would stand.
 namespace {
-constexpr release::Code kMarioMeets{0x0228289C}, kGroundNormal{0x0228C168};
-}
-
-HLE(paintsplash, Real60MarioMeets) {
+constexpr release::Code kMarioMeets{0x0228289C}, kMarioMeetsThing{0x022835C0}, kGroundNormal{0x0228C168};
+void mario_meets(Cpu* c, uint32_t meets) {
     const uint32_t mario = c->r[3], other = c->r[4];
     const auto begins = load3(mario + kLastPlace);
     if (!splits() || g_whole.object != mario || g_whole.picture != g_picture || (begins != g_whole.now && begins != g_whole.shown)) {
-        c->r[3] = guest_call(c, kMarioMeets, {mario, other});
+        c->r[3] = guest_call(c, meets, {mario, other});
         return;
     }
     if (half_step()) {
@@ -1536,13 +1534,16 @@ HLE(paintsplash, Real60MarioMeets) {
         i.table = g_whole.table;
     }
     store3(mario + kLastPlace, g_whole.start);
-    c->r[3] = guest_call(c, kMarioMeets, {mario, other});
+    c->r[3] = guest_call(c, meets, {mario, other});
     if (load3(mario + kLastPlace) == g_whole.start) store3(mario + kLastPlace, begins);
     if (half_step())
         for (auto& [at, was, shows] : g_mario[mario].shown) shows = ld32(at);
 }
+}
+HLE(paintsplash, Real60MarioMeets) { mario_meets(c, kMarioMeets); }
+HLE(paintsplash, Real60MarioMeetsThing) { mario_meets(c, kMarioMeetsThing); }
 
-std::vector<uint32_t> called() { return {kMarioStops, kMarioMoves, kMarioMeets, kGroundNormal, kObjectOf, kMoveAlong, kMeets, kDecides, kFigureMeets}; }
+std::vector<uint32_t> called() { return {kMarioStops, kMarioMoves, kMarioMeets, kMarioMeetsThing, kGroundNormal, kObjectOf, kMoveAlong, kMeets, kDecides, kFigureMeets}; }
 
 // A new item stands still for one picture before it jumps: here to the end of the whole step that made it.
 HLE(paintsplash, Real60ItemBorn) {
