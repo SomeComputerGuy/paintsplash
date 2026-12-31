@@ -6,6 +6,8 @@
 #include "../build_info.h"
 #include "game_programs.h"
 
+#include <array>
+
 namespace gfx::first_visit {
 namespace {
 struct Sight {
@@ -31,6 +33,7 @@ struct Building {
 struct Known {
     game_programs::Found found;
     std::vector<uint64_t> hashes;                        // of found.stages, as program_hash
+    std::vector<std::array<uint64_t, 4>> inputs;         // of found.stages: which vertex attributes they read, one bit each
     std::unordered_map<uint64_t, std::vector<uint32_t>> pairs;
     std::vector<std::vector<uint32_t>> uses;             // by family
 };
@@ -62,7 +65,12 @@ void read_files(std::string file) {
         if (!game_programs::read(content, g_stop, k->found)) return;
         game_programs::save(file, key, k->found);
     }
-    for (const auto& s : k->found.stages) k->hashes.push_back(hash_bytes(s.code.data(), s.code.size()));
+    for (const auto& s : k->found.stages) {
+        k->hashes.push_back(hash_bytes(s.code.data(), s.code.size()));
+        auto& read = k->inputs.emplace_back();
+        for (auto [r, v] : s.regs)
+            if (r >= mmSQ_VTX_SEMANTIC_0 && r < mmSQ_VTX_SEMANTIC_0 + 32 && v < 0xFF) read[v / 64] |= 1ull << v % 64;
+    }
     uint32_t families = 0;
     for (uint32_t i = 0; i < k->found.programs.size(); i++) {
         const auto& p = k->found.programs[i];
@@ -75,6 +83,19 @@ void read_files(std::string file) {
     LOG("[gfx] the game's programs: %zu pairs, %zu uses by its models (%s, %.1f s)", k->found.programs.size(), k->found.uses.size(),
         kept ? "kept" : "read from its files", (now_ms() - t0) / 1000);
     g_known.store(k.release(), std::memory_order_release);
+}
+
+// the part of a layout that a vertex program reads: layouts equal in it make the same pipeline
+uint64_t layout_id(const game_programs::Layout& l, const std::array<uint64_t, 4>& read, uint64_t h) {
+    constexpr size_t kAttribute = 16;                    // bytes in the fetch program, after as many of its own
+    for (size_t at = kAttribute; at + kAttribute <= l.fetch.size(); at += kAttribute) {
+        const uint8_t* a = &l.fetch[at];
+        const uint32_t input = a[4] & 0x7F, buffer = a[1] - 0xA0u;
+        if (!(read[input / 64] >> input % 64 & 1)) continue;
+        const uint16_t stride = buffer < l.strides.size() ? l.strides[buffer] : 0;
+        h = hash_bytes(&stride, sizeof stride, hash_bytes(a, kAttribute, h));
+    }
+    return h;
 }
 
 uint32_t saved_reg(const Sight& s, uint32_t reg) {
@@ -107,11 +128,7 @@ void queue(const Known& k, const std::shared_ptr<const Sight>& s) {
         const auto& p = f.programs[program];
         uint64_t id = hash_bytes(&k.hashes[p.vs], 8, seen ^ (fast_shaders() ? 0x46ull : 0));
         id = hash_bytes(&k.hashes[p.ps], 8, id);
-        if (layout >= 0) {
-            const auto& l = f.layouts[layout];
-            id = hash_bytes(l.fetch.data(), l.fetch.size(), id);
-            id = hash_bytes(l.strides.data(), l.strides.size() * 2, id);
-        }
+        if (layout >= 0) id = layout_id(f.layouts[layout], k.inputs[p.vs], id);
         if (state >= 0) id = hash_bytes(&f.states[state], sizeof f.states[state], id);
         static const uint64_t version = hash_bytes(build::version(), strlen(build::version()));
         id = hash_bytes(&version, sizeof version, id);
@@ -129,17 +146,12 @@ void queue(const Known& k, const std::shared_ptr<const Sight>& s) {
         }
         for (uint32_t u : k.uses[family])
             if (const auto& use = f.uses[u]; !own || same(f.states[use.state])) add(use.program, (int)use.layout, own && ownAlpha ? (int)use.state : -1);
-    } else if (f.programs[pair->second[0]].family + 1 == k.uses.size()) {  // the effects: particles, all with the layout their vertex program names
-        const auto& like = f.stages[f.programs[pair->second[0]].vs].regs;
-        auto inputs = [](const std::vector<std::pair<uint16_t, uint32_t>>& regs) {
-            std::vector<uint32_t> v;
-            for (auto [r, x] : regs) if (r >= mmSQ_VTX_SEMANTIC_0 && r < mmSQ_VTX_SEMANTIC_0 + 32) v.push_back(x);
-            return v;
-        };
-        const auto wanted = inputs(like);
+    } else if (family + 1 == k.uses.size()) {            // particles
+        const auto& wanted = k.inputs[f.programs[pair->second[0]].vs];
         for (uint32_t i = 0; i < f.programs.size(); i++)
-            if (f.programs[i].family == family && inputs(f.stages[f.programs[i].vs].regs) == wanted) add(i, -1, -1);
-    } else {
+            if (f.programs[i].family == family && k.inputs[f.programs[i].vs] == wanted) add(i, -1, -1);
+    } else if (std::any_of(f.programs.begin(), f.programs.end(), [&](const auto& p) { return p.family == family && p.bones; })) {
+        // shadows: models of every kind with the same few programs
         for (uint32_t i = 0; i < f.programs.size(); i++)
             if (const auto& p = f.programs[i]; p.family == family && options.count(p.options))
                 for (uint32_t l = 0; l < f.layouts.size(); l++)

@@ -314,7 +314,7 @@ struct Files {
                 auto found_material = materials.find(r.half(shape + 14));
                 if (!shape || !vertices || found_material == materials.end()) continue;
                 const size_t material = found_material->second, assign = r.follow(material + 0x24), state = r.follow(material + 0x20);
-                const uint32_t bones = r.byte(shape + 0x16);
+                const uint32_t bones = r.byte(shape + 0x16) + 1;  // as the game chooses "skinning": 1 for a shape without a bone in its points
                 const size_t vertex = vertices + (size_t)r.half(shape + 0x12) * 0x20;
                 auto fam = assign ? families.find(r.text(assign) + "/" + r.text(assign + 4)) : families.end();
                 if (fam == families.end() || !state || r.word(vertex) != 0x46565458) continue;
@@ -328,8 +328,15 @@ struct Files {
                     const auto value = std::find(o.choices.begin(), o.choices.end(), chosen.count(o.name) ? chosen[o.name] : std::string());
                     put(o, value == o.choices.end() ? o.usual : (uint32_t)(value - o.choices.begin()));
                 }
-                for (const Option& o : f.live) put(o, o.name == "skinning" && bones < o.choices.size() ? bones : o.usual);
-                const auto program = f.programs.find(key);
+                auto with_bones = [&](uint32_t n) {
+                    for (const Option& o : f.live) {
+                        if (o.word < f.words) key[o.word] &= ~o.mask;
+                        put(o, o.name == "skinning" && n < o.choices.size() ? n : o.usual);
+                    }
+                    return f.programs.find(key);
+                };
+                auto program = with_bones(bones);
+                if (program == f.programs.end()) program = with_bones(0);  // some kinds have one program for all
 
                 std::map<std::string, size_t> held;
                 for (uint32_t i = 0, list = (uint32_t)r.follow(vertex + 0x10); i < r.byte(vertex + 4) && list; i++) held[r.text(list + i * 12)] = list + i * 12;
