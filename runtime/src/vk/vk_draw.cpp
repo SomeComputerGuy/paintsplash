@@ -4497,42 +4497,17 @@ static StageBind prepare_stage(const uint32_t* regs, Shader* sh, bool vertex,
         VkDescriptorSet set = VK_NULL_HANDLE;
         uint64_t epoch = ~0ull;
     };
-    constexpr uint32_t kLastSetSlots = 8;
-    static LastSet lastSet[2][kLastSetSlots];
-    static uint32_t lastSetCur[2] = {};
-    static uint32_t lastSetNext[2] = {};
-    const uint32_t stg = vertex ? 0u : 1u;
-    bool setHit = false;
-    {
-        const LastSet& L = lastSet[stg][lastSetCur[stg]];
-        if (L.epoch == g_set_cache_epoch && L.dsl == sh->dsl && L.nt == nt && L.nb == nb &&
-            memcmp(L.images, images, nt * sizeof(VkDescriptorImageInfo)) == 0 &&
-            memcmp(L.buffers, buffers, nb * sizeof(VkDescriptorBufferInfo)) == 0) {
-            out.set = L.set;
-            setHit = true;
-        }
-    }
-    if (!setHit) {
-        for (uint32_t s = 0; s < kLastSetSlots; s++) {
-            if (s == lastSetCur[stg]) continue;
-            const LastSet& L = lastSet[stg][s];
-            if (L.epoch == g_set_cache_epoch && L.dsl == sh->dsl && L.nt == nt && L.nb == nb &&
-                memcmp(L.images, images, nt * sizeof(VkDescriptorImageInfo)) == 0 &&
-                memcmp(L.buffers, buffers, nb * sizeof(VkDescriptorBufferInfo)) == 0) {
-                out.set = L.set;
-                lastSetCur[stg] = s;
-                setHit = true;
-                break;
-            }
-        }
-    }
-    if (!setHit) {
+    static LastSet lastSet[2];
+    LastSet& L = lastSet[vertex ? 0 : 1];
+    if (L.epoch == g_set_cache_epoch && L.dsl == sh->dsl && L.nt == nt && L.nb == nb &&
+        memcmp(L.images, images, nt * sizeof(VkDescriptorImageInfo)) == 0 &&
+        memcmp(L.buffers, buffers, nb * sizeof(VkDescriptorBufferInfo)) == 0) {
+        out.set = L.set;
+    } else {
         uint64_t key = fast_hash_bytes(&sh->dsl, sizeof(sh->dsl));
         for (uint32_t i = 0; i < nt; i++) key = fast_hash_bytes(&images[i], 2 * sizeof(void*) + sizeof(VkImageLayout), key);
         for (uint32_t i = 0; i < nb; i++) key = fast_hash_bytes(&buffers[i], sizeof(VkBuffer) + sizeof(VkDeviceSize) * 2, key);
         out.set = cached_descriptor_set_build(key, sh, images, nt, buffers, nb);
-        const uint32_t idx = lastSetNext[stg]++ & (kLastSetSlots - 1);
-        LastSet& L = lastSet[stg][idx];
         L.dsl = sh->dsl;
         L.nt = nt;
         L.nb = nb;
@@ -4540,7 +4515,6 @@ static StageBind prepare_stage(const uint32_t* regs, Shader* sh, bool vertex,
         memcpy(L.buffers, buffers, nb * sizeof(VkDescriptorBufferInfo));
         L.set = out.set;
         L.epoch = g_set_cache_epoch;
-        lastSetCur[stg] = idx;
     }
     if (prof) g_dprof.recDesc += dprof_ns() - td0;
     return out;

@@ -38,7 +38,8 @@ constexpr uint32_t kActorStride = 0x140, kActorCount = 263, kActorHp = 0x18, kAc
 constexpr uint32_t kWeaponStride = 0x110, kWeaponCount = 858, kPlayerWeaponCount = 169;
 constexpr uint32_t kWeaponCostR = 0x04, kWeaponCostB = 0x05, kWeaponCostY = 0x06, kWeaponHits = 0x0C;
 constexpr uint32_t kWeaponDmgUnpainted = 0x3C, kWeaponDmg = 0x40;
-constexpr uint32_t kWeaponDmg1 = 0x48, kWeaponDmg2 = 0x4C, kWeaponDmg3 = 0x50, kWeaponDmg4 = 0x54;
+constexpr uint32_t kWeaponDmg1 = 0x48, kWeaponDmg2 = 0x4C, kWeaponDmg3 = 0x50, kWeaponDmg4 = 0x54;  // the first of the nine steps
+constexpr uint32_t kWeaponSteps = 9;
 constexpr uint32_t kWeaponOrange = 0xB8, kWeaponRed = 0xBC, kWeaponMagenta = 0xC0, kWeaponDance = 0xD4;
 constexpr uint32_t kWeaponScript = 0xF0;
 constexpr uint32_t kSetEnemyList = 0x08, kSetBgm = 0x10, kEnemyListStride = 0x28, kEnemyListId = 0x04;
@@ -55,7 +56,7 @@ constexpr uint32_t kFixedSnapBlock = mem::kFixedStart + 0x4000;
 constexpr uint32_t kFixedLiveUnits = kFixedSnapBlock + 0x2000;
 constexpr uint32_t kFixedSnapBlockSize = 0xC000;
 constexpr uint32_t kSnapMagic = 0x52534846u;  // 'RSHF'
-constexpr uint32_t kSnapVersion = 1u;
+constexpr uint32_t kSnapVersion = 2u;
 constexpr uint32_t kLiveMagic = 0x52534C55u;  // 'RSLU'
 constexpr uint32_t kMaxSavedLiveUnits = 16;
 constexpr uint32_t kMarioRunSpeedVanilla = 0x3EE66667u;  // 0.45f literal in cros.rpx .rodata 0x10023180
@@ -266,9 +267,9 @@ constexpr size_t kSetPatchCount = std::size(kSetPatchSpecs);
 struct PlayerWeaponVanilla {
     int32_t dmg_unpainted = 0;
     int32_t dmg = 0;
-    int32_t dmg1 = 0, dmg2 = 0, dmg3 = 0, dmg4 = 0;
+    int16_t steps[kWeaponSteps] = {};
     uint8_t is_heal = 0;
-    uint8_t pad[3]{};
+    uint8_t pad = 0;
 };
 
 // Vanilla baselines stored in kFixedSnapBlock so cross-session save states never compound modded values.
@@ -438,7 +439,8 @@ uint32_t compute_table_mask() {
            (thing_paint_on() ? 1u << 3 : 0u) |
            (sleep_hammer_on() ? 1u << 4 : 0u) |
            (level_damage_on() ? 1u << 5 : 0u) |
-           (no_oneshot_on() ? 1u << 6 : 0u);
+           (no_oneshot_on() ? 1u << 6 : 0u) |
+           (no_oneshot_on() && enemy_dmg_on() ? 1u << 7 : 0u);
 }
 
 uint32_t effective_table_level(uint32_t mask) {
@@ -619,16 +621,12 @@ void capture_tables_with_cpu(Cpu* c) {
                 if (use_saved_weapons) {
                     g_vanilla_player_weapons[i] = sb.player_weapons[i];
                 } else {
-                    g_vanilla_player_weapons[i] = {
-                        (int32_t)ld32(w + kWeaponDmgUnpainted),
-                        (int32_t)ld32(w + kWeaponDmg),
-                        (int32_t)ld32(w + kWeaponDmg1),
-                        (int32_t)ld32(w + kWeaponDmg2),
-                        (int32_t)ld32(w + kWeaponDmg3),
-                        (int32_t)ld32(w + kWeaponDmg4),
-                        (uint8_t)(is_heal_weapon(w) ? 1 : 0),
-                        {},
-                    };
+                    PlayerWeaponVanilla& v = g_vanilla_player_weapons[i];
+                    v = {};
+                    v.dmg_unpainted = (int32_t)ld32(w + kWeaponDmgUnpainted);
+                    v.dmg = (int32_t)ld32(w + kWeaponDmg);
+                    for (uint32_t k = 0; k < kWeaponSteps; k++) v.steps[k] = (int16_t)(int32_t)ld32(w + kWeaponDmg1 + 4 * k);
+                    v.is_heal = is_heal_weapon(w) ? 1 : 0;
                 }
             }
             const std::string_view wname = guest_sv(ld32(w), 64);
@@ -842,20 +840,19 @@ void sync_tables_locked() {
         const uint32_t w = weapon_base + i * kWeaponStride;
         st32(w + kWeaponDmgUnpainted, scale_v(vw.dmg_unpainted));
         st32(w + kWeaponDmg, scale_v(vw.dmg));
-        st32(w + kWeaponDmg1, scale_v(vw.dmg1));
-        st32(w + kWeaponDmg2, scale_v(vw.dmg2));
-        st32(w + kWeaponDmg3, scale_v(vw.dmg3));
-        st32(w + kWeaponDmg4, scale_v(vw.dmg4));
+        for (uint32_t k = 0; k < kWeaponSteps; k++) st32(w + kWeaponDmg1 + 4 * k, scale_v(vw.steps[k]));
     }
 
-    const bool no_os = (mask & (1u << 6)) != 0;
+    // "Stronger enemies" doubles every hit later (ScaleBattleDamage): half of the lowered damage goes in here
+    const bool no_os = (mask & (1u << 6)) != 0, doubled = (mask & (1u << 7)) != 0;
+    const auto lowered = [&](int32_t v) { return doubled ? (v + 1) / 2 : v; };
     for (const auto& s : g_lethal_snaps) {
-        st32(s.addr + kWeaponDmg, (uint32_t)(no_os ? s.mdmg : s.vdmg));
+        st32(s.addr + kWeaponDmg, (uint32_t)(no_os ? lowered(s.mdmg) : s.vdmg));
         if (s.has_bonuses) {
-            st32(s.addr + kWeaponDmg1, (uint32_t)(no_os ? s.mb1 : s.vb1));
-            st32(s.addr + kWeaponDmg2, (uint32_t)(no_os ? s.mb2 : s.vb2));
-            st32(s.addr + kWeaponDmg3, (uint32_t)(no_os ? s.mb3 : s.vb3));
-            st32(s.addr + kWeaponDmg4, (uint32_t)(no_os ? s.mb4 : s.vb4));
+            st32(s.addr + kWeaponDmg1, (uint32_t)(no_os ? lowered(s.mb1) : s.vb1));
+            st32(s.addr + kWeaponDmg2, (uint32_t)(no_os ? lowered(s.mb2) : s.vb2));
+            st32(s.addr + kWeaponDmg3, (uint32_t)(no_os ? lowered(s.mb3) : s.vb3));
+            st32(s.addr + kWeaponDmg4, (uint32_t)(no_os ? lowered(s.mb4) : s.vb4));
         }
     }
 
@@ -1029,10 +1026,9 @@ std::string build_stats_suffix(std::string_view key) {
         if (!w) return {};
         const int32_t dmg0 = (int32_t)ld32(w + kWeaponDmgUnpainted);
         const int32_t dmg = (int32_t)ld32(w + kWeaponDmg);
-        const int32_t d1 = (int32_t)ld32(w + kWeaponDmg1);
-        const int32_t d2 = (int32_t)ld32(w + kWeaponDmg2);
-        const int32_t d3 = (int32_t)ld32(w + kWeaponDmg3);
-        const int32_t d4 = (int32_t)ld32(w + kWeaponDmg4);
+        int32_t steps[kWeaponSteps];
+        for (uint32_t k = 0; k < kWeaponSteps; k++) steps[k] = (int32_t)ld32(w + kWeaponDmg1 + 4 * k);
+        const int32_t d1 = steps[0];
         const int32_t hits = (int32_t)ld32(w + kWeaponHits);
         const uint8_t r = ld8(w + kWeaponCostR), b = ld8(w + kWeaponCostB), y = ld8(w + kWeaponCostY);
         std::string out;
@@ -1045,14 +1041,14 @@ std::string build_stats_suffix(std::string_view key) {
                 out += buf;
             }
         } else {
-            const int32_t max_d = std::max({d1, d2, d3, d4});
+            const int32_t max_d = *std::max_element(std::begin(steps), std::end(steps));
             if (dmg > 0 && d1 > dmg && max_d > dmg) {
                 if (hits > 1) snprintf(buf, sizeof buf, " [DMG:%d-%dx%d]", dmg, max_d, hits);
                 else snprintf(buf, sizeof buf, " [DMG:%d-%d]", dmg, max_d);
                 out += buf;
             } else if (dmg == 0 && max_d > 0) {
                 int32_t min_d = max_d;
-                for (int32_t d : {d1, d2, d3, d4})
+                for (int32_t d : steps)
                     if (d > 0 && d < min_d) min_d = d;
                 if (dmg0 > 0) {
                     if (hits > 1) snprintf(buf, sizeof buf, " [DMG:%d/%dx%d]", dmg0, dmg0 + max_d, hits);
