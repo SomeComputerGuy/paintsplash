@@ -937,7 +937,7 @@ HLE(paintsplash, Real60Step) {
     const int step = !fast ? whole_steps(ticks, limit, align, done, reset) : times == 1 ? whole - done : hurried_step(passed, times, whole, done);
     g_step_before = g_step;
     const int pictures = step > limit + later ? whole : std::clamp(step, 1, limit);
-    g_taken = (fast && times > 1 ? real_pictures(passed, limit) : pictures) * kStepParts / whole;
+    g_taken = (g_on && fast && times > 1 ? real_pictures(passed, limit) : pictures) * kStepParts / whole;
     g_step = g_on ? parts_at(done + pictures) - parts_at(done) : pictures;
     if (g_on) {
         g_done = parts_at(done);
