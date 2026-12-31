@@ -25,11 +25,12 @@ struct Code {
 const Code kSites[] = {
     {0x0211A5F0, "b _Real60First"}, {0x0211A71C, "b _Real60Last"}, {0x02116288, "b _Real60ScriptStep"},
     {0x0228DBE4, "bla import.paintsplash.Real60ItemMeets"}, {0x022604C8, "bla import.paintsplash.Real60ItemDecides"},
-    {0x0228D3E4, "bla import.paintsplash.Real60MarioMeets"},
+    {0x0228D3E4, "bla import.paintsplash.Real60MarioMeets"}, {0x0228D5DC, "bla import.paintsplash.Real60MarioMoves"},
     {0x022A66C4, "bla import.paintsplash.Real60SandCatches"},
     {0x02329000, "bla import.paintsplash.Real60RunGround"}, {0x02328CC8, "bla import.paintsplash.Real60RunGround"},
     {0x0225FA84, "bla import.paintsplash.Real60StateWaits"},
     {0x023288B8, "bla import.paintsplash.Real60RunSpeed"}, {0x023288E0, "bla import.paintsplash.Real60RunSpeedSet"},
+    {0x0232AF00, "bla import.paintsplash.Real60AirSpeed"}, {0x0232AF5C, "bla import.paintsplash.Real60AirSpeed"},
     {0x02280224, "bla import.paintsplash.Real60ItemFloor"}, {0x0228DAB8, "bla import.paintsplash.Real60FigureMeets"},
     {0x022C42C8, "bla import.paintsplash.Real60ItemBorn"},
     {0x02415DD0, "bla import.paintsplash.Real60Up_0_12"},
@@ -985,8 +986,8 @@ bool starting(uint32_t function, uint32_t object) {
     return !before;
 }
 
-bool card_waits(uint32_t turn) {
 // The card window takes these back after two steps of its own: the turn has to look at once, or the menu stays locked.
+bool card_waits(uint32_t turn) {
     if (turn < mem::kMem2Start || turn >= mem::kMem2End || ld32(turn + kTurnBattle) != ld32(kBattle) || ld32(turn + kTurnStep) != kTurnChooses) return false;
     const uint32_t ui = ld32(kBattleUi), window = ui ? ld32(ui + kCardWindow) : 0;
     return ui && ((int32_t)ld32(ui + kChosenCard) >= 0 || (window && ld32(turn + kTurnAt) == kTurnLooks && (ld8(window + kCardBack) || ld8(window + kFlees))));
@@ -1401,6 +1402,41 @@ HLE(paintsplash, Real60ItemDecides) {
 namespace {
 constexpr release::Code kFigureMeets{0x0227EF78}, kFigureEnds{0x022EA860};
 constexpr uint32_t kEnds = 60, kMeetsHow = 940, kMeetsByRays = 2, kMarks = 1324, kMarksMet = 0x001F0000, kMarksStay = 0x00010000, kFound = 912, kFoundWords = 5;  // 0x00020000 and 0x00040000: has just landed, has just left the floor
+
+// Mario moves a body of his own from where it is to where he wants to go; it slides along the walls and stops at ceilings. All sub-steps start from where it was when the whole step began and go
+// the way since then in one piece; those before the end only show where he would stand and leave the marks of what he met to the last one.
+constexpr release::Code kMarioMoves{0x0227D818};
+constexpr uint32_t kBody = 944;
+constexpr std::pair<uint32_t, uint32_t> kBodyKeeps[] = {{0, 0x130}, {0x41CC, 0x44E4}, {0x5534, 0x5538}};  // place, floor, walls it touches, how it moves; not its lists
+void mario_moves(Cpu* c, uint32_t world, uint32_t mario) {
+    const bool half = half_step();
+    const float ticks = half ? (float)((g_mid ? g_done : 0) + g_step) : (float)(g_parts * g_wholes);
+    const uint32_t body = ld32(mario + kBody), marks = ld32(mario + kMarks);
+    Item& i = g_mario[mario];
+    if (half) {
+        if (i.picture != g_picture || i.shown.empty()) {
+            i.shown.clear();
+            for (uint32_t k = 0; k < 3; k++) i.shown.push_back({mario + kPlace + 4 * k, ld32(mario + kPlace + 4 * k)});
+        }
+        for (const auto& [from, to] : kBodyKeeps)
+            for (uint32_t at = from; at < to; at += 4) i.shown.push_back({body + at, ld32(body + at)});
+        i.picture = g_picture;
+        i.table = g_whole.table;
+    }
+    const bool lends = ticks != g_step;
+    if (lends) lend_steps(ticks / g_step);
+    guest_call(c, kMarioMoves, {world, mario});
+    if (lends) take_steps_back();
+    if (!half) return;
+    for (auto& [at, was, shows] : i.shown) shows = ld32(at);
+    st32(mario + kMarks, (ld32(mario + kMarks) & ~kMarksMet) | (marks & kMarksStay));
+}
+}
+
+HLE(paintsplash, Real60MarioMoves) {
+    const uint32_t world = c->r[3], mario = c->r[4];
+    if (splits() && !g_inside && mario == g_whole.object && g_whole.picture == g_picture) mario_moves(c, world, mario);
+    else guest_call(c, kMarioMoves, {world, mario});
 }
 
 HLE(paintsplash, Real60FigureMeets) {
@@ -1473,7 +1509,7 @@ HLE(paintsplash, Real60MarioMeets) {
         for (auto& [at, was, shows] : g_mario[mario].shown) shows = ld32(at);
 }
 
-std::vector<uint32_t> called() { return {kMarioMeets, kGroundNormal, kObjectOf, kMoveAlong, kMeets, kDecides, kFigureMeets}; }
+std::vector<uint32_t> called() { return {kMarioMoves, kMarioMeets, kGroundNormal, kObjectOf, kMoveAlong, kMeets, kDecides, kFigureMeets}; }
 
 // A new item stands still for one picture before it jumps: here to the end of the whole step that made it.
 HLE(paintsplash, Real60ItemBorn) {
@@ -1518,6 +1554,21 @@ HLE(paintsplash, Real60RunSpeedSet) {
         g_run_speeds[c->r[3]].shown = (float)c->f[1].ps0;
     }
     stf32(c->r[3] + kRunSpeed, (float)c->f[1].ps0);
+}
+
+// In the air he goes with the speed he had when the whole step began, also when he loses it in the first of its parts.
+HLE(paintsplash, Real60AirSpeed) {
+    constexpr uint32_t kSpeed = 0xD4;
+    static uint32_t object = 0, kept = 0;
+    static float begin = 0;
+    float speed = ldf32(c->r[27] + kSpeed);
+    if (splits()) {
+        if (object != c->r[27] || (kept != g_picture && (g_rounds || !kept_from_half(kept)))) begin = speed;
+        object = c->r[27];
+        kept = g_picture;
+        speed = begin;
+    }
+    c->f[12].ps0 = c->f[12].ps1 = speed;
 }
 
 // Mario changes from standing to walking to running at the beginning of a picture of the game, and gets faster by another part in each: a change asked for inside a whole step waits for the next one.
