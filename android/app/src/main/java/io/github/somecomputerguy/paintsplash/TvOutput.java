@@ -115,6 +115,7 @@ final class TvOutput implements DisplayManager.DisplayListener {
             WindowManager.LayoutParams lp = getWindow().getAttributes();
             lp.flags |= WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
             lp.preferredDisplayModeId = activity.tvMode(getDisplay());
+            lp.preferMinimalPostProcessing = true;  // the TV's game mode
             getWindow().setAttributes(lp);
             getWindow().getDecorView().setBackgroundColor(Color.BLACK);
             SurfaceView v = new SurfaceView(getContext());

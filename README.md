@@ -258,6 +258,7 @@ The first time you open Paint Splash, it asks whether to check for updates each 
 - **Colors and sharpness:** sharpening, saturation, brightness, contrast and gamma to your taste; at first exactly the game's own
 - **Edges and enlarging:** SMAA for smooth edges with a crisper picture, FSR 1 where the picture is smaller than your display; both off from the start
 - **HDR:** the game's light above white on a TV, monitor, handheld or phone with HDR, off from the start
+- **TV game mode (ALLM):** on Android, the app asks the TV to switch to its game mode, so your button presses show up sooner. This works if your TV and your device support it
 - **Frame rate:** smoother if your device can keep up, up to 240 fps
 - **Cutouts on the top screen**
 - **Saves:** save states, picking up right where you left off, your last five game saves to go back to, and a new game at any time with your present save kept

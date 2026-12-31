@@ -367,6 +367,7 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
             getWindow().addFlags((keepOn ? WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON : 0) | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
             WindowManager.LayoutParams lp = getWindow().getAttributes();
             lp.preferredRefreshRate = 60;
+            lp.preferMinimalPostProcessing = true;
             getWindow().setAttributes(lp);
             setContentView(content.root);
             getWindow().getDecorView().setBackgroundColor(Color.BLACK);

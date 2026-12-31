@@ -39,6 +39,7 @@
 - Shadows: All, Near only or Off
 - Sharper sun shadows (off by default)
 - HDR for a TV, monitor, handheld or phone that has it: the light above white that the Wii U cut off, with a setting for the brightness of white (off by default)
+- Asks a TV to switch to its game mode by itself (ALLM; Android, if TV and device support it)
 - Depth of field on or off
 - Bloom strength
 - Colors and sharpness: sharpening, saturation, brightness, contrast and gamma of the 3D picture; counters, text and menus stay as they are (nothing changed by default)
