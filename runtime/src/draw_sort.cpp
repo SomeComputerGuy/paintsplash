@@ -89,7 +89,7 @@ bool after(const Draw& a, const Draw& b) {
     const uint64_t x = (uint64_t)a.order << 32 | ((a.depth ^ a.flip) & use), y = (uint64_t)b.order << 32 | ((b.depth ^ a.flip) & use);
     if (x != y) return x > y;
     if (a.index >> 16 != b.index >> 16) return a.index > b.index;
-    return a.place != b.place ? a.place > b.place : a.index >= b.index;
+    return a.place != b.place ? (int64_t)(a.place - b.place) > 0 : a.index >= b.index;  // right also when the number of layers starts again at 0
 }
 
 bool read(Draw& d, uint32_t index, uint32_t entries, const uint64_t* places, const Compares& c) {
@@ -225,7 +225,7 @@ extern "C" uint32_t hook_0236420C(Cpu* c) {
         return 1;
     }
     const uint32_t entries = ld32(pool + kPoolEntries);
-    if (uint64_t* const places = places_for(entries, ld32(pool))) places[index] = g_layer.load(std::memory_order_relaxed) << 2 * kNumberBits | t_thing << kNumberBits | (t_draw++ & ((1u << kNumberBits) - 1));
+    if (uint64_t* const places = places_for(entries, ld32(pool))) places[index] = (g_layer.load(std::memory_order_relaxed) << 2 * kNumberBits | t_thing << kNumberBits) + t_draw++;  // outside of things a worker counts on and on
     c->r[3] = entries + index * kEntrySize;
     st32(c->r[3] + kKind, 1);  // the game sets it only for things with a material: else it is what the entry's last user left
     return 1;
