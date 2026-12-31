@@ -2000,6 +2000,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     boolean menuButtonMoves() { return padWindowWanted() && wantedPictures().padOn != Pictures.TV && drcShapeSetting() != DrcShape.EXTEND; }
 
+    boolean twoPictures() { return !wantedPictures().one(); }
+
     boolean padWindowWanted() { return drcDisplay != null && wantedPictures().padOn != Pictures.NO_DISPLAY; }
 
     private void sendDrcShape() {
