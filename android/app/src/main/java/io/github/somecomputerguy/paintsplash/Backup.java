@@ -428,6 +428,8 @@ final class Backup {
         return f;
     }
 
+    static boolean hasSave(File base) { return holdsSave(Folders.save(base)); }
+
     private static boolean holdsSave(File dir) {
         String[] user = new File(dir, "user").list();
         return user != null && user.length > 0;
@@ -595,7 +597,7 @@ final class Backup {
         for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
     }
 
-    static final String REMOVE_GAME = "game", REMOVE_SAVE = "save";
+    static final String REMOVE_GAME = "game", REMOVE_SAVE = "save", NEW_GAME = "new game";
     private static final String PENDING_REMOVE = "pending-remove";
 
     static List<File> gameFiles(File base, File files, File noBackup) {
@@ -640,7 +642,7 @@ final class Backup {
     static String pendingRemoval(File noBackup) {
         try {
             String what = new String(Files.readAllBytes(new File(noBackup, PENDING_REMOVE).toPath()), java.nio.charset.StandardCharsets.UTF_8);
-            return what.equals(REMOVE_GAME) || what.equals(REMOVE_SAVE) ? what : null;
+            return what.equals(REMOVE_GAME) || what.equals(REMOVE_SAVE) || what.equals(NEW_GAME) ? what : null;
         } catch (IOException none) {
             return null;
         }

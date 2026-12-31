@@ -246,7 +246,7 @@ The first time you open Paint Splash, it asks whether to check for updates each 
 - **HDR:** the game's light above white on a TV or monitor with HDR, off from the start
 - **Frame rate:** smoother if your device can keep up, 60 or even 120 fps
 - **Cutouts on the top screen**
-- **Saves:** save states, picking up right where you left off, and your last five game saves to go back to
+- **Saves:** save states, picking up right where you left off, your last five game saves to go back to, and a new game at any time with your present save kept
 - **Backups and safety:** backups of your save and settings in one file, a game save brought in from the Cemu emulator, a restart button, and a safe mode if something goes wrong
 - **Volumes:** music, effects, background sounds and the GamePad speaker, each on its own
 - **Menus:** the game's own art, music and sounds
@@ -366,8 +366,8 @@ See the [full list](docs/FEATURES.md) for every feature.
 
 - **Skip the opening fade** (on from the start): the title screen appears right away
 - **Intro Skip** (off from the start): skips the opening video when you start a new game
-- **Skip the Port Prisma opening** (off from the start): a new game starts on the world map, right after the first Paint Star, with the hammer, the 21 cards and the coins you have by then
-- **Shuffled cards** (off from the start): for a new game, the 519 battle cards that lie in white spots and blocks of the levels change places, by a number from 0000 to 9999 that you get or choose. The same number gives the same game on every device and with every copy of the game; the number is kept in the save. Things and their cards, shops, the big prizes for a painted level, enemy cards and cards from battles stay as they are, so nothing the story needs moves
+- **Skip the Port Prisma opening** (off from the start): a new game starts on the world map, right after the first Paint Star, with the hammer, the 21 cards and the coins you have by then. The lessons for the hammer and battles are left out
+- **Shuffled cards** (off from the start): for a new game, the 518 battle cards that lie in white spots and blocks of the levels change places, by a number from 0000 to 9999 that you get or choose. The same number gives the same game on every device and with every copy of the game; the number is kept in the save, and the menu shows it. Things and their cards, shops, the big prizes for a painted level, enemy cards and cards from battles stay as they are, so nothing the story needs moves
 - **Instant text** (off from the start): speech bubbles show all their text at once
 - **Talk goes on while A is held** (off from the start): hold A, or a finger on the GamePad picture, and speech goes on by itself until a question comes
 - **Skip battle card flick** (off from the start): confirms your painted battle cards automatically without needing to flick them upward

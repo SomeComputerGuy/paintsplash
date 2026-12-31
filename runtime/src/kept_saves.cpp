@@ -5,6 +5,7 @@
 #include <condition_variable>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <fstream>
 #include <iterator>
 #include <mutex>
@@ -123,7 +124,7 @@ std::vector<fs::path> cut_off(const fs::path& home, const char* ending) {
     std::error_code e;
     for (fs::directory_iterator it(home, e), end; !e && it != end; it.increment(e)) {
         const std::string name = it->path().filename().string();
-        if ((name.starts_with(kKept) || name.starts_with(kLatest)) && name.ends_with(ending)) out.push_back(home / name.substr(0, name.size() - strlen(ending)));
+        if ((name.starts_with(kKept) || name.starts_with(kLatest) || name.starts_with(kImported)) && name.ends_with(ending)) out.push_back(home / name.substr(0, name.size() - strlen(ending)));
     }
     return out;
 }
@@ -221,6 +222,31 @@ bool put_aside(const fs::path& save, const fs::path& home) {
     if (!kept.empty() && same(kept[0], save)) return true;
     folders::Copy job{Kind::Save, save, next_name(home, kept), nullptr, "", 0, 0};
     return folders::copy(job) == folders::Result::Done;
+}
+
+bool start_anew(folders::Places& places, const fs::path& home) {
+    const std::lock_guard<std::mutex> lock(shared().work);
+    const fs::path save = places.at(Kind::Save);
+    if (!folders::holds(Kind::Save, save)) return true;
+    const auto there = [&] {
+        const auto before = named(home, kImported);
+        return std::any_of(before.begin(), before.end(), [&](const fs::path& f) { return same(f, save); });
+    };
+    if (!there()) {
+        const time_t now = time(nullptr);
+        struct tm t;
+        char at[32];
+        localtime_r(&now, &t);
+        strftime(at, sizeof at, "-%Y%m%d-%H%M%S", &t);
+        std::error_code e;
+        const std::string base = std::string(kImported) + at;
+        fs::path to = home / base;
+        for (int i = 2; fs::exists(to, e); i++) to = home / (base + "-" + std::to_string(i));
+        folders::Copy job{Kind::Save, save, to, nullptr, "", 0, 0};
+        if (folders::copy(job) != folders::Result::Done || !there()) return false;
+    }
+    LOG("[saves] a new game: the save before it is kept");
+    return places.empty(Kind::Save);
 }
 
 bool latest_is(const fs::path& home, const fs::path& save) {

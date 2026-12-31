@@ -179,7 +179,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             else showCacheLoading(SetupArt.kept(this));
         } else if (restartSafe) Log.i(TAG, "restart in safe mode");
         else if (remove != null) {
-            if (foldersReady()) removeNow(remove.equals(Backup.REMOVE_SAVE));
+            if (!foldersReady()) return;
+            if (remove.equals(Backup.NEW_GAME)) startAnew();
+            else removeNow(remove.equals(Backup.REMOVE_SAVE));
         }
         else if (safe) startSafe();
         else checkAndStart();
@@ -4686,6 +4688,32 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         new GameDialog(this).title(R.string.delete_save_title).message(R.string.delete_save_text)
                 .button(R.string.opt_cancel, null)
                 .button(R.string.delete_save_go, () -> removeData(true)).destructive().show();
+    }
+
+    void askNewGame() {
+        new GameDialog(this).title(R.string.new_game_title).message(R.string.new_game_text)
+                .button(R.string.opt_cancel, null)
+                .button(R.string.new_game_go, () -> {
+                    if (WorkService.Work.running() != 0) {
+                        new GameDialog(this).title(R.string.new_game_title).message(R.string.remove_busy).button(R.string.opt_ok, null).show();
+                        return;
+                    }
+                    try {
+                        Backup.requestRemoval(getNoBackupFilesDir(), Backup.NEW_GAME);
+                    } catch (IOException e) {
+                        new GameDialog(this).title(R.string.new_game_title).message(getString(R.string.backup_failed, e.getMessage())).button(R.string.opt_ok, null).show();
+                        return;
+                    }
+                    restartFresh();
+                }).show();
+    }
+
+    private void startAnew() {
+        boolean ok = Folders.startAnew(this);
+        Backup.cancelRemoval(getNoBackupFilesDir());
+        if (ok) checkAndStart();
+        else new GameDialog(this).title(R.string.new_game_title).message(getString(R.string.backup_failed, getString(R.string.files_not_written)))
+                .cancelable(false).button(R.string.opt_ok, this::checkAndStart).show();
     }
 
     private void removeData(boolean save) {

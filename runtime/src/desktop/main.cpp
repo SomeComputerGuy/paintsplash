@@ -370,7 +370,9 @@ int run(int argc, char** argv) {
     std::string news;
     const std::string task = a.prepare ? "" : places::task();
     bool import_again = task == "import_game";
-    if (!task.empty() && !import_again) {
+    if (task == "new_game") {
+        if (!kept_saves::start_anew(places::all(), data)) menu::tell(ui::text("backup_failed", {ui::text("files_not_written")}));
+    } else if (!task.empty() && !import_again) {
         std::vector<std::string> made = ui::setup_look_folders(art);
         for (const char* f : {"code", "menu-figures", "menu-levels"}) made.push_back((cache / f).string());
         const bool save = task == "delete_save", done = save ? backup::delete_save() : backup::remove_game(made);

@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -16,7 +17,7 @@
 namespace hp_bars {
 namespace {
 constexpr uint32_t kUnits = 0x84, kScreen = 0x7C, kCamera = 0x24, kFirstEnemy = 0x18 + 4 * 3, kEnemyPlaces = 24;
-constexpr uint32_t kX = 0xD4, kY = 0xD8, kZ = 0xDC, kMostHp = 0x1E4, kHp = 0x1EC, kFlags = 0x204, kDead = 1, kNotAnEnemy = 0x10000000, kNamed = 0x2B6B, kTeam = 0x3408, kEnemies = 2, kUnitSize = 0x3500;
+constexpr uint32_t kX = 0xD4, kY = 0xD8, kZ = 0xDC, kMostHp = 0x1E4, kHp = 0x1EC, kFlags = 0x204, kGone = 0x4009, kNotAnEnemy = 0x10000000, kNamed = 0x2B6B, kTeam = 0x3408, kEnemies = 2, kUnitSize = 0x3500;
 constexpr uint32_t kTvLayer = 0x188, kTvLayout = 0x190, kTalkWindows = 24, kTalkCalls = 160, kTalkBusy = 52;
 constexpr uint32_t kLayoutSize = 0x100, kFile = 8, kModel = 0x10, kBars = 12;
 constexpr uint32_t kLayouts = mem::kFixedStart + 0xF300, kNames = kLayouts + kBars * kLayoutSize, kFull = kNames + 0x40, kSpent = kNames + 0x60;
@@ -45,7 +46,7 @@ bool loaded(uint32_t i) { return ld32(layout(i) + kFile); }
 bool ready(uint32_t i) { return ld32(layout(i) + kModel); }
 
 bool wants_bar(uint32_t unit) {
-    return ok(unit, kUnitSize) && ld32(unit + kTeam) == kEnemies && !(ld32(unit + kFlags) & (kDead | kNotAnEnemy)) && ld8(unit + kNamed) && ldf32(unit + kHp) > 0 && ldf32(unit + kMostHp) > 0;
+    return ok(unit, kUnitSize) && ld32(unit + kTeam) == kEnemies && !(ld32(unit + kFlags) & (kGone | kNotAnEnemy)) && ld8(unit + kNamed) && ldf32(unit + kHp) > 0 && ldf32(unit + kMostHp) > 0;
 }
 
 void load(Cpu* c, uint32_t ui, uint32_t at) {
@@ -81,21 +82,23 @@ bool finish(Cpu* c, uint32_t at) {
     return true;
 }
 
-void draw(Cpu* c, uint32_t at, uint32_t camera, Bar& bar) {
+// false: the enemy is not on the picture
+bool draw(Cpu* c, uint32_t at, uint32_t camera, Bar& bar) {
     static const uint32_t from = mem::host_alloc(16), to = mem::host_alloc(16);
     const uint32_t unit = bar.unit, model = guest_call(c, kObject, {at + kModel}), player = ok(model, 0x100) ? ld32(model + kPlayer) : 0;
-    if (!ok(player) || !ok(ld32(player), 2 * kSlots)) return;
+    if (!ok(player) || !ok(ld32(player), 2 * kSlots)) return false;
+    for (const uint32_t axis : {kX, kY, kZ}) stf32(from + axis - kX, ldf32(unit + axis));
+    if (!guest_call(c, kOnScreen, {camera, to, from}) || std::abs(ldf32(to)) > 1 || std::abs(ldf32(to + 4)) > 1) return false;
     const double level = std::clamp(ldf32(unit + kHp) / ldf32(unit + kMostHp), 0.0, 1.0), step = 1.0 / real60::pictures(kStepsToFollow);
     bar.shown = bar.shown < level ? std::min(level, bar.shown + step) : std::max(level, bar.shown - step);
     set_level(c, player, 0, bar.shown);
     set_level(c, player, 1, 0);
-    for (const uint32_t axis : {kX, kY, kZ}) stf32(from + axis - kX, ldf32(unit + axis));
-    guest_call(c, kOnScreen, {camera, to, from});
     stf32(model + kPosition, ldf32(to) * 640);
     stf32(model + kPosition + 4, std::max(ldf32(to + 4) * 360 - kBelow, -290.0));
     stf32(model + kPosition + 8, 0);
     stf32(model + kTurned, 0), stf32(model + kTurned + 4, 0), stf32(model + kTurned + 8, kQuarter);
     stf32(model + kScale, kThick), stf32(model + kScale + 4, kLong), stf32(model + kScale + 8, 1);
+    return true;
 }
 
 bool talks(Cpu* c) {
@@ -144,8 +147,7 @@ void update(Cpu* c) {
         }
         if (!ready(i) && !finish(c, at)) continue;
         if (unit != bar.unit) bar.unit = unit, bar.shown = unit ? std::clamp(ldf32(unit + kHp) / ldf32(unit + kMostHp), 0.0, 1.0) : 0;
-        const bool visible = unit && seen;
-        if (visible) draw(c, at, camera, bar);
+        const bool visible = unit && seen && draw(c, at, camera, bar);
         if (visible != bar.visible) guest_call(c, visible ? kShow : kHide, {at});
         bar.visible = visible;
         if (visible) guest_call(c, kPlace, {at});

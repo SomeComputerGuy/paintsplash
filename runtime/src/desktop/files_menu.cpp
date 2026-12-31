@@ -198,6 +198,16 @@ ui::Row kept_saves() {
     return {.kind = Row::Open, .label = text("opt_kept_saves"), .hint = text("opt_kept_saves_hint"), .act = [](int) { g_view.open(kept_page); }};
 }
 
+ui::Row new_game() {
+    return {.kind = Row::Open, .label = text("opt_new_game"), .hint = text("opt_new_game_hint"), .act = [](int) {
+                ask("new_game_title", text("new_game_text"), {{text("opt_cancel"), ui::Button::Cancel}, {text("new_game_go"), ui::Button::Main}}, [](int i) {
+                    if (i != 1) return;
+                    places::later("new_game");
+                    want(Wish::Restart);
+                });
+            }, .enabled = backup::there().save};
+}
+
 ui::Row delete_save() {
     return {.kind = Row::Delete, .label = text("opt_delete_save"), .hint = text("opt_delete_save_hint"), .values = {text("delete_save_go")}, .act = [](int) {
                 sure("delete_save_title", text("delete_save_text"), "delete_save_go", [] {

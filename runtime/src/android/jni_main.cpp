@@ -799,6 +799,7 @@ JNI_FN(jstring, packDescribe)(JNIEnv* env, jclass, jstring packDir, jstring sele
 JNI_FN(jint, getOption)(JNIEnv* env, jclass, jstring name) {
     std::string n = jstr(env, name);
     if (n == "auto_state") return ss::auto_interval();
+    if (n == "shuffled_game") return card_shuffle::of_this_game();
     if (n == "bloom_strength") return gfx::bloom_strength();
     if (n == "edge_smoothing") return gfx::edge_smoothing();
     if (n == "depth_of_field") return gfx::depth_of_field();

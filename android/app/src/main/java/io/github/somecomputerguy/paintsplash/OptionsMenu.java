@@ -1318,6 +1318,7 @@ final class OptionsMenu extends Dialog {
         toggle(R.string.opt_leave_state, R.string.opt_leave_state_hint, modBool("leave_state", false),
                 on -> a.prefs.edit().putBoolean("leave_state", on).apply());
         pageRow(R.string.opt_kept_saves, R.string.opt_kept_saves_hint, "", this::keptPage);
+        if (Backup.hasSave(a.baseDir())) submenu(R.string.opt_new_game, R.string.opt_new_game_hint, "", a::askNewGame);
         submenu(R.string.opt_export, R.string.opt_export_hint, "", a::backUp);
         pageRow(R.string.opt_import, R.string.opt_import_hint, "", this::restorePage);
         group(R.string.opt_group_delete);
@@ -1866,9 +1867,12 @@ final class OptionsMenu extends Dialog {
         toggle(R.string.opt_skip_opening, R.string.opt_skip_opening_hint, modBool("skip_opening", false), on -> a.setBool("skip_opening", on));
         boolean shuffled = modBool("shuffle_cards", false);
         toggle(R.string.opt_shuffle, R.string.opt_shuffle_hint, shuffled, on -> {
-            if (on && a.prefs.getInt("shuffle_number", 0) == 0) a.setCheatNumber("shuffle_number", 1 + new Random().nextInt(9999));
+            if (on && !a.prefs.contains("shuffle_number")) a.setCheatNumber("shuffle_number", new Random().nextInt(10000));
             a.setBool("shuffle_cards", on);
         });
+        int game = a.started ? Native.getOption("shuffled_game") : -1;
+        if (game > 0) note(a.getString(R.string.shuffle_this_game, String.format(java.util.Locale.ROOT, "%04d", game - 1)));
+        else if (game == 0 && shuffled) note(a.getString(R.string.shuffle_not));
         for (int digit = 0, worth = 1000; shuffled && digit < 4; digit++, worth /= 10) {
             int number = a.prefs.getInt("shuffle_number", 0), at = number / worth % 10, size = worth;
             indentNext = true;

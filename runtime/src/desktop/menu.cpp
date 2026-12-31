@@ -204,7 +204,7 @@ std::vector<Row> saves() {
                 }}};
     std::vector<Row> usual = {heading("opt_group_saving"), page("opt_page_states", "", states),
             choice("opt_auto_state", "opt_auto_state_hint", "auto_state", kMinutes, ui::text_list("auto_state_modes"), 0),
-            toggle("opt_leave_state", "opt_leave_state_hint", "leave_state", false), files_menu::kept_saves(), files_menu::back_up(), files_menu::restore(), heading("opt_group_delete"),
+            toggle("opt_leave_state", "opt_leave_state_hint", "leave_state", false), files_menu::kept_saves(), files_menu::new_game(), files_menu::back_up(), files_menu::restore(), heading("opt_group_delete"),
             files_menu::delete_save()};
     rows.insert(rows.end(), usual.begin(), usual.end());
     return rows;

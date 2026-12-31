@@ -68,6 +68,7 @@ HLE(opening_skip, SaveLoaded) {
     uint32_t loaded = guest_call(c, kLoaded, {c->r[3]});
     const uint32_t flags = ld32(kSwitches), pouch = ld32(kPouch);
     if (!loaded && flags) card_shuffle::new_game(flags);
+    card_shuffle::save_loaded();
     if (!loaded && g_on && flags && pouch) {
         LOG("[game] a new game starts after the opening");
         open_the_world(flags, pouch);

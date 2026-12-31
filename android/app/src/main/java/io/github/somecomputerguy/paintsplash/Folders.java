@@ -114,6 +114,9 @@ final class Folders {
 
     static boolean dropOld(Context c, int kind, File at) { return Native.folderDropOld(list(c).getPath(), base(c).getPath(), kind, at.getPath()); }
 
+    /** false: the save could not be put with the earlier ones and is still in place */
+    static boolean startAnew(Context c) { return Native.startAnew(list(c).getPath(), base(c).getPath()); }
+
     static boolean emptySave(Context c) { return Native.folderEmpty(list(c).getPath(), base(c).getPath(), SAVE); }
 
     static boolean removeGame(Context c) {

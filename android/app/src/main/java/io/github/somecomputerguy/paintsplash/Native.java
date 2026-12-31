@@ -20,6 +20,7 @@ final class Native {
     static native void folderStop();
     static native String[] foldersOld(String list, String base);
     static native boolean folderDropOld(String list, String base, int kind, String at);
+    static native boolean startAnew(String list, String base);
     static native boolean folderEmpty(String list, String base, int kind);
     static native boolean folderRemoveGame(String list, String base);
     static native boolean folderOurs(String list, String base, String game);

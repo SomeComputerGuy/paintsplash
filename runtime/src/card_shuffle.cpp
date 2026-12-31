@@ -5,12 +5,12 @@
 #include <atomic>
 #include <cstdio>
 #include <cstring>
-#include <map>
 #include <mutex>
 
 #include "card_shuffle_places.h"
 #include "release.h"
 #include "runtime.h"
+#include "savestate.h"
 
 namespace card_shuffle {
 namespace {
@@ -24,12 +24,8 @@ constexpr List kSpots{0x14, 0x34, 0xC}, kBlocks{0xC, 0x6C, 0x40};
 const release::Data kSwitches{0x100B5F58}, kItems{0x100B4E00};
 std::atomic<bool> g_on{false};
 std::atomic<int> g_number{0};
-
-struct Course {
-    uint32_t rooms, number, changed, set;  // changed: one of the places, to see whether the game loaded the level anew
-};
-std::map<uint32_t, Course> g_courses;
-std::mutex g_courses_mutex;
+std::atomic<bool> g_begun{false};
+std::mutex g_sets_mutex;
 
 bool ok(uint32_t p, uint32_t size = 4) { return p >= mem::kMem2Start && p <= mem::kMem2End - size; }
 const char* name_at(uint32_t p) { return ok(p) ? (const char*)ppc_ptr(p) : ""; }
@@ -65,17 +61,16 @@ std::vector<uint32_t> set_names() {
     return names;
 }
 
+// At every look at a level's list: the game may have loaded the list anew, also to the place in memory where it was
 void fill(uint32_t course, const List& list) {
     if (!ok(course, 0x40)) return;
-    std::lock_guard lock(g_courses_mutex);
     const uint32_t rooms = ld32(course + list.rooms), number = number_of_save();
-    const auto known = g_courses.find(course);
-    if (known != g_courses.end() && known->second.rooms == rooms && known->second.number == number && (!known->second.changed || ld32(known->second.changed) == known->second.set)) return;
-    if (!ok(rooms)) return;
-    const std::vector<uint32_t> names = set_names();
-    if (std::find(names.begin(), names.end(), 0u) != names.end()) return;
+    static bool changed = false;
+    std::lock_guard lock(g_sets_mutex);
+    if (!ok(rooms) || (!number && !changed)) return;
+    changed = true;
     const std::vector<uint8_t>& sets = holds(number);
-    Course done{rooms, number, 0, 0};
+    std::vector<uint32_t> names;
     for (uint32_t r = 0; r < kMostRooms; r++) {
         const uint32_t room = ld32(rooms + 4 * r);
         if (!ok(room, 12)) break;
@@ -84,13 +79,13 @@ void fill(uint32_t course, const List& list) {
             const uint32_t place = places + i * list.size, key = place_key(name_at(ld32(room)), name_at(ld32(place)));
             const Place* at = std::lower_bound(std::begin(kPlaces), std::end(kPlaces), key, [](const Place& p, uint32_t k) { return p.key < k; });
             if (at == std::end(kPlaces) || at->key != key) continue;
-            done.changed = place + list.set;
             const uint8_t set = sets[at - kPlaces];
-            if (strcmp(name_at(ld32(done.changed)), kSets[set])) st32(done.changed, names[set]);
-            done.set = ld32(done.changed);
+            if (!strcmp(name_at(ld32(place + list.set)), kSets[set])) continue;
+            if (names.empty()) names = set_names();
+            if (std::find(names.begin(), names.end(), 0u) != names.end()) return;
+            st32(place + list.set, names[set]);
         }
     }
-    g_courses[course] = done;
 }
 }
 
@@ -103,6 +98,10 @@ std::string patch() {
 
 void enable(bool on) { g_on = on; }
 void set_number(int number) { g_number = std::clamp(number, 0, kNumbers - 1); }
+
+int of_this_game() { return g_begun || ss::load_count() ? (int)number_of_save() : -1; }
+
+void save_loaded() { g_begun = true; }
 
 void new_game(uint32_t flags) {
     const uint32_t number = g_on ? g_number + 1 : 0;
