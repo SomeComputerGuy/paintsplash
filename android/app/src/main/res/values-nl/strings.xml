@@ -84,7 +84,7 @@
     <string name="stick_full_hint">Vanaf hier ziet het spel de stick als helemaal ingeduwd. Kleiner als Mario niet op volle snelheid komt.</string>
     <string name="stick_shows">Geduwd %1$s · in het spel %2$s</string>
     <string name="opt_group_shortcuts">Snelkoppelingen</string>
-    <string name="shortcuts_note">Hier is niets ingesteld tot je iets kiest. Kies je hetzelfde nog een keer, dan gaat het weg en doet de knop weer wat hij eerst deed. De save state van hier heeft een eigen plek; de volgende vervangt hem zonder te vragen. Voordat die save state wordt geladen, wordt ook het moment van nu bewaard: “Voor het laatste laden” in de lijst met save states.</string>
+    <string name="shortcuts_note">Hier is niets ingesteld tot je iets kiest. Kies je hetzelfde nog een keer, dan gaat het weg en doet de knop weer wat hij eerst deed. De save state van hier heeft een eigen plek; de volgende vervangt hem zonder te vragen. Voordat die save state wordt geladen, wordt ook het moment van nu bewaard: “Voor het laatste laden” in de lijst met save states. Dat kost ongeveer 240 MB, en het dubbele terwijl het wordt vervangen.</string>
     <string name="act_save_state">Save state maken</string>
     <string name="act_load_state">Die save state laden</string>
     <string name="act_mute">Geluid uit en aan</string>
@@ -92,6 +92,7 @@
     <string name="opt_quick_slot">Snelkoppeling</string>
     <string name="opt_before_slot">Voor het laatste laden</string>
     <string name="button_taken">%1$s is nu “%2$s”. Gebruik je die voor “%3$s”, dan raakt “%2$s” hem kwijt.</string>
+    <string name="button_back">“%1$s” krijgt %2$s terug als je die weghaalt bij “%3$s”.</string>
     <string name="button_take">Gebruiken</string>
     <string name="button_settings_stay">%1$s opent de instellingen. Kies eerst een andere knop voor “%2$s”, dan is deze vrij.</string>
     <string name="sound_off">Geluid uit</string>
@@ -453,6 +454,11 @@
     <string name="state_not_written">%1$s: niet opgeslagen. Is er genoeg vrije ruimte?</string>
     <string name="game_not_saved">Je spel is niet opgeslagen. Controleer de vrije ruimte en sla opnieuw op.</string>
     <string name="state_not_loaded">%1$s: kon niet worden geladen</string>
+    <string name="state_not_kept">Niet geladen: het moment van nu kon niet eerst worden opgeslagen (%1$s). Laad je toch, dan kun je er niet naar terug.</string>
+    <string name="why_no_memory">te weinig vrij geheugen</string>
+    <string name="why_busy">het spel was bezig</string>
+    <string name="why_not_written">de opslag is vol of kan niet worden beschreven</string>
+    <string name="load_anyway">Toch laden</string>
     <string-array name="aspect_modes">
         <item>Origineel</item>
         <item>Meer tonen</item>

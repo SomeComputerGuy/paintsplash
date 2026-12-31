@@ -2334,14 +2334,18 @@ final class OptionsMenu extends Dialog {
         if (!InputMapper.isController(e.getDevice()) || e.getAction() != android.view.MotionEvent.ACTION_MOVE) return super.dispatchGenericMotionEvent(e);
         boolean used = a.inputMapper().stickUsed(e);
         if (sticks == null || !sticks.isAttachedToWindow()) return super.dispatchGenericMotionEvent(e);
-        if (used && a.inputMapper().mapUser != e.getDeviceId()) {
-            a.usePadMap(e.getDevice());
-            fill();
-        }
+        if (used) turnTo(e.getDevice());
         if (a.inputMapper().mapUser == e.getDeviceId()) sticks.show(InputMapper.pushed(e));
         boolean hat = e.getAxisValue(android.view.MotionEvent.AXIS_HAT_X) != 0 || e.getAxisValue(android.view.MotionEvent.AXIS_HAT_Y) != 0, was = hatHeld;
         hatHeld = hat;
         return !hat && !was || super.dispatchGenericMotionEvent(e);  // the sticks only: Android makes D-pad presses of what is left
+    }
+
+    /** the open page is about this controller from now on */
+    private void turnTo(android.view.InputDevice d) {
+        if (!InputMapper.isController(d) || a.inputMapper().mapUser == d.getId()) return;
+        a.usePadMap(d);
+        fill();
     }
 
     private static final Object HEADING = new Object();
@@ -2393,22 +2397,29 @@ final class OptionsMenu extends Dialog {
         new GameDialog(getContext()).title(name)
                 .message(a.getString(R.string.opt_buttons_press, name, m.placeName(a, m.map[i])))
                 .button(R.string.opt_cancel, null)
-                .captureButton(code -> {
+                .captureButton((code, from) -> {
+                    turnTo(from);
                     int loser = m.loses(i, code);
+                    String[] names = PadRules.names(a);
                     if (loser == InputMapper.SETTINGS)
-                        new GameDialog(getContext()).title(name).message(a.getString(R.string.button_settings_stay, m.listName(a, code), PadRules.names(a)[loser])).button(R.string.opt_ok, null).show();
-                    else take(name, m.listName(a, code), loser < 0 ? null : PadRules.names(a)[loser], () -> a.assignButton(i, code));
+                        new GameDialog(getContext()).title(name).message(a.getString(R.string.button_settings_stay, m.listName(a, code), names[loser])).button(R.string.opt_ok, null).show();
+                    else take(names, i, loser, loser < 0 ? null : m.waits(loser, i, code), c -> m.listName(a, c), code, () -> a.assignButton(i, code));
                 })
                 .show();
     }
 
-    private void take(String name, String pressed, String loser, Runnable assign) {
+    private void take(String[] names, int slot, int loser, int[] waits, java.util.function.IntFunction<String> mark, int code, Runnable assign) {
         Runnable go = () -> {
             assign.run();
             fill();
         };
-        if (loser == null) go.run();
-        else new GameDialog(getContext()).title(name).message(a.getString(R.string.button_taken, pressed, loser, name)).button(R.string.opt_cancel, null).button(R.string.button_take, go).destructive().show();
+        if (loser < 0) {
+            go.run();
+            return;
+        }
+        String words = a.getString(R.string.button_taken, mark.apply(code), names[loser], names[slot]);
+        if (waits != null) words += "\n" + a.getString(R.string.button_back, names[loser], mark.apply(waits[0]), names[waits[1]]);
+        new GameDialog(getContext()).title(names[slot]).message(words).button(R.string.opt_cancel, null).button(R.string.button_take, go).destructive().show();
     }
 
     private void buttonsPage() {
@@ -2441,9 +2452,9 @@ final class OptionsMenu extends Dialog {
             r.setOnClickListener(x -> new GameDialog(getContext()).title(names[n])
                     .message(a.getString(R.string.opt_keys_press, names[n], InputMapper.keyName(a, m.keys[n])))
                     .button(R.string.opt_cancel, null)
-                    .captureKey(code -> {
+                    .captureKey((code, from) -> {
                         int loser = m.losesKey(n, code);
-                        take(names[n], InputMapper.keyName(a, code), loser < 0 ? null : names[loser], () -> a.assignKey(n, code));
+                        take(names, n, loser, loser < 0 ? null : m.waitsKey(loser, n, code), c -> InputMapper.keyName(a, c), code, () -> a.assignKey(n, code));
                     })
                     .show());
         }

@@ -25,7 +25,8 @@ constexpr std::array<int, N> no_codes() {
     return a;
 }
 
-// A slot without a usual code (a shortcut, a stick direction) can borrow one from a Wii U button and gives it back
+// A slot without a usual code (a shortcut, a stick direction) can borrow one from a Wii U button and gives it back.
+// Wii U buttons swap theirs; every one of them has a code or waits for a lent one.
 template <int N>
 struct Map {
     std::array<int, N> code;

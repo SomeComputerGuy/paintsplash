@@ -52,41 +52,20 @@ final class InputMapper {
         return -1;
     }
 
-    /** as controls.cpp, Map::assign(): two that need a button swap; one that does not (usual has none for it) borrows it
-     *  and gives it back when it is chosen again or gets another */
+    /** as controls.cpp, Map::assign(): Wii U buttons swap; what usual has none for borrows one and gives it back when it is
+     *  chosen again, gets another or is asked for it by somebody else */
     private static void assign(int[] map, int[] lent, int[] usual, int i, int code) {
-        int other = owner(map, code);
-        if (i >= usual.length) {
-            if (other == i) {
-                giveBack(map, lent, i);
-                return;
-            }
-            if (other >= usual.length) {
-                map[other] = map[i];
-                map[i] = code;
-                return;
-            }
-            giveBack(map, lent, i);
-            if (other >= 0) {
-                map[other] = 0;
-                lent[other] = code;
-            }
-            map[i] = code;
-            return;
+        int had = owner(map, code);
+        if (i >= usual.length) giveBack(map, lent, i);
+        if (had >= usual.length) giveBack(map, lent, had);
+        if (had == i) return;
+        int owner = owner(map, code);
+        if (owner >= 0) {
+            map[owner] = map[i];
+            lent[owner] = i >= usual.length ? code : lent[i];
         }
-        if (other == i) return;
-        int old = map[i], waits = lent[i];
-        lent[i] = 0;
-        for (int k = 0; k < usual.length && old == 0 && waits == 0; k++) if (usual[k] != code && owner(map, usual[k]) < 0) old = usual[k];
         map[i] = code;
-        if (other < 0) return;
-        map[other] = old;
-        if (other < usual.length) lent[other] = waits;
-        else for (int j = 0; j < SLOTS; j++)
-            if (lent[j] == code) {
-                lent[j] = old == 0 ? waits : old;
-                break;
-            }
+        lent[i] = 0;
     }
 
     private static int loses(int[] map, int[] lent, int[] usual, int i, int code) {
@@ -98,6 +77,17 @@ final class InputMapper {
 
     /** the slot that assign() would leave without a button; -1: none */
     int loses(int i, int code) { return loses(map, lent, DEFAULT_MAP, i, code); }
+
+    /** the button that slot i waits for while another has it, as {button, the slot that has it}, once `code` is given to `to`; null: none */
+    int[] waits(int i, int to, int code) { return waits(map, lent, DEFAULT_MAP, i, to, code); }
+
+    int[] waitsKey(int i, int to, int code) { return waits(keys, keysLent, DEFAULT_KEYS, i, to, code); }
+
+    private static int[] waits(int[] map, int[] lent, int[] usual, int i, int to, int code) {
+        int[] after = map.clone(), then = lent.clone();
+        assign(after, then, usual, to, code);
+        return then[i] == 0 ? null : new int[] {then[i], owner(after, then[i])};
+    }
 
     int losesKey(int i, int code) {
         int loser = loses(keys, keysLent, DEFAULT_KEYS, i, code);

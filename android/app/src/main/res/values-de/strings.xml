@@ -87,7 +87,7 @@
     <string name="stick_full_hint">Ab hier gilt der Stick im Spiel als ganz gedrückt. Kleiner, wenn Mario nicht das volle Tempo erreicht.</string>
     <string name="stick_shows">Gedrückt %1$s · im Spiel %2$s</string>
     <string name="opt_group_shortcuts">Schnellzugriff</string>
-    <string name="shortcuts_note">Hier ist nichts belegt, bis du etwas wählst. Wählst du dieselbe Taste noch einmal, tut sie wieder, was sie vorher tat. Der Speicherstand von hier hat einen eigenen Platz, der nächste ersetzt ihn ohne Rückfrage. Bevor dieser Stand geladen wird, wird auch der Moment davor gespeichert: „Vor dem letzten Laden“ in der Liste der Speicherstände.</string>
+    <string name="shortcuts_note">Hier ist nichts belegt, bis du etwas wählst. Wählst du dieselbe Taste noch einmal, tut sie wieder, was sie vorher tat. Der Speicherstand von hier hat einen eigenen Platz, der nächste ersetzt ihn ohne Rückfrage. Bevor dieser Stand geladen wird, wird auch der Moment davor gespeichert: „Vor dem letzten Laden“ in der Liste der Speicherstände. Er braucht etwa 240 MB und beim Ersetzen kurz das Doppelte.</string>
     <string name="act_save_state">Speicherstand anlegen</string>
     <string name="act_load_state">Diesen Speicherstand laden</string>
     <string name="act_mute">Ton aus und an</string>
@@ -95,6 +95,7 @@
     <string name="opt_quick_slot">Schnellzugriff</string>
     <string name="opt_before_slot">Vor dem letzten Laden</string>
     <string name="button_taken">%1$s ist jetzt „%2$s“. Nimmst du sie für „%3$s“, verliert „%2$s“ sie.</string>
+    <string name="button_back">„%1$s“ bekommt %2$s zurück, wenn du sie „%3$s“ wieder wegnimmst.</string>
     <string name="button_take">Verwenden</string>
     <string name="button_settings_stay">%1$s öffnet die Einstellungen. Wähle zuerst eine andere Taste für „%2$s“, dann ist diese frei.</string>
     <string name="sound_off">Ton aus</string>
@@ -457,6 +458,11 @@
     <string name="state_not_written">%1$s: nicht gespeichert. Ist genug Speicherplatz frei?</string>
     <string name="game_not_saved">Dein Spiel wurde nicht gespeichert. Prüfe den freien Speicherplatz und speichere noch einmal.</string>
     <string name="state_not_loaded">%1$s: konnte nicht geladen werden</string>
+    <string name="state_not_kept">Nicht geladen: Der Moment, in dem du gerade bist, konnte nicht zuerst gespeichert werden (%1$s). Lädst du trotzdem, kannst du nicht mehr zu ihm zurück.</string>
+    <string name="why_no_memory">zu wenig freier Arbeitsspeicher</string>
+    <string name="why_busy">das Spiel war beschäftigt</string>
+    <string name="why_not_written">der Speicherplatz ist voll oder schreibgeschützt</string>
+    <string name="load_anyway">Trotzdem laden</string>
     <string-array name="aspect_modes">
         <item>Original</item>
         <item>Mehr zeigen</item>

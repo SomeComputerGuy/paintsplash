@@ -311,7 +311,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 
 - Your controller is not recognised? Choose **"Controller that is not recognised"** on the controller page and press its buttons one after another.
 - Wii Remote and Wii U Pro Controller: not yet tried with a real one. Linux makes them game controllers by itself. On Windows and Mac, turn on **Settings > Controls > Set up buttons > Wii Remote and Wii U Pro Controller** once your system has paired them. The DolphinBar is not supported. They have no motion or pointer controls here.
-- A Wii Remote has no stick: put the stick directions on its D-pad, or plug in a Nunchuk.
+- A Wii Remote has no stick: put the stick directions on its D-pad. On Windows and Mac you can also plug in a Nunchuk; on Linux its stick does not reach Paint Splash.
 
 **Touch**
 

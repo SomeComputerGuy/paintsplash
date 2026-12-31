@@ -170,9 +170,10 @@ final class GameDialog extends Dialog {
 
     GameDialog info(Runnable tap) { info = tap; return this; }
 
-    interface Capture { void got(int keyCode); }
+    interface Capture { void got(int keyCode, android.view.InputDevice from); }
     private Capture capture;
     private int captureCode;  // the controller button pressed, taken when it is released
+    private android.view.InputDevice captureFrom;
 
     /**
      * Waits for a controller button (InputMapper.assignable; analog triggers and a hat D-pad count
@@ -244,8 +245,10 @@ final class GameDialog extends Dialog {
             return true;
         }
         if (!InputMapper.assignable(code)) return true;
-        if (e.getAction() == KeyEvent.ACTION_DOWN && captureCode == 0) captureCode = code;
-        else if (e.getAction() == KeyEvent.ACTION_UP && code == captureCode) captured();
+        if (e.getAction() == KeyEvent.ACTION_DOWN && captureCode == 0) {
+            captureCode = code;
+            captureFrom = e.getDevice();
+        } else if (e.getAction() == KeyEvent.ACTION_UP && code == captureCode && ofCapture(e)) captured();
         return true;
     }
 
@@ -264,10 +267,14 @@ final class GameDialog extends Dialog {
             rightStick(e);
         if (capture == null || !InputMapper.isController(e.getDevice())) return super.dispatchGenericMotionEvent(e);
         java.util.List<Integer> held = InputMapper.analogButtons(e);
-        if (captureCode == 0 && !held.isEmpty()) captureCode = held.get(0);
-        else if (captureCode != 0 && !held.contains(captureCode) && isAnalog(captureCode)) captured();
+        if (captureCode == 0 && !held.isEmpty()) {
+            captureCode = held.get(0);
+            captureFrom = e.getDevice();
+        } else if (captureCode != 0 && !held.contains(captureCode) && isAnalog(captureCode) && ofCapture(e)) captured();
         return true;
     }
+
+    private boolean ofCapture(android.view.InputEvent e) { return captureFrom == null || captureFrom.getId() == e.getDeviceId(); }
 
     private static boolean isAnalog(int code) {
         return code == KeyEvent.KEYCODE_BUTTON_L2 || code == KeyEvent.KEYCODE_BUTTON_R2 || code == KeyEvent.KEYCODE_DPAD_UP
@@ -349,7 +356,7 @@ final class GameDialog extends Dialog {
         int code = captureCode;
         capture = null;
         dismiss();
-        c.got(code);
+        c.got(code, captureFrom);
     }
     GameDialog within(android.graphics.Rect r) { within = r; return this; }
 

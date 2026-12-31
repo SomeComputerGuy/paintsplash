@@ -87,7 +87,7 @@
     <string name="stick_full_hint">À partir d\'ici, le jeu voit le stick incliné à fond. Réduisez si Mario n\'atteint pas sa vitesse maximale.</string>
     <string name="stick_shows">Incliné %1$s · dans le jeu %2$s</string>
     <string name="opt_group_shortcuts">Raccourcis</string>
-    <string name="shortcuts_note">Rien n\'est attribué ici tant que vous ne choisissez rien. Choisir de nouveau la même touche la libère, et elle refait ce qu\'elle faisait avant. L\'état enregistré ici a son propre emplacement ; le suivant le remplace sans demander. Avant de charger cet état, le moment où vous êtes est enregistré aussi : « Avant le dernier chargement » dans la liste des états.</string>
+    <string name="shortcuts_note">Rien n\'est attribué ici tant que vous ne choisissez rien. Choisir de nouveau la même touche la libère, et elle refait ce qu\'elle faisait avant. L\'état enregistré ici a son propre emplacement ; le suivant le remplace sans demander. Avant de charger cet état, le moment où vous êtes est enregistré aussi : « Avant le dernier chargement » dans la liste des états. Il prend environ 240 Mo, et le double pendant son remplacement.</string>
     <string name="act_save_state">Enregistrer un état</string>
     <string name="act_load_state">Charger cet état</string>
     <string name="act_mute">Couper et remettre le son</string>
@@ -95,6 +95,7 @@
     <string name="opt_quick_slot">Raccourci</string>
     <string name="opt_before_slot">Avant le dernier chargement</string>
     <string name="button_taken">%1$s est maintenant « %2$s ». Si vous le prenez pour « %3$s », « %2$s » le perd.</string>
+    <string name="button_back">« %1$s » récupère %2$s quand vous le retirez à « %3$s ».</string>
     <string name="button_take">Utiliser</string>
     <string name="button_settings_stay">%1$s ouvre les réglages. Choisissez d\'abord un autre bouton pour « %2$s », celui-ci sera alors libre.</string>
     <string name="sound_off">Son coupé</string>
@@ -457,6 +458,11 @@
     <string name="state_not_written">%1$s : non enregistré. Reste-t-il assez d\'espace libre ?</string>
     <string name="game_not_saved">Votre partie n\'a pas été sauvegardée. Vérifiez l\'espace libre, puis réessayez.</string>
     <string name="state_not_loaded">%1$s : chargement impossible</string>
+    <string name="state_not_kept">Pas chargé : le moment où vous êtes n\'a pas pu être enregistré avant (%1$s). Si vous chargez quand même, vous ne pourrez plus y revenir.</string>
+    <string name="why_no_memory">mémoire libre insuffisante</string>
+    <string name="why_busy">le jeu était occupé</string>
+    <string name="why_not_written">le stockage est plein ou protégé en écriture</string>
+    <string name="load_anyway">Charger quand même</string>
     <string-array name="aspect_modes">
         <item>Original</item>
         <item>Montrer plus</item>

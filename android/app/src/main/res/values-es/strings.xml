@@ -87,7 +87,7 @@
     <string name="stick_full_hint">Desde aquí el juego lo cuenta como inclinado del todo. Redúcelo si Mario no llega a su velocidad máxima.</string>
     <string name="stick_shows">Inclinado %1$s · en el juego %2$s</string>
     <string name="opt_group_shortcuts">Accesos directos</string>
-    <string name="shortcuts_note">Aquí no hay nada asignado hasta que lo elijas. Si eliges otra vez lo mismo, se quita y el botón vuelve a hacer lo de antes. El estado que se guarda aquí tiene su propio lugar; el siguiente lo sustituye sin preguntar. Antes de cargar ese estado se guarda también el momento en que estás: «Antes de la última carga» en la lista de estados.</string>
+    <string name="shortcuts_note">Aquí no hay nada asignado hasta que lo elijas. Si eliges otra vez lo mismo, se quita y el botón vuelve a hacer lo de antes. El estado que se guarda aquí tiene su propio lugar; el siguiente lo sustituye sin preguntar. Antes de cargar ese estado se guarda también el momento en que estás: «Antes de la última carga» en la lista de estados. Ocupa unos 240 MB, y el doble mientras se sustituye.</string>
     <string name="act_save_state">Guardar un estado</string>
     <string name="act_load_state">Cargar ese estado</string>
     <string name="act_mute">Quitar y poner el sonido</string>
@@ -95,6 +95,7 @@
     <string name="opt_quick_slot">Acceso directo</string>
     <string name="opt_before_slot">Antes de la última carga</string>
     <string name="button_taken">%1$s es ahora «%2$s». Si lo usas para «%3$s», «%2$s» lo pierde.</string>
+    <string name="button_back">«%1$s» recupera %2$s cuando se lo quites a «%3$s».</string>
     <string name="button_take">Usar</string>
     <string name="button_settings_stay">%1$s abre los ajustes. Elige antes otro botón para «%2$s» y este quedará libre.</string>
     <string name="sound_off">Sin sonido</string>
@@ -457,6 +458,11 @@
     <string name="state_not_written">%1$s: no guardado. ¿Hay espacio libre suficiente?</string>
     <string name="game_not_saved">La partida no se ha guardado. Comprueba el espacio libre y vuelve a guardar.</string>
     <string name="state_not_loaded">%1$s: no se pudo cargar</string>
+    <string name="state_not_kept">No se ha cargado: no se pudo guardar antes el momento en que estás (%1$s). Si lo cargas de todos modos, no podrás volver a él.</string>
+    <string name="why_no_memory">falta memoria libre</string>
+    <string name="why_busy">el juego estaba ocupado</string>
+    <string name="why_not_written">el almacenamiento está lleno o no se puede escribir en él</string>
+    <string name="load_anyway">Cargar de todos modos</string>
     <string-array name="aspect_modes">
         <item>Original</item>
         <item>Expandir</item>

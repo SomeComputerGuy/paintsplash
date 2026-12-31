@@ -627,8 +627,12 @@ uint64_t last_order() {
     return last;
 }
 
-bool do_save(int slot, bool quiet, bool* taken = nullptr) {
-    auto fail = [&](const std::string& why) {
+// kept: how it went, told by the caller instead of a message
+bool do_save(int slot, bool quiet, Result* kept = nullptr) {
+    auto fail = [&](Result r, const std::string& why, const std::string& more = "") {
+        if (kept) *kept = r;
+        if (quiet || kept || r == Result::None) LOG("[savestate] %s: not saved (%s%s)", slot_label(slot).c_str(), why.c_str(), more.c_str());
+        else message(r, slot, "%s: not saved (%s%s)", slot_label(slot, true).c_str(), why.c_str(), more.c_str());
         report_done(slot, false, why);
         return true;
     };
@@ -637,12 +641,8 @@ bool do_save(int slot, bool quiet, bool* taken = nullptr) {
     if (!io) return false;
     std::string busy, why;
     const int headroom = g_headroom_mb.load();
-    if (headroom >= 0 && headroom < min_headroom_mb()) {
-        LOG("[savestate] %s: not saved: %d MB above the low-memory line (needs %d)", slot_label(slot).c_str(), headroom,
-            min_headroom_mb());
-        if (!quiet) message(Result::NoMemory, slot, "%s: not saved (too little free memory, close other apps)", slot_label(slot, true).c_str());
-        return fail(kNoMemory);
-    }
+    if (headroom >= 0 && headroom < min_headroom_mb())
+        return fail(Result::NoMemory, kNoMemory, ": " + std::to_string(headroom) + " MB above the low-memory line, needs " + std::to_string(min_headroom_mb()));
     auto t0 = std::chrono::steady_clock::now();
     auto ms_since = [](std::chrono::steady_clock::time_point t) {
         return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count();
@@ -650,13 +650,8 @@ bool do_save(int slot, bool quiet, bool* taken = nullptr) {
     bool parked = quiet ? threads::quiesce(40, busy, 1, 10) : threads::quiesce(250, busy, 1, 30);
     if (!parked) {
         threads::thaw();
-        if (quiet) {
-            LOG("[savestate] %s: not saved (game busy:%s), %.1f ms", slot_label(slot).c_str(), busy.c_str(), ms_since(t0));
-            return fail("game busy");
-        }
-        if (++g_attempts < 30) return false;
-        message(Result::NotSaved, slot, "%s: not saved (game busy:%s)", slot_label(slot, true).c_str(), busy.c_str());
-        return fail("game busy");
+        if (!quiet && ++g_attempts < 30) return false;
+        return fail(Result::NotSaved, "game busy", ":" + busy);
     }
     struct ThawGuard { bool active = true; ~ThawGuard() { if (active) threads::thaw(); } } thaw;
     if (fs_save_write_holds(std::chrono::steady_clock::now())) return false;
@@ -668,13 +663,8 @@ bool do_save(int slot, bool quiet, bool* taken = nullptr) {
     Writer threads_w;
     if (!threads_ss_save(threads_w, why)) {
         threads::thaw(); thaw.active = false;
-        if (quiet) {
-            LOG("[savestate] %s: not saved (%s)", slot_label(slot).c_str(), why.c_str());
-            return fail(why);
-        }
-        if (++g_attempts < 30) return false;
-        message(Result::NotSaved, slot, "%s: not saved (%s)", slot_label(slot, true).c_str(), why.c_str());
-        return fail(why);
+        if (!quiet && ++g_attempts < 30) return false;
+        return fail(Result::NotSaved, why);
     }
     gfx::request_tv_dump(slot_path(slot, "png"), 0);
     gx2_ss_drain();
@@ -773,17 +763,18 @@ bool do_save(int slot, bool quiet, bool* taken = nullptr) {
     LOG("[savestate] %s: game stopped %.1f ms (threads parked %.1f, renderer drained %.1f, sections %.1f, memory planned %.1f, packed %.1f)",
         slot_label(slot).c_str(), ms_since(t0), tQuiesce, tDrain, tSections, tMemory, tWrite);
     const bool cancelled = slot != kBeforeSlot && !g_save_req.load();
-    if (!f || cancelled) {
+    if (!f || cancelled || (kept && !ok)) {
         if (f) fclose(f);
         commit_tmp_slot(slot, false);
         g_writes--;
-        if (!cancelled && !quiet) message(Result::NotWritten, slot, "%s: write failed", slot_label(slot, true).c_str());
-        return fail(cancelled ? "cancelled" : kWriteFailed);
+        return cancelled ? fail(Result::None, "cancelled") : fail(Result::NotWritten, kWriteFailed);
     }
     io.unlock();
     auto done = take_done(slot);
-    if (taken) *taken = ok;
-    quiet |= slot == kBeforeSlot;
+    if (kept) {
+        *kept = Result::Saved;
+        quiet = true;
+    }
     try {
         std::thread(finish_save, slot, quiet, f, ok, done).detach();
     } catch (const std::system_error&) {
@@ -1369,12 +1360,14 @@ static void take_requests() {
     // pressed again at once: the play worth keeping is the one before the first press
     if (s && s->keep && clock::now() - last_keep < std::chrono::seconds(10) && slot_info(kBeforeSlot).used) s->keep = false;
     if (s && s->keep) {
-        bool taken = false;
-        if (!do_save(kBeforeSlot, false, &taken)) return;
+        Result kept = Result::None;
+        if (!do_save(kBeforeSlot, false, &kept)) return;
         g_attempts = 0;
         s->keep = false;
-        if (taken) last_keep = clock::now();
+        if (kept == Result::Saved) last_keep = clock::now();
         else {
+            constexpr int kUnkept = (int)Result::UnkeptNoMemory - (int)Result::NoMemory;
+            message(Result((int)kept + kUnkept), s->slot, "%s: not loaded (the moment before could not be saved)", slot_label(s->slot, true).c_str());
             s->load_result.complete(false, "the moment before could not be saved");
             return drop();
         }

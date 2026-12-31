@@ -87,7 +87,7 @@
     <string name="stick_full_hint">Da qui in poi per il gioco lo stick è inclinato del tutto. Riducilo se Mario non raggiunge la velocità massima.</string>
     <string name="stick_shows">Inclinato %1$s · nel gioco %2$s</string>
     <string name="opt_group_shortcuts">Scorciatoie</string>
-    <string name="shortcuts_note">Qui non è assegnato nulla finché non scegli. Se scegli di nuovo lo stesso tasto, torna a fare quello che faceva prima. Lo stato salvato da qui ha un posto tutto suo; il successivo lo sostituisce senza chiedere. Prima di caricare quello stato viene salvato anche il momento in cui sei: «Prima dell\'ultimo caricamento» nella lista degli stati.</string>
+    <string name="shortcuts_note">Qui non è assegnato nulla finché non scegli. Se scegli di nuovo lo stesso tasto, torna a fare quello che faceva prima. Lo stato salvato da qui ha un posto tutto suo; il successivo lo sostituisce senza chiedere. Prima di caricare quello stato viene salvato anche il momento in cui sei: «Prima dell\'ultimo caricamento» nella lista degli stati. Occupa circa 240 MB, e il doppio mentre viene sostituito.</string>
     <string name="act_save_state">Salva uno stato</string>
     <string name="act_load_state">Carica quello stato</string>
     <string name="act_mute">Audio spento e acceso</string>
@@ -95,6 +95,7 @@
     <string name="opt_quick_slot">Scorciatoia</string>
     <string name="opt_before_slot">Prima dell\'ultimo caricamento</string>
     <string name="button_taken">%1$s ora è «%2$s». Se lo usi per «%3$s», «%2$s» lo perde.</string>
+    <string name="button_back">«%1$s» riavrà %2$s quando lo togli a «%3$s».</string>
     <string name="button_take">Usa</string>
     <string name="button_settings_stay">%1$s apre le impostazioni. Scegli prima un altro tasto per «%2$s», poi questo è libero.</string>
     <string name="sound_off">Audio spento</string>
@@ -457,6 +458,11 @@
     <string name="state_not_written">%1$s: non salvato. C\'è abbastanza spazio libero?</string>
     <string name="game_not_saved">La partita non è stata salvata. Controlla lo spazio libero e salva di nuovo.</string>
     <string name="state_not_loaded">%1$s: impossibile caricare</string>
+    <string name="state_not_kept">Non caricato: non è stato possibile salvare prima il momento in cui sei (%1$s). Se carichi comunque, non potrai tornarci.</string>
+    <string name="why_no_memory">memoria libera insufficiente</string>
+    <string name="why_busy">il gioco era occupato</string>
+    <string name="why_not_written">lo spazio è esaurito o non ci si può scrivere</string>
+    <string name="load_anyway">Carica comunque</string>
     <string-array name="aspect_modes">
         <item>Originale</item>
         <item>Espandi</item>

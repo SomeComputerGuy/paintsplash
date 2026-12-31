@@ -68,7 +68,8 @@ constexpr Language kLanguages[] = {{"en", "English"}, {"fr", "Français"}, {"de"
                                    {"ja", "日本語"}, {"ru", "Русский"}, {"nl", "Nederlands"}, {"pt", "Português"}};
 
 std::vector<std::string> g_dropped;
-std::string g_game, g_folder, g_languages, g_pending;
+std::string g_game, g_folder, g_languages;
+std::function<void()> g_pending;  // what the settings say once they are open
 std::future<std::shared_ptr<const ui::GameArt>> g_loading;
 std::future<std::vector<ui::Peeker>> g_peekers;
 std::shared_ptr<const ui::GameArt> g_art;
@@ -87,8 +88,10 @@ std::string slot_name(int slot) {
 }
 
 std::string result_text(const ss::LastResult& r) {
-    static const char* const names[] = {"", "state_saved", "state_loaded", "state_no_memory", "state_not_saved", "state_not_written", "state_not_loaded"};
-    return text(names[(int)r.result], {slot_name(r.slot)});
+    static const char* const names[] = {"", "state_saved", "state_loaded", "state_no_memory", "state_not_saved", "state_not_written", "state_not_loaded",
+                                         "why_no_memory", "why_busy", "why_not_written"};
+    const std::string s = text(names[(int)r.result], {slot_name(r.slot)});
+    return r.result < ss::Result::UnkeptNoMemory ? s : text("state_not_kept", {s});
 }
 
 ui::ImagePtr slot_picture(const std::string& state) {
@@ -602,6 +605,20 @@ int key_way(SDL_Scancode key) {
     return -1;
 }
 
+void when_open(std::function<void()> say) {
+    if (is_open()) return say();
+    g_pending = std::move(say);
+    g_wanted = true;
+}
+
+void load_unkept(const ss::LastResult& r) {
+    ask("act_load_state", result_text(r), {{text("opt_cancel"), Button::Cancel}, {text("load_anyway"), Button::Normal}}, [slot = r.slot](int i) {
+        if (i != 1) return;
+        ss::request_load(slot);
+        g_leaving = true;
+    }, 0);
+}
+
 void watch_results() {
     static int told = 0;
     if (const int failed = fs_save_failures(); std::exchange(told, failed) != failed) tell(text("game_not_saved"));
@@ -616,7 +633,8 @@ void watch_results() {
     g_result = r.serial;
     if (!is_open() && r.slot == ss::kQuickSlot && (r.result == ss::Result::Loaded || r.result == ss::Result::Saved)) overlay::say(result_text(r));
     if (r.result == ss::Result::Loaded) return;
-    if (r.result != ss::Result::Saved) tell(result_text(r));
+    if (r.result >= ss::Result::UnkeptNoMemory) when_open([r] { load_unkept(r); });
+    else if (r.result != ss::Result::Saved) tell(result_text(r));
     if (!is_open()) return;
     g_view.refill();
     g_refill_at = SDL_GetTicks() + kPictureLater;
@@ -655,9 +673,7 @@ ui::Rows with_reset(ui::Rows page) {
 }
 
 void tell(const std::string& words) {
-    if (is_open()) return tell_now(words);
-    g_pending = words;
-    g_wanted = true;
+    when_open([words] { tell_now(words); });
 }
 
 bool is_open() { return g_window != nullptr; }
@@ -746,8 +762,8 @@ Wish tick() {
         if (!g_art || !windows::shown() || ss::start_hold_state() != 0) return g_wish;
         if (g_wanted) {
             g_wanted = false;
-            show(!g_pending.empty());
-            if (is_open() && !g_pending.empty()) tell_now(std::exchange(g_pending, ""));
+            show(g_pending != nullptr);
+            if (is_open() && g_pending) std::exchange(g_pending, nullptr)();
         } else if (controls::Pad pad; pad::take_new(pad)) {
             show(true);
             if (is_open()) controls_menu::offer(pad, [] { g_leaving = true; });

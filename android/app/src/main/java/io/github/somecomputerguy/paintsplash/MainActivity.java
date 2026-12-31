@@ -2350,10 +2350,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     // the input source changed: a controller (or touch, null)
     private void inputSource(InputDevice d) {
+        if (d != null) usePadMap(d);  // (a page of the menu may have turned to another one)
         if (d == lastController || (d != null && lastController != null && d.getId() == lastController.getId())) return;
         if (debuggable()) Log.d(TAG, "input source: " + (d == null ? "touch" : d.getName()));
         lastController = d;
-        if (d != null) usePadMap(d);
         rumbler().setController(lastController);
     }
 
@@ -3468,7 +3468,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private static final int[] STATE_RESULTS = {R.string.state_saved, R.string.state_loaded, R.string.state_no_memory, R.string.state_not_saved,
-            R.string.state_not_written, R.string.state_not_loaded};
+            R.string.state_not_written, R.string.state_not_loaded, R.string.why_no_memory, R.string.why_busy, R.string.why_not_written};
 
     String stateResult(int slot, int result) { return getString(STATE_RESULTS[result - 1], slotLabel(slot)); }
 
@@ -3481,11 +3481,21 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void loadState(int slot, boolean keepMoment) {
         whenStateDone(0, 15000, () -> Native.loadState(slot, keepMoment), r -> {
-            if (r[2] != 0) android.widget.Toast.makeText(this, stateResult(r[1], r[2]), android.widget.Toast.LENGTH_SHORT).show();
+            if (r[2] >= STATE_UNKEPT) loadUnkept(r[1], r[2]);
+            else if (r[2] != 0) android.widget.Toast.makeText(this, stateResult(r[1], r[2]), android.widget.Toast.LENGTH_SHORT).show();
         });
     }
 
-    private static final int STATE_SAVED = 1, STATE_NOT_SAVED = 4, STATE_NOT_WRITTEN = 5;
+    private void loadUnkept(int slot, int result) {
+        if (isFinishing() || isDestroyed()) return;
+        GameDialog d = new GameDialog(this).title(R.string.act_load_state).message(getString(R.string.state_not_kept, stateResult(slot, result)))
+                .button(R.string.opt_cancel, null).button(R.string.load_anyway, () -> loadState(slot)).destructive();
+        holdMenuPause();
+        d.setOnDismissListener(x -> releaseMenuPause());
+        d.show();
+    }
+
+    private static final int STATE_SAVED = 1, STATE_NOT_SAVED = 4, STATE_NOT_WRITTEN = 5, STATE_UNKEPT = 7;
 
     private void whenStateDone(long atLeast, long atMost, Runnable start, java.util.function.Consumer<int[]> then) {
         final int before = Native.saveStateResult()[0];

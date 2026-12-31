@@ -98,7 +98,7 @@ Fit fit(const std::string& file);
 SlotInfo slot_info(int slot);           // 1..kAllSlots
 bool delete_state(int slot);              // false: it is being written, or the file cannot be deleted
 void request_save(int slot, std::function<void(bool ok, const std::string& why)> done = nullptr);
-// keep: first saves the moment before into kBeforeSlot; not loaded if that fails
+// keep: first saves the moment before into kBeforeSlot; not loaded if that fails, last_result() then says why (Unkept...)
 void request_load(int slot, std::function<void(bool ok, const std::string& why)> done = nullptr, bool keep = false);
 // the app goes to the background (UI thread): saves into kLastSlot; returns once the game has been
 // stopped and its state taken (the rest is written in the background), at most ~1 s
@@ -109,7 +109,7 @@ void set_auto_interval(int minutes);    // 0: no auto saves
 // a save isn't started: the capture's copies could get the game killed
 void set_memory_headroom(int mb);
 int auto_interval();
-enum class Result { None, Saved, Loaded, NoMemory, NotSaved, NotWritten, NotLoaded };
+enum class Result { None, Saved, Loaded, NoMemory, NotSaved, NotWritten, NotLoaded, UnkeptNoMemory, UnkeptNotSaved, UnkeptNotWritten };
 Result leave_outcome();                 // of the last save_on_leave: None while it goes on, then Saved, NoMemory, NotSaved (the game was busy) or NotWritten
 struct LastResult {
     Result result = Result::None;

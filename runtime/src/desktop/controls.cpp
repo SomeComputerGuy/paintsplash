@@ -78,36 +78,17 @@ void Map<N>::give_back(int slot) {
 
 template <int N>
 void Map<N>::assign(int slot, int to, const Map& usual) {
-    const int other = slot_of(to);
-    const auto borrows = [&](int i) { return usual.code[i] == kNone; };
-    if (borrows(slot)) {
-        if (other == slot) return give_back(slot);
-        if (other != kNone && borrows(other)) {
-            std::swap(code[slot], code[other]);
-            return;
-        }
-        give_back(slot);
-        if (other != kNone) {
-            code[other] = kNone;
-            lent[other] = to;
-        }
-        code[slot] = to;
-        return;
+    const auto borrows = [&](int i) { return i != kNone && usual.code[i] == kNone; };
+    const int had = slot_of(to);
+    if (borrows(slot)) give_back(slot);
+    if (borrows(had)) give_back(had);
+    if (had == slot) return;
+    if (const int owner = slot_of(to); owner != kNone) {
+        code[owner] = code[slot];
+        lent[owner] = borrows(slot) ? to : lent[slot];
     }
-    if (other == slot) return;
-    int old = code[slot];
-    const int waits = std::exchange(lent[slot], kNone);
-    if (old == kNone && waits == kNone)
-        for (int c : usual.code)
-            if (c != to && slot_of(c) == kNone) {
-                old = c;
-                break;
-            }
     code[slot] = to;
-    if (other == kNone) return;
-    code[other] = old;
-    if (!borrows(other)) lent[other] = waits;
-    else if (const auto owner = std::find(lent.begin(), lent.end(), to); owner != lent.end()) *owner = old == kNone ? waits : old;
+    lent[slot] = kNone;
 }
 
 template <int N>

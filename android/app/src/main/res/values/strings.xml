@@ -86,7 +86,7 @@
     <string name="stick_full_hint">From here on the game sees a full push. Smaller if Mario does not reach full speed.</string>
     <string name="stick_shows">Pushed %1$s · in the game %2$s</string>
     <string name="opt_group_shortcuts">Shortcuts</string>
-    <string name="shortcuts_note">Nothing is set here until you choose it. Choosing the same one again takes it away, and the button does again what it did before. The save state made here has a place of its own; the next one replaces it without asking. Before that state is loaded, the moment you are at is saved too: “Before the last load” in the list of save states.</string>
+    <string name="shortcuts_note">Nothing is set here until you choose it. Choosing the same one again takes it away, and the button does again what it did before. The save state made here has a place of its own; the next one replaces it without asking. Before that state is loaded, the moment you are at is saved too: “Before the last load” in the list of save states. It takes about 240 MB, and twice that while it is replaced.</string>
     <string name="act_save_state">Save a state</string>
     <string name="act_load_state">Load that state</string>
     <string name="act_mute">Sound off and on</string>
@@ -94,6 +94,7 @@
     <string name="opt_quick_slot">Shortcut</string>
     <string name="opt_before_slot">Before the last load</string>
     <string name="button_taken">%1$s is “%2$s” now. If you use it for “%3$s”, “%2$s” loses it.</string>
+    <string name="button_back">“%1$s” gets %2$s back when you take it away from “%3$s”.</string>
     <string name="button_take">Use it</string>
     <string name="button_settings_stay">%1$s opens the settings. Choose another button for “%2$s” first, then this one is free.</string>
     <string name="sound_off">Sound off</string>
@@ -447,6 +448,11 @@
     <string name="state_not_written">%1$s: not saved. Is there enough free space?</string>
     <string name="game_not_saved">Your game was not saved. Check the free storage, then save again.</string>
     <string name="state_not_loaded">%1$s: couldn\'t be loaded</string>
+    <string name="state_not_kept">Not loaded: the moment you are at could not be saved first (%1$s). If you load anyway, you can\'t come back to it.</string>
+    <string name="why_no_memory">too little free memory</string>
+    <string name="why_busy">the game was busy</string>
+    <string name="why_not_written">the storage is full or can\'t be written to</string>
+    <string name="load_anyway">Load anyway</string>
     <string-array name="aspect_modes">
         <item>Original</item>
         <item>Expand</item>

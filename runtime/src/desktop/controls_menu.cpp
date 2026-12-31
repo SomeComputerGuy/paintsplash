@@ -72,18 +72,19 @@ void captured() {
     g_view.refill();
 }
 
-void change(const std::vector<std::string>& names, const std::string& pressed, int loser, bool settings_go, std::function<void()> go) {
-    const std::string to = names[g_slot];
+void change(const controls::ButtonMap& after, int code, int loser, const std::vector<std::string>& names, const std::function<std::string(int)>& name, bool settings_stay, std::function<void()> keep) {
     captured();
-    if (settings_go) return ask_titled(to, text("button_settings_stay", {pressed, names[loser]}), {{text("opt_ok"), Button::Close}}, nullptr);
-    const auto done = [go = std::move(go)] {
-        go();
+    const auto go = [keep = std::move(keep)] {
+        keep();
         pad::maps_changed();
         g_view.refill();
     };
-    if (loser == controls::kNone) return done();
-    ask_titled(to, text("button_taken", {pressed, names[loser], to}), {{text("opt_cancel"), Button::Cancel}, {text("button_take"), Button::Normal}}, [done](int i) {
-        if (i == 1) done();
+    if (loser == controls::kNone) return go();
+    if (settings_stay && loser == controls::kPlus) return ask_titled(names[g_slot], text("button_settings_stay", {name(code), names[loser]}), {{text("opt_ok"), Button::Close}}, nullptr);
+    std::string words = text("button_taken", {name(code), names[loser], names[g_slot]});
+    if (const int back = after.lent[loser]; back != controls::kNone) words += "\n" + text("button_back", {names[loser], name(back), names[after.slot_of(back)]});
+    ask_titled(names[g_slot], words, {{text("opt_cancel"), Button::Cancel}, {text("button_take"), Button::Normal}}, [go](int i) {
+        if (i == 1) go();
     }, 0);
 }
 
@@ -92,7 +93,7 @@ void choose_button(const controls::Pad& pad, int code) {
     const controls::ButtonMap usual = controls::usual_buttons();
     const int loser = map.loses(g_slot, code, usual);
     map.assign(g_slot, code, usual);
-    change(controls::names(controls::easy()), controls::mark(pad, code), loser, loser == controls::kPlus, [pad, map] { controls::keep(pad, map); });
+    change(map, code, loser, controls::names(controls::easy()), [&](int c) { return controls::mark(pad, c); }, true, [pad, map] { controls::keep(pad, map); });
 }
 
 void choose_key(int code) {
@@ -101,7 +102,7 @@ void choose_key(int code) {
     int loser = map.loses(g_slot, code, usual);
     if (loser == controls::kNone && g_slot != 0 && code == controls::second_key(map, 0)) loser = 0;
     map.assign(g_slot, code, usual);
-    change(controls::names(), controls::key_name(code), loser, false, [map] { controls::keep(map); });
+    change(map, code, loser, controls::names(), controls::key_name, false, [map] { controls::keep(map); });
 }
 
 void head(std::vector<Row>& rows, int slot) {
