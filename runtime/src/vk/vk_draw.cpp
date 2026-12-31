@@ -6351,7 +6351,7 @@ VkShaderModule compiled(const std::string& src, bool vertex) {
 }
 
 VkPipeline make(Maker& k, const std::string& vertex, const char* fragment, VkRenderPass pass, bool ordered, bool layered) {
-    VkShaderModule mods[2] = {compiled(vertex, true), k.solid ? VK_NULL_HANDLE : compiled(fragment, false)};
+    VkShaderModule mods[2] = {compiled(vertex, true), k.solid ? VK_NULL_HANDLE : compiled(rp::with_light_range(fragment), false)};
     VkPipeline pipe = VK_NULL_HANDLE;
     if (mods[0] && (mods[1] || k.solid)) {
         PipelineDesc& d = k.desc;

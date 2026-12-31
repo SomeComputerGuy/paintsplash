@@ -674,10 +674,8 @@ struct State {
 
 VkShaderModule module(const char* src, bool vertex, uint64_t* journalIdOut) {
     std::vector<uint32_t> spirv;
-    std::string log, text = src;
-    // in HDR generated pictures keep light above white, display encoded and halved (hdr::kBetween)
-    if (const size_t line = text.find('\n'); line != std::string::npos)
-        text.insert(line + 1, hdr::wanted() ? "#define TOP 16.0\n#define KEPT * 0.5\n" : "#define TOP 1.0\n#define KEPT\n");
+    std::string log;
+    const std::string text = with_light_range(src);
     if (!compile_glsl(text.c_str(), vertex, spirv, log)) {
         LOG("[framegen] shader failed: %s", log.c_str());
         return VK_NULL_HANDLE;
@@ -1025,6 +1023,14 @@ bool keep(Image& kept, Image& from, VkImageAspectFlags aspect) {
 }  // namespace
 
 bool enabled() { return S.enabled; }
+std::string with_light_range(const char* src) {
+    std::string text = src;
+    // in HDR generated pictures keep light above white, display encoded and halved (hdr::kBetween)
+    if (const size_t line = text.find('\n'); line != std::string::npos)
+        text.insert(line + 1, hdr::wanted() ? "#define TOP 16.0\n#define KEPT * 0.5\n" : "#define TOP 1.0\n#define KEPT\n");
+    return text;
+}
+
 Image& scene_depth() { return *kept_in(S.depth, S.sceneFrame); }
 bool copy_into(Image& kept, Image& from, VkImageAspectFlags aspect) {
     const ProfName name("fog and blur");
