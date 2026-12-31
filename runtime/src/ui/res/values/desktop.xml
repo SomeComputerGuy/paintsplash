@@ -44,10 +44,7 @@
     <string name="state_no_memory">%1$s: not saved, too little free memory. Close other programs and try again.</string>
     <string name="opt_slot_incompatible">%1$s · from another version of Paint Splash, can\'t be loaded</string>
     <string name="pc_menu_tag">Menu</string>
-    <string name="pc_keys">Keys</string>
-    <string name="pc_keys_hint">Which key presses which Wii U button</string>
     <string name="pc_keys_note">Choose a Wii U button, then press the key for it. If that key is already in use, the two swap, so every Wii U button keeps a key. Esc always opens the settings, %1$s the second window, %2$s full screen. In the settings, the arrow keys, Enter and Esc always work, and so do the keys chosen here.</string>
-    <string name="pc_keys_press">Press the key for %1$s (now: %2$s).\n\nEsc or Cancel keeps it as it is.</string>
     <string name="pc_drop_file">The file chooser could not be opened. Drop the file on this window instead.</string>
     <string name="pc_not_deleted">Some files could not be deleted. Try it again.</string>
     <string name="backup_import_how">Choose a backup (PaintSplash-...zip) made here or by Paint Splash on Android, or drop it on this window. Single files work too: those of a game save (data00.bin, pr.bin, cf.bin), also from Cemu, or slot1–5.bin and .png of save states. Choose them together.</string>

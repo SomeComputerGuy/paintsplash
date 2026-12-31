@@ -2198,7 +2198,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void pushInput() {
         if (controls == null) return;
-        int actions = mapper.actions, fresh = actions & ~actionsHeld;
+        int actions = mapper.actions | mapper.keyActions, fresh = actions & ~actionsHeld;
         actionsHeld = actions;
         for (int i = InputMapper.SAVE_STATE; i < InputMapper.SLOTS; i++) {
             int which = i;
@@ -2378,16 +2378,72 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (input == lastInput) return;
         boolean keys = input == KEYS || lastInput == KEYS;
         lastInput = input;
-        Native.setOption("last_input", input);
+        tellInput();
         if (keys) tellButtonMarks();
         else renewHints();
     }
+
+    private void tellInput() { Native.inputUsed(lastInput, lastInput == KEYS ? InputMapper.keyMark(mapper.keys[8]) : ""); }
+
+    void assignKey(int slot, int code) {
+        mapper.assignKey(slot, code);
+        keysChanged(mapper.keysString());
+    }
+
+    void resetKeys() {
+        mapper.loadKeys("");
+        keysChanged("");
+    }
+
+    private void keysChanged(String stored) {
+        prefs.edit().putString("key_map", stored).apply();
+        tellInput();
+        tellButtonMarks();
+    }
+
+    private final java.util.ArrayDeque<Integer> wheel = new java.util.ArrayDeque<>();  // notches still to be pressed, the first one is being pressed
+    private static final int NOTCHES = 3;
+    private static final long NOTCH_MS = 50;
+
+    private boolean mouse(MotionEvent e) {
+        int button = InputMapper.mouseButton(e), notch = InputMapper.wheel(e);
+        if (notch != 0) {
+            if (!mapper.hasKey(notch)) return false;
+            if (wheel.size() < NOTCHES) {
+                wheel.add(notch);
+                if (wheel.size() == 1) pressNotch();
+            }
+            return true;
+        }
+        if (button == 0 || !mapper.key(button, e.getActionMasked() == MotionEvent.ACTION_BUTTON_PRESS)) return false;
+        lastInput(KEYS);
+        pushInput();
+        return true;
+    }
+
+    private void pressNotch() {
+        if (wheel.isEmpty()) return;
+        int code = wheel.peek();
+        mapper.key(code, true);
+        lastInput(KEYS);
+        pushInput();
+        keyHandler.postDelayed(() -> {
+            mapper.key(code, false);
+            pushInput();
+            keyHandler.postDelayed(() -> {
+                wheel.poll();
+                pressNotch();
+            }, NOTCH_MS);
+        }, NOTCH_MS);
+    }
+
+    private boolean ownClick;  // until the button is up again
 
     private String[] buttonNames;  // of the pictures the game shows; null: the Wii U's own
 
     /** the name of what presses the Wii U's button i now: a key, the touch control if it is there, a controller's button; null: nothing */
     private String button(int i, boolean touch) {
-        if (lastInput == KEYS) return InputMapper.KEYS[i];
+        if (lastInput == KEYS) return mapper.keys[i] == 0 ? null : InputMapper.keyName(this, mapper.keys[i]);
         if (buttonNames == null || lastInput != PAD && touch) return new String[] {"A", "B", "X", "Y", "L", "R", "ZL", "ZR", "−", "+", "L3", "R3", "↑", "↓", "←", "→"}[i];
         return buttonNames[i].isEmpty() ? null : buttonNames[i];
     }
@@ -2524,6 +2580,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             setAway(false);
         }
         if (awayTouch) return true;
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) ownClick = started && mapper.ownClick(e);
+        if (ownClick) return true;
         if (putDown()) return super.dispatchTouchEvent(e);
         // hidden because a controller is in use: touching the screen brings the controls back (not on the GamePad
         // view with the game elsewhere while a controller is connected: a phone in a controller clamp, its touches
@@ -2557,13 +2615,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         int code = e.getKeyCode();
         boolean controller = InputMapper.isController(e.getDevice()) || KeyEvent.isGamepadButton(code);
+        if (code == KeyEvent.KEYCODE_BACK && !controller && mapper.ownBack(e)) return true;
         if (code == KeyEvent.KEYCODE_BACK && !controller) {  // the menu's shortcut, in the + menu a step back instead
             if (e.getAction() == KeyEvent.ACTION_UP) onMenu();
             return true;
         }
         if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_VOLUME_MUTE)
             return super.dispatchKeyEvent(e);
-        if (!controller && e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0 && hotkey(code)) return true;
+        if (!controller && e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0 && !mapper.hasKey(code) && hotkey(code)) return true;
         if (controller && e.getAction() == KeyEvent.ACTION_DOWN && InputMapper.isController(e.getDevice())) {
             inputSource(e.getDevice());
             maybeOfferSetup(e.getDevice());
@@ -2698,6 +2757,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent e) {
         if (manual != null) return manual.motion(e) || super.dispatchGenericMotionEvent(e);
+        if (started && mouse(e)) return true;
         if (started && mapper.onMotion(e)) {
             if (ControllerSetup.active) mapper.reset();
             else if (mapper.motionActive) controllerUsed(e.getDevice());
@@ -2906,6 +2966,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void loadButtonMap() {
         mapper.loadMap(padKey == null ? prefs.getString("pad_map", "") : prefs.getString("pad_map@" + padKey, mapper.thorLetters ? "" : prefs.getString("pad_map", "")));
+        mapper.loadKeys(prefs.getString("key_map", ""));
         mapper.loadSticks(prefs.getString(padKey == null ? "pad_sticks" : "pad_sticks@" + padKey, prefs.getString("pad_sticks", "")));
         tellButtonMarks();
     }
@@ -2916,7 +2977,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         InputDevice d = padInUse();
         int chosen = buttonPictures();
         buttonNames = chosen != 0 ? mapper.marks(chosen - 1, easyButtons()) : d != null ? mapper.marks(d, easyButtons()) : null;
-        if (chosen == 0 && lastInput == KEYS) Native.setButtonMarks(InputMapper.KEY_MARKS, InputMapper.KEYBOARD);
+        if (chosen == 0 && lastInput == KEYS) {
+            StringBuilder marks = new StringBuilder();
+            for (int i = 0; i < InputMapper.WIIU.length; i++) marks.append(i == 0 ? "" : ",").append(InputMapper.keyMark(mapper.keys[i]).replace(",", ""));
+            Native.setButtonMarks(marks.toString(), InputMapper.KEYBOARD);
+        }
         else Native.setButtonMarks(buttonNames == null ? "" : String.join(",", buttonNames), chosen != 0 ? chosen - 1 : InputMapper.style(d));
         renewHints();
     }

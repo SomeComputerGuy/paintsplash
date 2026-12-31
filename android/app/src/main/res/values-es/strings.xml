@@ -95,6 +95,17 @@
     <string name="opt_quick_slot">Acceso directo</string>
     <string name="sound_off">Sin sonido</string>
     <string name="sound_on">Con sonido</string>
+    <string name="opt_group_keys">Teclado y ratón</string>
+    <string name="opt_keys">Teclas y botones del ratón</string>
+    <string name="opt_keys_hint">Qué tecla o botón del ratón pulsa cada botón de Wii U</string>
+    <string name="opt_keys_press">Pulsa la tecla o el botón del ratón para %1$s, o gira la rueda (ahora: %2$s).\n\nEsc o Cancelar lo deja como está.</string>
+    <string name="keys_note">Elige un botón de Wii U y pulsa la tecla que quieras para él. Si esa tecla ya se usa, las dos se intercambian, así cada botón conserva una tecla. Esc abre siempre los ajustes.</string>
+    <string name="mouse_note">El ratón también sirve: los botones derecho, central y laterales y la rueda. El botón izquierdo siempre toca la pantalla del GamePad.</string>
+    <string name="mouse_right">Botón derecho del ratón</string>
+    <string name="mouse_middle">Botón central del ratón</string>
+    <string name="mouse_other">Botón %1$s del ratón</string>
+    <string name="wheel_up">Rueda del ratón arriba</string>
+    <string name="wheel_down">Rueda del ratón abajo</string>
     <string name="left_stick_way">Stick izquierdo %1$s</string>
     <string name="right_stick_way">Stick derecho %1$s</string>
     <!-- the controller setup (ControllerSetup) -->

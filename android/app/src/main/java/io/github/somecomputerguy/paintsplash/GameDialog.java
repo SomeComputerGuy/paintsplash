@@ -181,6 +181,40 @@ final class GameDialog extends Dialog {
      */
     GameDialog captureButton(Capture c) { capture = c; return this; }
 
+    private boolean ofKeys;  // the capture is for a key or a mouse button; Esc and Back cancel
+
+    GameDialog captureKey(Capture c) {
+        ofKeys = true;
+        return captureButton(c);
+    }
+
+    private boolean capturesKey(KeyEvent e) {
+        if (e.getKeyCode() == KeyEvent.KEYCODE_BACK && e.isFromSource(android.view.InputDevice.SOURCE_MOUSE)) return true;
+        if (!InputMapper.keyAssignable(e)) return false;
+        if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0 && captureCode == 0) captureCode = e.getKeyCode();
+        else if (e.getAction() == KeyEvent.ACTION_UP && e.getKeyCode() == captureCode) captured();
+        return true;
+    }
+
+    private boolean capturesMouse(android.view.MotionEvent e) {
+        int button = InputMapper.mouseButton(e), wheel = InputMapper.wheel(e);
+        if (wheel != 0 && captureCode == 0) {
+            captureCode = wheel;
+            captured();
+            return true;
+        }
+        if (button == 0 || button == InputMapper.MOUSE_LEFT) return false;
+        if (e.getActionMasked() == android.view.MotionEvent.ACTION_BUTTON_PRESS && captureCode == 0) captureCode = button;
+        else if (e.getActionMasked() == android.view.MotionEvent.ACTION_BUTTON_RELEASE && button == captureCode) captured();
+        return true;
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        boolean other = capture != null && ofKeys && e.isFromSource(android.view.InputDevice.SOURCE_MOUSE) && (captureCode > InputMapper.MOUSE || (e.getButtonState() & ~android.view.MotionEvent.BUTTON_PRIMARY) != 0);
+        return other || super.dispatchTouchEvent(e);
+    }
+
     interface KeyWatch { void key(int keyCode, boolean down, long at); }
     private KeyWatch watch;
     private final java.util.Set<Integer> analogHeld = new java.util.HashSet<>();
@@ -201,6 +235,7 @@ final class GameDialog extends Dialog {
             else if (e.getAction() == KeyEvent.ACTION_UP) watch.key(code, false, e.isCanceled() ? 0 : e.getEventTime());
             return true;
         }
+        if (capture != null && ofKeys) return capturesKey(e) || super.dispatchKeyEvent(e);
         if (capture == null || !(InputMapper.isController(e.getDevice()) || KeyEvent.isGamepadButton(code)))
             return scrollWords(e) || super.dispatchKeyEvent(e);
         if (code == KeyEvent.KEYCODE_BACK) code = KeyEvent.KEYCODE_BUTTON_SELECT;
@@ -224,6 +259,7 @@ final class GameDialog extends Dialog {
                 if (analogHeld.add(c)) watch.key(c, true, e.getEventTime());
             return true;
         }
+        if (capture != null && ofKeys) return capturesMouse(e) || super.dispatchGenericMotionEvent(e);
         if (capture == null && InputMapper.isController(e.getDevice()) && e.getAction() == android.view.MotionEvent.ACTION_MOVE)
             rightStick(e);
         if (capture == null || !InputMapper.isController(e.getDevice())) return super.dispatchGenericMotionEvent(e);

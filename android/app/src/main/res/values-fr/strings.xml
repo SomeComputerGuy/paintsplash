@@ -95,6 +95,17 @@
     <string name="opt_quick_slot">Raccourci</string>
     <string name="sound_off">Son coupé</string>
     <string name="sound_on">Son rétabli</string>
+    <string name="opt_group_keys">Clavier et souris</string>
+    <string name="opt_keys">Touches et boutons de la souris</string>
+    <string name="opt_keys_hint">Quelle touche ou quel bouton de la souris correspond à quel bouton de la Wii U</string>
+    <string name="opt_keys_press">Appuyez sur la touche ou le bouton de la souris pour %1$s, ou tournez la molette (actuellement : %2$s).\n\nÉchap ou Annuler ne change rien.</string>
+    <string name="keys_note">Choisissez un bouton de la Wii U, puis appuyez sur la touche voulue. Si elle est déjà utilisée, les deux sont échangées : chaque bouton garde ainsi une touche. Échap ouvre toujours les réglages.</string>
+    <string name="mouse_note">La souris convient aussi : les boutons droit, central et latéraux et la molette. Le bouton gauche touche toujours l\'écran du GamePad.</string>
+    <string name="mouse_right">Bouton droit de la souris</string>
+    <string name="mouse_middle">Bouton central de la souris</string>
+    <string name="mouse_other">Bouton %1$s de la souris</string>
+    <string name="wheel_up">Molette vers le haut</string>
+    <string name="wheel_down">Molette vers le bas</string>
     <string name="left_stick_way">Stick gauche %1$s</string>
     <string name="right_stick_way">Stick droit %1$s</string>
     <!-- the controller setup (ControllerSetup) -->

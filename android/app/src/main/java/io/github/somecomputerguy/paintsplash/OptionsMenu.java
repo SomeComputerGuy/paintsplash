@@ -2177,6 +2177,8 @@ final class OptionsMenu extends Dialog {
             choice(row(R.string.opt_rumble_strength, 0), new String[] {a.getString(R.string.rumble_weak), a.getString(R.string.rumble_normal), a.getString(R.string.rumble_strong)}, a.rumbleStrength(), false,
                     a::setRumbleStrength);
         }
+        group(R.string.opt_group_keys);
+        pageRow(R.string.opt_keys, R.string.opt_keys_hint, a.getString(a.inputMapper().usualKeys() ? R.string.opt_buttons_default : R.string.opt_buttons_custom), this::keysPage);
         if (a.tv) return;
         group(R.string.opt_group_touch);
         usualNext = OnscreenControls.UNTIL_TOUCHED;
@@ -2328,9 +2330,11 @@ final class OptionsMenu extends Dialog {
         }
     };
 
-    private void buttonValue(LinearLayout r, int code) {
-        GameUi.OutlinedText b = valueButton(a.inputMapper().listName(a, code), false, true);
-        values.put(b, new String[] {a.inputMapper().listName(a, code)});
+    private void buttonValue(LinearLayout r, int code) { value(r, a.inputMapper().listName(a, code)); }
+
+    private void value(LinearLayout r, String name) {
+        GameUi.OutlinedText b = valueButton(name, false, true);
+        values.put(b, new String[] {name});
         r.addView(b, new LinearLayout.LayoutParams(-2, valueH()));
     }
 
@@ -2361,6 +2365,29 @@ final class OptionsMenu extends Dialog {
             r.setOnClickListener(x -> pickButton(n, names[n]));
         }
         submenu(R.string.opt_buttons_reset, 0, "", () -> { a.resetButtons(); fill(); });
+    }
+
+    private void keysPage() {
+        pageTitle(R.string.opt_keys);
+        note(a.getString(R.string.keys_note) + "\n\n" + a.getString(R.string.mouse_note));
+        InputMapper m = a.inputMapper();
+        String[] names = PadRules.names(a, false);
+        for (int i = 0; i < InputMapper.SLOTS; i++) {
+            final int n = i;
+            slotHead(i);
+            LinearLayout r = rowText(names[i], null);
+            String name = InputMapper.keyName(a, m.keys[i]) + (i == 0 && m.spaceToo() ? ", " + InputMapper.keyName(a, KeyEvent.KEYCODE_SPACE) : "");
+            value(r, name);
+            r.setOnClickListener(x -> new GameDialog(getContext()).title(names[n])
+                    .message(a.getString(R.string.opt_keys_press, names[n], InputMapper.keyName(a, m.keys[n])))
+                    .button(R.string.opt_cancel, null)
+                    .captureKey(code -> {
+                        a.assignKey(n, code);
+                        fill();
+                    })
+                    .show());
+        }
+        submenu(R.string.opt_buttons_reset, 0, "", () -> { a.resetKeys(); fill(); });
     }
 
     private void slotHead(int slot) {

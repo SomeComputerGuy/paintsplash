@@ -95,6 +95,17 @@
     <string name="opt_quick_slot">Быстрое действие</string>
     <string name="sound_off">Звук выключен</string>
     <string name="sound_on">Звук включён</string>
+    <string name="opt_group_keys">Клавиатура и мышь</string>
+    <string name="opt_keys">Клавиши и кнопки мыши</string>
+    <string name="opt_keys_hint">Какая клавиша или кнопка мыши нажимает какую кнопку Wii U</string>
+    <string name="opt_keys_press">Нажмите клавишу или кнопку мыши для %1$s либо покрутите колесо (сейчас: %2$s).\n\nEsc или «Отмена» — оставить как есть.</string>
+    <string name="keys_note">Выберите кнопку Wii U, затем нажмите клавишу для неё. Если клавиша уже занята, они меняются местами, и у каждой кнопки остаётся клавиша. Esc всегда открывает настройки.</string>
+    <string name="mouse_note">Мышь тоже подходит: правая, средняя и боковые кнопки и колесо. Левая кнопка всегда касается экрана GamePad.</string>
+    <string name="mouse_right">Правая кнопка мыши</string>
+    <string name="mouse_middle">Средняя кнопка мыши</string>
+    <string name="mouse_other">Кнопка мыши %1$s</string>
+    <string name="wheel_up">Колесо мыши вверх</string>
+    <string name="wheel_down">Колесо мыши вниз</string>
     <string name="left_stick_way">Левый стик %1$s</string>
     <string name="right_stick_way">Правый стик %1$s</string>
     <!-- the controller setup (ControllerSetup) -->

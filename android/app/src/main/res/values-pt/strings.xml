@@ -92,6 +92,17 @@
     <string name="opt_quick_slot">Atalho</string>
     <string name="sound_off">Som desligado</string>
     <string name="sound_on">Som ligado</string>
+    <string name="opt_group_keys">Teclado e rato</string>
+    <string name="opt_keys">Teclas e botões do rato</string>
+    <string name="opt_keys_hint">Que tecla ou botão do rato prime cada botão da Wii U</string>
+    <string name="opt_keys_press">Prime a tecla ou o botão do rato para %1$s, ou roda a roda do rato (agora: %2$s).\n\nEsc ou Cancelar deixa como está.</string>
+    <string name="keys_note">Escolhe um botão da Wii U e prime a tecla para ele. Se essa tecla já estiver em uso, as duas trocam, e assim cada botão fica com uma tecla. Esc abre sempre as definições.</string>
+    <string name="mouse_note">O rato também serve: os botões direito, do meio e laterais e a roda. O botão esquerdo toca sempre no ecrã do GamePad.</string>
+    <string name="mouse_right">Botão direito do rato</string>
+    <string name="mouse_middle">Botão do meio do rato</string>
+    <string name="mouse_other">Botão %1$s do rato</string>
+    <string name="wheel_up">Roda do rato para cima</string>
+    <string name="wheel_down">Roda do rato para baixo</string>
     <string name="left_stick_way">Stick esquerdo %1$s</string>
     <string name="right_stick_way">Stick direito %1$s</string>
     <string name="cs_title">Configurar comando</string>

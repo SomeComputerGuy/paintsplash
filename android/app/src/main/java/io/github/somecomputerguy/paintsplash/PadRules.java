@@ -9,10 +9,12 @@ final class PadRules {
 
     static int select(boolean held) { return held ? SETTINGS : GAME_MENU; }
 
-    static String[] names(MainActivity a) {
+    static String[] names(MainActivity a) { return names(a, a.easyButtons()); }
+
+    static String[] names(MainActivity a, boolean easy) {
         String[] n = a.getResources().getStringArray(R.array.wiiu_buttons);
         String menu = a.getString(R.string.drc_open_menu);
-        if (a.easyButtons()) {
+        if (easy) {
             n[8] = n[9];
             n[9] = a.getString(R.string.menu_button_settings);
             n[13] += " (" + menu + ")";

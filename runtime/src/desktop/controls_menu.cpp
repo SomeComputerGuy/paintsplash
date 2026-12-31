@@ -104,14 +104,14 @@ std::vector<Row> buttons_page() {
 
 std::vector<Row> keys_page() {
     const controls::KeyMap map = controls::keys();
-    std::vector<Row> rows = {title("pc_keyboard"), {.kind = Row::Note, .label = text("pc_keys_note", {second_window_key(), fullscreen_key()})}};
+    std::vector<Row> rows = {title("opt_keys"), {.kind = Row::Note, .label = text("pc_keys_note", {second_window_key(), fullscreen_key()}) + "\n\n" + text("mouse_note")}};
     const std::vector<std::string> names = controls::names();
     for (int i = 0; i < controls::kSlots; i++) {
         head(rows, i);
         std::string key = controls::key_name(map.code[i]);
         if (const int second = controls::second_key(map, i); second != controls::kNone) key += ", " + controls::key_name(second);
         rows.push_back({.kind = Row::Open, .label = names[i], .values = {key}, .act = [i](int) {
-                            capture(Mode::Key, i, text("pc_keys_press", {controls::names()[i], controls::key_name(controls::keys().code[i])}));
+                            capture(Mode::Key, i, text("opt_keys_press", {controls::names()[i], controls::key_name(controls::keys().code[i])}));
                         }});
     }
     rows.push_back({.kind = Row::Open, .label = text("opt_buttons_reset"), .act = [](int) {
@@ -304,8 +304,8 @@ std::vector<Row> rows() {
         const controls::ButtonMap map = controls::buttons(pad);
         rows.push_back({.kind = Row::Note, .label = text("pc_controller_note", {controls::mark(pad, map.code[controls::kPlus]), controls::mark(pad, map.code[controls::kGameMenu])})});
     }
-    rows.push_back(heading("pc_keyboard"));
-    Row keys = page("pc_keys", text("pc_keys_hint"), keys_page);
+    rows.push_back(heading("opt_group_keys"));
+    Row keys = page("opt_keys", text("opt_keys_hint"), keys_page);
     keys.values = {text(controls::keys() == controls::usual_keys() ? "opt_buttons_default" : "opt_buttons_custom")};
     rows.push_back(keys);
     return rows;
@@ -328,17 +328,18 @@ void offer(const controls::Pad& pad, std::function<void()> then) {
 
 bool event(const SDL_Event& e) {
     if (g_mode == Mode::None) return false;
-    if (e.type == SDL_EVENT_KEY_DOWN && g_mode == Mode::Key) {
-        if (e.key.repeat) return true;
-        if (e.key.scancode == SDL_SCANCODE_ESCAPE) captured();
-        else if (controls::key_assignable(e.key.scancode)) {
+    if (g_mode == Mode::Key) {
+        const int code = e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat ? (int)e.key.scancode : e.type == SDL_EVENT_MOUSE_BUTTON_DOWN ? controls::kMouse + e.button.button : e.type == SDL_EVENT_MOUSE_WHEEL ? pad::wheel_code(e.wheel) : controls::kNone;
+        if (code == SDL_SCANCODE_ESCAPE) captured();
+        else if (code != controls::kNone && controls::key_assignable(code)) {
             controls::KeyMap map = controls::keys();
-            choose(map, e.key.scancode, controls::usual_keys());
+            choose(map, code, controls::usual_keys());
             controls::keep(map);
             pad::maps_changed();
             captured();
+            return true;
         }
-        return true;
+        if (e.type == SDL_EVENT_KEY_DOWN || e.type == SDL_EVENT_MOUSE_WHEEL) return true;
     }
     return e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || e.type == SDL_EVENT_GAMEPAD_BUTTON_UP || e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION ? g_mode != Mode::Key : false;
 }

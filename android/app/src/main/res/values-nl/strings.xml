@@ -92,6 +92,17 @@
     <string name="opt_quick_slot">Snelkoppeling</string>
     <string name="sound_off">Geluid uit</string>
     <string name="sound_on">Geluid aan</string>
+    <string name="opt_group_keys">Toetsenbord en muis</string>
+    <string name="opt_keys">Toetsen en muisknoppen</string>
+    <string name="opt_keys_hint">Welke toets of muisknop welke Wii U-knop indrukt</string>
+    <string name="opt_keys_press">Druk op de toets of muisknop voor %1$s, of draai aan het muiswiel (nu: %2$s).\n\nMet Esc of Annuleren blijft het zoals het is.</string>
+    <string name="keys_note">Kies een Wii U-knop en druk op de toets ervoor. Is die toets al in gebruik, dan wisselen de twee, zodat elke knop een toets houdt. Esc opent altijd de instellingen.</string>
+    <string name="mouse_note">De muis kan ook: de rechter-, middelste en zijknoppen en het muiswiel. De linkerknop raakt altijd het GamePad-scherm aan.</string>
+    <string name="mouse_right">Rechtermuisknop</string>
+    <string name="mouse_middle">Middelste muisknop</string>
+    <string name="mouse_other">Muisknop %1$s</string>
+    <string name="wheel_up">Muiswiel omhoog</string>
+    <string name="wheel_down">Muiswiel omlaag</string>
     <string name="left_stick_way">Linkerstick %1$s</string>
     <string name="right_stick_way">Rechterstick %1$s</string>
     <string name="cs_title">Controller instellen</string>

@@ -167,14 +167,17 @@ KeyMap usual_keys() {
                  SDL_SCANCODE_W, SDL_SCANCODE_S, SDL_SCANCODE_A, SDL_SCANCODE_D, SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT});
 }
 
+static bool of_mouse(int code) { return (code > kMouse + SDL_BUTTON_LEFT && code < kMouse + 32) || code == kWheelUp || code == kWheelDown; }
+
 KeyMap keys() {
     const KeyMap m = read(kKeyMap, usual_keys(), usual_keys());
-    return std::all_of(m.code.begin(), m.code.end(), [](int c) { return c < SDL_SCANCODE_COUNT; }) ? m : usual_keys();
+    return std::all_of(m.code.begin(), m.code.end(), [](int c) { return c < SDL_SCANCODE_COUNT || of_mouse(c); }) ? m : usual_keys();
 }
 
 void keep(const KeyMap& map) { write(kKeyMap, map); }
 
 bool key_assignable(int code) {
+    if (code >= SDL_SCANCODE_COUNT) return of_mouse(code);
     return code != SDL_SCANCODE_UNKNOWN && code != SDL_SCANCODE_ESCAPE && code != SDL_SCANCODE_F10 && code != SDL_SCANCODE_F11 && code != SDL_SCANCODE_LALT &&
            code != SDL_SCANCODE_LGUI && code != SDL_SCANCODE_RGUI;
 }
@@ -281,9 +284,19 @@ std::string short_marks(const Pad& pad, const ButtonMap& map, bool easy) {
     return all;
 }
 
+static std::string mouse_mark(int code) {
+    switch (code) {
+    case kWheelUp: return "WUP";
+    case kWheelDown: return "WDN";
+    case kMouse + SDL_BUTTON_RIGHT: return "MR";
+    case kMouse + SDL_BUTTON_MIDDLE: return "MM";
+    default: return "M" + std::to_string(code - kMouse);
+    }
+}
+
 std::string key_marks(const KeyMap& map) {
     std::string all;
-    for (int i = 0; i < kButtons; i++) all += (i ? "," : "") + button_art::key_label(key_name(map.code[i]));
+    for (int i = 0; i < kButtons; i++) all += (i ? "," : "") + (of_mouse(map.code[i]) ? mouse_mark(map.code[i]) : button_art::key_label(key_name(map.code[i])));
     return all;
 }
 
@@ -322,6 +335,12 @@ static std::string layout_name(int code) {
 
 // as the player's layout names the key; one the game cannot draw by its place, unless that names another key
 std::string key_name(int code) {
+    if (of_mouse(code))
+        return code == kWheelUp                     ? text("wheel_up")
+               : code == kWheelDown                 ? text("wheel_down")
+               : code == kMouse + SDL_BUTTON_RIGHT  ? text("mouse_right")
+               : code == kMouse + SDL_BUTTON_MIDDLE ? text("mouse_middle")
+                                                    : text("mouse_other", {std::to_string(code - kMouse)});
     const std::string name = layout_name(code);
     if (code == kNone || !button_art::key_label(name).empty()) return name;
     const std::string other = SDL_GetScancodeName((SDL_Scancode)code), label = button_art::key_label(other);

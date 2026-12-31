@@ -80,6 +80,7 @@ struct Press {
     bool down;
 };
 bool next(Press& press);
+int wheel_code(const SDL_MouseWheelEvent& wheel);
 controls::Pad last();
 controls::Pad about(SDL_JoystickID id);
 controls::Push stick_of(SDL_JoystickID id, bool right);  // as it is pushed, before the dead zone

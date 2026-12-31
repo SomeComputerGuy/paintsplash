@@ -44,10 +44,7 @@
     <string name="state_no_memory">%1$s: não guardado, pouca memória livre. Fecha outros programas e tenta de novo.</string>
     <string name="opt_slot_incompatible">%1$s · de outra versão do Paint Splash, não pode ser carregado</string>
     <string name="pc_menu_tag">Menu</string>
-    <string name="pc_keys">Teclas</string>
-    <string name="pc_keys_hint">Que tecla prime cada botão da Wii U</string>
     <string name="pc_keys_note">Escolhe um botão da Wii U e prime a tecla para ele. Se essa tecla já estiver em uso, as duas trocam, e assim cada botão fica com uma tecla. Esc abre sempre as definições, %1$s a segunda janela, %2$s o ecrã inteiro. Nas definições funcionam sempre as setas, Enter e Esc, e também as teclas escolhidas aqui.</string>
-    <string name="pc_keys_press">Prime a tecla para %1$s (agora: %2$s).\n\nEsc ou Cancelar deixa como está.</string>
     <string name="pc_drop_file">Não foi possível abrir o seletor de ficheiros. Larga antes o ficheiro nesta janela.</string>
     <string name="pc_not_deleted">Não foi possível apagar alguns ficheiros. Tenta de novo.</string>
     <string name="backup_import_how">Escolhe uma cópia de segurança (PaintSplash-...zip) feita aqui ou com o Paint Splash no Android, ou larga-a nesta janela. Também servem ficheiros soltos: os de um jogo guardado (data00.bin, pr.bin, cf.bin), também do Cemu, ou slot1–5.bin e .png de estados guardados. Escolhe-os juntos.</string>

@@ -94,6 +94,17 @@
     <string name="opt_quick_slot">Shortcut</string>
     <string name="sound_off">Sound off</string>
     <string name="sound_on">Sound on</string>
+    <string name="opt_group_keys">Keyboard and mouse</string>
+    <string name="opt_keys">Keys and mouse buttons</string>
+    <string name="opt_keys_hint">Which key or mouse button presses which Wii U button</string>
+    <string name="opt_keys_press">Press the key or mouse button for %1$s, or turn the wheel (now: %2$s).\n\nEsc or Cancel keeps it as it is.</string>
+    <string name="keys_note">Choose a Wii U button, then press the key for it. If that key is already in use, the two swap, so every Wii U button keeps a key. Esc always opens the settings.</string>
+    <string name="mouse_note">The mouse works too: the right, middle and side buttons and the wheel. The left button always touches the GamePad screen.</string>
+    <string name="mouse_right">Right mouse button</string>
+    <string name="mouse_middle">Middle mouse button</string>
+    <string name="mouse_other">Mouse button %1$s</string>
+    <string name="wheel_up">Mouse wheel up</string>
+    <string name="wheel_down">Mouse wheel down</string>
     <string name="left_stick_way">Left stick %1$s</string>
     <string name="right_stick_way">Right stick %1$s</string>
     <!-- the controller setup (ControllerSetup) -->

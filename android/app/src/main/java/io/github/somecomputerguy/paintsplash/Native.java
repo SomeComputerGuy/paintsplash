@@ -10,6 +10,7 @@ final class Native {
     static final int STICK_R = 0x00020000, EASY = 0x00100000, STICK_L = 0x00040000, FAST = 0x00200000;
 
     static native String checkGame(String gameDir);
+    static native void inputUsed(int input, String menuKey);
     static native void foldersStart(String list, String base);
     static native int folderFit(String list, String base, int kind, String to);
     static native boolean folderUse(String list, String base, int kind, String to);

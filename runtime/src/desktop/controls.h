@@ -11,6 +11,7 @@
 namespace desktop::controls {
 
 constexpr int kNone = -1, kLeftTrigger = 100, kRightTrigger = 101;
+constexpr int kMouse = 1000, kWheelUp = 1100, kWheelDown = 1101;  // among the keys: kMouse + SDL's number of the button
 constexpr int kButtons = 16, kGameMenu = 8, kPlus = 9;
 extern const uint32_t kBits[kButtons];
 

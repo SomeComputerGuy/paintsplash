@@ -269,8 +269,157 @@ final class InputMapper {
         return names;
     }
 
-    static final String[] KEYS = {"K", "J", "L", "I", "Q", "E", "Shift", "C", "Tab", "Enter", "X", "V", "1", "2", "3", "4"};
-    static final String KEY_MARKS = "K,J,L,I,Q,E,SHF,C,TAB,ENT,X,V,1,2,3,4";
+    private static final int[] DEFAULT_KEYS = {KeyEvent.KEYCODE_K, KeyEvent.KEYCODE_J, KeyEvent.KEYCODE_L, KeyEvent.KEYCODE_I, KeyEvent.KEYCODE_Q, KeyEvent.KEYCODE_E,
+            KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_C, KeyEvent.KEYCODE_TAB, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_X, KeyEvent.KEYCODE_V,
+            KeyEvent.KEYCODE_1, KeyEvent.KEYCODE_2, KeyEvent.KEYCODE_3, KeyEvent.KEYCODE_4,
+            KeyEvent.KEYCODE_W, KeyEvent.KEYCODE_S, KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_D,
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT};
+    static final int MOUSE = 1000, MOUSE_LEFT = MOUSE + 1, MOUSE_MIDDLE = MOUSE + 2, MOUSE_RIGHT = MOUSE + 3, MOUSE_BACK = MOUSE + 4, MOUSE_FORWARD = MOUSE + 5, WHEEL_UP = 1100, WHEEL_DOWN = 1101;
+    final int[] keys = java.util.Arrays.copyOf(DEFAULT_KEYS, SLOTS);
+    private final java.util.Set<Integer> keysDown = new java.util.HashSet<>();
+    int keyActions;
+    private int keyWays;
+
+    void loadKeys(String s) {
+        System.arraycopy(java.util.Arrays.copyOf(DEFAULT_KEYS, SLOTS), 0, keys, 0, SLOTS);
+        String[] f = s == null ? new String[0] : s.split(",");
+        if (f.length != SLOTS) return;
+        try {
+            int[] n = new int[SLOTS];
+            for (int i = 0; i < SLOTS; i++) n[i] = Integer.parseInt(f[i].trim());
+            System.arraycopy(n, 0, keys, 0, SLOTS);
+        } catch (NumberFormatException e) {
+            // the usual ones
+        }
+    }
+
+    String keysString() { return java.util.Arrays.stream(keys).mapToObj(String::valueOf).collect(java.util.stream.Collectors.joining(",")); }
+
+    boolean usualKeys() { return java.util.Arrays.equals(keys, java.util.Arrays.copyOf(DEFAULT_KEYS, SLOTS)); }
+
+    /** as assign(), for the keys and the mouse */
+    void assignKey(int i, int code) {
+        if (i >= DEFAULT_KEYS.length && keys[i] == code) {
+            keys[i] = 0;
+            return;
+        }
+        int old = keys[i];
+        for (int k = 0; k < DEFAULT_KEYS.length && old == 0; k++) if (DEFAULT_KEYS[k] != code && !hasKey(DEFAULT_KEYS[k])) old = DEFAULT_KEYS[k];
+        for (int j = 0; j < SLOTS; j++) if (j != i && keys[j] == code) keys[j] = old;
+        keys[i] = code;
+    }
+
+    boolean hasKey(int code) {
+        for (int k : keys) if (k == code) return true;
+        return false;
+    }
+
+    /** the space bar is A as well, unless it was given something else */
+    boolean spaceToo() { return !hasKey(KeyEvent.KEYCODE_SPACE); }
+
+    private int keyBits(int code) {
+        int bits = 0;
+        for (int i = 0; i < SLOTS; i++) if (keys[i] == code) bits |= BITS[i];
+        if (bits == 0 && code == KeyEvent.KEYCODE_SPACE) return Native.A;
+        return bits == 0 && code == KeyEvent.KEYCODE_H ? Native.HOME : bits;
+    }
+
+    static boolean keyAssignable(KeyEvent e) {
+        int code = e.getKeyCode();
+        return !e.isSystem() && code != KeyEvent.KEYCODE_UNKNOWN && code != KeyEvent.KEYCODE_ESCAPE && code != KeyEvent.KEYCODE_DPAD_CENTER && code != KeyEvent.KEYCODE_ALT_LEFT
+                && code != KeyEvent.KEYCODE_META_LEFT && code != KeyEvent.KEYCODE_META_RIGHT && !isController(e.getDevice()) && !KeyEvent.isGamepadButton(code);
+    }
+
+    /** the button a mouse event presses or releases, as one of MOUSE; 0: none */
+    static int mouseButton(MotionEvent e) {
+        if (e.getActionMasked() != MotionEvent.ACTION_BUTTON_PRESS && e.getActionMasked() != MotionEvent.ACTION_BUTTON_RELEASE || !e.isFromSource(InputDevice.SOURCE_MOUSE)) return 0;
+        switch (e.getActionButton()) {
+            case MotionEvent.BUTTON_PRIMARY: return MOUSE_LEFT;
+            case MotionEvent.BUTTON_SECONDARY: return MOUSE_RIGHT;
+            case MotionEvent.BUTTON_TERTIARY: return MOUSE_MIDDLE;
+            case MotionEvent.BUTTON_BACK: return MOUSE_BACK;
+            case MotionEvent.BUTTON_FORWARD: return MOUSE_FORWARD;
+            default: return 0;
+        }
+    }
+
+    static int wheel(MotionEvent e) {
+        float way = e.getActionMasked() == MotionEvent.ACTION_SCROLL && e.isFromSource(InputDevice.SOURCE_MOUSE) ? e.getAxisValue(MotionEvent.AXIS_VSCROLL) : 0;
+        return way > 0 ? WHEEL_UP : way < 0 ? WHEEL_DOWN : 0;
+    }
+
+    /** a press of the right button without the left one, where it does something of its own: no touch */
+    boolean ownClick(MotionEvent e) {
+        if (!e.isFromSource(InputDevice.SOURCE_MOUSE) || (e.getButtonState() & MotionEvent.BUTTON_PRIMARY) != 0) return false;
+        int b = e.getButtonState();
+        return (b & MotionEvent.BUTTON_SECONDARY) != 0 && hasKey(MOUSE_RIGHT) || (b & MotionEvent.BUTTON_TERTIARY) != 0 && hasKey(MOUSE_MIDDLE)
+                || (b & MotionEvent.BUTTON_BACK) != 0 && hasKey(MOUSE_BACK) || (b & MotionEvent.BUTTON_FORWARD) != 0 && hasKey(MOUSE_FORWARD);
+    }
+
+    /** the Back key that Android makes of a mouse button which does something of its own */
+    boolean ownBack(KeyEvent e) { return (e.getSource() & InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE && (hasKey(MOUSE_BACK) || hasKey(MOUSE_RIGHT)); }
+
+    boolean key(int code, boolean down) {
+        if (down ? keyBits(code) == 0 : !keysDown.contains(code)) return false;
+        if (down) keysDown.add(code);
+        else keysDown.remove(code);
+        int b = 0;
+        for (int k : keysDown) b |= keyBits(k);
+        keyWays = b & WAYS;
+        keyActions = b & ACTIONS;
+        keyButtons = b & ~(WAYS | ACTIONS);
+        return true;
+    }
+
+    /** the key's name as computers show it; "": none */
+    static String keyMark(int code) {
+        switch (code) {
+            case 0: return "";
+            case KeyEvent.KEYCODE_DPAD_UP: return "↑";
+            case KeyEvent.KEYCODE_DPAD_DOWN: return "↓";
+            case KeyEvent.KEYCODE_DPAD_LEFT: return "←";
+            case KeyEvent.KEYCODE_DPAD_RIGHT: return "→";
+            case KeyEvent.KEYCODE_SPACE: return "Space";
+            case KeyEvent.KEYCODE_ENTER: return "Return";
+            case KeyEvent.KEYCODE_NUMPAD_ENTER: return "Keypad Enter";
+            case KeyEvent.KEYCODE_TAB: return "Tab";
+            case KeyEvent.KEYCODE_DEL: return "Backspace";
+            case KeyEvent.KEYCODE_FORWARD_DEL: return "Delete";
+            case KeyEvent.KEYCODE_MOVE_HOME: return "Home";
+            case KeyEvent.KEYCODE_MOVE_END: return "End";
+            case KeyEvent.KEYCODE_PAGE_UP: return "PageUp";
+            case KeyEvent.KEYCODE_PAGE_DOWN: return "PageDown";
+            case KeyEvent.KEYCODE_SHIFT_LEFT: return "Left Shift";
+            case KeyEvent.KEYCODE_SHIFT_RIGHT: return "Right Shift";
+            case KeyEvent.KEYCODE_CTRL_LEFT: return "Left Ctrl";
+            case KeyEvent.KEYCODE_CTRL_RIGHT: return "Right Ctrl";
+            case KeyEvent.KEYCODE_ALT_RIGHT: return "Right Alt";
+            case MOUSE_RIGHT: return "MR";
+            case MOUSE_MIDDLE: return "MM";
+            case WHEEL_UP: return "WUP";
+            case WHEEL_DOWN: return "WDN";
+            default: break;
+        }
+        if (code > MOUSE) return "M" + (code - MOUSE);
+        if (code >= KeyEvent.KEYCODE_NUMPAD_0 && code <= KeyEvent.KEYCODE_NUMPAD_9) return "Keypad " + (code - KeyEvent.KEYCODE_NUMPAD_0);
+        char c = android.view.KeyCharacterMap.load(android.view.KeyCharacterMap.VIRTUAL_KEYBOARD).getDisplayLabel(code);
+        if (c > ' ') return String.valueOf(c);
+        String[] words = KeyEvent.keyCodeToString(code).replace("KEYCODE_", "").split("_");
+        StringBuilder b = new StringBuilder();
+        for (String w : words) if (!w.isEmpty()) b.append(b.length() == 0 ? "" : " ").append(w.charAt(0)).append(w.substring(1).toLowerCase(java.util.Locale.ROOT));
+        return b.toString();
+    }
+
+    static String keyName(Context c, int code) {
+        switch (code) {
+            case 0: return "—";
+            case MOUSE_RIGHT: return c.getString(R.string.mouse_right);
+            case MOUSE_MIDDLE: return c.getString(R.string.mouse_middle);
+            case WHEEL_UP: return c.getString(R.string.wheel_up);
+            case WHEEL_DOWN: return c.getString(R.string.wheel_down);
+            default: return code > MOUSE ? c.getString(R.string.mouse_other, String.valueOf(code - MOUSE)) : keyMark(code);
+        }
+    }
 
     /** what the controller button presses, as BITS */
     int bitFor(int code) {
@@ -412,7 +561,7 @@ final class InputMapper {
     }
 
     float lx, ly, rx, ry;          // controller sticks
-    private boolean kW, kA, kS, kD, kUp, kDown, kLeft, kRight;
+
     boolean motionActive;          // the last onMotion pushed a stick, a trigger or the hat
     private static final float STICK_USED = 0.5f, STICK_LET_GO = 0.4f;
     private final java.util.Map<Integer, boolean[]> used = new java.util.HashMap<>();  // each controller's sticks, until they are let go
@@ -437,28 +586,6 @@ final class InputMapper {
                 || (s & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
     }
 
-    private static int keyboardBit(int code) {
-        switch (code) {
-            case KeyEvent.KEYCODE_K: case KeyEvent.KEYCODE_SPACE: return Native.A;
-            case KeyEvent.KEYCODE_J: return Native.B;
-            case KeyEvent.KEYCODE_L: return Native.X;
-            case KeyEvent.KEYCODE_I: return Native.Y;
-            case KeyEvent.KEYCODE_Q: return Native.L;
-            case KeyEvent.KEYCODE_E: return Native.R;
-            case KeyEvent.KEYCODE_SHIFT_LEFT: return Native.ZL;
-            case KeyEvent.KEYCODE_C: return Native.ZR;
-            case KeyEvent.KEYCODE_ENTER: return Native.PLUS;
-            case KeyEvent.KEYCODE_TAB: return Native.MINUS;
-            case KeyEvent.KEYCODE_H: return Native.HOME;
-            case KeyEvent.KEYCODE_1: return Native.UP;
-            case KeyEvent.KEYCODE_2: return Native.DOWN;
-            case KeyEvent.KEYCODE_3: return Native.LEFT;
-            case KeyEvent.KEYCODE_4: return Native.RIGHT;
-            case KeyEvent.KEYCODE_X: return Native.STICK_L;
-            case KeyEvent.KEYCODE_V: return Native.STICK_R;
-            default: return 0;
-        }
-    }
 
     /** True if the event was used. */
     boolean onKey(KeyEvent e) {
@@ -475,21 +602,7 @@ final class InputMapper {
             recompute();
             return true;
         }
-        switch (code) {
-            case KeyEvent.KEYCODE_W: kW = down; return true;
-            case KeyEvent.KEYCODE_A: kA = down; return true;
-            case KeyEvent.KEYCODE_S: kS = down; return true;
-            case KeyEvent.KEYCODE_D: kD = down; return true;
-            case KeyEvent.KEYCODE_DPAD_UP: kUp = down; return true;
-            case KeyEvent.KEYCODE_DPAD_DOWN: kDown = down; return true;
-            case KeyEvent.KEYCODE_DPAD_LEFT: kLeft = down; return true;
-            case KeyEvent.KEYCODE_DPAD_RIGHT: kRight = down; return true;
-            default: break;
-        }
-        int bit = keyboardBit(code);
-        if (bit == 0) return false;
-        keyButtons = down ? (keyButtons | bit) : (keyButtons & ~bit);
-        return true;
+        return key(code, down);
     }
 
     private static float axis(MotionEvent e, InputDevice dev, int axis) {
@@ -581,10 +694,10 @@ final class InputMapper {
         return true;
     }
 
-    float keyLX() { return (kD ? 1f : 0f) - (kA ? 1f : 0f); }
-    float keyLY() { return (kW ? 1f : 0f) - (kS ? 1f : 0f); }
-    float keyRX() { return (kRight ? 1f : 0f) - (kLeft ? 1f : 0f); }
-    float keyRY() { return (kUp ? 1f : 0f) - (kDown ? 1f : 0f); }
+    float keyLX() { return way(keyWays, LEFT_UP, 3, 2); }
+    float keyLY() { return way(keyWays, LEFT_UP, 0, 1); }
+    float keyRX() { return way(keyWays, RIGHT_UP, 3, 2); }
+    float keyRY() { return way(keyWays, RIGHT_UP, 0, 1); }
 
     boolean deviceGone(int id) {
         used.remove(id);
@@ -595,9 +708,9 @@ final class InputMapper {
 
     /** Drop everything held (the activity lost focus). */
     void reset() {
-        padButtons = keyButtons = pulse = held = actions = 0;
+        padButtons = keyButtons = pulse = held = actions = keyActions = keyWays = 0;
+        keysDown.clear();
         pads.clear();
         lx = ly = rx = ry = 0;
-        kW = kA = kS = kD = kUp = kDown = kLeft = kRight = false;
     }
 }

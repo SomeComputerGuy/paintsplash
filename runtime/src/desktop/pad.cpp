@@ -29,7 +29,8 @@ namespace {
 
 constexpr int kTriggerDown = 16384;
 constexpr float kStickUsed = 0.5f, kStickLetGo = 0.4f;
-constexpr Uint64 kTap = 100;
+constexpr Uint64 kTap = 100, kNotch = 50;
+constexpr size_t kNotches = 3;
 constexpr size_t kPatterns = 5;
 constexpr Uint16 kMotors[] = {0x4000, 0x8000, 0xFFFF};
 constexpr Uint32 kTest = 400;
@@ -49,6 +50,9 @@ using Stick = controls::Push;
 
 std::vector<Open> g_pads;
 controls::KeyMap g_keys = controls::usual_keys();
+std::set<int> g_mouse;     // its buttons that are down, and the wheel for a moment at each notch
+std::deque<int> g_wheel;   // notches still to be pressed; the first one is down until g_notch_until
+Uint64 g_notch_until = 0;
 std::deque<Press> g_presses;
 std::mutex g_mutex;
 std::condition_variable g_wake;
@@ -102,7 +106,7 @@ void send() {
     const bool alt = SDL_GetModState() & SDL_KMOD_ALT;
     const auto held = [&](int slot) {
         const int key = g_keys.code[slot], second = controls::second_key(g_keys, slot);
-        return (key != controls::kNone && down[key] && !(alt && key == SDL_SCANCODE_RETURN)) || (second != controls::kNone && down[second]);
+        return (key > controls::kMouse ? g_mouse.contains(key) : key != controls::kNone && down[key] && !(alt && key == SDL_SCANCODE_RETURN)) || (second != controls::kNone && down[second]);
     };
     for (int i = 0; i < controls::kButtons; i++)
         if (i != controls::kGameMenu && i != controls::kPlus && held(i)) bits |= controls::kBits[i];
@@ -184,6 +188,41 @@ void pressed(Open& p, int code, bool down) {
     } else if (!down && code == g_hold_code && p.about.id == g_hold_pad) {
         hold_ends(code == p.map.code[controls::kGameMenu] ? controls::kGameMenu : p.map.slot_of(code));
     }
+}
+
+void key_pressed(int code, bool alt) {
+    note_input(game_menu::Input::Keys);
+    const int slot = g_keys.slot_of(code);
+    if (slot != controls::kNone || code == controls::second_key(g_keys, 0)) use_keys(true);
+    if (code == SDL_SCANCODE_ESCAPE) g_settings = true;
+    else if ((slot == controls::kGameMenu || slot == controls::kPlus) && !alt) hold_begins(code, 0);
+    else if (slot >= controls::kSaveState) shortcuts::run(slot);
+}
+
+void key_released(int code) {
+    if (!g_held && !g_hold_pad && code == g_hold_code) hold_ends(g_keys.slot_of(code));
+}
+
+void mouse(int code, bool down) {
+    if (!down) {
+        if (g_mouse.erase(code)) key_released(code);
+    } else if (g_mouse.insert(code).second) key_pressed(code, false);
+}
+
+void next_notch(Uint64 now) {
+    if (g_wheel.empty() || now < g_notch_until) return;
+    const int code = g_wheel.front();
+    if (g_mouse.contains(code)) {
+        mouse(code, false);
+        g_wheel.pop_front();
+    } else mouse(code, true);
+    g_notch_until = now + kNotch;
+    send();
+}
+
+void drop_mouse() {
+    g_mouse.clear();
+    g_wheel.clear();
 }
 
 void motor(Uint16 strength, Uint32 ms) {
@@ -277,20 +316,31 @@ void event(const SDL_Event& e) {
         }
         break;
     }
-    case SDL_EVENT_MOUSE_BUTTON_DOWN:
-        if (!g_held) note_input(game_menu::Input::Touch);
+    case SDL_EVENT_MOUSE_BUTTON_DOWN: {
+        if (g_held) return;
+        const int code = controls::kMouse + e.button.button;
+        if (g_keys.slot_of(code) == controls::kNone) return note_input(game_menu::Input::Touch);
+        mouse(code, true);
+        break;
+    }
+    case SDL_EVENT_MOUSE_BUTTON_UP:
+        if (!g_mouse.contains(controls::kMouse + e.button.button)) return;
+        mouse(controls::kMouse + e.button.button, false);
+        break;
+    case SDL_EVENT_MOUSE_WHEEL: {
+        const int code = g_held ? controls::kNone : wheel_code(e.wheel);
+        if (code != controls::kNone && g_keys.slot_of(code) != controls::kNone && g_wheel.size() < kNotches) g_wheel.push_back(code);
+        next_notch(SDL_GetTicks());
         return;
+    }
+    case SDL_EVENT_WINDOW_FOCUS_LOST:
+        if (g_mouse.empty() && g_wheel.empty()) return;
+        drop_mouse();
+        break;
     case SDL_EVENT_KEY_DOWN:
-        if (g_held || e.key.repeat) break;
-        note_input(game_menu::Input::Keys);
-        if (g_keys.slot_of(e.key.scancode) != controls::kNone || e.key.scancode == controls::second_key(g_keys, 0)) use_keys(true);
-        if (e.key.scancode == SDL_SCANCODE_ESCAPE) g_settings = true;
-        else if (const int slot = g_keys.slot_of(e.key.scancode); (slot == controls::kGameMenu || slot == controls::kPlus) && !(e.key.mod & SDL_KMOD_ALT)) hold_begins(e.key.scancode, 0);
-        else if (slot >= controls::kSaveState) shortcuts::run(slot);
+        if (!g_held && !e.key.repeat) key_pressed(e.key.scancode, e.key.mod & SDL_KMOD_ALT);
         break;
-    case SDL_EVENT_KEY_UP:
-        if (!g_held && !g_hold_pad && e.key.scancode == g_hold_code) hold_ends(g_keys.slot_of(e.key.scancode));
-        break;
+    case SDL_EVENT_KEY_UP: key_released(e.key.scancode); break;
     default: return;
     }
     send();
@@ -311,6 +361,7 @@ void tick() {
         }
     }
     if (overlay) return;
+    next_notch(SDL_GetTicks());
     if (g_hold_code != controls::kNone && SDL_GetTicks() - g_hold_since >= kSettings) {
         g_hold_code = controls::kNone;
         g_settings = true;
@@ -332,6 +383,7 @@ void hold(bool on) {
     g_tap_until = 0;
     g_hold_code = controls::kNone;
     g_presses.clear();
+    drop_mouse();
     if (on) return input::set_pad(0, 0, 0, 0, 0);
     g_ignored = ~0u;
     send();
@@ -361,6 +413,11 @@ bool can_rumble() {
 void test_rumble() {
     std::lock_guard<std::mutex> lk(g_mutex);
     motor(g_motor, kTest);
+}
+
+int wheel_code(const SDL_MouseWheelEvent& wheel) {
+    const int way = wheel.integer_y * (wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -1 : 1);
+    return way > 0 ? controls::kWheelUp : way < 0 ? controls::kWheelDown : controls::kNone;
 }
 
 bool next(Press& p) {

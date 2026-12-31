@@ -95,6 +95,17 @@
     <string name="opt_quick_slot">Scorciatoia</string>
     <string name="sound_off">Audio spento</string>
     <string name="sound_on">Audio acceso</string>
+    <string name="opt_group_keys">Tastiera e mouse</string>
+    <string name="opt_keys">Tasti e pulsanti del mouse</string>
+    <string name="opt_keys_hint">Quale tasto o pulsante del mouse preme quale pulsante Wii U</string>
+    <string name="opt_keys_press">Premi il tasto o il pulsante del mouse per %1$s, oppure gira la rotellina (ora: %2$s).\n\nEsc o Annulla lo lascia com\'è.</string>
+    <string name="keys_note">Scegli un pulsante Wii U, poi premi il tasto da usare. Se quel tasto è già in uso, i due si scambiano, così ogni pulsante mantiene un tasto. Esc apre sempre le impostazioni.</string>
+    <string name="mouse_note">Va bene anche il mouse: i pulsanti destro, centrale e laterali e la rotellina. Il pulsante sinistro tocca sempre lo schermo del GamePad.</string>
+    <string name="mouse_right">Pulsante destro del mouse</string>
+    <string name="mouse_middle">Pulsante centrale del mouse</string>
+    <string name="mouse_other">Pulsante %1$s del mouse</string>
+    <string name="wheel_up">Rotellina in su</string>
+    <string name="wheel_down">Rotellina in giù</string>
     <string name="left_stick_way">Stick sinistro %1$s</string>
     <string name="right_stick_way">Stick destro %1$s</string>
     <!-- the controller setup (ControllerSetup) -->

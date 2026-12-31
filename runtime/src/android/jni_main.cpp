@@ -12,8 +12,10 @@
 #include <cmath>
 #include <cstring>
 #include <mutex>
+#include <sstream>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "../build_info.h"
@@ -700,13 +702,20 @@ JNI_FN(jintArray, bestReport)(JNIEnv* env, jclass) {
 JNI_FN(void, setMenuPause)(JNIEnv*, jclass, jboolean on) { ss::set_pause(ss::kPauseMenu, on); }
 
 JNI_FN(void, setButtonMarks)(JNIEnv* env, jclass, jstring marks, jint style) {
-    button_pictures::set((button_art::Style)style, jstr(env, marks));
+    std::string all = jstr(env, marks);
+    if ((button_art::Style)style == button_art::Style::Keyboard) {
+        std::stringstream keys(std::exchange(all, ""));
+        for (std::string key; std::getline(keys, key, ',');) all += (all.empty() ? "" : ",") + button_art::key_label(key);
+    }
+    button_pictures::set((button_art::Style)style, all);
 }
+
+JNI_FN(void, inputUsed)(JNIEnv* env, jclass, jint input, jstring menu_key) { game_menu::used((game_menu::Input)input, jstr(env, menu_key)); }
 
 // settings shown in the app's menu
 JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     std::string n = jstr(env, name);
-    if (n != "capture" && n != "last_input" && n != "memory_headroom" && n != "memory_threshold") crash_info::option(n, value);
+    if (n != "capture" && n != "memory_headroom" && n != "memory_threshold") crash_info::option(n, value);
     if (n == "bloom_strength") gfx::set_bloom_strength(value);
     else if (n == "edge_smoothing") gfx::set_edge_smoothing(value != 0);
     else if (n == "depth_of_field") gfx::set_depth_of_field(value != 0);
@@ -728,7 +737,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "fast_shaders") gfx::set_fast_shaders(value != 0);
     else if (n == "cut_top") cut_top::want(value != 0);
     else if (n == "easy_buttons") game_menu::set_easy(value != 0);
-    else if (n == "last_input") game_menu::used((game_menu::Input)value, value == (int)game_menu::Input::Keys ? "Tab" : "");
+
     else if (n == "one_picture") one_picture::want(value != 0);
     else if (n == "unused_cards") unused_cards::enable(value != 0);
     else if (n == "vsync") gfx::set_vsync(value != 0);
