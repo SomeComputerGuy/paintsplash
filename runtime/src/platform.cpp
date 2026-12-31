@@ -26,7 +26,6 @@
 #include <execinfo.h>
 #include <libproc.h>
 #include <mach-o/dyld.h>
-#include <malloc/malloc.h>
 #include <mach/mach.h>
 #include <mach/mach_time.h>
 #include <mach/mach_vm.h>
@@ -429,8 +428,6 @@ void trim_heap() {
     mallopt(M_PURGE, 0);
 #elif defined(__GLIBC__)
     malloc_trim(0);
-#elif defined(__APPLE__)
-    malloc_zone_pressure_relief(nullptr, 0);
 #endif
 }
 

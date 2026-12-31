@@ -49,7 +49,6 @@ void show_page();
 void leave();
 void come_back();
 bool low_memory();
-void file_opened(const std::string& path);  // the game opened one of its own (vk/first_visit.h)
 bool picture_wanted();
 void cache_warm_held();          // the game holds without frames: more of the shader cache warming at once
 // a render target of the TV picture's shape (not the GamePad's 854x480)

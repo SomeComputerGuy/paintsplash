@@ -326,4 +326,9 @@ void spirv_cache_save_and_wait() {
     spirv_saver().request();
     spirv_saver().wait_idle();
 }
+
+size_t spirv_cache_pending() {
+    std::lock_guard lk(g_m);
+    return g_pending.size() + g_old_marks;
+}
 }

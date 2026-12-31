@@ -14,6 +14,7 @@ void spirv_cache_session(uint32_t session);
 void spirv_cache_store(uint64_t hash, bool vertex, const std::vector<uint32_t>& spirv);
 void spirv_cache_request_save();
 void spirv_cache_save_and_wait();
+size_t spirv_cache_pending();
 }
 
 namespace gfx::spirv_cache {

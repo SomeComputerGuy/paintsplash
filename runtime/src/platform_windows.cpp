@@ -482,11 +482,7 @@ uint64_t thread_cpu_us(pthread_t t) {
     return GetThreadTimes((HANDLE)pthread_gethandle(t), &made, &ended, &kernel, &user) ? (ticks(kernel) + ticks(user)) / 10 : 0;
 }
 
-void trim_heap() {
-    HEAP_OPTIMIZE_RESOURCES_INFORMATION all{HEAP_OPTIMIZE_RESOURCES_CURRENT_VERSION, 0};
-    HeapSetInformation(nullptr, HeapOptimizeResources, &all, sizeof all);
-    HeapCompact(GetProcessHeap(), 0);
-}
+void trim_heap() {}
 
 bool map_fixed(void* addr, size_t size) {
     if (g_window || VirtualAlloc(addr, size, MEM_RESERVE, PAGE_READWRITE) != addr) return false;

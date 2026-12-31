@@ -351,12 +351,8 @@ final class GpuDrivers {
     static void remove(Context c, String id) {
         if (id == null || id.isEmpty() || id.contains("/") || id.contains("\\") || id.equals(".") || id.equals("..")) return;
         File cache = pipelineCache(c, id);
-        if (cache != null) {
-            //noinspection ResultOfMethodCallIgnored
+        if (cache != null) //noinspection ResultOfMethodCallIgnored
             cache.delete();
-            //noinspection ResultOfMethodCallIgnored
-            new File(cache.getPath().replaceFirst("\\.bin$", "-ahead.bin")).delete();
-        }
         Backup.deleteTree(new File(root(c), id));
     }
 

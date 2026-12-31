@@ -27,18 +27,13 @@ void vk_note_device_lost();
 // app shows its crash dialog at the next start instead of staying frozen (vk_device.cpp)
 void wait_fence(VkFence f);
 // vkCreateGraphicsPipelines with the pipeline cache, one at a time where the driver needs it (vk_device.cpp)
-VkResult create_graphics_pipeline(const VkGraphicsPipelineCreateInfo* ci, VkPipeline* out, bool prepared = false);
+VkResult create_graphics_pipeline(const VkGraphicsPipelineCreateInfo* ci, VkPipeline* out);
 VkResult create_compute_pipelines(uint32_t count, const VkComputePipelineCreateInfo* cis, VkPipeline* out);
 bool pipeline_cached(uint64_t content);
-bool pipeline_prepared(uint64_t content);  // ... in the cache of those not drawn yet (first_visit.h)
-void note_cached_pipeline(uint64_t content, bool prepared = false);
-void note_made_pipeline(uint64_t content, uint64_t lasting, bool prepared);  // the driver made it; 0 = no name
-size_t prepared_pipeline_bytes();
-size_t most_prepared_bytes();
+void note_cached_pipeline(uint64_t content);
 bool cached_pipelines_known();
-void renew_pipeline_caches();
+VkPipelineCache renew_pipeline_cache();
 void request_cache_saves();
-void save_caches_by_time();
 #define VK_CHECK(x)                                                                     \
     do {                                                                                \
         VkResult r_ = (x);                                                              \
@@ -192,6 +187,7 @@ struct Renderer {
     bool mirrorClampToEdge = false;
     bool uploadCached = false;   // transient upload memory is CPU-cached (copy_deduped compares in it)
     bool shaderFloat16 = false;  // 16-bit float arithmetic in shaders (frame generation)
+    VkPipelineCache pipelineCache = VK_NULL_HANDLE;
     std::mutex queueMutex;  // vkQueueSubmit/Present from the render thread, waits from the UI thread
     // vkAcquireNextImageKHR (render thread) and vkQueuePresentKHR (record thread) on the same swapchain
     // need external synchronization; taken before queueMutex
