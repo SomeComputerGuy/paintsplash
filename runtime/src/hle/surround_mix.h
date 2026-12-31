@@ -1,48 +1,75 @@
 // Six channels for hle/ax.cpp out of the game's front and rear channels and the share of the front that comes from stereo streams.
 //
-// The rear gets the part of the streams that differs between left and right, the centre what is alike in both, the bass
-// channel a part of the low band. All of it is taken out of the channels it comes from and nothing is delayed, so a receiver
-// that mixes centre (0.707) and rear (0.707) into left and right gets the stereo sound back, with less of the lowest band.
+// What is alike in left and right (mid) goes to the front and the centre, from streams a little to the rear as well; what
+// differs (side) stays in front, from streams it also goes to the rear. For each of them the squares of the shares add up to 1:
+// in a room, where the sound of several speakers adds up as power, six speakers are as loud as two. No share exceeds 1 either,
+// so nothing clips here that does not clip in stereo. A receiver that mixes centre and rear into two speakers without lowering
+// them (each x 0.707) plays 0 to 3.5 dB louder than stereo. Nothing is delayed.
 #pragma once
 #include <cstdint>
 
 namespace surround_mix {
 
 enum Out { kLeft, kRight, kCentre, kBass, kRearLeft, kRearRight, kOut };  // order of WAV, SDL and Android
-constexpr float kFold = 0.70710678f;
-constexpr float kGame = 1.25f;  // the game's sound library plays everything at 0.8 while it mixes for surround sound
-constexpr float kToRear = 0.35f, kOtherSide = 0.5f, kToCentre = 0.25f, kToBass = 0.3f;
+constexpr float kHalf = 0.70710678f;
+
+struct Shares {
+    float front, centre, rear;
+    constexpr float power() const { return front * front + centre * centre + rear * rear; }
+};
+constexpr Shares kStreamMid{0.847f, 0.463f, 0.262f}, kStreamSide{0.768f, 0, 0.641f}, kEffectMid{0.877f, 0.480f, 0};
+constexpr float kBassLeft = 0.7f, kBassTaken = 0.71414284f;  // of the low band's mid: in its speakers, in the bass channel
+constexpr bool whole(float power) { return power > 0.997f && power < 1.003f; }
+static_assert(whole(kStreamMid.power()) && whole(kStreamSide.power()) && whole(kEffectMid.power()) && whole(kBassLeft * kBassLeft + kBassTaken * kBassTaken));
+
 constexpr float kBassLevel = 0.31622777f;  // receivers play the bass channel 10 dB louder
-constexpr float kLowPass = 0.0130045f;     // a pole at 100 Hz, 48 kHz
+constexpr float kPole60 = 0.0078233f, kPole100 = 0.0130045f;  // 48 kHz; one pole at 60 Hz here and two at 100 Hz there keep the power whole
 
 struct State {
-    float once[5] = {}, twice[5] = {};
+    float streams = 0, effects = 0, once = 0, twice = 0;
 };
 
 // game: front left, front right, rear left, rear right, centre, bass; streams: left, right; all in 16 bit steps
 template <int kFrames> void spread(const int32_t (&game)[6][kFrames], const int32_t (&streams)[2][kFrames], float (&out)[kFrames][kOut], State& state) {
     State s = state;
     for (int i = 0; i < kFrames; i++) {
-        const float l = kGame * float(streams[0][i]), r = kGame * float(streams[1][i]);
-        const float rear_l = kToRear * (l - kOtherSide * r), rear_r = kToRear * (r - kOtherSide * l);
-        float in[6];
-        for (int c = 0; c < 6; c++) in[c] = kGame * float(game[c][i]);
-        const float left = in[0] - kFold * rear_l, right = in[1] - kFold * rear_r, centre = kToCentre * (left + right);
-        float x[5] = {left - kFold * centre, right - kFold * centre, centre + in[4], in[2] + rear_l, in[3] + rear_r};
-        for (int c = 0; c < 5; c++) {
-            s.once[c] += kLowPass * (x[c] - s.once[c]) + 1e-15f;
-            s.twice[c] += kLowPass * (s.once[c] - s.twice[c]) + 1e-15f;
-            x[c] -= kToBass * s.once[c];  // one pole: at no frequency does this make the sum louder
-        }
-        const float low = s.twice[0] + s.twice[1] + s.twice[2] + s.twice[3] + s.twice[4];
-        out[i][kLeft] = x[0];
-        out[i][kRight] = x[1];
-        out[i][kCentre] = x[2];
-        out[i][kBass] = in[5] + kToBass * kBassLevel * low;
-        out[i][kRearLeft] = x[3];
-        out[i][kRearRight] = x[4];
+        const float l = float(streams[0][i]), r = float(streams[1][i]), l2 = float(game[0][i]) - l, r2 = float(game[1][i]) - r;
+        float mid = 0.5f * (l + r), mid2 = 0.5f * (l2 + r2);
+        const float side = 0.5f * (l - r), side2 = 0.5f * (l2 - r2);
+        s.streams += kPole60 * (mid - s.streams) + 1e-15f;
+        s.effects += kPole60 * (mid2 - s.effects) + 1e-15f;
+        s.once += kPole100 * (mid + mid2 - s.once) + 1e-15f;
+        s.twice += kPole100 * (s.once - s.twice) + 1e-15f;
+        mid -= (1 - kBassLeft) * s.streams;
+        mid2 -= (1 - kBassLeft) * s.effects;
+        const float front = kStreamMid.front * mid + kEffectMid.front * mid2, front_side = kStreamSide.front * side + side2;
+        const float rear = kStreamMid.rear * mid, rear_side = kStreamSide.rear * side;
+        out[i][kLeft] = front + front_side;
+        out[i][kRight] = front - front_side;
+        out[i][kCentre] = 2 * kHalf * (kStreamMid.centre * mid + kEffectMid.centre * mid2) + float(game[4][i]);
+        out[i][kBass] = 2 * kHalf * kBassTaken * kBassLevel * s.twice + float(game[5][i]);
+        out[i][kRearLeft] = rear + rear_side + float(game[2][i]);
+        out[i][kRearRight] = rear - rear_side + float(game[3][i]);
     }
     state = s;
+}
+
+// back to two channels: streams come out as they went in, the game's own sounds in front 1 to 1.5 dB lower
+inline void fold(const int16_t (&six)[kOut], float (&two)[2]) {
+    constexpr float kMidRear = 0.7f, kMid = (1 - kMidRear * kStreamMid.rear) / (kStreamMid.front + kStreamMid.centre);
+    constexpr float kSide = 0.9f, kSideRear = (1 - kSide * kStreamSide.front) / kStreamSide.rear;
+    constexpr float kLow = (1 - kBassLeft) / (2 * kHalf * kBassTaken * kBassLevel);
+    const float mid = 0.5f * (kMid * float(six[kLeft] + six[kRight]) + kMidRear * float(six[kRearLeft] + six[kRearRight])) + kMid * kHalf * float(six[kCentre]) + kLow * float(six[kBass]);
+    const float side = 0.5f * (kSide * float(six[kLeft] - six[kRight]) + kSideRear * float(six[kRearLeft] - six[kRearRight]));
+    two[0] = mid + side;
+    two[1] = mid - side;
+}
+
+// The game's sound library turns a sound down while it mixes for surround sound: to 0.8 right in front or right behind, not at
+// all halfway between (both get 0.707). Here from the powers it gives to the front and to the rear.
+inline float library_turned_down(float front, float rear) {
+    const float more = front > rear ? front : rear;
+    return more > 0 ? 0.64f + 0.36f * (front + rear - more) / more : 1.0f;  // as power
 }
 
 }  // namespace surround_mix

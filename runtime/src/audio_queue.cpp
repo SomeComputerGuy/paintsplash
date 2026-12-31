@@ -69,8 +69,9 @@ void take(const Frame& from, int16_t* to, int channels) {
     if (from.channels == channels) {
         memcpy(to, from.s, sizeof(int16_t) * channels);
     } else if (channels == 2) {
-        const float both = surround_mix::kFold * from.s[2] + 0.5f / surround_mix::kBassLevel * from.s[3];
-        for (int ch = 0; ch < 2; ch++) to[ch] = whole(from.s[ch] + both + surround_mix::kFold * from.s[4 + ch]);
+        float two[2];
+        surround_mix::fold(from.s, two);
+        for (int ch = 0; ch < 2; ch++) to[ch] = whole(two[ch]);
     } else {
         memset(to, 0, sizeof(int16_t) * channels);
         memcpy(to, from.s, sizeof(int16_t) * from.channels);

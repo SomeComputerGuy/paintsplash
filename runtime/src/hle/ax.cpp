@@ -296,10 +296,20 @@ void mix_into(const float* in, float* out, ChMix& m) {
     }
 }
 
-// music and film are decoded to PCM16, the archive's own streams are of type 1, every sound of its banks is ADPCM
-// The music goes out over aux bus C, which nothing else uses, the others over the main bus.
+// The music goes out over aux bus C alone, which no other sound uses; the archive's own streams (ambience, long effects) are of
+// type 1, the film has two voices of its own. The format tells nothing: two effects of the banks are PCM16 as well.
 constexpr int kMusicBus = 2;
-bool is_stream(const Voice& v) { return v.type == 1 || v.format == PCM16; }
+bool is_film(const Voice& v) { return ld32(v.vpb + kVpbCallback) == kFilmVoice; }
+bool is_stream(const Voice& v) { return v.type == 1 || is_film(v); }
+
+// only the game's sound library asks for voices with AXAcquireVoiceEx; the film and the microphone set their volumes themselves
+float library_gain(const Voice& v) {
+    if (!ld32(v.vpb + kVpbCallbackEx)) return 1.0f;
+    float power[2] = {};
+    for (int c = 0; c < 4; c++)
+        for (const ChMix& m : v.tv[c]) power[c / 2] += (float)m.vol * (float)m.vol;
+    return 1.0f / std::sqrt(surround_mix::library_turned_down(power[0], power[1]));
+}
 
 bool voice_stats_on() {
     static const bool on = getenv("PAINTSPLASH_AX_STATS") != nullptr;
@@ -349,8 +359,11 @@ void process_voices() {
         apply_envelope(v, buf);
         apply_biquad(v, buf);
         apply_lpf(v, buf);
-        if (music != 1.0f && ld32(v.vpb + kVpbCallback) == kFilmVoice)
+        if (music != 1.0f && is_film(v))
             for (float& s : buf) s *= music;
+        if (g_six)
+            if (const float gain = library_gain(v); gain != 1.0f)
+                for (float& s : buf) s *= gain;
         if (stats && v.type == 0) {
             float tv = 0;
             for (int ch = 0; ch < 2; ch++) tv += v.tv[ch][0].vol / 32768.0f;
