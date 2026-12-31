@@ -18,7 +18,7 @@ using namespace menu;
 using Button = ui::Button;
 
 constexpr Uint64 kHold = 800;
-constexpr float kPicture = 184, kSticks = 230;
+constexpr float kPicture = 184, kLesson = 160, kSticks = 230;
 
 enum class Mode { None, Button, Key, Try, Wait, Lesson } g_mode = Mode::None;
 int g_slot = 0, g_captured = controls::kNone, g_holding = controls::kNone;
@@ -209,9 +209,9 @@ ui::Dialog lesson_page() {
     else picture.buttons[stick < 2 ? ui::PadPicture::L3 : ui::PadPicture::R3] = {"", kWays[stick % 2], true};
     ui::Dialog p;
     p.title = text("teach_step", {std::to_string(step + 1), std::to_string(teach::kSteps)});
-    p.text = (stick < 0 ? controls::place({}, kPlaces[step]) : text(kSticks[stick / 2], {kWays[stick % 2]})) + "\n\n" + text("teach_step_text");
+    p.text = (stick < 0 ? controls::place({}, kPlaces[step]) : text(kSticks[stick / 2], {kWays[stick % 2]})) + "\n" + text("teach_step_text");
     p.art = [picture](ui::Canvas& c, ui::Rect to) { picture.draw(c, to); };
-    p.art_height = kPicture;
+    p.art_height = kLesson;
     p.buttons = {{text("opt_cancel"), Button::Cancel}, {text("teach_skip"), Button::Normal}};
     p.first = 1;
     return p;

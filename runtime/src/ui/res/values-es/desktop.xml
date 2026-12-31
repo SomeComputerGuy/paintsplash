@@ -51,7 +51,7 @@
     <string name="teach_offer">%1$s está conectado, pero Paint Splash no conoce sus botones.\n\nPara configurarlo, pulsa cualquiera de sus botones. Luego pulsa los botones uno tras otro como se pide y desde entonces funcionará.</string>
     <string name="teach_none">Todos los mandos conectados se reconocen y funcionan sin esto.\n\nSi falta el tuyo, comprueba que esté conectado y encendido.</string>
     <string name="teach_step">Pulsa este (%1$s de %2$s)</string>
-    <string name="teach_step_text">¿Tu mando no lo tiene? Pulsa un botón que ya hayas usado o elige Omitir.</string>
+    <string name="teach_step_text">¿No lo tiene? Pulsa un botón ya usado.</string>
     <string name="teach_skip">Omitir</string>
     <string name="teach_too_few">Hacen falta al menos el botón inferior y el derecho de los cuatro de la derecha. No se ha cambiado nada.</string>
     <string name="pc_drop_file">No se pudo abrir el selector de archivos. Suelta el archivo en esta ventana.</string>

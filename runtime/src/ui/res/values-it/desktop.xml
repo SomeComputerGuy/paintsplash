@@ -51,7 +51,7 @@
     <string name="teach_offer">%1$s è collegato, ma Paint Splash non conosce i suoi pulsanti.\n\nPer configurarlo, premi un suo pulsante qualsiasi. Poi premi i pulsanti uno dopo l\'altro come richiesto e da quel momento funziona.</string>
     <string name="teach_none">Tutti i controller collegati sono riconosciuti e funzionano senza questo.\n\nSe manca il tuo, controlla che sia collegato e acceso.</string>
     <string name="teach_step">Premi questo (%1$s di %2$s)</string>
-    <string name="teach_step_text">Il tuo controller non ce l\'ha? Premi un pulsante già usato o scegli Salta.</string>
+    <string name="teach_step_text">Non c\'è? Premi un pulsante già usato.</string>
     <string name="teach_skip">Salta</string>
     <string name="teach_too_few">Servono almeno il pulsante in basso e quello a destra dei quattro sulla destra. Non è stato cambiato nulla.</string>
     <string name="pc_drop_file">Impossibile aprire il selettore dei file. Trascina invece il file su questa finestra.</string>

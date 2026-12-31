@@ -28,6 +28,7 @@ struct Pen {
         f.draw(c, t, x + cx * k - f.width(t, size) / 2, y + cy * k - f.height(size) / 2, size, color, color, kBold);
     }
     void tag(const PadPicture::Button& b, float cx, float cy) const {
+        if (b.tag.empty()) return;
         const std::u32string t = wide(b.tag);
         const float w = std::clamp(font(kText, t).width(t, 30) + 18, 40.0f, 150.0f) / 2;
         shape(at(cx - w, cy - 19, cx + w, cy + 19), 10, 2, kTag, b.lit ? kLit : kWhite);

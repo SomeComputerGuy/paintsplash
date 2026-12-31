@@ -51,7 +51,7 @@
     <string name="teach_offer">%1$s is connected, but Paint Splash does not know its buttons.\n\nTo set it up, press any button on it. Then press its buttons one after another as asked, and from then on it works.</string>
     <string name="teach_none">All connected controllers are recognised and work without this.\n\nIf yours is missing, check that it is connected and switched on.</string>
     <string name="teach_step">Press this one (%1$s of %2$s)</string>
-    <string name="teach_step_text">Not on your controller? Press a button you already used, or choose Skip.</string>
+    <string name="teach_step_text">Not on yours? Press a button you already used.</string>
     <string name="teach_skip">Skip</string>
     <string name="teach_too_few">The bottom and the right face button are needed at least. Nothing was changed.</string>
     <string name="pc_drop_file">The file chooser could not be opened. Drop the file on this window instead.</string>

@@ -51,7 +51,7 @@
     <string name="teach_offer">%1$s est connectée, mais Paint Splash ne connaît pas ses boutons.\n\nPour la configurer, appuyez sur l\'un de ses boutons. Appuyez ensuite sur les boutons l\'un après l\'autre comme demandé, et elle fonctionne dès lors.</string>
     <string name="teach_none">Toutes les manettes connectées sont reconnues et fonctionnent sans cela.\n\nSi la vôtre manque, vérifiez qu\'elle est connectée et allumée.</string>
     <string name="teach_step">Appuyez sur celui-ci (%1$s sur %2$s)</string>
-    <string name="teach_step_text">Votre manette ne l\'a pas ? Appuyez sur un bouton déjà utilisé ou choisissez Passer.</string>
+    <string name="teach_step_text">Pas sur la vôtre ? Appuyez sur un bouton déjà utilisé.</string>
     <string name="teach_skip">Passer</string>
     <string name="teach_too_few">Il faut au moins le bouton du bas et celui de droite parmi les quatre de droite. Rien n\'a été modifié.</string>
     <string name="pc_drop_file">Le sélecteur de fichiers n\'a pas pu s\'ouvrir. Déposez plutôt le fichier sur cette fenêtre.</string>

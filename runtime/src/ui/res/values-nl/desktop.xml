@@ -51,7 +51,7 @@
     <string name="teach_offer">%1$s is verbonden, maar Paint Splash kent zijn knoppen niet.\n\nDruk op een willekeurige knop ervan om hem in te stellen. Druk daarna de knoppen een voor een in zoals gevraagd en vanaf dan werkt hij.</string>
     <string name="teach_none">Alle verbonden controllers worden herkend en werken zonder dit.\n\nOntbreekt die van jou, controleer dan of hij verbonden is en aanstaat.</string>
     <string name="teach_step">Druk op deze (%1$s van %2$s)</string>
-    <string name="teach_step_text">Zit die niet op je controller? Druk op een knop die je al gebruikt hebt of kies Overslaan.</string>
+    <string name="teach_step_text">Zit die er niet op? Druk op een al gebruikte knop.</string>
     <string name="teach_skip">Overslaan</string>
     <string name="teach_too_few">Minstens de onderste en de rechter van de vier knoppen rechts zijn nodig. Er is niets veranderd.</string>
     <string name="pc_drop_file">De bestandskiezer kon niet worden geopend. Sleep het bestand in plaats daarvan naar dit venster.</string>

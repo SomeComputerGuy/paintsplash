@@ -51,7 +51,7 @@
     <string name="teach_offer">%1$s ist verbunden, aber Paint Splash kennt seine Tasten nicht.\n\nZum Einrichten drücke eine beliebige Taste daran. Drücke dann seine Tasten nacheinander, wie angezeigt, von da an funktioniert er.</string>
     <string name="teach_none">Alle verbundenen Controller werden erkannt und funktionieren auch so.\n\nFehlt deiner, prüfe, ob er verbunden und eingeschaltet ist.</string>
     <string name="teach_step">Drücke diese Taste (%1$s von %2$s)</string>
-    <string name="teach_step_text">Hat dein Controller sie nicht? Drücke eine schon benutzte Taste oder wähle Überspringen.</string>
+    <string name="teach_step_text">Gibt es sie nicht? Drücke eine schon benutzte Taste.</string>
     <string name="teach_skip">Überspringen</string>
     <string name="teach_too_few">Mindestens die untere und die rechte der vier Tasten rechts werden gebraucht. Es wurde nichts geändert.</string>
     <string name="pc_drop_file">Die Dateiauswahl konnte nicht geöffnet werden. Ziehe die Datei stattdessen auf dieses Fenster.</string>

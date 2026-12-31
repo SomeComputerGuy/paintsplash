@@ -51,7 +51,7 @@
     <string name="teach_offer">%1$sが接続されていますが、ボタンの配置がわかりません。\n\n設定するには、どれかのボタンを押してください。続いて、表示されるボタンを順番に押すと、使えるようになります。</string>
     <string name="teach_none">接続中のコントローラーはすべて認識されていて、このまま使えます。\n\nお使いのものがない場合は、接続と電源を確認してください。</string>
     <string name="teach_step">このボタンを押してください（%1$s/%2$s）</string>
-    <string name="teach_step_text">コントローラーにない場合は、すでに使ったボタンを押すか、スキップを選んでください。</string>
+    <string name="teach_step_text">ない場合は、すでに使ったボタンを押してください。</string>
     <string name="teach_skip">スキップ</string>
     <string name="teach_too_few">右側の4つのボタンのうち、少なくとも下と右のボタンが必要です。何も変更されていません。</string>
     <string name="pc_drop_file">ファイル選択画面を開けませんでした。代わりに、ファイルをこのウィンドウにドロップしてください。</string>
