@@ -9,6 +9,7 @@
         <item>Bottom centre</item>
         <item>Bottom right</item>
     </string-array>
+    <string name="speaker_centre">Centre</string>
     <string name="opt_fast_shaders_hint">Speeds up GPU shading using lighter lighting and reflection maths. The picture may differ slightly from the Wii U.</string>
     <string name="opt_challenge_boss_paint_hint">Adds coloured paint status effects to Petey Piranha, Wendy, and Iggy attacks.</string>
 </resources>
