@@ -29,7 +29,7 @@ constexpr std::string_view kPainted = "_100", kCard = "PNL_", kReplica = "PNL_SM
 const release::Data kPouch{0x100B5F54}, kField{0x100B5EEC}, kPlayers{0x100B5EF0};
 constexpr uint32_t kShopState = 0x38, kShopOffers = 0x84, kShopPrices = 0x4C, kShopFirst = 0x94, kShopEnd = 0x98, kShopPlaces = 66, kShopOpens = 2, kOfferItem = 16, kItemPrice = 20;
 const release::Data kAlign{0x10092A74}, kPriceText{0x10090B44}, kPriceLabel{0x10090BDC};
-constexpr uint32_t kBattleSlots = 0x1C, kCleared = 0x60, kCourse = 4, kBowsersCastle = 0x4B50 /* KP */, kForbidden = 0xD38, kLeaving = 0x100;
+constexpr uint32_t kBattleSlots = 0x1C, kCleared = 0x60, kCourse = 4, kBowsersCastle = 0x4B50 /* KP */, kPortPrisma = 0x544E /* TN */, kForbidden = 0xD38, kLeaving = 0x100;
 const release::Code kSetText{0x02633A30}, kIsOnSale{0x0261EB0C};
 constexpr uint32_t kDealerState = 0x38, kDealerCells = 0xD8, kDealerNextCells = 0xE8, kDealerPage = 0xFC, kDealerFirst = 0x104, kDealerEnd = 0x108, kDealerThing = 0x110, kDealerPrice = 0x118, kDealerPlaces = 10, kDealerOpens = 30, kDealerTurnsPage = 60, kGamePad = 0x647263;
 const release::Data kDealerLabel{0x10091540};
@@ -417,9 +417,10 @@ void set_option(std::string_view name, int value) {
     reshuffled::set_option(name, value);
 }
 int shop_price(uint32_t item) { return shop() ? 0 : (int16_t)ld16(item + kItemPrice); }
+// Not in Port Prisma: the game itself lets the player go there as soon as the opening has opened a way on the world map
 static bool leaves_any_level() {
-    const uint32_t pouch = ld32(kPouch);
-    return g_on.load(std::memory_order_relaxed) && g_leave.load(std::memory_order_relaxed) && ok(pouch, kPouchSize) && ld16(pouch + kCourse) != kBowsersCastle;
+    const uint32_t pouch = ld32(kPouch), course = ok(pouch, kPouchSize) ? ld16(pouch + kCourse) : kBowsersCastle;
+    return g_on.load(std::memory_order_relaxed) && g_leave.load(std::memory_order_relaxed) && course != kBowsersCastle && course != kPortPrisma;
 }
 bool level_can_be_left(uint32_t field) {
     if (ld8(field + kCleared)) return true;
