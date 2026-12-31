@@ -248,14 +248,14 @@ final class InputMapper {
 
     static boolean isGameCube(InputDevice d) { return d != null && (d.getVendorId() == 0x057E && (d.getProductId() == 0x0337 || d.getProductId() == 0x2073) || named(d, "gamecube")); }
 
-    static final int OTHER = 0, SONY = 1, NINTENDO_PAD = 2, GAMECUBE = 3, STEAM = 4, XBOX_PAD = 5, XBOX_360 = 6, PS4 = 7, PS3 = 8;
+    static final int OTHER = 0, SONY = 1, NINTENDO_PAD = 2, GAMECUBE = 3, NUMBERED = 4, XBOX_PAD = 5, XBOX_360 = 6, PS4 = 7, PS3 = 8;
 
     static int maker(InputDevice d) {
         if (isSony(d)) return sonyModel(d);
         if (isGameCube(d)) return GAMECUBE;
         if (isNintendo(d)) return NINTENDO_PAD;
-        if (d == null || odinThor(d)) return OTHER;
-        if (d.getVendorId() == 0x28DE) return STEAM;
+        if (d == null) return OTHER;
+        if (odinThor(d) || d.getVendorId() == 0x28DE) return NUMBERED;  // L1, R1, L2, R2; Valve
         if (d.getVendorId() != 0x045E) return named(d, "xbox 360") ? XBOX_360 : named(d, "xbox") ? XBOX_PAD : OTHER;
         switch (d.getProductId()) {  // as SDL tells them apart
             case 0x028E: case 0x028F: case 0x0291: case 0x02A0: case 0x02A1: case 0x02A2: case 0x02A9: case 0x0719: return XBOX_360;
