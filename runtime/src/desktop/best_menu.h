@@ -5,7 +5,7 @@
 
 namespace desktop::best_menu {
 
-ui::Row row(std::string (*scale_name)(int percent, int lines));
+ui::Row row(std::string (*scale_name)(int percent, int lines), std::string (*rate_name)());
 void tick();
 void reset();
 

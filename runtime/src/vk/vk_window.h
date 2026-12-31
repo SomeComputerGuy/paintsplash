@@ -35,9 +35,15 @@ void save_caches();
 // height, dynamic resolution's minimum (0 = off), its GPU busy share (-1 = off)} (any thread)
 constexpr int kPerfStats = 12;
 void perf_stats(float out[kPerfStats]);
-float recent_fps();   // the game's usual pictures a second in the last ten seconds of play, 0 when not known
-bool between_on();    // pictures are calculated between the game's
-float between_ms();   // the graphics chip's work for them per picture of the game, 0 when not measured yet
+// The last ten seconds of play; times are per picture of the game, 0 when not known
+struct Play {
+    bool current = false;  // at least three seconds, all with the frame rate, generation and graphics settings of now
+    bool between = false;  // pictures are to be calculated between the game's
+    float fps = 0, game_ms = 0, scale = 0;  // usual ones; the lowest resolution scale
+    float between_fixed_ms = 0, between_sized_ms = 0;  // the graphics chip's work for them: whatever the resolution, and at scale 1
+};
+Play last_play();
+void note_game_time(uint64_t us);  // the game's own thread at work so far
 // the running GPU driver's name and version ("" before the renderer started)
 const char* driver_info();
 const char* gpu_name();

@@ -21,6 +21,7 @@ const std::vector<Named> kNamed = {{"res_scale", "res_group_tv", 0, {}}, {"res_s
                                    {"aniso", "opt_aniso", 0, {"opt_off", "opt_on"}}, {"sharp_shadows", "opt_sharp_shadows", 0, {"opt_off", "opt_on"}}};
 
 std::string (*g_scale_name)(int, int) = nullptr;
+std::string (*g_rate_name)() = nullptr;
 bool g_running = false;
 
 std::string value_name(const Named& n, int value) {
@@ -45,24 +46,28 @@ void start() {
 }
 
 void show(const best_settings::Report& r) {
-    const std::string fps = std::to_string(r.fps);
+    const std::string rate = g_rate_name(), left_out = r.memory ? "\n\n" + text("best_left_out") : "";
     switch (r.state) {
-    case State::Same: return tell_now(text("best_same", {fps}), "opt_best");
-    case State::Processor: return tell_now(text("best_processor", {fps}), "opt_best");
+    case State::Same: return tell_now(text("best_same", {rate}) + left_out, "opt_best");
+    case State::Processor: return tell_now(text("best_processor", {rate}), "opt_best");
     case State::Later: return tell_now(text("best_later"), "opt_best");
+    case State::Memory: return tell_now(text("best_memory"), "opt_best");
     case State::Idle: return;
     case State::Lightest:
-        if (r.values.empty()) return tell_now(text("best_lightest_same", {fps}), "opt_best");
+        if (r.values.empty()) return tell_now(text("best_lightest_same", {rate}), "opt_best");
         break;
     case State::Found: break;
     default: return tell_now(text("best_failed"), "opt_best");
     }
-    std::string words = text(r.state == State::Found ? "best_found" : "best_lightest", {fps}) + "\n";
+    std::string words = text(r.state == State::Found ? "best_found" : "best_lightest", {rate}) + "\n";
     for (const Named& n : kNamed)
         if (const auto it = r.values.find(n.option); it != r.values.end())
             words += "\n" + text("best_line", {text(n.label), value_name(n, it->second), value_name(n, options::number(n.option, n.usual))});
-    ask("opt_best", words, {{text("best_keep"), Button::Cancel}, {text("best_use"), Button::Main}}, [r](int i) {
-        if (i != 1) return;
+    words += left_out;
+    const Button keep{text("best_keep"), r.state == State::Found ? Button::Cancel : Button::Main}, take{text("best_use"), r.state == State::Found ? Button::Main : Button::Normal};
+    const int taken = r.state == State::Found ? 1 : 0;
+    ask("opt_best", words, taken ? std::vector{keep, take} : std::vector{take, keep}, [r, taken](int i) {
+        if (i != taken) return;
         for (const auto& [name, value] : r.values) options::set(name, value);
         g_view.refill();
     });
@@ -70,10 +75,11 @@ void show(const best_settings::Report& r) {
 
 }  // namespace
 
-ui::Row row(std::string (*scale_name)(int percent, int lines)) {
+ui::Row row(std::string (*scale_name)(int percent, int lines), std::string (*rate_name)()) {
     g_scale_name = scale_name;
+    g_rate_name = rate_name;
     return {.kind = Row::Open, .label = text("opt_best"), .hint = text("opt_best_hint"), .act = [](int) {
-                ask("opt_best", text("best_ask", {std::to_string(best_settings::report().fps)}), {{text("opt_cancel"), Button::Cancel}, {text("best_go"), Button::Main}}, [](int i) {
+                ask("opt_best", text("best_ask", {g_rate_name()}), {{text("opt_cancel"), Button::Cancel}, {text("best_go"), Button::Main}}, [](int i) {
                     if (i == 1) start();
                 });
             }};

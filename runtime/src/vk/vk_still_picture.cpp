@@ -29,7 +29,7 @@ struct Kept {
 };
 std::vector<Kept> g_kept;
 std::atomic<bool> g_on{false};
-bool g_began = false;
+bool g_began = false, g_no_memory = false;
 Times g_times;
 dynres::BusyUnion g_busy;
 
@@ -54,17 +54,28 @@ void drop_kept() {
 // Pictures the game draws only a part of, or reads before it draws them, still hold work of earlier pictures
 bool keep_lasting() {
     uint64_t bytes = 0;
+    std::vector<Surface*> lasting;
     for (auto& [addr, s] : R.surfaces) {
         const Image& img = s->img;
         if (!img.image || !s->gpuWritten || img.usedIn != R.picture || img.madeAnew) continue;
         if (s->lastWriteFrame != R.frame && !target_scales(s.get())) continue;
+        lasting.push_back(s.get());
+        bytes += image_bytes(img);
+    }
+    if (const int room = memory_room(); room >= 0 && room < memory_line() + (int)(bytes >> 20)) {
+        LOG("[best] no memory to keep the picture: %llu MB, %d MB free, %d stay free", (unsigned long long)(bytes >> 20), room, memory_line());
+        g_no_memory = true;
+        return false;
+    }
+    for (Surface* s : lasting) {
+        const Image& img = s->img;
         Image to;
         if (!create_image(to, img.type, img.viewType, img.format, img.width, img.height, img.depth, img.layers, img.mips, VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, false, s->isDepth, s->fmt.stencil)) {
             drop_kept();
+            g_no_memory = true;
             return false;
         }
-        bytes += (uint64_t)img.width * img.height * img.layers * s->fmt.bytesPerBlock;
-        g_kept.push_back({s.get(), to});
+        g_kept.push_back({s, to});
     }
     for (Kept& k : g_kept) copy(k.of->img, k.copy);
     LOG("[best] the last picture is drawn again: %zu pictures kept (%llu KB)", g_kept.size(), (unsigned long long)(bytes >> 10));
@@ -101,6 +112,8 @@ void draw_during(uint32_t ms, void (*draw)()) {
     } while (last - began < std::chrono::milliseconds(ms));
     g_times.gpuMs = g_busy.take() / 1e6;
     g_times.whole = g_draws_left_out == leftOut;
+    g_times.bytes = scaled_bytes();
+    g_times.scale = resolution_scale();
 }
 
 }  // namespace
@@ -112,6 +125,7 @@ void gpu_interval(double startNs, double endNs) { g_busy.add(startNs, endNs); }
 void serve(uint32_t what, uint32_t ms, void (*draw)()) {
     if (what == 0) {
         end_pass();
+        g_no_memory = false;
         if (!(g_began = R.device && keep_lasting())) return;
         g_on = true;
         close_still_picture();
@@ -136,10 +150,10 @@ void serve(uint32_t what, uint32_t ms, void (*draw)()) {
     LOG("[best] the picture is as the game left it");
 }
 
-bool begin() {
-    if (!gx2::picture_kept()) return false;
+Begun begin() {
+    if (!gx2::picture_kept()) return Begun::No;
     gx2::still_picture(0, 0);
-    return g_began;
+    return g_began ? Begun::Yes : g_no_memory ? Begun::NoMemory : Begun::No;
 }
 
 Times draw_for(int ms) {

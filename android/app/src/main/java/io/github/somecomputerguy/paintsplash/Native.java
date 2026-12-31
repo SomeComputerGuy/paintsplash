@@ -40,7 +40,7 @@ final class Native {
     static native String[] bestOptions();
     static native boolean bestStart(int[] now, boolean two);
     static native void bestStop();
-    /** BestSettings: state, percent, seconds left, pictures a second, then a value for each option or KEEP. */
+    /** BestSettings: state, percent, seconds left, 1 when too little memory left something out, then a value for each option or KEEP. */
     static native int[] bestReport();
     static native boolean needsCompile(String gameDir, String codeDir);
     static native String compileGame(String gameDir, String codeDir);

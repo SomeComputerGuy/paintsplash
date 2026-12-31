@@ -293,15 +293,21 @@ Row aspect() {
                       .values = names, .at = at == modes.end() ? 0 : (int)(at - modes.begin()), .act = [modes](int i) { options::set("tv_aspect", modes[i]); }});
 }
 
+struct Rate {
+    const char* name;
+    int value, base, times;
+};
+constexpr int kNative = lossless::kNative, kNative120 = lossless::kNative120, kLossless = lossless::kRate;
+constexpr Rate kRates[] = {{"fps_native", 0, 30, 1}, {"fps_builtin", 1, 30, 2}, {"fps_native", kNative, 60, 1}, {"fps_builtin", 4, 30, 4}, {"fps_builtin", kNative + 1, 60, 2}, {"fps_native", kNative120, 120, 1}, {"fps_builtin", kNative120 + 1, 120, 2},
+                           {"fps_lossless", kLossless + 2, 30, 2}, {"fps_lossless", kLossless + 3, 30, 3}, {"fps_lossless", kLossless + 4, 30, 4}, {"fps_lossless", kNative + kLossless + 2, 60, 2},
+                           {"fps_lossless", kNative120 + kLossless + 2, 120, 2}};
+std::string rate_name(const Rate& r) { return text(r.name, {std::to_string(r.base * r.times), std::to_string(r.times), std::to_string(r.base)}); }
+std::string rate_name() {
+    const Rate* r = std::ranges::find(kRates, lossless::chosen(), &Rate::value);
+    return rate_name(r == std::end(kRates) ? kRates[0] : *r);
+}
+
 std::vector<Row> graphics() {
-    struct Rate {
-        const char* name;
-        int value, base, times;
-    };
-    static constexpr int kNative = lossless::kNative, kNative120 = lossless::kNative120, kLossless = lossless::kRate;
-    static constexpr Rate kRates[] = {{"fps_native", 0, 30, 1}, {"fps_builtin", 1, 30, 2}, {"fps_native", kNative, 60, 1}, {"fps_builtin", 4, 30, 4}, {"fps_builtin", kNative + 1, 60, 2}, {"fps_native", kNative120, 120, 1}, {"fps_builtin", kNative120 + 1, 120, 2},
-                                      {"fps_lossless", kLossless + 2, 30, 2}, {"fps_lossless", kLossless + 3, 30, 3}, {"fps_lossless", kLossless + 4, 30, 4}, {"fps_lossless", kNative + kLossless + 2, 60, 2},
-                                      {"fps_lossless", kNative120 + kLossless + 2, 120, 2}};
     std::vector<int> rates;
     std::vector<std::string> names;
     const float hz = windows::refresh_rate();
@@ -310,7 +316,7 @@ std::vector<Row> graphics() {
         if (dll && !lossless::there()) continue;
         if (r.value == 1 ? hz < lossless::kSlowDisplay : r.value && r.base * r.times > hz * 1.1f) continue;
         rates.push_back(r.value);
-        names.push_back(text(r.name, {std::to_string(r.base * r.times), std::to_string(r.times), std::to_string(r.base)}));
+        names.push_back(rate_name(r));
     }
     const auto at = std::find(rates.begin(), rates.end(), lossless::chosen());
     Row rate{.kind = Row::Choice, .label = text("opt_interp"), .hint = text("opt_interp_hint"), .values = names, .at = at == rates.end() ? 0 : (int)(at - rates.begin()),
@@ -318,7 +324,7 @@ std::vector<Row> graphics() {
     Row two = refilling(toggle("pc_two_windows", "pc_two_windows_hint", "two_windows", windows::count() == 2));
     two.hint = text("pc_two_windows_hint", {second_window_key()});
     const Row profile{.kind = Row::Choice, .label = text("opt_profile"), .hint = text("opt_profile_hint"), .values = profiles::names(), .at = profiles::chosen(), .act = profiles::choose};
-    std::vector<Row> rows = {heading("opt_group_picture"), profile, best_menu::row(scale_name), page("opt_page_res", text("opt_page_res_hint"), resolutions),
+    std::vector<Row> rows = {heading("opt_group_picture"), profile, best_menu::row(scale_name, rate_name), page("opt_page_res", text("opt_page_res_hint"), resolutions),
             aspect(),
             rate, lossless::row(), page("opt_page_quality", text("opt_page_quality_hint"), quality),
             overlay::row(), heading("opt_page_screen"),

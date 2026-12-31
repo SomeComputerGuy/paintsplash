@@ -358,6 +358,9 @@ bool create_surface_image_at(Surface* s, bool forRendering, float scale);
 float resolution_scale();
 bool is_sun_map(const Surface* s);
 float sun_map_scale();
+void resolution_wanted(float out[2]);  // the settings for the TV and the GamePad picture, also when not in use yet; 0: the display's
+uint64_t image_bytes(const Image& img);
+uint64_t scaled_bytes();  // of the pictures that follow the resolution (render thread)
 void latch_sun_scale();
 void forget_remembered_draws();
 void refuse_larger_sun_maps();
@@ -392,6 +395,8 @@ void give_back_made_again();
 void give_back_kept_buffers();
 void give_back_redrawn();
 void make_redrawn();
+int memory_line();      // MB above the low-memory line that stay free (vk_dynres.cpp)
+int memory_room();      // as memory_headroom, read now
 int memory_headroom();  // MB above Android's low-memory line (set_memory_headroom), -1 when not known
 // 60 fps (generated, reproj.cpp): from the first layout on the TV picture each HUD draw also writes how
 // much it covers (vk_draw.cpp); the coverage of `frame`'s HUD if every HUD draw wrote it, else null

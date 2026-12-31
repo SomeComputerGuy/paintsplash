@@ -7,12 +7,12 @@ import android.os.Looper;
 final class BestSettings {
     private BestSettings() {}
 
-    static final int IDLE = 0, RUNNING = 1, FOUND = 2, SAME = 3, LIGHTEST = 4, PROCESSOR = 5, LATER = 6;
+    static final int IDLE = 0, RUNNING = 1, FOUND = 2, SAME = 3, LIGHTEST = 4, PROCESSOR = 5, LATER = 6, MEMORY = 8;
     static final int KEEP = Integer.MIN_VALUE, FIRST = 4, EVERY = 250;
 
-    static void ask(MainActivity a, Runnable changed) {
-        new GameDialog(a).title(R.string.opt_best).message(a.getString(R.string.best_ask, Native.bestReport()[3]))
-                .button(R.string.opt_cancel, null).button(R.string.best_go, () -> start(a, changed)).primary().show();
+    static void ask(MainActivity a, String rate, Runnable changed) {
+        new GameDialog(a).title(R.string.opt_best).message(a.getString(R.string.best_ask, rate))
+                .button(R.string.opt_cancel, null).button(R.string.best_go, () -> start(a, rate, changed)).primary().show();
     }
 
     private static int now(MainActivity a, String option) {
@@ -59,7 +59,7 @@ final class BestSettings {
 
     private static String running(MainActivity a, int[] r) { return a.getString(R.string.best_running, r[1], r[2]); }
 
-    private static void start(MainActivity a, Runnable changed) {
+    private static void start(MainActivity a, String rate, Runnable changed) {
         String[] options = Native.bestOptions();
         int[] now = new int[options.length];
         for (int i = 0; i < now.length; i++) now[i] = now(a, options[i]);
@@ -93,29 +93,34 @@ final class BestSettings {
                 }
                 stop.run();
                 d.dismiss();
-                show(a, options, now, r, changed);
+                show(a, rate, options, now, r, changed);
             }
         }, EVERY);
     }
 
     private static void tell(MainActivity a, String words) { new GameDialog(a).title(R.string.opt_best).message(words).button(R.string.opt_ok, null).show(); }
 
-    private static void show(MainActivity a, String[] options, int[] now, int[] r, Runnable changed) {
+    private static void show(MainActivity a, String rate, String[] options, int[] now, int[] r, Runnable changed) {
         if (r[0] == IDLE) return;
+        String leftOut = r[3] != 0 ? "\n\n" + a.getString(R.string.best_left_out) : "";
         boolean any = false;
         for (int i = FIRST; i < r.length; i++) any |= r[i] != KEEP;
         if (!any || r[0] != FOUND && r[0] != LIGHTEST) {
-            tell(a, r[0] == LIGHTEST ? a.getString(R.string.best_lightest_same, r[3]) : r[0] == SAME ? a.getString(R.string.best_same, r[3]) : r[0] == PROCESSOR ? a.getString(R.string.best_processor, r[3])
-                    : a.getString(r[0] == LATER ? R.string.best_later : R.string.best_failed));
+            tell(a, r[0] == LIGHTEST ? a.getString(R.string.best_lightest_same, rate) : r[0] == SAME ? a.getString(R.string.best_same, rate) + leftOut : r[0] == PROCESSOR ? a.getString(R.string.best_processor, rate)
+                    : a.getString(r[0] == LATER ? R.string.best_later : r[0] == MEMORY ? R.string.best_memory : R.string.best_failed));
             return;
         }
-        StringBuilder words = new StringBuilder(a.getString(r[0] == FOUND ? R.string.best_found : R.string.best_lightest, r[3])).append('\n');
+        StringBuilder words = new StringBuilder(a.getString(r[0] == FOUND ? R.string.best_found : R.string.best_lightest, rate)).append('\n');
         for (int i = 0; i < options.length; i++)
             if (r[FIRST + i] != KEEP)
                 words.append('\n').append(a.getString(R.string.best_line, a.getString(label(a, options[i])), value(a, options[i], r[FIRST + i]), value(a, options[i], now[i])));
-        new GameDialog(a).title(R.string.opt_best).message(words).button(R.string.best_keep, null).button(R.string.best_use, () -> {
+        words.append(leftOut);
+        Runnable take = () -> {
             for (int i = 0; i < options.length; i++) if (r[FIRST + i] != KEEP) use(a, options[i], r[FIRST + i]);
             changed.run();
-        }).primary().show();
+        };
+        GameDialog d = new GameDialog(a).title(R.string.opt_best).message(words);
+        if (r[0] == FOUND) d.button(R.string.best_keep, null).button(R.string.best_use, take).primary().show();
+        else d.button(R.string.best_use, take).button(R.string.best_keep, null).primary().show();
     }
 }

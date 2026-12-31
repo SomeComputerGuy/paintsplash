@@ -16,14 +16,15 @@ enum class State {
     Same,       // the player's are the best ones already
     Lightest,   // nothing holds; `values` come closest, none when the player has them already
     Processor,  // the processor is the limit: other graphics settings do not help
-    Later,      // the pictures in between have not been timed yet: play first
-    Failed,     // no picture to measure with, or no memory
+    Later,      // no numbers from play with the settings of now: play first
+    Failed,     // no picture to measure with, or parts of it are still missing
+    Memory,     // too little memory to measure at all
 };
 
 struct Report {
     State state = State::Idle;
     int percent = 0, left = 0;  // seconds, about
-    int fps = 0;                // the pictures a second the game itself is to draw
+    bool memory = false;        // larger pictures or sharper shadows were left out: too little memory
     Values values;              // only those that differ from the player's
 };
 

@@ -1230,6 +1230,7 @@ HLE(gx2, GX2SwapScanBuffers) {
     cheats::on_swap();
     one_picture::on_swap();
 #ifdef ENABLE_VULKAN
+    gfx::note_game_time(platform::thread_cpu_us(pthread_self()));
     if (scene_camera::View v; gfx::rp::enabled() && scene_camera::read(v)) v.tanY *= taller, v.tanX *= wider, emit_host(OP_FRAMEGEN_CAMERA, &v, sizeof v / 4);
     const uint32_t size = gfx::drc_physical();
     const level_entry::State& entry = level_entry::next();

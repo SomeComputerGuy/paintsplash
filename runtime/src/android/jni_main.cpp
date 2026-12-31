@@ -683,7 +683,7 @@ JNI_FN(jboolean, bestStart)(JNIEnv* env, jclass, jintArray now, jboolean two) {
 JNI_FN(void, bestStop)(JNIEnv*, jclass) { best_settings::stop(); }
 JNI_FN(jintArray, bestReport)(JNIEnv* env, jclass) {
     const best_settings::Report r = best_settings::report();
-    std::vector<jint> v = {(jint)r.state, r.percent, r.left, r.fps};
+    std::vector<jint> v = {(jint)r.state, r.percent, r.left, r.memory};
     for (const std::string& o : best_settings::options()) {
         const auto it = r.values.find(o);
         v.push_back(it == r.values.end() ? INT32_MIN : it->second);

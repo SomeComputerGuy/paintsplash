@@ -201,6 +201,10 @@ static float g_res_setting = g_res;  // the setting; dynamic resolution may go b
 static std::atomic<float> g_res_shown{g_res};
 
 float resolution_scale() { return g_res; }
+void resolution_wanted(float out[2]) {
+    const float asked[2] = {g_res_requested, g_drc_requested}, used[2] = {g_tv_mode, g_drc_mode};
+    for (int i = 0; i < 2; i++) out[i] = asked[i] < 0 ? 0 : asked[i] > 0 ? asked[i] : used[i];
+}
 
 static void release_spares(Surface* s);
 static void release_all_spares();
@@ -312,6 +316,23 @@ static bool can_scale(const Surface* s) {
 }
 
 bool target_scales(const Surface* s) { return can_scale(s); }
+
+uint64_t image_bytes(const Image& img) {
+    if (!img.image || !img.alloc) return 0;
+    VmaAllocationInfo ai;
+    vmaGetAllocationInfo(R.vma, img.alloc, &ai);
+    return ai.size;
+}
+uint64_t scaled_bytes() {
+    uint64_t all = rp::enabled() ? rp::scaled_bytes() : 0;
+    for (auto& [addr, s] : R.surfaces) {
+        if (!s->gpuWritten || is_sun_map(s.get()) || !can_scale(s.get())) continue;
+        all += image_bytes(s->img);
+        for (const Surface* copy : {s->feedbackCopy, s->volume})
+            if (copy) all += image_bytes(copy->img);
+    }
+    return all;
+}
 
 static float tv_base_scale() {
     return resscale::effective(g_tv_mode.load(std::memory_order_relaxed), 1280, 720,
