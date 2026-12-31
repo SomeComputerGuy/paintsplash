@@ -12,7 +12,7 @@ function Invoke-Checked($program) {
     $run = Start-Process $program -ArgumentList $args -Wait -PassThru -NoNewWindow
     if ($run.ExitCode) { throw "$program ended with $($run.ExitCode)" }
 }
-Get-Checked 'https://github.com/ip7z/7zip/releases/download/26.06/7z2606-arm64.exe' "$Folder\7z-setup.exe" '036a00d478ef81f4b4b85fb37b0f934d558341f3f51aa7d36d2a26454740e625'
+Get-Checked 'https://github.com/ip7z/7zip/releases/download/26.07/7z2607-arm64.exe' "$Folder\7z-setup.exe" 'bec93af5b000d67803afe3190fff6d4194132fadd77aaf1719eeedbd86b54178'
 Get-Checked 'https://github.com/ImageMagick/ImageMagick/releases/download/7.1.2-39/ImageMagick-7.1.2-39-portable-Q16-arm64.7z' "$Folder\magick.7z" 'b2e79a61a5e13eb34f4f5ea3a49a05372e6662bcaa597358487fa675f5822a1f'
 Invoke-Checked "$Folder\7z-setup.exe" /S "/D=$Folder\7z"
 Invoke-Checked "$Folder\7z\7z.exe" x "-o$Folder\magick" "$Folder\magick.7z"

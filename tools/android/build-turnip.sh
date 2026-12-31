@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-MESA_COMMIT="${MESA_COMMIT:-31ffcd5c6056fe6c07d7fca86ecef1ba7fc49183}"
+MESA_COMMIT="${MESA_COMMIT:-995ba814553dbc124d9f841f550d9ce210f865f5}"
 GLSLANG_COMMIT="${GLSLANG_COMMIT:-d1af4663be4afac702c852479b233a93272165b9}"
 API="${API:-30}"
 WORK="${TURNIP_WORK:-${WORK:-$HOME/.cache/paintsplash-turnip/work}}"
