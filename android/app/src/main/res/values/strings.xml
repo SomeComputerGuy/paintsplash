@@ -289,7 +289,8 @@
     <string name="opt_page_res">Resolution</string>
     <string name="opt_page_res_hint">Rendering resolution, dynamic resolution</string>
     <string name="opt_edge_smoothing">Edge smoothing</string>
-    <string name="opt_edge_smoothing_hint">The original game softens the picture a little to hide jagged edges. Off: crisper; best at a high resolution.</string>
+    <string name="opt_edge_smoothing_hint">The game\'s own softens the whole picture a little. SMAA finds the edges themselves: the picture stays crisper, but it takes more of the graphics chip. Off: crispest; best at a high resolution.</string>
+    <string name="opt_edge_smoothing_game">The game\'s own</string>
     <string name="opt_page_quality">Picture quality</string>
     <string name="opt_page_quality_hint">Edge smoothing, depth of field, bloom, shadows, texture filtering, faster shaders</string>
     <string name="opt_page_looks">Colours and sharpness</string>

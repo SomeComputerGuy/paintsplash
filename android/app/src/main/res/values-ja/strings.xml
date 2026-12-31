@@ -283,7 +283,8 @@
     <string name="opt_page_res">解像度</string>
     <string name="opt_page_res_hint">描画解像度、動的解像度</string>
     <string name="opt_edge_smoothing">ふちのなめらかさ</string>
-    <string name="opt_edge_smoothing_hint">元のゲームはギザギザを目立たなくするため画面を少しやわらげます。オフにするとくっきりし、高解像度におすすめです。</string>
+    <string name="opt_edge_smoothing_hint">ゲームの方式は画面全体を少しやわらげます。SMAAは輪郭だけを探すのでくっきりしますが、GPUの負担は増えます。オフは一番くっきりで、高解像度におすすめです。</string>
+    <string name="opt_edge_smoothing_game">ゲームの方式</string>
     <string name="opt_page_quality">画質</string>
     <string name="opt_page_quality_hint">ふちのなめらかさ、背景のぼかし、光の広がり、影、テクスチャ</string>
     <string name="opt_page_looks">色とくっきり感</string>

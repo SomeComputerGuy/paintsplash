@@ -279,7 +279,8 @@
     <string name="opt_page_res">Resolutie</string>
     <string name="opt_page_res_hint">Renderresolutie, dynamische resolutie</string>
     <string name="opt_edge_smoothing">Randen gladmaken</string>
-    <string name="opt_edge_smoothing_hint">Het originele spel maakt het beeld iets zachter om kartelranden te verbergen. Uit: scherper; het best bij hoge resolutie.</string>
+    <string name="opt_edge_smoothing_hint">Die van het spel maakt het hele beeld iets zachter. SMAA zoekt de randen zelf: het beeld blijft scherper, maar de grafische chip heeft meer werk. Uit: het scherpst; het best bij hoge resolutie.</string>
+    <string name="opt_edge_smoothing_game">Die van het spel</string>
     <string name="opt_page_quality">Beeldkwaliteit</string>
     <string name="opt_page_quality_hint">Randen gladmaken, scherptediepte, bloom, schaduwen, textuurfiltering</string>
     <string name="opt_page_looks">Kleuren en scherpte</string>

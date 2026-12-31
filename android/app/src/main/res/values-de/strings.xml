@@ -283,7 +283,8 @@
     <string name="opt_page_res">Auflösung</string>
     <string name="opt_page_res_hint">Renderauflösung, dynamische Auflösung</string>
     <string name="opt_edge_smoothing">Kantenglättung</string>
-    <string name="opt_edge_smoothing_hint">Das Originalspiel macht das Bild etwas weicher, um Treppchen an Kanten zu verbergen. Aus: schärfer; am besten bei hoher Auflösung.</string>
+    <string name="opt_edge_smoothing_hint">Die des Spiels macht das ganze Bild etwas weicher. SMAA sucht die Kanten selbst: Das Bild bleibt schärfer, der Grafikchip hat mehr zu tun. Aus: am schärfsten; am besten bei hoher Auflösung.</string>
+    <string name="opt_edge_smoothing_game">Die des Spiels</string>
     <string name="opt_page_quality">Bildqualität</string>
     <string name="opt_page_quality_hint">Kantenglättung, Tiefenunschärfe, Bloom, Schatten, Texturfilterung</string>
     <string name="opt_page_looks">Farben und Schärfe</string>

@@ -106,6 +106,7 @@ set(LIC_PARTS
   "glslang|BSD-3-Clause and others|${glslang_SOURCE_DIR}/LICENSE.txt"
   "Vulkan Memory Allocator|MIT|${vma_SOURCE_DIR}/LICENSE.txt"
   "volk|MIT|${volk_SOURCE_DIR}/LICENSE.md"
+  "SMAA (edge smoothing)|MIT|${CMAKE_SOURCE_DIR}/runtime/third_party/smaa/LICENSE.txt"
   "AMD FidelityFX Super Resolution 1|MIT|${CMAKE_SOURCE_DIR}/runtime/third_party/fsr1/LICENSE.txt"
   ${MOLTENVK_LICENSE}
   "stb_truetype|MIT or Public domain (notice in stb_truetype.h)|"

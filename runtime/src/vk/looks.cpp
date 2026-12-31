@@ -5,6 +5,8 @@
 #include <map>
 #include <utility>
 
+#include "../../third_party/smaa/AreaTex.h"
+#include "../../third_party/smaa/SearchTex.h"
 #include "hdr.h"
 #include "runtime.h"
 #include "vk_compile_journal.h"
@@ -17,22 +19,48 @@ namespace {
 const uint32_t kCoverVS[] = {
 #include "cover.vert.inc"
 };
+const uint32_t kEdgeVS[] = {
+#include "smaa_edge.vert.inc"
+};
+const uint32_t kEdgeFS[] = {
+#include "smaa_edge.frag.inc"
+};
+const uint32_t kWeightVS[] = {
+#include "smaa_weight.vert.inc"
+};
+const uint32_t kWeightFS[] = {
+#include "smaa_weight.frag.inc"
+};
+const uint32_t kBlendVS[] = {
+#include "smaa_blend.vert.inc"
+};
+const uint32_t kBlendFS[] = {
+#include "smaa_blend.frag.inc"
+};
 const uint32_t kColoursFS[] = {
 #include "colours.frag.inc"
 };
-enum Step { COLOURS, STEPS };
+enum Step { EDGE, WEIGHT, BLEND, COLOURS, STEPS };
 struct Code {
     const uint32_t *vs, *fs;
     size_t vsSize, fsSize;
     const char* name;
 };
 #define CODE(vs, fs, name) {vs, fs, sizeof vs, sizeof fs, name}
-constexpr Code kCode[STEPS] = {CODE(kCoverVS, kColoursFS, "colours")};
+constexpr Code kCode[STEPS] = {CODE(kEdgeVS, kEdgeFS, "SMAA edges"), CODE(kWeightVS, kWeightFS, "SMAA weights"), CODE(kBlendVS, kBlendFS, "SMAA"),
+                               CODE(kCoverVS, kColoursFS, "colours")};
 
 struct Push {
     float size[4] = {}, look[4] = {1, 1, 1, 1}, how[4] = {};
 };
-constexpr uint32_t kInputs = 1;
+constexpr uint32_t kInputs = 3;
+
+struct Target {
+    Image img;
+    VkImageView view = VK_NULL_HANDLE;
+    VkFramebuffer fb = VK_NULL_HANDLE;
+    uint64_t frame = 0;
+};
 
 struct Made {
     VkRenderPass pass = VK_NULL_HANDLE;
@@ -41,11 +69,12 @@ struct Made {
 std::map<std::pair<int, VkFormat>, Made> g_made;
 VkDescriptorSetLayout g_dsl = VK_NULL_HANDLE;
 VkPipelineLayout g_layout = VK_NULL_HANDLE;
+Target g_edges, g_weights, g_area, g_search;
 
 std::atomic<int> g_sharp{0}, g_saturation{100}, g_brightness{100}, g_contrast{100}, g_gamma{100};
 
-VkRenderPass make_pass(VkFormat format) {
-    VkAttachmentDescription a{0, format, VK_SAMPLE_COUNT_1_BIT, VK_ATTACHMENT_LOAD_OP_DONT_CARE, VK_ATTACHMENT_STORE_OP_STORE,
+VkRenderPass make_pass(VkFormat format, bool cleared) {
+    VkAttachmentDescription a{0, format, VK_SAMPLE_COUNT_1_BIT, cleared ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_DONT_CARE, VK_ATTACHMENT_STORE_OP_STORE,
                               VK_ATTACHMENT_LOAD_OP_DONT_CARE, VK_ATTACHMENT_STORE_OP_DONT_CARE, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL};
     const VkAttachmentReference ref{0, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL};
     VkSubpassDescription sp{};
@@ -94,7 +123,7 @@ const Made& made(Step step, VkFormat format) {
     Made& m = it->second;
     if (!fresh) return m;
     make_layout();
-    m.pass = make_pass(format);
+    m.pass = make_pass(format, step == EDGE);
     const Code& code = kCode[step];
     uint64_t ids[2];
     const VkShaderModule vs = make_module(code.vs, code.vsSize, ids[0]), fs = make_module(code.fs, code.fsSize, ids[1]);
@@ -142,15 +171,61 @@ const Made& made(Step step, VkFormat format) {
     return m;
 }
 
+void give_back(Target& t) {
+    if (!t.img.image) return;
+    const Target old = std::exchange(t, Target{});
+    on_complete([old] {
+        if (old.fb) vkDestroyFramebuffer(R.device, old.fb, nullptr);
+        if (old.view) vkDestroyImageView(R.device, old.view, nullptr);
+    });
+    retire_image(old.img);
+}
+
+bool ensure(Target& t, uint32_t w, uint32_t h, VkFormat format, VkRenderPass pass) {
+    t.frame = R.frame;
+    if (t.img.image && t.img.width == w && t.img.height == h && t.img.format == format) return true;
+    give_back(t);
+    const VkImageUsageFlags usage = VK_IMAGE_USAGE_SAMPLED_BIT | (pass ? VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT : VK_IMAGE_USAGE_TRANSFER_DST_BIT);
+    if (!create_image(t.img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, format, w, h, 1, 1, 1, usage, false, false, false)) return t.img = Image{}, false;
+    t.frame = R.frame;
+    t.view = make_view(t.img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
+    if (!pass) return true;
+    VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
+    fi.renderPass = pass;
+    fi.attachmentCount = 1;
+    fi.pAttachments = &t.view;
+    fi.width = w;
+    fi.height = h;
+    fi.layers = 1;
+    VK_CHECK(vkCreateFramebuffer(R.device, &fi, nullptr, &t.fb));
+    return true;
+}
+
+bool table(Target& t, const unsigned char* bytes, size_t size, uint32_t w, uint32_t h, VkFormat format) {
+    if (t.img.image) return true;
+    if (!ensure(t, w, h, format, VK_NULL_HANDLE)) return false;
+    const Upload u = upload(bytes, size);
+    prepare(t.img, Use::COPY_DST);
+    VkBufferImageCopy c{};
+    c.bufferOffset = u.offset;
+    c.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    c.imageExtent = {w, h, 1};
+    vkCmdCopyBufferToImage(command_buffer(), u.buf, t.img.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &c);
+    return true;
+}
+
 // every image in `in` is ready to be sampled and `to` ready to be drawn into
 void run(Step step, const Made& m, VkFramebuffer fb, uint32_t w, uint32_t h, std::initializer_list<VkImageView> in, const Push& push) {
     const ProfName name(kCode[step].name);
     end_pass();
     VkCommandBuffer cmd = command_buffer();
+    const VkClearValue clear{};
     VkRenderPassBeginInfo bi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
     bi.renderPass = m.pass;
     bi.framebuffer = fb;
     bi.renderArea = {{0, 0}, {w, h}};
+    bi.clearValueCount = 1;
+    bi.pClearValues = &clear;
     const VkDescriptorSet set = alloc_descriptor_set(g_dsl);
     VkDescriptorImageInfo ii[kInputs];
     VkWriteDescriptorSet wr[kInputs]{};
@@ -195,6 +270,26 @@ Colours colours() {
     return {(float)g_sharp / 100, (float)g_saturation / 100, (float)g_brightness / 100, (float)g_contrast / 100, (float)g_gamma / 100};
 }
 
+void smooth(Image& from, Image& to, bool linear, Frame frame) {
+    const uint32_t w = from.width, h = from.height;
+    const Made &edge = made(EDGE, VK_FORMAT_R8G8_UNORM), &weight = made(WEIGHT, VK_FORMAT_R8G8B8A8_UNORM), &blend = made(BLEND, to.format);
+    if (!edge.pipe || !weight.pipe || !blend.pipe || !table(g_area, areaTexBytes, sizeof areaTexBytes, AREATEX_WIDTH, AREATEX_HEIGHT, VK_FORMAT_R8G8_UNORM) ||
+        !table(g_search, searchTexBytes, sizeof searchTexBytes, SEARCHTEX_WIDTH, SEARCHTEX_HEIGHT, VK_FORMAT_R8_UNORM) || !ensure(g_edges, w, h, VK_FORMAT_R8G8_UNORM, edge.pass) ||
+        !ensure(g_weights, w, h, VK_FORMAT_R8G8B8A8_UNORM, weight.pass))
+        return copied(from, to);
+    const Push push = sized(w, h, linear);
+    for (Image* i : {&from, &g_area.img, &g_search.img}) prepare(*i, Use::SAMPLED);
+    prepare(g_edges.img, Use::COLOR);
+    run(EDGE, edge, g_edges.fb, w, h, {whole(from)}, push);
+    prepare(g_edges.img, Use::SAMPLED);
+    prepare(g_weights.img, Use::COLOR);
+    run(WEIGHT, weight, g_weights.fb, w, h, {g_edges.view, g_area.view, g_search.view}, push);
+    prepare(g_weights.img, Use::SAMPLED);
+    prepare(to, Use::COLOR);
+    const VkImageView view = whole(to);
+    run(BLEND, blend, frame(blend.pass, &view, 1, w, h), w, h, {whole(from), g_weights.view}, push);
+}
+
 void colour(Image& from, Image& to, bool linear, Frame frame) {
     const uint32_t w = from.width, h = from.height;
     const Made& m = made(COLOURS, to.format);
@@ -207,6 +302,14 @@ void colour(Image& from, Image& to, bool linear, Frame frame) {
     prepare(to, Use::COLOR);
     const VkImageView view = whole(to);
     run(COLOURS, m, frame(m.pass, &view, 1, w, h), w, h, {whole(from)}, push);
+}
+
+uint64_t scaled_bytes() { return image_bytes(g_edges.img) + image_bytes(g_weights.img); }
+
+void next_frame() {
+    constexpr uint64_t kUnused = 120;
+    for (Target* t : {&g_edges, &g_weights})
+        if (t->img.image && R.frame - t->frame > kUnused) give_back(*t);
 }
 
 }  // namespace looks

@@ -11,6 +11,7 @@
 #include "game_state.h"
 #include "gx2/gx2.h"
 #include "hdr.h"
+#include "looks.h"
 #include "gx2_texture_regs.h"
 #include "surface_key.h"
 #include "mem_writes.h"
@@ -339,6 +340,7 @@ uint64_t image_bytes(const Image& img) {
 }
 uint64_t scaled_bytes() {
     uint64_t all = rp::enabled() ? rp::scaled_bytes() : 0;
+    all += looks::scaled_bytes();
     for (auto& [addr, s] : R.surfaces) {
         if (!s->gpuWritten || resscale::match(s->width, s->height, s->format, s->tileMode, s->slices, s->isDepth, s->fmt.depth) != resscale::Which::Tv) continue;
         // one not drawn since the resolution changed has its old size still

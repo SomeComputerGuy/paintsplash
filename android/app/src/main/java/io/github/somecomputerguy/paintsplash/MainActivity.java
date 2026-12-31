@@ -1513,6 +1513,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void applyOptions() {
         SafeStart.option("bloom_strength", prefs.getInt("bloom_strength", Native.getOption("bloom_strength")));
         for (String key : LOOKS) SafeStart.option(key, look(key));
+        SafeStart.option("smaa", prefs.getBoolean("smaa", false) ? 1 : 0);
         SafeStart.option("edge_smoothing", prefs.getBoolean("edge_smoothing", true) ? 1 : 0);
         SafeStart.option("depth_of_field", prefs.getBoolean("depth_of_field", true) ? 1 : 0);
         SafeStart.option("shadows", shadows());
@@ -2528,6 +2529,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         java.util.List<String> l = PerfLine.quality(Native.getOption("edge_smoothing") != 0, Native.getOption("depth_of_field") != 0,
                 Native.getOption("bloom_strength"), Native.getOption("shadows"), Native.getOption("sharp_shadows") != 0, Native.getOption("aniso") != 0,
                 Native.getOption("fast_shaders") != 0);
+        if (SafeStart.used("smaa", prefs.getBoolean("smaa", false) ? 1 : 0) != 0 && Native.getOption("edge_smoothing") != 0) l.add("SMAA");
         int sharp = SafeStart.used("sharpening", look("sharpening"));
         if (sharp > 0) l.add("Sharpened " + sharp + "%");
         for (String key : LOOKS)

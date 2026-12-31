@@ -1589,8 +1589,12 @@ final class OptionsMenu extends Dialog {
 
     private void qualityPage() {
         pageTitle(R.string.opt_page_quality);
-        toggle(R.string.opt_edge_smoothing, R.string.opt_edge_smoothing_hint, modBool("edge_smoothing", true),
-               on -> a.setBool("edge_smoothing", on));
+        usualNext = usual("edge_smoothing", true) ? 1 : 0;
+        choice(R.string.opt_edge_smoothing, R.string.opt_edge_smoothing_hint, new String[] {a.getString(R.string.opt_off), a.getString(R.string.opt_edge_smoothing_game), "SMAA"},
+               !a.prefs.getBoolean("edge_smoothing", true) ? 0 : a.prefs.getBoolean("smaa", false) ? 2 : 1, i -> {
+                   a.setBool("smaa", i == 2);
+                   a.setBool("edge_smoothing", i != 0);
+               });
         toggle(R.string.opt_depth_of_field, R.string.opt_depth_of_field_hint, modBool("depth_of_field", true),
                on -> a.setBool("depth_of_field", on));
         {

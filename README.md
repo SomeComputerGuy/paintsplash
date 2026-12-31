@@ -488,7 +488,7 @@ Paint Splash builds on ZeldaWWHDRecomp, its Android port, WindWakerHD-Android-Pl
 - The Color Splash "Improve Performance" Cemu graphic pack (CC0-1.0, `licenses/LICENSE-CC0.txt`): the built-in performance fix.
 
 **Libraries:**
-- **In `runtime/third_party/`:** [{fmt}](https://github.com/fmtlib/fmt) (MIT), [Zstandard](https://github.com/facebook/zstd) (BSD-3-Clause), [FidelityFX Super Resolution 1](https://github.com/GPUOpen-Effects/FidelityFX-FSR) (MIT) and LZMA SDK (public domain)
+- **In `runtime/third_party/`:** [{fmt}](https://github.com/fmtlib/fmt) (MIT), [Zstandard](https://github.com/facebook/zstd) (BSD-3-Clause), [SMAA](https://github.com/iryoku/smaa) (MIT), [FidelityFX Super Resolution 1](https://github.com/GPUOpen-Effects/FidelityFX-FSR) (MIT) and LZMA SDK (public domain)
 - **Downloaded by the build:** glslang, Vulkan Memory Allocator, volk, libadrenotools, libarchive, XZ Utils and LLVM
 - **Also for computers:** SDL (Zlib), FFmpeg (LGPL-2.1-or-later) and stb_truetype
 - **Also for the Mac:** MoltenVK (Apache-2.0)

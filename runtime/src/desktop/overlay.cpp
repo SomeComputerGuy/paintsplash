@@ -211,6 +211,7 @@ std::string figures() {
     if (on & (kGpu | kGpuHeat)) out.push_back(part("GPU", on & kGpu ? gpu_load() : -1, sources().gpu_heat, on & kGpuHeat));
     if (on & kSettings) {
         if (!options::number("edge_smoothing", 1)) out.push_back("FXAA off");
+        else if (options::number("smaa", 0)) out.push_back("SMAA");
         if (!options::number("depth_of_field", 1)) out.push_back("DoF off");
         if (const int b = options::number("bloom_strength", 100); b < 100) out.push_back("Bloom " + (b ? std::to_string(b) + "%" : "off"));
         if (const int shadows = options::number("shadows", 2); shadows < 2) out.push_back(shadows == 1 ? "Near shadows only" : "Shadows off");

@@ -283,7 +283,8 @@
     <string name="opt_page_res">Resolución</string>
     <string name="opt_page_res_hint">Resolución de renderizado, resolución dinámica</string>
     <string name="opt_edge_smoothing">Suavizado de bordes</string>
-    <string name="opt_edge_smoothing_hint">El juego original suaviza un poco la imagen para ocultar los dientes de sierra. No: más nítido; mejor en alta resolución.</string>
+    <string name="opt_edge_smoothing_hint">La del juego suaviza un poco toda la imagen. SMAA busca los bordes: la imagen queda más nítida, pero exige más al chip gráfico. No: lo más nítido; mejor en alta resolución.</string>
+    <string name="opt_edge_smoothing_game">La del juego</string>
     <string name="opt_page_quality">Calidad de imagen</string>
     <string name="opt_page_quality_hint">Suavizado de bordes, profundidad de campo, bloom, sombras, filtrado de texturas</string>
     <string name="opt_page_looks">Colores y nitidez</string>

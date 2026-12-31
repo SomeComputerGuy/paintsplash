@@ -283,7 +283,8 @@
     <string name="opt_page_res">Разрешение</string>
     <string name="opt_page_res_hint">Разрешение рендера, динамическое разрешение</string>
     <string name="opt_edge_smoothing">Сглаживание краёв</string>
-    <string name="opt_edge_smoothing_hint">Оригинальная игра слегка смягчает изображение, чтобы скрыть «лесенку» на краях. Выкл.: чётче; лучше при высоком разрешении.</string>
+    <string name="opt_edge_smoothing_hint">Способ игры слегка смягчает всё изображение. SMAA ищет сами края: изображение чётче, но нагрузка на графический чип больше. Выкл.: чётче всего; лучше при высоком разрешении.</string>
+    <string name="opt_edge_smoothing_game">Как в игре</string>
     <string name="opt_page_quality">Качество изображения</string>
     <string name="opt_page_quality_hint">Сглаживание краёв, глубина резкости, свечение, тени, фильтрация текстур</string>
     <string name="opt_page_looks">Цвета и резкость</string>

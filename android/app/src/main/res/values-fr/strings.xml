@@ -283,7 +283,8 @@
     <string name="opt_page_res">Résolution</string>
     <string name="opt_page_res_hint">Résolution de rendu, résolution dynamique</string>
     <string name="opt_edge_smoothing">Lissage des contours</string>
-    <string name="opt_edge_smoothing_hint">Le jeu original adoucit un peu l\'image pour cacher les bords crénelés. Non : plus net ; idéal en haute résolution.</string>
+    <string name="opt_edge_smoothing_hint">Celui du jeu adoucit un peu toute l\'image. SMAA cherche les contours : l\'image reste plus nette, mais la puce graphique travaille plus. Non : le plus net ; idéal en haute résolution.</string>
+    <string name="opt_edge_smoothing_game">Celui du jeu</string>
     <string name="opt_page_quality">Qualité d\'image</string>
     <string name="opt_page_quality_hint">Lissage des contours, profondeur de champ, bloom, ombres, filtrage des textures</string>
     <string name="opt_page_looks">Couleurs et netteté</string>

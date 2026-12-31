@@ -3651,6 +3651,12 @@ static std::atomic<bool> g_edge_smoothing{true};
 bool edge_smoothing() { return g_edge_smoothing.load(std::memory_order_relaxed); }
 void set_edge_smoothing(bool v) { g_edge_smoothing = v; LOG("[gfx] edge smoothing %s", v ? "on" : "off"); }
 
+static std::atomic<bool> g_smaa{false};
+bool smaa() { return g_smaa.load(std::memory_order_relaxed); }
+void set_smaa(bool v) {
+    if (g_smaa.exchange(v) != v) LOG("[gfx] SMAA %s", v ? "on" : "off");
+}
+
 static std::atomic<bool> g_fast_shaders{!getenv("PAINTSPLASH_SAFE_MODE") && getenv("PAINTSPLASH_FAST_SHADERS") && atoi(getenv("PAINTSPLASH_FAST_SHADERS")) != 0};
 bool fast_shaders() { return g_fast_shaders.load(std::memory_order_relaxed); }
 void set_fast_shaders(bool v) {
@@ -3662,7 +3668,7 @@ static bool effect_off(const uint32_t* regs, game_effects::Effect effect) {
     switch (effect) {
     case game_effects::DEPTH_OF_FIELD: return !depth_of_field();
     case game_effects::EDGE_SMOOTHING:
-        return !edge_smoothing() && game_effects::rewrites_own_picture(regs[mmCB_COLOR0_BASE], &regs[REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS]);
+        return (!edge_smoothing() || smaa()) && game_effects::rewrites_own_picture(regs[mmCB_COLOR0_BASE], &regs[REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS]);
     default: return false;
     }
 }
@@ -3784,13 +3790,15 @@ static void draw_anew(Surface* s, void (*pass)(Image&, Image&, bool, looks::Fram
     mark_gpu_written(s);
 }
 
-// The player's colours: where the game smooths the edges of its 3D picture, its counters and texts come after it
+// SMAA and the player's colours: where the game smooths the edges of its 3D picture, its counters and texts come after it
 struct Looks {
     Surface* picture = nullptr;
     ~Looks() {
         const bool plain = picture && picture->img.image && picture->img.type == VK_IMAGE_TYPE_2D && picture->img.layers == 1 && picture->img.mips == 1 && picture->fmt.kind == FormatInfo::FLOAT;
-        if (!plain || scene_unseen() || !looks::colours().any()) return;
-        draw_anew(picture, looks::colour);
+        const bool smooth = edge_smoothing() && smaa(), colours = looks::colours().any();
+        if (!plain || scene_unseen() || (!smooth && !colours)) return;
+        if (smooth) draw_anew(picture, looks::smooth);
+        if (colours) draw_anew(picture, looks::colour);
         prep_invalidate();
     }
 };

@@ -260,10 +260,22 @@ Row refilling(Row r) {
     return r;
 }
 
+// two settings, so that a profile and the search for the best settings can switch it off and on without forgetting which
+Row edge_smoothing() {
+    const auto place = [](bool on, bool smaa) { return !on ? 0 : smaa ? 2 : 1; };
+    return {.kind = Row::Choice, .label = text("opt_edge_smoothing"), .hint = text("opt_edge_smoothing_hint"), .values = {text("opt_off"), text("opt_edge_smoothing_game"), "SMAA"},
+            .at = place(options::saved("edge_smoothing", 1), options::saved("smaa", 0)),
+            .act = [](int i) {
+                options::set("smaa", i == 2);
+                options::set("edge_smoothing", i != 0);
+            },
+            .usual = place(profiles::standard("edge_smoothing", 1), false)};
+}
+
 std::vector<Row> quality() {
     std::vector<std::string> bloom;
     for (int b : kBloom) bloom.push_back(b ? std::to_string(b) + "%" : text("opt_off"));
-    std::vector<Row> rows = {title("opt_page_quality"), toggle("opt_edge_smoothing", "opt_edge_smoothing_hint", "edge_smoothing", true),
+    std::vector<Row> rows = {title("opt_page_quality"), edge_smoothing(),
             toggle("opt_depth_of_field", "opt_depth_of_field_hint", "depth_of_field", true),
             choice("opt_bloom", "opt_bloom_hint", "bloom_strength", kBloom, bloom, 100),
             choice("opt_shadows", "opt_shadows_hint", "shadows", kShadows, {text("opt_off"), text("opt_shadows_near"), text("opt_shadows_all")}, 2),

@@ -32,7 +32,7 @@
 - Resolution from 0.5x to 4x, separate for each screen
 - Dynamic resolution
 - Aspect ratio: Original, Expand, Stretch or Crop; Expand shows more of the scene instead of the black bars on screens that are not 16:9, such as the Steam Deck, many tablets and most phones
-- Edge smoothing
+- Edge smoothing: the game's own, SMAA (the picture stays crisper) or none
 - Shadows: All, Near only or Off
 - Sharper sun shadows (off by default)
 - HDR for a TV or monitor that has it: the light above white that the Wii U cut off, with a setting for the brightness of white (off by default)

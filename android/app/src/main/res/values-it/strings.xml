@@ -283,7 +283,8 @@
     <string name="opt_page_res">Risoluzione</string>
     <string name="opt_page_res_hint">Risoluzione di rendering, risoluzione dinamica</string>
     <string name="opt_edge_smoothing">Bordi più morbidi</string>
-    <string name="opt_edge_smoothing_hint">Il gioco originale ammorbidisce un po\' l\'immagine per nascondere i bordi seghettati. No: più nitido; ideale ad alta risoluzione.</string>
+    <string name="opt_edge_smoothing_hint">Quello del gioco ammorbidisce un po\' tutta l\'immagine. SMAA cerca i bordi: l\'immagine resta più nitida, ma il chip grafico lavora di più. No: il più nitido; ideale ad alta risoluzione.</string>
+    <string name="opt_edge_smoothing_game">Quello del gioco</string>
     <string name="opt_page_quality">Qualità dell\'immagine</string>
     <string name="opt_page_quality_hint">Bordi, profondità di campo, bloom, ombre, filtro delle texture</string>
     <string name="opt_page_looks">Colori e nitidezza</string>

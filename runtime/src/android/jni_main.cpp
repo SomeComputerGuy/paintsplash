@@ -721,6 +721,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "contrast") gfx::set_contrast(value);
     else if (n == "gamma") gfx::set_gamma(value);
     else if (n == "edge_smoothing") gfx::set_edge_smoothing(value != 0);
+    else if (n == "smaa") gfx::set_smaa(value != 0);
     else if (n == "depth_of_field") gfx::set_depth_of_field(value != 0);
     else if (n == "shadows") gfx::set_shadows(value);
     else if (n == "sharp_shadows") gfx::set_sharp_shadows(value != 0);

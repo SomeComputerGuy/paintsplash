@@ -4594,7 +4594,7 @@ struct PlayedWith {
     int parts = 0, between = 0;  // 0: none, 100 and more: the network's
     float flow = 0, tv = 0, drc = 0;
     int shadows = 0;
-    bool fine = false, blur = false, smooth = false, aniso = false, sharp = false;
+    bool fine = false, blur = false, smooth = false, smaa = false, aniso = false, sharp = false;
     looks::Colours colours;
     bool operator==(const PlayedWith&) const = default;
 };
@@ -4612,7 +4612,7 @@ static PlayedWith played_with() {
     float scales[2];
     resolution_wanted(scales);
     p.tv = scales[0], p.drc = scales[1];
-    p.shadows = shadows(), p.blur = depth_of_field(), p.smooth = edge_smoothing(), p.aniso = aniso_enabled(), p.sharp = sharp_shadows();
+    p.shadows = shadows(), p.blur = depth_of_field(), p.smooth = edge_smoothing(), p.smaa = smaa(), p.aniso = aniso_enabled(), p.sharp = sharp_shadows();
     p.colours = looks::colours();
     return p;
 }
@@ -4977,6 +4977,7 @@ void swap() {
     }
     evict_unused_textures(false);
     follow_controller();
+    looks::next_frame();
     trim_upload_chunks();
     descriptor_cache_trim();
     R.picture++;
