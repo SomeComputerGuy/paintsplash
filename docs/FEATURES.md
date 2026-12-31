@@ -80,6 +80,7 @@
 - Instant text
 - Talk goes on while A is held
 - Skip battle card flick
+- Faster battle card menu
 - Battle speed (2 or 3 times)
 - Show enemy damage numbers
 - Show card stats and enemy max HP

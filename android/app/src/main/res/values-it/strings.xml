@@ -827,6 +827,8 @@
     <string name="update_failed">Non è stato possibile installare l\'aggiornamento. Hai ancora la versione %1$s.</string>
     <string name="opt_auto_flick">Salta il lancio delle carte</string>
     <string name="opt_auto_flick_hint">Conferma automaticamente le carte colorate in battaglia senza doverle trascinare verso l\'alto.</string>
+    <string name="opt_fast_cards">Menu delle carte battaglia più veloce</string>
+    <string name="opt_fast_cards_hint">I pannelli e le carte del menu di battaglia entrano ed escono più in fretta. La scelta e la colorazione mantengono la velocità normale.</string>
     <string name="opt_battle_speed">Velocità delle battaglie</string>
     <string name="opt_battle_speed_hint">Le animazioni e le attese in battaglia sono più veloci. La scelta delle carte, gli attacchi a tempo, le parate e i dialoghi mantengono la velocità normale.</string>
     <string name="opt_show_damage">Mostra danni ai nemici</string>

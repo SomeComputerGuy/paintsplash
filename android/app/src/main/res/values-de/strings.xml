@@ -827,6 +827,8 @@
     <string name="update_failed">Das Update konnte nicht installiert werden. Du hast weiterhin Version %1$s.</string>
     <string name="opt_auto_flick">Karten-Hochschnippen überspringen</string>
     <string name="opt_auto_flick_hint">Bestätigt bemalte Kampfkarten automatisch, ohne sie nach oben schnippen zu müssen.</string>
+    <string name="opt_fast_cards">Schnelleres Kampfkartenmenü</string>
+    <string name="opt_fast_cards_hint">Die Tafeln und Karten des Kampfmenüs kommen und gehen schneller. Auswählen und Bemalen behalten ihr normales Tempo.</string>
     <string name="opt_battle_speed">Kampftempo</string>
     <string name="opt_battle_speed_hint">Animationen und Wartezeiten in Kämpfen laufen schneller. Kartenwahl, Angriffe mit Timing, Abwehr und Gespräche behalten ihr normales Tempo.</string>
     <string name="opt_show_damage">Gegnerschaden anzeigen</string>

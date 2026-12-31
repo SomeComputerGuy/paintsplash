@@ -352,6 +352,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 - **Instant text** (off from the start): speech bubbles show all their text at once
 - **Talk goes on while A is held** (off from the start): hold A, or a finger on the GamePad picture, and speech goes on by itself until a question comes
 - **Skip battle card flick** (off from the start): confirms your painted battle cards automatically without needing to flick them upward
+- **Faster battle card menu** (off from the start): the panels and cards move in and out faster; choosing and painting keep their normal speed
 - **Battle speed** (off from the start): animations and waiting in battles run 2 or 3 times as fast; choosing cards, timed attacks, blocks and speech keep their normal speed
 - **Show enemy damage numbers** (off from the start): shows floating damage numbers when enemies take damage in battle
 - **Show card stats and enemy max HP** (off from the start): adds card attack power and paint cost to card descriptions, and max HP to enemy names (labels are in English)

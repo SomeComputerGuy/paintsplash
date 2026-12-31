@@ -827,6 +827,8 @@
     <string name="update_failed">La mise à jour n\'a pas pu être installée. Vous avez toujours la version %1$s.</string>
     <string name="opt_auto_flick">Passer le lancer de cartes</string>
     <string name="opt_auto_flick_hint">Valide automatiquement vos cartes peintes en combat sans avoir à les faire glisser vers le haut.</string>
+    <string name="opt_fast_cards">Menu des cartes de combat plus rapide</string>
+    <string name="opt_fast_cards_hint">Les panneaux et les cartes du menu de combat entrent et sortent plus vite. Le choix et la peinture gardent leur vitesse normale.</string>
     <string name="opt_battle_speed">Vitesse des combats</string>
     <string name="opt_battle_speed_hint">Les animations et les attentes en combat sont plus rapides. Le choix des cartes, les attaques à timing, les parades et les dialogues gardent leur vitesse normale.</string>
     <string name="opt_show_damage">Afficher les dégâts aux ennemis</string>

@@ -814,6 +814,8 @@
     <string name="update_failed">Не удалось установить обновление. У вас по-прежнему версия %1$s.</string>
     <string name="opt_auto_flick">Пропускать бросок карт</string>
     <string name="opt_auto_flick_hint">Автоматически подтверждает раскрашенные боевые карты без смахивания вверх.</string>
+    <string name="opt_fast_cards">Быстрое меню боевых карт</string>
+    <string name="opt_fast_cards_hint">Панели и карты боевого меню появляются и уходят быстрее. Выбор и раскраска сохраняют обычную скорость.</string>
     <string name="opt_battle_speed">Скорость боя</string>
     <string name="opt_battle_speed_hint">Анимации и ожидание в боях идут быстрее. Выбор карт, атаки на время, блоки и разговоры сохраняют обычную скорость.</string>
     <string name="opt_show_damage">Показывать урон врагам</string>

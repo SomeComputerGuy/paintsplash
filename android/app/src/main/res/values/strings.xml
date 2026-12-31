@@ -817,6 +817,8 @@
     <string name="update_failed">The update could not be installed. You still have version %1$s.</string>
     <string name="opt_auto_flick">Skip battle card flick</string>
     <string name="opt_auto_flick_hint">Confirms your painted battle cards automatically without needing to flick them upward.</string>
+    <string name="opt_fast_cards">Faster battle card menu</string>
+    <string name="opt_fast_cards_hint">The panels and cards of the battle menu move in and out faster. Choosing and painting keep their normal speed.</string>
     <string name="opt_battle_speed">Battle speed</string>
     <string name="opt_battle_speed_hint">Animations and waiting in battles run faster. Choosing cards, timed attacks, blocks and speech keep their normal speed.</string>
     <string name="opt_show_damage">Show enemy damage numbers</string>

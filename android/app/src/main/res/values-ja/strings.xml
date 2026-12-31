@@ -821,6 +821,8 @@
     <string name="update_failed">アップデートをインストールできませんでした。今のバージョンは%1$sのままです。</string>
     <string name="opt_auto_flick">バトルカードのフリックを省略</string>
     <string name="opt_auto_flick_hint">色をぬったバトルカードを上にフリックしなくても自動で確定します。</string>
+    <string name="opt_fast_cards">バトルカードのメニューを速く</string>
+    <string name="opt_fast_cards_hint">バトルメニューのパネルやカードの出入りが速くなります。カード選びと色ぬりはいつもの速さのままです。</string>
     <string name="opt_battle_speed">バトルの速さ</string>
     <string name="opt_battle_speed_hint">バトル中の動きや待ち時間が速くなります。カード選び、タイミングを合わせる攻撃、ガード、会話はいつもの速さのままです。</string>
     <string name="opt_show_damage">敵へのダメージ数を表示</string>

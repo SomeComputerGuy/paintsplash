@@ -22,6 +22,7 @@
 #include "disc/crypto.h"
 #include "battle_marks.h"
 #include "cheats.h"
+#include "card_menu.h"
 #include "card_upgrades.h"
 #include "cut_top.h"
 #include "drc_cards.h"
@@ -672,6 +673,7 @@ void init(const std::string& gameDir) {
     }
     builtin("patch_card_views.asm", drc_cards::kGamePatch, "card views");
     builtin("patch_card_upgrades.asm", card_upgrades::patch().c_str(), "card upgrades");
+    builtin("patch_card_menu.asm", card_menu::patch().c_str(), "left stick in the battle card menu");
     builtin("patch_battle_marks.asm", battle_marks::kPatch, "button marks in battles");
     if (skipFade) builtin("patch_skip_fade.asm", kCsSkipFadeAsm, "opening fade");
     builtin("patch_one_picture.asm", one_picture::kPatch, "one picture or two only by our setting");

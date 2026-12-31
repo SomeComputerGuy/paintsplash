@@ -1527,6 +1527,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         SafeStart.option("instant_text", prefs.getBoolean("instant_text", false) ? 1 : 0);
         SafeStart.option("talk_on", prefs.getBoolean("talk_on", false) ? 1 : 0);
         SafeStart.option("auto_flick", prefs.getBoolean("auto_flick", false) ? 1 : 0);
+        SafeStart.option("fast_cards", prefs.getBoolean("fast_cards", false) ? 1 : 0);
         SafeStart.option("battle_speed", prefs.getInt("battle_speed", 1));
         SafeStart.option("show_damage", prefs.getBoolean("show_damage", false) ? 1 : 0);
         SafeStart.option("show_stats", prefs.getBoolean("show_stats", false) ? 1 : 0);

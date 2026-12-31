@@ -6,6 +6,7 @@
 
 #include "../audio_out.h"
 #include "../cheats.h"
+#include "../card_menu.h"
 #include "../card_upgrades.h"
 #include "../game_menu.h"
 #include "../fast_scene.h"
@@ -31,7 +32,7 @@ std::map<std::string, std::string> g_values;
 
 const std::map<std::string, int> kPlain = {{"res_scale", 100}, {"res_scale_drc", 100}, {"dyn_res", 0}, {"edge_smoothing", 1}, {"depth_of_field", 1}, {"bloom_strength", 100},
                                            {"shadows", 2}, {"sharp_shadows", 0}, {"hdr", 0}, {"hdr_white", 200}, {"aniso", 0}, {"tv_aspect", 0}, {"frame_rate", 0}, {"auto_state", 0}, {"surround_sound", 0}, {"leave_state", 0},
-                                           {"perf_hud", 0}, {"level_map", 0}, {"cut_top", 0}, {"skip_fade", 0}, {"intro_skip", 0}, {"instant_text", 0}, {"talk_on", 0}, {"auto_flick", 0}, {"battle_speed", 1}, {"show_damage", 0}, {"show_stats", 0}, {"fast_shaders", 0}, {"extra_thread", 0},
+                                           {"perf_hud", 0}, {"level_map", 0}, {"cut_top", 0}, {"skip_fade", 0}, {"intro_skip", 0}, {"instant_text", 0}, {"talk_on", 0}, {"auto_flick", 0}, {"fast_cards", 0}, {"battle_speed", 1}, {"show_damage", 0}, {"show_stats", 0}, {"fast_shaders", 0}, {"extra_thread", 0},
                                            {"challenges", 0}, {"challenge_enemy_dmg", 0}, {"challenge_enemy_hp", 0}, {"challenge_boss_paint", 0}, {"challenge_battle_sets", 0},
                                            {"challenge_unpainted", 0}, {"challenge_thing_paint", 0}, {"challenge_sleep_hammer", 0}, {"challenge_kamek_hide", 0},
                                            {"challenge_kamek_purple", 0}, {"challenge_fewer_1up", 0}, {"challenge_no_roshambo_coins", 0},
@@ -133,6 +134,7 @@ void apply(const std::string& name) {
     else if (name == "intro_skip") intro_skip::enable(on(false));
     else if (name == "instant_text") instant_text::enable(on(false));
     else if (name == "talk_on") talk_on::enable(on(false));
+    else if (name == "fast_cards") card_menu::enable_fast(on(false));
     else if (name == "battle_speed") fast_scene::set_battle_speed(number(name, 1));
     else if (name == "fast_shaders") gfx::set_fast_shaders(on(false));
     else if (name == "rumble") pad::set_rumble(on(true));
