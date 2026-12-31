@@ -1400,7 +1400,7 @@ final class OptionsMenu extends Dialog {
             rateNames[i] = a.getString(FrameRate.lossless(rates[i]) ? R.string.fps_lossless : FrameRate.builtin(rates[i]) ? R.string.fps_builtin : R.string.fps_native,
                     FrameRate.fps(rates[i]), FrameRate.times(rates[i]), FrameRate.base(rates[i]));
         choice(R.string.opt_interp, R.string.opt_interp_hint, rateNames, indexOf(rates, rate), i -> {
-            a.setNative60(FrameRate.native60(rates[i]));
+            a.setNativeFps(FrameRate.base(rates[i]));
             a.setBuiltinRate(FrameRate.builtin(rates[i]) ? rates[i] : FrameRate.OFF);
             if (!FrameRate.lossless(rates[i])) {
                 if (a.frameGenSwitchedOn()) a.setFrameGen("fg_enabled", false);

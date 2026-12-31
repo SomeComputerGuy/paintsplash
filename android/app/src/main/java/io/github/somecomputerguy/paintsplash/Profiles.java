@@ -7,7 +7,7 @@ import java.util.Map;
 final class Profiles {
     private Profiles() {}
 
-    static final String KEY = "profile", OWN = "profile_custom", OWN_120 = "profile_custom_120", OWN_60 = "profile_custom_60", NEW_LOOK = "new_look";
+    static final String KEY = "profile", OWN = "profile_custom", OWN_120 = "profile_custom_120", OWN_60 = "profile_custom_60", OWN_FPS = "profile_custom_fps", NEW_LOOK = "new_look";
     static final int CUSTOM = 0, AYN_THOR = 1, SHIELD_PRO = 2, PIXEL_PRO = 3, PIXEL_BASE = 4, ORANGE_PI = 5, COUNT = 6;
 
     static final Object[][] THOR = {
@@ -168,7 +168,7 @@ final class Profiles {
             p.edit().putString(OWN, p.getString(OWN, "").replaceFirst("(?m)^" + key + "=.*\n", "") + key + '=' + (v != null ? v : fallback(key, k -> 0)) + '\n').apply();
     }
 
-    static final String[] COSTLY = {"res_scale", "res_scale_drc", "dyn_res_min", "fps_generated", FrameRate.KEY_120, FrameRate.KEY_60, "fg_enabled", "fg_multiplier", "fg_quality", "fg_flow_scale"};
+    static final String[] COSTLY = {"res_scale", "res_scale_drc", "dyn_res_min", "fps_generated", FrameRate.KEY_120, FrameRate.KEY_60, FrameRate.KEY_FPS, "fg_enabled", "fg_multiplier", "fg_quality", "fg_flow_scale"};
 
     static void resetPicture(SharedPreferences p, int device) {
         java.util.List<String> costly = java.util.Arrays.asList(COSTLY);
@@ -201,12 +201,12 @@ final class Profiles {
         boolean keep = current(a.prefs) == CUSTOM || !a.prefs.contains(OWN);
         if (keep)
             e.putString(OWN, pack(a.prefs.getAll(), Native::getOption)).putBoolean(OWN_120, a.prefs.getBoolean(FrameRate.KEY_120, false))
-                    .putBoolean(OWN_60, a.prefs.getBoolean(FrameRate.KEY_60, false));
+                    .putBoolean(OWN_60, a.prefs.getBoolean(FrameRate.KEY_60, false)).putInt(OWN_FPS, a.prefs.getInt(FrameRate.KEY_FPS, 60));
         if (profile != CUSTOM) e.putBoolean(FrameRate.KEY_120, fast(profile));
         else if (!keep) e.putBoolean(FrameRate.KEY_120, a.prefs.getBoolean(OWN_120, false));
-        final boolean native60 = profile == CUSTOM && a.prefs.getBoolean(keep ? FrameRate.KEY_60 : OWN_60, false);
+        final int nativeFps = profile == CUSTOM && a.prefs.getBoolean(keep ? FrameRate.KEY_60 : OWN_60, false) ? a.prefs.getInt(keep ? FrameRate.KEY_FPS : OWN_FPS, 60) : 30;
         e.apply();
-        a.setNative60(native60);
+        a.setNativeFps(nativeFps);
         Map<String, Object[]> to = new java.util.LinkedHashMap<>();
         if (!keep) for (Object[] kv : unpack(a.prefs.getString(OWN, ""))) to.put((String) kv[0], kv);
         for (Object[] kv : values(profile)) to.put((String) kv[0], kv);

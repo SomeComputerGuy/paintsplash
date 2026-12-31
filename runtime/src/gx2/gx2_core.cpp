@@ -743,7 +743,7 @@ static void execute_one(Op op, const uint32* p, uint32 n) {
             gfx::set_off_tv_drawn(n > 16 && p[16]);
             gfx::set_page_drawn(n > 19 && p[19]);
             gfx::set_scene_covered(n > 21 && p[21]);
-            gfx::set_game_step(n > 20 ? (int)p[20] : 2);
+            gfx::set_game_step(n > 20 ? (int)p[20] : 8);
         }
         gfx::set_game_drawn(n > 11 && p[11]);
 #endif
@@ -828,7 +828,7 @@ static std::deque<PendingFlip> g_pending_flips;
 static uint64_t g_last_flip_vsync = 0;
 static uint64_t g_last_flip_time = 0;  // timebase
 static int64_t g_count_offset = 0;     // guest-visible swap/flip counts minus ours (set by a loaded save state)
-static constexpr vsync_pacing::Clock kVsyncClock{kVsyncPeriod.count(), 1};
+static constexpr vsync_pacing::Clock kVsyncClock{kVsyncPeriod.count(), 4};  // the flips of Native 120 and 240 lie between two vsyncs of the console
 static std::atomic<int64_t> g_vsync_shift{0};
 
 static int64_t vsync_now_ns() {
@@ -856,9 +856,15 @@ static bool uncapped() {
 }
 }  // namespace gx2
 
-static uint32 picture_vsyncs() { return real60::on() ? std::max<uint32>(g_swap_interval / 2, 1) : g_swap_interval; }
+// All in quarters of a vsync. At Native 30 and 60 everything happens at whole ones.
+static uint32 picture_time() {
+    const uint32 at30 = real60::on() ? std::max<uint32>(g_swap_interval / 2, 1) * 2 : g_swap_interval;
+    return at30 * kVsyncClock.perVsync / real60::parts();
+}
+static uint32 vsync_grain() { return real60::on() ? std::min<uint32>(picture_time(), kVsyncClock.perVsync) : kVsyncClock.perVsync; }
+static uint64_t vsync_grained() { return vsync_index() / vsync_grain() * vsync_grain(); }
 
-static uint64_t flip_due() { return g_last_flip_vsync + picture_vsyncs(); }
+static uint64_t flip_due() { return (g_last_flip_vsync + picture_time() + vsync_grain() - 1) / vsync_grain() * vsync_grain(); }
 
 static void update_flips() {  // g_flip_mutex held
     uint64_t now = vsync_index();
@@ -870,7 +876,7 @@ static void update_flips() {  // g_flip_mutex held
         uint64_t at = now;
         if (!uncapped) {
             int64_t shift = g_vsync_shift.load(std::memory_order_relaxed);
-            at = vsync_pacing::flip_executed(kVsyncClock, shift, due, vsync_now_ns(), 1);
+            at = vsync_pacing::flip_executed(kVsyncClock, shift, due, vsync_now_ns(), vsync_grain());
             g_vsync_shift.store(shift, std::memory_order_relaxed);
             now = std::max(now, at);
         }
@@ -1283,7 +1289,7 @@ HLE(gx2, GX2GetSwapStatus) {
     if (arg(c, 3)) st64(arg(c, 3), timebase::guest_now());
 }
 HLE(gx2, GX2SetSwapInterval) {
-    const bool drained = wait_for_flips([] { return g_pending_flips.empty(); }, vsync_index() + 301, true);
+    const bool drained = wait_for_flips([] { return g_pending_flips.empty(); }, vsync_index() + 301 * kVsyncClock.perVsync, true);
     std::lock_guard<std::mutex> lk(g_flip_mutex);
     if (!drained) {
         LOG("[gx2] GX2SetSwapInterval: %zu flips still pending after 301 vsyncs", g_pending_flips.size());
@@ -1303,17 +1309,17 @@ HLE(gx2, GX2WaitForVsync) {
     }
     static uint64_t paced_swap = 0, paced_tick = 0;
     struct Paced {
-        ~Paced() { paced_swap = g_swap_count, paced_tick = vsync_index(); }
+        ~Paced() { paced_swap = g_swap_count, paced_tick = vsync_grained(); }
     } paced;
     static vsync_pacing::CatchUp catch_up;
     if (g_swap_count != paced_swap) {
         std::lock_guard<std::mutex> lk(g_flip_mutex);
-        if (catch_up.after_swap(vsync_index() >= paced_tick + picture_vsyncs(), g_scan_waited.exchange(0), kVsyncPeriod.count())) {
+        if (catch_up.after_swap(vsync_grained() >= paced_tick + picture_time(), g_scan_waited.exchange(0), kVsyncPeriod.count() * vsync_grain() / kVsyncClock.perVsync)) {
             update_flips();
             return;
         }
     }
-    const auto deadline = vsync_time(vsync_index() + 1);
+    const auto deadline = vsync_time(vsync_grained() + vsync_grain());
     if (wait_for_late_flip(deadline)) return;
     static const bool preciseSleep = [] {
         const char* value = getenv("PAINTSPLASH_VSYNC_PRECISE");

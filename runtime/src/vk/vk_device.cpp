@@ -1887,7 +1887,7 @@ static bool gen_paced() { return gen_on() && (gen_multiplier() > 2 || native_win
 static float g_rate_requested = -1.0f;
 static void request_display_rate(ANativeWindow* window, bool force) {
     if (!window) return;
-    const int shown = real60::on() ? 60 : 30;
+    const int shown = real60::pictures(30);
     float rate;
     int8_t compat = ANATIVEWINDOW_FRAME_RATE_COMPATIBILITY_DEFAULT;
     if (gen_on()) {
@@ -3059,7 +3059,7 @@ void fg_present_thread() {
         if (job.submission) job.arrival = wait_record_submitted(job.submission);
         if (last != Clock::time_point{}) {
             double d = std::chrono::duration<double>(job.arrival - last).count();
-            if (d > 0.004 && d < 0.2) interval += (d - interval) * 0.1;
+            if (d > 0.004 / std::max(real60::pictures(1) / 2, 1) && d < 0.2) interval += (d - interval) * 0.1;
         }
         last = job.arrival;
         if (!job.shots.empty()) {
@@ -3263,7 +3263,7 @@ bool present_frame_between() {
     const Clock::time_point now = Clock::now();
     if (last != Clock::time_point{}) {
         const double d = std::chrono::duration<double>(now - last).count();
-        if (d > 0.004 && d < 0.2) interval += (d - interval) * 0.1;
+        if (d > 0.004 / std::max(real60::pictures(1) / 2, 1) && d < 0.2) interval += (d - interval) * 0.1;
     }
     last = now;
     const bool paced = gen_paced();
@@ -3464,7 +3464,7 @@ bool present_frame_fg() {
     Clock::time_point now = Clock::now();
     if (last != Clock::time_point{}) {
         double d = std::chrono::duration<double>(now - last).count();
-        if (d > 0.004 && d < 0.2) interval += (d - interval) * 0.1;
+        if (d > 0.004 / std::max(real60::pictures(1) / 2, 1) && d < 0.2) interval += (d - interval) * 0.1;
     }
     last = now;
     bool generate = !g_showing_again && gen_multiplier() / interval <= native_window::display_rate() * 1.1;
@@ -3912,7 +3912,7 @@ int drc_ready() {
 }
 static bool g_game_drawn = false;
 void set_game_drawn(bool drawn) { g_game_drawn = drawn; }
-void set_game_step(int sixtieths) { g_game_step = std::max(sixtieths, 1) * 16'683'333ll; }
+void set_game_step(int eighths) { g_game_step = std::max(eighths, 1) * 16'683'333ll / 4; }
 bool game_shown() { return g_first_picture.shown(frames_finished()); }
 bool drc_spread() { return g_drc_spread_aspect.load(std::memory_order_relaxed) > 0; }
 

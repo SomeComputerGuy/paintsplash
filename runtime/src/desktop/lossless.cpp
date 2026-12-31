@@ -104,6 +104,7 @@ bool there() {
 int chosen() {
     const int wanted = options::number("frame_rate", 0);
     const float hz = windows::refresh_rate();
+    if (wanted > kNative120 && hz * 1.1f >= 120 && hz * 1.1f < 240) return kNative120;
     if (wanted > kNative && hz * 1.1f < 120) return hz * 1.1f < 60 ? 0 : kNative;
     if (wanted != 1 && wanted != 4) return wanted;
     return hz < kSlowDisplay ? 0 : hz * 1.1f < 120 ? 1 : wanted;
@@ -112,7 +113,7 @@ int chosen() {
 bool generated() { return on() || (rate() > 0 && rate() < kRate); }
 
 void apply() {
-    real60::set(chosen() >= kNative && windows::refresh_rate() * 1.1f >= 60);
+    real60::set_rate(windows::refresh_rate() * 1.1f < 60 ? 30 : chosen() >= kNative120 ? 120 : chosen() >= kNative ? 60 : 30);
     gfx::request_frame_generation(on(), g_dll.string().c_str(), options::number("fg_quality", 0), options::number("fg_flow", 50) / 100.0f, std::max(rate() - kRate, 2), options::number("fg_ui_detection", 1));
     gfx::request_builtin_frame_generation(rate() < kRate ? rate() : 0);
 }

@@ -46,13 +46,16 @@
 
 - Native 30
 - Native 60
+- Native 120
 - Interpolated 60 (2x 30)
 - Interpolated 120 (4x 30)
 - Interpolated 120 (2x 60)
+- Interpolated 240 (2x 120)
 - Lossless 60 (2x 30) \*
 - Lossless 90 (3x 30) \*
 - Lossless 120 (4x 30) \*
 - Lossless 120 (2x 60) \*
+- Lossless 240 (2x 120) \*
 
 \* Needs your own `Lossless.dll`.
 

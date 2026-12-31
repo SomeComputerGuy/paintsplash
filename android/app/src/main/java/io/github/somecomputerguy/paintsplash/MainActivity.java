@@ -1434,7 +1434,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         SafeStart.option("aniso", prefs.getBoolean("aniso", Native.getOption("aniso") != 0) ? 1 : 0);
         Native.setOption("vsync", prefs.getBoolean("vsync", false) ? 1 : 0);
         sendAspect();
-        Native.setOption(FrameRate.KEY_60, native60() ? 1 : 0);
+        Native.setOption(FrameRate.KEY_FPS, nativeFps());
         Native.setOption("one_picture", drcDisplay != null && wantedPictures().one() ? 1 : 0);
         Native.setOption("drc_shape", drcShape());
         Native.setOption("easy_buttons", easyButtons() ? 1 : 0);
@@ -1679,7 +1679,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         applyControlsAppearance();
         routePictures();
         if (!libraryLoaded) return;
-        Native.setOption(FrameRate.KEY_60, native60() ? 1 : 0);
+        Native.setOption(FrameRate.KEY_FPS, nativeFps());
         Native.setOption("fps_generated", builtinMultiplier());
     }
 
@@ -3682,12 +3682,19 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         setBuiltinRate(!on ? FrameRate.OFF : prefs.getBoolean(FrameRate.KEY_120, false) ? FrameRate.BUILTIN_120 : FrameRate.BUILTIN);
     }
 
-    void setNative60(boolean on) {
-        prefs.edit().putBoolean(FrameRate.KEY_60, on).apply();
-        Native.setOption(FrameRate.KEY_60, native60() ? 1 : 0);
+    int chosenNativeFps() { return prefs.getBoolean(FrameRate.KEY_60, false) ? prefs.getInt(FrameRate.KEY_FPS, 60) : 30; }
+
+    void setNativeFps(int fps) {
+        prefs.edit().putBoolean(FrameRate.KEY_60, fps > 30).putInt(FrameRate.KEY_FPS, Math.max(fps, 60)).apply();
+        Native.setOption(FrameRate.KEY_FPS, nativeFps());
     }
 
-    private boolean native60() { return SafeStart.used(FrameRate.KEY_60, prefs.getBoolean(FrameRate.KEY_60, false)) && FrameRate.offers(60, displayHz()); }
+    private int nativeFps() {
+        final int chosen = SafeStart.used(FrameRate.KEY_60, true) ? chosenNativeFps() : 30;
+        return chosen >= 120 && FrameRate.offers(120, displayHz()) ? 120 : chosen >= 60 && FrameRate.offers(60, displayHz()) ? 60 : 30;
+    }
+
+    private boolean native60() { return nativeFps() >= 60; }
 
     private int frameGenMultiplier() { return native60() ? 2 : prefs.getInt("fg_multiplier", 2); }
 
@@ -3699,7 +3706,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private int builtinMultiplier() {
         if (!SafeStart.used("fps_generated", prefs.getBoolean("fps_generated", false)) || displayHz() < 45) return 0;
-        if (native60()) return FrameRate.offers(120, displayHz()) ? 1 : 0;
+        if (native60()) return FrameRate.offers(2 * nativeFps(), displayHz()) ? 1 : 0;
         return prefs.getBoolean(FrameRate.KEY_120, false) && FrameRate.offers(120, displayHz()) ? 4 : 1;
     }
 
@@ -3717,7 +3724,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     int frameRate(int[] rates) {
-        return FrameRate.current(prefs.getBoolean(FrameRate.KEY_60, false), prefs.getBoolean("fps_generated", false), prefs.getBoolean(FrameRate.KEY_120, false), frameGenSwitchedOn() && hasFrameGenDll(), prefs.getInt("fg_multiplier", 2), rates);
+        return FrameRate.current(chosenNativeFps(), prefs.getBoolean("fps_generated", false), prefs.getBoolean(FrameRate.KEY_120, false), frameGenSwitchedOn() && hasFrameGenDll(), prefs.getInt("fg_multiplier", 2), rates);
     }
 
     private int runRate(float hz) { return SafeStart.used("frame_rate", frameRate(FrameRate.values(hasFrameGenDll(), hz))); }
@@ -4234,7 +4241,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         tmp.renameTo(frameGenDll(this));
         enableFrameGen(() -> {
             if (!frameGenSwitchedOn()) return;  // (the warning for this GPU declined)
-            setNative60(false);
+            setNativeFps(30);
             setFpsGenerated(false);
             setFrameGenMultiplier(FrameRate.fit(prefs.getInt("fg_multiplier", 2), FrameRate.values(true, displayHz())));
             new GameDialog(this).title(R.string.fg_title)

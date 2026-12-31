@@ -1,14 +1,14 @@
 package io.github.somecomputerguy.paintsplash;
 
 final class FrameRate {
-    static final int OFF = 0, BUILTIN = 1, BUILTIN_120 = 120, NATIVE = 1000;
+    static final int OFF = 0, BUILTIN = 1, BUILTIN_120 = 120, NATIVE = 1000, NATIVE_120 = 2000;
 
-    static final String KEY_120 = "fps_generated_120", KEY_60 = "native_60";
+    static final String KEY_120 = "fps_generated_120", KEY_60 = "native_60", KEY_FPS = "native_fps";  // KEY_60: more than Native 30, KEY_FPS: how much, 60 when it is missing
 
     private FrameRate() {}
 
     static int[] values(boolean dll, float displayHz) {
-        int[] all = {OFF, BUILTIN, NATIVE, BUILTIN_120, NATIVE + BUILTIN, 2, 3, 4, NATIVE + 2};
+        int[] all = {OFF, BUILTIN, NATIVE, BUILTIN_120, NATIVE + BUILTIN, NATIVE_120, NATIVE_120 + BUILTIN, 2, 3, 4, NATIVE + 2, NATIVE_120 + 2};
         int[] out = new int[all.length];
         int n = 0;
         for (int r : all)
@@ -18,11 +18,12 @@ final class FrameRate {
 
     static boolean offers(int fps, float displayHz) { return fps <= displayHz * 1.1f; }
 
-    static int current(boolean native60, boolean builtin, boolean fast, boolean lossless, int multiplier, int[] rates) {
-        if (native60) {
-            final int wanted = NATIVE + (builtin ? BUILTIN : lossless ? 2 : OFF);
+    static int current(int nativeFps, boolean builtin, boolean fast, boolean lossless, int multiplier, int[] rates) {
+        for (int base : new int[] {NATIVE_120, NATIVE}) {
+            if (nativeFps < base(base)) continue;
+            final int wanted = base + (builtin ? BUILTIN : lossless ? 2 : OFF);
             for (int r : rates) if (r == wanted) return r;
-            for (int r : rates) if (r == NATIVE) return r;
+            for (int r : rates) if (r == base) return r;
         }
         return current(builtin, fast, lossless, multiplier, rates);
     }
@@ -50,7 +51,7 @@ final class FrameRate {
 
     static boolean native60(int rate) { return rate >= NATIVE; }
 
-    static int base(int rate) { return native60(rate) ? 60 : 30; }
+    static int base(int rate) { return rate >= NATIVE_120 ? 120 : native60(rate) ? 60 : 30; }
 
     static int times(int rate) { return rate == BUILTIN_120 ? 4 : builtin(rate) ? 2 : lossless(rate) ? rate % NATIVE : 1; }
 
