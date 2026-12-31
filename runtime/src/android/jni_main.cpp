@@ -712,7 +712,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "shadows") gfx::set_shadows(value);
     else if (n == "sharp_shadows") gfx::set_sharp_shadows(value != 0);
     else if (n == "hdr_white") gfx::set_hdr_white(value);
-    else if (n == "hdr_display") gfx::set_hdr_display(value != 0);
+    else if (n == "hdr_display") gfx::set_hdr_display(value != 0, value > 1 ? (float)value : 0);  // 1: the brightness of white is unknown
     else if (n == "aniso") gfx::set_aniso(value != 0);
     else if (n == "title_once") title_view::set_once(value != 0);
     else if (n == "card_piles") card_piles::enable(value != 0);

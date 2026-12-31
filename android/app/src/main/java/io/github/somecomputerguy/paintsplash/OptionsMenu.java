@@ -1596,9 +1596,9 @@ final class OptionsMenu extends Dialog {
         if (offer != 0 && !hdr) dimLast();
         if (hdr) {
             String[] whites = new String[MainActivity.HDR_WHITES.length];
-            for (int i = 0; i < whites.length; i++) whites[i] = MainActivity.HDR_WHITES[i] + " cd/m²";
+            for (int i = 0; i < whites.length; i++) whites[i] = MainActivity.HDR_WHITES[i] == 0 ? a.getString(R.string.res_auto) : MainActivity.HDR_WHITES[i] + " cd/m²";
             usualNext = indexOf(MainActivity.HDR_WHITES, (int) SafeStart.STOCK.get("hdr_white"));
-            choice(R.string.opt_hdr_white, R.string.opt_hdr_white_hint, whites, indexOf(MainActivity.HDR_WHITES, a.prefs.getInt("hdr_white", MainActivity.HDR_WHITE)),
+            choice(R.string.opt_hdr_white, R.string.opt_hdr_white_hint, whites, indexOf(MainActivity.HDR_WHITES, a.prefs.getInt("hdr_white", 0)),
                     i -> a.setHdrWhite(MainActivity.HDR_WHITES[i]));
         }
         usualNext = usual("aniso", !"existing".equals(a.prefs.getString(GraphicsPresets.STATE, ""))) ? 1 : 0;

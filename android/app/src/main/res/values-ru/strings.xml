@@ -49,7 +49,7 @@
     <string name="opt_hdr">HDR</string>
     <string name="opt_hdr_hint">Показывает свет ярче белого: небо, лампы, эффекты. Бумага, персонажи и текст остаются прежними. Кадры Lossless Scaling не ярче белого.</string>
     <string name="opt_hdr_white">HDR: яркость белого</string>
-    <string name="opt_hdr_white_hint">Насколько яркие бумага, меню и текст. Увеличьте, если в HDR игра слишком тёмная, уменьшите, если слишком яркая.</string>
+    <string name="opt_hdr_white_hint">Насколько яркие бумага, меню и текст. Увеличьте, если в HDR игра слишком тёмная, уменьшите, если слишком яркая. Авто: как белый цвет в других окнах, если система это сообщает.</string>
     <string name="opt_hdr_no_display">Сейчас недоступно: у этого экрана нет HDR или он выключен в настройках экрана.</string>
     <string name="opt_hdr_no_driver">Недоступно: графический драйвер не поддерживает вывод HDR.</string>
     <string name="opt_aspect">Соотношение сторон</string>
