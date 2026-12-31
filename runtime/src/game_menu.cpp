@@ -46,7 +46,7 @@ bool g_written = false;
 bool wanted(bool shown) {
     using namespace game_state;
     if (!g_until.load(std::memory_order_relaxed)) return false;
-    if (frames() < g_until && !(now() & (kMenu | kBattle | kCutout))) return shown && (frames() & real60::pictures(2));
+    if (frames() < g_until && !(now() & (kMenu | kBattle | kCutout))) return shown && (frames() / real60::pictures(2) & 1);
     g_until = 0;
     return false;
 }

@@ -1,26 +1,39 @@
 package io.github.somecomputerguy.paintsplash;
 
 final class FrameRate {
-    static final int OFF = 0, BUILTIN = 1, BUILTIN_90 = 90, BUILTIN_120 = 120, NATIVE = 1000, NATIVE_120 = 2000;
+    static final int OFF = 0, BUILTIN = 1, BUILTIN_90 = 90, BUILTIN_120 = 120, NATIVE = 1000, NATIVE_120 = 2000, NATIVE_90 = 3000, NATIVE_180 = 4000;
 
     static final String KEY_90 = "fps_generated_90", KEY_120 = "fps_generated_120", KEY_60 = "native_60", KEY_FPS = "native_fps";  // KEY_60: more than Native 30, KEY_FPS: how much, 60 when it is missing
 
     private FrameRate() {}
 
     static int[] values(boolean dll, float displayHz) {
-        int[] all = {OFF, BUILTIN, NATIVE, BUILTIN_90, BUILTIN_120, NATIVE + BUILTIN, NATIVE_120, NATIVE_120 + BUILTIN, 2, 3, 4, NATIVE + 2, NATIVE_120 + 2};
+        int[] all = {OFF, BUILTIN, NATIVE, NATIVE_90, BUILTIN_90, BUILTIN_120, NATIVE + BUILTIN, NATIVE_120, NATIVE_180, NATIVE_120 + BUILTIN, 2, 3, 4, NATIVE + 2, NATIVE_120 + 2};
         int[] out = new int[all.length];
         int n = 0;
         for (int r : all)
-            if (r == OFF || r == BUILTIN || offers(fps(r), displayHz) && (dll || !lossless(r))) out[n++] = r;
+            if (r == OFF || r == BUILTIN || (base(r) % 90 == 0 ? even(base(r), displayHz) : offers(fps(r), displayHz)) && (dll || !lossless(r))) out[n++] = r;
         return java.util.Arrays.copyOf(out, n);
     }
 
     static boolean offers(int fps, float displayHz) { return fps <= displayHz * 1.1f; }
 
+    /** Native 90 and 180 only where every picture stands equally long */
+    static boolean even(int fps, float displayHz) {
+        final int n = Math.round(displayHz / fps);
+        return n > 0 && Math.abs(displayHz - n * fps) <= 0.02f * displayHz;
+    }
+
+    /** the chosen rate, or what this display can show of it */
+    static int nativeFps(int chosen, float displayHz) {
+        for (int fps : new int[] {180, 90, 120, 60})
+            if (chosen >= fps && !(fps == 90 && chosen == 120) && (fps % 90 == 0 ? even(fps, displayHz) : offers(fps, displayHz))) return fps;
+        return 30;
+    }
+
     static int current(int nativeFps, boolean builtin, int generated, boolean lossless, int multiplier, int[] rates) {
-        for (int base : new int[] {NATIVE_120, NATIVE}) {
-            if (nativeFps < base(base)) continue;
+        for (int base : new int[] {NATIVE_180, NATIVE_90, NATIVE_120, NATIVE}) {
+            if (nativeFps < base(base) || base == NATIVE_90 && nativeFps == 120) continue;
             final int wanted = base + (builtin ? BUILTIN : lossless ? 2 : OFF);
             for (int r : rates) if (r == wanted) return r;
             for (int r : rates) if (r == base) return r;
@@ -53,7 +66,7 @@ final class FrameRate {
 
     static boolean native60(int rate) { return rate >= NATIVE; }
 
-    static int base(int rate) { return rate >= NATIVE_120 ? 120 : native60(rate) ? 60 : 30; }
+    static int base(int rate) { return rate >= NATIVE_180 ? 180 : rate >= NATIVE_90 ? 90 : rate >= NATIVE_120 ? 120 : native60(rate) ? 60 : 30; }
 
     static int times(int rate) { return rate == BUILTIN_120 ? 4 : rate == BUILTIN_90 ? 3 : builtin(rate) ? 2 : lossless(rate) ? rate % NATIVE : 1; }
 

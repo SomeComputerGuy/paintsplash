@@ -4023,8 +4023,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private int nativeFps() {
-        final int chosen = SafeStart.used(FrameRate.KEY_60, true) ? chosenNativeFps() : 30;
-        return chosen >= 120 && FrameRate.offers(120, displayHz()) ? 120 : chosen >= 60 && FrameRate.offers(60, displayHz()) ? 60 : 30;
+        return FrameRate.nativeFps(SafeStart.used(FrameRate.KEY_60, true) ? chosenNativeFps() : 30, displayHz());
     }
 
     private boolean native60() { return nativeFps() >= 60; }

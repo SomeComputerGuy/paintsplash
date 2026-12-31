@@ -6,13 +6,14 @@
 
 namespace desktop::lossless {
 
-constexpr int kRate = 100, kNative = 1000, kNative120 = 2000;
+constexpr int kRate = 100, kNative = 1000, kNative120 = 2000, kNative90 = 3000, kNative180 = 4000;
 constexpr float kSlowDisplay = 45;
 
 void use(const std::string& data);
 bool there();
 bool generated();
 int chosen();
+int native_fps(int rate);
 void apply();
 ui::Row row();
 bool dropped(const std::vector<std::string>& files);

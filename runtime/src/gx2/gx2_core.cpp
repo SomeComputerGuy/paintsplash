@@ -743,7 +743,7 @@ static void execute_one(Op op, const uint32* p, uint32 n) {
             gfx::set_off_tv_drawn(n > 16 && p[16]);
             gfx::set_page_drawn(n > 19 && p[19]);
             gfx::set_scene_covered(n > 21 && p[21]);
-            gfx::set_game_step(n > 20 ? (int)p[20] : 8);
+            gfx::set_game_step(n > 20 ? (int)p[20] : real60::kStepParts);
         }
         gfx::set_game_drawn(n > 11 && p[11]);
 #endif
@@ -828,7 +828,7 @@ static std::deque<PendingFlip> g_pending_flips;
 static uint64_t g_last_flip_vsync = 0;
 static uint64_t g_last_flip_time = 0;  // timebase
 static int64_t g_count_offset = 0;     // guest-visible swap/flip counts minus ours (set by a loaded save state)
-static constexpr vsync_pacing::Clock kVsyncClock{kVsyncPeriod.count(), 4};  // the flips of Native 120 and 240 lie between two vsyncs of the console
+static constexpr vsync_pacing::Clock kVsyncClock{kVsyncPeriod.count(), 12};  // the flips of Native 90 and above lie between two vsyncs of the console
 static std::atomic<int64_t> g_vsync_shift{0};
 
 static int64_t vsync_now_ns() {
@@ -856,7 +856,7 @@ static bool uncapped() {
 }
 }  // namespace gx2
 
-// All in quarters of a vsync. At Native 30 and 60 everything happens at whole ones.
+// All in twelfths of a vsync. At Native 30 and 60 everything happens at whole ones.
 static uint32 picture_time() {
     const uint32 at30 = real60::on() ? std::max<uint32>(g_swap_interval / 2, 1) * 2 : g_swap_interval;
     return at30 * kVsyncClock.perVsync / real60::parts();

@@ -331,6 +331,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 | **Native 30** | As on the Wii U |
 | **Native 60** | The game itself draws 60 fps; needs a fast device |
 | **Native 120** | The game itself draws 120 fps; needs a very fast device and a 120 Hz display |
+| **Native 90 and 180** | The game itself draws 90 or 180 fps; needs a very fast device and a display of 90, 180 or 360 Hz |
 | **Interpolated 60, 90, 120 or 240** | Adds extra frames in between; 240 is made from Native 120 |
 | **Lossless 60, 90, 120 or 240** | Same with Lossless Scaling, using your own `Lossless.dll` (tested with 3.2.2) |
 

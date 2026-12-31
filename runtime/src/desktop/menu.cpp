@@ -12,6 +12,7 @@
 
 #include "../android/jni_bridge.h"
 #include "../platform.h"
+#include "../real60.h"
 #include "../game_state.h"
 #include "../input.h"
 #include "../runtime.h"
@@ -375,7 +376,7 @@ struct Rate {
     int value, base, times;
 };
 constexpr int kNative = lossless::kNative, kNative120 = lossless::kNative120, kLossless = lossless::kRate;
-constexpr Rate kRates[] = {{"fps_native", 0, 30, 1}, {"fps_builtin", 1, 30, 2}, {"fps_native", kNative, 60, 1}, {"fps_builtin", 3, 30, 3}, {"fps_builtin", 4, 30, 4}, {"fps_builtin", kNative + 1, 60, 2}, {"fps_native", kNative120, 120, 1}, {"fps_builtin", kNative120 + 1, 120, 2},
+constexpr Rate kRates[] = {{"fps_native", 0, 30, 1}, {"fps_builtin", 1, 30, 2}, {"fps_native", kNative, 60, 1}, {"fps_native", lossless::kNative90, 90, 1}, {"fps_builtin", 3, 30, 3}, {"fps_builtin", 4, 30, 4}, {"fps_builtin", kNative + 1, 60, 2}, {"fps_native", kNative120, 120, 1}, {"fps_native", lossless::kNative180, 180, 1}, {"fps_builtin", kNative120 + 1, 120, 2},
                            {"fps_lossless", kLossless + 2, 30, 2}, {"fps_lossless", kLossless + 3, 30, 3}, {"fps_lossless", kLossless + 4, 30, 4}, {"fps_lossless", kNative + kLossless + 2, 60, 2},
                            {"fps_lossless", kNative120 + kLossless + 2, 120, 2}};
 std::string rate_name(const Rate& r) { return text(r.name, {std::to_string(r.base * r.times), std::to_string(r.times), std::to_string(r.base)}); }
@@ -391,7 +392,7 @@ std::vector<Row> graphics() {
     for (const Rate& r : kRates) {
         const bool dll = r.value % kNative > kLossless;
         if (dll && !lossless::there()) continue;
-        if (r.value == 1 ? hz < lossless::kSlowDisplay : r.value && r.base * r.times > hz * 1.1f) continue;
+        if (r.value == 1 ? hz < lossless::kSlowDisplay : r.value && (r.base % 90 ? r.base * r.times > hz * 1.1f : !real60::even(r.base, hz))) continue;
         rates.push_back(r.value);
         names.push_back(rate_name(r));
     }

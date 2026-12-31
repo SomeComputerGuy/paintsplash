@@ -50,7 +50,9 @@
 
 - Native 30
 - Native 60
+- Native 90, for displays with 90 or 180 Hz
 - Native 120
+- Native 180, for displays with 180 or 360 Hz
 - Interpolated 60 (2x 30)
 - Interpolated 90 (3x 30), for displays with 90 or 180 Hz
 - Interpolated 120 (4x 30)

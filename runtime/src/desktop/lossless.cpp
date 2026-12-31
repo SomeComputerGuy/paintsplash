@@ -101,9 +101,16 @@ bool there() {
     return fs::is_regular_file(g_dll, e);
 }
 
+int native_fps(int rate) { return rate >= kNative180 ? 180 : rate >= kNative90 ? 90 : rate >= kNative120 ? 120 : rate >= kNative ? 60 : 30; }
+
 int chosen() {
-    const int wanted = options::number("frame_rate", 0);
+    int wanted = options::number("frame_rate", 0);
     const float hz = windows::refresh_rate();
+    if (const int fps = native_fps(wanted); fps % 90 == 0) {
+        if (real60::even(fps, hz)) return wanted;
+        if (real60::even(90, hz)) return kNative90;
+        wanted = fps > 120 ? kNative120 : kNative;
+    }
     if (wanted > kNative120 && hz * 1.1f >= 120 && hz * 1.1f < 240) return kNative120;
     if (wanted > kNative && hz * 1.1f < 120) return hz * 1.1f < 60 ? 0 : kNative;
     if (wanted != 1 && wanted != 3 && wanted != 4) return wanted;
@@ -113,7 +120,7 @@ int chosen() {
 bool generated() { return on() || (rate() > 0 && rate() < kRate); }
 
 void apply() {
-    real60::set_rate(windows::refresh_rate() * 1.1f < 60 ? 30 : chosen() >= kNative120 ? 120 : chosen() >= kNative ? 60 : 30);
+    real60::set_rate(windows::refresh_rate() * 1.1f < 60 ? 30 : native_fps(chosen()));
     gfx::request_frame_generation(on(), g_dll.string().c_str(), options::number("fg_quality", 0), options::number("fg_flow", 50) / 100.0f, std::max(rate() - kRate, 2), options::number("fg_ui_detection", 1));
     gfx::request_builtin_frame_generation(rate() < kRate ? rate() : 0);
 }

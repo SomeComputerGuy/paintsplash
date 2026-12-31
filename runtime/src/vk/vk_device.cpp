@@ -4173,7 +4173,7 @@ int drc_ready() {
 }
 static bool g_game_drawn = false;
 void set_game_drawn(bool drawn) { g_game_drawn = drawn; }
-void set_game_step(int eighths) { g_game_step = std::max(eighths, 1) * 16'683'333ll / 4; }
+void set_game_step(int parts) { g_game_step = std::max(parts, 1) * 16'683'333ll / 12; }
 bool game_shown() { return g_first_picture.shown(frames_finished()); }
 bool drc_spread() { return g_drc_spread_aspect.load(std::memory_order_relaxed) > 0; }
 
