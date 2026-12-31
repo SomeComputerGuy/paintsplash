@@ -8,7 +8,7 @@
 
 namespace title_skip {
 namespace {
-constexpr uint32_t kStep = 0x40, kLayouts = 0x50, kLayout = 0x60, kColours = 0x164, kPlayer = 0x78, kPressed = 0x1C, kA = 0x100;
+constexpr uint32_t kStep = 0x40, kLayouts = 0x50, kLayout = 0x60, kColours = 0x164, kPlayer = 0x78, kTrack = 0x100, kAt = 0x48, kPressed = 0x1C, kA = 0x100;
 enum Step : uint32_t { kLoads = 5, kLogoComes = 8, kColoursCome = 9, kTextsCome = 10, kWaits = 11 };
 constexpr uint32_t kLogo = 0, kCopyright = 2;
 const release::Data kPad{0x100B5EDC};
@@ -19,8 +19,9 @@ bool ended(Cpu* c, uint32_t title) { return guest_call(c, kEnded, {title + kLayo
 
 void to_end(Cpu* c, uint32_t model, uint32_t track) {
     const uint32_t player = model ? ld32(model + kPlayer) : 0;
-    if (!player) return;
-    c->f[1].ps0 = c->f[1].ps1 = guest_call_f32(c, kLastPicture, {player, track});
+    const float last = player ? guest_call_f32(c, kLastPicture, {player, track}) : 0;
+    if (!player || ldf32(ld32(player) + track * kTrack + kAt) >= last) return;  // once: going there again would keep it from ending
+    c->f[1].ps0 = c->f[1].ps1 = last;
     guest_call(c, kGoTo, {player, track});
 }
 
@@ -60,7 +61,7 @@ HLE(paintsplash, TitleSteps) {
     c->r[11] = ld32(title + kStep);
 }
 
-// A press while the game still loads the town counts as well.
+// A second press while the texts still come in counts as well.
 HLE(paintsplash, TitleAsksPad) {
     c->r[3] = guest_call(c, ld32(ld32(c->r[3]) + kPressed), {c->r[3]}) | (g_starts ? kA : 0);
 }
