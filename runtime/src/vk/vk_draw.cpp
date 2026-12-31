@@ -7750,7 +7750,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
                    (!g_tv_page_target || (!units_reading(regs, g_prep.vs, true, g_tv_page_target->addr) && !units_reading(regs, g_prep.ps, false, g_tv_page_target->addr))) &&
                    !rp::enabled() && g_prep.ps->effect == game_effects::NONE &&
                    checked_uniforms_hold(g_prep.ps->dec, regs) &&
-                   (!(g_draw_dirty_mask & kSgPsTex) || fixed_point_textures_hold(regs, g_prep.ps))) {
+                   (!(g_draw_dirty_mask & kSgPsTex) || (fixed_point_textures_hold(regs, g_prep.ps) && texture_sizes_hold(regs, g_prep.ps)))) {
             const uint32_t dirty = g_draw_dirty_mask;
             uint32_t sx = g_prep.sx, sy = g_prep.sy, ex = g_prep.ex, ey = g_prep.ey;
             bool ok = true;
