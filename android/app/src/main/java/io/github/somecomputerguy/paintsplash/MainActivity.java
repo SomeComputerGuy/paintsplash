@@ -2269,11 +2269,32 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void lastInput(int input) {
         if (input == lastInput) return;
+        boolean keys = input == KEYS || lastInput == KEYS;
         lastInput = input;
         Native.setOption("last_input", input);
+        if (keys) tellButtonMarks();
     }
 
-    String leaveMark() { return lastInput != PAD && controls.controlsVisible() ? "+" : mapper.mark(easyButtons() ? 8 : 9); }
+    private String[] buttonNames;  // of the pictures the game shows; null: the Wii U's own
+
+    /** the name of what presses the Wii U's button i now: a key, the touch control if it is there, a controller's button; null: nothing */
+    private String button(int i, boolean touch) {
+        if (lastInput == KEYS) return InputMapper.KEYS[i];
+        if (buttonNames == null || lastInput != PAD && touch) return new String[] {"A", "B", "X", "Y", "L", "R", "ZL", "ZR", "−", "+", "L3", "R3", "↑", "↓", "←", "→"}[i];
+        return buttonNames[i].isEmpty() ? null : buttonNames[i];
+    }
+
+    private String shown(String button) { return button == null ? "—" : GameFont.sign(button); }
+
+    String leaveMark() { return shown(button(9, controls.controlsVisible())); }
+
+    /** the controller button that selects in the menus */
+    String selectMark() {
+        InputDevice d = padInUse();
+        return d == null ? "A" : GameFont.sign(mapper.name(InputMapper.menuSelect(d)));
+    }
+
+    String talkMark() { return shown(button(0, controls.controlsVisible())); }
 
     private void controllerUsed() {
         lastInput(PAD);
@@ -2455,7 +2476,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         if (mapper.onKey(e)) {
             if (controller) controllerUsed(e.getDevice());
-            else lastInput(KEYS);
+            else if (code < KeyEvent.KEYCODE_DPAD_UP || code > KeyEvent.KEYCODE_DPAD_RIGHT) lastInput(KEYS);  // (a remote has these too)
             pushInput();
             return true;
         }
@@ -2781,8 +2802,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void tellButtonMarks() {
         InputDevice d = padInUse();
         int chosen = buttonPictures();
-        if (chosen == 0) Native.setButtonMarks(mapper.marks(d, easyButtons()), InputMapper.style(d));
-        else Native.setButtonMarks(mapper.marks(chosen - 1, easyButtons()), chosen - 1);
+        buttonNames = chosen != 0 ? mapper.marks(chosen - 1, easyButtons()) : d != null ? mapper.marks(d, easyButtons()) : null;
+        if (chosen == 0 && lastInput == KEYS) Native.setButtonMarks(InputMapper.KEY_MARKS, InputMapper.KEYBOARD);
+        else Native.setButtonMarks(buttonNames == null ? "" : String.join(",", buttonNames), chosen != 0 ? chosen - 1 : InputMapper.style(d));
     }
 
     void setButtonPictures(int which) {
@@ -2803,6 +2825,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (java.util.Objects.equals(key, padKey)) return;
         padKey = key;
         mapper.thorLetters = InputMapper.odinThor(d);
+        mapper.gameCube = InputMapper.isGameCube(d);
         loadButtonMap();
         if (key != null) prefs.edit().putString("pad_name@" + key, d.getName()).apply();
         pushInput();
@@ -4525,21 +4548,23 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     /** the game listens to the GamePad's microphone, or stopped */
     void micListening(boolean on) {
-        if (surface != null && surface.getParent() instanceof FrameLayout) micHint.show(pictureFrame(), on ? getString(R.string.mic_hold) : null);
+        if (surface != null && surface.getParent() instanceof FrameLayout) micHint.show(pictureFrame(), on ? getString(R.string.mic_hold, talkMark()) : null);
     }
 
     private final MicHint fastHint = new MicHint(android.view.Gravity.BOTTOM);  // speech bubbles are at the top
 
     private int fastShown;
+    private String fastButton;
 
     private void showFastScene() {
         if ((Native.gameState & Native.STATE_FILM) != 0 && prefs.getBoolean("fast_scene_used", false)) prefs.edit().remove("fast_scene_used").apply();
         int now = Native.gameState & (Native.STATE_FAST | (prefs.getBoolean("fast_scene_used", false) ? 0 : Native.STATE_FAST_HINT));
-        if (now == fastShown || surface == null || !(surface.getParent() instanceof FrameLayout)) return;
+        String button = now == 0 || now == Native.STATE_FAST || lastInput != KEYS && !controls.rShown() && padInUse() == null ? null : button(5, controls.rShown());
+        if (now == fastShown && java.util.Objects.equals(button, fastButton) || surface == null || !(surface.getParent() instanceof FrameLayout)) return;
         fastShown = now;
+        fastButton = button;
         if (now == Native.STATE_FAST) prefs.edit().putBoolean("fast_scene_used", true).apply();
-        String button = lastInput == KEYS ? "E" : lastInput != PAD && controls.rShown() || controllerConnected() ? GameFont.sign("R") : null;
-        fastHint.show(pictureFrame(), now == Native.STATE_FAST ? getString(R.string.fast_scene_on) : now == 0 || button == null ? null : getString((Native.gameState & Native.STATE_FILM) != 0 ? R.string.film_hint : R.string.fast_scene_hint, button));
+        fastHint.show(pictureFrame(), now == Native.STATE_FAST ? getString(R.string.fast_scene_on) : button == null ? null : getString((Native.gameState & Native.STATE_FILM) != 0 ? R.string.film_hint : R.string.fast_scene_hint, GameFont.sign(button)));
     }
 
     private FrameLayout pictureFrame() {

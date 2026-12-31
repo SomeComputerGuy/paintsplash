@@ -1232,7 +1232,7 @@ final class OptionsMenu extends Dialog {
     private void saves() {
         if (a.canGoToWorldMap()) {
             group(R.string.opt_group_level);
-            submenu(a.getString(R.string.opt_world_map), a.getString(R.string.opt_world_map_hint, GameFont.sign(a.leaveMark())), "", a::goToWorldMap);
+            submenu(a.getString(R.string.opt_world_map), a.getString(R.string.opt_world_map_hint, a.leaveMark()), "", a::goToWorldMap);
         }
         group(R.string.opt_group_saving);
         pageRow(R.string.opt_page_states, 0, "", this::statesPage);
@@ -1676,7 +1676,7 @@ final class OptionsMenu extends Dialog {
                 on -> a.prefs.edit().putBoolean("skip_fade", on).apply());
         toggle(R.string.opt_intro_skip, R.string.opt_intro_skip_hint, modBool("intro_skip", false), on -> a.setBool("intro_skip", on));
         toggle(R.string.opt_instant_text, R.string.opt_instant_text_hint, modBool("instant_text", false), on -> a.setBool("instant_text", on));
-        toggle(R.string.opt_talk_on, R.string.opt_talk_on_hint, modBool("talk_on", false), on -> a.setBool("talk_on", on));
+        toggle(rowText(a.getString(R.string.opt_talk_on, a.talkMark()), a.getString(R.string.opt_talk_on_hint, a.talkMark())), modBool("talk_on", false), on -> a.setBool("talk_on", on));
         toggle(R.string.opt_auto_flick, R.string.opt_auto_flick_hint, modBool("auto_flick", false), on -> a.setBool("auto_flick", on));
         toggle(R.string.opt_fast_cards, R.string.opt_fast_cards_hint, modBool("fast_cards", false), on -> a.setBool("fast_cards", on));
         choice(R.string.opt_battle_speed, R.string.opt_battle_speed_hint, new String[]{a.getString(R.string.opt_off), "×2", "×3"},
@@ -1858,7 +1858,7 @@ final class OptionsMenu extends Dialog {
 
     private void packOrder(java.util.List<String> order, java.util.Map<String, String> names) {
         heading(a.getString(R.string.packs_order), false);
-        note(a.getString(R.string.packs_order_note));
+        note(a.getString(R.string.packs_order_note, a.selectMark()));
         if (!order.contains(orderHeld)) orderHeld = null;
         java.io.File base = a.baseDir();
         java.util.List<java.util.Set<String>> files = new java.util.ArrayList<>();
@@ -1998,7 +1998,7 @@ final class OptionsMenu extends Dialog {
     private void controls() {
         group(R.string.opt_group_controller);
         pageRow(R.string.opt_page_controller, R.string.opt_page_controller_hint, "", this::controllerPage);
-        toggle(rowText(a.getString(R.string.opt_easy_buttons), a.getString(R.string.opt_easy_buttons_hint, GameFont.sign(a.inputMapper().mark(9)), GameFont.sign(a.inputMapper().mark(8)))),
+        toggle(rowText(a.getString(R.string.opt_easy_buttons), a.getString(R.string.opt_easy_buttons_hint, GameFont.sign(a.inputMapper().mark(9)), GameFont.sign(a.inputMapper().mark(8)), directionName(13), directionName(12))),
                 a.easyButtons(), on -> {
                     a.setEasyButtons(on);
                     fill();
@@ -2011,7 +2011,7 @@ final class OptionsMenu extends Dialog {
         toggle(r, a.prefs.getBoolean("rumble", true), a::setRumble);
         if (a.tv) return;
         group(R.string.opt_group_touch);
-        choice(R.string.opt_onscreen, a.easyButtons() ? R.string.opt_onscreen_hint_easy : R.string.opt_onscreen_hint, a.getResources().getStringArray(R.array.onscreen_modes),
+        choice(rowText(a.getString(R.string.opt_onscreen), a.getString(a.easyButtons() ? R.string.opt_onscreen_hint_easy : R.string.opt_onscreen_hint, GameFont.sign(a.inputMapper().mark(9)))), a.getResources().getStringArray(R.array.onscreen_modes),
                 OnscreenControls.mode(a.prefs, a.tv), a::setOnscreenMode);
         String[] styles = {a.getString(R.string.controls_classic), a.getString(R.string.controls_flexible)};
         choice(R.string.opt_controls_style, R.string.opt_controls_style_hint, styles, a.prefs.getInt("controls_style", 0), i -> {
@@ -2024,6 +2024,12 @@ final class OptionsMenu extends Dialog {
         if (a.menuButtonMoves())
             choice(R.string.opt_menu_place, a.padOnBottom() ? R.string.menu_button_bottom : R.string.menu_button_pad, a.getResources().getStringArray(R.array.menu_places),
                     a.menuPlace(), a::setMenuPlace);
+    }
+
+    private String directionName(int i) {
+        int code = a.inputMapper().map[i];
+        return code >= KeyEvent.KEYCODE_DPAD_UP && code <= KeyEvent.KEYCODE_DPAD_RIGHT ? a.getResources().getStringArray(R.array.wiiu_buttons)[12 + code - KeyEvent.KEYCODE_DPAD_UP]
+                : GameFont.sign(a.inputMapper().mark(i));
     }
 
     private boolean touchLive() { return OnscreenControls.mode(a.prefs, a.tv) != OnscreenControls.NEVER; }
@@ -2102,15 +2108,15 @@ final class OptionsMenu extends Dialog {
     };
 
     private void buttonValue(LinearLayout r, int code) {
-        GameUi.OutlinedText b = valueButton(InputMapper.shortName(a, code), false, true);
-        values.put(b, new String[] {InputMapper.shortName(a, code)});
+        GameUi.OutlinedText b = valueButton(a.inputMapper().listName(a, code), false, true);
+        values.put(b, new String[] {a.inputMapper().listName(a, code)});
         r.addView(b, new LinearLayout.LayoutParams(-2, valueH()));
     }
 
     private void pickButton(int i, String name) {
         InputMapper m = a.inputMapper();
         new GameDialog(getContext()).title(name)
-                .message(a.getString(R.string.opt_buttons_press, name, InputMapper.buttonName(a, m.map[i])))
+                .message(a.getString(R.string.opt_buttons_press, name, m.placeName(a, m.map[i])))
                 .button(R.string.opt_cancel, null)
                 .captureButton(code -> {
                     a.assignButton(i, code);
@@ -2122,8 +2128,9 @@ final class OptionsMenu extends Dialog {
     private void buttonsPage() {
         pageTitle(R.string.opt_buttons);
         String pad = a.padName();
-        note((pad != null ? a.getString(R.string.cs_buttons_for, pad) + "\n\n" : "") + a.getString(a.easyButtons() ? R.string.opt_buttons_note_easy : R.string.opt_buttons_note));
         InputMapper m = a.inputMapper();
+        String held = m.name(KeyEvent.KEYCODE_BUTTON_SELECT);
+        note((pad != null ? a.getString(R.string.cs_buttons_for, pad) + "\n\n" : "") + (a.easyButtons() || held.equals("—") ? a.getString(R.string.opt_buttons_note_easy) : a.getString(R.string.opt_buttons_note, held)));
         String[] names = PadRules.names(a);
         for (int i = 0; i < InputMapper.WIIU.length; i++) {
             final int n = i;

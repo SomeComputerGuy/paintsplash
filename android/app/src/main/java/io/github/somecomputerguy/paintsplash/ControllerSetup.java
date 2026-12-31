@@ -105,6 +105,7 @@ final class ControllerSetup {
         box.addView(pic, new LinearLayout.LayoutParams(-1, h));
         java.util.Map<Integer, TextView> rows = new java.util.HashMap<>();
         for (int code : PadPicture.CODES) {
+            if (markName(code).isEmpty()) continue;
             String what = gameNames(m, code);
             TextView r = new TextView(a);
             r.setText(markName(code) + "  →  " + what);
@@ -130,7 +131,7 @@ final class ControllerSetup {
         held.clear();
         boolean easy = a.easyButtons();
         GameDialog d = dialog().title(R.string.cs_try_title)
-                .message(asks ? s(easy ? R.string.cs_try_text_easy : R.string.cs_try_text, markName(KeyEvent.KEYCODE_BUTTON_START), markName(KeyEvent.KEYCODE_BUTTON_SELECT))
+                .message(asks && !markName(KeyEvent.KEYCODE_BUTTON_SELECT).isEmpty() ? s(easy ? R.string.cs_try_text_easy : R.string.cs_try_text, markName(KeyEvent.KEYCODE_BUTTON_START), markName(KeyEvent.KEYCODE_BUTTON_SELECT))
                         : s(easy ? R.string.cs_try_only_easy : R.string.cs_try_only, markName(KeyEvent.KEYCODE_BUTTON_START)))
                 .content(box);
         if (asks) d.button(barLabel(R.string.cs_change, KeyEvent.KEYCODE_BUTTON_SELECT), then(this::layout));
@@ -158,7 +159,7 @@ final class ControllerSetup {
         step(d);
     }
 
-    private String barLabel(int label, int code) { return a.easyButtons() ? s(label) + " (" + markName(code) + ")" : s(R.string.cs_hold, s(label), markName(code)); }
+    private String barLabel(int label, int code) { return markName(code).isEmpty() ? s(label) : a.easyButtons() ? s(label) + " (" + markName(code) + ")" : s(R.string.cs_hold, s(label), markName(code)); }
 
     private static final class Hold extends Drawable implements Runnable {
         private static final long TIME = 600, FACE = 1200, REST = 150;
@@ -249,43 +250,7 @@ final class ControllerSetup {
         return b.toString();
     }
 
-    /** the controller's own mark for a button: the PlayStation symbols, else the letters as printed */
-    private String markName(int code) {
-        if (sony) {
-            switch (code) {
-                case KeyEvent.KEYCODE_BUTTON_SELECT: return "Create";
-                case KeyEvent.KEYCODE_BUTTON_START: return "Options";
-            }
-        }
-        boolean nintendo = InputMapper.isNintendo(dev);
-        String f = sony ? InputMapper.faceShape(code) : InputMapper.faceLetter(code, nintendo);
-        if (f != null) return f;
-        if (nintendo) {
-            switch (code) {
-                case KeyEvent.KEYCODE_BUTTON_L1: return "L";
-                case KeyEvent.KEYCODE_BUTTON_R1: return "R";
-                case KeyEvent.KEYCODE_BUTTON_L2: return "ZL";
-                case KeyEvent.KEYCODE_BUTTON_R2: return "ZR";
-                case KeyEvent.KEYCODE_BUTTON_SELECT: return "−";
-                case KeyEvent.KEYCODE_BUTTON_START: return "+";
-            }
-        }
-        switch (code) {
-            case KeyEvent.KEYCODE_BUTTON_L1: return "L1 / LB";
-            case KeyEvent.KEYCODE_BUTTON_R1: return "R1 / RB";
-            case KeyEvent.KEYCODE_BUTTON_L2: return "L2 / LT";
-            case KeyEvent.KEYCODE_BUTTON_R2: return "R2 / RT";
-            case KeyEvent.KEYCODE_BUTTON_SELECT: return "Select";
-            case KeyEvent.KEYCODE_BUTTON_START: return "Start";
-            case KeyEvent.KEYCODE_BUTTON_THUMBL: return "L3";
-            case KeyEvent.KEYCODE_BUTTON_THUMBR: return "R3";
-            case KeyEvent.KEYCODE_DPAD_UP: return "↑";
-            case KeyEvent.KEYCODE_DPAD_DOWN: return "↓";
-            case KeyEvent.KEYCODE_DPAD_LEFT: return "←";
-            case KeyEvent.KEYCODE_DPAD_RIGHT: return "→";
-            default: return InputMapper.buttonName(a, code);
-        }
-    }
+    private String markName(int code) { return InputMapper.shortMark(code, InputMapper.maker(dev)); }
 
     private int px(float v) { return GameUi.px(a, v); }
 
@@ -298,8 +263,6 @@ final class ControllerSetup {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         PadPicture(Context c) { super(c); }
-
-        private String plate(int code, String other) { return InputMapper.isNintendo(dev) ? markName(code) : other; }
 
         private String tag(int code) {
             InputMapper m = a.inputMapper();
@@ -337,10 +300,10 @@ final class ControllerSetup {
             p.setColor(GameUi.INK);
             c.drawPath(body, p);
 
-            shoulder(c, KeyEvent.KEYCODE_BUTTON_L2, 150, 30, plate(KeyEvent.KEYCODE_BUTTON_L2, sony ? "L2" : "LT"), true);
-            shoulder(c, KeyEvent.KEYCODE_BUTTON_L1, 150, 84, plate(KeyEvent.KEYCODE_BUTTON_L1, sony ? "L1" : "LB"), true);
-            shoulder(c, KeyEvent.KEYCODE_BUTTON_R2, 670, 30, plate(KeyEvent.KEYCODE_BUTTON_R2, sony ? "R2" : "RT"), false);
-            shoulder(c, KeyEvent.KEYCODE_BUTTON_R1, 670, 84, plate(KeyEvent.KEYCODE_BUTTON_R1, sony ? "R1" : "RB"), false);
+            shoulder(c, KeyEvent.KEYCODE_BUTTON_L2, 150, 30, markName(KeyEvent.KEYCODE_BUTTON_L2), true);
+            shoulder(c, KeyEvent.KEYCODE_BUTTON_L1, 150, 84, markName(KeyEvent.KEYCODE_BUTTON_L1), true);
+            shoulder(c, KeyEvent.KEYCODE_BUTTON_R2, 670, 30, markName(KeyEvent.KEYCODE_BUTTON_R2), false);
+            shoulder(c, KeyEvent.KEYCODE_BUTTON_R1, 670, 84, markName(KeyEvent.KEYCODE_BUTTON_R1), false);
             // d-pad
             dpad(c, KeyEvent.KEYCODE_DPAD_UP, 250, 235, 0, -1);
             dpad(c, KeyEvent.KEYCODE_DPAD_DOWN, 250, 325, 0, 1);
@@ -359,8 +322,8 @@ final class ControllerSetup {
             small(c, KeyEvent.KEYCODE_BUTTON_SELECT, 440, 200, markName(KeyEvent.KEYCODE_BUTTON_SELECT));
             small(c, KeyEvent.KEYCODE_BUTTON_START, 560, 200, markName(KeyEvent.KEYCODE_BUTTON_START));
             // sticks
-            stick(c, KeyEvent.KEYCODE_BUTTON_THUMBL, 400, 370, "L3");
-            stick(c, KeyEvent.KEYCODE_BUTTON_THUMBR, 600, 370, "R3");
+            stick(c, KeyEvent.KEYCODE_BUTTON_THUMBL, 400, 370, markName(KeyEvent.KEYCODE_BUTTON_THUMBL));
+            stick(c, KeyEvent.KEYCODE_BUTTON_THUMBR, 600, 370, markName(KeyEvent.KEYCODE_BUTTON_THUMBR));
         }
 
         private void fillFor(int code, int normal) {
@@ -424,7 +387,7 @@ final class ControllerSetup {
             outline();
             c.drawCircle(X(ux), Y(uy), 33 * k, p);
             if (sony) symbol(c, code, X(ux), Y(uy));
-            else text(c, InputMapper.faceLetter(code, InputMapper.isNintendo(dev)), X(ux), Y(uy), 34, 0xFFFFFFFF, true);
+            else text(c, markName(code), X(ux), Y(uy), 34, 0xFFFFFFFF, true);
             tagAt(c, code, ux + dx * 85, uy + dy * 57);
         }
 
