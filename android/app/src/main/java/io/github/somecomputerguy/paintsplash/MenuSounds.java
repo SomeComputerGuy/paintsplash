@@ -99,6 +99,7 @@ final class MenuSounds {
     }
 
     static void play(MainActivity a, int sound) {
+        if (MainActivity.muted) return;
         float v = MenuRules.volumeGain(a.prefs.getInt("effects_volume", 100));
         PLAY.execute(() -> {
             synchronized (MenuSounds.class) {

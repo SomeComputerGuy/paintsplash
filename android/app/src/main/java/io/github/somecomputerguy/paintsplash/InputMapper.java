@@ -15,7 +15,23 @@ final class InputMapper {
             KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_START,
             KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR, KeyEvent.KEYCODE_DPAD_UP,
             KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT};
-    final int[] map = DEFAULT_MAP.clone();
+    // after the Wii U's buttons: both sticks up, down, left, right, then what the app does itself
+    static final int LEFT_UP = 16, RIGHT_UP = LEFT_UP + 4, SAVE_STATE = RIGHT_UP + 4, LOAD_STATE = SAVE_STATE + 1, MUTE = SAVE_STATE + 2, FAST = SAVE_STATE + 3,
+            PERF = SAVE_STATE + 4, SLOTS = SAVE_STATE + 5;
+    static final int[] BITS = java.util.Arrays.copyOf(WIIU, SLOTS);  // those of the sticks and the app's stay here
+    static final int WAYS, ACTIONS;
+    static {
+        int ways = 0;
+        for (int i = LEFT_UP; i < SAVE_STATE; i++) ways |= BITS[i] = 1 << 22 + i - LEFT_UP;
+        BITS[SAVE_STATE] = 1 << 30;
+        BITS[LOAD_STATE] = 1 << 31;
+        BITS[MUTE] = 1 << 16;
+        BITS[FAST] = Native.FAST;
+        BITS[PERF] = 1 << 19;
+        WAYS = ways;
+        ACTIONS = BITS[SAVE_STATE] | BITS[LOAD_STATE] | BITS[MUTE] | BITS[PERF];
+    }
+    final int[] map = java.util.Arrays.copyOf(DEFAULT_MAP, SLOTS);
     static final int[] FACE_CODES = {KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_X,
             KeyEvent.KEYCODE_BUTTON_Y};
     static final int SOUTH = 0, EAST = 1, NORTH = 2, WEST = 3;
@@ -38,16 +54,18 @@ final class InputMapper {
     private Pad pad(int device) { return pads.computeIfAbsent(device, k -> new Pad()); }
 
     private int held;
+    int actions;  // the app's own that are held, as BITS
     private int pulse;  // Wii U buttons held for a moment by the activity (a short press of Select)
 
     void loadMap(String s) {
         preset(thorLetters);
         String[] f = s == null ? new String[0] : s.split(",");
-        if (f.length == map.length || f.length == map.length + 1) {
+        int n = f.length == map.length ? map.length : WIIU.length;  // 16 or 17: stored before the others could be chosen
+        if (f.length == n || f.length == WIIU.length + 1) {
             try {
-                for (int i = 0; i < map.length; i++) map[i] = Integer.parseInt(f[i].trim());
-                for (int i = 0; i < map.length && f.length > map.length; i++)
-                    if (map[i] == 0) { map[i] = Integer.parseInt(f[map.length].trim()); break; }
+                for (int i = 0; i < n; i++) map[i] = Integer.parseInt(f[i].trim());
+                for (int i = 0; i < n && f.length > n; i++)
+                    if (map[i] == 0) { map[i] = Integer.parseInt(f[n].trim()); break; }
             } catch (NumberFormatException e) {
                 preset(thorLetters);
             }
@@ -73,8 +91,13 @@ final class InputMapper {
     }
 
     /** Wii U button i goes to controller button `code`; the button that had it gets i's old one (i had none: a free
-     *  one, else none) */
+     *  one, else none). One without a usual button loses the one it has already */
     void assign(int i, int code) {
+        if (i >= DEFAULT_MAP.length && map[i] == code) {
+            map[i] = 0;
+            mapChanged();
+            return;
+        }
         int old = map[i] != 0 ? map[i] : freeButton(code);
         for (int j = 0; j < map.length; j++)
             if (j != i && map[j] == code) map[j] = old;
@@ -94,7 +117,8 @@ final class InputMapper {
     }
 
     void preset(boolean letters) {
-        System.arraycopy(DEFAULT_MAP, 0, map, 0, map.length);
+        System.arraycopy(DEFAULT_MAP, 0, map, 0, DEFAULT_MAP.length);
+        java.util.Arrays.fill(map, DEFAULT_MAP.length, map.length, 0);
         if (letters) System.arraycopy(gameCube ? GAMECUBE_LETTERS : FACE_CODES, 0, map, 0, 4);
         mapChanged();
     }
@@ -231,8 +255,8 @@ final class InputMapper {
     }
 
     private String[] marks(int maker, boolean easy, int[] map) {
-        String[] names = new String[map.length];
-        for (int i = 0; i < map.length; i++) {
+        String[] names = new String[WIIU.length];
+        for (int i = 0; i < names.length; i++) {
             int code = map[i == 9 && easy ? 8 : i], place = map != DEFAULT_MAP && thorLetters && (maker == SONY || maker == NINTENDO_PAD) ? placeOf(code) : -1;
             for (int k = 0; k < 4 && place >= 0; k++)
                 if (ANDROID_PLACES[k] == place) {
@@ -247,15 +271,18 @@ final class InputMapper {
     static final String[] KEYS = {"K", "J", "L", "I", "Q", "E", "Shift", "C", "Tab", "Enter", "X", "V", "1", "2", "3", "4"};
     static final String KEY_MARKS = "K,J,L,I,Q,E,SHF,C,TAB,ENT,X,V,1,2,3,4";
 
-    /** the Wii U buttons the controller button presses */
+    /** what the controller button presses, as BITS */
     int bitFor(int code) {
         if (code == KeyEvent.KEYCODE_BACK) code = KeyEvent.KEYCODE_BUTTON_SELECT;  // some controllers send BACK for View
         if (code == 0) return 0;  // (0 in the map: none)
         int bits = 0;
         for (int i = 0; i < map.length; i++)
-            if (map[i] == code) bits |= WIIU[i];
+            if (map[i] == code) bits |= BITS[i];
         return bits;
     }
+
+    /** no: it moves a stick or does something of the app's */
+    boolean forGame(int code) { return (bitFor(code) & (WAYS | ACTIONS | Native.FAST)) == 0; }
 
     int held() { return held; }
 
@@ -303,9 +330,23 @@ final class InputMapper {
                 ry = p.ry;
             }
         }
-        held = b;
-        padButtons = b | pulse;
+        float wx = way(b, LEFT_UP, 3, 2), wy = way(b, LEFT_UP, 0, 1), vx = way(b, RIGHT_UP, 3, 2), vy = way(b, RIGHT_UP, 0, 1);
+        if (wx != 0 || wy != 0) {
+            float full = (float) Math.hypot(wx, wy);
+            lx = wx / full;
+            ly = wy / full;
+        }
+        if (vx != 0 || vy != 0) {
+            float full = (float) Math.hypot(vx, vy);
+            rx = vx / full;
+            ry = vy / full;
+        }
+        actions = b & ACTIONS;
+        held = b & ~(WAYS | ACTIONS);
+        padButtons = held | pulse;
     }
+
+    private static int way(int bits, int stick, int plus, int minus) { return ((bits & BITS[stick + plus]) != 0 ? 1 : 0) - ((bits & BITS[stick + minus]) != 0 ? 1 : 0); }
 
     /** a controller button a user can assign (not Home / Guide, which opens the menu) */
     static boolean assignable(int code) {
@@ -539,7 +580,7 @@ final class InputMapper {
 
     /** Drop everything held (the activity lost focus). */
     void reset() {
-        padButtons = keyButtons = pulse = held = 0;
+        padButtons = keyButtons = pulse = held = actions = 0;
         pads.clear();
         lx = ly = rx = ry = 0;
         kW = kA = kS = kD = kUp = kDown = kLeft = kRight = false;

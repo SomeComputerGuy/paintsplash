@@ -43,8 +43,6 @@
     <string name="pc_vsync_off_hint">オフにすると反応が早くなりますが、画面がずれて見えることがあります。フレーム生成中は常にオンです。</string>
     <string name="state_no_memory">%1$s：メモリ不足で保存できませんでした。ほかのソフトを閉じてやり直してください。</string>
     <string name="opt_slot_incompatible">%1$s · 別バージョンのため読み込めません</string>
-    <string name="pc_left_stick">Lスティック %1$s</string>
-    <string name="pc_right_stick">Rスティック %1$s</string>
     <string name="pc_menu_tag">メニュー</string>
     <string name="pc_keys">キー</string>
     <string name="pc_keys_hint">キーとWii Uボタンの対応</string>

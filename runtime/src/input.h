@@ -11,6 +11,7 @@ enum : uint32_t {
     kPlus = 0x0008, kMinus = 0x0004, kHome = 0x0002,
     kUp = 0x0200, kDown = 0x0100, kLeft = 0x0800, kRight = 0x0400,
     kStickR = 0x00020000, kStickL = 0x00040000, kEasy = 0x00100000,
+    kFast = 0x00200000,  // fast-forward by a button of its own; the game never sees it
 };
 
 struct PadState {

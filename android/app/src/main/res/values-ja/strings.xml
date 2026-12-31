@@ -86,6 +86,17 @@
     <string name="stick_full">最大になる位置</string>
     <string name="stick_full_hint">ここから先は、いっぱいに倒したことになります。マリオが全速で走らないときは小さくします。</string>
     <string name="stick_shows">倒した量 %1$s · ゲーム %2$s</string>
+    <string name="opt_group_shortcuts">ショートカット</string>
+    <string name="shortcuts_note">選ぶまでは何も割り当てられていません。同じものをもう一度選ぶと外れます。ここでの途中セーブは専用の場所に保存され、次のセーブで確認なしに上書きされます。</string>
+    <string name="act_save_state">途中セーブする</string>
+    <string name="act_load_state">その途中セーブを読み込む</string>
+    <string name="act_mute">音のオフとオン</string>
+    <string name="act_fast">早送り（長押し）</string>
+    <string name="opt_quick_slot">ショートカット</string>
+    <string name="sound_off">音オフ</string>
+    <string name="sound_on">音オン</string>
+    <string name="left_stick_way">Lスティック %1$s</string>
+    <string name="right_stick_way">Rスティック %1$s</string>
     <!-- the controller setup (ControllerSetup) -->
     <string name="cs_title">コントローラーの設定</string>
     <string name="cs_menu_hint">ゲーム内でのボタンのはたらきを確認して、ためし押しできます</string>

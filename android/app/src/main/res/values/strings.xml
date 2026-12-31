@@ -85,6 +85,17 @@
     <string name="stick_full">Full push at</string>
     <string name="stick_full_hint">From here on the game sees a full push. Smaller if Mario does not reach full speed.</string>
     <string name="stick_shows">Pushed %1$s · in the game %2$s</string>
+    <string name="opt_group_shortcuts">Shortcuts</string>
+    <string name="shortcuts_note">Nothing is set here until you choose it. Choosing the same one again takes it away. The save state made here has a place of its own; the next one replaces it without asking.</string>
+    <string name="act_save_state">Save a state</string>
+    <string name="act_load_state">Load that state</string>
+    <string name="act_mute">Sound off and on</string>
+    <string name="act_fast">Fast-forward (hold)</string>
+    <string name="opt_quick_slot">Shortcut</string>
+    <string name="sound_off">Sound off</string>
+    <string name="sound_on">Sound on</string>
+    <string name="left_stick_way">Left stick %1$s</string>
+    <string name="right_stick_way">Right stick %1$s</string>
     <!-- the controller setup (ControllerSetup) -->
     <string name="cs_title">Set up controller</string>
     <string name="cs_menu_hint">See what each button does in the game and try them out</string>

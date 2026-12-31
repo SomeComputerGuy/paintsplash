@@ -11,10 +11,11 @@
 namespace desktop::controls {
 
 constexpr int kNone = -1, kLeftTrigger = 100, kRightTrigger = 101;
-constexpr int kButtons = 16, kKeys = 24, kGameMenu = 8, kPlus = 9;
+constexpr int kButtons = 16, kGameMenu = 8, kPlus = 9;
 extern const uint32_t kBits[kButtons];
 
 enum Stick { kLeftUp = kButtons, kLeftDown, kLeftLeft, kLeftRight, kRightUp, kRightDown, kRightLeft, kRightRight };
+enum Action { kSaveState = kRightRight + 1, kLoadState, kMute, kFast, kPerf, kFullscreen, kSecondWindow, kSlots };
 
 template <int N>
 struct Map {
@@ -23,8 +24,8 @@ struct Map {
     int slot_of(int code) const;
     bool operator==(const Map&) const = default;
 };
-using ButtonMap = Map<kButtons>;
-using KeyMap = Map<kKeys>;
+using ButtonMap = Map<kSlots>;
+using KeyMap = Map<kSlots>;
 
 struct Pad {
     SDL_JoystickID id = 0;

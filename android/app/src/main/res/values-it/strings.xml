@@ -86,6 +86,17 @@
     <string name="stick_full">Al massimo da</string>
     <string name="stick_full_hint">Da qui in poi per il gioco lo stick è inclinato del tutto. Riducilo se Mario non raggiunge la velocità massima.</string>
     <string name="stick_shows">Inclinato %1$s · nel gioco %2$s</string>
+    <string name="opt_group_shortcuts">Scorciatoie</string>
+    <string name="shortcuts_note">Qui non è assegnato nulla finché non scegli. Se scegli di nuovo lo stesso tasto, torna libero. Lo stato salvato da qui ha un posto tutto suo; il successivo lo sostituisce senza chiedere.</string>
+    <string name="act_save_state">Salva uno stato</string>
+    <string name="act_load_state">Carica quello stato</string>
+    <string name="act_mute">Audio spento e acceso</string>
+    <string name="act_fast">Avanti veloce (tieni premuto)</string>
+    <string name="opt_quick_slot">Scorciatoia</string>
+    <string name="sound_off">Audio spento</string>
+    <string name="sound_on">Audio acceso</string>
+    <string name="left_stick_way">Stick sinistro %1$s</string>
+    <string name="right_stick_way">Stick destro %1$s</string>
     <!-- the controller setup (ControllerSetup) -->
     <string name="cs_title">Configura controller</string>
     <string name="cs_menu_hint">Vedi cosa fa ogni tasto nel gioco e provali</string>

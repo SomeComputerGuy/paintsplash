@@ -40,11 +40,15 @@ std::atomic<float> g_boost{1}, g_music_volume{1}, g_effects_volume{1};
 
 std::mutex g_device_mutex;
 SDL_AudioDeviceID g_device = 0;
+bool g_muted = false;
 
 SDL_AudioDeviceID device() {
     const std::scoped_lock lock(g_device_mutex);
     static const bool ready = SDL_InitSubSystem(SDL_INIT_AUDIO);
-    if (ready && !g_device) g_device = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr);
+    if (ready && !g_device) {
+        g_device = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr);
+        if (g_device && g_muted) SDL_SetAudioDeviceGain(g_device, 0);
+    }
     return g_device;
 }
 
@@ -203,6 +207,12 @@ void play(ui::Sound sound) {
 }
 
 void set_boost(int db) { g_boost = std::pow(10.0f, (float)db / 20); }
+
+void set_muted(bool on) {
+    const std::scoped_lock lock(g_device_mutex);
+    g_muted = on;
+    if (g_device) SDL_SetAudioDeviceGain(g_device, on ? 0 : 1);
+}
 
 void set_music_volume(float gain) { g_music_volume = gain; }
 

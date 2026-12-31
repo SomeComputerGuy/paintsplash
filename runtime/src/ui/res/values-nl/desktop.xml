@@ -43,8 +43,6 @@
     <string name="pc_vsync_off_hint">Uit: minder input-lag, maar het beeld kan scheuren. Framegeneratie gebruikt VSync altijd.</string>
     <string name="state_no_memory">%1$s: niet opgeslagen, te weinig vrij geheugen. Sluit andere programma\'s en probeer opnieuw.</string>
     <string name="opt_slot_incompatible">%1$s · van een andere versie van Paint Splash, kan niet worden geladen</string>
-    <string name="pc_left_stick">Linkerstick %1$s</string>
-    <string name="pc_right_stick">Rechterstick %1$s</string>
     <string name="pc_menu_tag">Menu</string>
     <string name="pc_keys">Toetsen</string>
     <string name="pc_keys_hint">Welke toets welke Wii U-knop indrukt</string>

@@ -18,17 +18,18 @@ constexpr int kFace[] = {SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST, SDL_
 constexpr SDL_GamepadButtonLabel kRightJoyCon[] = {SDL_GAMEPAD_BUTTON_LABEL_A, SDL_GAMEPAD_BUTTON_LABEL_X, SDL_GAMEPAD_BUTTON_LABEL_B, SDL_GAMEPAD_BUTTON_LABEL_Y};
 
 template <int N>
-Map<N> read(const std::string& name, const Map<N>& usual) {
+Map<N> read(const std::string& name, const Map<N>& otherwise, const Map<N>& usual) {
     const std::string s = options::word(name);
-    Map<N> m;
+    Map<N> m = usual;
     const char* at = s.c_str();
-    for (int& code : m.code) {
+    int n = 0;
+    for (; n < N && *at; n++) {
         char* end = nullptr;
-        code = (int)strtol(at, &end, 10);
-        if (end == at || code < kNone) return usual;
+        m.code[n] = (int)strtol(at, &end, 10);
+        if (end == at || m.code[n] < kNone) return otherwise;
         at = *end == ',' ? end + 1 : end;
     }
-    return *at ? usual : m;
+    return !*at && (n == N || n == kButtons || n == kSaveState) ? m : otherwise;  // a shorter one was stored before the others could be chosen
 }
 
 template <int N>
@@ -74,8 +75,7 @@ void Map<N>::assign(int slot, int to, const Map& usual) {
     code[slot] = to;
 }
 
-template struct Map<kButtons>;
-template struct Map<kKeys>;
+template struct Map<kSlots>;
 
 Pad describe(SDL_Gamepad* p) {
     Pad d;
@@ -97,10 +97,17 @@ Pad describe(SDL_Gamepad* p) {
     return d;
 }
 
+static ButtonMap only(std::initializer_list<int> codes) {
+    ButtonMap m;
+    m.code.fill(kNone);
+    std::copy(codes.begin(), codes.end(), m.code.begin());
+    return m;
+}
+
 ButtonMap usual_buttons() {
-    return {{SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER,
-             SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, kLeftTrigger, kRightTrigger, SDL_GAMEPAD_BUTTON_BACK, SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_LEFT_STICK,
-             SDL_GAMEPAD_BUTTON_RIGHT_STICK, SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_DPAD_DOWN, SDL_GAMEPAD_BUTTON_DPAD_LEFT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT}};
+    return only({SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER,
+                 SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, kLeftTrigger, kRightTrigger, SDL_GAMEPAD_BUTTON_BACK, SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_LEFT_STICK,
+                 SDL_GAMEPAD_BUTTON_RIGHT_STICK, SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_DPAD_DOWN, SDL_GAMEPAD_BUTTON_DPAD_LEFT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT});
 }
 
 ButtonMap by_letters(const Pad& pad) {
@@ -117,8 +124,8 @@ bool letters_differ(const Pad& pad) { return by_letters(pad) != usual_buttons();
 bool is_sony(const Pad& pad) { return pad.face[0] == SDL_GAMEPAD_BUTTON_LABEL_CROSS; }
 
 ButtonMap buttons(const Pad& pad) {
-    const ButtonMap any = read(kAnyPad, usual_buttons());
-    return pad.key.empty() ? any : read(kAnyPad + ("@" + pad.key), any);
+    const ButtonMap usual = usual_buttons(), any = read(kAnyPad, usual, usual);
+    return pad.key.empty() ? any : read(kAnyPad + ("@" + pad.key), any, usual);
 }
 
 void keep(const Pad& pad, const ButtonMap& map) { write(pad.key.empty() ? kAnyPad : kAnyPad + ("@" + pad.key), map); }
@@ -136,7 +143,7 @@ Push scaled(float x, float y, const Zone& zone) {
 }
 
 Sticks sticks(const Pad& pad) {
-    const Map<4> usual{{15, 100, 15, 100}}, any = read(kSticks, usual), m = pad.key.empty() ? any : read(kSticks + ("@" + pad.key), any);
+    const Map<4> usual{{15, 100, 15, 100}}, any = read(kSticks, usual, usual), m = pad.key.empty() ? any : read(kSticks + ("@" + pad.key), any, usual);
     for (int i = 0; i < 4; i++)
         if (i % 2 ? m.code[i] < kFullLeast || m.code[i] > 100 : m.code[i] < 0 || m.code[i] > kDeadMost) return {};
     return {{m.code[0], m.code[1]}, {m.code[2], m.code[3]}};
@@ -155,13 +162,13 @@ bool goes_back(const ButtonMap& map, int code) {
 }
 
 KeyMap usual_keys() {
-    return {{SDL_SCANCODE_K, SDL_SCANCODE_J, SDL_SCANCODE_L, SDL_SCANCODE_I, SDL_SCANCODE_Q, SDL_SCANCODE_E, SDL_SCANCODE_LSHIFT, SDL_SCANCODE_C,
-             SDL_SCANCODE_TAB, SDL_SCANCODE_RETURN, SDL_SCANCODE_X, SDL_SCANCODE_V, SDL_SCANCODE_1, SDL_SCANCODE_2, SDL_SCANCODE_3, SDL_SCANCODE_4,
-             SDL_SCANCODE_W, SDL_SCANCODE_S, SDL_SCANCODE_A, SDL_SCANCODE_D, SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT}};
+    return only({SDL_SCANCODE_K, SDL_SCANCODE_J, SDL_SCANCODE_L, SDL_SCANCODE_I, SDL_SCANCODE_Q, SDL_SCANCODE_E, SDL_SCANCODE_LSHIFT, SDL_SCANCODE_C,
+                 SDL_SCANCODE_TAB, SDL_SCANCODE_RETURN, SDL_SCANCODE_X, SDL_SCANCODE_V, SDL_SCANCODE_1, SDL_SCANCODE_2, SDL_SCANCODE_3, SDL_SCANCODE_4,
+                 SDL_SCANCODE_W, SDL_SCANCODE_S, SDL_SCANCODE_A, SDL_SCANCODE_D, SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT});
 }
 
 KeyMap keys() {
-    const KeyMap m = read(kKeyMap, usual_keys());
+    const KeyMap m = read(kKeyMap, usual_keys(), usual_keys());
     return std::all_of(m.code.begin(), m.code.end(), [](int c) { return c < SDL_SCANCODE_COUNT; }) ? m : usual_keys();
 }
 
@@ -184,8 +191,9 @@ std::vector<std::string> names(bool easy) {
         n[kPlus] = text("menu_button_settings");
         n[13] += " (" + text("drc_open_menu") + ")";
     } else n[kGameMenu] = text("drc_open_menu");
-    for (const char* stick : {"pc_left_stick", "pc_right_stick"})
+    for (const char* stick : {"left_stick_way", "right_stick_way"})
         for (const char* way : {"\u2191", "\u2193", "\u2190", "\u2192"}) n.push_back(text(stick, {way}));
+    for (const char* action : {"act_save_state", "act_load_state", "act_mute", "act_fast", "opt_perf", "pc_fullscreen", "pc_two_windows"}) n.push_back(text(action));
     return n;
 }
 

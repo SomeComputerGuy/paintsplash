@@ -86,6 +86,17 @@
     <string name="stick_full">Voll gedrückt ab</string>
     <string name="stick_full_hint">Ab hier gilt der Stick im Spiel als ganz gedrückt. Kleiner, wenn Mario nicht das volle Tempo erreicht.</string>
     <string name="stick_shows">Gedrückt %1$s · im Spiel %2$s</string>
+    <string name="opt_group_shortcuts">Schnellzugriff</string>
+    <string name="shortcuts_note">Hier ist nichts belegt, bis du etwas wählst. Wählst du dieselbe Taste noch einmal, ist sie wieder frei. Der Speicherstand von hier hat einen eigenen Platz, der nächste ersetzt ihn ohne Rückfrage.</string>
+    <string name="act_save_state">Speicherstand anlegen</string>
+    <string name="act_load_state">Diesen Speicherstand laden</string>
+    <string name="act_mute">Ton aus und an</string>
+    <string name="act_fast">Vorspulen (halten)</string>
+    <string name="opt_quick_slot">Schnellzugriff</string>
+    <string name="sound_off">Ton aus</string>
+    <string name="sound_on">Ton an</string>
+    <string name="left_stick_way">Linker Stick %1$s</string>
+    <string name="right_stick_way">Rechter Stick %1$s</string>
     <!-- the controller setup (ControllerSetup) -->
     <string name="cs_title">Controller einrichten</string>
     <string name="cs_menu_hint">Sehen, was jede Taste im Spiel tut, und alle ausprobieren</string>

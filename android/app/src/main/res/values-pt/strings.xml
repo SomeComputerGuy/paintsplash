@@ -83,6 +83,17 @@
     <string name="stick_full">No máximo a partir de</string>
     <string name="stick_full_hint">A partir daqui o jogo vê o stick todo inclinado. Diminui se o Mario não atingir a velocidade máxima.</string>
     <string name="stick_shows">Inclinado %1$s · no jogo %2$s</string>
+    <string name="opt_group_shortcuts">Atalhos</string>
+    <string name="shortcuts_note">Aqui não há nada definido até escolheres. Se escolheres o mesmo outra vez, fica livre. O estado guardado aqui tem um lugar próprio; o seguinte substitui-o sem perguntar.</string>
+    <string name="act_save_state">Guardar um estado</string>
+    <string name="act_load_state">Carregar esse estado</string>
+    <string name="act_mute">Desligar e ligar o som</string>
+    <string name="act_fast">Avanço rápido (manter)</string>
+    <string name="opt_quick_slot">Atalho</string>
+    <string name="sound_off">Som desligado</string>
+    <string name="sound_on">Som ligado</string>
+    <string name="left_stick_way">Stick esquerdo %1$s</string>
+    <string name="right_stick_way">Stick direito %1$s</string>
     <string name="cs_title">Configurar comando</string>
     <string name="cs_menu_hint">Vê o que cada botão faz no jogo e experimenta-os</string>
     <string name="cs_no_controller">Nenhum comando ligado. Liga um (ou prime um dos botões dele) e tenta outra vez.</string>

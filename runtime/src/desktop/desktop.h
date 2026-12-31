@@ -51,6 +51,7 @@ int count();
 bool wide();
 bool fullscreen();
 void set_fullscreen(bool on);
+void switch_second();
 Options place();
 float refresh_rate();
 SDL_Window* game();
@@ -79,7 +80,7 @@ struct Press {
 };
 bool next(Press& press);
 controls::Pad last();
-controls::Push stick_of_last(bool right);  // as it is pushed, before the dead zone
+controls::Push stick_of(SDL_JoystickID id, bool right);  // as it is pushed, before the dead zone
 std::string button(int slot, const char* none = "\u2014");  // the name of what does the Wii U's button now, as the game's pictures show it
 controls::ButtonMap map_of(SDL_JoystickID id);
 void maps_changed();

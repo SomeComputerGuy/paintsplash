@@ -43,8 +43,6 @@
     <string name="pc_vsync_off_hint">Выкл.: задержка ввода меньше, но изображение может рваться. Генерация кадров всегда использует VSync.</string>
     <string name="state_no_memory">%1$s: не сохранено, мало свободной памяти. Закройте другие программы и повторите.</string>
     <string name="opt_slot_incompatible">%1$s · из другой версии Paint Splash, загрузить нельзя</string>
-    <string name="pc_left_stick">Левый стик %1$s</string>
-    <string name="pc_right_stick">Правый стик %1$s</string>
     <string name="pc_menu_tag">Меню</string>
     <string name="pc_keys">Клавиши</string>
     <string name="pc_keys_hint">Какая клавиша нажимает какую кнопку Wii U</string>

@@ -80,7 +80,7 @@ ui::Input g_repeat{};
 int g_axis = 0, g_tab = 0, g_result = 0, g_saving_slot = 0;
 
 std::string slot_name(int slot) {
-    return slot == ss::kLastSlot ? text("opt_last_slot") : slot > ss::kSlots ? text("opt_auto_slot", {std::to_string(slot - ss::kSlots)}) : text("opt_slot", {std::to_string(slot)});
+    return slot == ss::kQuickSlot ? text("opt_quick_slot") : slot == ss::kLastSlot ? text("opt_last_slot") : slot > ss::kSlots ? text("opt_auto_slot", {std::to_string(slot - ss::kSlots)}) : text("opt_slot", {std::to_string(slot)});
 }
 
 std::string result_text(const ss::LastResult& r) {
@@ -579,6 +579,7 @@ void watch_results() {
         if (r.result == ss::Result::Saved) ask_titled(slot_name(r.slot), result_text(r), {{text("opt_ok"), Button::Close}}, nullptr);
     } else if (r.serial == g_result) return;
     g_result = r.serial;
+    if (!is_open() && r.slot == ss::kQuickSlot && (r.result == ss::Result::Loaded || r.result == ss::Result::Saved)) overlay::say(result_text(r));
     if (r.result == ss::Result::Loaded) return;
     if (r.result != ss::Result::Saved) {
         if (is_open()) tell_now(result_text(r));

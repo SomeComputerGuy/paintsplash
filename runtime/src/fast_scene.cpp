@@ -197,7 +197,8 @@ bool ends_film() {
 void stop() { g_stopped = true; }
 
 void read(input::PadState& pad) {
-    const bool down = pad.buttons & input::kR;
+    const bool down = pad.buttons & (input::kR | input::kFast);
+    pad.buttons &= ~input::kFast;
     if (!g_down) g_pressed = Clock::now();
     g_down = down;
     g_held = down && (g_held || g_offered);

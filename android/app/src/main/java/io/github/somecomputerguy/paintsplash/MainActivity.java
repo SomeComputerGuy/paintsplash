@@ -1440,14 +1440,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         loading.run();
     }
 
-    // savestate.cpp slot_path: slot 1..5, auto 6..7, last session 8
+    // savestate.cpp slot_path: slot 1..5, auto 6..7, last session 8, the shortcut's 9
+    static final int LAST_SLOT = 8, QUICK_SLOT = 9, ALL_SLOTS = 9;
+
     static File stateFile(File base, int slot, String ext) {
-        String name = slot == 8 ? "last" : slot > 5 ? "auto" + (slot - 5) : "slot" + slot;
+        String name = slot == QUICK_SLOT ? "quick" : slot == LAST_SLOT ? "last" : slot > 5 ? "auto" + (slot - 5) : "slot" + slot;
         return new File(Folders.states(base), name + "." + ext);
     }
 
     static boolean hasStates(File base) {
-        for (int slot = 1; slot <= 8; slot++) if (stateFile(base, slot, "bin").exists()) return true;
+        for (int slot = 1; slot <= ALL_SLOTS; slot++) if (stateFile(base, slot, "bin").exists()) return true;
         return false;
     }
 
@@ -1496,7 +1498,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 int st = Native.startHoldState();
                 if (st == 0) return;
                 if (st == 1) { h.postDelayed(this, 100); return; }
-                String[][] slots = new String[8][];
+                String[][] slots = new String[ALL_SLOTS][];
                 for (int i = 0; i < slots.length; i++) slots[i] = Native.saveSlotInfo(i + 1);
                 int slot = startSlot(prefs, slots, progress, save);
                 if (slot > 0) {
@@ -2165,8 +2167,41 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void openSettings() { if (started && topDialog() == null) onMenu(); }
 
+    static volatile boolean muted;
+    private int actionsHeld;
+
+    private void shortcut(int which) {
+        if (!started || topDialog() != null || Native.startHoldState() != 0) return;
+        switch (which) {
+            case InputMapper.SAVE_STATE:
+                whenStateDone(1, 30000, () -> Native.saveState(QUICK_SLOT), r -> say(stateResult(QUICK_SLOT, r[2])));
+                break;
+            case InputMapper.LOAD_STATE:
+                if (Native.saveSlotInfo(QUICK_SLOT)[0].equals("1")) loadState(QUICK_SLOT);
+                else say(slotLabel(QUICK_SLOT) + ": " + getString(R.string.opt_slot_empty));
+                break;
+            case InputMapper.MUTE:
+                muted = !muted;
+                Native.setOption("muted", muted ? 1 : 0);
+                say(getString(muted ? R.string.sound_off : R.string.sound_on));
+                break;
+            case InputMapper.PERF: setPerfHud(!prefs.getBoolean("perf_hud", false)); break;
+            default: break;
+        }
+    }
+
+    private void say(String words) {
+        if (!isFinishing() && !isDestroyed()) android.widget.Toast.makeText(this, words, android.widget.Toast.LENGTH_SHORT).show();
+    }
+
     private void pushInput() {
         if (controls == null) return;
+        int actions = mapper.actions, fresh = actions & ~actionsHeld;
+        actionsHeld = actions;
+        for (int i = InputMapper.SAVE_STATE; i < InputMapper.SLOTS; i++) {
+            int which = i;
+            if ((fresh & InputMapper.ACTIONS & InputMapper.BITS[i]) != 0) controls.post(() -> shortcut(which));
+        }
         int b = controls.buttons() | mapper.keyButtons, pad = easyButtons() ? easyInput() : mapper.padButtons;
         boolean minus = ((mapper.keyButtons | pad) & Native.MINUS) != 0;
         boolean touch = (controls.buttons() & Native.MINUS) != 0;
@@ -2521,7 +2556,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         if (controller && ControllerSetup.active) return true;
         boolean select = controller && (code == KeyEvent.KEYCODE_BUTTON_SELECT || code == KeyEvent.KEYCODE_BACK), easy = easyButtons();
-        if (select && !easy) {
+        if (select && !easy && mapper.forGame(code)) {
             selectButton(e);
             return true;
         }
@@ -3342,7 +3377,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     String stateResult(int slot, int result) { return getString(STATE_RESULTS[result - 1], slotLabel(slot)); }
 
     String slotLabel(int slot) {
-        return slot == 8 ? getString(R.string.opt_last_slot) : slot > 5 ? getString(R.string.opt_auto_slot, slot - 5) : getString(R.string.opt_slot, slot);
+        return slot == QUICK_SLOT ? getString(R.string.opt_quick_slot) : slot == LAST_SLOT ? getString(R.string.opt_last_slot) : slot > 5 ? getString(R.string.opt_auto_slot, slot - 5) : getString(R.string.opt_slot, slot);
     }
 
     // the save or load happens at the next frame boundary: show its result when it's there
@@ -4050,7 +4085,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private static boolean statesLoad() {
-        for (int slot = 1; slot <= 8; slot++) if (Native.saveSlotInfo(slot)[1].equals("1")) return true;
+        for (int slot = 1; slot <= ALL_SLOTS; slot++) if (Native.saveSlotInfo(slot)[1].equals("1")) return true;
         return false;
     }
 

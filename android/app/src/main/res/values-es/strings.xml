@@ -86,6 +86,17 @@
     <string name="stick_full">Tope a partir de</string>
     <string name="stick_full_hint">Desde aquí el juego lo cuenta como inclinado del todo. Redúcelo si Mario no llega a su velocidad máxima.</string>
     <string name="stick_shows">Inclinado %1$s · en el juego %2$s</string>
+    <string name="opt_group_shortcuts">Accesos directos</string>
+    <string name="shortcuts_note">Aquí no hay nada asignado hasta que lo elijas. Si eliges otra vez lo mismo, queda libre. El estado que se guarda aquí tiene su propio lugar; el siguiente lo sustituye sin preguntar.</string>
+    <string name="act_save_state">Guardar un estado</string>
+    <string name="act_load_state">Cargar ese estado</string>
+    <string name="act_mute">Quitar y poner el sonido</string>
+    <string name="act_fast">Avance rápido (mantener)</string>
+    <string name="opt_quick_slot">Acceso directo</string>
+    <string name="sound_off">Sin sonido</string>
+    <string name="sound_on">Con sonido</string>
+    <string name="left_stick_way">Stick izquierdo %1$s</string>
+    <string name="right_stick_way">Stick derecho %1$s</string>
     <!-- the controller setup (ControllerSetup) -->
     <string name="cs_title">Configurar mando</string>
     <string name="cs_menu_hint">Mira qué hace cada botón en el juego y pruébalos</string>

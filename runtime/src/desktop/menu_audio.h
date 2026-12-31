@@ -8,6 +8,7 @@ namespace desktop::menu_audio {
 void prepare(const std::string& game);
 void play(ui::Sound sound);
 void set_boost(int db);
+void set_muted(bool on);
 void set_music_volume(float gain);
 void set_effects_volume(float gain);
 void music(bool on);

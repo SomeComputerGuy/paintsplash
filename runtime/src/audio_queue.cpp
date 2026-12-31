@@ -26,6 +26,7 @@ std::atomic<bool> g_short{false};
 std::atomic<bool> g_flush{false};   // consumer skips everything queued (a save state was loaded)
 std::atomic<float> g_gain{1.0f};
 std::atomic<float> g_boost{1.0f};
+std::atomic<bool> g_muted{false};
 constexpr float kCeiling = 31000.0f;
 constexpr float kRelease = 2.1e-4f;
 float g_limit = 1.0f;
@@ -97,7 +98,7 @@ void pull(int16_t* out, int frames, int channels) {
     if (g_short.load(std::memory_order_relaxed) && w - r > kLate) r = w - (uint32_t)target_frames();
     uint32_t avail = w - r, n = std::min<uint32_t>(avail, (uint32_t)frames);
     for (uint32_t i = 0; i < n; i++) take(g_ring[(r + i) & (kCapacity - 1)], out + i * channels, channels);
-    const float volume = g_gain.load(std::memory_order_relaxed);
+    const float volume = g_muted.load(std::memory_order_relaxed) ? 0 : g_gain.load(std::memory_order_relaxed);
     const float boost = g_boost.load(std::memory_order_relaxed);
     if (boost != 1.0f) {
         const float gain = volume * boost;
@@ -163,6 +164,7 @@ void stats(uint64_t& underrun, uint64_t& dropped) {
 }
 
 void set_boost_db(int db) { g_boost = std::pow(10.0f, std::clamp(db, 0, 15) / 20.0f); }
+void set_muted(bool on) { g_muted = on; }
 bool gamepad_sounds() { return g_gamepad_sounds.load(); }
 float gamepad_sounds_volume() { return g_gamepad_gain.load(); }
 

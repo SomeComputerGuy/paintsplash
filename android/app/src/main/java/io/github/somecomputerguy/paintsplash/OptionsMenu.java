@@ -1354,18 +1354,19 @@ final class OptionsMenu extends Dialog {
         boolean auto = a.prefs.getInt("auto_state", 0) != 0;
         for (int slot = 6; slot <= 7; slot++)
             if (auto || Native.saveSlotInfo(slot)[0].equals("1")) slotRow(slot, a.slotLabel(slot), false);
-        if (Native.saveSlotInfo(8)[0].equals("1")) slotRow(8, a.slotLabel(8), false);
+        for (int slot = MainActivity.LAST_SLOT; slot <= MainActivity.ALL_SLOTS; slot++)
+            if (Native.saveSlotInfo(slot)[0].equals("1")) slotRow(slot, a.slotLabel(slot), false);
         if (anyState()) pageRow(R.string.opt_delete_state, 0, "", this::deleteStatesPage);
     }
 
     private static boolean anyState() {
-        for (int slot = 1; slot <= 8; slot++) if (Native.saveSlotInfo(slot)[0].equals("1")) return true;
+        for (int slot = 1; slot <= MainActivity.ALL_SLOTS; slot++) if (Native.saveSlotInfo(slot)[0].equals("1")) return true;
         return false;
     }
 
     private void deleteStatesPage() {
         pageTitle(R.string.opt_delete_state);
-        for (int slot = 1; slot <= 8; slot++) {
+        for (int slot = 1; slot <= MainActivity.ALL_SLOTS; slot++) {
             String[] info = Native.saveSlotInfo(slot);
             if (!info[0].equals("1")) continue;
             int n = slot;
@@ -2336,13 +2337,21 @@ final class OptionsMenu extends Dialog {
         String held = m.name(KeyEvent.KEYCODE_BUTTON_SELECT);
         note((pad != null ? a.getString(R.string.cs_buttons_for, pad) + "\n\n" : "") + (a.easyButtons() || held.equals("—") ? a.getString(R.string.opt_buttons_note_easy) : a.getString(R.string.opt_buttons_note, GameFont.sign(InputMapper.word(a, held)))));
         String[] names = PadRules.names(a);
-        for (int i = 0; i < InputMapper.WIIU.length; i++) {
+        for (int i = 0; i < InputMapper.SLOTS; i++) {
             final int n = i;
+            slotHead(i);
             LinearLayout r = rowText(names[i], null);
             buttonValue(r, m.map[i]);
             r.setOnClickListener(x -> pickButton(n, names[n]));
         }
         submenu(R.string.opt_buttons_reset, 0, "", () -> { a.resetButtons(); fill(); });
+    }
+
+    private void slotHead(int slot) {
+        if (slot == InputMapper.LEFT_UP) group(R.string.opt_sticks);
+        if (slot != InputMapper.SAVE_STATE) return;
+        group(R.string.opt_group_shortcuts);
+        note(a.getString(R.string.shortcuts_note));
     }
 
     private static int indexOf(int[] arr, int v) {

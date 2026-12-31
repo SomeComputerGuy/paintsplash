@@ -460,6 +460,10 @@ void set_fullscreen(bool on) {
     options::set("fullscreen", on);
 }
 
+void switch_second() {
+    if (!g_lent) choose_count(g_options.count == 1 ? 2 : 1);
+}
+
 Options place() {
     Options o = g_options;
     o.count = options::number("two_windows", o.count == 2) ? 2 : 1;  // changed in the settings, the windows follow when these are closed
@@ -600,7 +604,7 @@ bool event(const SDL_Event& e) {
     case SDL_EVENT_KEY_DOWN:
         if (e.key.repeat) return true;
         if (e.key.scancode == SDL_SCANCODE_F11 || (e.key.scancode == SDL_SCANCODE_RETURN && (e.key.mod & SDL_KMOD_ALT))) toggle_fullscreen(e.key.windowID);
-        else if (e.key.scancode == SDL_SCANCODE_F10 && !g_lent) choose_count(g_options.count == 1 ? 2 : 1);
+        else if (e.key.scancode == SDL_SCANCODE_F10) switch_second();
         return true;
     default: return true;
     }

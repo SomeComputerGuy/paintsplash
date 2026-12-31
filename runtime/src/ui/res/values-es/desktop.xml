@@ -43,8 +43,6 @@
     <string name="pc_vsync_off_hint">No: menos retraso en los controles, pero la imagen puede cortarse. La generación de fotogramas siempre usa VSync.</string>
     <string name="state_no_memory">%1$s: no guardado, falta memoria libre. Cierra otros programas e inténtalo de nuevo.</string>
     <string name="opt_slot_incompatible">%1$s · de otra versión de Paint Splash, no se puede cargar</string>
-    <string name="pc_left_stick">Stick izquierdo %1$s</string>
-    <string name="pc_right_stick">Stick derecho %1$s</string>
     <string name="pc_menu_tag">Menú</string>
     <string name="pc_keys">Teclas</string>
     <string name="pc_keys_hint">Qué tecla pulsa cada botón de Wii U</string>

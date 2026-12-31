@@ -228,14 +228,15 @@ std::string state_dir() {
     }();
     return dir;
 }
-// slots 1..5 (slotN), then the auto slots (autoN) and the last session (last)
+// slots 1..5 (slotN), then the auto slots (autoN), the last session (last) and the shortcut's (quick)
 std::string slot_path(int slot, const char* ext = "bin") {
-    std::string name = slot == kLastSlot ? "last" : slot > kSlots ? "auto" + std::to_string(slot - kSlots) : "slot" + std::to_string(slot);
+    std::string name = slot == kQuickSlot ? "quick" : slot == kLastSlot ? "last" : slot > kSlots ? "auto" + std::to_string(slot - kSlots) : "slot" + std::to_string(slot);
     return state_dir() + "/" + name + "." + ext;
 }
 // "slot 3" / "auto slot 1" (Cap: at the start of a message)
 std::string slot_label(int slot, bool cap = false) {
-    std::string s = slot == kLastSlot ? "last session slot"
+    std::string s = slot == kQuickSlot ? "shortcut slot"
+                    : slot == kLastSlot ? "last session slot"
                     : slot > kSlots   ? "auto slot " + std::to_string(slot - kSlots)
                                       : "slot " + std::to_string(slot);
     if (cap) s[0] = (char)toupper(s[0]);
@@ -1033,7 +1034,7 @@ bool delete_state(int slot) {
 }
 
 void request_save(int slot, std::function<void(bool, const std::string&)> done) {
-    if (slot < 1 || slot > kSlots) {
+    if (slot < 1 || (slot > kSlots && slot != kQuickSlot)) {
         if (done) try { done(false, "invalid slot"); } catch (...) {}
         return;
     }

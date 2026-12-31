@@ -86,6 +86,17 @@
     <string name="stick_full">Полный ход с</string>
     <string name="stick_full_hint">С этого места игра считает стик отклонённым полностью. Уменьшите, если Марио не бежит на полной скорости.</string>
     <string name="stick_shows">Отклонён на %1$s · в игре %2$s</string>
+    <string name="opt_group_shortcuts">Быстрые действия</string>
+    <string name="shortcuts_note">Здесь ничего не назначено, пока вы не выберете. Повторный выбор того же снимает назначение. У сохранения отсюда своё место, следующее заменяет его без вопроса.</string>
+    <string name="act_save_state">Сохранить состояние</string>
+    <string name="act_load_state">Загрузить это состояние</string>
+    <string name="act_mute">Выключить и включить звук</string>
+    <string name="act_fast">Ускорение (удерживать)</string>
+    <string name="opt_quick_slot">Быстрое действие</string>
+    <string name="sound_off">Звук выключен</string>
+    <string name="sound_on">Звук включён</string>
+    <string name="left_stick_way">Левый стик %1$s</string>
+    <string name="right_stick_way">Правый стик %1$s</string>
     <!-- the controller setup (ControllerSetup) -->
     <string name="cs_title">Настройка геймпада</string>
     <string name="cs_menu_hint">Посмотреть, что делает каждая кнопка в игре, и попробовать их</string>

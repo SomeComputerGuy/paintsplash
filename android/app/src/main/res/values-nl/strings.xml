@@ -83,6 +83,17 @@
     <string name="stick_full">Volledig vanaf</string>
     <string name="stick_full_hint">Vanaf hier ziet het spel de stick als helemaal ingeduwd. Kleiner als Mario niet op volle snelheid komt.</string>
     <string name="stick_shows">Geduwd %1$s · in het spel %2$s</string>
+    <string name="opt_group_shortcuts">Snelkoppelingen</string>
+    <string name="shortcuts_note">Hier is niets ingesteld tot je iets kiest. Kies je hetzelfde nog een keer, dan is het weer vrij. De save state van hier heeft een eigen plek; de volgende vervangt hem zonder te vragen.</string>
+    <string name="act_save_state">Save state maken</string>
+    <string name="act_load_state">Die save state laden</string>
+    <string name="act_mute">Geluid uit en aan</string>
+    <string name="act_fast">Vooruitspoelen (vasthouden)</string>
+    <string name="opt_quick_slot">Snelkoppeling</string>
+    <string name="sound_off">Geluid uit</string>
+    <string name="sound_on">Geluid aan</string>
+    <string name="left_stick_way">Linkerstick %1$s</string>
+    <string name="right_stick_way">Rechterstick %1$s</string>
     <string name="cs_title">Controller instellen</string>
     <string name="cs_menu_hint">Zien wat elke knop in het spel doet en ze uitproberen</string>
     <string name="cs_no_controller">Er is geen controller aangesloten. Sluit er een aan (of druk op een van zijn knoppen) en probeer het opnieuw.</string>

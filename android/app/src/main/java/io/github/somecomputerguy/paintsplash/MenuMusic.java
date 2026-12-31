@@ -45,7 +45,7 @@ final class MenuMusic {
         }
 
         void process(short[] pcm, int n, int channels) {
-            float g = gain, v = volume;
+            float g = gain, v = MainActivity.muted ? 0 : volume;
             for (int i = 0; i + channels <= n; i += channels) {
                 fade = fade < fadeTo ? Math.min(fadeTo, fade + fadeStep) : Math.max(fadeTo, fade - fadeStep);
                 float peak = 0;

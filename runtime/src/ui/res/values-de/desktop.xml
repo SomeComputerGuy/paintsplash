@@ -43,8 +43,6 @@
     <string name="pc_vsync_off_hint">Aus: weniger Eingabeverzögerung, aber das Bild kann reißen. Die Bildgenerierung nutzt VSync immer.</string>
     <string name="state_no_memory">%1$s: nicht gespeichert, zu wenig freier Arbeitsspeicher. Schließe andere Programme und versuch es noch einmal.</string>
     <string name="opt_slot_incompatible">%1$s · aus einer anderen Version von Paint Splash, kann nicht geladen werden</string>
-    <string name="pc_left_stick">Linker Stick %1$s</string>
-    <string name="pc_right_stick">Rechter Stick %1$s</string>
     <string name="pc_menu_tag">Menü</string>
     <string name="pc_keys">Tasten</string>
     <string name="pc_keys_hint">Welche Taste welche Wii-U-Taste drückt</string>

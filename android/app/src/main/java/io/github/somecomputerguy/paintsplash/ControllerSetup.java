@@ -240,13 +240,13 @@ final class ControllerSetup {
     private String gameNames(InputMapper m, int code) {
         String[] wiiu = PadRules.names(a);
         StringBuilder b = new StringBuilder();
-        for (int j = 0; j < InputMapper.WIIU.length; j++) {
+        for (int j = 0; j < m.map.length; j++) {
             if (m.map[j] != code) continue;
             if (b.length() > 0) b.append(" · ");
             b.append(wiiu[j]);
         }
         if (b.length() == 0) b.append(s(R.string.cs_nothing));
-        if (!a.easyButtons() && (code == KeyEvent.KEYCODE_BUTTON_SELECT || (m.bitFor(code) & Native.PLUS) != 0)) b.append(" (").append(s(R.string.cs_select_hold)).append(')');
+        if (!a.easyButtons() && (code == KeyEvent.KEYCODE_BUTTON_SELECT && m.forGame(code) || (m.bitFor(code) & Native.PLUS) != 0)) b.append(" (").append(s(R.string.cs_select_hold)).append(')');
         return b.toString();
     }
 
@@ -272,8 +272,8 @@ final class ControllerSetup {
                 shortWiiu[9] = s(R.string.menu_button_settings);
             }
             StringBuilder b = new StringBuilder();
-            for (int j = 0; j < InputMapper.WIIU.length; j++)
-                if (m.map[j] == code) b.append(b.length() > 0 ? "+" : "").append(shortWiiu[j]);
+            for (int j = 0; j < m.map.length; j++)
+                if (m.map[j] == code) b.append(b.length() > 0 ? "+" : "").append(j < shortWiiu.length ? shortWiiu[j] : "…");
             return b.length() == 0 ? "—" : b.toString();
         }
 

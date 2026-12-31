@@ -32,7 +32,7 @@ using namespace menu;
 enum Item { kFps = 1, kFrame = 2, kCpu = 4, kGpu = 8, kCpuHeat = 16, kGpuHeat = 32, kSettings = 128, kAll = 255 };
 constexpr float kFigures = 1 / 40.0f, kHint = 1 / 18.0f, kFiguresAt = 0.01f, kHintAt = 0.12f, kFastAt = 0.89f;  // speech bubbles are at the top
 constexpr ui::Color kBack = 0xA0000000, kEdge = 0xFF000000;
-constexpr Uint64 kEvery = 1000, kGameFirst = 400, kTip = 6000;
+constexpr Uint64 kEvery = 1000, kGameFirst = 400, kTip = 6000, kSaid = 2000;
 #ifdef __APPLE__
 constexpr SDL_WindowFlags kGraphics = SDL_WINDOW_METAL;
 #else
@@ -100,7 +100,8 @@ private:
 };
 
 Bubble g_figures(ui::kPlain), g_hint(ui::kText);
-Uint64 g_from = 0, g_next = 0;
+Uint64 g_from = 0, g_next = 0, g_said_until = 0;
+std::string g_said;
 float g_frames = -1, g_since = 0;
 
 float number(const fs::path& file) {
@@ -266,7 +267,8 @@ void tick(SDL_Window* game) {
     static Uint64 tip_until = 0;
     if (title && !tip_until) tip_until = now + kTip;
     if (game_state::now() & game_state::kFilm && options::number("fast_scene_used", 0)) options::set("fast_scene_used", 0);
-    if (g_listening) hold_hint(game, "mic_hold", button_pictures::kA, kHintAt);
+    if (now < g_said_until) g_hint.show(game, g_said, kHint, kFastAt);
+    else if (g_listening) hold_hint(game, "mic_hold", button_pictures::kA, kHintAt);
     else if (game_state::now() & game_state::kFastScene) {
         if (!options::number("fast_scene_used", 0)) options::set("fast_scene_used", 1);
         g_hint.show(game, text("fast_scene_on"), kHint, kFastAt);
@@ -285,6 +287,11 @@ void hide() {
     g_hint.hide();
     g_from = g_next = 0;
     g_frames = -1;
+}
+
+void say(const std::string& words) {
+    g_said = words;
+    g_said_until = SDL_GetTicks() + kSaid;
 }
 
 bool listening() { return g_listening; }

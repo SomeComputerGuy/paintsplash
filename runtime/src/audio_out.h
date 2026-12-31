@@ -21,6 +21,7 @@ void stats(uint64_t& underrun, uint64_t& dropped);  // frames of silence inserte
 void set_paused(bool paused);                   // app in the background: stop the device (the mix keeps running)
 void flush();                                   // drop what is queued (a save state was loaded)
 void set_boost_db(int db);
+void set_muted(bool on);
 bool gamepad_sounds();
 float gamepad_sounds_volume();
 

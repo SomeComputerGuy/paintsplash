@@ -758,6 +758,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "audio_boost_db") audio::set_boost_db(value);
     else if (n == "surround_sound") audio::set_surround(value != 0);
     else if (n == "music_volume") sound_volume::set_music(value);
+    else if (n == "muted") audio::set_muted(value != 0);
     else if (n == "effects_volume") sound_volume::set_effects(value);
     // auto save states (savestate.cpp): the interval in minutes, 0 off
     else if (n == "auto_state") ss::set_auto_interval(value);

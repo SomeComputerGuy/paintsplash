@@ -43,8 +43,6 @@
     <string name="pc_vsync_off_hint">Off: less input lag, but the picture can tear. Frame generation always uses VSync.</string>
     <string name="state_no_memory">%1$s: not saved, too little free memory. Close other programs and try again.</string>
     <string name="opt_slot_incompatible">%1$s · from another version of Paint Splash, can\'t be loaded</string>
-    <string name="pc_left_stick">Left stick %1$s</string>
-    <string name="pc_right_stick">Right stick %1$s</string>
     <string name="pc_menu_tag">Menu</string>
     <string name="pc_keys">Keys</string>
     <string name="pc_keys_hint">Which key presses which Wii U button</string>

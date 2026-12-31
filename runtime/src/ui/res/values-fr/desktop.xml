@@ -43,8 +43,6 @@
     <string name="pc_vsync_off_hint">Non : moins de retard des commandes, mais l\'image peut se déchirer. La génération d\'images utilise toujours VSync.</string>
     <string name="state_no_memory">%1$s : non enregistré, mémoire libre insuffisante. Fermez d\'autres programmes et réessayez.</string>
     <string name="opt_slot_incompatible">%1$s · d\'une autre version de Paint Splash, ne peut pas être chargé</string>
-    <string name="pc_left_stick">Stick gauche %1$s</string>
-    <string name="pc_right_stick">Stick droit %1$s</string>
     <string name="pc_menu_tag">Menu</string>
     <string name="pc_keys">Touches</string>
     <string name="pc_keys_hint">Quelle touche correspond à quel bouton de la Wii U</string>

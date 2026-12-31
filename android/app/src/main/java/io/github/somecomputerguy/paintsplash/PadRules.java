@@ -19,6 +19,14 @@ final class PadRules {
         } else {
             n[8] = menu;
         }
+        n = java.util.Arrays.copyOf(n, InputMapper.SLOTS);
+        String[] ways = {"↑", "↓", "←", "→"};
+        for (int i = 0; i < 4; i++) {
+            n[InputMapper.LEFT_UP + i] = a.getString(R.string.left_stick_way, ways[i]);
+            n[InputMapper.RIGHT_UP + i] = a.getString(R.string.right_stick_way, ways[i]);
+        }
+        int[] actions = {R.string.act_save_state, R.string.act_load_state, R.string.act_mute, R.string.act_fast, R.string.opt_perf};
+        for (int i = 0; i < actions.length; i++) n[InputMapper.SAVE_STATE + i] = a.getString(actions[i]);
         return n;
     }
 }

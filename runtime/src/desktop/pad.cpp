@@ -21,6 +21,7 @@
 #include "desktop.h"
 #include "options.h"
 #include "pointer.h"
+#include "shortcuts.h"
 #include "steam_overlay.h"
 
 namespace desktop::pad {
@@ -74,7 +75,7 @@ void further(Stick& s, const Stick& other) {
 }
 
 bool waits(const controls::ButtonMap& map, int code) {
-    return (code == SDL_GAMEPAD_BUTTON_BACK && !controls::easy()) || code == map.code[controls::kGameMenu] || code == map.code[controls::kPlus];
+    return map.slot_of(code) < controls::kButtons && ((code == SDL_GAMEPAD_BUTTON_BACK && !controls::easy()) || code == map.code[controls::kGameMenu] || code == map.code[controls::kPlus]);
 }
 
 void send() {
@@ -85,8 +86,13 @@ void send() {
     for (const Open& p : g_pads) {
         for (int i = 0; i < controls::kButtons; i++)
             if (p.down.contains(p.map.code[i]) && !waits(p.map, p.map.code[i])) bits |= controls::kBits[i];
+        const auto held = [&p](int slot) { return p.down.contains(p.map.code[slot]); };
+        const auto way = [&held](int minus, int plus) { return (float)held(plus) - (float)held(minus); };
+        if (held(controls::kFast)) bits |= input::kFast;
         further(left, stick(p, false));
         further(right, stick(p, true));
+        further(left, scaled(way(controls::kLeftLeft, controls::kLeftRight), way(controls::kLeftDown, controls::kLeftUp), {}));
+        further(right, scaled(way(controls::kRightLeft, controls::kRightRight), way(controls::kRightDown, controls::kRightUp), {}));
     }
     if ((bits & (input::kUp | input::kDown)) && controls::easy()) bits |= input::kEasy;
     const bool* down = SDL_GetKeyboardState(nullptr);
@@ -97,6 +103,7 @@ void send() {
     };
     for (int i = 0; i < controls::kButtons; i++)
         if (i != controls::kGameMenu && i != controls::kPlus && held(i)) bits |= controls::kBits[i];
+    if (held(controls::kFast)) bits |= input::kFast;
     g_ignored &= bits;
     const auto keys = [&](int minus, int plus) { return (float)held(plus) - (float)held(minus); };
     further(left, scaled(keys(controls::kLeftLeft, controls::kLeftRight), keys(controls::kLeftDown, controls::kLeftUp), {}));
@@ -164,6 +171,8 @@ void pressed(Open& p, int code, bool down) {
     }
     if (code == SDL_GAMEPAD_BUTTON_GUIDE) {
         g_settings |= down;
+    } else if (const int slot = p.map.slot_of(code); slot >= controls::kSaveState) {
+        if (down) shortcuts::run(slot);
     } else if (controls::easy()) {
         if (down && code == p.map.code[controls::kPlus]) g_settings = true;
         else if (down && code == p.map.code[controls::kGameMenu]) tap(game_menu::select());
@@ -267,6 +276,7 @@ void event(const SDL_Event& e) {
         if (g_keys.slot_of(e.key.scancode) != controls::kNone || e.key.scancode == controls::second_key(g_keys, 0)) use_keys(true);
         if (e.key.scancode == SDL_SCANCODE_ESCAPE) g_settings = true;
         else if (const int slot = g_keys.slot_of(e.key.scancode); (slot == controls::kGameMenu || slot == controls::kPlus) && !(e.key.mod & SDL_KMOD_ALT)) hold_begins(e.key.scancode, 0);
+        else if (slot >= controls::kSaveState) shortcuts::run(slot);
         break;
     case SDL_EVENT_KEY_UP:
         if (!g_held && !g_hold_pad && e.key.scancode == g_hold_code) hold_ends(g_keys.slot_of(e.key.scancode));
@@ -350,8 +360,8 @@ controls::Pad last() {
     return p ? p->about : controls::Pad{};
 }
 
-controls::Push stick_of_last(bool right) {
-    const Open* p = find(g_last);
+controls::Push stick_of(SDL_JoystickID id, bool right) {
+    const Open* p = find(id);
     return p ? pushed(p->sdl, right) : controls::Push{};
 }
 

@@ -79,7 +79,8 @@ struct FileReader {
 constexpr int kSlots = 5;
 constexpr int kAutoSlots = 2;  // slots kSlots+1.. : written by the auto save only, taking turns
 constexpr int kLastSlot = kSlots + kAutoSlots + 1;  // written when the app goes to the background
-constexpr int kAllSlots = kLastSlot;
+constexpr int kQuickSlot = kLastSlot + 1;  // written by the player's shortcut
+constexpr int kAllSlots = kQuickSlot;
 struct SlotInfo {
     bool used = false;
     bool compatible = true;

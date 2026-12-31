@@ -43,8 +43,6 @@
     <string name="pc_vsync_off_hint">Desligado: menos atraso de entrada, mas a imagem pode cortar-se. A geração de fotogramas usa sempre o VSync.</string>
     <string name="state_no_memory">%1$s: não guardado, pouca memória livre. Fecha outros programas e tenta de novo.</string>
     <string name="opt_slot_incompatible">%1$s · de outra versão do Paint Splash, não pode ser carregado</string>
-    <string name="pc_left_stick">Stick esquerdo %1$s</string>
-    <string name="pc_right_stick">Stick direito %1$s</string>
     <string name="pc_menu_tag">Menu</string>
     <string name="pc_keys">Teclas</string>
     <string name="pc_keys_hint">Que tecla prime cada botão da Wii U</string>
