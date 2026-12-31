@@ -964,7 +964,7 @@
     <string name="opt_challenge_enemy_dmg">Enemigos más fuertes</string>
     <string name="opt_challenge_enemy_dmg_hint">Los enemigos infligen el doble de daño en combate. Desactiva «PC ilimitados».</string>
     <string name="opt_challenge_enemy_hp">Más PC enemigos</string>
-    <string name="opt_challenge_enemy_hp_hint">Los enemigos tienen más PC en combate.</string>
+    <string name="opt_challenge_enemy_hp_hint">Los enemigos tienen más PC en combate. Desactiva «Un golpe basta».</string>
     <string name="opt_challenge_boss_paint">Los jefes usan los efectos de pintura de Roy</string>
     <string name="opt_challenge_boss_paint_hint">Añade efectos de estado de pintura de colores a los ataques de Floro Piraña, Wendy e Iggy.</string>
     <string name="opt_challenge_battle_sets">Grupos de enemigos más duros</string>

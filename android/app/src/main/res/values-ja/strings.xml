@@ -958,7 +958,7 @@
     <string name="opt_challenge_enemy_dmg">敵の攻撃力アップ</string>
     <string name="opt_challenge_enemy_dmg_hint">バトルで敵の与えるダメージが2倍になります。「HP無限」がオフになります。</string>
     <string name="opt_challenge_enemy_hp">敵のHPアップ</string>
-    <string name="opt_challenge_enemy_hp_hint">バトルで敵のHPが高くなります。</string>
+    <string name="opt_challenge_enemy_hp_hint">バトルで敵のHPが高くなります。「一撃で倒す」がオフになります。</string>
     <string name="opt_challenge_boss_paint">ボスがロイのペンキ効果を使う</string>
     <string name="opt_challenge_boss_paint_hint">ボスパックン、ウェンディ、イギーの攻撃にカラーペンキの状態異常を追加します。</string>
     <string name="opt_challenge_battle_sets">敵の編成を難しく</string>

@@ -964,7 +964,7 @@
     <string name="opt_challenge_enemy_dmg">Stärkere Gegner</string>
     <string name="opt_challenge_enemy_dmg_hint">Gegner verursachen im Kampf doppelten Schaden. Schaltet „Unbegrenzte KP“ aus.</string>
     <string name="opt_challenge_enemy_hp">Mehr Gegner-KP</string>
-    <string name="opt_challenge_enemy_hp_hint">Gegner haben im Kampf mehr KP.</string>
+    <string name="opt_challenge_enemy_hp_hint">Gegner haben im Kampf mehr KP. Schaltet „Ein Treffer genügt“ aus.</string>
     <string name="opt_challenge_boss_paint">Bosse nutzen Roys Farbeffekte</string>
     <string name="opt_challenge_boss_paint_hint">Fügt den Angriffen von Mutant-Tyranha, Wendy und Iggy farbige Statuseffekte hinzu.</string>
     <string name="opt_challenge_battle_sets">Schwerere Gegnergruppen</string>

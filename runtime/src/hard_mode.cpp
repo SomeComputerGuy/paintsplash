@@ -205,7 +205,7 @@ std::string patch() {
     static constexpr struct {
         uint32_t at;
         const char* to;
-    } kHooks[] = {{0x021AE4E0, "UnitClock"}, {0x024F97B4, "EnemyAims"}, {0x0213F974, "EnemyStrikes"}, {0x02567C90, "EnemyMeets"}, {0x022B4138, "BattleLost"}, {0x021EE6E0, "SaveTaken"}};
+    } kHooks[] = {{0x021AE490, "UnitClock"}, {0x021AE4C0, "UnitClock"}, {0x021AE4E0, "UnitClock"}, {0x024F97B4, "EnemyAims"}, {0x0213F974, "EnemyStrikes"}, {0x02567C90, "EnemyMeets"}, {0x022B4138, "BattleLost"}, {0x021EE6E0, "SaveTaken"}};
     std::string text = "[HardMode]\nmoduleMatches = 0x7467d6cf, 0xca6b9a52\n";
     char line[96];
     for (const auto& h : kHooks) {
@@ -244,13 +244,13 @@ void on_swap() {
     lose_hp(pouch, 1);
 }
 
-bool cannot_be_blocked(uint32_t target) { return g_strike.unit && g_strike.kind == Kind::Unblockable && target == cheats::mario_unit(); }
+bool cannot_be_blocked(uint32_t attack, uint32_t target) { return g_strike.unit && attack == g_strike.unit + kAttack && g_strike.kind == Kind::Unblockable && target == cheats::mario_unit(); }
 
 double damage(uint32_t attacker, uint32_t target, double amount) {
     if (!ok_unit(attacker) || !ok_unit(target) || amount <= 0) return amount;
     const double hp = ldf32(target + kHp);
     if (g_cheats.load(std::memory_order_relaxed) && g_one_hit.load(std::memory_order_relaxed) && !enemy(attacker) && enemy(target)) return std::max(amount, std::ceil(hp));
-    if (enemy(attacker) && cannot_be_blocked(target) && amount >= hp) return std::max(hp - 1, 0.0);
+    if (enemy(attacker) && cannot_be_blocked(attacker + kAttack, target) && amount >= hp) return std::max(hp - 1, 0.0);
     return amount;
 }
 
@@ -263,6 +263,7 @@ void battle_ends(Cpu* c) {
     let_go();
 }
 
+// Fast, slow and usual: a unit with red or green paint on it takes its speed from another place
 HLE(hard_mode, UnitClock) {
     const uint32_t unit = c->r[30];
     double speed = c->f[0].ps0;

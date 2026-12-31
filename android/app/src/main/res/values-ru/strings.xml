@@ -951,7 +951,7 @@
     <string name="opt_challenge_enemy_dmg">Более сильные враги</string>
     <string name="opt_challenge_enemy_dmg_hint">Враги наносят двойной урон в бою. Отключает «Бесконечное здоровье».</string>
     <string name="opt_challenge_enemy_hp">Больше ОЗ у врагов</string>
-    <string name="opt_challenge_enemy_hp_hint">У врагов больше ОЗ в бою.</string>
+    <string name="opt_challenge_enemy_hp_hint">У врагов больше ОЗ в бою. Отключает «Победа с одного удара».</string>
     <string name="opt_challenge_boss_paint">Боссы используют эффекты краски Роя</string>
     <string name="opt_challenge_boss_paint_hint">Добавляет эффекты цветной краски к атакам Пити Пираньи, Венди и Игги.</string>
     <string name="opt_challenge_battle_sets">Более сложные группы врагов</string>

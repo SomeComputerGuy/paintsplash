@@ -955,7 +955,7 @@
     <string name="opt_challenge_enemy_dmg">Inimigos mais fortes</string>
     <string name="opt_challenge_enemy_dmg_hint">Os inimigos causam o dobro do dano em combate. Desativa «PV ilimitados».</string>
     <string name="opt_challenge_enemy_hp">Mais PV dos inimigos</string>
-    <string name="opt_challenge_enemy_hp_hint">Os inimigos têm mais PV em combate.</string>
+    <string name="opt_challenge_enemy_hp_hint">Os inimigos têm mais PV em combate. Desativa «Um golpe basta».</string>
     <string name="opt_challenge_boss_paint">Os chefes usam os efeitos de tinta do Roy</string>
     <string name="opt_challenge_boss_paint_hint">Adiciona efeitos de estado de tinta colorida aos ataques de Petey Piranha, Wendy e Iggy.</string>
     <string name="opt_challenge_battle_sets">Grupos de inimigos mais difíceis</string>

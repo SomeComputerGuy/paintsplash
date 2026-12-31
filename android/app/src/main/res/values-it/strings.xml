@@ -964,7 +964,7 @@
     <string name="opt_challenge_enemy_dmg">Nemici più forti</string>
     <string name="opt_challenge_enemy_dmg_hint">I nemici infliggono il doppio dei danni in battaglia. Disattiva «PV illimitati».</string>
     <string name="opt_challenge_enemy_hp">Più PV ai nemici</string>
-    <string name="opt_challenge_enemy_hp_hint">I nemici hanno più PV in battaglia.</string>
+    <string name="opt_challenge_enemy_hp_hint">I nemici hanno più PV in battaglia. Disattiva «Basta un colpo».</string>
     <string name="opt_challenge_boss_paint">I boss usano gli effetti colore di Roy</string>
     <string name="opt_challenge_boss_paint_hint">Aggiunge effetti di stato di colore agli attacchi di Pipino Piranha, Wendy e Iggy.</string>
     <string name="opt_challenge_battle_sets">Gruppi di nemici più difficili</string>

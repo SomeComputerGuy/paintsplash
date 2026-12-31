@@ -647,7 +647,7 @@ HLE(paintsplash, FleeJudged) {
 
 HLE(paintsplash, GuardJudged) {
     const uint32_t guard = c->r[3], attack = c->r[27], unit = c->r[28], part = c->r[29];
-    if (hard_mode::cannot_be_blocked(unit)) {
+    if (hard_mode::cannot_be_blocked(attack, unit)) {
         c->r[3] = 0;
         return;
     }

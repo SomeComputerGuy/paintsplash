@@ -964,7 +964,7 @@
     <string name="opt_challenge_enemy_dmg">Ennemis plus forts</string>
     <string name="opt_challenge_enemy_dmg_hint">Les ennemis infligent le double de dégâts en combat. Désactive « PV illimités ».</string>
     <string name="opt_challenge_enemy_hp">Plus de PV ennemis</string>
-    <string name="opt_challenge_enemy_hp_hint">Les ennemis ont plus de PV en combat.</string>
+    <string name="opt_challenge_enemy_hp_hint">Les ennemis ont plus de PV en combat. Désactive « Un seul coup suffit ».</string>
     <string name="opt_challenge_boss_paint">Les boss utilisent la peinture de Roy</string>
     <string name="opt_challenge_boss_paint_hint">Ajoute des altérations de peinture colorée aux attaques de Flora Piranha, Wendy et Iggy.</string>
     <string name="opt_challenge_battle_sets">Groupes d\'ennemis plus coriaces</string>
