@@ -57,18 +57,18 @@ void run() {
     platform::set_thread_name("speaker test");
     audio::init();
     audio::set_test(true);
-    wait(audio::running, 3s);
+    bool plays = wait(audio::running, 3s);
     Sound sound;
-    for (int channels = 0, step = 0; !g_stop;) {
+    for (int channels = 0, step = 0; plays && !g_stop;) {
         if (const int now = audio::channels(); now != channels) channels = now, step = 0;
         const Step* const steps = channels == 6 ? kSix : kTwo;
         if (step == (channels == 6 ? std::size(kSix) : std::size(kTwo))) break;
         g_playing = steps[step].speaker;
-        for (int at = 0; at < kSound + kGap && !g_stop && audio::channels() == channels; at += kBlock) {
+        for (int at = 0; at < kSound + kGap && plays && !g_stop && audio::channels() == channels; at += kBlock) {
             int16_t pcm[kBlock * 6] = {};
             for (int i = 0; i < kBlock; i++) pcm[i * channels + steps[step].channel] = sound.next(steps[step].speaker, at + i);
             audio::push(pcm, kBlock, channels, true);
-            wait([] { return audio::running() && audio::buffered_frames() <= audio::target_frames(); }, 3s);
+            plays = wait([] { return audio::running() && audio::buffered_frames() <= audio::target_frames(); }, 3s);
         }
         step++;
     }
