@@ -1,4 +1,4 @@
-// The battle card menu: the left stick only moves along the cards, and its panels can move in faster. No crash without a card in the hand.
+// The battle card menu: the left stick never goes back, and its panels can move in faster. No crash without a card in the hand.
 // The first two ideas from Color-Splash-NX and Color Splash Recolored (MPL-2.0).
 #include "card_menu.h"
 
@@ -19,10 +19,10 @@ std::atomic<bool> g_fast{false};
 bool ok(uint32_t p) { return p >= mem::kMem2Start && p <= mem::kMem2End - 0x3000 && !(p & 3); }
 }
 
-// the presses as the card menu reads them, without the bits 0x00800000 (stick up: confirm) and 0x00400000 (stick down: back)
+// the presses as the card menu reads them, without the bit 0x00400000 (stick down: back, which wipes the paint); stick up goes on as on the Wii U
 std::string patch() {
     char text[420];
-    snprintf(text, sizeof text, "[CardMenu]\nmoduleMatches = 0x7467d6cf, 0xca6b9a52\n0x%08X = rlwinm r3, r31, 0, 10, 7\n"
+    snprintf(text, sizeof text, "[CardMenu]\nmoduleMatches = 0x7467d6cf, 0xca6b9a52\n0x%08X = rlwinm r3, r31, 0, 10, 8\n"
              "[CardMenuUSv0]\nmoduleMatches = 0x7467d6cf\n0x021992A8 = bla import.card_menu.NamesCard\n0x0219A7B0 = bla import.card_menu.NamesCard\n"
              "[CardMenuEUv0]\nmoduleMatches = 0xca6b9a52\n0x021992BC = bla import.card_menu.NamesCard\n0x0219A7D0 = bla import.card_menu.NamesCard\n", (uint32_t)kPresses);
     return text;
