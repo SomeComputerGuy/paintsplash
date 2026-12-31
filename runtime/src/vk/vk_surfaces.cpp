@@ -248,12 +248,12 @@ void refuse_larger_sun_maps() {
     LOG("[gfx] no memory for sharper sun shadows: the game's own size");
     g_sun_refused = true;
 }
-// before the larger ones are made: the three pictures grow by 12 MB each, the pieces of the interpolated pictures (reproj_shading.h) by
+// before the larger ones are made: the three pictures grow by 45 MB together, the pieces of the interpolated pictures (reproj_shading.h) by
 // at most 24 MB for each picture shown
 static bool room_for_larger_sun_maps() {
     constexpr int kSpare = 96;  // below this the textures are given back too (evict_textures)
     const int room = memory_headroom();
-    return room < 0 || room >= kSpare + 36 + (rp::enabled() ? 24 * rp::multiplier() : 0);
+    return room < 0 || room >= kSpare + 45 + (rp::enabled() ? 24 * rp::multiplier() : 0);
 }
 void latch_sun_scale() {
     const bool on = sharp_shadows() && shadows();
