@@ -14,7 +14,7 @@ constexpr int kPlaces = 16, kSteps = kPlaces + 4;  // the places of ui::PadPictu
 
 void recall();  // the tables made before
 void open();
-bool event(const SDL_Event& e);  // true: the first press of a controller nobody was asked about yet
+bool event(const SDL_Event& e, bool in_game);  // true: the first press of a controller nobody was asked about yet
 std::vector<SDL_JoystickID> open_to_lessons();
 std::string key(SDL_JoystickID id);
 std::string name(SDL_JoystickID id);

@@ -412,6 +412,15 @@ std::string key_label(const std::string& name) {
     return s.substr(0, 3);
 }
 
+std::string key_labels(const std::string& names) {
+    std::string all;
+    for (size_t at = 0, end; at != names.npos; at = end == names.npos ? end : end + 1) {
+        end = names.find(',', at);
+        all += (at ? "," : "") + key_label(names.substr(at, end == names.npos ? end : end - at));
+    }
+    return all;
+}
+
 Mark mark_of(const std::string& name, Style style) {
     static constexpr const char *kLetters = "ABXY", *kSigns[] = {"\u2715", "\u25CB", "\u25A1", "\u25B3"}, *kArrows[] = {"\u2191", "\u2193", "\u2190", "\u2192"};
     if (style == Style::Keyboard) return {Mark::Text, 0, plain(name) ? name.substr(0, 3) : ""};

@@ -44,7 +44,7 @@
     <string name="state_no_memory">%1$s: no guardado, falta memoria libre. Cierra otros programas e inténtalo de nuevo.</string>
     <string name="opt_slot_incompatible">%1$s · de otra versión de Paint Splash, no se puede cargar</string>
     <string name="pc_menu_tag">Menú</string>
-    <string name="pc_keys_note">Elige un botón de Wii U y pulsa la tecla que quieras para él. Si esa tecla ya se usa, las dos se intercambian, así cada botón conserva una tecla. Esc abre siempre los ajustes, %1$s la segunda ventana y %2$s la pantalla completa. En los ajustes funcionan siempre las flechas, Intro y Esc, y también las teclas elegidas aquí.</string>
+    <string name="pc_keys_note">Elige un botón de Wii U y pulsa la tecla que quieras para él. Si esa tecla ya se usa, las dos se intercambian; si algo se quedara sin tecla, se te pregunta antes. Esc abre siempre los ajustes, %1$s la segunda ventana y %2$s la pantalla completa. En los ajustes funcionan siempre las flechas, Intro y Esc, y también las teclas elegidas aquí.</string>
     <string name="teach_title">El mando no se reconoce</string>
     <string name="teach_hint">Si un mando no hace nada en el juego, pulsa sus botones uno tras otro y desde entonces funcionará</string>
     <string name="teach_begin">Pulsa cualquier botón del mando.</string>
@@ -77,4 +77,6 @@
     <string name="pc_update_page">Puedes descargar la nueva versión desde GitHub:\n%1$s</string>
     <string name="pc_update_open">Abrir página</string>
     <string name="pc_update_curl">Para buscar actualizaciones, Paint Splash necesita la biblioteca del sistema libcurl, y no se ha encontrado. Instálala o descarga las nuevas versiones desde GitHub:\n%1$s</string>
+    <string name="pc_wii">Mando de Wii y Wii U Pro Controller</string>
+    <string name="pc_wii_hint">Para estos mandos por Bluetooth en Windows y Mac; Linux los reconoce solo. Aún no se ha probado con uno real. La DolphinBar no es compatible: si tienes una conectada, déjalo desactivado, o el inicio puede tardar mucho más. Requiere reiniciar.</string>
 </resources>

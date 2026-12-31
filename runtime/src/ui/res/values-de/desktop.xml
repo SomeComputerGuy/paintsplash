@@ -44,7 +44,7 @@
     <string name="state_no_memory">%1$s: nicht gespeichert, zu wenig freier Arbeitsspeicher. Schließe andere Programme und versuch es noch einmal.</string>
     <string name="opt_slot_incompatible">%1$s · aus einer anderen Version von Paint Splash, kann nicht geladen werden</string>
     <string name="pc_menu_tag">Menü</string>
-    <string name="pc_keys_note">Wähle eine Wii-U-Taste und drücke dann die Taste dafür. Ist diese Taste schon belegt, tauschen die beiden, so behält jede Wii-U-Taste eine Taste. Esc öffnet immer die Einstellungen, %1$s das zweite Fenster, %2$s das Vollbild. In den Einstellungen gehen immer die Pfeiltasten, Enter und Esc, dazu die hier gewählten Tasten.</string>
+    <string name="pc_keys_note">Wähle eine Wii-U-Taste und drücke dann die Taste dafür. Ist diese Taste schon belegt, tauschen die beiden; bliebe dabei etwas ohne Taste, wirst du vorher gefragt. Esc öffnet immer die Einstellungen, %1$s das zweite Fenster, %2$s das Vollbild. In den Einstellungen gehen immer die Pfeiltasten, Enter und Esc, dazu die hier gewählten Tasten.</string>
     <string name="teach_title">Controller wird nicht erkannt</string>
     <string name="teach_hint">Wenn ein Controller im Spiel nichts tut: Drücke seine Tasten nacheinander, von da an funktioniert er</string>
     <string name="teach_begin">Drücke eine beliebige Taste am Controller.</string>
@@ -77,4 +77,6 @@
     <string name="pc_update_page">Du kannst die neue Version von GitHub herunterladen:\n%1$s</string>
     <string name="pc_update_open">Seite öffnen</string>
     <string name="pc_update_curl">Um nach Updates zu suchen, braucht Paint Splash die Systembibliothek libcurl. Sie wurde nicht gefunden. Installiere sie oder lade neue Versionen von GitHub herunter:\n%1$s</string>
+    <string name="pc_wii">Wii-Fernbedienung und Wii U Pro Controller</string>
+    <string name="pc_wii_hint">Für diese Controller über Bluetooth unter Windows und Mac; Linux kennt sie von selbst. Noch nicht mit einem echten ausprobiert. Die DolphinBar wird nicht unterstützt: Ist eine angeschlossen, lass das aus, sonst kann der Start viel länger dauern. Braucht einen Neustart.</string>
 </resources>

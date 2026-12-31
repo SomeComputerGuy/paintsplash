@@ -291,7 +291,7 @@ void init() {
 }
 
 void event(const SDL_Event& e) {
-    if (teach::event(e) && !g_held && !steam_overlay::open()) g_unknown = e.jbutton.which;
+    if (teach::event(e, !g_held && !steam_overlay::open())) g_unknown = e.jbutton.which;
     switch (e.type) {
     case SDL_EVENT_KEYMAP_CHANGED: tell_marks(); break;
     case SDL_EVENT_GAMEPAD_ADDED: add(e.gdevice.which); break;

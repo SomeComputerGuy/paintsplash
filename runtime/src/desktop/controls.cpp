@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <utility>
 
 #include "../input.h"
 #include "../ui/texts.h"
@@ -13,8 +14,11 @@ namespace {
 
 using ui::text;
 
+constexpr int kLentBase = -2;  // stored in the place of a lent code: this minus the code
 constexpr const char *kAnyPad = "pad_map", *kKeyMap = "key_map", *kSticks = "pad_sticks";
 constexpr int kFace[] = {SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_NORTH};
+constexpr int kNintendo = 0x057e, kWiiRemote = 0x0306, kWiiUPro = 0x0330;
+constexpr SDL_GamepadButtonLabel kProLetters[] = {SDL_GAMEPAD_BUTTON_LABEL_B, SDL_GAMEPAD_BUTTON_LABEL_A, SDL_GAMEPAD_BUTTON_LABEL_Y, SDL_GAMEPAD_BUTTON_LABEL_X};
 constexpr SDL_GamepadButtonLabel kRightJoyCon[] = {SDL_GAMEPAD_BUTTON_LABEL_A, SDL_GAMEPAD_BUTTON_LABEL_X, SDL_GAMEPAD_BUTTON_LABEL_B, SDL_GAMEPAD_BUTTON_LABEL_Y};
 
 template <int N>
@@ -26,7 +30,8 @@ Map<N> read(const std::string& name, const Map<N>& otherwise, const Map<N>& usua
     for (; n < N && *at; n++) {
         char* end = nullptr;
         m.code[n] = (int)strtol(at, &end, 10);
-        if (end == at || m.code[n] < kNone) return otherwise;
+        if (end == at) return otherwise;
+        if (m.code[n] < kNone) m.lent[n] = kLentBase - std::exchange(m.code[n], kNone);
         at = *end == ',' ? end + 1 : end;
     }
     return !*at && (n == N || n == kButtons || n == kSaveState) ? m : otherwise;  // a shorter one was stored before the others could be chosen
@@ -35,7 +40,7 @@ Map<N> read(const std::string& name, const Map<N>& otherwise, const Map<N>& usua
 template <int N>
 void write(const std::string& name, const Map<N>& m) {
     std::string s;
-    for (int code : m.code) s += (s.empty() ? "" : ",") + std::to_string(code);
+    for (int i = 0; i < N; i++) s += (i ? "," : "") + std::to_string(m.lent[i] == kNone ? m.code[i] : kLentBase - m.lent[i]);
     options::set(name, s);
 }
 
@@ -63,16 +68,61 @@ int Map<N>::slot_of(int wanted) const {
 }
 
 template <int N>
+void Map<N>::give_back(int slot) {
+    const int back = std::exchange(code[slot], kNone);
+    if (const auto at = back == kNone ? lent.end() : std::find(lent.begin(), lent.end(), back); at != lent.end()) {
+        *at = kNone;
+        code[at - lent.begin()] = back;
+    }
+}
+
+template <int N>
 void Map<N>::assign(int slot, int to, const Map& usual) {
+    const int other = slot_of(to);
+    const auto borrows = [&](int i) { return usual.code[i] == kNone; };
+    if (borrows(slot)) {
+        if (other == slot) return give_back(slot);
+        if (other != kNone && borrows(other)) {
+            std::swap(code[slot], code[other]);
+            return;
+        }
+        give_back(slot);
+        if (other != kNone) {
+            code[other] = kNone;
+            lent[other] = to;
+        }
+        code[slot] = to;
+        return;
+    }
+    if (other == slot) return;
     int old = code[slot];
-    if (old == kNone)
+    const int waits = std::exchange(lent[slot], kNone);
+    if (old == kNone && waits == kNone)
         for (int c : usual.code)
             if (c != to && slot_of(c) == kNone) {
                 old = c;
                 break;
             }
-    if (const int other = slot_of(to); other != kNone && other != slot) code[other] = old;
     code[slot] = to;
+    if (other == kNone) return;
+    code[other] = old;
+    if (!borrows(other)) lent[other] = waits;
+    else if (const auto owner = std::find(lent.begin(), lent.end(), to); owner != lent.end()) *owner = old == kNone ? waits : old;
+}
+
+template <int N>
+int Map<N>::loses(int slot, int to, const Map& usual) const {
+    Map after = *this;
+    after.assign(slot, to, usual);
+    for (int i = 0; i < N; i++)
+        if (i != slot && code[i] != kNone && after.code[i] == kNone) return i;
+    return kNone;
+}
+
+template <int N>
+void Map<N>::borrow_as(const Map& other, const Map& usual) {
+    for (int i = 0; i < N; i++)
+        if (usual.code[i] == kNone && other.code[i] != kNone && slot_of(other.code[i]) != kPlus) assign(i, other.code[i], usual);
 }
 
 template struct Map<kSlots>;
@@ -93,6 +143,17 @@ Pad describe(SDL_Gamepad* p) {
     d.has |= (uint32_t)SDL_GamepadHasAxis(p, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) << bit_of(kLeftTrigger) | (uint32_t)SDL_GamepadHasAxis(p, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) << bit_of(kRightTrigger);
     // held sideways: SDL gives a single Joy-Con the letters of a whole controller
     if (d.type == SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT) std::fill(std::begin(d.face), std::end(d.face), SDL_GAMEPAD_BUTTON_LABEL_UNKNOWN);
+    // SDL calls the Wii's and the Wii U's controllers standard ones, with an A at the bottom, where they have the B
+    if (const int product = SDL_GetGamepadProduct(p); SDL_GetGamepadVendor(p) == kNintendo && (product == kWiiRemote || product == kWiiUPro)) {
+        d.type = SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO;
+        std::copy(std::begin(kProLetters), std::end(kProLetters), d.face);
+        // newer Wii Remotes have the Wii U Pro Controller's number, and Linux gives each controller at the plug a name of its own
+        const char* own = SDL_GetJoystickName(SDL_GetGamepadJoystick(p));
+        const std::string called = own ? own : "";
+        const auto says = [&](const char* s) { return called.find(s) != called.npos; };
+        d.wii_remote = says("Wii Remote") && !says("Classic") && !says("Pro Controller");
+        if (d.wii_remote) d.face[2] = d.face[3] = SDL_GAMEPAD_BUTTON_LABEL_UNKNOWN;
+    }
     if (d.type == SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT) std::copy(std::begin(kRightJoyCon), std::end(kRightJoyCon), d.face);
     return d;
 }
@@ -120,6 +181,14 @@ ButtonMap by_letters(const Pad& pad) {
 }
 
 bool letters_differ(const Pad& pad) { return by_letters(pad) != usual_buttons(); }
+
+ButtonMap with_face(const Pad& pad, bool letters) {
+    ButtonMap m = letters ? by_letters(pad) : usual_buttons();
+    m.borrow_as(buttons(pad), usual_buttons());
+    return m;
+}
+
+bool set_by_letters(const Pad& pad) { return buttons(pad) == with_face(pad, true); }
 
 bool is_sony(const Pad& pad) { return pad.face[0] == SDL_GAMEPAD_BUTTON_LABEL_CROSS; }
 
@@ -240,8 +309,8 @@ std::string place(const Pad& pad, int code) {
 
 // The usual names of the maker's buttons: no controller tells what is printed on it
 std::string short_mark(const Pad& pad, int code) {
-    enum Maker { Other, Sony, Nintendo, JoyCons, LeftJoyCon, RightJoyCon, GameCube, Steam, Makers };
-    static constexpr const char *kShapes[] = {"\u2715", "\u25CB", "\u25A1", "\u25B3"}, *kLetters[] = {"A", "B", "X", "Y"}, *kSideways[] = {"\u2193", "\u2192", "\u2190", "\u2191"},
+    enum Maker { Other, Sony, Nintendo, JoyCons, LeftJoyCon, RightJoyCon, GameCube, Steam, WiiRemote, Makers };
+    static constexpr const char *kShapes[] = {"\u2715", "\u25CB", "\u25A1", "\u25B3"}, *kLetters[] = {"A", "B", "X", "Y"}, *kRemote[] = {"B", "A", "1", "2"}, *kSideways[] = {"\u2193", "\u2192", "\u2190", "\u2191"},
                                  *kArrows[] = {"\u2191", "\u2193", "\u2190", "\u2192"};
     static constexpr int kCodes[] = {SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, kLeftTrigger, kRightTrigger, SDL_GAMEPAD_BUTTON_BACK, SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_LEFT_STICK,
                                      SDL_GAMEPAD_BUTTON_RIGHT_STICK, SDL_GAMEPAD_BUTTON_MISC1, SDL_GAMEPAD_BUTTON_RIGHT_PADDLE1, SDL_GAMEPAD_BUTTON_LEFT_PADDLE1, SDL_GAMEPAD_BUTTON_RIGHT_PADDLE2, SDL_GAMEPAD_BUTTON_LEFT_PADDLE2,
@@ -254,9 +323,11 @@ std::string short_mark(const Pad& pad, int code) {
         {"SL", "SR", "ZL", "", "", "\u2212", "L3", "", "Capture", "", "L", "", "ZL", "", "", "", "", "", ""},
         {"SL", "SR", "", "ZR", "", "+", "R3", "", "", "R", "", "ZR", "", "C", "", "", "", "", ""},
         {"ZL", "Z", "L", "R", "\u2212", "Start", "L3", "R3", "Capture", "P1", "P3", "P2", "P4", "C", "L", "R", "M5", "M6", "Touchpad"},
-        {"L1", "R1", "L2", "R2", "Select", "Start", "L3", "R3", "QAM", "R4", "L4", "R5", "L5", "M2", "M3", "M4", "M5", "M6", "Touchpad"}};
+        {"L1", "R1", "L2", "R2", "Select", "Start", "L3", "R3", "QAM", "R4", "L4", "R5", "L5", "M2", "M3", "M4", "M5", "M6", "Touchpad"},
+        {"C", "", "Z", "", "\u2212", "+"}};
     if (code == kNone || !(pad.has >> bit_of(code) & 1)) return "";
-    const Maker maker = pad.type == SDL_GAMEPAD_TYPE_GAMECUBE                        ? GameCube
+    const Maker maker = pad.wii_remote                                               ? WiiRemote
+                        : pad.type == SDL_GAMEPAD_TYPE_GAMECUBE                      ? GameCube
                         : pad.type == SDL_GAMEPAD_TYPE_STEAM                         ? Steam
                         : pad.type == SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT   ? LeftJoyCon
                         : pad.type == SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT  ? RightJoyCon
@@ -265,7 +336,7 @@ std::string short_mark(const Pad& pad, int code) {
                         : pad.face[0] == SDL_GAMEPAD_BUTTON_LABEL_B                  ? Nintendo
                                                                                      : Other;
     for (int f = 0; f < 4; f++)
-        if (code == kFace[f]) return maker == Sony ? kShapes[f] : maker == LeftJoyCon ? kSideways[f] : letter(pad.face[f]) ? letter(pad.face[f]) : kLetters[f];
+        if (code == kFace[f]) return maker == Sony ? kShapes[f] : maker == LeftJoyCon ? kSideways[f] : maker == WiiRemote ? kRemote[f] : letter(pad.face[f]) ? letter(pad.face[f]) : kLetters[f];
     if (code >= SDL_GAMEPAD_BUTTON_DPAD_UP && code <= SDL_GAMEPAD_BUTTON_DPAD_RIGHT) return kArrows[code - SDL_GAMEPAD_BUTTON_DPAD_UP];
     static constexpr struct {
         SDL_GamepadType type;
@@ -274,7 +345,8 @@ std::string short_mark(const Pad& pad, int code) {
     for (const auto& s : kSmall)
         if (pad.type == s.type && (code == SDL_GAMEPAD_BUTTON_BACK || code == SDL_GAMEPAD_BUTTON_START)) return code == SDL_GAMEPAD_BUTTON_BACK ? s.back : s.start;
     const auto* at = std::find(std::begin(kCodes), std::end(kCodes), code);
-    return at == std::end(kCodes) ? "" : kNames[maker][at - kCodes];
+    const char* name = at == std::end(kCodes) ? nullptr : kNames[maker][at - kCodes];
+    return name ? name : "";
 }
 
 std::string short_marks(const Pad& pad, const ButtonMap& map, bool easy) {

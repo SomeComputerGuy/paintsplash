@@ -44,7 +44,7 @@
     <string name="state_no_memory">%1$s：メモリ不足で保存できませんでした。ほかのソフトを閉じてやり直してください。</string>
     <string name="opt_slot_incompatible">%1$s · 別バージョンのため読み込めません</string>
     <string name="pc_menu_tag">メニュー</string>
-    <string name="pc_keys_note">Wii Uボタンを選び、割り当てたいキーを押してください。すでに使われているキーを選ぶと2つが入れ替わるため、すべての操作にキーが残ります。Escは常に設定、%1$sは2つ目のウィンドウ、%2$sは全画面表示です。設定では、矢印キー、Enter、Escと、ここで選んだキーが使えます。</string>
+    <string name="pc_keys_note">Wii Uボタンを選び、割り当てたいキーを押してください。すでに使われているキーを選ぶと2つが入れ替わります。キーのない操作ができる場合は、先に確認します。Escは常に設定、%1$sは2つ目のウィンドウ、%2$sは全画面表示です。設定では、矢印キー、Enter、Escと、ここで選んだキーが使えます。</string>
     <string name="teach_title">認識されないコントローラー</string>
     <string name="teach_hint">ゲームで反応しないコントローラーは、ボタンを順番に押して登録すると使えるようになります</string>
     <string name="teach_begin">コントローラーのどれかのボタンを押してください。</string>
@@ -77,4 +77,6 @@
     <string name="pc_update_page">新しいバージョンはGitHubからダウンロードできます:\n%1$s</string>
     <string name="pc_update_open">ページを開く</string>
     <string name="pc_update_curl">アップデートを確認するには、システムのライブラリlibcurlが必要ですが、見つかりませんでした。インストールするか、新しいバージョンをGitHubからダウンロードしてください:\n%1$s</string>
+    <string name="pc_wii">WiiリモコンとWii U PROコントローラー</string>
+    <string name="pc_wii_hint">WindowsとMacで、これらのコントローラーをBluetoothで使うための設定です。Linuxでは不要です。実物ではまだ試していません。DolphinBarには対応していません。接続している場合はオフのままにしてください。起動がとても長くなることがあります。再起動が必要です。</string>
 </resources>

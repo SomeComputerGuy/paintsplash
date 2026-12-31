@@ -27,7 +27,8 @@ inline bool full_state_version_supported(uint32_t version) {
 }
 inline constexpr uint32_t kBlockRun = 16;
 struct Piece { const void* data; size_t size; };
-inline bool write_full_state(FILE* file, FullStateHeader h, const std::vector<Piece>& pieces) {
+constexpr int kPacking = 1, kFastPacking = -5;  // zstd's levels
+inline bool write_full_state(FILE* file, FullStateHeader h, const std::vector<Piece>& pieces, int level = kPacking) {
     std::vector<uint64_t> starts;
     uint64_t total = 0;
     for (const Piece& p : pieces) {
@@ -47,7 +48,7 @@ inline bool write_full_state(FILE* file, FullStateHeader h, const std::vector<Pi
     bool good = true;
     auto work = [&] {
         std::unique_ptr<ZSTD_CCtx, decltype(&ZSTD_freeCCtx)> codec{ZSTD_createCCtx(), ZSTD_freeCCtx};
-        const bool ready = codec && !ZSTD_isError(ZSTD_CCtx_setParameter(codec.get(), ZSTD_c_compressionLevel, 1)) &&
+        const bool ready = codec && !ZSTD_isError(ZSTD_CCtx_setParameter(codec.get(), ZSTD_c_compressionLevel, level)) &&
                            !ZSTD_isError(ZSTD_CCtx_setParameter(codec.get(), ZSTD_c_checksumFlag, 1));
         const size_t bound = ZSTD_compressBound(kStreamBlock);
         std::vector<uint8_t> raw(kStreamBlock), out(kBlockRun * (8 + bound));

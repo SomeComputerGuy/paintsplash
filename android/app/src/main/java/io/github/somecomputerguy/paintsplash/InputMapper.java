@@ -18,6 +18,7 @@ final class InputMapper {
     // after the Wii U's buttons: both sticks up, down, left, right, then what the app does itself
     static final int LEFT_UP = 16, RIGHT_UP = LEFT_UP + 4, SAVE_STATE = RIGHT_UP + 4, LOAD_STATE = SAVE_STATE + 1, MUTE = SAVE_STATE + 2, FAST = SAVE_STATE + 3,
             PERF = SAVE_STATE + 4, SLOTS = SAVE_STATE + 5;
+    static final int SETTINGS = 9;  // the Wii U's +: its button also opens the settings, so it always has one
     static final int[] BITS = java.util.Arrays.copyOf(WIIU, SLOTS);  // those of the sticks and the app's stay here
     static final int WAYS, ACTIONS;
     static {
@@ -32,6 +33,89 @@ final class InputMapper {
         ACTIONS = BITS[SAVE_STATE] | BITS[LOAD_STATE] | BITS[MUTE] | BITS[PERF];
     }
     final int[] map = java.util.Arrays.copyOf(DEFAULT_MAP, SLOTS);
+    // what a Wii U button gets back when the shortcut or stick direction that has it lets go; stored as minus the code in its place
+    private final int[] lent = new int[SLOTS];
+
+    private static void giveBack(int[] map, int[] lent, int i) {
+        int code = map[i];
+        map[i] = 0;
+        for (int j = 0; code != 0 && j < SLOTS; j++)
+            if (lent[j] == code) {
+                lent[j] = 0;
+                map[j] = code;
+                return;
+            }
+    }
+
+    private static int owner(int[] map, int code) {
+        for (int i = 0; i < SLOTS && code != 0; i++) if (map[i] == code) return i;
+        return -1;
+    }
+
+    /** as controls.cpp, Map::assign(): two that need a button swap; one that does not (usual has none for it) borrows it
+     *  and gives it back when it is chosen again or gets another */
+    private static void assign(int[] map, int[] lent, int[] usual, int i, int code) {
+        int other = owner(map, code);
+        if (i >= usual.length) {
+            if (other == i) {
+                giveBack(map, lent, i);
+                return;
+            }
+            if (other >= usual.length) {
+                map[other] = map[i];
+                map[i] = code;
+                return;
+            }
+            giveBack(map, lent, i);
+            if (other >= 0) {
+                map[other] = 0;
+                lent[other] = code;
+            }
+            map[i] = code;
+            return;
+        }
+        if (other == i) return;
+        int old = map[i], waits = lent[i];
+        lent[i] = 0;
+        for (int k = 0; k < usual.length && old == 0 && waits == 0; k++) if (usual[k] != code && owner(map, usual[k]) < 0) old = usual[k];
+        map[i] = code;
+        if (other < 0) return;
+        map[other] = old;
+        if (other < usual.length) lent[other] = waits;
+        else for (int j = 0; j < SLOTS; j++)
+            if (lent[j] == code) {
+                lent[j] = old == 0 ? waits : old;
+                break;
+            }
+    }
+
+    private static int loses(int[] map, int[] lent, int[] usual, int i, int code) {
+        int[] after = map.clone();
+        assign(after, lent.clone(), usual, i, code);
+        for (int j = 0; j < SLOTS; j++) if (j != i && map[j] != 0 && after[j] == 0) return j;
+        return -1;
+    }
+
+    /** the slot that assign() would leave without a button; -1: none */
+    int loses(int i, int code) { return loses(map, lent, DEFAULT_MAP, i, code); }
+
+    int losesKey(int i, int code) {
+        int loser = loses(keys, keysLent, DEFAULT_KEYS, i, code);
+        return loser < 0 && i != 0 && code == KeyEvent.KEYCODE_SPACE && spaceToo() ? 0 : loser;
+    }
+
+    private static String stored(int[] map, int[] lent) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < SLOTS; i++) b.append(i == 0 ? "" : ",").append(lent[i] != 0 ? -lent[i] : map[i]);
+        return b.toString();
+    }
+
+    private static void split(int[] map, int[] lent) {
+        for (int i = 0; i < SLOTS; i++) {
+            lent[i] = Math.max(0, -map[i]);
+            map[i] = Math.max(0, map[i]);
+        }
+    }
     static final int[] FACE_CODES = {KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_X,
             KeyEvent.KEYCODE_BUTTON_Y};
     static final int SOUTH = 0, EAST = 1, NORTH = 2, WEST = 3;
@@ -71,6 +155,7 @@ final class InputMapper {
                 preset(thorLetters);
             }
         }
+        split(map, lent);
         mapChanged();  // (buttons held meanwhile: by the new map)
     }
 
@@ -79,11 +164,7 @@ final class InputMapper {
 
     static boolean odinThor(InputDevice d) { return d != null && d.getVendorId() == 0x2020 && d.getProductId() == 0x0111; }
 
-    String mapString() {
-        StringBuilder b = new StringBuilder();
-        for (int i = 0; i < map.length; i++) b.append(i == 0 ? "" : ",").append(map[i]);
-        return b.toString();
-    }
+    String mapString() { return stored(map, lent); }
 
     boolean isDefaultMap() {
         InputMapper m = new InputMapper();
@@ -91,33 +172,22 @@ final class InputMapper {
         return java.util.Arrays.equals(map, m.map);
     }
 
-    /** Wii U button i goes to controller button `code`; the button that had it gets i's old one (i had none: a free
-     *  one, else none). One without a usual button loses the one it has already */
     void assign(int i, int code) {
-        if (i >= DEFAULT_MAP.length && map[i] == code) {
-            map[i] = 0;
-            mapChanged();
-            return;
-        }
-        int old = map[i] != 0 ? map[i] : freeButton(code);
-        for (int j = 0; j < map.length; j++)
-            if (j != i && map[j] == code) map[j] = old;
-        map[i] = code;
+        assign(map, lent, DEFAULT_MAP, i, code);
         mapChanged();
     }
 
-    private int freeButton(int except) {
-        for (int c : DEFAULT_MAP) {
-            if (c == except || c == 0) continue;
-            boolean free = true;
-            for (int j = 0; j < map.length && free; j++)
-                if (map[j] == c) free = false;
-            if (free) return c;
-        }
-        return 0;
+    /** the face buttons by letters or by place, the others as usual; shortcuts and stick directions stay */
+    void setFace(boolean letters) {
+        int[] before = map.clone();
+        preset(letters);
+        for (int i = DEFAULT_MAP.length; i < SLOTS; i++)
+            if (before[i] != 0 && owner(map, before[i]) != SETTINGS) assign(map, lent, DEFAULT_MAP, i, before[i]);
+        mapChanged();
     }
 
     void preset(boolean letters) {
+        java.util.Arrays.fill(lent, 0);
         System.arraycopy(DEFAULT_MAP, 0, map, 0, DEFAULT_MAP.length);
         java.util.Arrays.fill(map, DEFAULT_MAP.length, map.length, 0);
         if (letters) System.arraycopy(gameCube ? GAMECUBE_LETTERS : FACE_CODES, 0, map, 0, 4);
@@ -276,38 +346,31 @@ final class InputMapper {
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT};
     static final int MOUSE = 1000, MOUSE_LEFT = MOUSE + 1, MOUSE_MIDDLE = MOUSE + 2, MOUSE_RIGHT = MOUSE + 3, MOUSE_BACK = MOUSE + 4, MOUSE_FORWARD = MOUSE + 5, WHEEL_UP = 1100, WHEEL_DOWN = 1101;
     final int[] keys = java.util.Arrays.copyOf(DEFAULT_KEYS, SLOTS);
+    private final int[] keysLent = new int[SLOTS];
     private final java.util.Set<Integer> keysDown = new java.util.HashSet<>();
     int keyActions;
     private int keyWays;
 
     void loadKeys(String s) {
         System.arraycopy(java.util.Arrays.copyOf(DEFAULT_KEYS, SLOTS), 0, keys, 0, SLOTS);
+        java.util.Arrays.fill(keysLent, 0);
         String[] f = s == null ? new String[0] : s.split(",");
         if (f.length != SLOTS) return;
         try {
             int[] n = new int[SLOTS];
             for (int i = 0; i < SLOTS; i++) n[i] = Integer.parseInt(f[i].trim());
             System.arraycopy(n, 0, keys, 0, SLOTS);
+            split(keys, keysLent);
         } catch (NumberFormatException e) {
             // the usual ones
         }
     }
 
-    String keysString() { return java.util.Arrays.stream(keys).mapToObj(String::valueOf).collect(java.util.stream.Collectors.joining(",")); }
+    String keysString() { return stored(keys, keysLent); }
 
     boolean usualKeys() { return java.util.Arrays.equals(keys, java.util.Arrays.copyOf(DEFAULT_KEYS, SLOTS)); }
 
-    /** as assign(), for the keys and the mouse */
-    void assignKey(int i, int code) {
-        if (i >= DEFAULT_KEYS.length && keys[i] == code) {
-            keys[i] = 0;
-            return;
-        }
-        int old = keys[i];
-        for (int k = 0; k < DEFAULT_KEYS.length && old == 0; k++) if (DEFAULT_KEYS[k] != code && !hasKey(DEFAULT_KEYS[k])) old = DEFAULT_KEYS[k];
-        for (int j = 0; j < SLOTS; j++) if (j != i && keys[j] == code) keys[j] = old;
-        keys[i] = code;
-    }
+    void assignKey(int i, int code) { assign(keys, keysLent, DEFAULT_KEYS, i, code); }
 
     boolean hasKey(int code) {
         for (int k : keys) if (k == code) return true;

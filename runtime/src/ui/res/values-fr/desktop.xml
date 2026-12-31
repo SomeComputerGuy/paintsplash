@@ -44,7 +44,7 @@
     <string name="state_no_memory">%1$s : non enregistré, mémoire libre insuffisante. Fermez d\'autres programmes et réessayez.</string>
     <string name="opt_slot_incompatible">%1$s · d\'une autre version de Paint Splash, ne peut pas être chargé</string>
     <string name="pc_menu_tag">Menu</string>
-    <string name="pc_keys_note">Choisissez un bouton de la Wii U, puis appuyez sur la touche voulue. Si elle est déjà utilisée, les deux sont échangées : chaque bouton garde ainsi une touche. Échap ouvre toujours les réglages, %1$s la deuxième fenêtre, %2$s le plein écran. Dans les réglages, les flèches, Entrée et Échap marchent toujours, ainsi que les touches choisies ici.</string>
+    <string name="pc_keys_note">Choisissez un bouton de la Wii U, puis appuyez sur la touche voulue. Si elle est déjà utilisée, les deux sont échangées ; si l\'un devait rester sans touche, on vous le demande d\'abord. Échap ouvre toujours les réglages, %1$s la deuxième fenêtre, %2$s le plein écran. Dans les réglages, les flèches, Entrée et Échap marchent toujours, ainsi que les touches choisies ici.</string>
     <string name="teach_title">Manette non reconnue</string>
     <string name="teach_hint">Si une manette ne fait rien dans le jeu : appuyez sur ses boutons l\'un après l\'autre, et elle fonctionne dès lors</string>
     <string name="teach_begin">Appuyez sur n\'importe quel bouton de la manette.</string>
@@ -77,4 +77,6 @@
     <string name="pc_update_page">Vous pouvez télécharger la nouvelle version sur GitHub :\n%1$s</string>
     <string name="pc_update_open">Ouvrir la page</string>
     <string name="pc_update_curl">Pour rechercher des mises à jour, Paint Splash a besoin de la bibliothèque système libcurl, qui est introuvable. Installez-la ou téléchargez les nouvelles versions sur GitHub :\n%1$s</string>
+    <string name="pc_wii">Télécommande Wii et Wii U Pro Controller</string>
+    <string name="pc_wii_hint">Pour ces manettes en Bluetooth sous Windows et Mac ; Linux les reconnaît tout seul. Pas encore essayé avec une vraie manette. La DolphinBar n\'est pas prise en charge : si vous en avez une branchée, laissez ceci désactivé, sinon le démarrage peut être bien plus long. Demande un redémarrage.</string>
 </resources>

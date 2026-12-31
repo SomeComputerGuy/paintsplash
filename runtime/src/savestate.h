@@ -80,7 +80,8 @@ constexpr int kSlots = 5;
 constexpr int kAutoSlots = 2;  // slots kSlots+1.. : written by the auto save only, taking turns
 constexpr int kLastSlot = kSlots + kAutoSlots + 1;  // written when the app goes to the background
 constexpr int kQuickSlot = kLastSlot + 1;  // written by the player's shortcut
-constexpr int kAllSlots = kQuickSlot;
+constexpr int kBeforeSlot = kQuickSlot + 1;  // the moment before the shortcut loaded
+constexpr int kAllSlots = kBeforeSlot;
 struct SlotInfo {
     bool used = false;
     bool compatible = true;
@@ -97,7 +98,8 @@ Fit fit(const std::string& file);
 SlotInfo slot_info(int slot);           // 1..kAllSlots
 bool delete_state(int slot);              // false: it is being written, or the file cannot be deleted
 void request_save(int slot, std::function<void(bool ok, const std::string& why)> done = nullptr);
-void request_load(int slot, std::function<void(bool ok, const std::string& why)> done = nullptr);
+// keep: first saves the moment before into kBeforeSlot; not loaded if that fails
+void request_load(int slot, std::function<void(bool ok, const std::string& why)> done = nullptr, bool keep = false);
 // the app goes to the background (UI thread): saves into kLastSlot; returns once the game has been
 // stopped and its state taken (the rest is written in the background), at most ~1 s
 void save_on_leave();

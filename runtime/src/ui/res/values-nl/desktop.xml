@@ -44,7 +44,7 @@
     <string name="state_no_memory">%1$s: niet opgeslagen, te weinig vrij geheugen. Sluit andere programma\'s en probeer opnieuw.</string>
     <string name="opt_slot_incompatible">%1$s · van een andere versie van Paint Splash, kan niet worden geladen</string>
     <string name="pc_menu_tag">Menu</string>
-    <string name="pc_keys_note">Kies een Wii U-knop en druk op de toets ervoor. Is die toets al in gebruik, dan wisselen de twee, zodat elke knop een toets houdt. Esc opent altijd de instellingen, %1$s het tweede venster, %2$s het volledige scherm. In de instellingen werken altijd de pijltoetsen, Enter en Esc, en ook de toetsen die je hier kiest.</string>
+    <string name="pc_keys_note">Kies een Wii U-knop en druk op de toets ervoor. Is die toets al in gebruik, dan wisselen de twee; zou iets zonder toets blijven, dan wordt het je eerst gevraagd. Esc opent altijd de instellingen, %1$s het tweede venster, %2$s het volledige scherm. In de instellingen werken altijd de pijltoetsen, Enter en Esc, en ook de toetsen die je hier kiest.</string>
     <string name="teach_title">Controller wordt niet herkend</string>
     <string name="teach_hint">Doet een controller niets in het spel: druk zijn knoppen een voor een in en vanaf dan werkt hij</string>
     <string name="teach_begin">Druk op een willekeurige knop van de controller.</string>
@@ -77,4 +77,6 @@
     <string name="pc_update_page">Je kunt de nieuwe versie downloaden van GitHub:\n%1$s</string>
     <string name="pc_update_open">Pagina openen</string>
     <string name="pc_update_curl">Om naar updates te zoeken heeft Paint Splash de systeembibliotheek libcurl nodig, en die is niet gevonden. Installeer die of download nieuwe versies van GitHub:\n%1$s</string>
+    <string name="pc_wii">Wii-afstandsbediening en Wii U Pro Controller</string>
+    <string name="pc_wii_hint">Voor deze controllers via Bluetooth op Windows en Mac; Linux kent ze vanzelf. Nog niet met een echte geprobeerd. De DolphinBar wordt niet ondersteund: is er een aangesloten, laat dit dan uit, anders kan het starten veel langer duren. Vraagt een herstart.</string>
 </resources>

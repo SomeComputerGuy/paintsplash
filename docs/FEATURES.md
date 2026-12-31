@@ -77,7 +77,7 @@
 - Dead zone and range of the sticks, with a live picture
 - Vibration strength, buzz for the touch buttons
 - Set up controllers that are not recognised (computers)
-- Wii Remote and Wii U Pro Controller by Bluetooth (computers)
+- A switch for the Wii Remote and the Wii U Pro Controller by Bluetooth (Windows and Mac; off by default, not yet tried with a real one)
 - Layout editor for the touch controls
 - Face down to pause
 

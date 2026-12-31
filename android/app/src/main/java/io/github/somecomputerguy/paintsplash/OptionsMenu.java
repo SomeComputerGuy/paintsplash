@@ -2373,18 +2373,28 @@ final class OptionsMenu extends Dialog {
                 .message(a.getString(R.string.opt_buttons_press, name, m.placeName(a, m.map[i])))
                 .button(R.string.opt_cancel, null)
                 .captureButton(code -> {
-                    a.assignButton(i, code);
-                    fill();
+                    int loser = m.loses(i, code);
+                    if (loser == InputMapper.SETTINGS)
+                        new GameDialog(getContext()).title(name).message(a.getString(R.string.button_settings_stay, m.listName(a, code), PadRules.names(a)[loser])).button(R.string.opt_ok, null).show();
+                    else take(name, m.listName(a, code), loser < 0 ? null : PadRules.names(a)[loser], () -> a.assignButton(i, code));
                 })
                 .show();
+    }
+
+    private void take(String name, String pressed, String loser, Runnable assign) {
+        Runnable go = () -> {
+            assign.run();
+            fill();
+        };
+        if (loser == null) go.run();
+        else new GameDialog(getContext()).title(name).message(a.getString(R.string.button_taken, pressed, loser, name)).button(R.string.opt_cancel, null).button(R.string.button_take, go).destructive().show();
     }
 
     private void buttonsPage() {
         pageTitle(R.string.opt_buttons);
         String pad = a.padName();
         InputMapper m = a.inputMapper();
-        String held = m.name(KeyEvent.KEYCODE_BUTTON_SELECT);
-        note((pad != null ? a.getString(R.string.cs_buttons_for, pad) + "\n\n" : "") + (a.easyButtons() || held.equals("—") ? a.getString(R.string.opt_buttons_note_easy) : a.getString(R.string.opt_buttons_note, GameFont.sign(InputMapper.word(a, held)))));
+        note((pad != null ? a.getString(R.string.cs_buttons_for, pad) + "\n\n" : "") + (a.easyButtons() ? a.getString(R.string.opt_buttons_note_easy) : a.getString(R.string.opt_buttons_note, GameFont.sign(m.listName(a, m.map[InputMapper.SETTINGS])))));
         String[] names = PadRules.names(a);
         for (int i = 0; i < InputMapper.SLOTS; i++) {
             final int n = i;
@@ -2411,8 +2421,8 @@ final class OptionsMenu extends Dialog {
                     .message(a.getString(R.string.opt_keys_press, names[n], InputMapper.keyName(a, m.keys[n])))
                     .button(R.string.opt_cancel, null)
                     .captureKey(code -> {
-                        a.assignKey(n, code);
-                        fill();
+                        int loser = m.losesKey(n, code);
+                        take(names[n], InputMapper.keyName(a, code), loser < 0 ? null : names[loser], () -> a.assignKey(n, code));
                     })
                     .show());
         }

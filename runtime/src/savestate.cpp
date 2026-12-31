@@ -147,6 +147,7 @@ struct Snapshot {
     std::unordered_map<uint32_t, ChunkRef> chunks;
     std::vector<Region> regs;
     int slot = 0;
+    bool keep = false;  // the moment before is still to be saved
     std::chrono::steady_clock::time_point audio_wait{};
 
     Snapshot() = default;
@@ -230,14 +231,15 @@ std::string state_dir() {
     }();
     return dir;
 }
-// slots 1..5 (slotN), then the auto slots (autoN), the last session (last) and the shortcut's (quick)
+// slots 1..5 (slotN), then the auto slots (autoN), the last session (last), the shortcut's (quick) and the moment before it loaded (before)
 std::string slot_path(int slot, const char* ext = "bin") {
-    std::string name = slot == kQuickSlot ? "quick" : slot == kLastSlot ? "last" : slot > kSlots ? "auto" + std::to_string(slot - kSlots) : "slot" + std::to_string(slot);
+    std::string name = slot == kBeforeSlot ? "before" : slot == kQuickSlot ? "quick" : slot == kLastSlot ? "last" : slot > kSlots ? "auto" + std::to_string(slot - kSlots) : "slot" + std::to_string(slot);
     return state_dir() + "/" + name + "." + ext;
 }
 // "slot 3" / "auto slot 1" (Cap: at the start of a message)
 std::string slot_label(int slot, bool cap = false) {
-    std::string s = slot == kQuickSlot ? "shortcut slot"
+    std::string s = slot == kBeforeSlot ? "slot before the last load"
+                    : slot == kQuickSlot ? "shortcut slot"
                     : slot == kLastSlot ? "last session slot"
                     : slot > kSlots   ? "auto slot " + std::to_string(slot - kSlots)
                                       : "slot " + std::to_string(slot);
@@ -625,7 +627,7 @@ uint64_t last_order() {
     return last;
 }
 
-bool do_save(int slot, bool quiet) {
+bool do_save(int slot, bool quiet, bool* taken = nullptr) {
     auto fail = [&](const std::string& why) {
         report_done(slot, false, why);
         return true;
@@ -765,12 +767,12 @@ bool do_save(int slot, bool quiet) {
     t = std::chrono::steady_clock::now();
     g_writes++;
     FILE* f = open_tmp_slot(slot);
-    const bool ok = f && write_full_state(f, h, pieces);
+    const bool ok = f && write_full_state(f, h, pieces, slot == kBeforeSlot ? kFastPacking : kPacking);
     double tWrite = ms_since(t);
     threads::thaw(); thaw.active = false;
     LOG("[savestate] %s: game stopped %.1f ms (threads parked %.1f, renderer drained %.1f, sections %.1f, memory planned %.1f, packed %.1f)",
         slot_label(slot).c_str(), ms_since(t0), tQuiesce, tDrain, tSections, tMemory, tWrite);
-    const bool cancelled = !g_save_req.load();
+    const bool cancelled = slot != kBeforeSlot && !g_save_req.load();
     if (!f || cancelled) {
         if (f) fclose(f);
         commit_tmp_slot(slot, false);
@@ -780,6 +782,8 @@ bool do_save(int slot, bool quiet) {
     }
     io.unlock();
     auto done = take_done(slot);
+    if (taken) *taken = ok;
+    quiet |= slot == kBeforeSlot;
     try {
         std::thread(finish_save, slot, quiet, f, ok, done).detach();
     } catch (const std::system_error&) {
@@ -1053,7 +1057,7 @@ void request_save(int slot, std::function<void(bool, const std::string&)> done) 
     if (old) try { old(false, "another save came first"); } catch (...) {}
 }
 
-void request_load(int slot, std::function<void(bool, const std::string&)> done) {
+void request_load(int slot, std::function<void(bool, const std::string&)> done, bool keep) {
     LoadResult result(std::move(done));
     if (slot < 1 || slot > kAllSlots) {
         result.complete(false, "invalid slot");
@@ -1064,7 +1068,7 @@ void request_load(int slot, std::function<void(bool, const std::string&)> done) 
         return;
     }
     try {
-        std::thread([slot, result] {
+        std::thread([slot, result, keep] {
         try {
         auto t0 = std::chrono::steady_clock::now();
         std::string why;
@@ -1085,6 +1089,7 @@ void request_load(int slot, std::function<void(bool, const std::string&)> done) 
             std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
         std::lock_guard<std::mutex> lk(g_mu);
         s->load_result = result;
+        s->keep = keep;
         g_load_ready = s;
         g_hold_cv.notify_all();
         } catch (const std::exception&) {
@@ -1351,14 +1356,32 @@ static void take_requests() {
         std::lock_guard<std::mutex> lk(g_mu);
         s = g_load_ready;
     }
-    bool load_ok = false;
-    if (s && do_load(s, load_ok)) {
+    const auto drop = [&] {
         {
             std::lock_guard<std::mutex> lk(g_mu);
             g_load_ready.reset();
         }
         g_loading = false;
         g_attempts = 0;
+    };
+    using clock = std::chrono::steady_clock;
+    static clock::time_point last_keep;
+    // pressed again at once: the play worth keeping is the one before the first press
+    if (s && s->keep && clock::now() - last_keep < std::chrono::seconds(10) && slot_info(kBeforeSlot).used) s->keep = false;
+    if (s && s->keep) {
+        bool taken = false;
+        if (!do_save(kBeforeSlot, false, &taken)) return;
+        g_attempts = 0;
+        s->keep = false;
+        if (taken) last_keep = clock::now();
+        else {
+            s->load_result.complete(false, "the moment before could not be saved");
+            return drop();
+        }
+    }
+    bool load_ok = false;
+    if (s && do_load(s, load_ok)) {
+        drop();
         if (load_ok) {
             g_load_count++;
             g_auto_played = 0;

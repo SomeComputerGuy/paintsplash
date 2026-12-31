@@ -44,7 +44,7 @@
     <string name="state_no_memory">%1$s: não guardado, pouca memória livre. Fecha outros programas e tenta de novo.</string>
     <string name="opt_slot_incompatible">%1$s · de outra versão do Paint Splash, não pode ser carregado</string>
     <string name="pc_menu_tag">Menu</string>
-    <string name="pc_keys_note">Escolhe um botão da Wii U e prime a tecla para ele. Se essa tecla já estiver em uso, as duas trocam, e assim cada botão fica com uma tecla. Esc abre sempre as definições, %1$s a segunda janela, %2$s o ecrã inteiro. Nas definições funcionam sempre as setas, Enter e Esc, e também as teclas escolhidas aqui.</string>
+    <string name="pc_keys_note">Escolhe um botão da Wii U e prime a tecla para ele. Se essa tecla já estiver em uso, as duas trocam; se algo ficasse sem tecla, és avisado antes. Esc abre sempre as definições, %1$s a segunda janela, %2$s o ecrã inteiro. Nas definições funcionam sempre as setas, Enter e Esc, e também as teclas escolhidas aqui.</string>
     <string name="teach_title">Comando não reconhecido</string>
     <string name="teach_hint">Se um comando não faz nada no jogo: prime os botões um a um e a partir daí funciona</string>
     <string name="teach_begin">Prime qualquer botão do comando.</string>
@@ -77,4 +77,6 @@
     <string name="pc_update_page">Podes transferir a nova versão do GitHub:\n%1$s</string>
     <string name="pc_update_open">Abrir página</string>
     <string name="pc_update_curl">Para procurar atualizações, o Paint Splash precisa da biblioteca de sistema libcurl, que não foi encontrada. Instala-a ou transfere as novas versões do GitHub:\n%1$s</string>
+    <string name="pc_wii">Comando Wii e Wii U Pro Controller</string>
+    <string name="pc_wii_hint">Para estes comandos por Bluetooth no Windows e no Mac; o Linux reconhece-os sozinho. Ainda não foi experimentado com um verdadeiro. A DolphinBar não é suportada: com uma ligada, deixa isto desligado, senão o arranque pode demorar muito mais. Precisa de reiniciar.</string>
 </resources>

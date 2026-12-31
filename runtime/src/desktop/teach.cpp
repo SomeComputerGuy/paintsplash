@@ -51,14 +51,14 @@ void open() {
     }
 }
 
-bool event(const SDL_Event& e) {
+bool event(const SDL_Event& e, bool in_game) {
     if (e.type == SDL_EVENT_JOYSTICK_ADDED) look_at(e.jdevice.which);
     else if (e.type == SDL_EVENT_JOYSTICK_REMOVED) {
         if (g_open.erase(e.jdevice.which)) SDL_CloseJoystick(SDL_GetJoystickFromID(e.jdevice.which));
     } else if (e.type == SDL_EVENT_JOYSTICK_BUTTON_DOWN && g_open.contains(e.jbutton.which) && !SDL_IsGamepad(e.jbutton.which)) {
         const SDL_JoystickID id = e.jbutton.which;
         const SDL_JoystickType type = SDL_GetJoystickTypeForID(id);
-        return (type == SDL_JOYSTICK_TYPE_UNKNOWN || type == SDL_JOYSTICK_TYPE_GAMEPAD) && SDL_GetNumJoystickButtons(SDL_GetJoystickFromID(id)) >= kEnoughButtons && !options::number(kAsked + key(id), 0) &&
+        return (type == SDL_JOYSTICK_TYPE_UNKNOWN || type == SDL_JOYSTICK_TYPE_GAMEPAD) && SDL_GetNumJoystickButtons(SDL_GetJoystickFromID(id)) >= kEnoughButtons && in_game && !options::number(kAsked + key(id), 0) &&
                g_offered.insert(id).second;
     }
     return false;

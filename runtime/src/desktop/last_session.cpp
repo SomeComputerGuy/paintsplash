@@ -24,12 +24,13 @@ int64_t g_progress = 0;
 uint64_t g_key = 0;
 Uint64 g_loaded = 0;
 
+// folders too: a save brought in keeps the times of its files
 int64_t newest_file(const std::string& folder) {
     int64_t newest = 0;
     std::error_code e;
     for (std::filesystem::recursive_directory_iterator it(folder, e), end; !e && it != end; it.increment(e)) {
         struct stat st{};
-        if (it->is_regular_file(e) && !stat(it->path().string().c_str(), &st)) newest = std::max<int64_t>(newest, st.st_mtime);
+        if (!stat(it->path().string().c_str(), &st)) newest = std::max<int64_t>(newest, st.st_mtime);
     }
     return newest;
 }
@@ -38,7 +39,7 @@ int newest_state(ss::SlotInfo& found) {
     int slot = 0;
     for (int n = 1; n <= ss::kAllSlots; n++) {
         const ss::SlotInfo s = ss::slot_info(n);
-        if (!s.used || s.created <= 0) continue;
+        if (!s.used || s.created <= 0 || n == ss::kBeforeSlot) continue;
         const bool known = s.save_key && g_key;
         if (known ? s.save_key != g_key : s.created < g_progress || s.created > time(nullptr)) continue;
         if (slot && (s.order > 0 && found.order > 0 ? s.order < found.order : s.created < found.created)) continue;

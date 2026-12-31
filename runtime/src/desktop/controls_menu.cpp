@@ -72,9 +72,36 @@ void captured() {
     g_view.refill();
 }
 
-void choose(controls::ButtonMap& map, int code, const controls::ButtonMap& usual) {
-    if (usual.code[g_slot] == controls::kNone && map.code[g_slot] == code) map.code[g_slot] = controls::kNone;
-    else map.assign(g_slot, code, usual);
+void change(const std::vector<std::string>& names, const std::string& pressed, int loser, bool settings_go, std::function<void()> go) {
+    const std::string to = names[g_slot];
+    captured();
+    if (settings_go) return ask_titled(to, text("button_settings_stay", {pressed, names[loser]}), {{text("opt_ok"), Button::Close}}, nullptr);
+    const auto done = [go = std::move(go)] {
+        go();
+        pad::maps_changed();
+        g_view.refill();
+    };
+    if (loser == controls::kNone) return done();
+    ask_titled(to, text("button_taken", {pressed, names[loser], to}), {{text("opt_cancel"), Button::Cancel}, {text("button_take"), Button::Normal}}, [done](int i) {
+        if (i == 1) done();
+    }, 0);
+}
+
+void choose_button(const controls::Pad& pad, int code) {
+    controls::ButtonMap map = controls::buttons(pad);
+    const controls::ButtonMap usual = controls::usual_buttons();
+    const int loser = map.loses(g_slot, code, usual);
+    map.assign(g_slot, code, usual);
+    change(controls::names(controls::easy()), controls::mark(pad, code), loser, loser == controls::kPlus, [pad, map] { controls::keep(pad, map); });
+}
+
+void choose_key(int code) {
+    controls::KeyMap map = controls::keys();
+    const controls::KeyMap usual = controls::usual_keys();
+    int loser = map.loses(g_slot, code, usual);
+    if (loser == controls::kNone && g_slot != 0 && code == controls::second_key(map, 0)) loser = 0;
+    map.assign(g_slot, code, usual);
+    change(controls::names(), controls::key_name(code), loser, false, [map] { controls::keep(map); });
 }
 
 void head(std::vector<Row>& rows, int slot) {
@@ -87,7 +114,7 @@ void head(std::vector<Row>& rows, int slot) {
 std::vector<Row> buttons_page() {
     const controls::Pad& pad = page_for_last(false);
     const controls::ButtonMap map = controls::buttons(pad);
-    const std::string held = pad.key.empty() ? "Select" : controls::word(controls::short_mark(pad, SDL_GAMEPAD_BUTTON_BACK)), note = controls::easy() || held.empty() ? text("opt_buttons_note_easy") : text("opt_buttons_note", {held});
+    const std::string note = controls::easy() ? text("opt_buttons_note_easy") : text("opt_buttons_note", {controls::mark(pad, map.code[controls::kPlus])});
     std::vector<Row> rows = {title("opt_buttons"), {.kind = Row::Note, .label = (pad.name.empty() ? "" : text("cs_buttons_for", {pad.name}) + "\n\n") + note}};
     const std::vector<std::string> names = controls::names(controls::easy());
     for (int i = 0; i < controls::kSlots; i++) {
@@ -189,11 +216,11 @@ void layout() {
     p.title = text("cs_title");
     p.text = g_pad.name + "\n\n" + text("cs_face_text");
     p.buttons = {{text("cs_face_letters"), Button::Normal}, {text("cs_face_position"), Button::Normal}};
-    p.first = controls::buttons(g_pad) == controls::by_letters(g_pad) ? 0 : 1;
+    p.first = controls::set_by_letters(g_pad) ? 0 : 1;
     p.cancel = -1;
     g_view.ask(std::move(p), [](int i) {
         if (i < 0) return end();
-        controls::keep(g_pad, i == 0 ? controls::by_letters(g_pad) : controls::usual_buttons());
+        controls::keep(g_pad, controls::with_face(g_pad, i == 0));
         pad::maps_changed();
         try_it();
     });
@@ -292,6 +319,17 @@ std::vector<Row> sticks_page() {
             heading("stick_right"), stick_row("stick_dead", true, false), stick_row("stick_full", true, true)};
 }
 
+Row wii_controllers() {
+    Row row = toggle("pc_wii", "pc_wii_hint", "wii_controllers", false);
+    row.act = [was = row.at](int on) {
+        options::set("wii_controllers", on);
+        if (on != was) ask("pc_wii", text("record_thread_restart"), {{text("gpu_driver_later"), Button::Normal}, {text("res_restart_now"), Button::Main}}, [](int i) {
+            if (i == 1) want(Wish::Restart);
+        });
+    };
+    return row;
+}
+
 std::vector<Row> controller_page() {
     const controls::Pad& pad = page_for_last(false);
     const bool usual = controls::buttons(pad) == controls::usual_buttons();
@@ -306,7 +344,7 @@ std::vector<Row> controller_page() {
                  controls::set_asked(g_pad);
                  layout();
              }},
-            buttons, sticks, {.kind = Row::Open, .label = text("teach_title"), .hint = text("teach_hint"), .act = [](int) { wait_for_press(); }}};
+            buttons, sticks, {.kind = Row::Open, .label = text("teach_title"), .hint = text("teach_hint"), .act = [](int) { wait_for_press(); }}, wii_controllers()};
 }
 
 Row easy_buttons() {
@@ -408,11 +446,7 @@ bool event(const SDL_Event& e) {
         const int code = e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat ? (int)e.key.scancode : e.type == SDL_EVENT_MOUSE_BUTTON_DOWN ? controls::kMouse + e.button.button : e.type == SDL_EVENT_MOUSE_WHEEL ? pad::wheel_code(e.wheel) : controls::kNone;
         if (code == SDL_SCANCODE_ESCAPE) captured();
         else if (code != controls::kNone && controls::key_assignable(code)) {
-            controls::KeyMap map = controls::keys();
-            choose(map, code, controls::usual_keys());
-            controls::keep(map);
-            pad::maps_changed();
-            captured();
+            choose_key(code);
             return true;
         }
         if (e.type == SDL_EVENT_KEY_DOWN || e.type == SDL_EVENT_MOUSE_WHEEL) return true;
@@ -435,12 +469,7 @@ void tick() {
             g_captured = p.code;
             g_captured_on = p.pad;
         } else if (!p.down && p.code == g_captured && p.pad == g_captured_on) {
-            const controls::Pad pad = pad::about(p.pad);
-            controls::ButtonMap map = controls::buttons(pad);
-            choose(map, p.code, controls::usual_buttons());
-            controls::keep(pad, map);
-            pad::maps_changed();
-            captured();
+            choose_button(pad::about(p.pad), p.code);
         }
     }
     if (g_mode == Mode::Wait) {

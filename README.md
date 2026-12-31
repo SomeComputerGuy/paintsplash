@@ -302,14 +302,14 @@ See the [full list](docs/FEATURES.md) for every feature.
 **Your own controls** (**Settings > Controls**)
 
 - **Buttons:** move any button, or put a stick direction on a button.
-- **Shortcuts:** save and load a save state, mute, fast-forward and more. They have no button until you choose one.
+- **Shortcuts:** save and load a save state, mute, fast-forward and more. They have no button until you choose one. The moment before a load is kept in the list of save states.
 - **Sticks:** dead zone and range. A live picture shows what the game gets.
 - **Vibration:** weak, normal or strong. Touch buttons can buzz too.
 
 **Controllers on computers**
 
 - Your controller is not recognised? Choose **"Controller that is not recognised"** on the controller page and press its buttons one after another.
-- Wii Remote (also with Nunchuk or Classic Controller) and Wii U Pro Controller: pair them in your system's Bluetooth settings. They have no motion or pointer controls here. Linux also needs your system's rules for game controllers (the package is often called `steam-devices`).
+- Wii Remote and Wii U Pro Controller: not yet tried with a real one. Linux makes them game controllers by itself. On Windows and Mac, turn on **Settings > Controls > Set up buttons > Wii Remote and Wii U Pro Controller** once your system has paired them. The DolphinBar is not supported. They have no motion or pointer controls here.
 - A Wii Remote has no stick: put the stick directions on its D-pad, or plug in a Nunchuk.
 
 **Touch**

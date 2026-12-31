@@ -12,7 +12,6 @@
 #include <cmath>
 #include <cstring>
 #include <mutex>
-#include <sstream>
 #include <string>
 #include <thread>
 #include <utility>
@@ -705,10 +704,7 @@ JNI_FN(void, setMenuPause)(JNIEnv*, jclass, jboolean on) { ss::set_pause(ss::kPa
 
 JNI_FN(void, setButtonMarks)(JNIEnv* env, jclass, jstring marks, jint style) {
     std::string all = jstr(env, marks);
-    if ((button_art::Style)style == button_art::Style::Keyboard) {
-        std::stringstream keys(std::exchange(all, ""));
-        for (std::string key; std::getline(keys, key, ',');) all += (all.empty() ? "" : ",") + button_art::key_label(key);
-    }
+    if ((button_art::Style)style == button_art::Style::Keyboard) all = button_art::key_labels(all);
     button_pictures::set((button_art::Style)style, all);
 }
 
@@ -842,7 +838,7 @@ JNI_FN(jboolean, deleteState)(JNIEnv*, jclass, jint slot) { return ss::delete_st
 JNI_FN(jboolean, keepSave)(JNIEnv* env, jclass, jstring saveDir, jstring home) { return kept_saves::put_aside(jstr(env, saveDir), jstr(env, home)); }
 JNI_FN(jboolean, sameSave)(JNIEnv* env, jclass, jstring one, jstring other) { return kept_saves::same(jstr(env, one), jstr(env, other)); }
 JNI_FN(jboolean, roomForSaves)(JNIEnv* env, jclass, jstring saveDir, jstring home) { return kept_saves::room(jstr(env, saveDir), jstr(env, home)); }
-JNI_FN(void, loadState)(JNIEnv*, jclass, jint slot) { ss::request_load(slot); }
+JNI_FN(void, loadState)(JNIEnv*, jclass, jint slot, jboolean keep) { ss::request_load(slot, nullptr, keep); }
 // the picker at start: armed before start(), released by "Start game" (or by the load)
 JNI_FN(void, setStartHold)(JNIEnv*, jclass, jboolean on) { ss::set_start_hold(on); }
 JNI_FN(jint, startHoldState)(JNIEnv*, jclass) { return ss::start_hold_state(); }

@@ -19,7 +19,7 @@ void run(int slot) {
     switch (slot) {
     case controls::kSaveState: ss::request_save(ss::kQuickSlot); break;
     case controls::kLoadState:
-        if (ss::slot_info(ss::kQuickSlot).used) ss::request_load(ss::kQuickSlot);
+        if (ss::slot_info(ss::kQuickSlot).used) ss::request_load(ss::kQuickSlot, nullptr, true);
         else overlay::say(text("opt_quick_slot") + ": " + text("opt_slot_empty"));
         break;
     case controls::kMute:

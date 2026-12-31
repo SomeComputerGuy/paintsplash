@@ -13,6 +13,7 @@ struct Mark {
 };
 Mark mark_of(const std::string& name, Style style);
 std::string key_label(const std::string& name);
+std::string key_labels(const std::string& names);  // of a list with commas
 
 enum class Ground { Cream, White, Bar, Key, Sticker, Title };
 struct Picture {

@@ -1442,11 +1442,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         loading.run();
     }
 
-    // savestate.cpp slot_path: slot 1..5, auto 6..7, last session 8, the shortcut's 9
-    static final int LAST_SLOT = 8, QUICK_SLOT = 9, ALL_SLOTS = 9;
+    // savestate.cpp slot_path: slot 1..5, auto 6..7, last session 8, the shortcut's 9, the moment before it loaded 10
+    static final int LAST_SLOT = 8, QUICK_SLOT = 9, BEFORE_SLOT = 10, ALL_SLOTS = 10;
 
     static File stateFile(File base, int slot, String ext) {
-        String name = slot == QUICK_SLOT ? "quick" : slot == LAST_SLOT ? "last" : slot > 5 ? "auto" + (slot - 5) : "slot" + slot;
+        String name = slot == BEFORE_SLOT ? "before" : slot == QUICK_SLOT ? "quick" : slot == LAST_SLOT ? "last" : slot > 5 ? "auto" + (slot - 5) : "slot" + slot;
         return new File(Folders.states(base), name + "." + ext);
     }
 
@@ -1467,7 +1467,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         long at = 0, last = 0;
         for (int i = 0; i < slots.length; i++) {
             long t = Long.parseLong(slots[i][5]);
-            if (!slots[i][0].equals("1") || t <= 0) continue;
+            if (!slots[i][0].equals("1") || t <= 0 || i + 1 == BEFORE_SLOT) continue;
             String key = slots[i].length > 9 ? slots[i][8] : "0";
             long order = slots[i].length > 9 ? Long.parseLong(slots[i][9]) : 0;
             boolean known = !key.equals("0") && !save.equals("0");
@@ -2186,7 +2186,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 whenStateDone(1, 30000, () -> Native.saveState(QUICK_SLOT), r -> say(stateResult(QUICK_SLOT, r[2])));
                 break;
             case InputMapper.LOAD_STATE:
-                if (Native.saveSlotInfo(QUICK_SLOT)[0].equals("1")) loadState(QUICK_SLOT);
+                if (Native.saveSlotInfo(QUICK_SLOT)[0].equals("1")) loadState(QUICK_SLOT, true);
                 else say(slotLabel(QUICK_SLOT) + ": " + getString(R.string.opt_slot_empty));
                 break;
             case InputMapper.MUTE:
@@ -3036,7 +3036,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     void applyPadPreset(boolean letters) {
-        mapper.preset(letters);
+        mapper.setFace(letters);
         savePadMap();
         pushInput();
     }
@@ -3463,12 +3463,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     String stateResult(int slot, int result) { return getString(STATE_RESULTS[result - 1], slotLabel(slot)); }
 
     String slotLabel(int slot) {
-        return slot == QUICK_SLOT ? getString(R.string.opt_quick_slot) : slot == LAST_SLOT ? getString(R.string.opt_last_slot) : slot > 5 ? getString(R.string.opt_auto_slot, slot - 5) : getString(R.string.opt_slot, slot);
+        return slot == BEFORE_SLOT ? getString(R.string.opt_before_slot) : slot == QUICK_SLOT ? getString(R.string.opt_quick_slot) : slot == LAST_SLOT ? getString(R.string.opt_last_slot) : slot > 5 ? getString(R.string.opt_auto_slot, slot - 5) : getString(R.string.opt_slot, slot);
     }
 
     // the save or load happens at the next frame boundary: show its result when it's there
-    void loadState(int slot) {
-        whenStateDone(0, 15000, () -> Native.loadState(slot), r -> {
+    void loadState(int slot) { loadState(slot, false); }
+
+    private void loadState(int slot, boolean keepMoment) {
+        whenStateDone(0, 15000, () -> Native.loadState(slot, keepMoment), r -> {
             if (r[2] != 0) android.widget.Toast.makeText(this, stateResult(r[1], r[2]), android.widget.Toast.LENGTH_SHORT).show();
         });
     }

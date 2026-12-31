@@ -81,7 +81,7 @@ ui::Input g_repeat{};
 int g_axis = 0, g_tab = 0, g_result = 0, g_saving_slot = 0;
 
 std::string slot_name(int slot) {
-    return slot == ss::kQuickSlot ? text("opt_quick_slot") : slot == ss::kLastSlot ? text("opt_last_slot") : slot > ss::kSlots ? text("opt_auto_slot", {std::to_string(slot - ss::kSlots)}) : text("opt_slot", {std::to_string(slot)});
+    return slot == ss::kBeforeSlot ? text("opt_before_slot") : slot == ss::kQuickSlot ? text("opt_quick_slot") : slot == ss::kLastSlot ? text("opt_last_slot") : slot > ss::kSlots ? text("opt_auto_slot", {std::to_string(slot - ss::kSlots)}) : text("opt_slot", {std::to_string(slot)});
 }
 
 std::string result_text(const ss::LastResult& r) {

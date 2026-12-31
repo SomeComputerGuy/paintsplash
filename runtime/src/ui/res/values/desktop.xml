@@ -44,7 +44,7 @@
     <string name="state_no_memory">%1$s: not saved, too little free memory. Close other programs and try again.</string>
     <string name="opt_slot_incompatible">%1$s · from another version of Paint Splash, can\'t be loaded</string>
     <string name="pc_menu_tag">Menu</string>
-    <string name="pc_keys_note">Choose a Wii U button, then press the key for it. If that key is already in use, the two swap, so every Wii U button keeps a key. Esc always opens the settings, %1$s the second window, %2$s full screen. In the settings, the arrow keys, Enter and Esc always work, and so do the keys chosen here.</string>
+    <string name="pc_keys_note">Choose a Wii U button, then press the key for it. If that key is already in use, the two swap; if one would be left without a key, you are asked first. Esc always opens the settings, %1$s the second window, %2$s full screen. In the settings, the arrow keys, Enter and Esc always work, and so do the keys chosen here.</string>
     <string name="teach_title">Controller that is not recognised</string>
     <string name="teach_hint">If a controller does nothing in the game: press its buttons one after another, and from then on it works</string>
     <string name="teach_begin">Press any button on the controller.</string>
@@ -77,4 +77,6 @@
     <string name="pc_update_page">You can download the new version from GitHub:\n%1$s</string>
     <string name="pc_update_open">Open page</string>
     <string name="pc_update_curl">Paint Splash needs the system library libcurl to look for updates, and it was not found. Install it, or download new versions from GitHub:\n%1$s</string>
+    <string name="pc_wii">Wii Remote and Wii U Pro Controller</string>
+    <string name="pc_wii_hint">For these controllers by Bluetooth on Windows and Mac; Linux knows them by itself. Not yet tried with a real one. The DolphinBar is not supported: with one connected, leave this off, or the start can take much longer. Needs a restart.</string>
 </resources>
