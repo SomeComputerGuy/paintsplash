@@ -45,6 +45,7 @@ final class BestSettings {
     private static String value(MainActivity a, String option, int v) {
         if (option.startsWith("res_scale")) return a.resolutionLabel(MainActivity.RES_SCALES[scaleIndex(v)], option.equals("res_scale") ? 720 : 480);
         if (option.equals("shadows")) return a.getString(v == 0 ? R.string.opt_off : v == 1 ? R.string.opt_shadows_near : R.string.opt_shadows_all);
+        if (option.equals("edge_smoothing") && v != 0) return SafeStart.used("smaa", a.prefs.getBoolean("smaa", false) ? 1 : 0) != 0 ? "SMAA" : a.getString(R.string.opt_edge_smoothing_game);
         return a.getString(v != 0 ? R.string.opt_on : R.string.opt_off);
     }
 

@@ -368,7 +368,7 @@
     <string name="best_running">Mesure : %1$d %%\nEncore %2$d secondes environ.\n\nLe jeu est arrêté. L\'appareil peut chauffer.</string>
     <string name="best_found">Mesuré pour « %1$s » à cet endroit. Des endroits plus animés peuvent demander plus :</string>
     <string name="best_lightest">« %1$s » est hors de portée ici, même avec des réglages nettement plus légers. Ceux-ci s\'en approchent le plus. Si le jeu reste lent avec eux, recommencez :</string>
-    <string name="best_step">Un cran plus léger ne suffit pas encore pour « %1$s » sur cette image, mais s\'en approche. Utilisez ceux-ci et continuez à jouer. Si c\'est encore lent, recommencez au milieu du moment lent :</string>
+    <string name="best_step">Un cran plus léger ne suffit pas encore pour « %1$s » sur cette image, mais s\'en approche davantage. Utilisez ceux-ci et continuez à jouer. Si c\'est encore lent, recommencez au milieu du moment lent :</string>
     <string name="best_lightest_same">« %1$s » est hors de portée ici : même des réglages nettement plus légers ne seraient guère plus rapides que les vôtres. Les vôtres restent tels quels. Une fréquence d\'images plus basse aiderait, si vous pouvez en choisir une.</string>
     <string name="best_line">%1$s : %2$s (actuel : %3$s)</string>
     <string name="best_same">Vos réglages sont déjà les meilleurs que cet appareil tienne ici avec « %1$s ».</string>

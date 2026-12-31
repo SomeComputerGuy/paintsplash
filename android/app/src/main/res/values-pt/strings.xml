@@ -364,7 +364,7 @@
     <string name="best_running">A medir: %1$d %%\nFaltam cerca de %2$d segundos.\n\nO jogo está parado. O dispositivo pode aquecer.</string>
     <string name="best_found">Medido para «%1$s» neste sítio. Sítios mais movimentados podem exigir mais:</string>
     <string name="best_lightest">«%1$s» está fora de alcance aqui, mesmo com definições claramente mais leves. Estas são as que mais se aproximam. Se ainda estiver lento com elas, começa de novo:</string>
-    <string name="best_step">Um nível mais leve ainda não chega para «%1$s» nesta imagem, mas aproxima-se. Usa estas e continua a jogar. Se ainda estiver lento, começa de novo a meio do momento lento:</string>
+    <string name="best_step">Um nível mais leve ainda não chega para «%1$s» nesta imagem, mas aproxima-se mais. Usa estas e continua a jogar. Se ainda estiver lento, começa de novo a meio do momento lento:</string>
     <string name="best_lightest_same">«%1$s» está fora de alcance aqui: mesmo definições claramente mais leves mal seriam mais rápidas do que as tuas. As tuas ficam como estão. Uma taxa de fotogramas mais baixa ajudaria, se puderes escolher uma.</string>
     <string name="best_line">%1$s: %2$s (agora: %3$s)</string>
     <string name="best_same">As tuas definições já são as melhores que este dispositivo aguenta aqui com «%1$s».</string>

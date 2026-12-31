@@ -368,7 +368,7 @@
     <string name="best_running">Misurazione: %1$d %%\nAncora %2$d secondi circa.\n\nIl gioco è fermo. Il dispositivo può scaldarsi.</string>
     <string name="best_found">Misurato per «%1$s» in questo posto. Posti più affollati possono richiedere di più:</string>
     <string name="best_lightest">Qui «%1$s» è fuori portata, anche con impostazioni nettamente più leggere. Queste ci si avvicinano di più. Se è ancora lento, ricomincia:</string>
-    <string name="best_step">Un passo più leggero non basta ancora per «%1$s» in questa immagine, ma ci si avvicina. Usa queste e continua a giocare. Se è ancora lento, ricomincia nel mezzo del momento lento:</string>
+    <string name="best_step">Un passo più leggero non basta ancora per «%1$s» in questa immagine, ma ci si avvicina di più. Usa queste e continua a giocare. Se è ancora lento, ricomincia nel mezzo del momento lento:</string>
     <string name="best_lightest_same">Qui «%1$s» è fuori portata: anche impostazioni nettamente più leggere sarebbero appena più veloci delle tue. Le tue restano come sono. Aiuterebbe una frequenza dei fotogrammi più bassa, se puoi sceglierla.</string>
     <string name="best_line">%1$s: %2$s (ora: %3$s)</string>
     <string name="best_same">Le tue impostazioni sono già le migliori che questo dispositivo regge qui con «%1$s».</string>

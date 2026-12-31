@@ -17,7 +17,7 @@ struct Named {
     std::vector<const char*> values;  // none: a resolution
 };
 const std::vector<Named> kNamed = {{"res_scale", "res_group_tv", 0, {}}, {"res_scale_drc", "res_group_pad", 0, {}}, {"shadows", "opt_shadows", 2, {"opt_off", "opt_shadows_near", "opt_shadows_all"}},
-                                   {"depth_of_field", "opt_depth_of_field", 1, {"opt_off", "opt_on"}}, {"edge_smoothing", "opt_edge_smoothing", 1, {"opt_off", "opt_on"}},
+                                   {"depth_of_field", "opt_depth_of_field", 1, {"opt_off", "opt_on"}}, {"edge_smoothing", "opt_edge_smoothing", 1, {"opt_off", "opt_edge_smoothing_game"}},
                                    {"aniso", "opt_aniso", 0, {"opt_off", "opt_on"}}, {"sharp_shadows", "opt_sharp_shadows", 0, {"opt_off", "opt_on"}}};
 
 std::string (*g_scale_name)(int, int) = nullptr;
@@ -25,6 +25,7 @@ std::string (*g_rate_name)() = nullptr;
 bool g_running = false, g_stopping = false;
 
 std::string value_name(const Named& n, int value) {
+    if (value && n.option == std::string("edge_smoothing") && options::number("smaa", 0)) return "SMAA";
     if (n.values.empty()) return g_scale_name(value, n.option == std::string("res_scale") ? 720 : 480);
     return text(n.values[(size_t)std::clamp(value, 0, (int)n.values.size() - 1)]);
 }
