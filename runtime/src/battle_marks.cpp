@@ -16,9 +16,11 @@ namespace battle_marks {
 const char* const kPatch = R"ASM([ColorSplashUSv0]
 moduleMatches = 0x7467d6cf
 0x02633B28 = bla import.battle_marks.Text
+0x02187F74 = bla import.battle_marks.BattleEnds
 [ColorSplashEUv0]
 moduleMatches = 0xca6b9a52
 0x02633C04 = bla import.battle_marks.Text
+0x02187F88 = bla import.battle_marks.BattleEnds
 )ASM";
 
 namespace {
@@ -72,7 +74,7 @@ constexpr uint32_t kUiLayout = 0x288, kUiTurns = 0x190, kUiCards = 0x668, kUiCur
 constexpr uint32_t kLongest = 120, kCallerSaved = 652;
 
 const release::Data kUi{0x100B5F44}, kAlign{0x10092A74};
-const release::Code kSetText{0x02633A30}, kIsShown{0x0263192C}, kCardOf{0x02130128}, kThingOf{0x022035BC}, kCardName{0x0218988C}, kNamed{0x021899A8}, kNamedInRing{0x0260BF3C}, kNamedInQuiz{0x02610D10}, kSortInMenu{0x0241E610}, kSortInShop{0x0261F110};
+const release::Code kSetText{0x02633A30}, kFree{0x0262F958}, kIsShown{0x0263192C}, kCardOf{0x02130128}, kThingOf{0x022035BC}, kCardName{0x0218988C}, kNamed{0x021899A8}, kNamedInRing{0x0260BF3C}, kNamedInQuiz{0x02610D10}, kSortInMenu{0x0241E610}, kSortInShop{0x0261F110};
 
 Marks g_marks;
 bool g_stale = false;
@@ -152,7 +154,8 @@ HLE(battle_marks, Text) {
     const Label* label = label_of(c->r[27], ld32(c->r[1] + kCallerSaved));
     if (label && !strncmp(label->name, "btlSlot", 7)) g_spin = c->r[25];
     c->r[5] = 0;
-    if (const uint32_t ours = card_piles::text(c->r[25]) + hard_mode::text(c->r[25])) {
+    const uint32_t pile = card_piles::text(c->r[25]);
+    if (const uint32_t ours = pile ? pile : hard_mode::text(c->r[25])) {
         c->r[3] = ours;
         return;
     }
@@ -164,5 +167,12 @@ HLE(battle_marks, Text) {
     for (uint32_t p = game_text; s.size() < kLongest && ld16(p); p += 2) s += (char16_t)ld16(p);
     for (size_t i = 0; i <= s.size(); i++) st16(text + 2 * i, s.c_str()[i]);
     c->r[3] = text;
+}
+
+HLE(battle_marks, BattleEnds) {
+    const uint32_t layout = c->r[3];
+    card_piles::battle_ends(c);
+    hard_mode::battle_ends(c);
+    guest_call(c, kFree, {layout});
 }
 }

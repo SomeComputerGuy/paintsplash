@@ -9,7 +9,6 @@
 #include <vector>
 
 #include "game_state.h"
-#include "hard_mode.h"
 #include "release.h"
 #include "runtime.h"
 #include "savestate.h"
@@ -313,7 +312,7 @@ std::string patch() {
     static constexpr struct {
         uint32_t at;
         const char* to;
-    } kHooks[] = {{0x0242B8EC, "LayOut"}, {0x02184D0C, "Moved"}, {0x0242C0A4, "Choose"}, {0x0242C8F0, "Chosen"}, {0x02187F74, "BattleEnds"}};
+    } kHooks[] = {{0x0242B8EC, "LayOut"}, {0x02184D0C, "Moved"}, {0x0242C0A4, "Choose"}, {0x0242C8F0, "Chosen"}};
     std::string text = "[CardPiles]\nmoduleMatches = 0x7467d6cf, 0xca6b9a52\n";
     for (const auto& h : kHooks) {
         char line[96];
@@ -329,6 +328,13 @@ uint32_t text(uint32_t layout) {
     for (uint32_t i = 0; i < kTags; i++)
         if (g_texts[i] && layout == tag(i)) return g_texts[i];
     return 0;
+}
+
+void battle_ends(Cpu* c) {
+    g_heads.clear();
+    g_piles.clear();
+    g_taken = 0;
+    free_tags(c);
 }
 
 HLE(card_piles, LayOut) {
@@ -400,15 +406,5 @@ HLE(card_piles, Chosen) {
         }
     }
     guest_call(c, kNeighbour, {panel, at});
-}
-
-HLE(card_piles, BattleEnds) {
-    const uint32_t layout = c->r[3];
-    g_heads.clear();
-    g_piles.clear();
-    g_taken = 0;
-    free_tags(c);
-    hard_mode::battle_ends(c);
-    guest_call(c, kFree, {layout});
 }
 }
