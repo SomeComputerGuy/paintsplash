@@ -22,6 +22,7 @@ bool changed(Window window);  // whether the display has HDR, since the last que
 bool choose(Window window, const std::vector<VkSurfaceFormatKHR>& offered, VkSurfaceFormatKHR& to);
 void refused(Window window, VkResult why);  // the window that choose() asked for
 void created(Window window, const VkSurfaceFormatKHR& format, bool on);
+void closed(Window window);
 void tell_peak(Window window, VkSwapchainKHR swapchain, bool made);  // to the display, when it is another one than before
 void push(Window window, float to[4], float scale);  // for present_hdr.frag; `scale`: what the picture's points are multiplied by first
 void encode(Window window, float (&colour)[3]);  // a colour for the window's points, as present_hdr.frag does it

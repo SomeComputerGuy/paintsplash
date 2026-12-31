@@ -159,7 +159,7 @@ void tell_hdr(const ANativeWindow& w) {
     on = SDL_GetBooleanProperty(window, SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN, false);
 #ifdef _WIN32
     white = 80 * SDL_GetFloatProperty(window, SDL_PROP_WINDOW_SDR_WHITE_LEVEL_FLOAT, 1);
-    windows_hdr::read(SDL_GetPointerProperty(window, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr), on, white, peak);
+    windows_hdr::read(SDL_GetPointerProperty(window, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr), &w == &g_pad, on, white, peak);
 #else
     // X11: the driver's formats decide alone. In the Steam Deck's Game Mode gamescope's layer leaves HDR out of them when the display has none or SteamOS has it off.
     // Wayland: 203 cd/m2 is the white of an HDR picture, the desktop shows it as bright as the white of other windows

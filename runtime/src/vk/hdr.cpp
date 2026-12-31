@@ -167,6 +167,8 @@ void created(Window window, const VkSurfaceFormatKHR& format, bool on) {
     LOG("[hdr] the %s window shows %s", kNames[window], out == Out::Pq ? "HDR10" : out == Out::Linear ? "scRGB" : "the normal range");
 }
 
+void closed(Window window) { g_windows[window].out = Out::Normal; }
+
 // only for HDR10: with it MoltenVK would let macOS change a linear picture once more
 void tell_peak(Window window, VkSwapchainKHR swapchain, bool made) {
     State& at = g_windows[window];

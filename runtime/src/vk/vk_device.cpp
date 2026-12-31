@@ -1879,6 +1879,7 @@ void swapchain_failed(Swapchain& sc, VkResult r) {
 }
 
 void destroy_swapchain(Swapchain& sc, bool keepSurface) {
+    hdr::closed(&sc == &g_sc ? hdr::kGame : hdr::kSecond);
     destroy_swapchain_objects(sc);
     if (sc.sc) vkDestroySwapchainKHR(R.device, sc.sc, nullptr);
     sc.sc = VK_NULL_HANDLE;

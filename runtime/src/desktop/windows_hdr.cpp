@@ -90,30 +90,36 @@ bool read_white(HMONITOR monitor, float& white) {
 
 }  // namespace
 
-void read(void* window, bool& on, float& white, float& peak) {
+void read(void* window, bool second, bool& on, float& white, float& peak) {
+    struct Known {
+        HMONITOR monitor = nullptr;
+        bool colours = false, on = false, level = false;
+        float white = 0, peak = 0;
+        ULONGLONG next = 0;
+    };
     static IDXGIFactory1* factory = nullptr;
-    static HMONITOR before = nullptr;
-    static bool knowsOn = false, wasOn = false, knowsWhite = false;
-    static float wasWhite = 0, wasPeak = 0;
-    static ULONGLONG next = 0;
+    static Known windows[2];
     if (!window) return;
     const HMONITOR monitor = MonitorFromWindow((HWND)window, MONITOR_DEFAULTTONEAREST);
     // a factory shows the monitors as they were when it was made
-    const bool stale = !factory || !factory->IsCurrent();
-    if (stale || monitor != before) {
-        if (stale && factory) factory->Release();
-        if (stale) factory = new_factory();
-        knowsOn = factory && read_colours(factory, monitor, wasOn, wasPeak);
-        before = monitor;
-        next = 0;
+    if (!factory || !factory->IsCurrent()) {
+        if (factory) factory->Release();
+        factory = new_factory();
+        for (Known& k : windows) k = {};
     }
-    if (knowsOn) on = wasOn, peak = wasPeak;
+    Known& known = windows[second];
+    if (monitor != known.monitor) {
+        known = {};
+        known.monitor = monitor;
+        known.colours = factory && read_colours(factory, monitor, known.on, known.peak);
+    }
+    if (known.colours) on = known.on, peak = known.peak;
     if (!on) return;
-    if (const ULONGLONG now = GetTickCount64(); now >= next) {
-        knowsWhite = read_white(monitor, wasWhite);
-        next = now + kLookAgain;
+    if (const ULONGLONG now = GetTickCount64(); now >= known.next) {
+        known.level = read_white(monitor, known.white);
+        known.next = now + kLookAgain;
     }
-    if (knowsWhite) white = wasWhite;
+    if (known.level) white = known.white;
 }
 
 }  // namespace desktop::windows_hdr
