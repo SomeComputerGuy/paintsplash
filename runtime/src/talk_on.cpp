@@ -1,10 +1,11 @@
-// While A or a finger stays down, a page of talk that waits for A goes on by itself. Idea from ZeldaWWHDRecomp (MPL-2.0).
+// While A or a finger stays down, a page of talk that waits for A goes on by itself; while R runs through speech, at once, also with A held. Idea from ZeldaWWHDRecomp (MPL-2.0).
 // Only the talk's own question "was A pressed?" is answered: the game sees no press, so nothing else can happen.
 #include "talk_on.h"
 
 #include <atomic>
 #include <chrono>
 
+#include "fast_scene.h"
 #include "input.h"
 #include "release.h"
 #include "runtime.h"
@@ -50,6 +51,6 @@ HLE(paintsplash, TalkWaits) {
     g_text = text;
     g_place = place;
     g_last = now;
-    c->r[3] = pressed || (g_on && g_down && now - g_since.load() >= kHold && now - g_from >= kSeen);
+    c->r[3] = pressed || fast_scene::races() || (g_on && g_down && now - g_since.load() >= kHold && now - g_from >= kSeen);
 }
 }
