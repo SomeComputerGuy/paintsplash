@@ -22,9 +22,11 @@ std::string small(std::string s) {
     return s;
 }
 
+bool title_folder(const std::string& name) { return name.size() == 8 && name[0] == '1' && name.find_first_not_of("0123456789abcdef") == name.npos; }
+
 uint64_t title_in(const std::string& folder) {
     const std::string name = small(folder);
-    if (name.size() != 8 || name.find_first_not_of("0123456789abcdef") != name.npos) return 0;
+    if (!title_folder(name)) return 0;
     const uint64_t title = 0x0005000000000000ull | strtoull(name.c_str(), nullptr, 16);
     release::Id id;
     return release::of_title(title, id) ? title : 0;
@@ -35,6 +37,13 @@ uint64_t title_of(const fs::path& at) {
     for (auto it = parts.rbegin(); it != parts.rend(); ++it)
         if (const uint64_t title = title_in(it->string())) return title;
     return 0;
+}
+
+// TITLE/user/ACCOUNT of a game that is not this one
+bool other_game(const fs::path& account) {
+    const fs::path user = account.parent_path();
+    const std::string title = small(user.parent_path().filename().string());
+    return small(user.filename().string()) == "user" && title_folder(title) && !title_in(title);
 }
 
 // the large folders of an emulator that hold no saves
@@ -103,7 +112,7 @@ Found look(const fs::path& chosen, uint64_t title) {
     for (int seen = 0; !open.empty() && seen < kMostFolders; seen++) {
         const auto [folder, depth] = open.front();
         open.pop_front();
-        if (const fs::path data = folder / "data00.bin"; fs::is_regular_file(data, e)) all.push_back({folder, title_of(folder), fs::last_write_time(data, e)});
+        if (const fs::path data = folder / "data00.bin"; fs::is_regular_file(data, e) && !other_game(folder)) all.push_back({folder, title_of(folder), fs::last_write_time(data, e)});
         if (depth == kDepth) continue;
         std::error_code f;
         for (fs::directory_iterator it(folder, f), end; !f && it != end; it.increment(f)) {

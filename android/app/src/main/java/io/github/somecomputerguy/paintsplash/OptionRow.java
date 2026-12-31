@@ -1,6 +1,8 @@
 package io.github.somecomputerguy.paintsplash;
 
 import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -13,12 +15,32 @@ final class OptionRow extends LinearLayout {
     private static final int BESIDE = 0, COLUMN = 1, BELOW = 2;
     private final int gap;
     private int form;
+    private Runnable reset;
 
     OptionRow(Context c, int gap) {
         super(c);
         this.gap = gap;
         setBaselineAligned(false);
     }
+
+    /** the option is not at its default: a dot, and how it gets back there */
+    void changed(Runnable reset) {
+        this.reset = reset;
+        invalidate();
+    }
+
+    Runnable reset() { return isEnabled() ? reset : null; }
+
+    @Override
+    protected void dispatchDraw(Canvas c) {
+        super.dispatchDraw(c);
+        if (reset() == null) return;
+        float unit = gap / OptionsMenu.ROW_GAP;
+        DOT.setColor(0xFFD9480F);
+        c.drawCircle(9.5f * unit, getHeight() / 2f, 4.5f * unit, DOT);
+    }
+
+    private static final Paint DOT = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     void reach(View button) {
         setOnKeyListener((v, code, e) -> e.getAction() == KeyEvent.ACTION_DOWN

@@ -28,6 +28,7 @@
 #include "options.h"
 #include "pointer.h"
 #include "wayland_startup.h"
+#include "windows_hdr.h"
 
 struct ANativeWindow {
     SDL_Window* sdl = nullptr;
@@ -125,9 +126,21 @@ SDL_WindowFlags flags() {
     return kGraphics | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (hidden && !g_shown ? SDL_WINDOW_HIDDEN : 0);
 }
 
-// on X11 the driver's formats decide alone: gamescope offers HDR there
-bool display_has_hdr() {
-    return !strcmp(SDL_GetCurrentVideoDriver(), "x11") || SDL_GetBooleanProperty(SDL_GetWindowProperties(g_game.sdl), SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN, false);
+void tell_hdr() {
+    const SDL_PropertiesID window = SDL_GetWindowProperties(g_game.sdl);
+    bool on = SDL_GetBooleanProperty(window, SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN, false);
+    float white = 0;
+    const float headroom = SDL_GetFloatProperty(window, SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT, 0);
+#ifdef _WIN32
+    white = 80 * SDL_GetFloatProperty(window, SDL_PROP_WINDOW_SDR_WHITE_LEVEL_FLOAT, 1);
+    windows_hdr::read(SDL_GetPointerProperty(window, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr), on, options::saved("hdr", 0) ? &white : nullptr);
+#elif defined(__linux__)
+    // X11: the driver's formats decide alone, gamescope offers HDR there and shows it on a normal display too.
+    // Wayland: 203 cd/m2 is the white of an HDR picture, the desktop shows it as bright as the white of other windows
+    if (!strcmp(SDL_GetCurrentVideoDriver(), "x11")) on = true;
+    else white = 203;
+#endif
+    gfx::set_hdr_display(on, on ? white : 0, headroom);
 }
 
 void read_size(ANativeWindow& w) {
@@ -529,7 +542,7 @@ void tick() {
         LOG("[window] the display shows %.2f pictures a second", hz);
         if (options::number("frame_rate", 0)) lossless::apply();
     }
-    if (g_game.sdl) gfx::set_hdr_display(display_has_hdr());
+    if (g_game.sdl) tell_hdr();
     const Uint64 now = SDL_GetTicks();
     if (g_resized && now - g_resized >= kSizeSettles) {
         g_resized = 0;

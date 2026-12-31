@@ -124,6 +124,15 @@ final class Profiles {
         return v instanceof Integer && (Integer) v >= 0 && (Integer) v < COUNT ? (Integer) v : device;
     }
 
+    /** the default of an option: what the profile in use gives it, with Custom that of this device's own profile */
+    @SuppressWarnings("unchecked")
+    static <T> T usual(int profile, int device, String key, T plain) {
+        for (Object[] kv : values(profile == CUSTOM ? device : profile)) if (kv[0].equals(key)) return (T) kv[1];
+        return plain;
+    }
+
+    static <T> T usual(SharedPreferences p, String key, T plain) { return usual(current(p), thisDevice(), key, plain); }
+
     static int current(SharedPreferences p) { return current(p.getAll(), thisDevice()); }
 
     static int afterChange(int profile, String key, Object value) {

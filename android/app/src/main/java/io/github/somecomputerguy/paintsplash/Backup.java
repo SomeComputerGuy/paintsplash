@@ -305,6 +305,7 @@ final class Backup {
                 if (save && f.aside != null) {
                     deleteTree(incoming);
                     copyTree(f.aside, incoming);
+                    if (!Native.keepSave(Folders.save(base).getPath(), base.getPath())) throw new IOException("the save of now cannot be kept (ENOSPC)");
                 } else if (save) stageSave(cr, f, incoming);
                 if (states) skipped = importStates(cr, f, base, gameId);
                 if (save) putSaveInPlace(base, incoming);
@@ -374,7 +375,46 @@ final class Backup {
         }
     }
 
-    static Found fromAside(File dir) {
+    // what kept_saves.cpp keeps beside the program's own files
+    private static final Pattern KEPT_NAME = Pattern.compile("save-kept-\\d{8}-\\d{6}(-\\d+)?"), LATEST_NAME = Pattern.compile("save-latest(-copying)?");
+
+    static final class Kept {
+        final File folder;
+        final long at;
+        final boolean imported;
+
+        Kept(File folder, long at, boolean imported) {
+            this.folder = folder;
+            this.at = at;
+            this.imported = imported;
+        }
+    }
+
+    /** the last saves the game has replaced, and those an import has replaced: the newest first */
+    static List<Kept> kept(File base) {
+        List<Kept> l = new ArrayList<>();
+        for (File f : keptByGame(base)) l.add(new Kept(f, Native.folderChanged(Folders.SAVE, f.getPath()) * 1000, false));
+        for (File f : setAside(base)) l.add(new Kept(f, setAsideAt(f), true));
+        l.sort((a, b) -> Long.compare(b.at, a.at));
+        return l;
+    }
+
+    private static List<File> keptByGame(File base) {
+        File[] in = base.listFiles((d, n) -> KEPT_NAME.matcher(n).matches());
+        List<File> l = new ArrayList<>();
+        if (in != null) for (File f : in) if (holdsSave(f)) l.add(f);
+        l.sort((a, b) -> b.getName().compareTo(a.getName()));
+        return l;
+    }
+
+    static Found fromCemu(CemuSave save) {
+        Found f = new Found();
+        f.saveUser = save.user;
+        f.saveCommon = save.common;
+        return f;
+    }
+
+    static Found fromKept(File dir) {
         Found f = new Found();
         f.aside = dir;
         String[] user = new File(dir, "user").list();
@@ -406,6 +446,7 @@ final class Backup {
     private static boolean nameAside(File base, File last, long at) throws IOException {
         boolean foreign = giveBack(last, Folders.save(base)), spare = !holdsSave(last);
         for (File f : setAside(base)) spare |= !f.equals(last) && same(f, last);
+        for (File f : keptByGame(base)) spare |= same(f, last);
         spare &= !foreign;
         if (spare) {
             if (!last.renameTo(tombstone(last))) return false;
@@ -430,6 +471,7 @@ final class Backup {
             copy(in, out);
             out.getFD().sync();
         }
+        to.setLastModified(from.lastModified());
     }
 
     // everything copied: swap the folders
@@ -563,7 +605,7 @@ final class Backup {
             if (in != null)
                 for (String n : in) {
                     if (n.endsWith(REMOVING)) n = n.substring(0, n.length() - REMOVING.length());
-                    if (ASIDE_NAME.matcher(n).matches()) all.add(new File(where, n));
+                    if (ASIDE_NAME.matcher(n).matches() || KEPT_NAME.matcher(n).matches() || LATEST_NAME.matcher(n).matches()) all.add(new File(where, n));
                 }
             all.add(new File(where, "save-importing"));
         }

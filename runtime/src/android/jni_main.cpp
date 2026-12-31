@@ -52,6 +52,7 @@
 #include "../platform.h"
 #include "../release.h"
 #include "../runtime.h"
+#include "../kept_saves.h"
 #include "../savestate.h"
 #include "../setup_songs.h"
 #include "../sound_volume.h"
@@ -562,6 +563,7 @@ JNI_FN(void, start)(JNIEnv* env, jclass, jstring gameDir, jstring saveDir, jstri
         }).detach();
         return;
     }
+    kept_saves::start(work);
     std::thread([] {
         platform::set_thread_name("boot");
         LOG("[boot] game %s, saves %s, caches %s", config::game_dir.c_str(), config::save_dir.c_str(), config::cache_dir.c_str());
@@ -817,6 +819,8 @@ JNI_FN(jobjectArray, saveSlotInfo)(JNIEnv* env, jclass, jint slot) {
 }
 JNI_FN(jstring, saveKey)(JNIEnv* env, jclass, jstring dir) { return env->NewStringUTF(std::to_string(ss::save_key(jstr(env, dir))).c_str()); }
 JNI_FN(void, saveState)(JNIEnv*, jclass, jint slot) { ss::request_save(slot); }
+JNI_FN(jboolean, deleteState)(JNIEnv*, jclass, jint slot) { return ss::delete_state(slot); }
+JNI_FN(jboolean, keepSave)(JNIEnv* env, jclass, jstring saveDir, jstring home) { return kept_saves::put_aside(jstr(env, saveDir), jstr(env, home)); }
 JNI_FN(void, loadState)(JNIEnv*, jclass, jint slot) { ss::request_load(slot); }
 // the picker at start: armed before start(), released by "Start game" (or by the load)
 JNI_FN(void, setStartHold)(JNIEnv*, jclass, jboolean on) { ss::set_start_hold(on); }

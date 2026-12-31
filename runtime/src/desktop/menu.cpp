@@ -228,7 +228,7 @@ std::vector<Row> resolutions() {
     return {title("opt_page_res"), heading("res_group_tv"), resolution("opt_resolution", "res_scale", 720), dynamic, heading("res_group_pad"), resolution("opt_resolution", "res_scale_drc", 480)};
 }
 
-constexpr int kHdrWhites[] = {80, 100, 120, 150, 200, 250, 300, 400, 500};
+constexpr int kHdrWhites[] = {0, 80, 100, 120, 150, 200, 250, 300, 400, 500};
 
 Row hdr() {
     Row r = toggle("opt_hdr", "opt_hdr_hint", "hdr", false);
@@ -268,9 +268,9 @@ std::vector<Row> quality() {
             toggle("opt_aniso", "opt_aniso_hint", "aniso", false), toggle("opt_fast_shaders", "opt_fast_shaders_hint", "fast_shaders", false)};
     if (options::saved("hdr", 0)) {
         std::vector<std::string> whites;
-        for (int w : kHdrWhites) whites.push_back(std::to_string(w) + " cd/m²");
+        for (int w : kHdrWhites) whites.push_back(w ? std::to_string(w) + " cd/m²" : text("res_auto"));
         const auto at = std::find_if(rows.begin(), rows.end(), [](const Row& r) { return r.label == text("opt_aniso"); });
-        rows.insert(at, choice("opt_hdr_white", "opt_hdr_white_hint", "hdr_white", kHdrWhites, whites, 200));
+        rows.insert(at, choice("opt_hdr_white", "opt_hdr_white_hint", "hdr_white", kHdrWhites, whites, 0));
     }
     return rows;
 }

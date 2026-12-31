@@ -10,12 +10,17 @@ final class GameCheck {
     static final String[] RELEASES = {"CS-JPN", "CS-USA", "CS-EUR"};
 
     static String release(File game) {
+        int i = java.util.Arrays.asList(TITLE_IDS).indexOf(title(game));
+        return i < 0 ? "" : RELEASES[i];
+    }
+
+    static String title(File game) {
         try {
             String x = new String(java.nio.file.Files.readAllBytes(new File(game, "meta/meta.xml").toPath()), java.nio.charset.StandardCharsets.UTF_8);
             java.util.regex.Matcher id = java.util.regex.Pattern.compile("<title_id[^>]*>([0-9A-Fa-f]+)<").matcher(x);
             if (id.find())
                 for (int i = 0; i < TITLE_IDS.length; i++)
-                    if (id.group(1).equalsIgnoreCase(TITLE_IDS[i])) return RELEASES[i];
+                    if (id.group(1).equalsIgnoreCase(TITLE_IDS[i])) return TITLE_IDS[i];
         } catch (java.io.IOException ignored) {
         }
         return "";

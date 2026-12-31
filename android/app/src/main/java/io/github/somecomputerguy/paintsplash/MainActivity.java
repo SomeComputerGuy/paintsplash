@@ -214,20 +214,35 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         prefs.edit().putString("language", l).commit();
     }
 
+    private boolean holdRestart, restartHeld;
+
+    /** several options at once: one question for a restart, at the end */
+    void oneRestart(Runnable changes) {
+        holdRestart = true;
+        restartHeld = false;
+        changes.run();
+        holdRestart = false;
+        if (restartHeld) askRestartFor(R.string.opt_reset_page);
+    }
+
+    private void askRestartFor(int title) {
+        restartHeld = true;
+        if (holdRestart) return;
+        new GameDialog(this).title(title).message(R.string.record_thread_restart)
+                .button(R.string.gpu_driver_later, null)
+                .button(R.string.res_restart_now, this::restartApp).show();
+    }
+
     // the command recording thread applies from the next start
     void setRecordThread(boolean on) {
         prefs.edit().putInt("record_thread", on ? 0 : MenuRules.RECORD_THREAD_OFF).commit();
-        new GameDialog(this).title(R.string.opt_record_thread).message(R.string.record_thread_restart)
-                .button(R.string.gpu_driver_later, null)
-                .button(R.string.res_restart_now, this::restartApp).show();
+        askRestartFor(R.string.opt_record_thread);
     }
 
     void setExtraThread(boolean on) {
         prefs.edit().putBoolean("extra_thread", on).commit();
         if (on == "1".equals(Os.getenv("PAINTSPLASH_EXTRA_THREAD"))) return;
-        new GameDialog(this).title(R.string.opt_extra_thread).message(R.string.record_thread_restart)
-                .button(R.string.gpu_driver_later, null)
-                .button(R.string.res_restart_now, this::restartApp).show();
+        askRestartFor(R.string.opt_extra_thread);
     }
 
     static final int HDR_WHITE = 200;
@@ -236,9 +251,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void setHdr(boolean on) {
         prefs.edit().putBoolean("hdr", on).commit();
         if (on == "1".equals(Os.getenv("PAINTSPLASH_HDR"))) return;
-        new GameDialog(this).title(R.string.opt_hdr).message(R.string.record_thread_restart)
-                .button(R.string.gpu_driver_later, null)
-                .button(R.string.res_restart_now, this::restartApp).show();
+        askRestartFor(R.string.opt_hdr);
     }
 
     void setHdrWhite(int nits) {
@@ -1843,7 +1856,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         return Pictures.second(Displays.second(c, android.view.Display.DEFAULT_DISPLAY) != null, p.getInt("single_screen", 0) == Pictures.SINGLE_ON, false);
     }
 
-    int screenOrientation() { return MenuRules.orientation(prefs.getInt("screen_orientation", -1), secondDisplay(this, prefs)); }
+    int screenOrientation() { return orientationOf(prefs.getInt("screen_orientation", -1)); }
+
+    int orientationOf(int saved) { return MenuRules.orientation(saved, secondDisplay(this, prefs)); }
 
     void setScreenOrientation(int o) {
         prefs.edit().putInt("screen_orientation", MenuRules.pick(o, MenuRules.ORIENT_UPSIDE_DOWN + 1, MenuRules.ORIENT_AUTO)).apply();
@@ -1889,9 +1904,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     boolean bothOffered() { return !safeStart && !tv && !tvOutput.elsewhere() && tvDisplay() == null && secondDisplay() == null && roomForBoth(); }
 
-    boolean bothSetting() {
+    boolean bothSetting() { return prefs.getBoolean("both_below", bothUsual()); }
+
+    boolean bothUsual() {
         android.graphics.Rect r = getWindowManager().getCurrentWindowMetrics().getBounds();
-        return prefs.getBoolean("both_below", Pictures.bothAtFirst(r.width(), r.height()));
+        return Pictures.bothAtFirst(r.width(), r.height());
     }
 
     void setBoth(boolean on) {
@@ -3936,7 +3953,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // ------------------------------------------------------------------ import / export
     // the game save (files/save) and the save states (files/states) to and from a folder the user picks
     static final int PICK_FOLDER = 14, ALLOW_FOLDERS = 15, ALLOW_FILES = 16;
-    static final int PICK_EXPORT = 2, PICK_ARCHIVE_FILES = 6, PICK_ARCHIVE_FOLDER = 12;
+    static final int PICK_EXPORT = 2, PICK_ARCHIVE_FILES = 6, PICK_ARCHIVE_FOLDER = 12, PICK_CEMU = 19;
     private boolean exportSave = true, exportStates = true, exportSettings = true;
 
     void backUp() {
@@ -4057,7 +4074,28 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 }).show();
     }
 
-    void restoreAside(File dir) { chooseWhatToImport(Backup.fromAside(dir)); }
+    void bringBack(File kept) { runImport(Backup.fromKept(kept), true, false, false); }
+
+    void pickCemuFolder() { startPicker(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PICK_CEMU); }
+
+    private void importCemu(android.net.Uri tree) {
+        final CemuSave[] found = {null};
+        String title = GameCheck.title(new File(gameDir()));
+        withProgress(R.string.backup_scanning, () -> {
+            found[0] = CemuSave.look("file".equals(tree.getScheme()) ? new CemuSave.Folder(new File(tree.getPath())) : new CemuSave.Document(getContentResolver(), tree), title);
+            return "";
+        }, r -> {
+            if (r.startsWith("!")) info(getString(R.string.backup_failed, r.substring(1)));
+            else if (found[0].seen == CemuSave.NOTHING) info(getString(R.string.backup_cemu_none));
+            else if (found[0].seen == CemuSave.OTHER_REGION) info(getString(R.string.backup_cemu_region, region(found[0].title), region(title)));
+            else if (found[0].seen == CemuSave.DAMAGED) info(getString(R.string.backup_cemu_damaged));
+            else chooseWhatToImport(Backup.fromCemu(found[0]));
+        });
+    }
+
+    private String region(String title) {
+        return getString(title.equals(GameCheck.TITLE_IDS[0]) ? R.string.region_jpn : title.equals(GameCheck.TITLE_IDS[1]) ? R.string.region_usa : R.string.region_eur);
+    }
 
     private void importFiles(List<android.net.Uri> uris) {
         List<String> names = new ArrayList<>();
@@ -4286,6 +4324,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         if (request == PICK_ARCHIVE_FOLDER && result == RESULT_OK && data != null && data.getData() != null) {
             extractFromFolder(data.getData());
+            return;
+        }
+        if (request == PICK_CEMU) {
+            if (result == RESULT_OK && data != null && data.getData() != null) importCemu(data.getData());
             return;
         }
         if (request == PICK_IMPORT_FILES) {
