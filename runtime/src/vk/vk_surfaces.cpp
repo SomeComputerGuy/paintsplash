@@ -236,14 +236,11 @@ void drc_physical(uint32_t& w, uint32_t& h) {
 // this description: Recolored by Flunnk, https://github.com/Flunnk/Recolored, MPL-2.0). All three change together.
 static std::atomic<bool> g_sharp_shadows{false};
 static std::atomic<float> g_sun_scale{1.0f};
-enum class SunRoom { NotAsked, Yes, No, NotYet };  // NotYet: asked again in a level
-static std::atomic<bool> g_game_loaded{false};  // a level was drawn for a while: the game holds its memory
-static std::atomic<bool> g_sun_waits{false};  // the larger ones come at the next loading, not in the middle of play
-static std::atomic<SunRoom> g_sun_room{SunRoom::NotAsked};  // asked when the option comes on
+static std::atomic<bool> g_no_sun_memory{false};  // the larger maps could not be made
 float sun_map_scale() { return g_sun_scale; }
 bool sharp_shadows() { return g_sharp_shadows.load(std::memory_order_relaxed); }
 void set_sharp_shadows(bool v) {
-    if (g_sharp_shadows.exchange(v) != v) g_sun_waits = false, g_sun_room = SunRoom::NotAsked;
+    if (g_sharp_shadows.exchange(v) != v) g_no_sun_memory = false;
     LOG("[gfx] sharper sun shadows %s", v ? "on" : "off");
 }
 bool is_sun_map(const Surface* s) { return s->width == 1024 && s->height == 1024 && s->format == 0x80E && s->slices == 1 && s->mips <= 1; }
@@ -253,39 +250,15 @@ static void set_sun_scale(float to) {
     forget_remembered_draws();  // their pipelines (pixel_module)
 }
 void refuse_larger_sun_maps() {
-    if (g_sun_room.exchange(SunRoom::No) == SunRoom::No) return;
+    if (g_no_sun_memory.exchange(true)) return;
     LOG("[gfx] no memory for sharper sun shadows: the game's own size");
 }
-// before the larger ones are made: the three pictures grow by 45 MB together, the pieces of the interpolated pictures (reproj_shading.h) by
-// at most 24 MB for each picture shown
-static bool room_for_larger_sun_maps() {
-    if (SunRoom known = g_sun_room; known != SunRoom::NotAsked) return known == SunRoom::Yes;
-    if (!R.props.limits.maxImageDimension2D) return true;  // no device yet: not the moment to ask
-    constexpr int kSpare = 96;   // below this the textures are given back too (evict_textures)
-    constexpr int kGame = 1040;  // what app and game take up to Port Prisma (Tegra X1, 1080p: 1529 MB available with the app closed, 489 there)
-    const int room = memory_room(), to_come = g_game_loaded ? 0 : kGame;
-    const int needed = kSpare + 45 + (rp::enabled() ? 24 * rp::multiplier() : 0) + to_come;
-    // interpolated pictures put up to four pieces of a map side by side (reproj_shading.h)
-    const bool fits = R.props.limits.maxImageDimension2D >= 4 * 2048 && (g_sun_scale != 1.0f || room < 0 || room >= needed);
-    SunRoom before = SunRoom::NotAsked;
-    if (!g_sun_room.compare_exchange_strong(before, fits ? SunRoom::Yes : to_come ? SunRoom::NotYet : SunRoom::No)) return before == SunRoom::Yes;
-    if (!fits) LOG("[gfx] sharper sun shadows stay at the game's own size: %d MB free, %d needed", room, needed);
-    return fits;
-}
-bool sharp_shadows_left_out() { return sharp_shadows() && shadows() && !room_for_larger_sun_maps() && g_sun_room == SunRoom::No; }
+bool sharp_shadows_left_out() { return sharp_shadows() && shadows() && g_no_sun_memory; }
 static void latch_sun_scale() {
-    constexpr int kAWhile = 300;  // pictures
-    static int drawn = 0;
-    static unsigned loads = 0;
-    using namespace game_state;
-    const uint32_t state = now();
-    if (const unsigned n = ss::load_count(); n != loads) loads = n, drawn = 0;
-    if ((state & (kReady | kTitle | kFading)) == kReady && ++drawn >= kAWhile) g_game_loaded = true;
-    if (SunRoom early = SunRoom::NotYet; g_game_loaded && g_sun_room.compare_exchange_strong(early, SunRoom::NotAsked)) g_sun_waits = true;
-    if ((state & (kFading | kPlaying)) == kFading) g_sun_waits = false;
     const bool on = sharp_shadows() && shadows();
-    if (!on) g_sun_room = SunRoom::NotAsked;
-    set_sun_scale(on && room_for_larger_sun_maps() && !g_sun_waits ? 2.0f : 1.0f);
+    if (!on) g_no_sun_memory = false;
+    // interpolated pictures put up to four pieces of a map side by side (reproj_shading.h)
+    set_sun_scale(on && !g_no_sun_memory && R.props.limits.maxImageDimension2D >= 4 * 2048 ? 2.0f : 1.0f);
 }
 void first_draw_begins() { latch_sun_scale(); }
 
