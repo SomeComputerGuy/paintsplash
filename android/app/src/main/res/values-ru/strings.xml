@@ -620,14 +620,24 @@
     <string name="opt_audio_boost">Усиление громкости</string>
     <string name="opt_audio_boost_hint">Делает игру громче. Громкие моменты сглаживаются, чтобы звук не трещал.</string>
     <string name="opt_audio_boost_db">+%1$d дБ</string>
+    <string name="opt_surround">Объёмный звук</string>
+    <string name="opt_surround_hint">Выводит звук игры на колонки 5.1, если они подключены: эффекты слышны и сзади, музыка — вокруг. Иначе звук остаётся стерео.</string>
+    <string name="opt_speaker_test">Проверка колонок</string>
+    <string name="opt_speaker_test_hint">По очереди выводит короткий звук на каждую колонку и показывает её название</string>
+    <string name="speaker_front_left">Передняя левая</string>
+    <string name="speaker_centre">Центральная</string>
+    <string name="speaker_front_right">Передняя правая</string>
+    <string name="speaker_back_right">Задняя правая</string>
+    <string name="speaker_back_left">Задняя левая</string>
+    <string name="speaker_bass">Низкие частоты</string>
+    <string name="speaker_left">Левая</string>
+    <string name="speaker_right">Правая</string>
     <string name="fg_needs_rate">Эти настройки действуют, когда в «Частота кадров» выбрана частота Lossless.</string>
     <string name="opt_rumble_test">Проверить вибрацию</string>
     <string name="quit_confirm">Выйти из игры сейчас?</string>
     <string name="opt_text_size">Размер текста</string>
     <string name="opt_text_size_hint">Размер текстов приложения, не игры. Меню меняется сразу, остальные страницы — при следующем запуске.</string>
     <string name="opt_orientation">Ориентация экрана</string>
-    <string name="opt_surround">Объёмный звук</string>
-    <string name="opt_surround_hint">Выводит звук игры на колонки 5.1, если они подключены: эффекты слышны и сзади, музыка — вокруг. Иначе звук остаётся стерео.</string>
     <string name="opt_orientation_hint">«Авто» переворачивает изображение, когда вы переворачиваете устройство.</string>
     <string-array name="orientation_modes">
         <item>Авто</item>

@@ -158,6 +158,6 @@
 
 - Music and Effects volume
 - Volume boost
+- Surround sound (5.1) for speakers behind and beside you, off by default, with a speaker test
 - GamePad speaker sounds
 - Restart button in the settings (Game, If something goes wrong)
-- Surround sound (5.1) for speakers behind and beside you, off by default

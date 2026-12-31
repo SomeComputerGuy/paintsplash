@@ -624,14 +624,24 @@
     <string name="opt_audio_boost">Reforço de volume</string>
     <string name="opt_audio_boost_hint">Aumenta o volume do jogo. Os momentos mais altos são limitados para não estalarem.</string>
     <string name="opt_audio_boost_db">+%1$d dB</string>
+    <string name="opt_surround">Som surround</string>
+    <string name="opt_surround_hint">Reproduz o jogo em colunas 5.1 quando estão ligadas: efeitos também por trás, música a toda a volta. Caso contrário, o som fica em estéreo.</string>
+    <string name="opt_speaker_test">Teste das colunas</string>
+    <string name="opt_speaker_test_hint">Reproduz um som curto em cada coluna, uma de cada vez, e mostra o nome</string>
+    <string name="speaker_front_left">Frente esquerda</string>
+    <string name="speaker_centre">Centro</string>
+    <string name="speaker_front_right">Frente direita</string>
+    <string name="speaker_back_right">Trás direita</string>
+    <string name="speaker_back_left">Trás esquerda</string>
+    <string name="speaker_bass">Graves</string>
+    <string name="speaker_left">Esquerda</string>
+    <string name="speaker_right">Direita</string>
     <string name="fg_needs_rate">Estas definições aplicam-se quando a taxa de fotogramas está num valor Lossless.</string>
     <string name="opt_rumble_test">Testar vibração</string>
     <string name="quit_confirm">Sair do jogo agora?</string>
     <string name="opt_text_size">Tamanho do texto</string>
     <string name="opt_text_size_hint">Tamanho dos textos da aplicação, não dos do jogo. O menu muda logo; as outras páginas, no próximo arranque.</string>
     <string name="opt_orientation">Orientação do ecrã</string>
-    <string name="opt_surround">Som surround</string>
-    <string name="opt_surround_hint">Reproduz o jogo em colunas 5.1 quando estão ligadas: efeitos também por trás, música a toda a volta. Caso contrário, o som fica em estéreo.</string>
     <string name="opt_orientation_hint">Automática vira a imagem quando viras o dispositivo ao contrário.</string>
     <string-array name="orientation_modes">
         <item>Automática</item>

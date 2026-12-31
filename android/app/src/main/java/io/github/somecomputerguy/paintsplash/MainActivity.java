@@ -1583,6 +1583,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         SafeStart.option("cheat_one_hit", prefs.getBoolean("cheat_one_hit", false) ? 1 : 0);
         SafeStart.option("detailed_log", prefs.getBoolean("detailed_log", false) ? 1 : 0);
         Native.setOption("audio_boost_db", prefs.getInt("audio_boost_db", 0));
+        SafeStart.option("surround_sound", prefs.getBoolean("surround_sound", false) ? 1 : 0);
         Native.setOption("music_volume", prefs.getInt("music_volume", 100));
         Native.setOption("effects_volume", prefs.getInt("effects_volume", 100));
         SafeStart.option("unused_cards", prefs.getBoolean("unused_cards", OptionsMenu.UNUSED_CARDS) ? 1 : 0);
@@ -1627,7 +1628,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         boolean laidOut = surface != null && surface.getWidth() > 0 && surface.getHeight() > 0;
         ownSurface = holder.getSurface();
         surfaceSized(laidOut ? surface.getWidth() : w, laidOut ? surface.getHeight() : h);
-        SafeStart.option("surround_sound", prefs.getBoolean("surround_sound", false) ? 1 : 0);
     }
 
     private void surfaceSized(int w, int h) {
@@ -2969,7 +2969,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (drcDisplay != null) drcDisplay.menuClosing();
     }
 
-    private void menuMusic() {
+    void menuMusic() {
         MenuMusic.play(this, menusOpen > 0 && resumed);
     }
 

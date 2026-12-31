@@ -42,9 +42,9 @@
 #include "runtime.h"
 #include "sound_volume.h"
 #include "thing_cards.h"
+#include "tv_sound.h"
 #include "under_page.h"
 #include "unused_cards.h"
-#include "tv_sound.h"
 #include "paintsplash/gpack.h"
 
 namespace packs {
@@ -680,10 +680,10 @@ void init(const std::string& gameDir) {
     builtin("patch_instant_text.asm", instant_text::kPatch, "instant text");
     builtin("patch_fast_scene.asm", fast_scene::kPatch, "fast forward of a scene");
     builtin("patch_sound_volume.asm", sound_volume::kPatch, "music and effects volume");
+    builtin("patch_tv_sound.asm", tv_sound::kPatch, "surround sound");
     builtin("patch_game_menu.asm", game_menu::kPatch, "Game Menu button");
     if (builtin("patch_real60.asm", real60::patch().c_str(), "60 steps a second"))
         for (uint32_t a : real60::called()) g_patch.entries.push_back(a);
-    builtin("patch_tv_sound.asm", tv_sound::kPatch, "surround sound");
     builtin("patch_cut_top.asm", cut_top::kPatch, "cutouts on the top display");
     builtin("patch_menu_turn.asm", drc_turn::kPatch, "Game Menu over the cover");
     builtin("patch_under_page.asm", under_page::kPatch, "nothing drawn under a whole page");

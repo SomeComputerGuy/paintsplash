@@ -633,14 +633,24 @@
     <string name="opt_audio_boost">Amplification du volume</string>
     <string name="opt_audio_boost_hint">Augmente le volume du jeu. Les passages forts sont limités pour éviter les grésillements.</string>
     <string name="opt_audio_boost_db">+%1$d dB</string>
+    <string name="opt_surround">Son surround</string>
+    <string name="opt_surround_hint">Joue le son du jeu sur des enceintes 5.1 si elles sont branchées : des effets aussi derrière toi, la musique tout autour. Sinon, le son reste en stéréo.</string>
+    <string name="opt_speaker_test">Test des enceintes</string>
+    <string name="opt_speaker_test_hint">Joue un court son sur chaque enceinte à tour de rôle et affiche son nom</string>
+    <string name="speaker_front_left">Avant gauche</string>
+    <string name="speaker_centre">Centre</string>
+    <string name="speaker_front_right">Avant droite</string>
+    <string name="speaker_back_right">Arrière droite</string>
+    <string name="speaker_back_left">Arrière gauche</string>
+    <string name="speaker_bass">Basses</string>
+    <string name="speaker_left">Gauche</string>
+    <string name="speaker_right">Droite</string>
     <string name="fg_needs_rate">Ces réglages s\'appliquent quand la fréquence d\'images est sur une valeur Lossless.</string>
     <string name="opt_rumble_test">Tester les vibrations</string>
     <string name="quit_confirm">Quitter le jeu maintenant ?</string>
     <string name="opt_text_size">Taille du texte</string>
     <string name="opt_text_size_hint">Taille des textes de l\'application, pas de ceux du jeu. Le menu change tout de suite, les autres pages au prochain démarrage.</string>
     <string name="opt_orientation">Orientation de l\'écran</string>
-    <string name="opt_surround">Son surround</string>
-    <string name="opt_surround_hint">Joue le son du jeu sur des enceintes 5.1 si elles sont branchées : des effets aussi derrière toi, la musique tout autour. Sinon, le son reste en stéréo.</string>
     <string name="opt_orientation_hint">Automatique retourne l\'image quand vous retournez l\'appareil.</string>
     <string-array name="orientation_modes">
         <item>Automatique</item>

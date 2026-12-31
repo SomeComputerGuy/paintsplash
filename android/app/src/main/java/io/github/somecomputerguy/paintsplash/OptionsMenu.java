@@ -1566,6 +1566,8 @@ final class OptionsMenu extends Dialog {
             rows.removeCallbacks(reloadSounds);
             rows.postDelayed(reloadSounds, 400);
         });
+        toggle(R.string.opt_surround, R.string.opt_surround_hint, a.prefs.getBoolean("surround_sound", false), on -> a.setBool("surround_sound", on));
+        submenu(R.string.opt_speaker_test, R.string.opt_speaker_test_hint, "", () -> SpeakerTest.start(a));
         toggle(R.string.opt_low_latency_audio, R.string.opt_low_latency_audio_hint, a.prefs.getBoolean("low_latency_audio", false),
                 on -> a.prefs.edit().putBoolean("low_latency_audio", on).apply());
         group(R.string.opt_group_text);
@@ -1576,7 +1578,6 @@ final class OptionsMenu extends Dialog {
             names[i] = MainActivity.LANGUAGE_NAMES[langs[i]];
             if (MainActivity.LANGUAGES[langs[i]].equals(a.gameLanguage())) curLang = i;
         }
-        toggle(R.string.opt_surround, R.string.opt_surround_hint, a.prefs.getBoolean("surround_sound", false), on -> a.setBool("surround_sound", on));
         choice(R.string.opt_language, R.string.opt_language_hint, names, curLang, i -> a.setGameLanguage(MainActivity.LANGUAGES[langs[i]]));
         String[] sizes = new String[AppDensity.TEXT_SIZES.length];
         for (int i = 0; i < sizes.length; i++) sizes[i] = AppDensity.TEXT_SIZES[i] + "%";

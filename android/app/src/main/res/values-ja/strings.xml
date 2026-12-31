@@ -627,14 +627,24 @@
     <string name="opt_audio_boost">音量ブースト</string>
     <string name="opt_audio_boost_hint">ゲームの音を大きくします。大きな音は、ノイズが出ないようにおさえます。</string>
     <string name="opt_audio_boost_db">+%1$d dB</string>
+    <string name="opt_surround">サラウンド</string>
+    <string name="opt_surround_hint">5.1チャンネルのスピーカーがつながっているとき、効果音はうしろからも、音楽はまわり全体から聞こえます。それ以外はステレオのままです。</string>
+    <string name="opt_speaker_test">スピーカーテスト</string>
+    <string name="opt_speaker_test_hint">スピーカーから1つずつ順番に短い音を出し、名前を表示します</string>
+    <string name="speaker_front_left">フロント左</string>
+    <string name="speaker_centre">センター</string>
+    <string name="speaker_front_right">フロント右</string>
+    <string name="speaker_back_right">リア右</string>
+    <string name="speaker_back_left">リア左</string>
+    <string name="speaker_bass">低音</string>
+    <string name="speaker_left">左</string>
+    <string name="speaker_right">右</string>
     <string name="fg_needs_rate">フレームレートで「Lossless」を選んでいるときに有効になります。</string>
     <string name="opt_rumble_test">振動テスト</string>
     <string name="quit_confirm">ゲームを終わりますか？</string>
     <string name="opt_text_size">文字の大きさ</string>
     <string name="opt_text_size_hint">アプリの文字の大きさです（ゲーム内の文字は変わりません）。メニューはすぐ、ほかのページは次回起動から反映されます。</string>
     <string name="opt_orientation">画面の向き</string>
-    <string name="opt_surround">サラウンド</string>
-    <string name="opt_surround_hint">5.1チャンネルのスピーカーがつながっているとき、効果音はうしろからも、音楽はまわり全体から聞こえます。それ以外はステレオのままです。</string>
     <string name="opt_orientation_hint">「自動」にすると、端末の上下を逆さにしたとき画面も回転します。</string>
     <string-array name="orientation_modes">
         <item>自動</item>

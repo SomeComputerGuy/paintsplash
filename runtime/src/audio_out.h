@@ -9,7 +9,9 @@ constexpr int kRate = 48000;
 void init();                                    // opens the default output device (safe to call twice)
 void set_surround(bool on);                     // the setting; 5.1 goes out when the device takes it
 int channels();                                 // what the device gets now: 2 or 6
-void push(const int16_t* pcm, int frames, int channels);  // interleaved, order as in audio_queue.h
+void push(const int16_t* pcm, int frames, int channels, bool test = false);  // interleaved, order as in audio_queue.h
+void set_test(bool on);                         // speaker_test.h: only its sound goes out, also while the game is paused
+bool running();                                 // the device takes sound now
 int buffered_frames();                          // frames queued for the device
 int target_frames();                            // latency the producer should aim for
 void stats(uint64_t& underrun, uint64_t& dropped);  // frames of silence inserted / frames discarded

@@ -623,14 +623,24 @@
     <string name="opt_audio_boost">Volume boost</string>
     <string name="opt_audio_boost_hint">Makes the game louder. Loud moments are held back so they don\'t crackle.</string>
     <string name="opt_audio_boost_db">+%1$d dB</string>
+    <string name="opt_surround">Surround sound</string>
+    <string name="opt_surround_hint">Plays the game over 5.1 speakers when they are connected: effects also from behind, music all around. Otherwise the sound stays stereo.</string>
+    <string name="opt_speaker_test">Speaker test</string>
+    <string name="opt_speaker_test_hint">Plays a short sound from each speaker in turn and shows its name</string>
+    <string name="speaker_front_left">Front left</string>
+    <string name="speaker_centre">Center</string>
+    <string name="speaker_front_right">Front right</string>
+    <string name="speaker_back_right">Back right</string>
+    <string name="speaker_back_left">Back left</string>
+    <string name="speaker_bass">Bass</string>
+    <string name="speaker_left">Left</string>
+    <string name="speaker_right">Right</string>
     <string name="fg_needs_rate">These settings apply when Frame rate is set to a Lossless rate.</string>
     <string name="opt_rumble_test">Test rumble</string>
     <string name="quit_confirm">Quit the game now?</string>
     <string name="opt_text_size">Text size</string>
     <string name="opt_text_size_hint">Size of the app\'s own texts, not the game\'s. The menu changes at once, other pages at the next start.</string>
     <string name="opt_orientation">Screen orientation</string>
-    <string name="opt_surround">Surround sound</string>
-    <string name="opt_surround_hint">Plays the game over 5.1 speakers when they are connected: effects also from behind, music all around. Otherwise the sound stays stereo.</string>
     <string name="opt_orientation_hint">Automatic turns the picture over when you turn the device over.</string>
     <string-array name="orientation_modes">
         <item>Automatic</item>

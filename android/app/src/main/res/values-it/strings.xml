@@ -633,14 +633,24 @@
     <string name="opt_audio_boost">Amplificazione del volume</string>
     <string name="opt_audio_boost_hint">Alza il volume del gioco. I momenti più forti vengono limitati per evitare crepitii.</string>
     <string name="opt_audio_boost_db">+%1$d dB</string>
+    <string name="opt_surround">Audio surround</string>
+    <string name="opt_surround_hint">Riproduce il gioco su altoparlanti 5.1 se sono collegati: effetti anche da dietro, musica tutto intorno. Altrimenti l\'audio resta stereo.</string>
+    <string name="opt_speaker_test">Prova altoparlanti</string>
+    <string name="opt_speaker_test_hint">Riproduce un breve suono da ogni altoparlante, uno dopo l\'altro, e ne mostra il nome</string>
+    <string name="speaker_front_left">Anteriore sinistro</string>
+    <string name="speaker_centre">Centrale</string>
+    <string name="speaker_front_right">Anteriore destro</string>
+    <string name="speaker_back_right">Posteriore destro</string>
+    <string name="speaker_back_left">Posteriore sinistro</string>
+    <string name="speaker_bass">Bassi</string>
+    <string name="speaker_left">Sinistro</string>
+    <string name="speaker_right">Destro</string>
     <string name="fg_needs_rate">Queste impostazioni valgono quando la frequenza dei fotogrammi è su un valore Lossless.</string>
     <string name="opt_rumble_test">Prova vibrazione</string>
     <string name="quit_confirm">Uscire dal gioco adesso?</string>
     <string name="opt_text_size">Dimensione del testo</string>
     <string name="opt_text_size_hint">Dimensione dei testi dell\'app, non di quelli del gioco. Il menu cambia subito, le altre pagine al prossimo avvio.</string>
     <string name="opt_orientation">Orientamento dello schermo</string>
-    <string name="opt_surround">Audio surround</string>
-    <string name="opt_surround_hint">Riproduce il gioco su altoparlanti 5.1 se sono collegati: effetti anche da dietro, musica tutto intorno. Altrimenti l\'audio resta stereo.</string>
     <string name="opt_orientation_hint">Automatico capovolge l\'immagine quando capovolgi il dispositivo.</string>
     <string-array name="orientation_modes">
         <item>Automatico</item>

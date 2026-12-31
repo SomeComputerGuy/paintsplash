@@ -32,6 +32,8 @@ std::mutex& g_stream_mutex = *new std::mutex;
 AAudioStream* g_stream = nullptr;
 std::atomic<int32_t> g_burst{0}, g_xruns{0};
 // with surround sound SurroundSound.java has the word: it plays 5.1 itself or gives the sound back for stereo
+bool g_wanted_pause = false;       // by the game; with g_stream_mutex
+std::atomic<bool> g_testing{false};
 bool g_surround = false;          // with g_stream_mutex
 std::atomic<int> g_track{0};      // frames its buffer holds while it plays
 
@@ -173,7 +175,8 @@ bool surround_pull(int16_t* out, int frames) {
 
 void surround_latency(int ms) { LOG("[audio] 5.1 output: %d ms in the device, %d ms in the queue", ms, buffered_frames() * 1000 / kRate); }
 
-void push(const int16_t* pcm, int frames, int channels) {
+void push(const int16_t* pcm, int frames, int channels, bool test) {
+    if (test != g_testing) return;
     static int32_t logged_xruns = 0;
     if (int32_t x = g_xruns.load(std::memory_order_relaxed); x != logged_xruns) {
         logged_xruns = x;
@@ -196,8 +199,7 @@ int target_frames() {
     return track ? std::clamp(kTarget + kRate * 20 / 1000 - track, kRate * 40 / 1000, kTarget) : kTarget;
 }
 
-void set_paused(bool paused) {
-    std::lock_guard<std::mutex> lk(g_stream_mutex);
+static void pause(bool paused) {  // g_stream_mutex held
     g_paused = paused;
     if (g_surround && (g_track || !paused)) {
         flush();
@@ -226,5 +228,20 @@ void set_paused(bool paused) {
         open_or_retry();
     }
 }
+
+void set_paused(bool paused) {
+    std::lock_guard<std::mutex> lk(g_stream_mutex);
+    g_wanted_pause = paused;
+    pause(paused && !g_testing);
+}
+
+void set_test(bool on) {
+    std::lock_guard<std::mutex> lk(g_stream_mutex);
+    g_testing = on;
+    if (const bool paused = g_wanted_pause && !on; paused != g_paused) pause(paused);
+    else flush();
+}
+
+bool running() { return g_active; }
 
 }  // namespace audio

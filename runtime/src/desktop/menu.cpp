@@ -40,6 +40,7 @@
 #include "places.h"
 #include "profiles.h"
 #include "rows.h"
+#include "speaker_menu.h"
 #include "update_menu.h"
 
 
@@ -383,7 +384,7 @@ std::vector<Row> game() {
     Row boost{.kind = Row::Choice, .label = text("opt_audio_boost"), .hint = text("opt_audio_boost_hint"), .values = boosts,
               .at = std::clamp(options::number("audio_boost_db", 0), 0, kBoosts), .act = [](int i) { options::set("audio_boost_db", i); }, .wrap = false};
     std::vector<Row> rows = {heading("opt_group_sound"), volume("music_volume", "opt_music_volume", "opt_music_volume_hint"),
-            volume("effects_volume", "opt_effects_volume", "opt_effects_volume_hint"), boost, toggle("opt_surround", "opt_surround_hint", "surround_sound", false), heading("opt_group_text"), language, heading("opt_group_files"),
+            volume("effects_volume", "opt_effects_volume", "opt_effects_volume_hint"), boost, toggle("opt_surround", "opt_surround_hint", "surround_sound", false), speaker_menu::row(), heading("opt_group_text"), language, heading("opt_group_files"),
             {.kind = Row::Open, .label = text("opt_check_files"), .hint = text("opt_check_files_hint"), .act = [](int) { start_check(); }}, folders_menu::row(), heading("opt_group_trouble"), safe_mode(), reset_settings(), heading("opt_group_delete"),
             files_menu::remove_game()};
     const std::vector<Row> updates = update_menu::rows();
@@ -648,6 +649,7 @@ Wish tick() {
     files_menu::tick();
     update_menu::tick();
     best_menu::tick();
+    speaker_menu::tick();
     const bool opened = !unseen && g_view.unseen();
     if (opened) {
         g_same_page = false;
@@ -684,6 +686,7 @@ void close(bool back_to_game) {
     files_menu::reset();
     update_menu::reset();
     best_menu::reset();
+    speaker_menu::reset();
     g_dropped.clear();
     g_window = nullptr;
     if (!g_view.bare) menu_audio::play(ui::Sound::Close);

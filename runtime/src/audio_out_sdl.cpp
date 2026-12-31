@@ -24,7 +24,8 @@ std::atomic<bool> g_started{false}, g_active{false};
 
 std::atomic<int> g_channels{2};
 std::atomic<bool> g_surround{false};
-bool g_paused = false, g_watched = false;  // with g_stream_mutex
+bool g_paused = false, g_wanted_pause = false, g_watched = false;  // with g_stream_mutex
+std::atomic<bool> g_testing{false};
 
 void SDLCALL render(void* channels_of_stream, SDL_AudioStream* stream, int wanted, int) {
     const int channels = (int)(intptr_t)channels_of_stream, size = channels * 2;
@@ -134,7 +135,8 @@ void set_surround(bool on) {
 
 int channels() { return g_channels; }
 
-void push(const int16_t* pcm, int frames, int channels) {
+void push(const int16_t* pcm, int frames, int channels, bool test) {
+    if (test != g_testing) return;
     queue::dump(pcm, frames, channels);
     if (g_active) queue::put(pcm, frames, channels);
 }
@@ -143,8 +145,7 @@ int buffered_frames() { return g_active ? queue::size() : kTarget; }
 
 int target_frames() { return kTarget; }
 
-void set_paused(bool paused) {
-    std::lock_guard<std::mutex> lk(g_stream_mutex);
+static void pause(bool paused) {  // g_stream_mutex held
     g_paused = paused;
     if (!g_stream) return;
     flush();
@@ -155,5 +156,20 @@ void set_paused(bool paused) {
         g_active = SDL_ResumeAudioStreamDevice(g_stream);
     }
 }
+
+void set_paused(bool paused) {
+    std::lock_guard<std::mutex> lk(g_stream_mutex);
+    g_wanted_pause = paused;
+    pause(paused && !g_testing);
+}
+
+void set_test(bool on) {
+    std::lock_guard<std::mutex> lk(g_stream_mutex);
+    g_testing = on;
+    if (const bool paused = g_wanted_pause && !on; paused != g_paused) pause(paused);
+    else flush();
+}
+
+bool running() { return g_active; }
 
 }  // namespace audio

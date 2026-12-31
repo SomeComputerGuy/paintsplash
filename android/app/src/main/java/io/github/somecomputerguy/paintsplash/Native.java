@@ -76,6 +76,11 @@ final class Native {
     static native void setLayout(float[] tv, float[] drc, boolean drcVisible);
     static native void setBackdropTv(boolean on);
 
+    /** SpeakerTest */
+    static native void speakerTest(boolean on);
+    /** Speaker of speaker_test.h */
+    static native int speakerPlaying();
+
     /** SurroundSound */
     static native boolean surroundRuns();
     static native void surroundTaken(int frames);

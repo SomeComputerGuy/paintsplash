@@ -624,14 +624,24 @@
     <string name="opt_audio_boost">Volumeversterking</string>
     <string name="opt_audio_boost_hint">Maakt het spel luider. Harde momenten worden begrensd, zodat het niet kraakt.</string>
     <string name="opt_audio_boost_db">+%1$d dB</string>
+    <string name="opt_surround">Surroundgeluid</string>
+    <string name="opt_surround_hint">Speelt het spel af via 5.1-luidsprekers als die zijn aangesloten: effecten ook van achteren, muziek rondom. Anders blijft het geluid stereo.</string>
+    <string name="opt_speaker_test">Luidsprekertest</string>
+    <string name="opt_speaker_test_hint">Speelt om de beurt een kort geluid uit elke luidspreker en toont de naam</string>
+    <string name="speaker_front_left">Linksvoor</string>
+    <string name="speaker_centre">Midden</string>
+    <string name="speaker_front_right">Rechtsvoor</string>
+    <string name="speaker_back_right">Rechtsachter</string>
+    <string name="speaker_back_left">Linksachter</string>
+    <string name="speaker_bass">Bas</string>
+    <string name="speaker_left">Links</string>
+    <string name="speaker_right">Rechts</string>
     <string name="fg_needs_rate">Deze instellingen werken als bij Framerate een Lossless-rate is gekozen.</string>
     <string name="opt_rumble_test">Trilfunctie testen</string>
     <string name="quit_confirm">Het spel nu stoppen?</string>
     <string name="opt_text_size">Tekstgrootte</string>
     <string name="opt_text_size_hint">Grootte van de teksten van de app, niet van het spel. Het menu verandert meteen, andere pagina\'s bij de volgende start.</string>
     <string name="opt_orientation">Schermstand</string>
-    <string name="opt_surround">Surroundgeluid</string>
-    <string name="opt_surround_hint">Speelt het spel af via 5.1-luidsprekers als die zijn aangesloten: effecten ook van achteren, muziek rondom. Anders blijft het geluid stereo.</string>
     <string name="opt_orientation_hint">Automatisch draait het beeld om als je het apparaat omdraait.</string>
     <string-array name="orientation_modes">
         <item>Automatisch</item>
