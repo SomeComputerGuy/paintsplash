@@ -92,6 +92,7 @@ final class BestSettings {
                 .button(R.string.work_stop, stop).destructive();
         d.setOnCancelListener(x -> stop.run());
         d.show();
+        d.getWindow().getDecorView().setKeepScreenOn(true);
         Handler h = new Handler(Looper.getMainLooper());
         final long until = android.os.SystemClock.uptimeMillis() + STANDS_MS;
         h.postDelayed(new Runnable() {
