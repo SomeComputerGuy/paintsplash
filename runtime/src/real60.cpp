@@ -30,7 +30,7 @@ const Code kSites[] = {
     {0x02329000, "bla import.paintsplash.Real60RunGround"}, {0x02328CC8, "bla import.paintsplash.Real60RunGround"},
     {0x0225FA84, "bla import.paintsplash.Real60StateWaits"},
     {0x023288B8, "bla import.paintsplash.Real60RunSpeed"}, {0x023288E0, "bla import.paintsplash.Real60RunSpeedSet"},
-    {0x0232AF00, "bla import.paintsplash.Real60AirSpeed"}, {0x0232AF5C, "bla import.paintsplash.Real60AirSpeed"},
+    {0x0232AF00, "bla import.paintsplash.Real60AirSpeed"}, {0x0232AF5C, "bla import.paintsplash.Real60AirSpeed"}, {0x0231D184, "bla import.paintsplash.Real60MarioStopped"},
     {0x02280224, "bla import.paintsplash.Real60ItemFloor"}, {0x0228DAB8, "bla import.paintsplash.Real60FigureMeets"},
     {0x022C42C8, "bla import.paintsplash.Real60ItemBorn"},
     {0x02415DD0, "bla import.paintsplash.Real60Up_0_12"},
@@ -1433,7 +1433,7 @@ constexpr uint32_t kEnds = 60, kMeetsHow = 940, kMeetsByRays = 2, kMarks = 1324,
 
 // Mario moves a body of his own from where it is to where he wants to go; it slides along the walls and stops at ceilings. All sub-steps start from where it was when the whole step began and go
 // the way since then in one piece; those before the end only show where he would stand and leave the marks of what he met to the last one.
-constexpr release::Code kMarioMoves{0x0227D818};
+constexpr release::Code kMarioMoves{0x0227D818}, kMarioStops{0x0231BA3C};
 constexpr uint32_t kBody = 944;
 constexpr std::pair<uint32_t, uint32_t> kBodyKeeps[] = {{0, 0x130}, {0x41CC, 0x44E4}, {0x5534, 0x5538}};  // place, floor, walls it touches, how it moves; not its lists
 void mario_moves(Cpu* c, uint32_t world, uint32_t mario) {
@@ -1537,7 +1537,7 @@ HLE(paintsplash, Real60MarioMeets) {
         for (auto& [at, was, shows] : g_mario[mario].shown) shows = ld32(at);
 }
 
-std::vector<uint32_t> called() { return {kMarioMoves, kMarioMeets, kGroundNormal, kObjectOf, kMoveAlong, kMeets, kDecides, kFigureMeets}; }
+std::vector<uint32_t> called() { return {kMarioStops, kMarioMoves, kMarioMeets, kGroundNormal, kObjectOf, kMoveAlong, kMeets, kDecides, kFigureMeets}; }
 
 // A new item stands still for one picture before it jumps: here to the end of the whole step that made it.
 HLE(paintsplash, Real60ItemBorn) {
@@ -1608,6 +1608,12 @@ HLE(paintsplash, Real60StateWaits) {
         return;
     }
     st8(c->r[29] + kLocked, (uint8_t)c->r[30]);
+}
+
+// Events and battles that ask him to stop do so after his own step: he does it when the next whole step begins, not already in its next part.
+// There he would also fall, as the floor goes while the change of what he does still waits.
+HLE(paintsplash, Real60MarioStopped) {
+    if (!splits() || g_rounds || c->r[3] != mario()) guest_call(c, kMarioStops, {c->r[3]});
 }
 
 // A whole step goes along the ground on which Mario stood when it began, also where a slope begins in the middle of it.
