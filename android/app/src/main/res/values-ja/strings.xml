@@ -240,6 +240,9 @@
     <string name="opt_intro_skip_hint">はじめから遊ぶとき、最初のムービーが流れません。</string>
     <string name="opt_skip_opening">イロドリタウンの序盤を省略</string>
     <string name="opt_skip_opening_hint">はじめから遊ぶとき、最初のペンキスターを取ったあとのワールドマップから始まります。それまでにもらえるものは全部持っています。</string>
+    <string name="opt_shuffle">カードシャッフル</string>
+    <string name="opt_shuffle_hint">はじめから遊ぶとき、白ヌケやブロックから出るバトルカードの場所が入れかわります。同じ番号ならどの機器でも同じゲームになり、始めたゲームの番号は変わりません。</string>
+    <string name="opt_shuffle_digit">番号 %dけた目</string>
     <string name="opt_instant_text">メッセージを一気に表示</string>
     <string name="opt_instant_text_hint">ふきだしの文章を一度にすべて表示します。</string>
     <string name="opt_talk_on">%1$sを押し続けて会話を進める</string>

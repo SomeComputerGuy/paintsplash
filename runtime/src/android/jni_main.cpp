@@ -50,6 +50,7 @@
 #include "../instant_text.h"
 #include "../talk_on.h"
 #include "../hp_bars.h"
+#include "../card_shuffle.h"
 #include "../intro_skip.h"
 #include "../opening_skip.h"
 #include "../packs.h"
@@ -732,6 +733,8 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "hp_bars") hp_bars::enable(value != 0);
     else if (n == "intro_skip") intro_skip::enable(value != 0);
     else if (n == "skip_opening") opening_skip::enable(value != 0);
+    else if (n == "shuffle_cards") card_shuffle::enable(value != 0);
+    else if (n == "shuffle_number") card_shuffle::set_number(value);
     else if (n == "instant_text") instant_text::enable(value != 0);
     else if (n == "talk_on") talk_on::enable(value != 0);
     else if (n == "fast_cards") card_menu::enable_fast(value != 0);

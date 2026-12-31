@@ -240,6 +240,9 @@
     <string name="opt_intro_skip_hint">Una nuova partita comincia senza il video iniziale.</string>
     <string name="opt_skip_opening">Salta l\'inizio a Porto Prisma</string>
     <string name="opt_skip_opening_hint">Una nuova partita comincia sulla mappa, subito dopo la prima vernistella, con tutto ciò che si ottiene fino a quel punto.</string>
+    <string name="opt_shuffle">Carte mescolate</string>
+    <string name="opt_shuffle_hint">Per una nuova partita: le carte battaglia nelle macchie bianche e nei blocchi si scambiano di posto. Lo stesso numero dà la stessa partita su ogni dispositivo, e una partita iniziata conserva il suo numero.</string>
+    <string name="opt_shuffle_digit">Numero, cifra %d</string>
     <string name="opt_instant_text">Testo istantaneo</string>
     <string name="opt_instant_text_hint">I fumetti mostrano subito tutto il testo.</string>
     <string name="opt_talk_on">Tieni premuto %1$s per continuare i dialoghi</string>

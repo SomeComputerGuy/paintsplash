@@ -244,6 +244,9 @@
     <string name="opt_intro_skip_hint">A new game starts without the video at the beginning.</string>
     <string name="opt_skip_opening">Skip the Port Prisma opening</string>
     <string name="opt_skip_opening_hint">A new game starts on the world map, right after the first Paint Star, with everything the opening gives you.</string>
+    <string name="opt_shuffle">Shuffled cards</string>
+    <string name="opt_shuffle_hint">For a new game: the battle cards in white spots and blocks change places. The same number gives the same game on every device, and a started game keeps its number.</string>
+    <string name="opt_shuffle_digit">Number, digit %d</string>
     <string name="opt_instant_text">Instant text</string>
     <string name="opt_instant_text_hint">Speech bubbles show all their text at once.</string>
     <string name="opt_talk_on">Hold %1$s to keep speech going</string>

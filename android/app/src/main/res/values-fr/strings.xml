@@ -240,6 +240,9 @@
     <string name="opt_intro_skip_hint">Une nouvelle partie commence sans la vidéo du début.</string>
     <string name="opt_skip_opening">Passer le début à Port-Barbouille</string>
     <string name="opt_skip_opening_hint">Une nouvelle partie commence sur la carte, juste après la première étoile de couleur, avec tout ce que le début donne.</string>
+    <string name="opt_shuffle">Cartes mélangées</string>
+    <string name="opt_shuffle_hint">Pour une nouvelle partie : les cartes de combat des taches blanches et des blocs changent de place. Le même numéro donne la même partie sur chaque appareil, et une partie commencée garde son numéro.</string>
+    <string name="opt_shuffle_digit">Numéro, chiffre %d</string>
     <string name="opt_instant_text">Texte instantané</string>
     <string name="opt_instant_text_hint">Les bulles affichent tout leur texte d\'un coup.</string>
     <string name="opt_talk_on">Maintenir %1$s pour continuer les dialogues</string>

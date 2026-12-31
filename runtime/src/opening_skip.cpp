@@ -4,6 +4,7 @@
 #include <atomic>
 #include <cstdio>
 
+#include "card_shuffle.h"
 #include "release.h"
 #include "runtime.h"
 
@@ -65,7 +66,9 @@ void enable(bool on) { g_on = on; }
 
 HLE(opening_skip, SaveLoaded) {
     uint32_t loaded = guest_call(c, kLoaded, {c->r[3]});
-    if (const uint32_t flags = ld32(kSwitches), pouch = ld32(kPouch); !loaded && g_on && flags && pouch) {
+    const uint32_t flags = ld32(kSwitches), pouch = ld32(kPouch);
+    if (!loaded && flags) card_shuffle::new_game(flags);
+    if (!loaded && g_on && flags && pouch) {
         LOG("[game] a new game starts after the opening");
         open_the_world(flags, pouch);
         loaded = 1;

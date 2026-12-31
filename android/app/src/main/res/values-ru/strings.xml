@@ -240,6 +240,9 @@
     <string name="opt_intro_skip_hint">Новая игра начинается без вступительного видео.</string>
     <string name="opt_skip_opening">Пропускать начало в Цветоморске</string>
     <string name="opt_skip_opening_hint">Новая игра начинается на карте мира, сразу после первой звезды краски, со всем, что даёт начало игры.</string>
+    <string name="opt_shuffle">Перемешанные карты</string>
+    <string name="opt_shuffle_hint">Для новой игры: боевые карты в белых пятнах и блоках меняются местами. Один и тот же номер даёт одинаковую игру на любом устройстве, а начатая игра сохраняет свой номер.</string>
+    <string name="opt_shuffle_digit">Номер, цифра %d</string>
     <string name="opt_instant_text">Мгновенный текст</string>
     <string name="opt_instant_text_hint">Реплики сразу появляются целиком.</string>
     <string name="opt_talk_on">Удерживать %1$s: разговор идёт дальше</string>

@@ -1843,6 +1843,17 @@ final class OptionsMenu extends Dialog {
                 on -> a.prefs.edit().putBoolean("skip_fade", on).apply());
         toggle(R.string.opt_intro_skip, R.string.opt_intro_skip_hint, modBool("intro_skip", false), on -> a.setBool("intro_skip", on));
         toggle(R.string.opt_skip_opening, R.string.opt_skip_opening_hint, modBool("skip_opening", false), on -> a.setBool("skip_opening", on));
+        boolean shuffled = modBool("shuffle_cards", false);
+        toggle(R.string.opt_shuffle, R.string.opt_shuffle_hint, shuffled, on -> {
+            if (on && a.prefs.getInt("shuffle_number", 0) == 0) a.setCheatNumber("shuffle_number", 1 + new Random().nextInt(9999));
+            a.setBool("shuffle_cards", on);
+        });
+        for (int digit = 0, worth = 1000; shuffled && digit < 4; digit++, worth /= 10) {
+            int number = a.prefs.getInt("shuffle_number", 0), at = number / worth % 10, size = worth;
+            indentNext = true;
+            choice(rowText(a.getString(R.string.opt_shuffle_digit, digit + 1), null), new String[]{"0", "1", "2", "3", "4", "5", "6", "7", "8", "9"}, at,
+                    to -> a.setCheatNumber("shuffle_number", number + (to - at) * size));
+        }
         toggle(R.string.opt_instant_text, R.string.opt_instant_text_hint, modBool("instant_text", false), on -> a.setBool("instant_text", on));
         toggle(rowText(a.getString(R.string.opt_talk_on, a.talkMark()), a.getString(R.string.opt_talk_on_hint, a.talkMark())), modBool("talk_on", false), on -> a.setBool("talk_on", on));
         toggle(R.string.opt_auto_flick, R.string.opt_auto_flick_hint, modBool("auto_flick", false), on -> a.setBool("auto_flick", on));

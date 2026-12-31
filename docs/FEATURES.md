@@ -86,6 +86,7 @@
 - Skip the opening fade
 - Intro Skip
 - Skip the Port Prisma opening
+- Shuffled cards by a number
 - Instant text
 - Talk goes on while A is held
 - Skip battle card flick

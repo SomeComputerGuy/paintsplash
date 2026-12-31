@@ -236,6 +236,9 @@
     <string name="opt_intro_skip_hint">Een nieuw spel begint zonder de video aan het begin.</string>
     <string name="opt_skip_opening">Begin in Kleurpoort overslaan</string>
     <string name="opt_skip_opening_hint">Een nieuw spel begint op de wereldkaart, meteen na de eerste verfster, met alles wat je tot dan toe krijgt.</string>
+    <string name="opt_shuffle">Geschudde kaarten</string>
+    <string name="opt_shuffle_hint">Voor een nieuw spel: de gevechtskaarten in witte vlekken en blokken wisselen van plaats. Hetzelfde nummer geeft op elk apparaat hetzelfde spel, en een begonnen spel houdt zijn nummer.</string>
+    <string name="opt_shuffle_digit">Nummer, cijfer %d</string>
     <string name="opt_instant_text">Tekst meteen tonen</string>
     <string name="opt_instant_text_hint">Tekstballonnen laten alles in één keer zien.</string>
     <string name="opt_talk_on">%1$s ingedrukt houden: gesprek gaat door</string>

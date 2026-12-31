@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <filesystem>
+#include <random>
 #include <string_view>
 
 #include "chooser.h"
@@ -138,6 +139,27 @@ Row battle_speed() {
             .at = std::clamp(options::saved("battle_speed", 1), 1, 3) - 1, .act = [](int i) { options::set("battle_speed", i + 1); }, .usual = 0};
 }
 
+Row shuffled_cards() {
+    Row r = toggle("opt_shuffle", "opt_shuffle_hint", "shuffle_cards", false);
+    r.act = [](int on) {
+        if (on && !options::saved("shuffle_number", 0)) options::set("shuffle_number", 1 + (int)(std::random_device{}() % 9999));
+        options::set("shuffle_cards", on);
+        g_view.refill();
+    };
+    return r;
+}
+
+Row shuffle_digit(int digit) {
+    const int worth = std::array{1000, 100, 10, 1}[digit], at = options::saved("shuffle_number", 0) / worth % 10;
+    Row r{.kind = Row::Choice, .label = text("opt_shuffle_digit", {std::to_string(digit + 1)}), .values = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9"}, .at = at};
+    r.act = [worth](int to) {
+        const int number = options::saved("shuffle_number", 0);
+        options::set("shuffle_number", number + (to - number / worth % 10) * worth);
+    };
+    r.indent = true;
+    return r;
+}
+
 std::vector<const char*> conflicts(std::string_view name) {
     if (name == "cheat_cards") return {"challenge_unpainted"};
     if (name == "challenge_unpainted") return {"cheat_cards"};
@@ -186,7 +208,9 @@ std::vector<Row> rows() {
                             toggle("opt_hp_bars", "opt_hp_bars_hint", "hp_bars", false),
                             toggle("opt_show_damage", "opt_show_damage_hint", "show_damage", false),
                             toggle("opt_show_stats", "opt_show_stats_hint", "show_stats", false),
-                            toggle("opt_card_piles", "opt_card_piles_hint", "card_piles", false)};
+                            toggle("opt_card_piles", "opt_card_piles_hint", "card_piles", false),
+                            shuffled_cards()};
+    for (int digit = 0; options::saved("shuffle_cards", 0) && digit < 4; digit++) all.push_back(shuffle_digit(digit));
     if (options::number("two_windows", windows::count() == 2)) {
         if (level_page::wanted()) all.push_back(toggle("opt_level_map_all", "opt_level_map_all_hint", "level_map_all", false));
         all.push_back(toggle("pc_cut_top", "pc_cut_top_hint", "cut_top", true));

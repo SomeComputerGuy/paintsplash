@@ -236,6 +236,9 @@
     <string name="opt_intro_skip_hint">Um novo jogo começa sem o vídeo do início.</string>
     <string name="opt_skip_opening">Saltar o começo no Porto das Cores</string>
     <string name="opt_skip_opening_hint">Um novo jogo começa no mapa, logo após a primeira estrela de tinta, com tudo o que se recebe até aí.</string>
+    <string name="opt_shuffle">Cartas baralhadas</string>
+    <string name="opt_shuffle_hint">Para um novo jogo: as cartas de batalha das manchas brancas e dos blocos trocam de lugar. O mesmo número dá o mesmo jogo em qualquer aparelho, e um jogo começado mantém o seu número.</string>
+    <string name="opt_shuffle_digit">Número, algarismo %d</string>
     <string name="opt_instant_text">Texto instantâneo</string>
     <string name="opt_instant_text_hint">Os balões mostram o texto todo de uma vez.</string>
     <string name="opt_talk_on">Manter %1$s para continuar os diálogos</string>

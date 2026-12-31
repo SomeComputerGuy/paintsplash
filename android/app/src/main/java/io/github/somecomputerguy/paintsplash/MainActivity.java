@@ -1582,6 +1582,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         SafeStart.option("intro_skip", prefs.getBoolean("intro_skip", false) ? 1 : 0);
         SafeStart.option("skip_opening", prefs.getBoolean("skip_opening", false) ? 1 : 0);
+        SafeStart.option("shuffle_number", prefs.getInt("shuffle_number", 0));
+        SafeStart.option("shuffle_cards", prefs.getBoolean("shuffle_cards", false) ? 1 : 0);
         SafeStart.option("instant_text", prefs.getBoolean("instant_text", false) ? 1 : 0);
         SafeStart.option("talk_on", prefs.getBoolean("talk_on", false) ? 1 : 0);
         SafeStart.option("auto_flick", prefs.getBoolean("auto_flick", false) ? 1 : 0);
