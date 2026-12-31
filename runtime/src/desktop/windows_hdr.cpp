@@ -39,7 +39,7 @@ IDXGIFactory1* new_factory() {
     return create && SUCCEEDED(create(__uuidof(IDXGIFactory1), (void**)&made)) ? made : nullptr;
 }
 
-bool read_colours(IDXGIFactory1* factory, HMONITOR monitor, bool& on) {
+bool read_colours(IDXGIFactory1* factory, HMONITOR monitor, bool& on, float& peak) {
     Com<IDXGIAdapter1> adapter;
     for (UINT a = 0; factory->EnumAdapters1(a, adapter.put()) == S_OK; a++) {
         Com<IDXGIOutput> output;
@@ -50,6 +50,7 @@ bool read_colours(IDXGIFactory1* factory, HMONITOR monitor, bool& on) {
             DXGI_OUTPUT_DESC1 more{};
             if (FAILED(output->QueryInterface(__uuidof(IDXGIOutput6), (void**)output6.put())) || FAILED(output6->GetDesc1(&more))) return false;
             on = more.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
+            peak = more.MaxLuminance;
             return true;
         }
     }
@@ -89,11 +90,11 @@ bool read_white(HMONITOR monitor, float& white) {
 
 }  // namespace
 
-void read(void* window, bool& on, float* white) {
+void read(void* window, bool& on, float& white, float& peak) {
     static IDXGIFactory1* factory = nullptr;
     static HMONITOR before = nullptr;
     static bool knowsOn = false, wasOn = false, knowsWhite = false;
-    static float wasWhite = 0;
+    static float wasWhite = 0, wasPeak = 0;
     static ULONGLONG next = 0;
     if (!window) return;
     const HMONITOR monitor = MonitorFromWindow((HWND)window, MONITOR_DEFAULTTONEAREST);
@@ -102,17 +103,17 @@ void read(void* window, bool& on, float* white) {
     if (stale || monitor != before) {
         if (stale && factory) factory->Release();
         if (stale) factory = new_factory();
-        knowsOn = factory && read_colours(factory, monitor, wasOn);
+        knowsOn = factory && read_colours(factory, monitor, wasOn, wasPeak);
         before = monitor;
         next = 0;
     }
-    if (knowsOn) on = wasOn;
-    if (!on || !white) return;
+    if (knowsOn) on = wasOn, peak = wasPeak;
+    if (!on) return;
     if (const ULONGLONG now = GetTickCount64(); now >= next) {
         knowsWhite = read_white(monitor, wasWhite);
         next = now + kLookAgain;
     }
-    if (knowsWhite) *white = wasWhite;
+    if (knowsWhite) white = wasWhite;
 }
 
 }  // namespace desktop::windows_hdr

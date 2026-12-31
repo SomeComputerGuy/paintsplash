@@ -330,41 +330,19 @@ static float f16_to_f32(uint16_t h) {
     return h & 0x8000 ? -v : v;
 }
 
-bool restorable(Convert c) { return c == Convert::RGBA8_FLOAT11 || c == Convert::UNORM16_F16 || c == Convert::SNORM8_F16 || c == Convert::SNORM16_F16; }
+bool restorable(Convert c) { return c == Convert::UNORM8_F16 || c == Convert::UNORM16_F16 || c == Convert::SNORM8_F16 || c == Convert::SNORM16_F16; }
 
 uint32_t convert_count(const FormatInfo& f, uint32_t texels) {
-    if (f.convert == Convert::SNORM8_F16) return texels * f.bytesPerBlock;
-    return restorable(f.convert) && f.convert != Convert::RGBA8_FLOAT11 ? texels * f.bytesPerBlock / 2 : texels;
-}
-
-static float small_float(uint32_t v, int mantissa) {
-    const int e = v >> mantissa, m = v & ((1 << mantissa) - 1), one = 1 << mantissa;
-    return std::ldexp((float)(e ? m + one : m), (e ? e : 1) - 15 - mantissa);
-}
-static uint32_t to_small_float(uint8_t v, int mantissa) {
-    if (!v) return 0;
-    int e;
-    const float m = std::frexp(v / 255.0f, &e);
-    const int one = 1 << mantissa;
-    return (uint32_t)((e + 13) * one + (int)std::lround(m * 2 * one));
+    if (f.convert == Convert::UNORM8_F16 || f.convert == Convert::SNORM8_F16) return texels * f.bytesPerBlock;
+    return restorable(f.convert) ? texels * f.bytesPerBlock / 2 : texels;
 }
 
 void restore_row(Convert c, const uint8_t* src, uint8_t* dst, uint32_t n) {
-    if (c == Convert::RGBA8_FLOAT11) {
-        for (uint32_t i = 0; i < n; i++) {
-            uint32_t v;
-            memcpy(&v, src + 4 * i, 4);
-            const float rgb[3] = {small_float(v & 0x7FF, 6), small_float(v >> 11 & 0x7FF, 6), small_float(v >> 22, 5)};
-            for (int k = 0; k < 3; k++) dst[4 * i + k] = (uint8_t)std::lround(std::clamp(rgb[k], 0.0f, 1.0f) * 255);
-            dst[4 * i + 3] = 255;
-        }
-        return;
-    }
-    const float low = c == Convert::UNORM16_F16 ? 0.0f : -1.0f;
-    const float scale = c == Convert::UNORM16_F16 ? 65535.0f : c == Convert::SNORM16_F16 ? 32767.0f : 127.0f;
+    const float low = c == Convert::UNORM8_F16 || c == Convert::UNORM16_F16 ? 0.0f : -1.0f;
+    const float scale = c == Convert::UNORM8_F16 ? 255.0f : c == Convert::UNORM16_F16 ? 65535.0f : c == Convert::SNORM16_F16 ? 32767.0f : 127.0f;
     for (uint32_t i = 0; i < n; i++) {
         const int v = (int)std::lround(std::clamp(f16_to_f32(((const uint16_t*)src)[i]), low, 1.0f) * scale);
-        if (c == Convert::SNORM8_F16) dst[i] = (uint8_t)v;
+        if (c == Convert::UNORM8_F16 || c == Convert::SNORM8_F16) dst[i] = (uint8_t)v;
         else ((uint16_t*)dst)[i] = (uint16_t)v;
     }
 }
@@ -385,12 +363,6 @@ static uint32_t pack_depth24(float d) {
 void convert_row(Convert c, const uint8_t* src, uint8_t* dst, uint32_t n, uint32_t dstPitch) {
     switch (c) {
     case Convert::NONE: break;
-    case Convert::RGBA8_FLOAT11:
-        for (uint32_t i = 0; i < n; i++) {
-            const uint32_t v = to_small_float(src[4 * i], 6) | to_small_float(src[4 * i + 1], 6) << 11 | to_small_float(src[4 * i + 2], 5) << 22;
-            memcpy(dst + 4 * i, &v, 4);
-        }
-        break;
     case Convert::RGB565:
         for (uint32_t i = 0; i < n; i++) {
             uint16_t v = ((const uint16_t*)src)[i];
@@ -447,6 +419,9 @@ void convert_row(Convert c, const uint8_t* src, uint8_t* dst, uint32_t n, uint32
             uint16_t v = ((const uint16_t*)src)[i];
             ((uint16_t*)dst)[i] = f32_to_f16(v / 65535.0f);
         }
+        break;
+    case Convert::UNORM8_F16:
+        for (uint32_t i = 0; i < n; i++) ((uint16_t*)dst)[i] = f32_to_f16(src[i] / 255.0f);
         break;
     case Convert::SNORM8_F16:
         for (uint32_t i = 0; i < n; i++) ((uint16_t*)dst)[i] = f32_to_f16(std::max((int8_t)src[i] / 127.0f, -1.0f));

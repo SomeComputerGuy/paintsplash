@@ -46,7 +46,7 @@
     <string name="opt_hdr">HDR</string>
     <string name="opt_hdr_hint">Mostra a luz mais intensa do que o branco, por exemplo no céu, nas lâmpadas e nos efeitos. O papel, as personagens e o texto ficam iguais. As imagens do Lossless Scaling param no branco.</string>
     <string name="opt_hdr_white">HDR: brilho do branco</string>
-    <string name="opt_hdr_white_hint">O brilho do papel, dos menus e do texto. Aumenta-o se o jogo parecer demasiado escuro em HDR, reduz se estiver demasiado claro. Automática: tão claro como o branco das outras janelas, se o sistema o indicar.</string>
+    <string name="opt_hdr_white_hint">O brilho do papel, dos menus e do texto. Aumenta-o se o jogo parecer demasiado escuro em HDR, reduz-o se estiver demasiado claro. Automática: tão claro como o branco das outras janelas, se o sistema o indicar.</string>
     <string name="opt_hdr_no_display">Agora não é possível: este ecrã não tem HDR, ou o HDR está desligado nas definições do ecrã.</string>
     <string name="opt_hdr_no_driver">Não é possível: o controlador gráfico não oferece imagem HDR.</string>
     <string name="opt_aspect">Proporção</string>

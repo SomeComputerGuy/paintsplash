@@ -242,8 +242,7 @@ Row hdr() {
     r.act = [](int on) {
         options::set("hdr", on);
         g_view.refill();
-        const char* env = getenv("PAINTSPLASH_HDR");
-        if ((on != 0) == (env && atoi(env) != 0)) return;
+        if ((on != 0) == gfx::hdr_running()) return;
         ask("opt_hdr", text("record_thread_restart"), {{text("gpu_driver_later"), Button::Normal}, {text("res_restart_now"), Button::Main}}, [](int i) {
             if (i == 1) g_wish = Wish::Restart;
         });

@@ -502,11 +502,17 @@ Surface* rescaled(Surface* s) {
     const bool isTv = resscale::match(s->width, s->height, s->format, s->tileMode, s->slices, s->isDepth, s->fmt.depth) == resscale::Which::Tv;
     float want = surface_scale(s), ax, ay;
     target_shape(s, ax, ay);
-    if (std::fabs(s->rscale - want) < 1e-3f && s->ax == ax && s->ay == ay) return s;
+    const bool light = hdr::live() && hdr::final_picture(*s), sameFormat = light == (s->fmt.convert == Convert::UNORM8_F16);
+    if (std::fabs(s->rscale - want) < 1e-3f && s->ax == ax && s->ay == ay && sameFormat) return s;
     forget_depth_copy();
     forget_color_copy();
     before_write(s->img);
-    if (s->ax != 1.0f || s->ay != 1.0f || ax != 1.0f || ay != 1.0f) {
+    if (!sameFormat) {
+        end_pass();
+        release_spares(s);
+        g_preComplete = false;
+        s->fmt = hdr::final_format(light);
+    } else if (s->ax != 1.0f || s->ay != 1.0f || ax != 1.0f || ay != 1.0f) {
         if (g_shape_lasted && (s->ax != ax || s->ay != ay)) g_preComplete = false;
         end_pass();
         if (ax == 1.0f && ay == 1.0f ? to_flat(s, want) : take_shape_spare(s, want, ax, ay)) return s;
@@ -533,6 +539,7 @@ Surface* rescaled(Surface* s) {
     }
     if (!tookSpare && !create_surface_image(s, true)) {
         s->img = old;
+        if (!sameFormat) s->fmt = hdr::final_format(!light);
         s->rscale = oldScale;
         s->ax = oldAx;
         s->ay = oldAy;
@@ -571,7 +578,7 @@ Surface* rescaled(Surface* s) {
         vkCmdBlitImage(command_buffer(), old.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, s->img.image,
                        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &b, linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST);
     }
-    if (dynamic_resolution_on() && isTv && gpu_timestamps() && oldAx == ax && oldAy == ay) {
+    if (dynamic_resolution_on() && isTv && gpu_timestamps() && oldAx == ax && oldAy == ay && sameFormat) {
         s->dynresSpares.insert(s->dynresSpares.begin(), {old, oldScale, oldAx, oldAy});
         while (s->dynresSpares.size() > (size_t)kDynresPerFrame) {
             retire_image(s->dynresSpares.back().img);
@@ -731,7 +738,7 @@ Surface* find_or_create_surface(const SurfaceDesc& desc, bool forRendering) {
         // a render target is one level: don't adopt a texture made first by sampling the address with
         // a mip chain (rendering would define level 0 only and mip-filtered reads would see the
         // never-rendered levels: black shadows for the session; original project efc9f66)
-        if (forRendering && (s->mips > 1 || (hdr::final_picture(d) && s->fmt.convert == Convert::NONE))) continue;
+        if (forRendering && s->mips > 1) continue;
         if (s->width == d.width && s->height == d.height && s->format == d.format && s->slices == d.slices &&
             (forRendering || s->mips >= d.mips || s->gpuWritten)) {
             if (forRendering) {
@@ -767,7 +774,7 @@ Surface* find_or_create_surface(const SurfaceDesc& desc, bool forRendering) {
     s->tileMode = d.tileMode;
     s->swizzle = d.swizzle;
     s->isDepth = d.isDepth;
-    s->fmt = d.isDepth && !forRendering ? comparison_format_info(d.format) : forRendering && hdr::final_picture(d) ? hdr::final_format() : format_info(d.format, d.isDepth);
+    s->fmt = d.isDepth && !forRendering ? comparison_format_info(d.format) : format_info(d.format, d.isDepth);
     if (s->fmt.format == VK_FORMAT_UNDEFINED) {
         LOG("[gfx] unsupported surface format %X", d.format);
         return nullptr;

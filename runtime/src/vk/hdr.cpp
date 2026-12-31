@@ -4,6 +4,7 @@
 #include <atomic>
 #include <cstdlib>
 #include <cstring>
+#include <utility>
 
 #include "../runtime.h"
 #include "lsfg.h"
@@ -20,10 +21,12 @@ namespace {
 
 enum class Out : int { Normal, Pq, Linear };
 
-std::atomic<int> g_white{0}, g_driver{-1}, g_display{0};  // g_white 0: automatic
-std::atomic<float> g_system_white{0}, g_headroom{0};
+std::atomic<int> g_white{0}, g_driver{-1}, g_display{0};  // g_white 0: automatic; g_driver -1: not asked since the display changed
+std::atomic<float> g_system_white{0}, g_system_peak{0};
 std::atomic<Out> g_out{Out::Normal};
-int g_chosen_for = -1;
+int g_asked_for = -1;
+float g_told_peak = 0;
+constexpr uint32_t kFinal = 0x1A;  // 8 bits for each colour, linear
 bool g_colour_spaces = false, g_metadata = false, g_mark_window = false;
 
 bool ten_bits(VkFormat f) { return f == VK_FORMAT_A2B10G10R10_UNORM_PACK32 || f == VK_FORMAT_A2R10G10B10_UNORM_PACK32; }
@@ -52,11 +55,20 @@ float white() {
     return system > 0 ? std::clamp(system, 80.0f, 500.0f) : (float)kWhite;
 }
 
-// macOS counts light in units of the display's white, not in cd/m2
+// 10000 is the end of the PQ scale: some desktops name it for a display they know nothing about
+float peak() {
+    const float system = g_system_peak.load(std::memory_order_relaxed);
+    return std::max(system > 0 && system < 9000 ? system : (float)kPeak, 1.05f * white());
+}
+
+// kUnit: 1.0 of a linear window in cd/m2; on macOS it is the display's white, which counts as kWhite. kPower: as the system decodes the
+// picture of a normal window (present_hdr.frag)
 #ifdef __APPLE__
 constexpr Out kOrder[] = {Out::Linear, Out::Pq};
+constexpr float kUnit = kWhite, kPower = 0;
 #else
 constexpr Out kOrder[] = {Out::Pq, Out::Linear};
+constexpr float kUnit = 80, kPower = 2.2f;
 #endif
 
 }  // namespace
@@ -87,14 +99,16 @@ bool open_cut(std::string& s, game_effects::Effect effect) {
     return n == 3;
 }
 
-bool final_picture(const SurfaceDesc& d) {
-    const bool tv = d.width == 1280 && d.height == 720, pad = d.width == 854 && d.height == 480;  // Off-TV Play plays in the GamePad's
-    return wanted() && !d.isDepth && d.format == 0x1A && (tv || pad) && d.slices <= 1;
+bool final_picture(const Surface& s) {
+    return !s.isDepth && s.format == kFinal && s.slices == 1 && ((s.width == 1280 && s.height == 720) || (s.width == 854 && s.height == 480));
 }
 
-FormatInfo final_format() {
-    FormatInfo f = format_info(0x816, false);
-    f.convert = Convert::RGBA8_FLOAT11;
+FormatInfo final_format(bool light) {
+    FormatInfo f = format_info(kFinal, false);
+    if (!light) return f;
+    f.format = VK_FORMAT_R16G16B16A16_SFLOAT;  // finer than 8 bits everywhere; R11G11B10 is coarser from half of white on
+    f.hostBytesPerBlock = 8;
+    f.convert = Convert::UNORM8_F16;
     return f;
 }
 
@@ -122,13 +136,15 @@ void look_at(const std::vector<VkSurfaceFormatKHR>& offered) {
     LOG("[hdr] the driver %s HDR for this window; formats/colour spaces:%s", some ? "offers" : "does not offer", all.c_str());
 }
 
-bool changed() { return wanted() && g_chosen_for >= 0 && g_chosen_for != g_display.load(std::memory_order_relaxed); }
+bool changed() {
+    const int now = g_display;
+    return std::exchange(g_asked_for, now) != now;
+}
 
 bool choose(const std::vector<VkSurfaceFormatKHR>& offered, VkSurfaceFormatKHR& to) {
     if (!wanted()) return false;
-    g_chosen_for = g_display.load(std::memory_order_relaxed);
     g_mark_window = false;
-    if (!g_chosen_for) return false;
+    if (!g_asked_for) return false;
     for (const Out out : kOrder)
         for (const auto& f : offered)
             if (out_of(f) == out) {
@@ -143,7 +159,7 @@ bool choose(const std::vector<VkSurfaceFormatKHR>& offered, VkSurfaceFormatKHR& 
     return false;
 }
 
-void created(ANativeWindow* window, VkSwapchainKHR swapchain, const VkSurfaceFormatKHR& format, bool on) {
+void created(ANativeWindow* window, const VkSurfaceFormatKHR& format, bool on) {
     if (!wanted()) return;
     Out out = !on ? Out::Normal : g_mark_window ? Out::Pq : out_of(format);
 #ifdef __ANDROID__
@@ -151,54 +167,47 @@ void created(ANativeWindow* window, VkSwapchainKHR swapchain, const VkSurfaceFor
 #else
     (void)window;
 #endif
-    if (out != Out::Normal && g_metadata) {
-        VkHdrMetadataEXT m{VK_STRUCTURE_TYPE_HDR_METADATA_EXT};
-        m.displayPrimaryRed = {0.708f, 0.292f};
-        m.displayPrimaryGreen = {0.170f, 0.797f};
-        m.displayPrimaryBlue = {0.131f, 0.046f};
-        m.whitePoint = {0.3127f, 0.3290f};
-        m.maxLuminance = m.maxContentLightLevel = (float)kPeak;
-        m.minLuminance = 0.001f;
-        m.maxFrameAverageLightLevel = 400;
-        vkSetHdrMetadataEXT(R.device, 1, &swapchain, &m);
-    }
     g_out = out;
     LOG("[hdr] the window shows %s", out == Out::Pq ? "HDR10" : out == Out::Linear ? "scRGB" : "the normal range");
 }
 
+// only for HDR10: with it MoltenVK would let macOS change a linear picture once more
+void tell_peak(VkSwapchainKHR swapchain, bool made) {
+    const float now = peak();
+    if (!g_metadata || g_out.load(std::memory_order_relaxed) != Out::Pq || (now == g_told_peak && !made)) return;
+    g_told_peak = now;
+    VkHdrMetadataEXT m{VK_STRUCTURE_TYPE_HDR_METADATA_EXT};
+    m.displayPrimaryRed = {0.708f, 0.292f};
+    m.displayPrimaryGreen = {0.170f, 0.797f};
+    m.displayPrimaryBlue = {0.131f, 0.046f};
+    m.whitePoint = {0.3127f, 0.3290f};
+    m.maxLuminance = m.maxContentLightLevel = now;
+    m.minLuminance = 0.001f;
+    m.maxFrameAverageLightLevel = std::min(400.0f, now);
+    vkSetHdrMetadataEXT(R.device, 1, &swapchain, &m);
+}
+
 void push(float to[4], float scale) {
-    float unit = white(), peak = kPeak, power = 2.2f;
-    if (g_out.load(std::memory_order_relaxed) == Out::Linear) {
-#ifdef __APPLE__
-        const int chosen = g_white.load(std::memory_order_relaxed);
-        unit = chosen ? (float)chosen / kWhite : 1.0f;
-        peak = std::min(g_headroom.load(std::memory_order_relaxed), (float)kPeak / kWhite);
-        power = 0;  // as macOS decodes the picture of a normal window
-        to[2] = std::max(peak / unit, 1.05f);
-#else
-        to[2] = peak / unit;
-        unit /= 80;
-#endif
-        unit = -unit;
-    } else {
-        to[2] = peak / unit;
-    }
-    to[0] = unit;
+    const bool linear = g_out.load(std::memory_order_relaxed) == Out::Linear;
+    const float w = white();
+    to[0] = linear ? -w / kUnit : w;
     to[1] = scale;
-    to[3] = power;
+    to[2] = peak() / w;
+    to[3] = linear ? kPower : 2.2f;
 }
 
 }  // namespace hdr
 
 void set_hdr_white(int nits) { hdr::g_white = nits ? std::clamp(nits, 80, 500) : 0; }
-void set_hdr_display(bool on, float white, float headroom) {
-    hdr::g_headroom = headroom;
-    if (std::abs(hdr::g_system_white.exchange(white) - white) >= 10 && hdr::wanted()) LOG("[hdr] the system's white: %.0f cd/m2", white);
-    if (hdr::g_display.exchange(on) != on) LOG("[hdr] the display %s HDR", on ? "has" : "has no");
+bool hdr_running() { return hdr::wanted(); }
+void set_hdr_display(bool on, float white, float peak) {
+    const float before = hdr::g_system_white.exchange(white), peakBefore = hdr::g_system_peak.exchange(peak);
+    if ((std::abs(before - white) >= 10 || std::abs(peakBefore - peak) >= 100) && hdr::wanted()) LOG("[hdr] the system says: white %.0f, brightest %.0f cd/m2", white, peak);
+    if (hdr::g_display == on) return;
+    hdr::g_driver = -1;  // its list may be another one now
+    hdr::g_display = on;
+    LOG("[hdr] the display %s HDR", on ? "has" : "has no");
 }
-HdrOffer hdr_offer() {
-    const int driver = hdr::g_driver;
-    return driver == 0 ? HdrOffer::NoDriver : !hdr::g_display ? HdrOffer::NoDisplay : HdrOffer::Yes;
-}
+HdrOffer hdr_offer() { return !hdr::g_display ? HdrOffer::NoDisplay : hdr::g_driver == 0 ? HdrOffer::NoDriver : HdrOffer::Yes; }
 
 }  // namespace gfx

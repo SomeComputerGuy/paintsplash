@@ -2,6 +2,7 @@
 #ifdef __APPLE__
 #include <SDL3/SDL_metal.h>
 #include <dlfcn.h>
+#include <objc/message.h>
 #else
 #include <SDL3/SDL_vulkan.h>
 #endif
@@ -130,21 +131,43 @@ SDL_WindowFlags flags() {
     return kGraphics | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (hidden ? SDL_WINDOW_HIDDEN : 0);
 }
 
+#ifdef __APPLE__
+// SDL 3.4.22 keeps the values of the display the window was made on
+id screen_of_window() {
+    void* const window = SDL_GetPointerProperty(SDL_GetWindowProperties(g_game.sdl), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr);
+    return ((id(*)(id, SEL))objc_msgSend)((id)window, sel_registerName("screen"));
+}
+float screen_value(id screen, const char* name) { return (float)((double (*)(id, SEL))objc_msgSend)(screen, sel_registerName(name)); }
+#endif
+
 void tell_hdr() {
+    bool on = false;
+    float white = 0, peak = 0;
+#ifdef __APPLE__
+    const id screen = screen_of_window();
+    if (!screen) return;  // not shown now
+    // the first value is what the display is able to, the second what it shows now: it rises from 1 once an HDR picture is there
+    on = screen_value(screen, "maximumPotentialExtendedDynamicRangeColorComponentValue") > 1;
+    white = 200;
+    peak = white * screen_value(screen, "maximumExtendedDynamicRangeColorComponentValue");
+#else
     const SDL_PropertiesID window = SDL_GetWindowProperties(g_game.sdl);
-    bool on = SDL_GetBooleanProperty(window, SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN, false);
-    float white = 0;
-    const float headroom = SDL_GetFloatProperty(window, SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT, 0);
+    on = SDL_GetBooleanProperty(window, SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN, false);
 #ifdef _WIN32
     white = 80 * SDL_GetFloatProperty(window, SDL_PROP_WINDOW_SDR_WHITE_LEVEL_FLOAT, 1);
-    windows_hdr::read(SDL_GetPointerProperty(window, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr), on, options::saved("hdr", 0) ? &white : nullptr);
-#elif defined(__linux__)
+    windows_hdr::read(SDL_GetPointerProperty(window, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr), on, white, peak);
+#else
     // X11: the driver's formats decide alone, gamescope offers HDR there and shows it on a normal display too.
     // Wayland: 203 cd/m2 is the white of an HDR picture, the desktop shows it as bright as the white of other windows
-    if (!strcmp(SDL_GetCurrentVideoDriver(), "x11")) on = true;
-    else white = 203;
+    if (!strcmp(SDL_GetCurrentVideoDriver(), "x11")) {
+        on = true;
+    } else {
+        white = 203;
+        peak = white * SDL_GetFloatProperty(window, SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT, 0);
+    }
 #endif
-    gfx::set_hdr_display(on, on ? white : 0, headroom);
+#endif
+    gfx::set_hdr_display(on, on ? white : 0, on ? peak : 0);
 }
 
 void read_size(ANativeWindow& w) {
@@ -437,6 +460,7 @@ bool open(const Options& options) {
     g_state_event = SDL_RegisterEvents(1);
     SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
     if (!create(g_game, "Paint Splash", options.game, nullptr)) return false;
+    tell_hdr();
     gfx::set_window(&g_game);
     options_for_count();
     send_physical();
@@ -631,14 +655,17 @@ bool event(const SDL_Event& e) {
     }
 }
 
-gfx::HdrOffer hdr_offer() { return wayland_startup::hdr_after_restart() ? gfx::HdrOffer::Yes : gfx::hdr_offer(); }
+gfx::HdrOffer hdr_offer() {
+    if (g_game.sdl) tell_hdr();
+    return wayland_startup::hdr_after_restart() ? gfx::HdrOffer::Yes : gfx::hdr_offer();
+}
 
 void tick() {
     if (const float hz = refresh_rate(); gfx::native_window::g_display_rate.exchange(hz) != hz) {
         LOG("[window] the display shows %.2f pictures a second", hz);
         if (options::number("frame_rate", 0)) lossless::apply();
     }
-    if (g_game.sdl) tell_hdr();
+    if (g_game.sdl && gfx::hdr_running()) tell_hdr();
     const Uint64 now = SDL_GetTicks();
     if (g_resized && now - g_resized >= kSizeSettles) {
         g_resized = 0;

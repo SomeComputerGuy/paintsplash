@@ -258,31 +258,15 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         SafeStart.option("hdr_white", nits);
     }
 
-    private Display hdrRatioOf;
-    private final java.util.function.Consumer<Display> hdrRatioWatch = d -> tellHdrDisplay();
-
-    /** Android tells how many times brighter than white its display is only while HDR is on it, and only from version 14 on */
-    private void watchHdrRatio(Display d) {
-        if (android.os.Build.VERSION.SDK_INT < 34 || d == hdrRatioOf) return;
-        if (hdrRatioOf != null) hdrRatioOf.unregisterHdrSdrRatioChangedListener(hdrRatioWatch);
-        hdrRatioOf = d != null && d.isHdrSdrRatioAvailable() ? d : null;
-        if (hdrRatioOf != null) hdrRatioOf.registerHdrSdrRatioChangedListener(getMainExecutor(), hdrRatioWatch);
-    }
-
     /** whether the display the TV picture is on can show HDR: before the renderer gets its surface, and when a display changes */
     private void tellHdrDisplay() {
         Display d = tvOutput != null && tvOutput.showing() ? tvOutput.display() : getDisplay();
         Display.HdrCapabilities can = d == null ? null : d.getHdrCapabilities();
-        boolean hdr = false;
+        int peak = 0;
         if (can != null)
-            for (int type : can.getSupportedHdrTypes()) hdr |= type == Display.HdrCapabilities.HDR_TYPE_HDR10 || type == Display.HdrCapabilities.HDR_TYPE_HDR10_PLUS;
-        int white = 1;  // unknown
-        if (hdr && android.os.Build.VERSION.SDK_INT >= 34 && "1".equals(Os.getenv("PAINTSPLASH_HDR"))) {
-            watchHdrRatio(d);
-            float ratio = d.isHdrSdrRatioAvailable() ? d.getHdrSdrRatio() : 1;
-            if (ratio > 1.05f) white = Math.max(1, Math.round(can.getDesiredMaxLuminance() / ratio));
-        }
-        Native.setOption("hdr_display", hdr ? white : 0);
+            for (int type : can.getSupportedHdrTypes())
+                if (type == Display.HdrCapabilities.HDR_TYPE_HDR10 || type == Display.HdrCapabilities.HDR_TYPE_HDR10_PLUS) peak = Math.max(1, Math.round(can.getDesiredMaxLuminance()));
+        Native.setOption("hdr_display", peak);
     }
 
     void askRestartForLanguage() {
@@ -2940,7 +2924,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (heldUnseen) releaseMenuPause();
         if (drcDisplay != null) drcDisplay.release();
         if (tvOutput != null) tvOutput.release();
-        watchHdrRatio(null);
         android.view.Choreographer.getInstance().removeFrameCallback(pointerCallback);
         getSystemService(android.hardware.input.InputManager.class).unregisterInputDeviceListener(padWatch);
         if (instance == this) {

@@ -1940,11 +1940,26 @@ void look_for_turn(Swapchain& sc) {
     if (vkGetPhysicalDeviceSurfaceCapabilitiesKHR(R.pd, sc.surface, &caps) == VK_SUCCESS && quarter_turns(caps) != sc.turn) sc.stale = sc.turnOnly = true;
 }
 
+std::vector<VkSurfaceFormatKHR> surface_formats(VkSurfaceKHR surface) {
+    uint32_t n = 0;
+    vkGetPhysicalDeviceSurfaceFormatsKHR(R.pd, surface, &n, nullptr);
+    std::vector<VkSurfaceFormatKHR> all(n);
+    vkGetPhysicalDeviceSurfaceFormatsKHR(R.pd, surface, &n, all.data());
+    all.resize(n);
+    return all;
+}
+
 // presents there); else the GamePad's own display
 bool ensure_swapchain(Swapchain& sc, bool main = true) {
     if (!sc.window) return false;
-    if (main && hdr::changed()) sc.stale = true;
-    if (sc.sc && !sc.stale) return true;
+    if (main && hdr::changed() && sc.sc) {
+        if (hdr::wanted()) sc.stale = true;
+        else hdr::look_at(surface_formats(sc.surface));
+    }
+    if (sc.sc && !sc.stale) {
+        if (main) hdr::tell_peak(sc.sc, false);
+        return true;
+    }
     const bool turnOnly = std::exchange(sc.turnOnly, false);
     VkSwapchainKHR oldSc = VK_NULL_HANDLE;
     auto retireOld = [&] { if (oldSc) vkDestroySwapchainKHR(R.device, oldSc, nullptr); };
@@ -1976,9 +1991,7 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
         return false;
     }
     uint32_t n = 0;
-    vkGetPhysicalDeviceSurfaceFormatsKHR(R.pd, sc.surface, &n, nullptr);
-    std::vector<VkSurfaceFormatKHR> fmts(n);
-    vkGetPhysicalDeviceSurfaceFormatsKHR(R.pd, sc.surface, &n, fmts.data());
+    const std::vector<VkSurfaceFormatKHR> fmts = surface_formats(sc.surface);
     if (fmts.empty()) { retireOld(); return false; }
     VkSurfaceFormatKHR fmt = fmts[0];
     for (auto& f : fmts)
@@ -2039,7 +2052,10 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
         return false;
     }
     retireOld();
-    if (main) hdr::created(sc.window, sc.sc, fmt, inHdr);
+    if (main) {
+        hdr::created(sc.window, fmt, inHdr);
+        hdr::tell_peak(sc.sc, true);
+    }
     const bool hdrWindow = main && hdr::live();
     if (!turnOnly || ext.width != sc.extent.width || ext.height != sc.extent.height) sc.generation++;
     if (sc.format != fmt.format || sc.hdr != hdrWindow) {
