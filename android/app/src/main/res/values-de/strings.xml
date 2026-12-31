@@ -266,6 +266,7 @@
     <string name="best_running">Messung: %1$d %%\nNoch etwa %2$d Sekunden.\n\nDas Spiel steht still. Das Gerät kann warm werden.</string>
     <string name="best_found">Gemessen für %1$d Bilder pro Sekunde, mit Reserve für vollere Orte und ein warmes Gerät:</string>
     <string name="best_lightest">Selbst die leichtesten Einstellungen schaffen hier keine %1$d Bilder pro Sekunde. Diese kommen am nächsten:</string>
+    <string name="best_lightest_same">Selbst die leichtesten Einstellungen schaffen hier keine %1$d Bilder pro Sekunde, und du benutzt sie schon.</string>
     <string name="best_line">%1$s: %2$s (jetzt: %3$s)</string>
     <string name="best_same">Deine Einstellungen sind schon die besten, die dieses Gerät mit %1$d Bildern pro Sekunde schafft.</string>
     <string name="best_processor">Hier bremst der Prozessor, nicht der Grafikchip. Niedrigere Grafikeinstellungen brächten keine %1$d Bilder pro Sekunde, deshalb bleiben deine, wie sie sind.</string>

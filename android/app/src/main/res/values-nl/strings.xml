@@ -262,6 +262,7 @@
     <string name="best_running">Meten: %1$d %%\nNog ongeveer %2$d seconden.\n\nHet spel staat stil. Het apparaat kan warm worden.</string>
     <string name="best_found">Gemeten voor %1$d beelden per seconde, met ruimte voor drukkere plekken en een warm apparaat:</string>
     <string name="best_lightest">Zelfs de lichtste instellingen halen hier geen %1$d beelden per seconde. Deze komen het dichtst in de buurt:</string>
+    <string name="best_lightest_same">Zelfs de lichtste instellingen halen hier geen %1$d beelden per seconde, en je gebruikt ze al.</string>
     <string name="best_line">%1$s: %2$s (nu: %3$s)</string>
     <string name="best_same">Je instellingen zijn al de beste die dit apparaat met %1$d beelden per seconde aankan.</string>
     <string name="best_processor">Hier is de processor de grens, niet de grafische chip. Lagere grafische instellingen zouden geen %1$d beelden per seconde geven, dus die van jou blijven zoals ze zijn.</string>

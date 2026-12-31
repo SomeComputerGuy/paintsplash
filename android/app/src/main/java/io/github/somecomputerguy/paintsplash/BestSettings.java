@@ -102,8 +102,10 @@ final class BestSettings {
 
     private static void show(MainActivity a, String[] options, int[] now, int[] r, Runnable changed) {
         if (r[0] == IDLE) return;
-        if (r[0] != FOUND && r[0] != LIGHTEST) {
-            tell(a, r[0] == SAME ? a.getString(R.string.best_same, r[3]) : r[0] == PROCESSOR ? a.getString(R.string.best_processor, r[3])
+        boolean any = false;
+        for (int i = FIRST; i < r.length; i++) any |= r[i] != KEEP;
+        if (!any || r[0] != FOUND && r[0] != LIGHTEST) {
+            tell(a, r[0] == LIGHTEST ? a.getString(R.string.best_lightest_same, r[3]) : r[0] == SAME ? a.getString(R.string.best_same, r[3]) : r[0] == PROCESSOR ? a.getString(R.string.best_processor, r[3])
                     : a.getString(r[0] == LATER ? R.string.best_later : R.string.best_failed));
             return;
         }

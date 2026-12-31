@@ -266,6 +266,7 @@
     <string name="best_running">Mesure : %1$d %%\nEncore %2$d secondes environ.\n\nLe jeu est arrêté. L\'appareil peut chauffer.</string>
     <string name="best_found">Mesuré pour %1$d images par seconde, avec une marge pour les endroits plus animés et un appareil chaud :</string>
     <string name="best_lightest">Même les réglages les plus légers n\'atteignent pas %1$d images par seconde ici. Ceux-ci s\'en approchent le plus :</string>
+    <string name="best_lightest_same">Même les réglages les plus légers n\'atteignent pas %1$d images par seconde ici, et vous les utilisez déjà.</string>
     <string name="best_line">%1$s : %2$s (actuel : %3$s)</string>
     <string name="best_same">Vos réglages sont déjà les meilleurs que cet appareil tienne à %1$d images par seconde.</string>
     <string name="best_processor">Ici, c\'est le processeur qui limite, pas la puce graphique. Des réglages graphiques plus bas ne donneraient pas %1$d images par seconde : les vôtres restent donc tels quels.</string>

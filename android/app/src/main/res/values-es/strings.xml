@@ -266,6 +266,7 @@
     <string name="best_running">Midiendo: %1$d %%\nQuedan unos %2$d segundos.\n\nEl juego está parado. El dispositivo puede calentarse.</string>
     <string name="best_found">Medido para %1$d imágenes por segundo, con margen para lugares con más movimiento y un dispositivo caliente:</string>
     <string name="best_lightest">Ni los ajustes más ligeros llegan aquí a %1$d imágenes por segundo. Estos son los que más se acercan:</string>
+    <string name="best_lightest_same">Ni los ajustes más ligeros llegan aquí a %1$d imágenes por segundo, y ya los estás usando.</string>
     <string name="best_line">%1$s: %2$s (ahora: %3$s)</string>
     <string name="best_same">Tus ajustes ya son los mejores que este dispositivo aguanta a %1$d imágenes por segundo.</string>
     <string name="best_processor">Aquí el límite es el procesador, no el chip gráfico. Bajar los ajustes gráficos no daría %1$d imágenes por segundo, así que los tuyos se quedan como están.</string>

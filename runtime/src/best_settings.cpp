@@ -105,9 +105,7 @@ public:
             for (const Look& l : kLooks) best[l.option] = l.steps.front();
             held = highest(best, {50, 75, kOriginal}, 60);
         }
-        if (!held) {
-            set_scale(best, kScales[0]);
-        }
+        if (!held) set_scale(best, kScales[0]);
         std::vector<Values> lighter;
         for (size_t i = 0; held && i < kLooks.size(); i++) {
             const Look& l = kLooks[i];

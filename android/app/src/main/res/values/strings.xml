@@ -272,6 +272,7 @@
     <string name="best_running">Measuring: %1$d %%\nAbout %2$d seconds left.\n\nThe game stands still. The device may get warm.</string>
     <string name="best_found">Measured for %1$d pictures a second, with room for busier places and a warm device:</string>
     <string name="best_lightest">Even the lightest settings do not hold %1$d pictures a second here. These come closest:</string>
+    <string name="best_lightest_same">Even the lightest settings do not hold %1$d pictures a second here, and you use them already.</string>
     <string name="best_line">%1$s: %2$s (now: %3$s)</string>
     <string name="best_same">Your settings are already the best ones this device holds at %1$d pictures a second.</string>
     <string name="best_processor">The processor is the limit here, not the graphics chip. Lower graphics settings would not bring %1$d pictures a second, so yours stay as they are.</string>

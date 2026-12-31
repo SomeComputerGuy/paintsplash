@@ -266,6 +266,7 @@
     <string name="best_running">測定中：%1$d %%\n残り約%2$d秒\n\nゲームは止まっています。端末が温かくなることがあります。</string>
     <string name="best_found">毎秒%1$d枚で測定しました。もっとにぎやかな場面や、端末が温まったときの余裕も見込んでいます。</string>
     <string name="best_lightest">いちばん軽い設定でも、ここでは毎秒%1$d枚に届きません。もっとも近い設定はこちらです。</string>
+    <string name="best_lightest_same">いちばん軽い設定でも、ここでは毎秒%1$d枚に届きません。すでにその設定になっています。</string>
     <string name="best_line">%1$s：%2$s（今：%3$s）</string>
     <string name="best_same">毎秒%1$d枚では、今の設定がこの端末で最適です。</string>
     <string name="best_processor">ここでの限界はグラフィックチップではなくプロセッサです。画質を下げても毎秒%1$d枚にはならないため、今の設定のままにします。</string>

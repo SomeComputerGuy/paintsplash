@@ -14,7 +14,7 @@ enum class State {
     Running,
     Found,      // `values` are better than the player's
     Same,       // the player's are the best ones already
-    Lightest,   // nothing holds; `values` come closest
+    Lightest,   // nothing holds; `values` come closest, none when the player has them already
     Processor,  // the processor is the limit: other graphics settings do not help
     Later,      // the pictures in between have not been timed yet: play first
     Failed,     // no picture to measure with, or no memory

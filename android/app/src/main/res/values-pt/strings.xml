@@ -262,6 +262,7 @@
     <string name="best_running">A medir: %1$d %%\nFaltam cerca de %2$d segundos.\n\nO jogo está parado. O dispositivo pode aquecer.</string>
     <string name="best_found">Medido para %1$d imagens por segundo, com margem para sítios mais movimentados e um dispositivo quente:</string>
     <string name="best_lightest">Nem as definições mais leves chegam aqui a %1$d imagens por segundo. Estas são as que mais se aproximam:</string>
+    <string name="best_lightest_same">Nem as definições mais leves chegam aqui a %1$d imagens por segundo, e já as estás a usar.</string>
     <string name="best_line">%1$s: %2$s (agora: %3$s)</string>
     <string name="best_same">As tuas definições já são as melhores que este dispositivo aguenta a %1$d imagens por segundo.</string>
     <string name="best_processor">Aqui o limite é o processador, não o chip gráfico. Definições gráficas mais baixas não dariam %1$d imagens por segundo, por isso as tuas ficam como estão.</string>

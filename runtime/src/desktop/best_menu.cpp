@@ -51,8 +51,10 @@ void show(const best_settings::Report& r) {
     case State::Processor: return tell_now(text("best_processor", {fps}), "opt_best");
     case State::Later: return tell_now(text("best_later"), "opt_best");
     case State::Idle: return;
-    case State::Found:
-    case State::Lightest: break;
+    case State::Lightest:
+        if (r.values.empty()) return tell_now(text("best_lightest_same", {fps}), "opt_best");
+        break;
+    case State::Found: break;
     default: return tell_now(text("best_failed"), "opt_best");
     }
     std::string words = text(r.state == State::Found ? "best_found" : "best_lightest", {fps}) + "\n";
