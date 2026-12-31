@@ -1103,14 +1103,14 @@ static std::string pipeline_cache_dir() {
     std::filesystem::create_directories(dir, ec);
     return dir;
 }
-static std::string pipeline_cache_path() {
+static std::string pipeline_cache_path(bool prepared) {
     uint64_t h = 0xcbf29ce484222325ull;
     auto mix = [&](uint8_t byte) { h ^= byte; h *= 0x100000001b3ull; };
     for (unsigned i = 0; i < 4; ++i) mix(uint8_t(R.props.vendorID >> (i * 8)));
     for (unsigned i = 0; i < 4; ++i) mix(uint8_t(R.props.deviceID >> (i * 8)));
     for (auto byte : R.props.pipelineCacheUUID) mix(byte);
     char name[32];
-    snprintf(name, sizeof name, "vk-%012llx.bin", (unsigned long long)(h >> 16));
+    snprintf(name, sizeof name, "vk-%012llx%s.bin", (unsigned long long)(h >> 16), prepared ? "-ahead" : "");
     return pipeline_cache_dir() + "/" + name;
 }
 static bool compatible_pipeline_cache(const std::vector<uint8_t>& bytes) {
@@ -1125,7 +1125,7 @@ static bool compatible_pipeline_cache(const std::vector<uint8_t>& bytes) {
            word(12) == R.props.deviceID && !memcmp(bytes.data() + 16, R.props.pipelineCacheUUID, VK_UUID_SIZE);
 }
 static constexpr size_t kPcWrapperSize = 32;
-static constexpr size_t kPcMaxBytes = 64u * 1024u * 1024u;
+static constexpr size_t kPcMaxBytes = 128u * 1024u * 1024u;  // only to know a damaged file: the largest seen had 45 MB
 static std::vector<uint8_t> pipeline_cache_head(const std::vector<uint8_t>& bytes, size_t driverBytes) {
     std::vector<uint8_t> out(kPcWrapperSize);
     memcpy(out.data(), "PSVKPC01", 8);
@@ -1169,7 +1169,7 @@ static bool read_whole_file(const std::string& path, std::vector<uint8_t>& data)
     fseek(f, 0, SEEK_END);
     long n = ftell(f);
     fseek(f, 0, SEEK_SET);
-    if (n <= 0 || (size_t)n > 2 * kPcMaxBytes) {
+    if (n <= 0 || (size_t)n > kPcMaxBytes + kPcMaxBytes / 4) {
         fclose(f);
         return false;
     }
@@ -1191,104 +1191,133 @@ static bool serial_pipelines() {
 }
 static std::shared_mutex g_pipeline_mutex;
 
-VkResult create_graphics_pipeline(const VkGraphicsPipelineCreateInfo* ci, VkPipeline* out) {
+// The driver's cache of the pipelines the game has drawn, and one for those only prepared (first_visit.h): these can never push out the others
+namespace {
+struct DriverCache {
+    VkPipelineCache object = VK_NULL_HANDLE;
+    std::unordered_set<uint64_t> contents;
+    std::atomic<size_t> savedBytes{0}, savedContents{0};
+};
+DriverCache g_drawn, g_prepared;
+std::mutex g_cached_pipelines_mutex;                     // of the contents
+std::atomic<size_t> g_cache_news{0};
+}
+
+VkResult create_graphics_pipeline(const VkGraphicsPipelineCreateInfo* ci, VkPipeline* out, bool prepared) {
+    auto create = [&] { return vkCreateGraphicsPipelines(R.device, prepared ? g_prepared.object : g_drawn.object, 1, ci, nullptr, out); };
     if (serial_pipelines()) {
         std::unique_lock lk(g_pipeline_mutex);
-        return vkCreateGraphicsPipelines(R.device, R.pipelineCache, 1, ci, nullptr, out);
+        return create();
     }
     std::shared_lock lk(g_pipeline_mutex);
-    return vkCreateGraphicsPipelines(R.device, R.pipelineCache, 1, ci, nullptr, out);
+    return create();
 }
 
 VkResult create_compute_pipelines(uint32_t count, const VkComputePipelineCreateInfo* cis, VkPipeline* out) {
     if (serial_pipelines()) {
         std::unique_lock lk(g_pipeline_mutex);
-        return vkCreateComputePipelines(R.device, R.pipelineCache, count, cis, nullptr, out);
+        return vkCreateComputePipelines(R.device, g_drawn.object, count, cis, nullptr, out);
     }
     std::shared_lock lk(g_pipeline_mutex);
-    return vkCreateComputePipelines(R.device, R.pipelineCache, count, cis, nullptr, out);
+    return vkCreateComputePipelines(R.device, g_drawn.object, count, cis, nullptr, out);
 }
 
-static std::atomic<size_t> g_pipeline_cache_saved{0}, g_cached_pipelines_saved{0};
-static std::mutex g_cached_pipelines_mutex;
-static std::unordered_set<uint64_t> g_cached_pipelines;
 bool pipeline_cached(uint64_t content) {
     std::lock_guard lk(g_cached_pipelines_mutex);
-    return g_cached_pipelines.count(content) != 0;
+    return g_drawn.contents.count(content) || g_prepared.contents.count(content);
 }
-void note_cached_pipeline(uint64_t content) {
+bool pipeline_prepared(uint64_t content) {
     std::lock_guard lk(g_cached_pipelines_mutex);
-    g_cached_pipelines.insert(content);
+    return g_prepared.contents.count(content) != 0;
+}
+void note_cached_pipeline(uint64_t content, bool prepared) {
+    std::lock_guard lk(g_cached_pipelines_mutex);
+    g_cache_news += (prepared ? g_prepared : g_drawn).contents.insert(content).second;
 }
 bool cached_pipelines_known() {
     std::lock_guard lk(g_cached_pipelines_mutex);
-    return !g_cached_pipelines.empty();
+    return !g_drawn.contents.empty();
 }
-VkPipelineCache renew_pipeline_cache() {
+static size_t cache_bytes(VkPipelineCache cache) {
+    size_t n = 0;
+    return cache && vkGetPipelineCacheData(R.device, cache, &n, nullptr) == VK_SUCCESS ? n : 0;
+}
+size_t prepared_pipeline_bytes() {
     std::unique_lock lk(g_pipeline_mutex);
-    VkPipelineCacheCreateInfo ci{VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO};
-    VkPipelineCache made;
-    if (vkCreatePipelineCache(R.device, &ci, nullptr, &made) != VK_SUCCESS) return VK_NULL_HANDLE;
+    return cache_bytes(g_prepared.object);
+}
+void renew_pipeline_caches() {
+    std::unique_lock lk(g_pipeline_mutex);
     std::lock_guard known(g_cached_pipelines_mutex);
-    g_cached_pipelines.clear();
-    g_pipeline_cache_saved = g_cached_pipelines_saved = 0;
-    return std::exchange(R.pipelineCache, made);
+    for (DriverCache* c : {&g_drawn, &g_prepared}) {
+        VkPipelineCacheCreateInfo ci{VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO};
+        VkPipelineCache made;
+        if (vkCreatePipelineCache(R.device, &ci, nullptr, &made) != VK_SUCCESS) return;
+        if (c->object) vkDestroyPipelineCache(R.device, c->object, nullptr);
+        c->object = made;
+        c->contents.clear();
+        c->savedBytes = c->savedContents = 0;
+    }
 }
 
-static void load_pipeline_cache() {
+static void load_pipeline_cache(DriverCache& c) {
+    const bool prepared = &c == &g_prepared;
     std::vector<uint8_t> data;
     if (const char* e = getenv("PAINTSPLASH_SHADER_CACHE"); !(e && !strcmp(e, "0"))) {
         std::vector<uint8_t> file;
-        if (read_whole_file(pipeline_cache_path(), file)) {
-            if (unpack_pipeline_cache(file, g_cached_pipelines)) data = std::move(file);
+        if (read_whole_file(pipeline_cache_path(prepared), file)) {
+            if (unpack_pipeline_cache(file, c.contents)) data = std::move(file);
             else {
-                g_cached_pipelines.clear();
+                c.contents.clear();
                 LOG("[vk] pipeline cache failed its checks: starting empty");
             }
         }
     }
+    VkPipelineCacheCreateInfo ci{VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO};
+    ci.initialDataSize = data.size();
+    ci.pInitialData = data.empty() ? nullptr : data.data();
+    if (vkCreatePipelineCache(R.device, &ci, nullptr, &c.object) != VK_SUCCESS) {
+        ci.initialDataSize = 0;
+        ci.pInitialData = nullptr;
+        data.clear();
+        c.contents.clear();
+        VK_CHECK(vkCreatePipelineCache(R.device, &ci, nullptr, &c.object));
+    }
+    c.savedContents = c.contents.size();
+    if (data.empty()) return;
+    c.savedBytes = cache_bytes(c.object);
+    LOG("[vk] pipeline cache%s: %zu KiB", prepared ? " of prepared effects" : "", data.size() / 1024);
+}
+static void load_pipeline_caches() {
     if (getenv("PAINTSPLASH_NO_PIPELINE_CACHE")) {
         LOG("[vk] pipeline cache off (PAINTSPLASH_NO_PIPELINE_CACHE)");
         return;
     }
-    VkPipelineCacheCreateInfo ci{VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO};
-    ci.initialDataSize = data.size();
-    ci.pInitialData = data.empty() ? nullptr : data.data();
-    if (vkCreatePipelineCache(R.device, &ci, nullptr, &R.pipelineCache) != VK_SUCCESS) {
-        ci.initialDataSize = 0;
-        ci.pInitialData = nullptr;
-        g_cached_pipelines.clear();
-        VK_CHECK(vkCreatePipelineCache(R.device, &ci, nullptr, &R.pipelineCache));
-    }
-    g_cached_pipelines_saved = g_cached_pipelines.size();
-    size_t held = 0;
-    if (!data.empty() && vkGetPipelineCacheData(R.device, R.pipelineCache, &held, nullptr) == VK_SUCCESS) g_pipeline_cache_saved = held;
-    if (!data.empty()) LOG("[vk] pipeline cache: %zu KiB", data.size() / 1024);
+    load_pipeline_cache(g_drawn);
+    load_pipeline_cache(g_prepared);
     if (serial_pipelines()) LOG("[vk] pipelines are created one at a time (%s)", R.driverInfo.c_str());
 }
 
-static void save_pipeline_cache_work() {
-    if (!R.pipelineCache) return;
+static void save_pipeline_cache(DriverCache& c) {
+    if (!c.object) return;
     if (const char* e = getenv("PAINTSPLASH_SHADER_CACHE"); e && !strcmp(e, "0")) return;
-    const std::string path = pipeline_cache_path(), tmp = path + ".tmp";
+    const std::string path = pipeline_cache_path(&c == &g_prepared), tmp = path + ".tmp";
     std::vector<uint8_t> data;
     std::vector<uint64_t> contents;
     {
         std::lock_guard lk(g_cached_pipelines_mutex);
-        contents.assign(g_cached_pipelines.begin(), g_cached_pipelines.end());
+        contents.assign(c.contents.begin(), c.contents.end());
     }
     {
         std::unique_lock<std::shared_mutex> lk(g_pipeline_mutex);
-        size_t n = 0;
-        if (vkGetPipelineCacheData(R.device, R.pipelineCache, &n, nullptr) != VK_SUCCESS || n < 16 + VK_UUID_SIZE ||
-            (n == g_pipeline_cache_saved.load(std::memory_order_relaxed) && contents.size() == g_cached_pipelines_saved.load(std::memory_order_relaxed))) return;
+        size_t n = cache_bytes(c.object);
+        if (n < 16 + VK_UUID_SIZE || (n == c.savedBytes && contents.size() == c.savedContents)) return;
         if (n > kPcMaxBytes) {
-            LOG("[vk] pipeline cache too large (%zu MB): the next start makes a new one", n >> 20);
-            remove(path.c_str());
+            LOG("[vk] pipeline cache too large (%zu MB): the last one saved stays", n >> 20);
             return;
         }
         data.resize(n);
-        if (vkGetPipelineCacheData(R.device, R.pipelineCache, &n, data.data()) != VK_SUCCESS) return;
+        if (vkGetPipelineCacheData(R.device, c.object, &n, data.data()) != VK_SUCCESS) return;
         data.resize(n);
         if (!compatible_pipeline_cache(data)) return;
     }
@@ -1299,9 +1328,14 @@ static void save_pipeline_cache_work() {
     if (FILE* f = fopen(tmp.c_str(), "wb")) {
         bool ok = fwrite(head.data(), 1, head.size(), f) == head.size() && fwrite(data.data(), 1, data.size(), f) == data.size() && fflush(f) == 0 && fsync(fileno(f)) == 0;
         ok = fclose(f) == 0 && ok;
-        if (ok && rename(tmp.c_str(), path.c_str()) == 0) g_pipeline_cache_saved = driverBytes, g_cached_pipelines_saved = contents.size();
+        if (ok && rename(tmp.c_str(), path.c_str()) == 0) c.savedBytes = driverBytes, c.savedContents = contents.size();
         else remove(tmp.c_str());
     }
+}
+static void save_pipeline_cache_work() {
+    save_pipeline_cache(g_drawn);
+    save_pipeline_cache(g_prepared);
+    shader_cache_flush();
 }
 static BackgroundCheckpoint& pipeline_saver() {
     static BackgroundCheckpoint saver(save_pipeline_cache_work);
@@ -1311,6 +1345,19 @@ static BackgroundCheckpoint& pipeline_saver() {
 void request_cache_saves() {
     pipeline_saver().request();
     spirv_cache_request_save();
+}
+
+// something new and the last time some minutes ago: a game that is closed by force loses little, and a few new effects do not write everything again
+void save_caches_by_time() {
+    using clk = std::chrono::steady_clock;
+    static clk::time_point last = clk::now();
+    static size_t saved = 0;
+    constexpr size_t kMany = 50;
+    const size_t news = g_cache_news.load(std::memory_order_relaxed) - saved;
+    if (!news || clk::now() - last < std::chrono::minutes(news >= kMany ? 2 : 10)) return;
+    last = clk::now();
+    saved += news;
+    request_cache_saves();
 }
 
 void save_caches() {
@@ -1633,12 +1680,12 @@ static bool open_device() {
     LOG("[vk] command recording: %s", rec::enabled() ? "GX2 record thread" : "direct (PAINTSPLASH_RECORD_THREAD=0)");
 
     formats_init(R.pd);
-    load_pipeline_cache();
+    load_pipeline_caches();
     // an installed driver: note its pipeline cache in its folder, so removing the driver removes it too (GpuDrivers.java)
     if (!g_driver_file.empty() && !g_driver_fallback) {
         std::string note = g_driver_file.substr(0, g_driver_file.rfind('/') + 1) + ".pipeline_cache";
         if (FILE* f = fopen(note.c_str(), "w")) {
-            fputs(pipeline_cache_path().c_str(), f);
+            fputs(pipeline_cache_path(false).c_str(), f);
             fclose(f);
         }
     }

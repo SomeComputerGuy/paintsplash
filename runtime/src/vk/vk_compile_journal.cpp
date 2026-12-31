@@ -26,34 +26,47 @@ std::atomic<int> g_fd{-1};
 std::atomic<int> g_next{0};
 thread_local int t_slot = -1;
 thread_local Entry t_entry{};
+constexpr uint32_t kGuessed = 0x100;                     // in Entry::type
+thread_local bool t_guessed = false;
+std::atomic<bool> g_guessed_crashed{false};
 std::shared_mutex g_mutex;
 std::unordered_set<uint64_t> g_bad;
 std::atomic<bool> g_any{false};
 uint64_t key_of(uint32_t type, uint64_t id) { return id ^ uint64_t(type) * 0x9E3779B97F4A7C15ull; }
 const char* name(uint32_t type) {
+    type &= ~kGuessed;
     return type == kModule ? "shader module" : type == kGlslang ? "shader translation (glslang)" : type == kTranslation ? "shader translation" : "pipeline";
 }
 }
-size_t open(const std::string& dir, const std::string& key) {
+bool guessed_crashed() { return g_guessed_crashed.load(std::memory_order_acquire); }
+Guessed::Guessed(bool on) : before_(t_guessed) { t_guessed = on; }
+Guessed::~Guessed() { t_guessed = before_; }
+
+static std::string read_text(const std::string& path) {
+    char b[512];
+    size_t n = 0;
+    if (FILE* f = fopen(path.c_str(), "rb")) {
+        n = fread(b, 1, sizeof b, f);
+        fclose(f);
+    }
+    return std::string(b, n);
+}
+static void write_text(const std::string& path, const std::string& text) {
+    if (FILE* f = fopen(path.c_str(), "wb")) {
+        fwrite(text.data(), 1, text.size(), f);
+        fclose(f);
+    }
+}
+size_t open(const std::string& dir, const std::string& key, const std::string& driver) {
     if (g_fd.load() >= 0) return g_bad.size();
     std::error_code ec;
     std::filesystem::create_directories(dir, ec);
-    const std::string cur = dir + "/compiling.bin", failed = dir + "/compile_failed.bin", keyPath = dir + "/compile_failed.key";
+    const std::string cur = dir + "/compiling.bin", failed = dir + "/compile_failed.bin", keyPath = dir + "/compile_failed.key", guessPath = dir + "/prepare_failed.key";
     {
-        std::string old;
-        if (FILE* f = fopen(keyPath.c_str(), "rb")) {
-            char b[512];
-            const size_t n = fread(b, 1, sizeof b, f);
-            old.assign(b, n);
-            fclose(f);
-        }
-        if (old != key) {
+        if (read_text(keyPath) != key) {
             if (remove(failed.c_str()) == 0)
                 LOG("[vulkan] compile journal: another GPU, driver or build: the shaders and pipelines left out are tried again");
-            if (FILE* f = fopen(keyPath.c_str(), "wb")) {
-                fwrite(key.data(), 1, key.size(), f);
-                fclose(f);
-            }
+            write_text(keyPath, key);
         }
     }
     if (FILE* f = fopen(cur.c_str(), "rb")) {
@@ -61,6 +74,8 @@ size_t open(const std::string& dir, const std::string& key) {
         FILE* out = nullptr;
         while (fread(&e, sizeof e, 1, f) == 1) {
             if (!e.crashed || !e.type) continue;
+            if (e.type & kGuessed) write_text(guessPath, driver);
+            e.type &= ~kGuessed;
             if (!out) out = fopen(failed.c_str(), "ab");
             if (out) fwrite(&e, sizeof e, 1, out);
             LOG("[vulkan] compile journal: the last run crashed while compiling %s %016llx: it is left out from now on",
@@ -69,6 +84,7 @@ size_t open(const std::string& dir, const std::string& key) {
         if (out) fclose(out);
         fclose(f);
     }
+    g_guessed_crashed.store(read_text(guessPath) == driver, std::memory_order_release);
     size_t count = 0;
     {
         std::unique_lock lock(g_mutex);
@@ -98,7 +114,7 @@ void begin(Type type, uint64_t id) {
     if (fd < 0) return;
     if (t_slot < 0) t_slot = g_next.fetch_add(1);
     if (t_slot >= kSlots) return;
-    t_entry = {type, 0, id};
+    t_entry = {type | (t_guessed ? kGuessed : 0), 0, id};
     put_slot(fd, t_entry, t_slot);
 }
 

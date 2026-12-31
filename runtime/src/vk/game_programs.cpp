@@ -175,6 +175,7 @@ struct Files {
     std::map<std::string, uint32_t> layouts;
     std::map<std::vector<uint32_t>, uint32_t> states;
     std::map<std::vector<uint32_t>, uint32_t> uses;
+    std::set<std::vector<uint32_t>> last;                // of the model read last
     std::map<Bytes, uint32_t> stages;
     uint32_t familyCount = 0;
 
@@ -328,13 +329,14 @@ struct Files {
                 here.insert({program == f.programs.end() ? ~0u : program->second, layoutId, stateId});
             }
         }
-        for (auto& u : here) uses[u]++;
+        for (auto& u : here) uses[u]++, last.insert(u);
     }
 };
 
 bool ends(const std::string& s, const char* end) { return s.size() >= strlen(end) && !s.compare(s.size() - strlen(end), std::string::npos, end); }
 
 void read_model(Files& files, const File& file, uint64_t at, uint64_t end) {
+    files.last.clear();
     Unpacker u(file, at, end, files.found.bytesRead);
     if (!u.until(0x30)) return;
     const Reader r{u.out};
@@ -367,9 +369,10 @@ bool read(const std::string& content, Found& out) {
         files.archive(name.substr(0, name.find('.')), whole(path));
     }
     if (files.families.empty()) return false;
-    std::set<std::string> seen;
+    std::map<std::string, std::set<std::vector<uint32_t>>> seen, places;
     for (const std::string& path : list(content + "/arc", ".lzarc")) {
         File f(path);
+        auto& place = places[path.substr(content.size() + 1)];
         uint8_t head[12];
         if (f.read(0, head, 12) != 12) continue;
         const Bytes count(head + 8, head + 12);
@@ -383,22 +386,38 @@ bool read(const std::string& content, Found& out) {
             const char* name = (const char*)&table[i * kEntry];
             const std::string file(name, strnlen(name, kName));
             const uint64_t at = r.word(i * kEntry + kName), size = r.word(i * kEntry + kName + 4);
-            if (ends(file, ".bfres") && seen.insert(file + ":" + std::to_string(size)).second) read_model(files, f, at + 4, at + size);
+            if (!ends(file, ".bfres")) continue;
+            const auto [model, fresh] = seen.try_emplace(file + ":" + std::to_string(size));
+            if (fresh) read_model(files, f, at + 4, at + size), model->second = files.last;
+            place.insert(model->second.begin(), model->second.end());
         }
     }
     for (const std::string& path : list(content + "/Graphics", ".bfres.lz")) {
         const File f(path);
         const std::string name = path.substr(content.size() + 1, path.size() - content.size() - 1 - 3);
-        if (seen.lower_bound(name + ":") != seen.end() && !seen.lower_bound(name + ":")->compare(0, name.size() + 1, name + ":")) continue;
+        auto& place = places[name + ".lz"];
+        if (const auto same = seen.lower_bound(name + ":"); same != seen.end() && !same->first.compare(0, name.size() + 1, name + ":")) {
+            place = same->second;
+            continue;
+        }
         read_model(files, f, kPackedAt, f.size());
+        place = files.last;
     }
     for (auto& [u, models] : files.uses) out.uses.push_back({u[0], u[1], u[2], models});
     std::stable_sort(out.uses.begin(), out.uses.end(), [](const Use& a, const Use& b) { return a.models > b.models; });
+    std::map<std::vector<uint32_t>, uint32_t> number;
+    for (uint32_t i = 0; i < out.uses.size(); i++) number[{out.uses[i].program, out.uses[i].layout, out.uses[i].state}] = i;
+    for (auto& [file, asked] : places) {
+        if (asked.empty()) continue;
+        Place p{file, {}};
+        for (auto& u : asked) p.uses.push_back(number[u]);
+        out.places.push_back(std::move(p));
+    }
     return true;
 }
 
 namespace {
-constexpr uint32_t kMagic = 0x47505331;
+constexpr uint32_t kMagic = 0x47505332;
 struct Out {
     Bytes b;
     void word(uint32_t v) { for (int i = 0; i < 4; i++) b.push_back((uint8_t)(v >> (8 * i))); }
@@ -457,6 +476,11 @@ bool save(const std::string& path, uint64_t key, const Found& found) {
     for (const State& s : found.states) o.word(s.polygon), o.word(s.depth), o.word(s.alphaTest), o.word(s.colour), o.word(s.blend);
     o.word((uint32_t)found.uses.size());
     for (const Use& u : found.uses) o.word(u.program), o.word(u.layout), o.word(u.state), o.word(u.models);
+    o.word((uint32_t)found.places.size());
+    for (const Place& p : found.places) {
+        o.bytes(Bytes(p.file.begin(), p.file.end())), o.word((uint32_t)p.uses.size());
+        for (uint32_t u : p.uses) o.word(u);
+    }
     Out head;
     const uint64_t check = sum(o.b.data(), o.b.size());
     for (uint32_t w : {kMagic, (uint32_t)key, (uint32_t)(key >> 32), (uint32_t)check, (uint32_t)(check >> 32)}) head.word(w);
@@ -494,6 +518,12 @@ bool load(const std::string& path, uint64_t key, Found& out) {
     for (State& s : out.states) s.polygon = h.word(), s.depth = h.word(), s.alphaTest = h.word(), s.colour = h.word(), s.blend = h.word();
     out.uses.resize(h.count());
     for (Use& u : out.uses) u.program = h.word(), u.layout = h.word(), u.state = h.word(), u.models = h.word();
+    out.places.resize(h.count());
+    for (Place& p : out.places) {
+        const Bytes name = h.bytes();
+        p.file.assign(name.begin(), name.end()), p.uses.resize(h.count());
+        for (uint32_t& u : p.uses) u = h.word(), h.ok = h.ok && u < out.uses.size();
+    }
     if (h.ok)
         for (const Program& p : out.programs) h.ok = h.ok && p.vs < out.stages.size() && p.ps < out.stages.size();
     if (h.ok)

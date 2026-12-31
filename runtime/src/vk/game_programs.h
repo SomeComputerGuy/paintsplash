@@ -30,12 +30,18 @@ struct State {
 struct Use {
     uint32_t program = 0, layout = 0, state = 0, models = 0;
 };
+// A file the game opens for a place (its path below content/) and what the models in it ask for
+struct Place {
+    std::string file;
+    std::vector<uint32_t> uses;                          // places in Found::uses
+};
 struct Found {
     std::vector<Stage> stages;
     std::vector<Program> programs;
     std::vector<Layout> layouts;
     std::vector<State> states;
     std::vector<Use> uses;                               // the most common first
+    std::vector<Place> places;
     uint64_t bytesRead = 0;
 };
 

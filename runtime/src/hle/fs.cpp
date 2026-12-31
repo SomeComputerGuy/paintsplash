@@ -22,6 +22,7 @@
 #include <unordered_map>
 
 #include "../fast_scene.h"
+#include "../gx2/gx2.h"
 #include "../kept_saves.h"
 #include "../mem_writes.h"
 #include "../one_picture.h"
@@ -298,6 +299,7 @@ int32_t open_file(const std::string& gpath, const std::string& mode, uint32_t ou
             fchmod(fileno(f), (st.st_mode & 07777) | 0664);
     }
     if (err != FS_OK) return err;
+    gfx::file_opened(gpath);
     std::lock_guard<std::mutex> lk(g_fs_mutex);
     uint32_t h = g_next_handle++;
     auto of = std::make_shared<OpenFile>();
