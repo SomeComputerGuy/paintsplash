@@ -659,8 +659,11 @@ void shape_banner(uint32_t model) {
 
 // The picture of the title that stands until its scene is there has the logo in it and is the middle of that scene point for point:
 // so it keeps its size, and its outermost strips, sky at the sides, are mirrored and stretched to the edges.
+// The cloud that the left edge cuts ends a little beyond it: there its other end is mirrored too, but squeezed, and clear sky follows.
 std::vector<card_layout::Piece> boot_picture(card_layout::Scale part) {
-    constexpr int kPicture = 255, kLeft = 17, kRight = 11, kTop = 6, kBottom = 4;  // up to the grass, the logo and the pipe
+    constexpr int kPicture = 255, kLeft = 17, kRight = 7, kTop = 6, kBottom = 4;  // up to the grass, a cloud, the logo and the pipe
+    constexpr int kCloud = 36, kClear = 39, kClouds = 85, kNoClouds = 120, kShort = 5;
+    constexpr float kCloudEnd = 45;
     constexpr float kX = card_layout::kHalfWidth, kY = card_layout::kHalfHeight, kPast = 1;
     const float side = part.x < 1 ? card_layout::extra_side(part) + kPast : 0, more = part.y < 1 ? kY * (1 / part.y - 1) + kPast : 0;
     std::vector<card_layout::Piece> pieces;
@@ -671,7 +674,17 @@ std::vector<card_layout::Piece> boot_picture(card_layout::Scale part) {
     const int u = side > 0, v = more > 0;
     const float x = kX - u * 2 * kX / kPicture, y = kY - v * 2 * kY / kPicture;
     add(-x, x, -y, y, u, kPicture - u, kPicture - v, v);
-    if (u) add(-kX - side, -x, -kY, kY, kLeft, u, kPicture, 0), add(x, kX + side, -kY, kY, kPicture - u, kPicture - kRight, kPicture, 0);
+    if (u) {
+        add(x, kX + side, -kY, kY, kPicture - u, kPicture - kRight, kPicture, 0);
+        const struct { int v, end, edge; } rows[] = {{0, kCloud, kClear}, {kClouds, kCloud, kClear}, {kNoClouds, kShort, kLeft}, {kPicture, kShort, kLeft}};
+        const float end = -kX - std::min(kCloudEnd, side / 2), edge = -kX - side;
+        for (int i = 0; i < 3; i++) {
+            const auto &above = rows[i], &below = rows[i + 1];
+            auto corner = [&](float at, int picture, int row) { return card_layout::Corner{{at, kY - row * 2 * kY / kPicture}, (uint8_t)picture, (uint8_t)row}; };
+            pieces.push_back({corner(end, below.end, below.v), corner(-x, u, below.v), corner(-x, u, above.v), corner(end, above.end, above.v)});
+            pieces.push_back({corner(edge, below.edge, below.v), corner(end, below.end, below.v), corner(end, above.end, above.v), corner(edge, above.edge, above.v)});
+        }
+    }
     if (v) add(-kX, kX, -kY - more, -y, 0, kPicture, kPicture - kBottom, kPicture - v), add(-kX, kX, y, kY + more, 0, kPicture, v, kTop);
     return pieces;
 }
