@@ -2578,14 +2578,21 @@ float g_drc_entry_paper = 1;
 // picture over, pictures skipped for want of a free image
 std::atomic<uint64_t> g_extra_acquire_ns{0}, g_extra_present_ns{0}, g_extra_skipped{0}, g_extra_shown{0};
 
+// when the pictures of a window were on the display, each told once
+uint32_t past_times(VkSwapchainKHR of, VkPastPresentationTimingGOOGLE (&t)[16]) {
+    // never room for more than there are: gamescope's layer up to 3.16.24 removes as many as there is room for and destroys memory
+    uint32_t n = 0;
+    if (vkGetPastPresentationTimingGOOGLE(R.device, of, &n, nullptr) != VK_SUCCESS || !n) return 0;
+    n = std::min<uint32_t>(n, std::size(t));
+    const VkResult r = vkGetPastPresentationTimingGOOGLE(R.device, of, &n, t);
+    return r == VK_SUCCESS || r == VK_INCOMPLETE ? n : 0;
+}
+
 drc_arrival::State look_for_drc_picture() {
     if (std::unique_lock<std::mutex> sl(R.swapchainMutex, std::try_to_lock); sl && g_drc_arrival.timed() && g_sc_drc.sc && !g_sc_drc.stale) {
         VkPastPresentationTimingGOOGLE t[16];
-        uint32_t n = 16;
-        const VkResult r = vkGetPastPresentationTimingGOOGLE(R.device, g_sc_drc.sc, &n, t);
-        if (r == VK_SUCCESS || r == VK_INCOMPLETE)
-            for (uint32_t i = 0; i < n; i++)
-                if (g_drc_arrival.reported(t[i].presentID)) LOG("[vk] GamePad display: Android has displayed the picture for its new size");
+        for (uint32_t i = 0, n = past_times(g_sc_drc.sc, t); i < n; i++)
+            if (g_drc_arrival.reported(t[i].presentID)) LOG("[vk] GamePad display: Android has displayed the picture for its new size");
     }
     return g_drc_arrival.look(frames_finished(), std::chrono::steady_clock::now(), drc_physical(), g_sc_drc.generation);
 }
@@ -2826,15 +2833,11 @@ void fg_read_shown() {
     std::lock_guard<std::mutex> wl(g_window_mutex);
     if (!g_display_timing || !g_sc.sc || g_sc.stale) return;
     VkPastPresentationTimingGOOGLE t[16];
-    uint32_t n = 0;
+    uint32_t n;
     refresh_clock::Clock v;
     {
         std::lock_guard<std::mutex> sl(R.swapchainMutex);
-        // never room for more than there are: gamescope's layer up to 3.16.24 removes as many as there is room for and destroys memory
-        if (vkGetPastPresentationTimingGOOGLE(R.device, g_sc.sc, &n, nullptr) != VK_SUCCESS || !n) return;
-        n = std::min<uint32_t>(n, std::size(t));
-        const VkResult r = vkGetPastPresentationTimingGOOGLE(R.device, g_sc.sc, &n, t);
-        if (r != VK_SUCCESS && r != VK_INCOMPLETE) return;
+        if (!(n = past_times(g_sc.sc, t))) return;
     }
     const bool clock = refresh_clock::read(v);
     const int64_t slept = native_window::slept();
@@ -2863,7 +2866,7 @@ void fg_read_shown() {
         g_fg_shown.id = t[i].presentID;
         g_fg_shown.at = at;
     }
-    if (n) refresh_clock::shown_at(g_fg_shown.at);
+    refresh_clock::shown_at(g_fg_shown.at);
 }
 
 void fg_show(uint32_t idx, bool paced, int64_t desired, FgSent sent, const VkSubmitInfo* drawn = nullptr, VkFence fence = VK_NULL_HANDLE) {
