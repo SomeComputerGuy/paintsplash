@@ -16,6 +16,8 @@
     <string name="pc_fullscreen">Полноэкранный режим</string>
     <string name="pc_fullscreen_mac">Option+Return</string>
     <string name="pc_fullscreen_tip">Нажмите %1$s для перехода в полноэкранный режим</string>
+    <string name="pc_match_display">Подстраивать разрешение экрана под игру</string>
+    <string name="pc_match_display_hint">В полноэкранном режиме экран переключается на разрешение игры. На слабых графических чипах игра работает быстрее, но меню и тексты менее чёткие.</string>
     <string name="pc_two_windows">Второе окно для GamePad</string>
     <string name="pc_two_windows_hint">Изображение телевизора и изображение GamePad показываются в отдельных окнах. %1$s делает то же самое.</string>
     <string name="pc_level_map_hint">Во время игры показывает карту уровня в окне GamePad. Выкл.: изображение GamePad из игры.</string>

@@ -23,11 +23,18 @@ const std::vector<std::pair<const char*, Values>> kProfiles = {
     {"profile_shield_pro", {{"res_scale", 100}, {"res_scale_drc", 0}, {"dyn_res", 0}, {"edge_smoothing", 0}, {"depth_of_field", 1}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", 1}, {"fast_shaders", 0}, {"frame_rate", 1}}},
     {"profile_pixel_pro", {{"res_scale", 200}, {"res_scale_drc", 0}, {"dyn_res", 0}, {"edge_smoothing", 0}, {"depth_of_field", 1}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", 1}, {"fast_shaders", 1}, {"frame_rate", 1}}},
     {"profile_pixel", {{"res_scale", 150}, {"res_scale_drc", 0}, {"dyn_res", 0}, {"edge_smoothing", 0}, {"depth_of_field", 1}, {"shadows", 2}, {"bloom_strength", 100}, {"aniso", 1}, {"fast_shaders", 1}, {"frame_rate", 4}}},
-    {"profile_orange_pi", {{"res_scale", 100}, {"res_scale_drc", 100}, {"dyn_res", 0}, {"edge_smoothing", 0}, {"depth_of_field", 0}, {"shadows", 0}, {"bloom_strength", 100}, {"aniso", 0}, {"fast_shaders", 1},
+    {"profile_orange_pi", {{"res_scale", 100}, {"res_scale_drc", 100}, {"dyn_res", 0}, {"match_display", 1}, {"edge_smoothing", 0}, {"depth_of_field", 0}, {"shadows", 0}, {"bloom_strength", 100}, {"aniso", 0}, {"fast_shaders", 1},
                            {"frame_rate", 0}, {"tv_aspect", 0}}},
 };
 
-const Values& own_names() { return kProfiles[kThor].second; }
+const Values& own_names() {
+    static const Values all = [] {
+        Values v = kProfiles[kThor].second;
+        v.emplace_back("match_display", 0);
+        return v;
+    }();
+    return all;
+}
 std::string own(const std::string& name) { return "own_" + name; }
 
 int this_device() {
@@ -100,7 +107,7 @@ void reset_picture() {
         if (chosen() != kCustom && options::number(kOwnKept, 0))
             for (const auto& [name, value] : own_names()) to[name] = options::word(own(name));
     }
-    for (const char* name : {"res_scale", "res_scale_drc", "dyn_res", "frame_rate", "fg_quality", "fg_flow"}) to[name] = to[own(name)] = device[name];
+    for (const char* name : {"res_scale", "res_scale_drc", "dyn_res", "match_display", "frame_rate", "fg_quality", "fg_flow"}) to[name] = to[own(name)] = device[name];
     options::change(to);
 }
 

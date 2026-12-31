@@ -103,9 +103,10 @@ bool there() {
 
 int native_fps(int rate) { return rate >= kNative240 ? 240 : rate >= kNative180 ? 180 : rate >= kNative90 ? 90 : rate >= kNative120 ? 120 : rate >= kNative ? 60 : 30; }
 
-int chosen() {
+int chosen() { return chosen(windows::refresh_rate()); }
+
+int chosen(float hz) {
     int wanted = options::number("frame_rate", 0);
-    const float hz = windows::refresh_rate();
     if (native_fps(wanted) == 240) {
         if (hz * 1.1f >= 240) return wanted;
         wanted = kNative180;

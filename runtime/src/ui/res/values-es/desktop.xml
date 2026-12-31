@@ -16,6 +16,8 @@
     <string name="pc_fullscreen">Pantalla completa</string>
     <string name="pc_fullscreen_mac">Opción+Retorno</string>
     <string name="pc_fullscreen_tip">Pulsa %1$s para pasar a pantalla completa</string>
+    <string name="pc_match_display">Ajustar la resolución de la pantalla al juego</string>
+    <string name="pc_match_display_hint">En pantalla completa, la pantalla cambia a la resolución del juego. Más rápido con chips gráficos lentos, pero los menús y los textos se ven menos nítidos.</string>
     <string name="pc_two_windows">Segunda ventana para el GamePad</string>
     <string name="pc_two_windows_hint">La imagen del televisor y la del GamePad tienen cada una su ventana. %1$s hace lo mismo.</string>
     <string name="pc_level_map_hint">Muestra un mapa del nivel en la ventana del GamePad mientras juegas. No: la imagen del GamePad del juego.</string>

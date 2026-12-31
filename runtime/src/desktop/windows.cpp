@@ -14,6 +14,7 @@
 #include <cstring>
 #include <ctime>
 #include <future>
+#include <optional>
 #include <sstream>
 #include <utility>
 
@@ -26,6 +27,7 @@
 #include "../vk/native_window.h"
 #include "../vk/vk_window.h"
 #include "desktop.h"
+#include "display_mode.h"
 #include "level_page.h"
 #include "lossless.h"
 #include "options.h"
@@ -107,17 +109,17 @@ VkExtent2D extent(ANativeWindow* window, const VkSurfaceCapabilitiesKHR& caps) {
 namespace desktop::windows {
 namespace {
 
-constexpr Uint64 kSizeSettles = 250, kPointerRests = 3000;
+constexpr Uint64 kSizeSettles = 250, kChoiceSettles = 1000, kPointerRests = 3000;
 constexpr int kPadWidth = 854, kPadHeight = 480;
 constexpr const char* kHandedOver = "PAINTSPLASH_WINDOWS";
 constexpr SDL_WindowFlags kNotNormal = SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED | SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN;
 
 ANativeWindow g_game, g_pad;
 Options g_options;
-bool g_shown = false, g_pad_picture = false, g_lent = false;
+bool g_shown = false, g_pad_picture = false, g_lent = false, g_kept_shown = false;
 std::atomic<uint32_t> g_state{0};
 Uint32 g_state_event = 0;
-Uint64 g_resized = 0, g_pointer_moved = 0;
+Uint64 g_resized = 0, g_pointer_moved = 0, g_match_at = 0;
 SDL_Window* g_touching = nullptr;
 
 #ifdef __APPLE__
@@ -187,6 +189,12 @@ SDL_DisplayID display_without(SDL_Window* other) {
     return found;
 }
 
+bool several_displays() {
+    int n = 0;
+    SDL_free(SDL_GetDisplays(&n));
+    return n > 1;
+}
+
 bool on_a_display(const SDL_Rect& window) {
     SDL_DisplayID* all = SDL_GetDisplays(nullptr);
     bool found = false;
@@ -196,6 +204,36 @@ bool on_a_display(const SDL_Rect& window) {
     }
     SDL_free(all);
     return found;
+}
+
+void match_display() {
+    g_match_at = 0;
+    const SDL_DisplayID display = SDL_GetDisplayForWindow(g_game.sdl);
+    const std::optional<SDL_DisplayMode> mode = display_mode::wanted(display);
+    if (display_mode::same(SDL_GetWindowFullscreenMode(g_game.sdl), mode ? &*mode : nullptr)) return;
+    if (mode) LOG("[window] full screen: %dx%d at %.2f Hz", mode->w, mode->h, mode->refresh_rate);
+    else LOG("[window] full screen: the desktop's resolution");
+    if (!SDL_SetWindowFullscreenMode(g_game.sdl, mode ? &*mode : nullptr)) LOG("[window] not possible: %s", SDL_GetError());
+}
+
+bool matched() { return g_game.sdl && fullscreen() && SDL_GetWindowFullscreenMode(g_game.sdl); }
+
+void full_screen(ANativeWindow& w, bool on) {
+    if (on && &w == &g_game) match_display();
+    if (SDL_SetWindowFullscreen(w.sdl, on) || !on || !SDL_GetWindowFullscreenMode(w.sdl)) return;
+    LOG("[window] the display does not switch: %s", SDL_GetError());
+    SDL_SetWindowFullscreenMode(w.sdl, nullptr);
+    SDL_SetWindowFullscreen(w.sdl, true);
+}
+
+// Windows and X11 minimise a window that switched the display once another one is used: not for our own second window or a file dialog
+void choose_minimising() { SDL_SetHint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, g_options.count == 2 || g_kept_shown ? "0" : "auto"); }
+
+// a switched display may move the others: where the second window is then says nothing
+Frame pad_frame() {
+    Frame f = g_options.pad.of(g_pad.sdl);
+    if (matched()) f.x = g_options.pad.x, f.y = g_options.pad.y;
+    return f;
 }
 
 void destroy(ANativeWindow& w) {
@@ -220,6 +258,8 @@ bool create(ANativeWindow& w, const char* title, const Frame& frame, SDL_Window*
         return false;
     }
 #endif
+    // Wayland tells on which of several displays a window is once it is shown
+    if (&w == &g_game && ((flags() & SDL_WINDOW_HIDDEN) || !several_displays())) match_display();
     frame.apply(w.sdl);
     read_size(w);
     return true;
@@ -243,7 +283,9 @@ void state_changed(uint32_t state) {
 }
 
 void send_physical() {
-    gfx::set_tv_physical(g_game.width, g_game.height);
+    const SDL_DisplayMode* own = matched() ? SDL_GetDesktopDisplayMode(SDL_GetDisplayForWindow(g_game.sdl)) : nullptr;
+    if (own) gfx::set_tv_physical((uint32_t)std::lround(own->w * own->pixel_density), (uint32_t)std::lround(own->h * own->pixel_density));
+    else gfx::set_tv_physical(g_game.width, g_game.height);
     if (g_options.count == 1) gfx::set_drc_physical(g_game.width, g_game.height);
     else gfx::set_drc_physical(g_pad.sdl ? g_pad.width.load() : kPadWidth, g_pad.sdl ? g_pad.height.load() : kPadHeight);
 }
@@ -302,7 +344,7 @@ void toggle_fullscreen(SDL_WindowID id) {
     ANativeWindow* w = window_of(id);
     if (!w) return;
     const bool on = !(SDL_GetWindowFlags(w->sdl) & SDL_WINDOW_FULLSCREEN);
-    SDL_SetWindowFullscreen(w->sdl, on);
+    full_screen(*w, on);
     if (w == &g_game) options::set("fullscreen", on);
 }
 
@@ -321,6 +363,7 @@ void choose_count(int count) {
 }
 
 void options_for_count() {
+    choose_minimising();
     one_picture::want(g_options.count == 1);
     cut_top::want(g_options.count == 2 && options::number("cut_top", 1));
 }
@@ -368,7 +411,10 @@ Frame Frame::of(SDL_Window* window) const {
     }
     SDL_Rect display;
     const SDL_Point middle{f.x + f.width / 2, f.y + f.height / 2};
-    if (SDL_GetDisplayBounds(SDL_GetDisplayForWindow(window), &display) && !(f.placed() && SDL_PointInRect(&middle, &display))) {
+    const SDL_DisplayID id = SDL_GetDisplayForWindow(window);
+    const bool known = SDL_GetDisplayBounds(id, &display);
+    if (const SDL_DisplayMode* own = SDL_GetDesktopDisplayMode(id)) display.w = own->w, display.h = own->h;
+    if (known && !(f.placed() && SDL_PointInRect(&middle, &display))) {
         f.x = display.x + (display.w - f.width) / 2;
         f.y = display.y + (display.h - f.height) / 2;
     }
@@ -459,6 +505,7 @@ bool open(const Options& options) {
     g_options = options;
     g_state_event = SDL_RegisterEvents(1);
     SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
+    SDL_SetHint(SDL_HINT_VIDEO_WAYLAND_MODE_SCALING, "aspect");
     if (!create(g_game, "Paint Splash", options.game, nullptr)) return false;
     tell_hdr();
     gfx::set_window(&g_game);
@@ -474,11 +521,12 @@ void set_count(int count) {
     if (count == g_options.count) return;
     release_touch();
     g_options.count = count;
+    if (count == 2) choose_minimising();
     if (count == 2 && g_shown) {
         open_pad_window();
     } else if (g_pad.sdl) {
         keep_answering([] { gfx::set_drc_window(nullptr); });
-        g_options.pad = g_options.pad.of(g_pad.sdl);
+        g_options.pad = pad_frame();
         destroy(g_pad);
     }
     options_for_count();
@@ -491,17 +539,21 @@ void show() {
     SDL_ShowWindow(g_game.sdl);
     if (g_options.count == 2) open_pad_window();
     send_physical();
+    match_display_soon(kChoiceSettles);
     g_pointer_moved = SDL_GetTicks();
 }
 
 bool shown() { return g_shown; }
 void options_changed() { options_for_count(); }
 int count() { return g_options.count; }
-bool wide() { return std::lround(g_game.width * 9 / 16.0f) == g_game.height; }
+bool wide() {
+    const SDL_DisplayMode* own = matched() ? SDL_GetDesktopDisplayMode(SDL_GetDisplayForWindow(g_game.sdl)) : nullptr;
+    return own ? std::lround(own->w * 9 / 16.0f) == own->h : std::lround(g_game.width * 9 / 16.0f) == g_game.height;
+}
 bool fullscreen() { return SDL_GetWindowFlags(g_game.sdl) & SDL_WINDOW_FULLSCREEN; }
 
 void set_fullscreen(bool on) {
-    SDL_SetWindowFullscreen(g_game.sdl, on);
+    full_screen(g_game, on);
     options::set("fullscreen", on);
 }
 
@@ -513,13 +565,23 @@ Options place() {
     Options o = g_options;
     o.count = options::number("two_windows", o.count == 2) ? 2 : 1;  // changed in the settings, the windows follow when these are closed
     o.game = o.game.of(g_game.sdl);
-    o.pad = o.pad.of(g_pad.sdl);
+    o.pad = pad_frame();
     return o;
 }
 
-float refresh_rate() {
-    const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(g_game.sdl ? SDL_GetDisplayForWindow(g_game.sdl) : SDL_GetPrimaryDisplay());
-    return mode && mode->refresh_rate > 0 ? mode->refresh_rate : 60;
+float refresh_rate() { return display_mode::rate(SDL_GetCurrentDisplayMode(g_game.sdl ? SDL_GetDisplayForWindow(g_game.sdl) : SDL_GetPrimaryDisplay())); }
+
+std::vector<float> refresh_rates() {
+    std::vector<float> all = matched() ? display_mode::rates(*SDL_GetWindowFullscreenMode(g_game.sdl)) : std::vector<float>{};
+    all.insert(all.begin(), refresh_rate());
+    return all;
+}
+
+void match_display_soon(Uint64 ms) { g_match_at = SDL_GetTicks() + ms; }
+
+void keep_shown(bool on) {
+    g_kept_shown = on;
+    choose_minimising();
 }
 
 void look_for_cover() {
@@ -634,6 +696,9 @@ bool event(const SDL_Event& e) {
     case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
         if (ANativeWindow* w = window_of(e.window.windowID)) resized(*w);
         return true;
+    case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
+        if (window_of(e.window.windowID) == &g_game) match_display_soon(kChoiceSettles);
+        return true;
     case SDL_EVENT_WINDOW_FOCUS_LOST:
         if (!g_touching || SDL_GetWindowID(g_touching) == e.window.windowID) release_touch();
         return true;
@@ -667,13 +732,18 @@ void tick() {
     }
     if (g_game.sdl && gfx::hdr_running()) tell_hdr();
     const Uint64 now = SDL_GetTicks();
+    if (g_match_at && now >= g_match_at && g_game.sdl) match_display();
     if (g_resized && now - g_resized >= kSizeSettles) {
         g_resized = 0;
         send_physical();
     }
     if (g_shown && !g_lent && now - g_pointer_moved >= kPointerRests && !g_touching) SDL_HideCursor();
     if (g_game.sdl) g_options.game.follow(g_game.sdl);
-    if (g_pad.sdl) g_options.pad.follow(g_pad.sdl);
+    if (g_pad.sdl) {
+        const SDL_Point at{g_options.pad.x, g_options.pad.y};
+        g_options.pad.follow(g_pad.sdl);
+        if (matched()) g_options.pad.x = at.x, g_options.pad.y = at.y;
+    }
 }
 
 }  // namespace desktop::windows

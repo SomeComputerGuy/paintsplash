@@ -34,7 +34,7 @@ namespace {
 std::string g_file;
 std::map<std::string, std::string> g_values;
 
-const std::map<std::string, int> kPlain = {{"res_scale", 100}, {"res_scale_drc", 100}, {"dyn_res", 0}, {"fsr", 0}, {"edge_smoothing", 1}, {"smaa", 0}, {"depth_of_field", 1}, {"bloom_strength", 100}, {"sharpening", 0}, {"saturation", 100}, {"brightness", 100}, {"contrast", 100}, {"gamma", 100},
+const std::map<std::string, int> kPlain = {{"res_scale", 100}, {"res_scale_drc", 100}, {"dyn_res", 0}, {"match_display", 0}, {"fsr", 0}, {"edge_smoothing", 1}, {"smaa", 0}, {"depth_of_field", 1}, {"bloom_strength", 100}, {"sharpening", 0}, {"saturation", 100}, {"brightness", 100}, {"contrast", 100}, {"gamma", 100},
                                            {"shadows", 2}, {"sharp_shadows", 0}, {"hdr", 0}, {"hdr_white", 0}, {"aniso", 0}, {"tv_aspect", 0}, {"frame_rate", 0}, {"auto_state", 0}, {"surround_sound", 0}, {"leave_state", 0},
                                            {"perf_hud", 0}, {"slow_hint", 0}, {"level_map", 0}, {"cut_top", 0}, {"skip_fade", 0}, {"intro_skip", 0}, {"skip_opening", 0}, {"shuffle_cards", 0}, {"instant_text", 0}, {"talk_on", 0}, {"auto_flick", 0}, {"fast_cards", 0}, {"battle_speed", 1}, {"hp_bars", 0}, {"show_damage", 0}, {"show_stats", 0}, {"fast_shaders", 0}, {"extra_thread", 0},
                                            {"challenges", 0}, {"challenge_enemy_dmg", 0}, {"challenge_enemy_hp", 0}, {"challenge_boss_paint", 0}, {"challenge_battle_sets", 0},
@@ -107,7 +107,9 @@ void save() {
 
 void apply(const std::string& name) {
     const auto on = [&](bool usual) { return number(name, usual) != 0; };
+    if (name == "match_display" || name == "res_scale" || name == "frame_rate" || name == "tv_aspect") windows::match_display_soon(name == "match_display" ? 0 : 1000);
     if (name == "res_scale") gfx::set_resolution_scale(number(name, 0) / 100.0f);
+    else if (name == "match_display") return;
     else if (name == "res_scale_drc") gfx::set_drc_resolution_scale(number(name, 0) / 100.0f);
     else if (name == "dyn_res") gfx::set_dynamic_resolution_min(on(false) ? 0.75f : 0);
     else if (name == "edge_smoothing") gfx::set_edge_smoothing(on(true));

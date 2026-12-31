@@ -4,6 +4,8 @@
 #include <memory>
 #include <mutex>
 
+#include "desktop.h"
+
 namespace desktop::chooser {
 namespace {
 
@@ -30,6 +32,7 @@ std::shared_ptr<Choice>* start(const std::vector<SDL_DialogFileFilter>& kinds, S
     if (g_choice) return nullptr;
     g_choice = std::make_shared<Choice>();
     g_then = std::move(then);
+    windows::keep_shown(true);
     g_choice->kinds = kinds;
     const char* at = SDL_GetUserFolder(folder);
     if (!at) at = SDL_GetUserFolder(SDL_FOLDER_HOME);
@@ -60,10 +63,12 @@ void tick() {
     const auto choice = std::move(g_choice);
     const Chosen then = std::move(g_then);
     g_choice = nullptr;
+    windows::keep_shown(false);
     then(choice->opened, choice->files);
 }
 
 void forget() {
+    if (g_choice) windows::keep_shown(false);
     g_choice = nullptr;
     g_then = nullptr;
 }

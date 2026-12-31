@@ -226,6 +226,7 @@ The first time you open Paint Splash, it asks whether to check for updates each 
 - The game starts in one window.
 - Press **F10** for a second window with the GamePad screen or the map.
 - Press **F11** for full screen.
+- Slow graphics chip and a large display: turn on **Settings > Graphics > Match display resolution to game** and set a rendering resolution other than Automatic.
 
 </details>
 

@@ -16,6 +16,8 @@
     <string name="pc_fullscreen">Volledig scherm</string>
     <string name="pc_fullscreen_mac">Option+Return</string>
     <string name="pc_fullscreen_tip">Druk op %1$s voor volledig scherm</string>
+    <string name="pc_match_display">Schermresolutie aan het spel aanpassen</string>
+    <string name="pc_match_display_hint">Bij volledig scherm schakelt het scherm over naar de resolutie van het spel. Sneller op trage grafische chips, maar menu\'s en teksten zijn minder scherp.</string>
     <string name="pc_two_windows">Tweede venster voor de GamePad</string>
     <string name="pc_two_windows_hint">Het tv-beeld en het GamePad-beeld krijgen elk een eigen venster. %1$s doet hetzelfde.</string>
     <string name="pc_level_map_hint">Toont tijdens het spelen een kaart van het level in het GamePad-venster. Uit: het GamePad-beeld van het spel.</string>

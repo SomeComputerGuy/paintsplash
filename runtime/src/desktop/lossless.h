@@ -13,6 +13,7 @@ void use(const std::string& data);
 bool there();
 bool generated();
 int chosen();
+int chosen(float hz);  // on a display with this rate
 int native_fps(int rate);
 void apply();
 ui::Row row();

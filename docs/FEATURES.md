@@ -25,6 +25,7 @@
 - Foldables: both pictures at once
 - TV over USB-C
 - A second window on a computer
+- Computers: the display can switch to the game's resolution in full screen (off by default)
 - Level map
 
 ## Graphics

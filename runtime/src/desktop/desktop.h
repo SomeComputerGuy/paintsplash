@@ -3,6 +3,7 @@
 
 #include <functional>
 #include <string>
+#include <vector>
 
 #include "../ui/dialog.h"
 #include "../ui/setup_page.h"
@@ -56,6 +57,9 @@ void set_fullscreen(bool on);
 void switch_second();
 Options place();
 float refresh_rate();
+std::vector<float> refresh_rates();  // also those the display has once a frame rate needs them
+void match_display_soon(Uint64 ms);
+void keep_shown(bool on);  // while a window of the system is asked for a file
 SDL_Window* game();
 bool pad_size(int& width, int& height);
 SDL_Renderer* renderer(SDL_Window* window);

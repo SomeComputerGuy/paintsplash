@@ -388,15 +388,18 @@ std::string rate_name() {
 std::vector<Row> graphics() {
     std::vector<int> rates;
     std::vector<std::string> names;
-    const float hz = windows::refresh_rate();
+    const std::vector<float> hz = windows::refresh_rates();
+    const auto too_slow = [&](const Rate& r, float at) { return r.value == 1 ? at < lossless::kSlowDisplay : r.value && (r.base % 90 ? r.base * r.times > at * 1.1f : !real60::even(r.base, at)); };
     for (const Rate& r : kRates) {
         const bool dll = r.value % kNative > kLossless;
         if (dll && !lossless::there()) continue;
-        if (r.value == 1 ? hz < lossless::kSlowDisplay : r.value && (r.base % 90 ? r.base * r.times > hz * 1.1f : !real60::even(r.base, hz))) continue;
+        if (std::ranges::all_of(hz, [&](float at) { return too_slow(r, at); })) continue;
         rates.push_back(r.value);
         names.push_back(rate_name(r));
     }
-    const auto at = std::find(rates.begin(), rates.end(), lossless::chosen());
+    const int asked = options::number("frame_rate", 0);
+    const bool comes = std::ranges::any_of(hz, [&](float at) { return lossless::chosen(at) == asked; });  // the display may switch for it in a moment
+    const auto at = std::find(rates.begin(), rates.end(), comes ? asked : lossless::chosen());
     Row rate{.kind = Row::Choice, .label = text("opt_interp"), .hint = text("opt_interp_hint"), .values = names, .at = at == rates.end() ? 0 : (int)(at - rates.begin()),
              .act = [rates](int i) { options::set("frame_rate", rates[i]); }};
     if (const auto usual = std::find(rates.begin(), rates.end(), profiles::standard("frame_rate", 0)); usual != rates.end()) rate.usual = (int)(usual - rates.begin());
@@ -409,7 +412,7 @@ std::vector<Row> graphics() {
             rate, lossless::row(), page("opt_page_quality", text("opt_page_quality_hint"), quality), page("opt_page_looks", text("opt_page_looks_hint"), looks),
             overlay::row(), heading("opt_page_screen"),
             {.kind = Row::Toggle, .label = text("pc_fullscreen"), .hint = fullscreen_key(), .values = on_off(), .at = windows::fullscreen(), .act = [](int on) { windows::set_fullscreen(on); }, .usual = 0},
-            two};
+            toggle("pc_match_display", "pc_match_display_hint", "match_display", false), two};
     if (options::number("two_windows", windows::count() == 2)) rows.push_back(toggle("opt_level_map", "pc_level_map_hint", "level_map", true));
     rows.push_back(heading("opt_group_more"));
     rows.push_back(page("opt_page_advanced", text(gfx::vsync_matters() ? "opt_page_advanced_hint" : "pc_page_advanced_hint"), advanced));
