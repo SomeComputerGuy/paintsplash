@@ -2499,19 +2499,19 @@ Screen& page_aside(DrcPage& page, VkExtent2D size) {
 
 // gamescope tells a new refresh rate or a limit only here, not to the window
 void look_at_refresh(Swapchain& sc) {
-    constexpr uint64_t kNotToldYet = 16666666;  // what the layer says until gamescope has told it
+    constexpr uint64_t kNotToldYet = 16666666;  // what the layer says of a new swapchain; before 3.17.4 gamescope tells it only a rate that has changed
     static uint32_t pictures = 0;
-    static uint64_t told = 0;  // the swapchain that has had a true value
-    if (!g_display_timing || !g_vsync_by_rate.load() || g_vsync_chosen.load() || ++pictures % 64) return;
+    static uint64_t told = 0;
+    if (!native_window::kCanTear || !g_display_timing || ++pictures % 64) return;
     VkRefreshCycleDurationGOOGLE cycle{};
     {
         std::unique_lock<std::mutex> sl(R.swapchainMutex, std::try_to_lock);
-        if (!sl || vkGetRefreshCycleDurationGOOGLE(R.device, sc.sc, &cycle) != VK_SUCCESS || !cycle.refreshDuration) return;
+        if (!sl || vkGetRefreshCycleDurationGOOGLE(R.device, sc.sc, &cycle) != VK_SUCCESS) return;
     }
-    if (cycle.refreshDuration != kNotToldYet) told = sc.generation;
-    if (told != sc.generation) return;
-    const bool slow = 1e9 / cycle.refreshDuration < 30 * native_rate::parts() * 0.998;
-    if (g_refresh_too_slow.exchange(slow) != slow) g_present_failed = VK_ERROR_OUT_OF_DATE_KHR;
+    if (cycle.refreshDuration != kNotToldYet) told = cycle.refreshDuration;
+    if (!told) return;
+    const bool slow = 1e9 / told < 30 * native_rate::parts() * 0.998;
+    if (g_refresh_too_slow.exchange(slow) != slow && g_vsync_by_rate.load() && !g_vsync_chosen.load()) g_present_failed = VK_ERROR_OUT_OF_DATE_KHR;
 }
 
 // record the window image and submit the frame; false if there is no window to present to
@@ -3821,9 +3821,7 @@ void set_drc_window_tv(bool on) { g_drc_window_tv.store(on, std::memory_order_re
 bool vsync_usual() { return native_window::kCanTear && (!g_has_mailbox.load() || vsync_by_rate()); }
 bool vsync_off_tears() { return native_window::kCanTear && !g_has_mailbox.load(); }
 void set_vsync_by_rate(bool on) {
-    const bool before = g_vsync_by_rate.exchange(on);
-    if (on && !before) g_refresh_too_slow = false;
-    if (before != on && !g_vsync_chosen.load()) g_present_failed = VK_ERROR_OUT_OF_DATE_KHR;
+    if (g_vsync_by_rate.exchange(on) != on && !g_vsync_chosen.load()) g_present_failed = VK_ERROR_OUT_OF_DATE_KHR;
 }
 void forget_vsync() {
     if (!g_vsync_chosen.exchange(false)) return;
