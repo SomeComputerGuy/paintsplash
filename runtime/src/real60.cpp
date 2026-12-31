@@ -792,6 +792,7 @@ bool behind() { return g_behind; }
 int whole_steps(float ticks, int limit, int align_parts = 1, int done = 0, bool reset = false) {
     static float rest = 0;
     static int last_align = 1;
+    if (align_parts % 3 == 0) ticks = std::round(ticks * 1024) / 1024;  // a third is no exact float
     if (reset || align_parts != last_align) rest = 0;
     last_align = align_parts;
     const int later = (align_parts > 1 ? kLater * align_parts / 2 : kLater);
@@ -839,7 +840,7 @@ int whole_steps(float ticks, int limit, int align_parts = 1, int done = 0, bool 
     if (done + step > align_parts && (done + step) % align_parts != 0) {
         const int down = step - ((done + step) % align_parts), up = down + align_parts;
         const float mid_step = down + 0.5f * align_parts;
-        if (up <= limit && (std::fabs(off) < kSteady ? rest + (step - mid_step) >= -0.5f : rest + ticks - mid_step >= 0.0f)) step = up;
+        if (up <= limit && (std::fabs(off) < kSteady ? rest + (step - mid_step) >= (align_parts % 2 ? 0.0f : -0.5f) : rest + ticks - mid_step >= 0.0f)) step = up;  // a tie goes up, of three there is none
         else step = down;
     }
     rest = std::clamp(rest + ticks - step, -(float)align_parts, (float)align_parts);
