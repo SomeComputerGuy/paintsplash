@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "game_state.h"
+#include "hard_mode.h"
 #include "release.h"
 #include "reshuffled.h"
 #include "runtime.h"
@@ -393,6 +394,7 @@ void set_option(std::string_view name, int value) {
         {"cheat_replicas", &g_replicas}, {"cheat_stock", &g_stock}, {"cheat_copies", &g_copies},
         {"cheat_spin_things", &g_spin_things},
     };
+    if (hard_mode::set_option(name, value)) return;
     if (name == "cheat_scraps") {
         g_scraps = value == 2 || value == 5 || value == 10 ? value : 1;
         return;
@@ -432,6 +434,7 @@ bool is_unpainted_of(uint32_t painted_id, uint32_t* plain_id_out) {
 
 void on_swap() {
     reshuffled::on_swap();
+    hard_mode::on_swap();
     using namespace game_state;
     set_rating();
     g_free_spin.store(g_on.load(std::memory_order_relaxed) && g_spin.load(std::memory_order_relaxed), std::memory_order_relaxed);
@@ -618,6 +621,10 @@ HLE(paintsplash, MarioDrained) { hurt(c->r[28], c->f[10].ps0); }
 
 HLE(paintsplash, GuardJudged) {
     const uint32_t guard = c->r[3], attack = c->r[27], unit = c->r[28], part = c->r[29];
+    if (hard_mode::cannot_be_blocked(unit)) {
+        c->r[3] = 0;
+        return;
+    }
     const bool on = g_on.load(std::memory_order_relaxed) && g_blocks.load(std::memory_order_relaxed);
     if (on && !ld8(guard + kGuardForbidden) && !guest_call(c, kGuards, {guard})) guest_call(c, best_guard(c, attack, unit, part), {guard});
     c->r[3] = guest_call(c, kGuards, {guard});

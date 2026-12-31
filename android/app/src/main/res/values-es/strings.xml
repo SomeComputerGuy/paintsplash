@@ -678,6 +678,8 @@
     <string name="opt_cheat_spin_hint">El carrusel de cartas cuesta 0 monedas, también si ves el anverso de las cartas o haces que giren más despacio.</string>
     <string name="opt_cheat_strike">Golpear primero siempre gana</string>
     <string name="opt_cheat_strike_hint">Si saltas sobre un enemigo o le das con el martillo primero, cae al momento, por fuerte que sea. Los combates contra jefes y de la historia se mantienen, y también contra enemigos a los que tu golpe no hace daño.</string>
+    <string name="opt_cheat_one_hit">Un golpe basta</string>
+    <string name="opt_cheat_one_hit_hint">Cada golpe de Mario que hace daño derrota al enemigo. Los jefes siguen pasando por sus fases. Desactiva «Más PC enemigos».</string>
     <string name="opt_cheat_hearts">Corazones: cura total</string>
     <string name="opt_cheat_hearts_hint">Cada corazón que recoges llena tus PC al máximo.</string>
     <string name="opt_cheat_mushrooms">Champiñones: cura total</string>
@@ -827,6 +829,18 @@
     <string name="opt_challenge_boss_paint_hint">Añade efectos de estado de pintura de colores a los ataques de Floro Piraña, Wendy e Iggy.</string>
     <string name="opt_challenge_battle_sets">Grupos de enemigos más duros</string>
     <string name="opt_challenge_battle_sets_hint">Los encuentros usan formaciones de enemigos más difíciles.</string>
+    <string name="opt_challenge_faster">Enemigos más rápidos</string>
+    <string name="opt_challenge_faster_hint">Los enemigos atacan más rápido y tienes menos tiempo para bloquear.</string>
+    <string name="opt_challenge_feints">Fintas</string>
+    <string name="opt_challenge_feints_hint">De vez en cuando un enemigo empieza su ataque, se detiene un momento y solo entonces golpea. Bloquea cuando se mueva de verdad.</string>
+    <string name="opt_challenge_unblockable">Ataques imposibles de bloquear</string>
+    <string name="opt_challenge_unblockable_hint">De vez en cuando aparece un «!» rojo sobre el enemigo que ataca: ese ataque no se puede bloquear. Nunca te quita los últimos PC. Desactiva «Bloqueos perfectos».</string>
+    <string name="opt_challenge_ambushes">Emboscadas</string>
+    <string name="opt_challenge_ambushes_hint">Un enemigo que te toca en un nivel a veces golpea primero. Si saltas sobre él o le das con el martillo, no puede.</string>
+    <string name="opt_challenge_hp_drain">Mario pierde PC poco a poco</string>
+    <string name="opt_challenge_hp_drain_hint">Mario pierde PC poco a poco en los niveles y algunos en cada turno de un combate. Se detiene en 1 PC. Desactiva «PC ilimitados».</string>
+    <string name="opt_challenge_defeat_coins">La derrota cuesta monedas</string>
+    <string name="opt_challenge_defeat_coins_hint">Si pierdes un combate, desaparece una cuarta parte de tus monedas. Desactiva «9999 monedas».</string>
     <string name="opt_challenge_unpainted">Cartas sin pintar</string>
     <string name="opt_challenge_unpainted_hint">Las cartas que encuentras o compras empiezan sin pintar. Desactiva «Cartas pintadas».</string>
     <string name="opt_challenge_thing_paint">Los objetos cuestan pintura</string>

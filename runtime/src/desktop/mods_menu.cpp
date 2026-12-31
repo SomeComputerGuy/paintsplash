@@ -131,12 +131,16 @@ std::vector<const char*> conflicts(std::string_view name) {
     if (name == "challenge_unpainted") return {"cheat_cards"};
     if (name == "cheat_kamek") return {"challenge_kamek_hide", "challenge_kamek_purple"};
     if (name == "challenge_kamek_hide" || name == "challenge_kamek_purple") return {"cheat_kamek"};
-    if (name == "cheat_hp") return {"challenge_enemy_dmg"};
-    if (name == "challenge_enemy_dmg") return {"cheat_hp"};
+    if (name == "cheat_hp") return {"challenge_enemy_dmg", "challenge_hp_drain"};
+    if (name == "challenge_enemy_dmg" || name == "challenge_hp_drain") return {"cheat_hp"};
+    if (name == "cheat_block") return {"challenge_unblockable"};
+    if (name == "challenge_unblockable") return {"cheat_block"};
+    if (name == "cheat_one_hit") return {"challenge_enemy_hp"};
+    if (name == "challenge_enemy_hp") return {"cheat_one_hit"};
     if (name == "cheat_paint") return {"challenge_thing_paint"};
     if (name == "challenge_thing_paint") return {"cheat_paint"};
-    if (name == "cheat_coins") return {"challenge_no_roshambo_coins"};
-    if (name == "challenge_no_roshambo_coins") return {"cheat_coins"};
+    if (name == "cheat_coins") return {"challenge_no_roshambo_coins", "challenge_defeat_coins"};
+    if (name == "challenge_no_roshambo_coins" || name == "challenge_defeat_coins") return {"cheat_coins"};
     return {};
 }
 
@@ -174,6 +178,7 @@ std::vector<Row> rows() {
     all.insert(all.end(), {heading("opt_group_challenges"), sub("challenges", false)});
     if (options::saved("challenges", 0)) {
         for (const char* name : {"challenge_enemy_dmg", "challenge_enemy_hp", "challenge_boss_paint", "challenge_battle_sets",
+                                 "challenge_faster", "challenge_feints", "challenge_unblockable", "challenge_ambushes", "challenge_hp_drain", "challenge_defeat_coins",
                                  "challenge_unpainted", "challenge_thing_paint", "challenge_sleep_hammer",
                                  "challenge_kamek_hide", "challenge_kamek_purple",
                                  "challenge_fewer_1up", "challenge_no_roshambo_coins"})
@@ -182,7 +187,7 @@ std::vector<Row> rows() {
 
     all.insert(all.end(), {heading("opt_group_cheats"), {.kind = Row::Note, .label = text("cheats_backup")}, sub("cheats", false)});
     if (options::saved("cheats", 0)) {
-        for (const char* name : {"cheat_strike", "cheat_attack", "cheat_level_damage", "cheat_block", "cheat_no_oneshot",
+        for (const char* name : {"cheat_strike", "cheat_one_hit", "cheat_attack", "cheat_level_damage", "cheat_block", "cheat_no_oneshot",
                                  "cheat_boss_partners", "cheat_partner_dmg", "cheat_kamek", "cheat_spin",
                                  "cheat_hp", "cheat_hearts", "cheat_mushrooms",
                                  "unused_cards", "cheat_keep", "cheat_cards", "cheat_replicas", "cheat_copies", "cheat_spin_things", "cheat_boss_spin",

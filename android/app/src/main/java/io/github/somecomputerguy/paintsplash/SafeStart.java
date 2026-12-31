@@ -25,6 +25,8 @@ final class SafeStart {
             Map.entry("challenge_boss_paint", 0), Map.entry("challenge_battle_sets", 0), Map.entry("challenge_unpainted", 0),
             Map.entry("challenge_thing_paint", 0), Map.entry("challenge_sleep_hammer", 0), Map.entry("challenge_kamek_hide", 0),
             Map.entry("challenge_kamek_purple", 0), Map.entry("challenge_fewer_1up", 0), Map.entry("challenge_no_roshambo_coins", 0),
+            Map.entry("challenge_faster", 0), Map.entry("challenge_feints", 0), Map.entry("challenge_unblockable", 0),
+            Map.entry("challenge_ambushes", 0), Map.entry("challenge_hp_drain", 0), Map.entry("challenge_defeat_coins", 0), Map.entry("cheat_one_hit", 0),
             Map.entry("cheats", 0), Map.entry("cheat_coins", 0), Map.entry("cheat_paint", 0),
             Map.entry("cheat_shop", 0), Map.entry("cheat_stock", 0), Map.entry("cheat_scraps", 1), Map.entry("cheat_card_slots", 1),
             Map.entry("cheat_cards", 0), Map.entry("cheat_things", 0), Map.entry("cheat_kamek", 0),

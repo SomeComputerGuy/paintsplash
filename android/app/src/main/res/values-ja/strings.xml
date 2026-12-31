@@ -672,6 +672,8 @@
     <string name="opt_cheat_spin_hint">ラッキースロットが0コインになります。カードをオモテにしたり、スローにしたりするときも0コインです。</string>
     <string name="opt_cheat_strike">先制攻撃で必ず勝つ</string>
     <string name="opt_cheat_strike_hint">先にジャンプやハンマーを当てると、どんなに強い敵でもすぐに倒せます。ボスやストーリーのバトルと、最初の攻撃でダメージを受けない敵とのバトルは、そのままです。</string>
+    <string name="opt_cheat_one_hit">一撃で倒す</string>
+    <string name="opt_cheat_one_hit_hint">ダメージを与えたマリオのこうげきは、当たった敵を必ず倒します。ボスはいつもどおり段階をふみます。「敵のHPアップ」がオフになります。</string>
     <string name="opt_cheat_hearts">ハートで全回復</string>
     <string name="opt_cheat_hearts_hint">ハートを取ると、HPが最大まで回復します。</string>
     <string name="opt_cheat_mushrooms">キノコで全回復</string>
@@ -821,6 +823,18 @@
     <string name="opt_challenge_boss_paint_hint">ボスパックン、ウェンディ、イギーの攻撃にカラーペンキの状態異常を追加します。</string>
     <string name="opt_challenge_battle_sets">敵の編成を難しく</string>
     <string name="opt_challenge_battle_sets_hint">バトルでより手ごわい敵のグループが登場します。</string>
+    <string name="opt_challenge_faster">敵のスピードアップ</string>
+    <string name="opt_challenge_faster_hint">敵のこうげきが速くなり、ガードするまでの時間が短くなります。</string>
+    <string name="opt_challenge_feints">フェイント</string>
+    <string name="opt_challenge_feints_hint">ときどき敵がこうげきの途中で少し止まり、それから当ててきます。本当に動いたときにガードしましょう。</string>
+    <string name="opt_challenge_unblockable">ガードできないこうげき</string>
+    <string name="opt_challenge_unblockable_hint">ときどき、こうげきする敵の上に赤い「!」が出ます。そのこうげきはガードできませんが、最後のHPまで奪われることはありません。「ガードがいつも成功」がオフになります。</string>
+    <string name="opt_challenge_ambushes">不意打ち</string>
+    <string name="opt_challenge_ambushes_hint">ステージで敵にさわられると、ときどき敵に先制されます。先にジャンプやハンマーを当てれば先制されません。</string>
+    <string name="opt_challenge_hp_drain">HPが少しずつ減る</string>
+    <string name="opt_challenge_hp_drain_hint">ステージではマリオのHPが少しずつ、バトルでは1ターンごとに減ります。HP1で止まります。「HP無限」がオフになります。</string>
+    <string name="opt_challenge_defeat_coins">負けるとコインが減る</string>
+    <string name="opt_challenge_defeat_coins_hint">バトルに負けると、コインの4分の1がなくなります。「コイン9999枚」がオフになります。</string>
     <string name="opt_challenge_unpainted">カードが色ぬけ状態に</string>
     <string name="opt_challenge_unpainted_hint">拾ったり買ったりしたカードが最初から色ぬけになります。「色がぬられたカード」がオフになります。</string>
     <string name="opt_challenge_thing_paint">モノカードにペンキが必要</string>

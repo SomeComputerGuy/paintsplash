@@ -92,6 +92,12 @@
 - More enemy HP
 - Bosses use Roy's paint effects
 - Harder enemy groups
+- Faster enemies
+- Feints
+- Unblockable attacks (announced by a red "!")
+- Ambushes
+- Mario slowly loses HP
+- Defeat costs coins
 - Unpainted cards
 - Things cost paint
 - Sleep Hammer
@@ -103,6 +109,7 @@
 ## Cheats
 
 - First strike always wins
+- One-hit kills
 - Perfect attacks
 - Level-up damage boost
 - Perfect blocks

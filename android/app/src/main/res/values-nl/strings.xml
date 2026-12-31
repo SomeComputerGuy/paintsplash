@@ -669,6 +669,8 @@
     <string name="opt_cheat_spin_hint">Een kaartenkans kost 0 munten, ook als je de kaarten omdraait of vertraagt.</string>
     <string name="opt_cheat_strike">Eerste klap wint altijd</string>
     <string name="opt_cheat_strike_hint">Spring je als eerste op een vijand of raak je hem met de hamer, dan is hij meteen verslagen, hoe sterk hij ook is. Gevechten met bazen en in het verhaal blijven, ook met vijanden die je klap geen pijn doet.</string>
+    <string name="opt_cheat_one_hit">Eén klap is genoeg</string>
+    <string name="opt_cheat_one_hit_hint">Elke klap van Mario die schade doet, verslaat de vijand. Bazen doorlopen nog steeds hun fases. Schakelt “Meer HP voor vijanden” uit.</string>
     <string name="opt_cheat_hearts">Harten genezen volledig</string>
     <string name="opt_cheat_hearts_hint">Elk hart dat je oppakt vult je HP helemaal aan.</string>
     <string name="opt_cheat_mushrooms">Paddenstoelen genezen volledig</string>
@@ -818,6 +820,18 @@
     <string name="opt_challenge_boss_paint_hint">Voegt gekleurde verfstatuseffecten toe aan aanvallen van Petey Piranha, Wendy en Iggy.</string>
     <string name="opt_challenge_battle_sets">Moeilijkere vijandgroepen</string>
     <string name="opt_challenge_battle_sets_hint">Gevechten gebruiken zwaardere vijandformaties.</string>
+    <string name="opt_challenge_faster">Snellere vijanden</string>
+    <string name="opt_challenge_faster_hint">Vijanden vallen sneller aan, dus je hebt minder tijd om af te weren.</string>
+    <string name="opt_challenge_feints">Schijnaanvallen</string>
+    <string name="opt_challenge_feints_hint">Af en toe begint een vijand zijn aanval, stopt even en slaat dan pas toe. Weer af als hij echt beweegt.</string>
+    <string name="opt_challenge_unblockable">Aanvallen die je niet kunt afweren</string>
+    <string name="opt_challenge_unblockable_hint">Af en toe verschijnt er een rode “!” boven een vijand die aanvalt: die aanval kun je niet afweren. Hij kost je nooit je laatste HP. Schakelt “Perfect afweren” uit.</string>
+    <string name="opt_challenge_ambushes">Hinderlagen</string>
+    <string name="opt_challenge_ambushes_hint">Een vijand die je in een level aanraakt, slaat soms als eerste toe. Spring op hem of raak hem met de hamer, dan kan hij dat niet.</string>
+    <string name="opt_challenge_hp_drain">Mario verliest langzaam HP</string>
+    <string name="opt_challenge_hp_drain_hint">Mario verliest in levels beetje bij beetje HP, en een paar in elke beurt van een gevecht. Dat stopt bij 1 HP. Schakelt “Onbeperkte HP” uit.</string>
+    <string name="opt_challenge_defeat_coins">Verliezen kost munten</string>
+    <string name="opt_challenge_defeat_coins_hint">Verlies je een gevecht, dan ben je een kwart van je munten kwijt. Schakelt “9999 munten” uit.</string>
     <string name="opt_challenge_unpainted">Ongeverfde kaarten</string>
     <string name="opt_challenge_unpainted_hint">Kaarten die je vindt of koopt beginnen ongeverfd. Schakelt “Ingekleurde kaarten” uit.</string>
     <string name="opt_challenge_thing_paint">Dingen kosten verf</string>

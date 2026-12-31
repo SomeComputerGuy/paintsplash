@@ -678,6 +678,8 @@
     <string name="opt_cheat_spin_hint">La roulette de combat coûte 0 pièce, même si vous retournez les cartes ou les ralentissez.</string>
     <string name="opt_cheat_strike">Frapper en premier fait gagner</string>
     <string name="opt_cheat_strike_hint">Si vous sautez sur un ennemi ou le frappez au marteau en premier, il est vaincu aussitôt, même s\'il est fort. Les combats de boss et de l\'histoire restent, comme ceux contre les ennemis que votre coup ne blesse pas.</string>
+    <string name="opt_cheat_one_hit">Un seul coup suffit</string>
+    <string name="opt_cheat_one_hit_hint">Chaque coup de Mario qui fait des dégâts bat l\'ennemi touché. Les boss passent toujours par leurs phases. Désactive « Plus de PV ennemis ».</string>
     <string name="opt_cheat_hearts">Cœurs : soin complet</string>
     <string name="opt_cheat_hearts_hint">Chaque cœur ramassé remplit vos PV au maximum.</string>
     <string name="opt_cheat_mushrooms">Champignons : soin complet</string>
@@ -827,6 +829,18 @@
     <string name="opt_challenge_boss_paint_hint">Ajoute des altérations de peinture colorée aux attaques de Flora Piranha, Wendy et Iggy.</string>
     <string name="opt_challenge_battle_sets">Groupes d\'ennemis plus coriaces</string>
     <string name="opt_challenge_battle_sets_hint">Les combats utilisent des formations d\'ennemis plus difficiles.</string>
+    <string name="opt_challenge_faster">Ennemis plus rapides</string>
+    <string name="opt_challenge_faster_hint">Les ennemis attaquent plus vite, vous avez donc moins de temps pour parer.</string>
+    <string name="opt_challenge_feints">Feintes</string>
+    <string name="opt_challenge_feints_hint">De temps en temps, un ennemi commence son attaque, s\'arrête un instant et ne frappe qu\'ensuite. Parez quand il bouge vraiment.</string>
+    <string name="opt_challenge_unblockable">Attaques imparables</string>
+    <string name="opt_challenge_unblockable_hint">De temps en temps, un « ! » rouge apparaît au-dessus d\'un ennemi qui attaque : cette attaque ne peut pas être parée. Elle ne prend jamais vos derniers PV. Désactive « Parades parfaites ».</string>
+    <string name="opt_challenge_ambushes">Embuscades</string>
+    <string name="opt_challenge_ambushes_hint">Un ennemi qui vous touche dans un niveau frappe parfois en premier. Sautez dessus ou frappez-le au marteau, et il ne le peut pas.</string>
+    <string name="opt_challenge_hp_drain">Mario perd lentement des PV</string>
+    <string name="opt_challenge_hp_drain_hint">Mario perd des PV petit à petit dans les niveaux, et quelques-uns à chaque tour de combat. Cela s\'arrête à 1 PV. Désactive « PV illimités ».</string>
+    <string name="opt_challenge_defeat_coins">La défaite coûte des pièces</string>
+    <string name="opt_challenge_defeat_coins_hint">Si vous perdez un combat, un quart de vos pièces disparaît. Désactive « 9999 pièces ».</string>
     <string name="opt_challenge_unpainted">Cartes non peintes</string>
     <string name="opt_challenge_unpainted_hint">Les cartes trouvées ou achetées commencent sans peinture. Désactive « Cartes peintes ».</string>
     <string name="opt_challenge_thing_paint">Les trucs coûtent de la peinture</string>

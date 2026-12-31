@@ -669,6 +669,8 @@
     <string name="opt_cheat_spin_hint">A roleta de combate custa 0 moedas, mesmo que vires ou abrandes as cartas.</string>
     <string name="opt_cheat_strike">O primeiro golpe ganha sempre</string>
     <string name="opt_cheat_strike_hint">Se saltares sobre um inimigo ou lhe acertares com o martelo primeiro, ele é logo derrotado, por mais forte que seja. Os combates com chefes e da história mantêm-se, e também com inimigos a quem o teu golpe não causa dano.</string>
+    <string name="opt_cheat_one_hit">Um golpe basta</string>
+    <string name="opt_cheat_one_hit_hint">Cada golpe do Mario que causa dano derrota o inimigo. Os chefes continuam a passar pelas suas fases. Desativa «Mais PV dos inimigos».</string>
     <string name="opt_cheat_hearts">Corações curam tudo</string>
     <string name="opt_cheat_hearts_hint">Cada coração que apanhas enche os teus PV ao máximo.</string>
     <string name="opt_cheat_mushrooms">Cogumelos curam tudo</string>
@@ -818,6 +820,18 @@
     <string name="opt_challenge_boss_paint_hint">Adiciona efeitos de estado de tinta colorida aos ataques de Petey Piranha, Wendy e Iggy.</string>
     <string name="opt_challenge_battle_sets">Grupos de inimigos mais difíceis</string>
     <string name="opt_challenge_battle_sets_hint">Os combates usam formações de inimigos mais difíceis.</string>
+    <string name="opt_challenge_faster">Inimigos mais rápidos</string>
+    <string name="opt_challenge_faster_hint">Os inimigos atacam mais depressa, por isso tens menos tempo para bloquear.</string>
+    <string name="opt_challenge_feints">Fintas</string>
+    <string name="opt_challenge_feints_hint">De vez em quando, um inimigo começa o ataque, para um momento e só depois acerta. Bloqueia quando ele se mexer mesmo.</string>
+    <string name="opt_challenge_unblockable">Ataques impossíveis de bloquear</string>
+    <string name="opt_challenge_unblockable_hint">De vez em quando, aparece um «!» vermelho sobre um inimigo que ataca: esse ataque não pode ser bloqueado. Nunca te tira os últimos PV. Desativa «Bloqueios perfeitos».</string>
+    <string name="opt_challenge_ambushes">Emboscadas</string>
+    <string name="opt_challenge_ambushes_hint">Um inimigo que te toca num nível às vezes ataca primeiro. Se saltares sobre ele ou lhe acertares com o martelo, não consegue.</string>
+    <string name="opt_challenge_hp_drain">O Mario perde PV aos poucos</string>
+    <string name="opt_challenge_hp_drain_hint">O Mario perde PV aos poucos nos níveis e alguns em cada turno de um combate. Para em 1 PV. Desativa «PV ilimitados».</string>
+    <string name="opt_challenge_defeat_coins">A derrota custa moedas</string>
+    <string name="opt_challenge_defeat_coins_hint">Se perderes um combate, desaparece um quarto das tuas moedas. Desativa «9999 moedas».</string>
     <string name="opt_challenge_unpainted">Cartas sem tinta</string>
     <string name="opt_challenge_unpainted_hint">As cartas que encontras ou compras começam sem tinta. Desativa «Cartas pintadas».</string>
     <string name="opt_challenge_thing_paint">Os objetos custam tinta</string>

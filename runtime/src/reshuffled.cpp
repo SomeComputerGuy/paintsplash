@@ -13,6 +13,7 @@
 
 #include "cheats.h"
 #include "game_state.h"
+#include "hard_mode.h"
 #include "release.h"
 #include "runtime.h"
 #include "savestate.h"
@@ -1404,7 +1405,7 @@ HLE(paintsplash, ScaleBattleDamage) {
     double dmg = c->f[0].ps0;
     if (enemy_dmg_on() && a_team == 2 && t_team != 2 && dmg > 1.0) dmg *= 2.0;
     if (partner_dmg_on() && a_team == 1 && t_team == 2 && dmg > 0.0) dmg *= 2.0;
-    c->f[0].ps0 = c->f[0].ps1 = dmg;
+    c->f[0].ps0 = c->f[0].ps1 = hard_mode::damage(attacker, target, dmg);
 }
 
 HLE(paintsplash, UnpaintAddedCard) {

@@ -28,6 +28,7 @@
 #include "drc_shapes.h"
 #include "drc_turn.h"
 #include "game_menu.h"
+#include "hard_mode.h"
 #include "gameid.h"
 #include "instant_text.h"
 #include "fast_scene.h"
@@ -695,6 +696,7 @@ void init(const std::string& gameDir) {
     builtin("patch_unused_cards.asm", unused_cards::patch().c_str(), "unused cards");
     builtin("patch_thing_cards.asm", thing_cards::patch().c_str(), "cheats for thing cards");
     builtin("patch_reshuffled.asm", reshuffled::patch().c_str(), "Reshuffled mods, challenges and cheats");
+    builtin("patch_hard_mode.asm", hard_mode::patch().c_str(), "faster enemies, feints, unblockable attacks, ambushes and what a defeat costs");
     builtin("patch_lz11.asm", lz11::patch().c_str(), "fast LZ11 archive unpacker");
     builtin("patch_extra_worker.asm", extra_worker::patch().c_str(), "work for the extra game thread");
     if (g_patch.writes.empty()) return;

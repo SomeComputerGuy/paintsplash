@@ -33,12 +33,13 @@ const std::map<std::string, int> kPlain = {{"res_scale", 100}, {"res_scale_drc",
                                            {"challenges", 0}, {"challenge_enemy_dmg", 0}, {"challenge_enemy_hp", 0}, {"challenge_boss_paint", 0}, {"challenge_battle_sets", 0},
                                            {"challenge_unpainted", 0}, {"challenge_thing_paint", 0}, {"challenge_sleep_hammer", 0}, {"challenge_kamek_hide", 0},
                                            {"challenge_kamek_purple", 0}, {"challenge_fewer_1up", 0}, {"challenge_no_roshambo_coins", 0},
+                                           {"challenge_faster", 0}, {"challenge_feints", 0}, {"challenge_unblockable", 0}, {"challenge_ambushes", 0}, {"challenge_hp_drain", 0}, {"challenge_defeat_coins", 0},
                                            {"cheats", 0}, {"cheat_coins", 0}, {"cheat_shop", 0}, {"cheat_stock", 0}, {"cheat_paint", 0}, {"cheat_scraps", 1}, {"cheat_card_slots", 1},
                                            {"cheat_cards", 0}, {"cheat_keep", 0}, {"cheat_replicas", 0}, {"cheat_copies", 0}, {"cheat_spin_things", 0},
                                            {"cheat_attack", 0}, {"cheat_block", 0}, {"cheat_hearts", 0}, {"cheat_mushrooms", 0}, {"cheat_hp", 0},
                                            {"cheat_kamek", 0}, {"cheat_spin", 0}, {"cheat_strike", 0}, {"cheat_things", 0},
                                            {"cheat_level_damage", 0}, {"cheat_no_oneshot", 0}, {"cheat_boss_partners", 0}, {"cheat_partner_dmg", 0},
-                                           {"cheat_boss_spin", 0}, {"cheat_level_paint", 0}, {"cheat_fast_mario", 0}, {"unused_cards", 0}, {"card_upgrades", 0}};
+                                           {"cheat_boss_spin", 0}, {"cheat_one_hit", 0}, {"cheat_level_paint", 0}, {"cheat_fast_mario", 0}, {"unused_cards", 0}, {"card_upgrades", 0}};
 std::map<std::string, int> g_plain;
 bool g_is_plain = false;
 
@@ -53,8 +54,12 @@ bool sanitize_conflicts() {
         {"cheat_kamek", "challenge_kamek_hide"},
         {"cheat_kamek", "challenge_kamek_purple"},
         {"cheat_hp", "challenge_enemy_dmg"},
+        {"cheat_hp", "challenge_hp_drain"},
+        {"cheat_block", "challenge_unblockable"},
+        {"cheat_one_hit", "challenge_enemy_hp"},
         {"cheat_paint", "challenge_thing_paint"},
         {"cheat_coins", "challenge_no_roshambo_coins"},
+        {"cheat_coins", "challenge_defeat_coins"},
     };
     bool changed = false;
     for (const auto& [cheat, challenge] : kConflicts) {
@@ -210,10 +215,11 @@ void apply_all() {
                              "challenges", "challenge_enemy_dmg", "challenge_enemy_hp", "challenge_boss_paint", "challenge_battle_sets",
                              "challenge_unpainted", "challenge_thing_paint", "challenge_sleep_hammer", "challenge_kamek_hide",
                              "challenge_kamek_purple", "challenge_fewer_1up", "challenge_no_roshambo_coins",
+                             "challenge_faster", "challenge_feints", "challenge_unblockable", "challenge_ambushes", "challenge_hp_drain", "challenge_defeat_coins",
                              "cheats", "cheat_coins", "cheat_shop", "cheat_stock", "cheat_paint", "cheat_scraps", "cheat_card_slots", "cheat_cards", "cheat_keep", "cheat_replicas",
                              "cheat_copies", "cheat_spin_things", "cheat_attack", "cheat_block", "cheat_hearts", "cheat_mushrooms", "cheat_hp", "cheat_kamek",
                              "cheat_spin", "cheat_strike", "cheat_things", "cheat_level_damage", "cheat_no_oneshot", "cheat_boss_partners", "cheat_partner_dmg",
-                             "cheat_boss_spin", "cheat_level_paint", "cheat_fast_mario",
+                             "cheat_boss_spin", "cheat_one_hit", "cheat_level_paint", "cheat_fast_mario",
                              "unused_cards", "card_upgrades", "intro_skip", "instant_text", "auto_flick", "show_damage", "show_stats", "fast_shaders"})
         if (g_values.contains(name) || g_plain.contains(name)) apply(name);
 }

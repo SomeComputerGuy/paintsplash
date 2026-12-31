@@ -1639,11 +1639,17 @@ final class OptionsMenu extends Dialog {
             case "cheat_kamek": return new String[]{"challenge_kamek_hide", "challenge_kamek_purple"};
             case "challenge_kamek_hide":
             case "challenge_kamek_purple": return new String[]{"cheat_kamek"};
-            case "cheat_hp": return new String[]{"challenge_enemy_dmg"};
+            case "cheat_hp": return new String[]{"challenge_enemy_dmg", "challenge_hp_drain"};
+            case "challenge_hp_drain":
             case "challenge_enemy_dmg": return new String[]{"cheat_hp"};
             case "cheat_paint": return new String[]{"challenge_thing_paint"};
             case "challenge_thing_paint": return new String[]{"cheat_paint"};
-            case "cheat_coins": return new String[]{"challenge_no_roshambo_coins"};
+            case "cheat_block": return new String[]{"challenge_unblockable"};
+            case "challenge_unblockable": return new String[]{"cheat_block"};
+            case "cheat_one_hit": return new String[]{"challenge_enemy_hp"};
+            case "challenge_enemy_hp": return new String[]{"cheat_one_hit"};
+            case "cheat_coins": return new String[]{"challenge_no_roshambo_coins", "challenge_defeat_coins"};
+            case "challenge_defeat_coins":
             case "challenge_no_roshambo_coins": return new String[]{"cheat_coins"};
             default: return new String[0];
         }
@@ -1687,6 +1693,18 @@ final class OptionsMenu extends Dialog {
             indentNext = true;
             toggle(R.string.opt_challenge_battle_sets, R.string.opt_challenge_battle_sets_hint, modBool("challenge_battle_sets", false), on -> setModBool("challenge_battle_sets", on));
             indentNext = true;
+            toggle(R.string.opt_challenge_faster, R.string.opt_challenge_faster_hint, modBool("challenge_faster", false), on -> setModBool("challenge_faster", on));
+            indentNext = true;
+            toggle(R.string.opt_challenge_feints, R.string.opt_challenge_feints_hint, modBool("challenge_feints", false), on -> setModBool("challenge_feints", on));
+            indentNext = true;
+            toggle(R.string.opt_challenge_unblockable, R.string.opt_challenge_unblockable_hint, modBool("challenge_unblockable", false), on -> setModBool("challenge_unblockable", on));
+            indentNext = true;
+            toggle(R.string.opt_challenge_ambushes, R.string.opt_challenge_ambushes_hint, modBool("challenge_ambushes", false), on -> setModBool("challenge_ambushes", on));
+            indentNext = true;
+            toggle(R.string.opt_challenge_hp_drain, R.string.opt_challenge_hp_drain_hint, modBool("challenge_hp_drain", false), on -> setModBool("challenge_hp_drain", on));
+            indentNext = true;
+            toggle(R.string.opt_challenge_defeat_coins, R.string.opt_challenge_defeat_coins_hint, modBool("challenge_defeat_coins", false), on -> setModBool("challenge_defeat_coins", on));
+            indentNext = true;
             toggle(R.string.opt_challenge_unpainted, R.string.opt_challenge_unpainted_hint, modBool("challenge_unpainted", false), on -> setModBool("challenge_unpainted", on));
             indentNext = true;
             toggle(R.string.opt_challenge_thing_paint, R.string.opt_challenge_thing_paint_hint, modBool("challenge_thing_paint", false), on -> setModBool("challenge_thing_paint", on));
@@ -1709,6 +1727,8 @@ final class OptionsMenu extends Dialog {
         if (cheats) {
             indentNext = true;
             toggle(R.string.opt_cheat_strike, R.string.opt_cheat_strike_hint, modBool("cheat_strike", false), on -> setModBool("cheat_strike", on));
+            indentNext = true;
+            toggle(R.string.opt_cheat_one_hit, R.string.opt_cheat_one_hit_hint, modBool("cheat_one_hit", false), on -> setModBool("cheat_one_hit", on));
             indentNext = true;
             toggle(R.string.opt_cheat_attack, R.string.opt_cheat_attack_hint, modBool("cheat_attack", false), on -> setModBool("cheat_attack", on));
             indentNext = true;

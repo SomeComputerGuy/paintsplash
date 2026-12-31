@@ -665,6 +665,8 @@
     <string name="opt_cheat_spin_hint">Боевая рулетка стоит 0 монет, даже если перевернуть карты или замедлить их.</string>
     <string name="opt_cheat_strike">Первый удар всегда побеждает</string>
     <string name="opt_cheat_strike_hint">Прыгните на врага или ударьте его молотом первым, и он сразу побеждён, каким бы сильным ни был. Бои с боссами, по сюжету и с врагами, которым ваш удар не вредит, остаются.</string>
+    <string name="opt_cheat_one_hit">Победа с одного удара</string>
+    <string name="opt_cheat_one_hit_hint">Каждый удар Марио, наносящий урон, побеждает врага. Боссы по-прежнему проходят свои фазы. Отключает «Больше ОЗ у врагов».</string>
     <string name="opt_cheat_hearts">Сердца лечат полностью</string>
     <string name="opt_cheat_hearts_hint">Каждое подобранное сердце полностью восстанавливает здоровье.</string>
     <string name="opt_cheat_mushrooms">Грибы лечат полностью</string>
@@ -814,6 +816,18 @@
     <string name="opt_challenge_boss_paint_hint">Добавляет эффекты цветной краски к атакам Пити Пираньи, Венди и Игги.</string>
     <string name="opt_challenge_battle_sets">Более сложные группы врагов</string>
     <string name="opt_challenge_battle_sets_hint">В боях встречаются более трудные составы врагов.</string>
+    <string name="opt_challenge_faster">Быстрые враги</string>
+    <string name="opt_challenge_faster_hint">Враги атакуют быстрее, и у вас меньше времени на блок.</string>
+    <string name="opt_challenge_feints">Обманные атаки</string>
+    <string name="opt_challenge_feints_hint">Иногда враг начинает атаку, на миг замирает и только потом бьёт. Блокируйте, когда он действительно двинется.</string>
+    <string name="opt_challenge_unblockable">Атаки без блока</string>
+    <string name="opt_challenge_unblockable_hint">Иногда над атакующим врагом появляется красный «!»: эту атаку нельзя блокировать. Она никогда не отнимает последнее здоровье. Отключает «Идеальные блоки».</string>
+    <string name="opt_challenge_ambushes">Засады</string>
+    <string name="opt_challenge_ambushes_hint">Враг, который коснулся вас на уровне, иногда бьёт первым. Если прыгнуть на него или ударить молотом, он этого не сможет.</string>
+    <string name="opt_challenge_hp_drain">Марио медленно теряет здоровье</string>
+    <string name="opt_challenge_hp_drain_hint">Марио понемногу теряет здоровье на уровнях и ещё немного в каждый ход боя. Потеря останавливается на 1 ОЗ. Отключает «Бесконечное здоровье».</string>
+    <string name="opt_challenge_defeat_coins">Поражение стоит монет</string>
+    <string name="opt_challenge_defeat_coins_hint">Если вы проиграете бой, пропадёт четверть ваших монет. Отключает «9999 монет».</string>
     <string name="opt_challenge_unpainted">Нераскрашенные карты</string>
     <string name="opt_challenge_unpainted_hint">Найденные и купленные карты изначально не раскрашены. Отключает «Раскрашенные карты».</string>
     <string name="opt_challenge_thing_paint">Вещи требуют краску</string>

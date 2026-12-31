@@ -363,6 +363,12 @@ See the [full list](docs/FEATURES.md) for every feature.
 - **More enemy HP:** enemies have higher HP in battle
 - **Bosses use Roy's paint effects:** adds colored paint status effects to Petey Piranha, Wendy, and Iggy attacks
 - **Harder enemy groups:** encounters use tougher enemy formations
+- **Faster enemies:** enemies attack faster, so you have less time to block
+- **Feints:** now and then an enemy starts its attack, waits a moment and then strikes
+- **Unblockable attacks:** announced by a red "!" over the enemy; they never take your last HP
+- **Ambushes:** an enemy that touches you in a level sometimes strikes first
+- **Mario slowly loses HP:** in levels and in each turn of a battle, down to 1 HP
+- **Defeat costs coins:** a quarter of your coins for each lost battle
 - **Unpainted cards:** cards you find or buy start unpainted
 - **Things cost paint:** Thing cards require paint to use in battle
 - **Sleep Hammer:** changes Tiny Hammer x3 into a 1-hit hammer that puts enemies to sleep
@@ -376,6 +382,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 Switch them on and off while you play. Back up your save first.
 
 - **First strike always wins:** defeats any enemy that your first hit damages. Bosses and story battles still play out normally.
+- **One-hit kills:** every hit by Mario that does damage beats the enemy; bosses still go through their phases
 - **Perfect attacks:** every attack is Excellent
 - **Level-up damage boost:** increases Mario's card attack damage by 10% per Hammer Scrap level, including first strikes
 - **Perfect blocks:** every attack that can be blocked is blocked

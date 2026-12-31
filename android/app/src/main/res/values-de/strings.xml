@@ -678,6 +678,8 @@
     <string name="opt_cheat_spin_hint">Das Kartenrad kostet 0 Münzen, auch wenn du die Karten umdrehst oder verlangsamst.</string>
     <string name="opt_cheat_strike">Erstschlag siegt immer</string>
     <string name="opt_cheat_strike_hint">Springst du zuerst auf einen Gegner oder triffst ihn mit dem Hammer, ist er sofort besiegt, egal wie stark er ist. Kämpfe gegen Bosse und in der Geschichte bleiben, auch gegen Gegner, denen dein Treffer nicht schadet.</string>
+    <string name="opt_cheat_one_hit">Ein Treffer genügt</string>
+    <string name="opt_cheat_one_hit_hint">Jeder Treffer von Mario, der Schaden macht, besiegt den Gegner. Bosse durchlaufen weiter ihre Phasen. Schaltet „Mehr Gegner-KP“ aus.</string>
     <string name="opt_cheat_hearts">Herzen heilen ganz</string>
     <string name="opt_cheat_hearts_hint">Jedes Herz, das du einsammelst, füllt deine KP ganz auf.</string>
     <string name="opt_cheat_mushrooms">Pilze heilen ganz</string>
@@ -827,6 +829,18 @@
     <string name="opt_challenge_boss_paint_hint">Fügt den Angriffen von Mutant-Tyranha, Wendy und Iggy farbige Statuseffekte hinzu.</string>
     <string name="opt_challenge_battle_sets">Schwerere Gegnergruppen</string>
     <string name="opt_challenge_battle_sets_hint">Kämpfe verwenden härtere Gegnerformationen.</string>
+    <string name="opt_challenge_faster">Schnellere Gegner</string>
+    <string name="opt_challenge_faster_hint">Gegner greifen schneller an, du hast also weniger Zeit zum Blocken.</string>
+    <string name="opt_challenge_feints">Finten</string>
+    <string name="opt_challenge_feints_hint">Ab und zu beginnt ein Gegner seinen Angriff, hält kurz inne und schlägt erst dann zu. Blocke, wenn er sich wirklich bewegt.</string>
+    <string name="opt_challenge_unblockable">Angriffe ohne Blocken</string>
+    <string name="opt_challenge_unblockable_hint">Ab und zu erscheint ein rotes „!“ über einem angreifenden Gegner: Diesen Angriff kann man nicht blocken. Er nimmt dir nie die letzten KP. Schaltet „Perfektes Blocken“ aus.</string>
+    <string name="opt_challenge_ambushes">Hinterhalte</string>
+    <string name="opt_challenge_ambushes_hint">Ein Gegner, der dich in einem Level berührt, schlägt manchmal zuerst zu. Springst du auf ihn oder triffst ihn mit dem Hammer, kann er das nicht.</string>
+    <string name="opt_challenge_hp_drain">Mario verliert langsam KP</string>
+    <string name="opt_challenge_hp_drain_hint">Mario verliert in Leveln nach und nach KP und in jeder Runde eines Kampfes einige. Bei 1 KP ist Schluss. Schaltet „Unbegrenzte KP“ aus.</string>
+    <string name="opt_challenge_defeat_coins">Niederlagen kosten Münzen</string>
+    <string name="opt_challenge_defeat_coins_hint">Verlierst du einen Kampf, ist ein Viertel deiner Münzen weg. Schaltet „9999 Münzen“ aus.</string>
     <string name="opt_challenge_unpainted">Unbemalte Karten</string>
     <string name="opt_challenge_unpainted_hint">Gefundene und gekaufte Karten sind anfangs unbemalt. Schaltet „Eingefärbte Karten“ aus.</string>
     <string name="opt_challenge_thing_paint">Dings-Karten kosten Farbe</string>

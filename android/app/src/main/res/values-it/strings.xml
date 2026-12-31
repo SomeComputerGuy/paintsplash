@@ -678,6 +678,8 @@
     <string name="opt_cheat_spin_hint">Gira la carta! costa 0 monete, anche se volti le carte o le rallenti.</string>
     <string name="opt_cheat_strike">Il primo colpo vince sempre</string>
     <string name="opt_cheat_strike_hint">Se salti su un nemico o lo colpisci col martello per primo, è subito sconfitto, per quanto sia forte. Le battaglie contro i boss e della storia restano, e anche quelle contro i nemici che il tuo colpo non ferisce.</string>
+    <string name="opt_cheat_one_hit">Basta un colpo</string>
+    <string name="opt_cheat_one_hit_hint">Ogni colpo di Mario che fa danno sconfigge il nemico. I boss passano comunque per le loro fasi. Disattiva «Più PV ai nemici».</string>
     <string name="opt_cheat_hearts">Cuori: cura completa</string>
     <string name="opt_cheat_hearts_hint">Ogni cuore che raccogli riempie i tuoi PV al massimo.</string>
     <string name="opt_cheat_mushrooms">Funghi: cura completa</string>
@@ -827,6 +829,18 @@
     <string name="opt_challenge_boss_paint_hint">Aggiunge effetti di stato di colore agli attacchi di Pipino Piranha, Wendy e Iggy.</string>
     <string name="opt_challenge_battle_sets">Gruppi di nemici più difficili</string>
     <string name="opt_challenge_battle_sets_hint">Gli scontri usano formazioni di nemici più impegnative.</string>
+    <string name="opt_challenge_faster">Nemici più veloci</string>
+    <string name="opt_challenge_faster_hint">I nemici attaccano più in fretta, quindi hai meno tempo per parare.</string>
+    <string name="opt_challenge_feints">Finte</string>
+    <string name="opt_challenge_feints_hint">Ogni tanto un nemico inizia l\'attacco, si ferma un momento e solo dopo colpisce. Para quando si muove davvero.</string>
+    <string name="opt_challenge_unblockable">Attacchi imparabili</string>
+    <string name="opt_challenge_unblockable_hint">Ogni tanto appare un «!» rosso sopra un nemico che attacca: quell\'attacco non si può parare. Non ti toglie mai gli ultimi PV. Disattiva «Parate perfette».</string>
+    <string name="opt_challenge_ambushes">Imboscate</string>
+    <string name="opt_challenge_ambushes_hint">Un nemico che ti tocca in un livello a volte colpisce per primo. Se gli salti addosso o lo colpisci col martello, non può farlo.</string>
+    <string name="opt_challenge_hp_drain">Mario perde PV lentamente</string>
+    <string name="opt_challenge_hp_drain_hint">Mario perde PV a poco a poco nei livelli e alcuni a ogni turno di battaglia. Si ferma a 1 PV. Disattiva «PV illimitati».</string>
+    <string name="opt_challenge_defeat_coins">La sconfitta costa monete</string>
+    <string name="opt_challenge_defeat_coins_hint">Se perdi una battaglia, un quarto delle tue monete sparisce. Disattiva «9999 monete».</string>
     <string name="opt_challenge_unpainted">Carte senza colore</string>
     <string name="opt_challenge_unpainted_hint">Le carte trovate o comprate iniziano senza colore. Disattiva «Carte colorate».</string>
     <string name="opt_challenge_thing_paint">Gli oggetti costano colore</string>
