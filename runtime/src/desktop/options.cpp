@@ -28,7 +28,7 @@ std::string g_file;
 std::map<std::string, std::string> g_values;
 
 const std::map<std::string, int> kPlain = {{"res_scale", 100}, {"res_scale_drc", 100}, {"dyn_res", 0}, {"edge_smoothing", 1}, {"depth_of_field", 1}, {"bloom_strength", 100},
-                                           {"shadows", 2}, {"aniso", 0}, {"tv_aspect", 0}, {"frame_rate", 0}, {"auto_state", 0}, {"leave_state", 0},
+                                           {"shadows", 2}, {"sharp_shadows", 0}, {"aniso", 0}, {"tv_aspect", 0}, {"frame_rate", 0}, {"auto_state", 0}, {"leave_state", 0},
                                            {"perf_hud", 0}, {"level_map", 0}, {"cut_top", 0}, {"skip_fade", 0}, {"intro_skip", 0}, {"instant_text", 0}, {"auto_flick", 0}, {"show_damage", 0}, {"show_stats", 0}, {"fast_shaders", 0}, {"extra_thread", 0},
                                            {"challenges", 0}, {"challenge_enemy_dmg", 0}, {"challenge_enemy_hp", 0}, {"challenge_boss_paint", 0}, {"challenge_battle_sets", 0},
                                            {"challenge_unpainted", 0}, {"challenge_thing_paint", 0}, {"challenge_sleep_hammer", 0}, {"challenge_kamek_hide", 0},
@@ -95,6 +95,7 @@ void apply(const std::string& name) {
     else if (name == "depth_of_field") gfx::set_depth_of_field(on(true));
     else if (name == "bloom_strength") gfx::set_bloom_strength(number(name, 100));
     else if (name == "shadows") gfx::set_shadows(number(name, 2));
+    else if (name == "sharp_shadows") gfx::set_sharp_shadows(on(false));
     else if (name == "aniso") gfx::set_aniso(on(false));
     else if (name == "vsync") gfx::set_vsync(on(false));
     else if (name == "tv_aspect") gfx::set_tv_aspect(number(name, 0));
@@ -202,7 +203,7 @@ void apply_all() {
         dirty |= sanitize_conflicts();
         if (dirty) save();
     }
-    for (const char* name : {"res_scale", "res_scale_drc", "dyn_res", "edge_smoothing", "depth_of_field", "bloom_strength", "shadows", "aniso", "vsync",
+    for (const char* name : {"res_scale", "res_scale_drc", "dyn_res", "edge_smoothing", "depth_of_field", "bloom_strength", "shadows", "sharp_shadows", "aniso", "vsync",
                              "tv_aspect", "frame_rate", "auto_state", "audio_boost_db", "music_volume", "effects_volume", "easy_buttons", "rumble", "detailed_log",
                              "challenges", "challenge_enemy_dmg", "challenge_enemy_hp", "challenge_boss_paint", "challenge_battle_sets",
                              "challenge_unpainted", "challenge_thing_paint", "challenge_sleep_hammer", "challenge_kamek_hide",

@@ -1430,6 +1430,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         SafeStart.option("edge_smoothing", prefs.getBoolean("edge_smoothing", true) ? 1 : 0);
         SafeStart.option("depth_of_field", prefs.getBoolean("depth_of_field", true) ? 1 : 0);
         SafeStart.option("shadows", shadows());
+        SafeStart.option("sharp_shadows", prefs.getBoolean("sharp_shadows", false) ? 1 : 0);
         SafeStart.option("aniso", prefs.getBoolean("aniso", Native.getOption("aniso") != 0) ? 1 : 0);
         Native.setOption("vsync", prefs.getBoolean("vsync", false) ? 1 : 0);
         sendAspect();
@@ -2261,7 +2262,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     /** the overlay's settings lines: the picture quality settings not at their default (the resolution and the driver are in ControlsView) */
     java.util.List<String> perfSettingsLines() {
         return PerfLine.quality(Native.getOption("edge_smoothing") != 0, Native.getOption("depth_of_field") != 0,
-                Native.getOption("bloom_strength"), Native.getOption("shadows"), Native.getOption("aniso") != 0,
+                Native.getOption("bloom_strength"), Native.getOption("shadows"), Native.getOption("sharp_shadows") != 0, Native.getOption("aniso") != 0,
                 Native.getOption("fast_shaders") != 0);
     }
 

@@ -43,6 +43,8 @@
     <string name="opt_shadows_all">Tutte</string>
     <string name="opt_shadows_near">Solo vicine</string>
     <string name="opt_shadows_hint">Solo vicine: nessuna lontano dalla telecamera. No: nessuna ombra. Entrambe danno meno lavoro ai dispositivi meno potenti.</string>
+    <string name="opt_sharp_shadows">Ombre del sole più nitide</string>
+    <string name="opt_sharp_shadows_hint">Bordi più puliti per le ombre create dal sole. Più lavoro per il chip grafico e più memoria grafica.</string>
     <string name="opt_aspect">Proporzioni</string>
     <string name="opt_aspect_top">Proporzioni dello schermo superiore</string>
     <string name="opt_aspect_tv">Proporzioni dell\'immagine della TV</string>

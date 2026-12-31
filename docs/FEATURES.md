@@ -33,6 +33,7 @@
 - Aspect ratio: Original, Expand, Stretch or Crop; Expand shows more of the scene instead of the black bars on screens that are not 16:9, such as the Steam Deck, many tablets and most phones
 - Edge smoothing
 - Shadows: All, Near only or Off
+- Sharper sun shadows (off by default)
 - Depth of field on or off
 - Bloom strength
 - Performance overlay

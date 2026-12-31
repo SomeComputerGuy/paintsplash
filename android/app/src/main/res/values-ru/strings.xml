@@ -43,6 +43,8 @@
     <string name="opt_shadows_all">Все</string>
     <string name="opt_shadows_near">Только вблизи</string>
     <string name="opt_shadows_hint">Только вблизи: без теней вдали от камеры. Выкл.: совсем без теней. Оба варианта снижают нагрузку на слабых устройствах.</string>
+    <string name="opt_sharp_shadows">Чёткие тени от солнца</string>
+    <string name="opt_sharp_shadows_hint">Более ровные края у теней от солнца. Больше нагрузка на графический чип и больше графической памяти.</string>
     <string name="opt_aspect">Соотношение сторон</string>
     <string name="opt_aspect_top">Соотношение сторон верхнего экрана</string>
     <string name="opt_aspect_tv">Соотношение сторон изображения телевизора</string>

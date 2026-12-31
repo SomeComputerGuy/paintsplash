@@ -3915,8 +3915,9 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
         if (v) {
             out.sampled[i] = sharp ? sharp : &s->img;  // prepared once the draw's textures are all resolved (prepare_sampled)
             out.surf[i] = s;
-            out.unitScale[unit] = image_scale_x(s);
-            out.unitScaleY[unit] = image_scale_y(s);
+            // the game's shadow filter steps from texel to texel: it is told the size a larger sun map really has
+            out.unitScale[unit] = is_sun_map(s) ? 1.0f : image_scale_x(s);
+            out.unitScaleY[unit] = is_sun_map(s) ? 1.0f : image_scale_y(s);
             out.unitW[unit] = s->width;
             out.unitH[unit] = s->height;
         }

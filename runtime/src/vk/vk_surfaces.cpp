@@ -170,7 +170,7 @@ static void image_shape(uint32_t dim, uint32_t slices, bool forRendering, VkImag
 
 // Rendering at a higher (or lower) resolution than the console: render targets with the screen's
 // 16:9 shape (the TV image and its post-processing chain, the GamePad image) are created this much
-// larger. Shadow maps and other square or array targets keep their size. Shaders still see guest
+// larger. Shadow maps have a factor of their own; other square or array targets keep their size. Shaders still see guest
 // units: viewports and scissors are scaled, and uf_fragCoordScale / uf_texNScale undo the scale.
 // The factor can change while the game runs (app setting): it is requested from any thread and
 // latched at the frame boundary; render targets made at another factor are reallocated when they
@@ -225,7 +225,23 @@ void drc_physical(uint32_t& w, uint32_t& h) {
     h = v & 0xFFFF;
 }
 
+// The game's two sun shadow maps and the depth buffer they share have this size and format, and nothing else does (the idea and
+// this description: Recolored by Flunnk, https://github.com/Flunnk/Recolored, MPL-2.0). All three change together.
+static std::atomic<bool> g_sharp_shadows{false};
+static float g_sun_scale = 1.0f;
+static bool g_sun_refused = false;  // no memory for larger ones: not tried again until the setting changes
+bool sharp_shadows() { return g_sharp_shadows.load(std::memory_order_relaxed); }
+void set_sharp_shadows(bool v) { g_sharp_shadows = v; LOG("[gfx] sharper sun shadows %s", v ? "on" : "off"); }
+bool is_sun_map(const Surface* s) { return s->width == 1024 && s->height == 1024 && s->format == 0x80E && s->slices == 1 && s->mips <= 1; }
+static void latch_sun_scale() {
+    const bool on = sharp_shadows() && shadows();
+    if (!on) g_sun_refused = false;
+    // interpolated pictures put up to four pieces of a map side by side (reproj_shading.h)
+    g_sun_scale = on && !g_sun_refused && R.props.limits.maxImageDimension2D >= 4 * 2048 ? 2.0f : 1.0f;
+}
+
 void latch_resolution_scale() {
+    latch_sun_scale();
     float v = g_res_requested.exchange(0);
     if (v < 0)
         g_tv_mode = 0.0f;
@@ -265,7 +281,8 @@ void resolution_shown(float out[3]) {
     out[2] = (float)std::max(1L, lroundf(720 * s));
 }
 
-static bool screen_shaped(const Surface* s) {
+static bool can_scale(const Surface* s) {
+    if (is_sun_map(s)) return true;
     if (s->slices != 1 || s->width < 16 || s->height < 9) return false;
     float aspect = (float)s->width / (float)s->height;
     return aspect > 1.70f && aspect < 1.84f;
@@ -314,6 +331,7 @@ static void target_shape(const Surface* s, float& ax, float& ay) {
 }
 
 static float surface_scale(const Surface* s) {
+    if (is_sun_map(s)) return g_sun_scale;
     resscale::Which which = resscale::match(s->width, s->height, s->format, s->tileMode, s->slices, s->isDepth, s->fmt.depth);
     if (which == resscale::Which::Tv) return resolution_scale();
     if (which == resscale::Which::None) return 1.0f;
@@ -419,7 +437,7 @@ static void release_all_spares() {
 }
 
 Surface* rescaled(Surface* s) {
-    if (!s || !s->img.image || s->img.type != VK_IMAGE_TYPE_2D || s->mips > 1 || !screen_shaped(s)) return s;
+    if (!s || !s->img.image || s->img.type != VK_IMAGE_TYPE_2D || s->mips > 1 || !can_scale(s)) return s;
     const bool isTv = resscale::match(s->width, s->height, s->format, s->tileMode, s->slices, s->isDepth, s->fmt.depth) == resscale::Which::Tv;
     float want = surface_scale(s), ax, ay;
     target_shape(s, ax, ay);
@@ -522,9 +540,9 @@ bool create_surface_image_at(Surface* s, bool forRendering, float scaleOverride)
     uint32_t w = s->width, h = type == VK_IMAGE_TYPE_1D ? 1 : s->height;
     s->rscale = 1.0f;
     s->ax = s->ay = 1.0f;
-    if (forRendering && type == VK_IMAGE_TYPE_2D && screen_shaped(s)) target_shape(s, s->ax, s->ay);
+    if (forRendering && type == VK_IMAGE_TYPE_2D && can_scale(s)) target_shape(s, s->ax, s->ay);
     const float scale = scaleOverride >= 0.0f ? scaleOverride : surface_scale(s);
-    if (forRendering && type == VK_IMAGE_TYPE_2D && (scale != 1.0f || s->ax != 1.0f || s->ay != 1.0f) && screen_shaped(s)) {
+    if (forRendering && type == VK_IMAGE_TYPE_2D && (scale != 1.0f || s->ax != 1.0f || s->ay != 1.0f) && can_scale(s)) {
         s->rscale = scale;
         auto sz = resscale::scaled_size(s->width, s->height, s->rscale, s->ax, s->ay);
         w = sz.first;
@@ -541,7 +559,16 @@ bool create_surface_image_at(Surface* s, bool forRendering, float scaleOverride)
                         dedicated);
 }
 
-bool create_surface_image(Surface* s, bool forRendering) { return create_surface_image_at(s, forRendering, -1.0f); }
+bool create_surface_image(Surface* s, bool forRendering) {
+    if (create_surface_image_at(s, forRendering, -1.0f)) return true;
+    if (!forRendering || !is_sun_map(s) || g_sun_scale == 1.0f) return false;
+    LOG("[gfx] no memory for sharper sun shadows: the game's own size");
+    g_sun_refused = true;
+    g_sun_scale = 1.0f;
+    for (auto& [a, other] : R.surfaces)
+        if (other.get() != s && is_sun_map(other.get())) rescaled(other.get());
+    return create_surface_image_at(s, forRendering, -1.0f);
+}
 
 static void dynres_precreate() {
     if (!gpu_timestamps()) return;
@@ -556,7 +583,7 @@ static void dynres_precreate() {
         float ax = 1.0f, ay = 1.0f;
         if (g_shape_lasts) target_shape(s, ax, ay);
         if (!s->img.image || !s->gpuWritten || !s->fmt.renderable || s->mips > 1 ||
-            s->img.type != VK_IMAGE_TYPE_2D || !screen_shaped(s) || s->ax != ax || s->ay != ay ||
+            s->img.type != VK_IMAGE_TYPE_2D || !can_scale(s) || s->ax != ax || s->ay != ay ||
             resscale::match(s->width, s->height, s->format, s->tileMode, s->slices, s->isDepth, s->fmt.depth) != resscale::Which::Tv)
             continue;
         for (size_t i = s->dynresSpares.size(); i > 0; i--) {

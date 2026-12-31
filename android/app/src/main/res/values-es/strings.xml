@@ -43,6 +43,8 @@
     <string name="opt_shadows_all">Todas</string>
     <string name="opt_shadows_near">Solo cercanas</string>
     <string name="opt_shadows_hint">Solo cercanas: ninguna lejos de la cámara. No: ninguna sombra. Ambas dan menos trabajo a dispositivos menos potentes.</string>
+    <string name="opt_sharp_shadows">Sombras del sol más nítidas</string>
+    <string name="opt_sharp_shadows_hint">Bordes más limpios en las sombras que proyecta el sol. Más trabajo para el chip gráfico y más memoria gráfica.</string>
     <string name="opt_aspect">Relación de aspecto</string>
     <string name="opt_aspect_top">Relación de aspecto de la pantalla superior</string>
     <string name="opt_aspect_tv">Relación de aspecto de la imagen del televisor</string>

@@ -1465,6 +1465,7 @@ final class OptionsMenu extends Dialog {
         choice(R.string.opt_shadows, R.string.opt_shadows_hint,
                new String[] {a.getString(R.string.opt_off), a.getString(R.string.opt_shadows_near), a.getString(R.string.opt_shadows_all)},
                a.shadows(), a::setShadows);
+        toggle(R.string.opt_sharp_shadows, R.string.opt_sharp_shadows_hint, a.prefs.getBoolean("sharp_shadows", false), on -> a.setBool("sharp_shadows", on));
         toggle(R.string.opt_aniso, R.string.opt_aniso_hint, a.prefs.getBoolean("aniso", Native.getOption("aniso") != 0), on -> a.setBool("aniso", on));
         toggle(R.string.opt_fast_shaders, R.string.opt_fast_shaders_hint, a.prefs.getBoolean("fast_shaders", Native.getOption("fast_shaders") != 0),
                on -> a.setBool("fast_shaders", on));

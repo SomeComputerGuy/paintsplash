@@ -40,6 +40,8 @@
     <string name="opt_shadows_all">Alle</string>
     <string name="opt_shadows_near">Alleen dichtbij</string>
     <string name="opt_shadows_hint">Alleen dichtbij: geen ver van de camera. Uit: helemaal geen. Beide zijn minder werk voor zwakkere apparaten.</string>
+    <string name="opt_sharp_shadows">Scherpere zonneschaduwen</string>
+    <string name="opt_sharp_shadows_hint">Schonere randen bij de schaduwen van de zon. Meer werk voor de grafische chip en meer grafisch geheugen.</string>
     <string name="opt_aspect">Beeldverhouding</string>
     <string name="opt_aspect_top">Beeldverhouding van het bovenste scherm</string>
     <string name="opt_aspect_tv">Beeldverhouding van het tv-beeld</string>

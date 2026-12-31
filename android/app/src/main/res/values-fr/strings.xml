@@ -43,6 +43,8 @@
     <string name="opt_shadows_all">Toutes</string>
     <string name="opt_shadows_near">Proches</string>
     <string name="opt_shadows_hint">Proches : aucune loin de la caméra. Non : aucune ombre. Les deux demandent moins de travail aux appareils modestes.</string>
+    <string name="opt_sharp_shadows">Ombres du soleil plus nettes</string>
+    <string name="opt_sharp_shadows_hint">Des bords plus propres pour les ombres du soleil. Demande plus de travail à la puce graphique et plus de mémoire graphique.</string>
     <string name="opt_aspect">Format d\'image</string>
     <string name="opt_aspect_top">Format de l\'écran du haut</string>
     <string name="opt_aspect_tv">Format de l\'image du téléviseur</string>

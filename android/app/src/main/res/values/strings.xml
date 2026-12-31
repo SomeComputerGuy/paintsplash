@@ -42,6 +42,8 @@
     <string name="opt_shadows_all">All</string>
     <string name="opt_shadows_near">Near only</string>
     <string name="opt_shadows_hint">Near only: none far from the camera. Off: none at all. Both are less work for weaker devices.</string>
+    <string name="opt_sharp_shadows">Sharper sun shadows</string>
+    <string name="opt_sharp_shadows_hint">Cleaner edges on the shadows the sun casts. More work for the graphics chip and more graphics memory.</string>
     <string name="opt_aspect">Aspect ratio</string>
     <string name="opt_aspect_top">Top screen aspect ratio</string>
     <string name="opt_aspect_tv">TV picture aspect ratio</string>

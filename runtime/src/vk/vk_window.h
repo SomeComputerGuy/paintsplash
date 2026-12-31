@@ -102,6 +102,8 @@ int bloom_strength();
 void set_bloom_strength(int pct);
 int shadows();
 void set_shadows(int v);
+bool sharp_shadows();
+void set_sharp_shadows(bool v);
 bool edge_smoothing();
 void set_edge_smoothing(bool v);
 bool depth_of_field();
