@@ -21,10 +21,10 @@ bool ok(uint32_t p) { return p >= mem::kMem2Start && p <= mem::kMem2End - 0x3000
 
 // the presses as the card menu reads them, without the bits 0x00800000 (stick up: confirm) and 0x00400000 (stick down: back)
 std::string patch() {
-    char text[320];
+    char text[420];
     snprintf(text, sizeof text, "[CardMenu]\nmoduleMatches = 0x7467d6cf, 0xca6b9a52\n0x%08X = rlwinm r3, r31, 0, 10, 7\n"
-             "[CardMenuUSv0]\nmoduleMatches = 0x7467d6cf\n0x021992A8 = bla import.card_menu.NamesCard\n"
-             "[CardMenuEUv0]\nmoduleMatches = 0xca6b9a52\n0x021992BC = bla import.card_menu.NamesCard\n", (uint32_t)kPresses);
+             "[CardMenuUSv0]\nmoduleMatches = 0x7467d6cf\n0x021992A8 = bla import.card_menu.NamesCard\n0x0219A7B0 = bla import.card_menu.NamesCard\n"
+             "[CardMenuEUv0]\nmoduleMatches = 0xca6b9a52\n0x021992BC = bla import.card_menu.NamesCard\n0x0219A7D0 = bla import.card_menu.NamesCard\n", (uint32_t)kPresses);
     return text;
 }
 
@@ -40,8 +40,9 @@ int unseen_steps() {
 }
 
 // The name of the chosen card is only written in phase 6. With an empty hand the game still takes card 0 as chosen and follows a pointer that was never set.
+// The window has two forms, the second for the game's setting "Advanced Touch". The phase is wanted in r0, in the second form of the European copy in r10; the other register is free there.
 HLE(card_menu, NamesCard) {
     const uint32_t panel = ld32(kUi) + kPanel;
-    c->r[0] = ld32(panel + 8) == ld32(panel + 4) ? 0 : ld32(c->r[12] + kPhase);
+    c->r[0] = c->r[10] = ld32(panel + 8) == ld32(panel + 4) ? 0 : ld32(ld32(kBattlePhases) + kPhase);
 }
 }
