@@ -7,6 +7,7 @@
 
 #include "drc_fade.h"
 #include "game_state.h"
+#include "gx2/gx2_cmd.h"
 #include "input.h"
 #include "level_entry.h"
 #include "real60.h"
@@ -231,6 +232,7 @@ HLE(paintsplash, SceneShows) {
     const bool skipped = no_swap || (int32_t)ld32(object + kSkips) > 0, unseen = std::exchange(g_unseen, false) && !skipped;
     if (skipped || unseen) title_view::put_back(c);  // the step has widened its cameras, and no swap follows that puts them back
     if (unseen) {
+        gx2::draw_done(c);  // the step after next writes over the display lists of this one
         g_unseen_steps++;
         after_step(c);
     }

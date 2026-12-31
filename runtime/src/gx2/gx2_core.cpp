@@ -1183,7 +1183,8 @@ HLE(gx2, GX2Flush) { emit_host(OP_FLUSH, {}); }
 
 // GX2DrawDone calls and the time the game spent in them, for the periodic frame report
 static std::atomic<uint64_t> g_drawdone_calls{0}, g_drawdone_us{0};
-HLE(gx2, GX2DrawDone) {
+namespace gx2 {
+void draw_done(Cpu* c) {
     const frame_log::Timed timed(frame_log::g_draw_done);
     BlockingScope b;
     auto t0 = std::chrono::steady_clock::now();
@@ -1206,6 +1207,10 @@ HLE(gx2, GX2DrawDone) {
             guest_backtrace(c).c_str());
     g_drawdone_calls++;
     g_drawdone_us += (uint64_t)std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - t0).count();
+}
+}
+HLE(gx2, GX2DrawDone) {
+    gx2::draw_done(c);
     ret(c, 1);
 }
 HLE(gx2, GX2SwapScanBuffers) {
