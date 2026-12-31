@@ -15,6 +15,89 @@ namespace extra_worker {
 namespace {
 constexpr uint32_t kJob = 0x24, kShared = 0x10, kTester = 0x1CC;  // the job, what it points to, the object that tests rays
 constexpr uint32_t kFewestRays = 6;
+
+// The game waits for every worker at the end of a pass, also for one that has not woken yet and will find nothing left
+// (up to 0.5 ms). Now whoever comes first takes the job: a worker, or the waiting thread, which then runs it itself.
+// The word at +0x48 of the worker (a free place in its first OSEvent): 0 taken, 1 offered, 2 offered to the worker only, 3 the worker ends.
+constexpr bool kWaiterWorks = false;  // not finished: with it the game still crashes at the start
+constexpr char kJoinAsm[] = R"ASM(
+_JobOffer:
+lis r12, 0x%X
+lwz r12, %d(r12)
+lbz r12, 1(r12)
+li r0, 2
+cmpwi r12, 0
+beq _JobOffered
+li r0, 1
+_JobOffered:
+addi r12, r30, 0x48
+lwarx r11, 0, r12
+stwcx. r0, 0, r12
+bne _JobOffered
+addi r3, r30, 0x2C
+blr
+_JobStop:
+li r0, 3
+stw r0, 0x48(r31)
+addi r3, r31, 0x2C
+blr
+_JobTake:
+addi r12, r31, 0x48
+_JobTakeAgain:
+lwarx r11, 0, r12
+cmpwi r11, 0
+beq _JobGone
+cmpwi r11, 3
+beq _JobNone
+li r10, 0
+stwcx. r10, 0, r12
+bne _JobTakeAgain
+lwz r0, 0x20(r31)
+blr
+_JobNone:
+li r0, 0
+blr
+_JobGone:
+mflr r0
+stwu r1, -0x10(r1)
+stw r0, 0x14(r1)
+addi r3, r31, 0x2C
+bl import.coreinit.OSWaitEvent
+lwz r0, 0x14(r1)
+mtlr r0
+addi r1, r1, 0x10
+b _JobTake
+_JobJoin:
+addi r12, r3, 0x48
+_JobJoinAgain:
+lwarx r11, 0, r12
+cmpwi r11, 1
+bne _JobRuns
+li r10, 0
+stwcx. r10, 0, r12
+bne _JobJoinAgain
+mflr r0
+stwu r1, -0x10(r1)
+stw r0, 0x14(r1)
+stw r31, 0xC(r1)
+mr r31, r3
+lwz r11, 0(r31)
+lwz r12, 0xC(r11)
+mtctr r12
+bctrl
+li r0, 0
+stw r0, 0x20(r31)
+addi r3, r31, 0x50
+bl import.coreinit.OSSignalEvent
+lwz r0, 0x14(r1)
+mtlr r0
+lwz r31, 0xC(r1)
+addi r1, r1, 0x10
+blr
+_JobRuns:
+addi r3, r3, 0x50
+b import.coreinit.OSWaitEvent
+)ASM";
 }
 
 std::string patch() {
@@ -75,6 +158,14 @@ blr
 _RayRoom:
 )ASM", kFewestRays, submit, submit, wait, kFewestRays, wait);
     std::string out = text + room;
+    if (kWaiterWorks) {
+        const uint32_t managers = release::Data{0x100B5ECC};
+        snprintf(text, sizeof text, kJoinAsm, (managers + 0x8000) >> 16, (int16_t)managers);
+        out += text;
+        snprintf(text, sizeof text, "0x%08X = bla _JobStop\n0x%08X = bla _JobTake\n0x%08X = bla _JobTake\n0x%08X = bla _JobOffer\n0x%08X = b _JobJoin\n",
+                 release::code(0x0263A23C), release::code(0x0263A084), release::code(0x0263A0B8), release::code(0x0263A2F8), wait);
+        out += text;
+    }
     // the second drawing pass has two jobs: waking a third thread for it only costs
     snprintf(text, sizeof text, "0x%08X = b 0x%08X\n0x%08X = b 0x%08X\n0x%08X = bla _RaySubmit\n0x%08X = bla _RayWait\n",
              release::code(0x02379AC8), release::code(0x02379B0C), release::code(0x02379B40), release::code(0x02379BA8),
