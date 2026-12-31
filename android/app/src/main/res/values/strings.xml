@@ -208,6 +208,7 @@
     <string name="new_game_go">New game</string>
     <string name="kept_saves_none">There is no earlier save yet. The first one appears here after you have saved again in the game.</string>
     <string name="kept_saves_full">There is too little free space on this device to keep earlier saves. Free up some space and they are kept again; the game itself still saves.</string>
+    <string name="save_played">Play time: %s</string>
     <string name="kept_save_title">Bring this save back?</string>
     <string name="kept_save_text">Saved on %1$s.\n\nYour current save is not lost: it goes into this list. The game restarts. Unsaved progress is lost.</string>
     <string name="kept_save_go">Bring back</string>

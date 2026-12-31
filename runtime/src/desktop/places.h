@@ -21,7 +21,7 @@ bool lock();
 bool reachable(Stage& stage, const windows::Options& options);
 bool change(Stage& stage, const windows::Options& options);
 
-void later(const std::string& task);
+bool later(const std::string& task);  // false: not written down, a restart would not do it
 std::string task();
 
 }  // namespace desktop::places

@@ -200,6 +200,7 @@
     <string name="new_game_go">Novo jogo</string>
     <string name="kept_saves_none">Ainda não há nenhum jogo guardado anterior. O primeiro aparece aqui depois de voltares a guardar no jogo.</string>
     <string name="kept_saves_full">Há pouco espaço livre neste dispositivo para manter os jogos guardados anteriores. Liberta espaço e voltam a ser mantidos; o jogo continua a guardar.</string>
+    <string name="save_played">Tempo de jogo: %s</string>
     <string name="kept_save_title">Recuperar este jogo guardado?</string>
     <string name="kept_save_text">Guardado em %1$s.\n\nO teu jogo guardado atual não se perde: passa para esta lista. O jogo reinicia. O progresso não guardado perde-se.</string>
     <string name="kept_save_go">Recuperar</string>

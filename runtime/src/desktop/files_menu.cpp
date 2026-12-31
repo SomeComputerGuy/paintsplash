@@ -163,11 +163,16 @@ void bring_back(const std::string& folder) {
     });
 }
 
+void restart_for(const char* task, const char* title) {
+    if (places::later(task)) want(Wish::Restart);
+    else tell_now(text("backup_failed", {text("files_not_written")}), title);
+}
+
 std::vector<Row> kept_page() {
     std::vector<Row> rows = {title("opt_kept_saves")};
     if (!backup::room_to_keep()) rows.push_back({.kind = Row::Note, .label = text("kept_saves_full")});
     for (const auto& k : backup::kept())
-        rows.push_back({.kind = Row::Open, .label = k.when, .hint = k.imported ? text("opt_import_aside") : "", .act = [k](int) {
+        rows.push_back({.kind = Row::Open, .label = k.when, .hint = k.about + (k.imported && !k.about.empty() ? "\n" : "") + (k.imported ? text("opt_import_aside") : ""), .act = [k](int) {
                             ask("kept_save_title", text("kept_save_text", {k.when}), {{text("opt_cancel"), ui::Button::Cancel}, {text("kept_save_go"), ui::Button::Main}}, [folder = k.folder](int i) {
                                 if (i == 1) bring_back(folder);
                             });
@@ -202,8 +207,7 @@ ui::Row new_game() {
     return {.kind = Row::Open, .label = text("opt_new_game"), .hint = text("opt_new_game_hint"), .act = [](int) {
                 ask("new_game_title", text("new_game_text"), {{text("opt_cancel"), ui::Button::Cancel}, {text("new_game_go"), ui::Button::Main}}, [](int i) {
                     if (i != 1) return;
-                    places::later("new_game");
-                    want(Wish::Restart);
+                    restart_for("new_game", "new_game_title");
                 });
             }, .enabled = backup::there().save};
 }
@@ -211,8 +215,7 @@ ui::Row new_game() {
 ui::Row delete_save() {
     return {.kind = Row::Delete, .label = text("opt_delete_save"), .hint = text("opt_delete_save_hint"), .values = {text("delete_save_go")}, .act = [](int) {
                 sure("delete_save_title", text("delete_save_text"), "delete_save_go", [] {
-                    places::later("delete_save");
-                    want(Wish::Restart);
+                    restart_for("delete_save", "delete_save_title");
                 });
             }, .enabled = backup::there().save || !backup::kept().empty()};
 }
@@ -220,8 +223,7 @@ ui::Row delete_save() {
 ui::Row remove_game() {
     return {.kind = Row::Delete, .label = text("opt_remove_game"), .hint = text("opt_remove_game_hint"), .values = {text("remove_game_go")}, .act = [](int) {
                 sure("remove_game_title", text("remove_game_text"), "remove_game_go", [] {
-                    places::later("remove_game");
-                    want(Wish::Restart);
+                    restart_for("remove_game", "remove_game_title");
                 });
             }};
 }

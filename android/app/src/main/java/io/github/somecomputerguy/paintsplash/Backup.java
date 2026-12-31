@@ -447,7 +447,6 @@ final class Backup {
     private static boolean nameAside(File base, File last, long at) {
         boolean foreign = giveBack(last, Folders.save(base)), spare = !holdsSave(last);
         for (File f : setAside(base)) spare |= !f.equals(last) && same(f, last);
-        for (File f : keptByGame(base)) spare |= same(f, last);
         spare &= !foreign;
         if (spare) {
             if (!last.renameTo(tombstone(last))) return false;

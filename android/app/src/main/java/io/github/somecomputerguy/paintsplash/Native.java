@@ -139,6 +139,7 @@ final class Native {
     static native boolean deleteState(int slot);
     static native boolean keepSave(String saveDir, String home);
     static native int[] aboutSave(String dir);
+    static native int[] aboutSave(String dir);
     static native boolean sameSave(String one, String other);
     static native boolean roomForSaves(String saveDir, String home);
     static native void loadState(int slot, boolean keepMoment);  // keepMoment: into BEFORE_SLOT, else not loaded

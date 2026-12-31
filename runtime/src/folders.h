@@ -39,6 +39,8 @@ constexpr bool newer(int64_t a, int64_t b) { return a > b + 2; }
 bool make(Kind kind, const std::filesystem::path& at);
 std::filesystem::path unfinished(const std::filesystem::path& to);
 void forget_unfinished(const std::filesystem::path& to);
+std::filesystem::path free_name(const std::filesystem::path& at);  // at, or with -2, -3 behind it where that is taken
+std::filesystem::path aside(Kind kind, const std::filesystem::path& folder);  // the name with the date of now for what is put away there for good
 
 bool remove(Kind kind, const std::filesystem::path& at);
 void finish_removing(Kind kind, const std::filesystem::path& at);

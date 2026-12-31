@@ -4,6 +4,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <fstream>
@@ -88,11 +89,18 @@ std::string stamp(const std::vector<fs::path>& before) {
 }
 
 fs::path next_name(const fs::path& home, const std::vector<fs::path>& before) {
-    std::error_code e;
-    const std::string base = kKept + stamp(before);
-    fs::path to = home / base;
-    for (int i = 2; fs::exists(to, e); i++) to = home / (base + "-" + std::to_string(i));
-    return to;
+    return folders::free_name(home / (kKept + stamp(before)));
+}
+
+// A save state of another game, or a folder changed by hand, can put a whole other game in the place of this one: what is
+// replaced then holds more than an hour of play that is now gone, or the play time has grown more than the clock allows
+// (times 4: fast play)
+bool other_game(const fs::path& before, const fs::path& now) {
+    if (!folders::holds(Kind::Save, now)) return true;
+    const About a = about(before), b = about(now);
+    if (a.minutes < 0 || b.minutes < 0) return false;
+    const int64_t passed = std::max<int64_t>(0, folders::changed(Kind::Save, now) - folders::changed(Kind::Save, before)) / 60;
+    return a.number != b.number || a.minutes > b.minutes + 60 || b.minutes > a.minutes + 60 + 4 * passed;
 }
 
 bool keep_latest(const fs::path& save, const fs::path& home) {
@@ -103,7 +111,7 @@ bool keep_latest(const fs::path& save, const fs::path& home) {
             if (same(f, latest)) return folders::remove(Kind::Save, latest);
     if (!kept.empty() && same(kept[0], latest)) return folders::remove(Kind::Save, latest);
     std::error_code e;
-    const fs::path to = next_name(home, kept);
+    const fs::path to = other_game(latest, save) ? folders::aside(Kind::Save, home) : next_name(home, kept);
     fs::rename(latest, to, e);
     if (e) return false;
     folders::sync(home);
@@ -170,6 +178,20 @@ void watch(const fs::path& save, const fs::path& home) {
 
 }  // namespace
 
+About about(const fs::path& save) {
+    std::string text;
+    if (!bytes_of(save / "user" / "data00.bin", text) || !text.starts_with("<Header\n")) return {};
+    const auto value = [&](const char* key) {
+        const size_t at = text.find(std::string("\n") + key + "=");
+        return at == text.npos ? -1 : (int)strtol(text.c_str() + at + strlen(key) + 2, nullptr, 16);
+    };
+    About out;
+    const int hours = value("playHour"), minutes = value("playMin"), number = value("gs_pile01_flg") << 8 | value("gs_tape01_flg");
+    if (hours >= 0 && minutes >= 0) out.minutes = hours * 60 + minutes;
+    if (number > 0) out.number = number - 1;
+    return out;
+}
+
 std::vector<Kept> list(const fs::path& home) {
     std::vector<Kept> out;
     for (const fs::path& f : named(home, kKept)) out.push_back({f, folders::changed(Kind::Save, f)});
@@ -215,43 +237,24 @@ bool settle(const fs::path& save, const fs::path& home, const std::function<bool
     return true;
 }
 
-bool put_aside(const fs::path& save, const fs::path& home) {
+bool put_away(const fs::path& save, const fs::path& home) {
     const std::lock_guard<std::mutex> lock(shared().work);
-    if (!folders::holds(Kind::Save, save)) return true;
-    const auto kept = named(home, kKept);
-    if (!kept.empty() && same(kept[0], save)) return true;
-    folders::Copy job{Kind::Save, save, next_name(home, kept), nullptr, "", 0, 0};
-    return folders::copy(job) == folders::Result::Done;
-}
-
-bool start_anew(folders::Places& places, const fs::path& home) {
-    const std::lock_guard<std::mutex> lock(shared().work);
-    const fs::path save = places.at(Kind::Save);
     if (!folders::holds(Kind::Save, save)) return true;
     const auto there = [&] {
         const auto before = named(home, kImported);
         return std::any_of(before.begin(), before.end(), [&](const fs::path& f) { return same(f, save); });
     };
-    if (!there()) {
-        const time_t now = time(nullptr);
-        struct tm t;
-        char at[32];
-        localtime_r(&now, &t);
-        strftime(at, sizeof at, "-%Y%m%d-%H%M%S", &t);
-        std::error_code e;
-        const std::string base = std::string(kImported) + at;
-        fs::path to = home / base;
-        for (int i = 2; fs::exists(to, e); i++) to = home / (base + "-" + std::to_string(i));
-        folders::Copy job{Kind::Save, save, to, nullptr, "", 0, 0};
-        if (folders::copy(job) != folders::Result::Done || !there()) return false;
-    }
-    LOG("[saves] a new game: the save before it is kept");
-    return places.empty(Kind::Save);
+    if (there()) return true;
+    folders::Copy job{Kind::Save, save, folders::aside(Kind::Save, home), nullptr, "", 0, 0};
+    return folders::copy(job) == folders::Result::Done && there();
 }
 
-bool latest_is(const fs::path& home, const fs::path& save) {
-    const auto kept = named(home, kKept);
-    return !kept.empty() && same(kept[0], save);
+bool start_anew(folders::Places& places, const fs::path& home) {
+    const fs::path save = places.at(Kind::Save);
+    if (!put_away(save, home)) return false;
+    LOG("[saves] a new game: the save before it is kept");
+    // an empty folder: without one Android takes an older save for the present one (Backup.recoverSave)
+    return places.empty(Kind::Save) && folders::make(Kind::Save, save);
 }
 
 void start(const fs::path& home) {

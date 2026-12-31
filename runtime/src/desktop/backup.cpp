@@ -136,15 +136,16 @@ bool move_file(const fs::path& from, const fs::path& to) {
     return !e;
 }
 
+bool is_kept(const fs::path& save) {
+    const auto before = kept_folders();
+    return std::any_of(before.begin(), before.end(), [&](const fs::path& f) { return !folders::same(f, save) && kept_saves::same(f, save); });
+}
+
 bool keep(const fs::path& save) {
     std::error_code e;
     if (!fs::exists(save, e)) return true;
-    const auto before = kept_folders();
-    if (!holds_save(save) || kept_saves::latest_is(g_data, save) || std::any_of(before.begin(), before.end(), [&](const fs::path& f) { return kept_saves::same(f, save); })) return drop(save);
-    const std::string base = std::string(kKept) + stamp("-%Y%m%d-%H%M%S", time(nullptr));
-    fs::path to = g_data / base;
-    for (int i = 2; fs::exists(to, e); i++) to = g_data / (base + "-" + std::to_string(i));
-    fs::rename(save, to, e);
+    if (!holds_save(save) || is_kept(save)) return drop(save);
+    fs::rename(save, folders::aside(Kind::Save, g_data), e);
     return !e;
 }
 
@@ -423,7 +424,7 @@ std::string restore(const Parts& parts, std::vector<int>& refused, bool from_kep
     std::error_code e;
     refused.assign(5, 0);
     sync_all(in);
-    if (from_kept && !kept_saves::put_aside(at(Kind::Save), g_data)) {
+    if (from_kept && !kept_saves::put_away(at(Kind::Save), g_data)) {
         forget();
         return text("backup_failed", {text("files_not_written")});
     }
@@ -459,9 +460,17 @@ void forget() {
     fs::remove_all(g_data / kIncoming, e);
 }
 
+std::string about(const fs::path& save) {
+    const auto [minutes, number] = kept_saves::about(save);
+    char played[32], cards[8];
+    snprintf(played, sizeof played, "%d:%02d", minutes / 60, minutes % 60);
+    snprintf(cards, sizeof cards, "%04d", number);
+    return minutes < 0 ? "" : text("save_played", {played}) + (number < 0 ? "" : ", " + text("opt_shuffle") + " " + cards);
+}
+
 std::vector<Kept> kept() {
     std::vector<Kept> out;
-    const auto add = [&](const fs::path& f, int64_t saved, bool imported) { out.push_back({f.string(), stamp(kDay, saved), saved, imported}); };
+    const auto add = [&](const fs::path& f, int64_t saved, bool imported) { out.push_back({f.string(), stamp(kDay, saved), about(f), saved, imported}); };
     for (const kept_saves::Kept& k : kept_saves::list(g_data)) add(k.folder, k.saved, false);
     for (const fs::path& f : kept_folders()) add(f, folders::changed(Kind::Save, f), true);
     std::stable_sort(out.begin(), out.end(), [](const Kept& a, const Kept& b) { return a.saved > b.saved; });
@@ -480,7 +489,7 @@ bool finish() {
             folders::Copy job{Kind::Save, ready, save, nullptr, "", 0, 0};
             if (kept_saves::same(ready, save) || folders::copy(job) == folders::Result::Done) {
                 drop(ready);
-                if (!job.kept.empty() && kept_saves::latest_is(g_data, job.kept)) folders::remove(Kind::Save, job.kept);
+                if (!job.kept.empty() && is_kept(job.kept)) folders::remove(Kind::Save, job.kept);
             } else e = std::make_error_code(std::errc::io_error);
         } else if (keep(save)) fs::rename(ready, save, e);
         else e = std::make_error_code(std::errc::io_error);

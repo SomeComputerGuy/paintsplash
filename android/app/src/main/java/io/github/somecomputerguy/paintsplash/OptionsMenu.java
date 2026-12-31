@@ -1339,11 +1339,19 @@ final class OptionsMenu extends Dialog {
         if (kept.isEmpty()) note(a.getString(R.string.kept_saves_none));
         for (Backup.Kept k : kept) {
             String when = a.savedOn(k.at);
-            submenu(when, k.imported ? a.getString(R.string.opt_import_aside) : null, "", () -> new GameDialog(getContext()).title(R.string.kept_save_title)
+            submenu(when, aboutSave(k), "", () -> new GameDialog(getContext()).title(R.string.kept_save_title)
                     .message(a.getString(R.string.kept_save_text, when))
                     .button(R.string.opt_cancel, null)
                     .button(R.string.kept_save_go, () -> a.bringBack(k.folder)).show());
         }
+    }
+
+    private String aboutSave(Backup.Kept k) {
+        int[] about = Native.aboutSave(k.folder.getPath());
+        String s = about[0] < 0 ? "" : a.getString(R.string.save_played, String.format(java.util.Locale.ROOT, "%d:%02d", about[0] / 60, about[0] % 60));
+        if (about[0] >= 0 && about[1] >= 0) s += ", " + a.getString(R.string.opt_shuffle) + String.format(java.util.Locale.ROOT, " %04d", about[1]);
+        if (k.imported) s += (s.isEmpty() ? "" : "\n") + a.getString(R.string.opt_import_aside);
+        return s.isEmpty() ? null : s;
     }
 
     void chooseSave(CemuSave.Found found) {

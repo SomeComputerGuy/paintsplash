@@ -179,9 +179,7 @@ bool set_aside(Kind kind, const fs::path& at, fs::path& kept) {
     if (!fs::exists(at, e)) return !e;
     if (fs::is_directory(at, e) && fs::is_empty(at, e) && !e) return fs::remove(at, e);
     if (kind == Kind::Game) return false;
-    const std::string base = std::string(name(kind)) + (kind == Kind::Save ? "-before-import-" : "-before-") + stamp();
-    kept = at.parent_path() / base;
-    for (int i = 2; fs::exists(kept, e); i++) kept = at.parent_path() / (base + "-" + std::to_string(i));
+    kept = aside(kind, at.parent_path());
     fs::rename(at, kept, e);
     return !e;
 }
@@ -342,6 +340,17 @@ fs::path unfinished(const fs::path& to) { return plus(to, kCopying); }
 void forget_unfinished(const fs::path& to) {
     std::error_code e;
     fs::remove_all(unfinished(to), e);
+}
+
+fs::path free_name(const fs::path& at) {
+    std::error_code e;
+    fs::path to = at;
+    for (int i = 2; fs::exists(to, e); i++) to = plus(at, "-" + std::to_string(i));
+    return to;
+}
+
+fs::path aside(Kind kind, const fs::path& folder) {
+    return free_name(folder / (std::string(name(kind)) + (kind == Kind::Save ? "-before-import-" : "-before-") + stamp()));
 }
 
 Result copy(Copy& job) {

@@ -200,6 +200,7 @@
     <string name="new_game_go">Nieuw spel</string>
     <string name="kept_saves_none">Er is nog geen eerdere save. De eerste verschijnt hier nadat je opnieuw in het spel hebt opgeslagen.</string>
     <string name="kept_saves_full">Er is te weinig vrije ruimte op dit apparaat om eerdere saves te bewaren. Maak ruimte vrij, dan worden ze weer bewaard; het spel zelf slaat nog steeds op.</string>
+    <string name="save_played">Speeltijd: %s</string>
     <string name="kept_save_title">Deze save terughalen?</string>
     <string name="kept_save_text">Opgeslagen op %1$s.\n\nJe huidige save gaat niet verloren: die komt in deze lijst. Het spel herstart. Niet-opgeslagen voortgang gaat verloren.</string>
     <string name="kept_save_go">Terughalen</string>

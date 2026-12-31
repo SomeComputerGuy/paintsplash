@@ -204,6 +204,7 @@
     <string name="new_game_go">Partida nueva</string>
     <string name="kept_saves_none">Aún no hay ninguna partida anterior. La primera aparece aquí cuando vuelvas a guardar en el juego.</string>
     <string name="kept_saves_full">Este dispositivo tiene muy poco espacio libre para conservar partidas anteriores. Libera espacio y se volverán a conservar; el juego sigue guardando.</string>
+    <string name="save_played">Tiempo de juego: %s</string>
     <string name="kept_save_title">¿Recuperar esta partida?</string>
     <string name="kept_save_text">Guardada el %1$s.\n\nTu partida actual no se pierde: pasa a esta lista. El juego se reinicia. Se pierde el progreso no guardado.</string>
     <string name="kept_save_go">Recuperar</string>

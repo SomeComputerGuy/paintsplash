@@ -204,6 +204,7 @@
     <string name="new_game_go">Nuova partita</string>
     <string name="kept_saves_none">Non c\'è ancora un salvataggio precedente. Il primo appare qui dopo che hai salvato di nuovo nel gioco.</string>
     <string name="kept_saves_full">Su questo dispositivo c\'è troppo poco spazio libero per conservare i salvataggi precedenti. Libera spazio e verranno conservati di nuovo; il gioco continua a salvare.</string>
+    <string name="save_played">Tempo di gioco: %s</string>
     <string name="kept_save_title">Riprendere questo salvataggio?</string>
     <string name="kept_save_text">Salvato il %1$s.\n\nIl tuo salvataggio attuale non va perso: passa in questo elenco. Il gioco si riavvia. I progressi non salvati vanno persi.</string>
     <string name="kept_save_go">Riprendi</string>

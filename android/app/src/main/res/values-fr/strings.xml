@@ -204,6 +204,7 @@
     <string name="new_game_go">Nouvelle partie</string>
     <string name="kept_saves_none">Il n\'y a pas encore de sauvegarde précédente. La première apparaît ici quand vous avez de nouveau sauvegardé dans le jeu.</string>
     <string name="kept_saves_full">Il n\'y a pas assez d\'espace libre sur cet appareil pour garder les sauvegardes précédentes. Libérez de l\'espace et elles seront de nouveau gardées ; le jeu, lui, sauvegarde toujours.</string>
+    <string name="save_played">Temps de jeu : %s</string>
     <string name="kept_save_title">Reprendre cette sauvegarde ?</string>
     <string name="kept_save_text">Sauvegardée le %1$s.\n\nVotre sauvegarde actuelle n\'est pas perdue : elle passe dans cette liste. Le jeu redémarre. La progression non sauvegardée est perdue.</string>
     <string name="kept_save_go">Reprendre</string>

@@ -21,7 +21,7 @@ struct Found {
 };
 
 struct Kept {
-    std::string folder, when;
+    std::string folder, when, about;  // about: play time and shuffled cards
     int64_t saved = 0;
     bool imported = false;  // set aside before a file was brought in, not by the game's own saving
 };

@@ -17,16 +17,16 @@
 namespace hp_bars {
 namespace {
 constexpr uint32_t kUnits = 0x84, kScreen = 0x7C, kCamera = 0x24, kFirstEnemy = 0x18 + 4 * 3, kEnemyPlaces = 24;
-constexpr uint32_t kX = 0xD4, kY = 0xD8, kZ = 0xDC, kMostHp = 0x1E4, kHp = 0x1EC, kFlags = 0x204, kGone = 0x4009, kNotAnEnemy = 0x10000000, kNamed = 0x2B6B, kTeam = 0x3408, kEnemies = 2, kUnitSize = 0x3500;
-constexpr uint32_t kTvLayer = 0x188, kTvLayout = 0x190, kTalkWindows = 24, kTalkCalls = 160, kTalkBusy = 52;
+constexpr uint32_t kX = 0xD4, kY = 0xD8, kZ = 0xDC, kMostHp = 0x1E4, kHp = 0x1EC, kFlags = 0x204, kGone = 0x4009, kHidden = 0x80, kParts = 0x2BB4, kPartCount = 0x3414, kMostParts = 64, kPartData = 0x2BCC, kNotAnEnemy = 0x10000000, kNamed = 0x2B6B, kTeam = 0x3408, kEnemies = 2, kUnitSize = 0x3500;
+constexpr uint32_t kTvLayer = 0x188, kTvLayout = 0x190;
 constexpr uint32_t kLayoutSize = 0x100, kFile = 8, kModel = 0x10, kBars = 12;
 constexpr uint32_t kLayouts = mem::kFixedStart + 0xF300, kNames = kLayouts + kBars * kLayoutSize, kFull = kNames + 0x40, kSpent = kNames + 0x60;
-constexpr uint32_t kPlayer = 0x78, kSlots = 0x100, kMove = 0xE8, kFrames = 8, kPosition = 0xA8, kTurned = 0xB4, kScale = 0xC0;
+constexpr uint32_t kPlayer = 0x78, kSlots = 0x100, kMove = 0xE8, kFrames = 8, kMoveName = 8, kPosition = 0xA8, kTurned = 0xB4, kScale = 0xC0;
 constexpr double kLong = 0.8, kThick = 0.42, kBelow = 16, kQuarter = -1.57079632679;
 constexpr int kStepsToFollow = 8;  // of a thirtieth of a second, for a whole bar
 
 const release::Data kUi{0x100B5F44}, kBattles{0x100B5F40}, kTalk{0x100B5F7C};
-const release::Code kObject{0x02414A40}, kOnScreen{0x02362354}, kWindow{0x025E4910}, kWindowObject{0x025E4604};
+const release::Code kObject{0x02414A40}, kOnScreen{0x02362354}, kTalkBusy{0x025E6508};
 const release::Code kConstruct{0x0262F7E8}, kSetFile{0x0262FC28}, kBegin{0x026300E0}, kReady{0x02630134}, kFinish{0x026303B4}, kFree{0x0262F958}, kShow{0x0263198C}, kHide{0x02631A74}, kPlace{0x02630AE4};
 const release::Code kHasMove{0x023584C0}, kStartMove{0x0235846C}, kSetSpeed{0x02358538}, kSetFrame{0x02353C40};
 
@@ -45,8 +45,28 @@ uint32_t layout(uint32_t i) { return kLayouts + i * kLayoutSize; }
 bool loaded(uint32_t i) { return ld32(layout(i) + kFile); }
 bool ready(uint32_t i) { return ld32(layout(i) + kModel); }
 
+uint32_t part(uint32_t unit, uint32_t i) {
+    const uint32_t place = ld32(unit + kParts + 4 * i), at = ok(place) ? ld32(place) : 0;
+    return ok(at, kUnitSize) ? at : 0;
+}
+
+// The game hides an enemy whole or part by part
+bool hidden(uint32_t unit) {
+    if (ld32(unit + kFlags) & kHidden) return true;
+    const uint32_t count = std::min(ld32(unit + kPartCount), kMostParts);
+    for (uint32_t i = 0; i < count; i++)
+        if (const uint32_t p = part(unit, i); p && !(ld32(p + kFlags) & kHidden)) return false;
+    return count;
+}
+
+// Roy in his black paint: to find him is what that part of the fight is about
+bool in_the_dark(uint32_t unit) {
+    const uint32_t body = part(unit, 0), data = body ? ld32(body + kPartData) : 0, name = ok(data) ? ld32(data) : 0;
+    return name >= mem::kMem2Start && name < mem::kMem2End - 16 && !strcmp((const char*)ppc_ptr(name), "PD_ROY_DARK");
+}
+
 bool wants_bar(uint32_t unit) {
-    return ok(unit, kUnitSize) && ld32(unit + kTeam) == kEnemies && !(ld32(unit + kFlags) & (kGone | kNotAnEnemy)) && ld8(unit + kNamed) && ldf32(unit + kHp) > 0 && ldf32(unit + kMostHp) > 0;
+    return ok(unit, kUnitSize) && ld32(unit + kTeam) == kEnemies && !(ld32(unit + kFlags) & (kGone | kNotAnEnemy)) && !hidden(unit) && !in_the_dark(unit) && ld8(unit + kNamed) && ldf32(unit + kHp) > 0 && ldf32(unit + kMostHp) > 0;
 }
 
 void load(Cpu* c, uint32_t ui, uint32_t at) {
@@ -102,13 +122,16 @@ bool draw(Cpu* c, uint32_t at, uint32_t camera, Bar& bar) {
     return true;
 }
 
+// Any window of speech, also those that bosses open for themselves
 bool talks(Cpu* c) {
-    static const uint32_t handle = mem::host_alloc(16, 4);
-    const uint32_t talk = ld32(kTalk), slot = ok(talk, 0x100) ? ld32(talk + kTalkWindows) : 0;
-    if (!ok(slot, 8) || !ld32(slot + 4)) return false;
-    guest_call(c, kWindow, {handle, talk, 0});
-    const uint32_t window = guest_call(c, kWindowObject, {handle});
-    return ok(window, 0x100) && guest_call(c, ld32(ld32(window + kTalkCalls) + kTalkBusy), {window});
+    const uint32_t talk = ld32(kTalk);
+    return ok(talk, 0x100) && guest_call(c, kTalkBusy, {talk});
+}
+
+// Scripts put the game's own battle display away for scenes, such as those of the big Things
+bool put_away(Cpu* c, uint32_t ui) {
+    const uint32_t model = guest_call(c, kObject, {ui + kTvLayout + kModel}), player = ok(model, 0x100) ? ld32(model + kPlayer) : 0, slot = ok(player) ? ld32(player) : 0;
+    return ok(slot, kSlots) && !strcmp((const char*)ppc_ptr(slot + kMoveName), "RobjOut");
 }
 }
 
@@ -133,7 +156,7 @@ void update(Cpu* c) {
     const bool on = g_on.load(std::memory_order_relaxed);
     if (!(state & kBattle) || !ok(ui, 0x2000) || !ok(battle, 0x100) || (!on && !loaded(0))) return;
     const uint32_t units = ld32(battle + kUnits), screen = ld32(battle + kScreen), camera = ok(screen, 0x40) ? ld32(screen + kCamera) : 0;
-    const bool seen = on && ok(camera) && !(state & (kFading | kMenu)) && !talks(c);
+    const bool seen = on && ok(camera) && !(state & (kFading | kMenu)) && !put_away(c, ui) && !talks(c);
     std::array<uint32_t, kBars> wanted{};
     uint32_t count = 0;
     for (uint32_t i = 0; i < kEnemyPlaces && count < kBars && on && ok(units, 0x100); i++) {

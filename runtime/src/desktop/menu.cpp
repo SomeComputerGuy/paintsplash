@@ -433,8 +433,8 @@ void show_check() {
     g_view.dismiss();
     g_view.ask(check->result(), [](int i) {
         if (i != FileCheck::kImport) return;
-        places::later("import_game");
-        g_wish = Wish::Restart;
+        if (places::later("import_game")) g_wish = Wish::Restart;
+        else tell_now(text("backup_failed", {text("files_not_written")}));
     });
 }
 

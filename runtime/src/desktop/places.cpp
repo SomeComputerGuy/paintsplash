@@ -180,7 +180,7 @@ bool change(Stage& stage, const windows::Options& options) {
     return ask(stage, "folder_failed_title", why + "\n\n" + text("folder_failed_text", {shown(from)}), {{text("opt_ok"), Button::Main}}) != Stage::kClosed;
 }
 
-void later(const std::string& task) { folders::write_whole(g_data / "at-start", task + "\n"); }
+bool later(const std::string& task) { return folders::write_whole(g_data / "at-start", task + "\n"); }
 
 std::string task() {
     const fs::path file = g_data / "at-start";

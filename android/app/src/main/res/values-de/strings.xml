@@ -204,6 +204,7 @@
     <string name="new_game_go">Neues Spiel</string>
     <string name="kept_saves_none">Es gibt noch keinen früheren Spielstand. Der erste erscheint hier, wenn du im Spiel erneut gespeichert hast.</string>
     <string name="kept_saves_full">Auf diesem Gerät ist zu wenig Speicher frei, um frühere Spielstände aufzubewahren. Schaffe etwas Platz, dann werden sie wieder aufbewahrt. Das Spiel selbst speichert weiterhin.</string>
+    <string name="save_played">Spielzeit: %s</string>
     <string name="kept_save_title">Diesen Spielstand zurückholen?</string>
     <string name="kept_save_text">Gespeichert am %1$s.\n\nDein jetziger Spielstand geht nicht verloren: Er kommt in diese Liste. Das Spiel startet neu. Ungespeicherter Fortschritt geht verloren.</string>
     <string name="kept_save_go">Zurückholen</string>

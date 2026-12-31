@@ -841,7 +841,15 @@ JNI_FN(jobjectArray, saveSlotInfo)(JNIEnv* env, jclass, jint slot) {
 JNI_FN(jstring, saveKey)(JNIEnv* env, jclass, jstring dir) { return env->NewStringUTF(std::to_string(ss::save_key(jstr(env, dir))).c_str()); }
 JNI_FN(void, saveState)(JNIEnv*, jclass, jint slot) { ss::request_save(slot); }
 JNI_FN(jboolean, deleteState)(JNIEnv*, jclass, jint slot) { return ss::delete_state(slot); }
-JNI_FN(jboolean, keepSave)(JNIEnv* env, jclass, jstring saveDir, jstring home) { return kept_saves::put_aside(jstr(env, saveDir), jstr(env, home)); }
+JNI_FN(jboolean, keepSave)(JNIEnv* env, jclass, jstring saveDir, jstring home) { return kept_saves::put_away(jstr(env, saveDir), jstr(env, home)); }
+// minutes played, number of the shuffled cards; -1: none
+JNI_FN(jintArray, aboutSave)(JNIEnv* env, jclass, jstring dir) {
+    const kept_saves::About about = kept_saves::about(jstr(env, dir));
+    const jint v[] = {about.minutes, about.number};
+    jintArray a = env->NewIntArray(2);
+    env->SetIntArrayRegion(a, 0, 2, v);
+    return a;
+}
 JNI_FN(jboolean, sameSave)(JNIEnv* env, jclass, jstring one, jstring other) { return kept_saves::same(jstr(env, one), jstr(env, other)); }
 JNI_FN(jboolean, roomForSaves)(JNIEnv* env, jclass, jstring saveDir, jstring home) { return kept_saves::room(jstr(env, saveDir), jstr(env, home)); }
 JNI_FN(void, loadState)(JNIEnv*, jclass, jint slot, jboolean keep) { ss::request_load(slot, nullptr, keep); }

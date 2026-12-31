@@ -204,6 +204,7 @@
     <string name="new_game_go">はじめから</string>
     <string name="kept_saves_none">以前のセーブデータはまだありません。ゲーム内でもう一度セーブすると、ここに表示されます。</string>
     <string name="kept_saves_full">空き容量が足りないため、以前のセーブデータを残せません。空きを増やすと、また残るようになります。ゲームのセーブはこれまでどおりできます。</string>
+    <string name="save_played">プレイ時間：%s</string>
     <string name="kept_save_title">このセーブデータに戻しますか？</string>
     <string name="kept_save_text">セーブした日時：%1$s\n\n今のセーブデータはなくなりません。このリストに移ります。ゲームは再起動します。セーブしていない進行状況は失われます。</string>
     <string name="kept_save_go">戻す</string>
