@@ -18,7 +18,7 @@ namespace {
 constexpr uint32_t kUiCards = 0x668, kUiWindow = 0x1C, kUiLayer = 0x18C, kUiLayout = 0x288;
 constexpr uint32_t kChosen = 0x58, kCursor = 0x5C, kMode = 0x68, kMiddle = 0xB8, kScroll = 0xBC, kTouched = 0x134, kDragged = 0x138, kChooses = 1, kPlays = 2;
 constexpr uint32_t kMoves = 4, kMovesEnd = 0x7C, kX = 4, kY = 0x1C, kZ = 0x34, kScale = 0x64, kFinger = 0x7C, kFingerEnd = 0xAC, kHintsEnd = 0xDC;
-constexpr uint32_t kNumber = 0xDC, kShownNumber = 0xE0, kActor = 0xEC, kSlot = 0xF4, kMarks = 0x100, kRow = 0x120, kNever = 1 | 4;
+constexpr uint32_t kNumber = 0xDC, kShownNumber = 0xE0, kActor = 0xEC, kSlot = 0xF4, kMarks = 0x100, kRow = 0x120, kNever = 1 | 4 | 0x10;  // gone, face down, made to look like another card by Kamek
 constexpr uint32_t kFrom = 8, kTo = 0xC, kNow = 0x10, kSeen = 0xE4;
 constexpr uint32_t kRecords = 0x25C, kRecord = 0x6C, kRecordCount = 0x2C28, kPaint = 0x3C, kPaintWords = 6;
 constexpr uint32_t kInRow = 0, kCovered = 2, kFlies = 3;
