@@ -217,5 +217,6 @@ extern "C" uint32_t hook_0236420C(Cpu* c) {
     const uint32_t entries = ld32(pool + kPoolEntries);
     places_for(entries, ld32(pool)).places[index] = g_layer.load(std::memory_order_relaxed) << 2 * kNumberBits | t_thing << kNumberBits | (t_draw++ & ((1u << kNumberBits) - 1));
     c->r[3] = entries + index * kEntrySize;
+    st32(c->r[3] + kKind, 1);  // the game sets it only for things with a material: else it is what the entry's last user left
     return 1;
 }
