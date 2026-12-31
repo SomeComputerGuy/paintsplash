@@ -141,6 +141,7 @@ struct HostThread {
     pthread_t self{};
     uint64_t last_cpu_us = 0;
     bool is_main = false;
+    bool extra_core = false;
     // save states: whether the thread is parked at a point where its whole state is its Cpu plus
     // guest memory plus the HLE objects (see park_wait)
     std::atomic<int> wst{0};   // kRunning, kParked or kRequester
@@ -200,7 +201,27 @@ Cpu* current() { return t_cpu; }
 uint32_t current_thread() { return t_self ? t_self->guest : 0; }
 }  // namespace threads
 
-volatile int g_core_preempt[3];
+static constexpr uint32_t kMaxCores = 4;
+
+// The game has a second drawing worker, gfx::dr::Manager(1), that it never uses on the Wii U. With this setting it
+// runs on a core of its own (3); the game goes on seeing core 2, whose places in its lists of three are free.
+static bool extra_thread_enabled() {
+    static const bool on = [] {
+        const char* e = getenv("PAINTSPLASH_EXTRA_THREAD");
+        return e && atoi(e) != 0;
+    }();
+    return on;
+}
+
+static constexpr std::string_view kFirstWorkerName = "gfx::dr::Manager(0)";
+static constexpr std::string_view kExtraWorkerName = "gfx::dr::Manager(1)";
+
+static uint32_t guest_core_id(const HostThread* t) {
+    if (!t) return 1u;
+    return t->core >= 3u ? 2u : t->core;
+}
+
+volatile int g_core_preempt[kMaxCores];
 // The device-recompiled code reads the running thread's copy (Cpu::preempt, one load from the Cpu at
 // hand): whatever sets a core's flag sets it in its owner's Cpu too, and the slow path (ppc_entry)
 // refreshes the thread's copy from the flags when it is done.
@@ -212,8 +233,8 @@ struct CoreSched {
     std::deque<HostThread*> ready;  // FIFO among equal priorities
     bool contended = false;
 };
-static NoDestroy<CoreSched[3]> g_sched_store;
-static CoreSched (&g_sched)[3] = g_sched_store.value;
+static NoDestroy<CoreSched[kMaxCores]> g_sched_store;
+static CoreSched (&g_sched)[kMaxCores] = g_sched_store.value;
 static NoDestroy<threads::SchedulerTick> g_tick_store;
 static threads::SchedulerTick& g_tick = g_tick_store.value;
 
@@ -452,8 +473,9 @@ static uint32_t resume_step(HostThread* t, Cpu* c, uint32_t fn, uint32_t size) {
 // the thread's copy of the flags after the slow path: still set while its core's flag is (another
 // thread's turn, as before with the shared flag), it rebuilds a call chain, traces or may park
 static void refresh_cpu_preempt(Cpu* c, HostThread* t) {
-    std::lock_guard<std::mutex> lk(g_sched[c->core % 3].m);
-    set_cpu_preempt(*c, g_core_preempt[c->core % 3] || g_ppc_trace || (t && t->resuming) ||
+    const uint32_t core = c->core % kMaxCores;
+    std::lock_guard<std::mutex> lk(g_sched[core].m);
+    set_cpu_preempt(*c, g_core_preempt[core] || g_ppc_trace || (t && t->resuming) ||
                             (g_entry_parks.load(std::memory_order_relaxed) != 0 && !(t && t->below_runs)));
 }
 static void core_yield(Cpu* c, uint32_t fn);
@@ -563,7 +585,7 @@ static void sched_tick_thread() {
             threads::report_sched();
         }
         if (!g_tick.has_ready_contender()) continue;
-        for (int core = 0; core < 3; core++) {
+        for (uint32_t core = 0; core < kMaxCores; core++) {
             CoreSched& k = g_sched[core];
             std::lock_guard<std::mutex> lk(k.m);
             if (k.owner && !k.ready.empty() && should_yield(k, k.owner)) {
@@ -695,17 +717,17 @@ static bool park_wait(std::unique_lock<std::mutex>& lk, std::condition_variable&
         const bool virtual_wait = simulation_deadline && game_clock::shifted();
         if (virtual_wait ? timebase::simulation_now() >= *simulation_deadline :
             deadline && std::chrono::steady_clock::now() >= *deadline) return false;
+        lk.unlock();
+        threads::block_begin();
+        lk.lock();
         if (t) {
             t->wait_kind = kind;
             t->wait_obj = obj;
             t->park_m = lk.mutex();
             t->park_cv = &cv;
             t->rejoin = false;
-            t->wst.store(kParked);
+            t->wst.store(kParked, std::memory_order_seq_cst);
         }
-        lk.unlock();
-        threads::block_begin();
-        lk.lock();
         auto woken = [&] { return pred() || (t && t->retire.load()); };
         if (deadline) {
             if (virtual_wait) {
@@ -901,10 +923,11 @@ static void* thread_main(void* p) {
     if (ht->is_main) {
         platform::set_critical_priority();
         platform::prefer_big_cores();
-    } else if (base_prio < 24) {
-        platform::set_thread_high_priority();
-    } else {
+    } else if (base_prio >= 24) {
         platform::set_normal_priority();
+    } else {
+        platform::set_thread_high_priority();
+        if (extra_thread_enabled() && (name == kFirstWorkerName || name == kExtraWorkerName)) platform::prefer_big_cores();
     }
     LOG("[thread] %s \"%s\" core %d prio %d affinity %X", ht->fate == FateRebuild ? "rebuild" : "start", name.c_str(), ht->core,
         base_prio, ld32(ht->guest + osthread::kAffinity));
@@ -977,13 +1000,19 @@ static void* thread_main(void* p) {
     }
     core_release(ht);
     if (ht->pending_exit) end_process((int)ht->exit_value);
+    bool detach = false;
     {
         std::lock_guard<std::mutex> lk(ht->m);
         st32(ht->guest + osthread::kExitValue, ht->exit_value);
         st8(ht->guest + osthread::kState, osthread::MORIBUND);
+        if ((ld8(ht->guest + osthread::kAttr) & 8) && ht->pt_joinable) {
+            ht->pt_joinable = false;
+            detach = true;
+        }
         ht->exited.store(true, std::memory_order_release);
     }
     ht->cv.notify_all();
+    if (detach) pthread_detach(pthread_self());
     TRACE("[thread] %s exited with %08X", name.c_str(), ht->exit_value);
     return nullptr;
 }
@@ -1151,16 +1180,27 @@ HLE(coreinit, OSExitThread) {
 HLE(coreinit, OSJoinThread) {
     HostThread* ht = host_thread(arg(c, 0));
     if (!ht) { ret(c, 0); return; }
+    pthread_t join_pt{};
+    bool do_join = false;
     {
         std::unique_lock<std::mutex> lk(ht->m);
         park_wait(lk, ht->cv, [&] { return ht->exited.load(); }, W_JOIN, arg(c, 0));
+        if (ht->pt_joinable) {
+            join_pt = ht->pt;
+            ht->pt_joinable = false;
+            do_join = true;
+        }
+    }
+    if (do_join) {
+        BlockingScope b;
+        pthread_join(join_pt, nullptr);
     }
     if (arg(c, 1)) st32(arg(c, 1), ht->exit_value);
     ret(c, 1);
 }
 
 HLE(coreinit, OSGetCurrentThread) { ret(c, threads::current_thread()); }
-HLE(coreinit, OSGetCoreId) { ret(c, t_self ? t_self->core : 1); }
+HLE(coreinit, OSGetCoreId) { ret(c, guest_core_id(t_self)); }
 HLE(coreinit, OSYieldThread) {
     // let other ready threads of the same (or higher) priority on this core run
     BlockingScope b;
@@ -1200,10 +1240,39 @@ HLE(coreinit, OSSleepTicks) {
         threads::park_sleep_until(std::chrono::steady_clock::now() + std::min(left, std::chrono::nanoseconds(1000000)));
     }
 }
-HLE(coreinit, OSSetThreadName) { st32(arg(c, 0) + osthread::kName, arg(c, 1)); }
+static bool sync_extra_worker_guest(HostThread* ht) {
+    if (!ht || ht->argv < mem::kMem2Start + 0x78) return false;
+    const uint32_t mgr = ht->argv - 0x78;
+    if (mgr + 0xF0 > mem::kMem2End || (mgr & 3)) return false;
+    if (ld32(mgr + 0x9C) != ht->guest) return false;
+    const uint32_t w0 = ld32(mgr + 0x28);
+    if (w0 < mem::kMem2Start || w0 + osthread::kSize > mem::kMem2End || (w0 & 3)) return false;
+    const uint32_t w0_name = ld32(w0 + osthread::kName);
+    if (w0_name < mem::kMem2Start || w0_name >= mem::kMem2End || mem::read_cstr(w0_name) != kFirstWorkerName) return false;
+    if (ld8(mgr) > 1 || ld8(mgr + 1) > 1) return false;
+    __atomic_store_n(mem::ptr(mgr + 1), (uint8_t)(extra_thread_enabled() ? 1 : 0), __ATOMIC_SEQ_CST);
+    return true;
+}
+
+HLE(coreinit, OSSetThreadName) {
+    const uint32_t th = arg(c, 0), nm = arg(c, 1);
+    st32(th + osthread::kName, nm);
+    HostThread* ht = nm ? host_thread(th) : nullptr;
+    if (!ht || mem::read_cstr(nm) != kExtraWorkerName) return;
+    const bool on = extra_thread_enabled();
+    ht->extra_core = true;
+    if (on) {
+        ht->core = 3;
+        if (!ht->holds_core) ht->cpu.core = 3;
+    }
+    const bool synced = sync_extra_worker_guest(ht);
+    if (on) LOG("[thread] extra game thread: %s", synced ? "on" : "manager not found, stays off");
+}
 HLE(coreinit, OSSetThreadAffinity) {
     st32(arg(c, 0) + osthread::kAffinity, arg(c, 1));
-    if (HostThread* ht = host_thread(arg(c, 0))) ht->core = core_from_affinity(arg(c, 1), ht->core);  // applies at next schedule
+    if (HostThread* ht = host_thread(arg(c, 0))) {
+        ht->core = (ht->extra_core && extra_thread_enabled()) ? 3u : core_from_affinity(arg(c, 1), ht->core);  // applies at next schedule
+    }
     ret(c, 1);
 }
 HLE(coreinit, OSGetThreadPriority) { ret(c, ld32(arg(c, 0) + osthread::kBasePrio)); }
@@ -1358,8 +1427,9 @@ HLE(coreinit, OSSaveContext) {
         st64(x + 0x1E0 + 8 * i, f64_as_u64(c->f[i].ps1));
     }
     for (int i = 0; i < 8; i++) st32(x + 0x1BC + 4 * i, c->gqr[i]);
-    st32(x + 0x1DC, c->core);
-    st32(x + 0x304, t_self ? ld32(t_self->guest + osthread::kAffinity) : (1u << c->core));
+    const uint32_t guest_core = c->core >= 3u ? 2u : c->core;
+    st32(x + 0x1DC, guest_core);
+    st32(x + 0x304, t_self ? ld32(t_self->guest + osthread::kAffinity) : (1u << guest_core));
     ret(c, 0);
 }
 HLE(coreinit, OSLoadContext) {
@@ -1481,7 +1551,7 @@ struct HMutex {
 
     const void* owner_ptr() const { return (const void*)(state.load(std::memory_order_acquire) & ~kContended); }
 };
-static_assert(alignof(HostThread) >= 2 && alignof(Cpu*) >= 2);
+static_assert(alignof(HostThread) >= 2 && alignof(Cpu) >= 2);
 static ObjTable<HMutex> g_mutexes;
 static ObjTable<HMutex> g_fastmutexes;
 
@@ -2042,7 +2112,7 @@ HLE(coreinit, OSInitRendezvous) {
 }
 static bool rendezvous_wait(Cpu* c, uint32_t addr, uint32_t mask, int64_t timeout_ns) {
     HRendezvous* r = g_rdv.get(addr);
-    const uint32_t core = t_self ? t_self->core : 1u;
+    const uint32_t core = guest_core_id(t_self);
     const auto t0 = std::chrono::steady_clock::now();
     std::unique_lock<std::mutex> lk(r->m);
     if (t_self && t_self->rejoin) t_self->rejoin = false;
@@ -2271,7 +2341,7 @@ bool quiesce(int timeout_ms, std::string& busy, int entry_mode, int entry_after_
     for (;;) {
         if (entry_mode && std::chrono::steady_clock::now() - start >= std::chrono::milliseconds(entry_after_ms)) {
             g_entry_parks = entry_mode;
-            for (int k = 0; k < 3; k++) g_core_preempt[k] = 1;  // running threads look at their next function entry
+            for (uint32_t k = 0; k < kMaxCores; k++) g_core_preempt[k] = 1;  // running threads look at their next function entry
             for (CoreSched& k : g_sched) {
                 std::lock_guard<std::mutex> lk(k.m);
                 wake_ready(k);
@@ -2279,31 +2349,46 @@ bool quiesce(int timeout_ms, std::string& busy, int entry_mode, int entry_after_
             std::lock_guard<std::mutex> lk(g_threads_mutex);
             for (auto& [g, t] : g_threads) set_cpu_preempt(t->cpu, true);
         }
-        busy.clear();
-        {
+        bool all_parked = true;
+        {  // unparking first: the opposite order of the writes in park_gate
             std::lock_guard<std::mutex> lk(g_threads_mutex);
             for (auto& [g, t] : g_threads) {
                 if (t == me || !t->started || t->exited) continue;
-                if (t->wst.load(std::memory_order_seq_cst) != kParked || t->unparking.load(std::memory_order_seq_cst)) {
-                    char buf[64];
-                    snprintf(buf, sizeof buf, "(lr %08X)", t->cpu.lr);
-                    busy += " " + thread_name(t) + buf;
+                if (t->unparking.load(std::memory_order_seq_cst) || t->wst.load(std::memory_order_seq_cst) != kParked) {
+                    all_parked = false;
+                    break;
                 }
             }
         }
-        if (busy.empty()) {
+        if (all_parked) {
+            busy.clear();
             g_entry_parks = 0;
             std::lock_guard lock(g_frz_m);
             return g_freeze_ownership.current(legacy_freeze_attempts.back());
         }
-        if (std::chrono::steady_clock::now() > end) { g_entry_parks = 0; return false; }
+        if (std::chrono::steady_clock::now() > end) {
+            busy.clear();
+            {
+                std::lock_guard<std::mutex> lk(g_threads_mutex);
+                for (auto& [g, t] : g_threads) {
+                    if (t == me || !t->started || t->exited) continue;
+                    if (t->unparking.load(std::memory_order_seq_cst) || t->wst.load(std::memory_order_seq_cst) != kParked) {
+                        char buf[64];
+                        snprintf(buf, sizeof buf, "(lr %08X)", __atomic_load_n(&t->cpu.lr, __ATOMIC_RELAXED));
+                        busy += " " + thread_name(t) + buf;
+                    }
+                }
+            }
+            g_entry_parks = 0;
+            return false;
+        }
         std::this_thread::sleep_for(std::chrono::microseconds(200));
     }
 }
 
 static void queue_by_core() {
     std::vector<HostThread*> moved;
-    for (uint32_t core = 0; core < 3; core++) {
+    for (uint32_t core = 0; core < kMaxCores; core++) {
         CoreSched& k = g_sched[core];
         std::lock_guard<std::mutex> lk(k.m);
         std::erase_if(k.ready, [&](HostThread* t) {
@@ -2366,7 +2451,7 @@ void dump_state() {
         }
         LOG("%s", buf);
     }
-    for (int core = 0; core < 3; core++) {
+    for (int core = 0; core < (extra_thread_enabled() ? (int)kMaxCores : 3); core++) {
         CoreSched& k = g_sched[core];
         std::unique_lock<std::mutex> kl(k.m, std::defer_lock);
         if (!kl.try_lock()) {
@@ -2872,14 +2957,21 @@ void threads_ss_load(ss::Reader& r) {
             t->cpu = s.cpu;
             t->cpu.thread = t;
             t->cpu.preempt = 1;  // (saved by another build, or stale): the first entry check sets it right
-            t->cpu.core = t->holds_core ? t->held_core : s.core;
+            const uint32_t nm = ld32(s.guest + osthread::kName);
+            const std::string nm_str = (nm >= mem::kMem2Start && nm < mem::kMem2End) ? mem::read_cstr(nm) : std::string{};
+            const bool is_extra = nm_str == kExtraWorkerName;
+            const bool extra_on = extra_thread_enabled();
+            t->extra_core = is_extra;
+            const uint32_t restored_core = is_extra ? (extra_on ? 3u : 2u) : (s.core < (extra_on ? kMaxCores : 3u) ? s.core : 2u);
+            t->cpu.core = t->holds_core ? t->held_core : restored_core;
             t->suspend = s.suspend;
             t->prio = s.prio;
-            t->core = s.core;
+            t->core = restored_core;
             t->exit_value = s.exit_value;
             t->stage = s.stage;
             t->pending_exit = s.pending_exit;
             t->woken = s.woken;
+            if (is_extra) sync_extra_worker_guest(t);
             t->initialized.store(true, std::memory_order_release);
             (void)self;
             auto a = act.find(s.guest);
@@ -2906,9 +2998,12 @@ void threads_ss_load(ss::Reader& r) {
     }
     for (auto& [a, v] : mxs) {
         HMutex* m = g_mutexes.get(a);
+        const void* o = nullptr;
+        {
+            std::lock_guard<std::mutex> lk(g_threads_mutex);
+            o = owner_host(v.first);
+        }
         std::lock_guard<std::mutex> l(m->m);
-        std::lock_guard<std::mutex> lk(g_threads_mutex);
-        const void* o = owner_host(v.first);
         m->state.store((uintptr_t)o, std::memory_order_release);
         m->count = o ? v.second : 0;
     }
@@ -2921,16 +3016,20 @@ void threads_ss_load(ss::Reader& r) {
     for (uint32_t i = 0; i < cnt; i++) {
         uint32_t a = r.u32();
         uint8_t sig = r.u8(), ar = r.u8();
+        uint32_t nw = r.u32();
+        std::deque<HostThread*> ws;
+        {
+            std::lock_guard<std::mutex> lk(g_threads_mutex);
+            for (uint32_t k = 0; k < nw && r.ok; k++) {
+                uint32_t g = r.u32();
+                if (HostThread* t = owner_host(g)) ws.push_back(t);
+            }
+        }
         HEvent* e = g_events.get(a);
         std::lock_guard<std::mutex> l(e->m);
         e->signaled = sig;
         e->auto_reset = ar;
-        uint32_t nw = r.u32();
-        for (uint32_t k = 0; k < nw && r.ok; k++) {
-            uint32_t g = r.u32();
-            std::lock_guard<std::mutex> lk(g_threads_mutex);
-            if (HostThread* t = owner_host(g)) e->waiters.push_back(t);
-        }
+        e->waiters = std::move(ws);
     }
     cnt = r.u32();
     for (auto& [a, q] : sorted<HQueue>(g_queues)) {
@@ -2951,13 +3050,17 @@ void threads_ss_load(ss::Reader& r) {
     }
     for (uint32_t i = 0; i < cnt; i++) {
         uint32_t a = r.u32(), nw = r.u32();
+        std::vector<HostThread*> ws;
+        {
+            std::lock_guard<std::mutex> lk(g_threads_mutex);
+            for (uint32_t k = 0; k < nw && r.ok; k++) {
+                uint32_t g = r.u32();
+                if (HostThread* t = owner_host(g)) ws.push_back(t);
+            }
+        }
         HSleep* q = g_sleepq.get(a);
         std::lock_guard<std::mutex> l(q->m);
-        for (uint32_t k = 0; k < nw && r.ok; k++) {
-            uint32_t g = r.u32();
-            std::lock_guard<std::mutex> lk(g_threads_mutex);
-            if (HostThread* t = owner_host(g)) q->waiters.push_back(t);
-        }
+        q->waiters = std::move(ws);
     }
     cnt = r.u32();
     for (auto& [a, x] : sorted<HRendezvous>(g_rdv)) {
@@ -2975,8 +3078,10 @@ void threads_ss_load(ss::Reader& r) {
     {
         std::lock_guard<std::mutex> l(g_alarm_mutex);
         std::vector<Alarm> alarms(r.u32());
+        const uint32_t max_alarm_cores = extra_thread_enabled() ? kMaxCores : 3u;
         for (auto& a : alarms) {
-            a.core = r.u32();
+            const uint32_t ac = r.u32();
+            a.core = ac < max_alarm_cores ? ac : 2u;
             a.guest = r.u32();
             a.when = r.u64();  // guest time (converted below)
             a.period = r.u64();
@@ -3032,9 +3137,12 @@ void threads_ss_load(ss::Reader& r) {
         }
         for (auto& [a, v] : fxs) {
             HMutex* m = g_fastmutexes.get(a);
+            const void* o = nullptr;
+            {
+                std::lock_guard<std::mutex> lk(g_threads_mutex);
+                o = owner_host(v.first);
+            }
             std::lock_guard<std::mutex> l(m->m);
-            std::lock_guard<std::mutex> lk(g_threads_mutex);
-            const void* o = owner_host(v.first);
             m->state.store((uintptr_t)o, std::memory_order_release);
             m->count = o ? v.second : 0;
         }
@@ -3110,7 +3218,15 @@ void threads_ss_rebuild() {
             t->fate = FateRebuild;
             t->cv.notify_all();
         } else {
-            if (t->pt_joinable) pthread_join(t->pt, nullptr);
+            pthread_t join_pt{};
+            bool join = false;
+            {
+                std::lock_guard<std::mutex> l(t->m);
+                join = t->pt_joinable;
+                join_pt = t->pt;
+                t->pt_joinable = false;
+            }
+            if (join) pthread_join(join_pt, nullptr);
             t->started = true;
             t->exited = false;
             t->fate = FateRebuild;

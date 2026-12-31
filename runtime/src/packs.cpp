@@ -32,6 +32,7 @@
 #include "instant_text.h"
 #include "fast_scene.h"
 #include "intro_skip.h"
+#include "extra_worker.h"
 #include "lz11.h"
 #include "one_picture.h"
 #include "real60.h"
@@ -693,6 +694,7 @@ void init(const std::string& gameDir) {
     builtin("patch_thing_cards.asm", thing_cards::patch().c_str(), "cheats for thing cards");
     builtin("patch_reshuffled.asm", reshuffled::patch().c_str(), "Reshuffled mods, challenges and cheats");
     builtin("patch_lz11.asm", lz11::patch().c_str(), "fast LZ11 archive unpacker");
+    builtin("patch_extra_worker.asm", extra_worker::patch().c_str(), "work for the extra game thread");
     if (g_patch.writes.empty()) return;
     std::set<uint32_t> written;
     for (const auto& w : g_patch.writes)

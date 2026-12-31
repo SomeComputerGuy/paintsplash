@@ -36,10 +36,10 @@ final class SafeStart {
             Map.entry("cheat_boss_partners", 0), Map.entry("cheat_partner_dmg", 0), Map.entry("cheat_boss_spin", 0),
             Map.entry("cheat_level_paint", 0), Map.entry("cheat_fast_mario", 0),
             Map.entry("unused_cards", 0), Map.entry("card_upgrades", 0), Map.entry("intro_skip", 0), Map.entry("instant_text", 0),
-            Map.entry("auto_flick", 0), Map.entry("show_damage", 0), Map.entry("show_stats", 0), Map.entry("fast_shaders", 0));
+            Map.entry("auto_flick", 0), Map.entry("show_damage", 0), Map.entry("show_stats", 0), Map.entry("fast_shaders", 0), Map.entry("extra_thread", false));
 
-    static final Map<String, String> ENV = Map.of("PAINTSPLASH_FPS_GENERATED", "0", "PAINTSPLASH_RECORD_THREAD", "0", "PAINTSPLASH_AUDIO_LOW_LATENCY", "0",
-            "PAINTSPLASH_SKIP_FADE", "0", "PAINTSPLASH_FAST_SHADERS", "0");
+    static final Map<String, String> ENV = Map.of("PAINTSPLASH_FPS_GENERATED", "0", "PAINTSPLASH_RECORD_THREAD", "0", "PAINTSPLASH_EXTRA_THREAD", "0",
+            "PAINTSPLASH_AUDIO_LOW_LATENCY", "0", "PAINTSPLASH_SKIP_FADE", "0", "PAINTSPLASH_FAST_SHADERS", "0");
 
     @SuppressWarnings("unchecked")
     static <T> T used(String key, T own) { return MainActivity.safeStart && STOCK.containsKey(key) ? (T) STOCK.get(key) : own; }

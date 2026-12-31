@@ -108,5 +108,5 @@ __attribute__((constructor)) static void trace_init() {
     }
     // the recompiled code's entry check reads only these (ppc_entry traces); the scheduler keeps them set
     if (g_ppc_trace)
-        for (int k = 0; k < 3; k++) g_core_preempt[k] = 1;
+        for (int k = 0; k < 4; k++) g_core_preempt[k] = 1;
 }

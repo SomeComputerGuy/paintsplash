@@ -116,7 +116,7 @@ std::vector<Row> packs_page() {
 
 Row scraps() {
     static constexpr std::array kTimes{1, 2, 5, 10};
-    const auto now = std::ranges::find(kTimes, options::number("cheat_scraps", 1));
+    const auto now = std::ranges::find(kTimes, options::saved("cheat_scraps", 1));
     return {.kind = Row::Choice, .label = text("opt_cheat_scraps"), .hint = text("opt_cheat_scraps_hint"), .values = {text("opt_off"), "×2", "×5", "×10"},
             .at = now == kTimes.end() ? 0 : (int)(now - kTimes.begin()), .act = [](int i) { options::set("cheat_scraps", kTimes[i]); }, .indent = true};
 }
@@ -167,7 +167,7 @@ std::vector<Row> rows() {
     all.push_back(toggle("opt_card_upgrades", "opt_card_upgrades_hint", "card_upgrades", true));
 
     all.insert(all.end(), {heading("opt_group_challenges"), sub("challenges", false)});
-    if (options::number("challenges", 0)) {
+    if (options::saved("challenges", 0)) {
         for (const char* name : {"challenge_enemy_dmg", "challenge_enemy_hp", "challenge_boss_paint", "challenge_battle_sets",
                                  "challenge_unpainted", "challenge_thing_paint", "challenge_sleep_hammer",
                                  "challenge_kamek_hide", "challenge_kamek_purple",
@@ -176,7 +176,7 @@ std::vector<Row> rows() {
     }
 
     all.insert(all.end(), {heading("opt_group_cheats"), {.kind = Row::Note, .label = text("cheats_backup")}, sub("cheats", false)});
-    if (options::number("cheats", 0)) {
+    if (options::saved("cheats", 0)) {
         for (const char* name : {"cheat_strike", "cheat_attack", "cheat_level_damage", "cheat_block", "cheat_no_oneshot",
                                  "cheat_boss_partners", "cheat_partner_dmg", "cheat_kamek", "cheat_spin",
                                  "cheat_hp", "cheat_hearts", "cheat_mushrooms",
@@ -184,7 +184,7 @@ std::vector<Row> rows() {
                                  "cheat_shop", "cheat_stock", "cheat_coins", "cheat_paint", "cheat_level_paint",
                                  "cheat_fast_mario"}) {
             all.push_back(sub(name));
-            if (!strcmp(name, "cheat_cards") && options::number(name, 0)) all.push_back(sub("cheat_things"));
+            if (!strcmp(name, "cheat_cards") && options::saved(name, 0)) all.push_back(sub("cheat_things"));
             if (!strcmp(name, "cheat_paint")) all.push_back(scraps());
         }
     }

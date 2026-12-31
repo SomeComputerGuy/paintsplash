@@ -247,6 +247,8 @@
     <string name="opt_quit">Sair</string>
     <string name="opt_record_thread">Renderização multithread</string>
     <string name="opt_record_thread_hint">Divide o trabalho de desenho com um segundo núcleo da CPU. Mais rápido na maioria dos dispositivos, mais lento em poucos.</string>
+    <string name="opt_extra_thread">Thread de jogo adicional</string>
+    <string name="opt_extra_thread_hint">O jogo prepara cada imagem com mais um núcleo da CPU. Pode ajudar em dispositivos com seis núcleos ou mais. Experimente e compare.</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corrige engasgos fortes em alguns dispositivos, com um pouco mais de atraso de entrada. A geração de fotogramas usa-o sempre.</string>
     <string name="opt_resolution">Resolução de renderização</string>
@@ -613,7 +615,7 @@
     <string name="opt_cheat_coins">9999 moedas</string>
     <string name="opt_cheat_coins_hint">As tuas moedas ficam em 9999. Desativa «Sem moedas no Roshambo».</string>
     <string name="opt_cheat_paint">Tinta ilimitada</string>
-    <string name="opt_cheat_paint_hint">A tua tinta está sempre no máximo. Desativa «Coisas custam tinta».</string>
+    <string name="opt_cheat_paint_hint">A tua tinta está sempre no máximo. Desativa «Os objetos custam tinta».</string>
     <string name="opt_cheat_shop">Lojas grátis</string>
     <string name="opt_cheat_shop_hint">Tudo o que podes comprar custa 0 moedas, incluindo bares e entrar às escondidas no Roshambo.</string>
     <string name="opt_cheat_stock">A loja de cartas vende tudo</string>
@@ -781,12 +783,12 @@
     <string name="opt_challenge_battle_sets_hint">Os combates usam formações de inimigos mais difíceis.</string>
     <string name="opt_challenge_unpainted">Cartas sem tinta</string>
     <string name="opt_challenge_unpainted_hint">As cartas que encontras ou compras começam sem tinta. Desativa «Cartas pintadas».</string>
-    <string name="opt_challenge_thing_paint">Coisas custam tinta</string>
+    <string name="opt_challenge_thing_paint">Os objetos custam tinta</string>
     <string name="opt_challenge_thing_paint_hint">As cartas de objetos exigem tinta para usar em combate. Desativa «Tinta ilimitada».</string>
     <string name="opt_challenge_sleep_hammer">Martelo do sono</string>
     <string name="opt_challenge_sleep_hammer_hint">Transforma o Martelo Pequeno x3 num martelo de 1 golpe que adormece os inimigos.</string>
     <string name="opt_challenge_kamek_hide">Kamek esconde cartas</string>
-    <string name="opt_challenge_kamek_hide_hint">O Kamek vira as tuas cartas de combate ao contrário. Desativa «Desativar o Kamek».</string>
+    <string name="opt_challenge_kamek_hide_hint">O Kamek vira as tuas cartas de combate para baixo. Desativa «Desativar o Kamek».</string>
     <string name="opt_challenge_kamek_purple">O Kamek usa tinta roxa</string>
     <string name="opt_challenge_kamek_purple_hint">No combate contra o Kamek, o Mario fica coberto de tinta roxa em vez de ficar reduzido a 6 cartas. Desativa «Desativar o Kamek».</string>
     <string name="opt_challenge_fewer_1up">Menos cogumelos 1-Up</string>
@@ -802,7 +804,7 @@
     <string name="opt_cheat_partner_dmg">Aliados mais fortes</string>
     <string name="opt_cheat_partner_dmg_hint">As cartas de inimigos causam mais dano em combate.</string>
     <string name="opt_cheat_boss_spin">Objetos de chefe na roleta</string>
-    <string name="opt_cheat_boss_spin_hint">Substitui as réplicas na roleta de combate pela carta de objeto real necessária para o chefe atual.</string>
+    <string name="opt_cheat_boss_spin_hint">Substitui as amostras na roleta de combate pela carta de objeto real necessária para o chefe atual.</string>
     <string name="opt_cheat_level_paint">Mais tinta ao subir de nível</string>
     <string name="opt_cheat_level_paint_hint">Adiciona 30 de tinta máxima extra por cada nível de Martelos EXP.</string>
     <string name="opt_cheat_fast_mario">Mario rápido</string>

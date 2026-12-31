@@ -251,6 +251,8 @@
     <string name="opt_quit">Salir</string>
     <string name="opt_record_thread">Renderizado multihilo</string>
     <string name="opt_record_thread_hint">Reparte el trabajo de dibujo con un segundo núcleo de la CPU. Más rápido en la mayoría de dispositivos, más lento en unos pocos.</string>
+    <string name="opt_extra_thread">Hilo de juego adicional</string>
+    <string name="opt_extra_thread_hint">El juego prepara cada imagen con un núcleo más de la CPU. Puede ayudar en dispositivos con seis núcleos o más. Pruébalo y compara.</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corrige los tirones fuertes en algunos dispositivos, con algo más de retraso en los controles. La generación de fotogramas siempre lo usa.</string>
     <string name="opt_resolution">Resolución de renderizado</string>
@@ -622,7 +624,7 @@
     <string name="opt_cheat_coins">9999 monedas</string>
     <string name="opt_cheat_coins_hint">Tus monedas se quedan en 9999. Desactiva «Sin monedas en Roshambo».</string>
     <string name="opt_cheat_paint">Pintura ilimitada</string>
-    <string name="opt_cheat_paint_hint">Tu pintura siempre está al máximo. Desactiva «Las cosas cuestan pintura».</string>
+    <string name="opt_cheat_paint_hint">Tu pintura siempre está al máximo. Desactiva «Los objetos cuestan pintura».</string>
     <string name="opt_cheat_shop">Tiendas gratis</string>
     <string name="opt_cheat_shop_hint">Todo lo que puedes comprar cuesta 0 monedas, incluidos los bares y colarse en los templos de Roshambo.</string>
     <string name="opt_cheat_stock">La tienda de cartas lo vende todo</string>
@@ -790,8 +792,8 @@
     <string name="opt_challenge_battle_sets_hint">Los encuentros usan formaciones de enemigos más difíciles.</string>
     <string name="opt_challenge_unpainted">Cartas sin pintar</string>
     <string name="opt_challenge_unpainted_hint">Las cartas que encuentras o compras empiezan sin pintar. Desactiva «Cartas pintadas».</string>
-    <string name="opt_challenge_thing_paint">Las cosas cuestan pintura</string>
-    <string name="opt_challenge_thing_paint_hint">Las cartas de cosas requieren pintura para usarse en combate. Desactiva «Pintura ilimitada».</string>
+    <string name="opt_challenge_thing_paint">Los objetos cuestan pintura</string>
+    <string name="opt_challenge_thing_paint_hint">Las cartas de objetos requieren pintura para usarse en combate. Desactiva «Pintura ilimitada».</string>
     <string name="opt_challenge_sleep_hammer">Martillo somnífero</string>
     <string name="opt_challenge_sleep_hammer_hint">Convierte el Martillo diminuto x3 en un martillo de 1 golpe que duerme a los enemigos.</string>
     <string name="opt_challenge_kamek_hide">Kamek oculta cartas</string>

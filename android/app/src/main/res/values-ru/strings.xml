@@ -251,6 +251,8 @@
     <string name="opt_quit">Выход</string>
     <string name="opt_record_thread">Многопоточная отрисовка</string>
     <string name="opt_record_thread_hint">Делит работу отрисовки со вторым ядром CPU. Быстрее на большинстве устройств, медленнее на некоторых.</string>
+    <string name="opt_extra_thread">Дополнительный поток игры</string>
+    <string name="opt_extra_thread_hint">Игра готовит каждый кадр ещё на одном ядре процессора. Может помочь на устройствах с шестью и более ядрами. Попробуйте и сравните.</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Устраняет сильные рывки на некоторых устройствах, немного увеличивая задержку ввода. Генерация кадров всегда использует VSync.</string>
     <string name="opt_resolution">Разрешение рендера</string>
@@ -609,7 +611,7 @@
     <string name="opt_cheat_coins">9999 монет</string>
     <string name="opt_cheat_coins_hint">У вас всегда остаётся 9999 монет. Отключает «Без монет в Рошамбо».</string>
     <string name="opt_cheat_paint">Бесконечная краска</string>
-    <string name="opt_cheat_paint_hint">Краска всегда на максимуме. Отключает «Штуки требуют краску».</string>
+    <string name="opt_cheat_paint_hint">Краска всегда на максимуме. Отключает «Вещи требуют краску».</string>
     <string name="opt_cheat_shop">Бесплатные магазины</string>
     <string name="opt_cheat_shop_hint">Всё, что можно купить, стоит 0 монет, включая закусочные и проход в храмы Рошамбо.</string>
     <string name="opt_cheat_stock">В магазине карт есть всё</string>
@@ -777,7 +779,7 @@
     <string name="opt_challenge_battle_sets_hint">В боях встречаются более трудные составы врагов.</string>
     <string name="opt_challenge_unpainted">Нераскрашенные карты</string>
     <string name="opt_challenge_unpainted_hint">Найденные и купленные карты изначально не раскрашены. Отключает «Раскрашенные карты».</string>
-    <string name="opt_challenge_thing_paint">Штуки требуют краску</string>
+    <string name="opt_challenge_thing_paint">Вещи требуют краску</string>
     <string name="opt_challenge_thing_paint_hint">Карты вещей требуют краску в бою. Отключает «Бесконечная краска».</string>
     <string name="opt_challenge_sleep_hammer">Сонный молот</string>
     <string name="opt_challenge_sleep_hammer_hint">Превращает Крошечный молот x3 в молот на 1 удар, который усыпляет врагов.</string>
@@ -798,7 +800,7 @@
     <string name="opt_cheat_partner_dmg">Более сильные напарники</string>
     <string name="opt_cheat_partner_dmg_hint">Карты врагов наносят больше урона в бою.</string>
     <string name="opt_cheat_boss_spin">Вещи для боссов в боевой рулетке</string>
-    <string name="opt_cheat_boss_spin_hint">Заменяет реплики в боевой рулетке на настоящую карту вещи, нужную для текущего боя с боссом.</string>
+    <string name="opt_cheat_boss_spin_hint">Заменяет копии в боевой рулетке на настоящую карту вещи, нужную для текущего боя с боссом.</string>
     <string name="opt_cheat_level_paint">Больше краски за уровень</string>
     <string name="opt_cheat_level_paint_hint">Добавляет 30 дополнительной максимальной краски за каждый уровень молоточков.</string>
     <string name="opt_cheat_fast_mario">Быстрый Марио</string>

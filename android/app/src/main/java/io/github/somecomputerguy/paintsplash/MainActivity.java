@@ -144,6 +144,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             applyFrameGenSettings();
             setenv("PAINTSPLASH_APP_VERSION", CrashLogs.appVersion(this));
             if (!MenuRules.recordThread(prefs.getInt("record_thread", 0))) setenv("PAINTSPLASH_RECORD_THREAD", "0");
+            if (prefs.getBoolean("extra_thread", false)) setenv("PAINTSPLASH_EXTRA_THREAD", "1");
             // 60 fps (generated): in-between frames made on the GPU (vk/reproj.cpp); goes before LSFG
             if (prefs.getBoolean("fps_generated", false)) setenv("PAINTSPLASH_FPS_GENERATED", String.valueOf(builtinMultiplier()));
             taskPerfLoaded = prefs.getBoolean("cs_task_perf", true);
@@ -215,6 +216,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     void setRecordThread(boolean on) {
         prefs.edit().putInt("record_thread", on ? 0 : MenuRules.RECORD_THREAD_OFF).commit();
         new GameDialog(this).title(R.string.opt_record_thread).message(R.string.record_thread_restart)
+                .button(R.string.gpu_driver_later, null)
+                .button(R.string.res_restart_now, this::restartApp).show();
+    }
+
+    void setExtraThread(boolean on) {
+        prefs.edit().putBoolean("extra_thread", on).commit();
+        if (on == "1".equals(Os.getenv("PAINTSPLASH_EXTRA_THREAD"))) return;
+        new GameDialog(this).title(R.string.opt_extra_thread).message(R.string.record_thread_restart)
                 .button(R.string.gpu_driver_later, null)
                 .button(R.string.res_restart_now, this::restartApp).show();
     }
@@ -4411,7 +4420,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (surface != null && surface.getParent() instanceof FrameLayout) micHint.show(pictureFrame(), on ? getString(R.string.mic_hold) : null);
     }
 
-    private final MicHint fastHint = new MicHint();
+    private final MicHint fastHint = new MicHint(android.view.Gravity.BOTTOM);  // speech bubbles are at the top
 
     private int fastShown;
 

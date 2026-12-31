@@ -33,13 +33,13 @@ inline Row heading(const char* name) { return {.kind = Row::Heading, .label = te
 inline Row title(const char* name) { return {.kind = Row::Title, .label = text(name)}; }
 
 inline Row toggle(const char* label, const char* hint, const char* option, bool usual) {
-    return {.kind = Row::Toggle, .label = text(label), .hint = text(hint), .values = on_off(), .at = options::number(option, usual) != 0,
+    return {.kind = Row::Toggle, .label = text(label), .hint = text(hint), .values = on_off(), .at = options::saved(option, usual) != 0,
             .act = [option](int on) { options::set(option, on); }};
 }
 
 template <size_t N>
 Row choice(const char* label, const char* hint, const char* option, const int (&numbers)[N], std::vector<std::string> names, int usual) {
-    const int now = options::number(option, usual);
+    const int now = options::saved(option, usual);
     const auto* at = std::find(std::begin(numbers), std::end(numbers), now);
     return {.kind = Row::Choice, .label = text(label), .hint = text(hint), .values = std::move(names), .at = at == std::end(numbers) ? 0 : (int)(at - numbers),
             .act = [option, &numbers](int i) { options::set(option, numbers[i]); }};

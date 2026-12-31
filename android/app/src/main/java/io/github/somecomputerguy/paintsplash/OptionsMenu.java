@@ -1522,6 +1522,8 @@ final class OptionsMenu extends Dialog {
         if (!vsync) dimLast();
         toggle(R.string.opt_record_thread, R.string.opt_record_thread_hint, MenuRules.recordThread(a.prefs.getInt("record_thread", 0)),
                 a::setRecordThread);
+        toggle(R.string.opt_extra_thread, R.string.opt_extra_thread_hint, a.prefs.getBoolean("extra_thread", false),
+                a::setExtraThread);
         toggle(R.string.opt_cs_task_perf, R.string.opt_cs_task_perf_hint, a.prefs.getBoolean("cs_task_perf", true),
                 on -> a.setTaskPerf(on, this::fill));
         toggle(R.string.opt_detailed_log, R.string.opt_detailed_log_hint, a.prefs.getBoolean("detailed_log", false), on -> a.setBool("detailed_log", on));
@@ -1632,7 +1634,7 @@ final class OptionsMenu extends Dialog {
     }
 
     private boolean modBool(String key, boolean def) {
-        return SafeStart.used(key, a.prefs.getBoolean(key, def) ? 1 : 0) != 0;
+        return a.prefs.getBoolean(key, def);
     }
 
     private void setModBool(String key, boolean on) {
@@ -1742,7 +1744,7 @@ final class OptionsMenu extends Dialog {
             int[] times = {1, 2, 5, 10};
             indentNext = true;
             choice(R.string.opt_cheat_scraps, R.string.opt_cheat_scraps_hint, new String[]{a.getString(R.string.opt_off), "×2", "×5", "×10"},
-                    indexOf(times, SafeStart.used("cheat_scraps", a.prefs.getInt("cheat_scraps", 1))), i -> a.setCheatScraps(times[i]));
+                    indexOf(times, a.prefs.getInt("cheat_scraps", 1)), i -> a.setCheatScraps(times[i]));
             indentNext = true;
             toggle(R.string.opt_cheat_level_paint, R.string.opt_cheat_level_paint_hint, modBool("cheat_level_paint", false), on -> setModBool("cheat_level_paint", on));
             indentNext = true;

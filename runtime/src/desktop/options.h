@@ -8,7 +8,8 @@ void load(const std::string& file);
 void clear();
 bool empty();
 void replace(const std::string& file);
-int number(const std::string& name, int otherwise);
+int number(const std::string& name, int otherwise);  // as the running game has it: safe mode's value first
+int saved(const std::string& name, int otherwise);   // as the player set it: what the rows show
 std::string word(const std::string& name, const std::string& otherwise = "");
 void set(const std::string& name, const std::string& value);
 void set(const std::string& name, int value);

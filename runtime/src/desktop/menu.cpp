@@ -208,13 +208,27 @@ Row task_perf() {
     return r;
 }
 
+Row extra_thread() {
+    Row r = toggle("opt_extra_thread", "opt_extra_thread_hint", "extra_thread", false);
+    r.act = [](int on) {
+        options::set("extra_thread", on);
+        const char* env = getenv("PAINTSPLASH_EXTRA_THREAD");
+        if ((on != 0) == (env && atoi(env) != 0)) return;
+        ask("opt_extra_thread", text("record_thread_restart"),
+            {{text("gpu_driver_later"), Button::Normal}, {text("res_restart_now"), Button::Main}}, [](int i) {
+                if (i == 1) g_wish = Wish::Restart;
+            });
+    };
+    return r;
+}
+
 std::vector<Row> advanced() {
     Row vsync = toggle("opt_vsync", gfx::vsync_usual() ? "pc_vsync_off_hint" : "opt_vsync_hint", "vsync", gfx::vsync_usual());
     if (lossless::generated()) {
         vsync.at = 1;
         vsync.enabled = false;
     }
-    std::vector<Row> rows = {title("opt_page_advanced"), vsync, task_perf(), toggle("opt_detailed_log", "opt_detailed_log_hint", "detailed_log", false), heading("opt_group_delete"),
+    std::vector<Row> rows = {title("opt_page_advanced"), vsync, extra_thread(), task_perf(), toggle("opt_detailed_log", "opt_detailed_log_hint", "detailed_log", false), heading("opt_group_delete"),
             {.kind = Row::Delete, .label = text("opt_shaders"), .hint = text("opt_shaders_hint"), .values = {text("delete_save_go")}, .act = [](int) {
                  sure("opt_shaders", text("clear_shaders_text"), "clear_shaders_restart", [] {
                      options::set("forget_shaders", 1);
@@ -235,7 +249,7 @@ Row refilling(Row r) {
 
 Row aspect() {
     constexpr int kExpand = 3;
-    const int now = options::number("tv_aspect", 0);
+    const int now = options::saved("tv_aspect", 0);
     std::vector<int> modes = {0, kExpand, 1, 2};
     std::vector<std::string> names = ui::text_list("aspect_modes");
     g_wide = windows::wide();

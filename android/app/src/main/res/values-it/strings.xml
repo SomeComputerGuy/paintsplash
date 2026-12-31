@@ -251,6 +251,8 @@
     <string name="opt_quit">Esci</string>
     <string name="opt_record_thread">Rendering multithread</string>
     <string name="opt_record_thread_hint">Divide il lavoro di disegno con un secondo core della CPU. Più veloce sulla maggior parte dei dispositivi, più lento su pochi.</string>
+    <string name="opt_extra_thread">Thread di gioco aggiuntivo</string>
+    <string name="opt_extra_thread_hint">Il gioco prepara ogni immagine con un core della CPU in più. Può aiutare sui dispositivi con sei o più core. Prova e confronta.</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corregge gli scatti forti su alcuni dispositivi, con un po\' più di ritardo dei comandi. La generazione di fotogrammi lo usa sempre.</string>
     <string name="opt_resolution">Risoluzione di rendering</string>
@@ -622,7 +624,7 @@
     <string name="opt_cheat_coins">9999 monete</string>
     <string name="opt_cheat_coins_hint">Le tue monete restano a 9999. Disattiva «Nessuna moneta da Roshambo».</string>
     <string name="opt_cheat_paint">Colore illimitato</string>
-    <string name="opt_cheat_paint_hint">Il tuo colore resta sempre al massimo. Disattiva «Le Cose costano vernice».</string>
+    <string name="opt_cheat_paint_hint">Il tuo colore resta sempre al massimo. Disattiva «Gli oggetti costano colore».</string>
     <string name="opt_cheat_shop">Negozi gratis</string>
     <string name="opt_cheat_shop_hint">Tutto ciò che puoi comprare costa 0 monete, inclusi i chioschi e intrufolarsi a Roshambo.</string>
     <string name="opt_cheat_stock">Il negozio di carte vende tutto</string>
@@ -790,8 +792,8 @@
     <string name="opt_challenge_battle_sets_hint">Gli scontri usano formazioni di nemici più impegnative.</string>
     <string name="opt_challenge_unpainted">Carte senza colore</string>
     <string name="opt_challenge_unpainted_hint">Le carte trovate o comprate iniziano senza colore. Disattiva «Carte colorate».</string>
-    <string name="opt_challenge_thing_paint">Le Cose costano vernice</string>
-    <string name="opt_challenge_thing_paint_hint">Le carte Oggetto richiedono colore per essere usate in battaglia. Disattiva «Colore illimitato».</string>
+    <string name="opt_challenge_thing_paint">Gli oggetti costano colore</string>
+    <string name="opt_challenge_thing_paint_hint">Le carte oggetto richiedono colore per essere usate in battaglia. Disattiva «Colore illimitato».</string>
     <string name="opt_challenge_sleep_hammer">Martello sonno</string>
     <string name="opt_challenge_sleep_hammer_hint">Trasforma il Minimartello ×3 in un martello da 1 colpo che fa addormentare i nemici.</string>
     <string name="opt_challenge_kamek_hide">Kamek nasconde le carte</string>
@@ -811,7 +813,7 @@
     <string name="opt_cheat_partner_dmg">Alleati più forti</string>
     <string name="opt_cheat_partner_dmg_hint">Le carte nemico infliggono più danni in battaglia.</string>
     <string name="opt_cheat_boss_spin">Oggetti boss in Gira la carta!</string>
-    <string name="opt_cheat_boss_spin_hint">Sostituisce le copie in Gira la carta! con la vera carta Oggetto necessaria per il boss attuale.</string>
+    <string name="opt_cheat_boss_spin_hint">Sostituisce le repliche in Gira la carta! con la vera carta oggetto necessaria per il boss attuale.</string>
     <string name="opt_cheat_level_paint">Più colore a ogni livello</string>
     <string name="opt_cheat_level_paint_hint">Aggiunge 30 di colore massimo extra per ogni livello di Punti martello.</string>
     <string name="opt_cheat_fast_mario">Mario veloce</string>

@@ -251,6 +251,8 @@
     <string name="opt_quit">Quitter</string>
     <string name="opt_record_thread">Rendu multithread</string>
     <string name="opt_record_thread_hint">Partage le travail de dessin avec un deuxième cœur du processeur. Plus rapide sur la plupart des appareils, plus lent sur quelques-uns.</string>
+    <string name="opt_extra_thread">Thread de jeu supplémentaire</string>
+    <string name="opt_extra_thread_hint">Le jeu prépare chaque image avec un cœur de processeur de plus. Peut aider sur les appareils à six cœurs ou plus. Essaie et compare.</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Corrige les fortes saccades sur certains appareils, avec un peu plus de retard des commandes. La génération d\'images l\'utilise toujours.</string>
     <string name="opt_resolution">Résolution de rendu</string>
@@ -622,7 +624,7 @@
     <string name="opt_cheat_coins">9999 pièces</string>
     <string name="opt_cheat_coins_hint">Vos pièces restent à 9999. Désactive « Aucune pièce au Roshambo ».</string>
     <string name="opt_cheat_paint">Peinture illimitée</string>
-    <string name="opt_cheat_paint_hint">Votre peinture reste toujours au maximum. Désactive « Les Trucs coûtent de la peinture ».</string>
+    <string name="opt_cheat_paint_hint">Votre peinture reste toujours au maximum. Désactive « Les trucs coûtent de la peinture ».</string>
     <string name="opt_cheat_shop">Achats gratuits</string>
     <string name="opt_cheat_shop_hint">Tout ce que vous pouvez acheter coûte 0 pièce, y compris les snacks et se faufiler au Roshambo.</string>
     <string name="opt_cheat_stock">La boutique de cartes vend tout</string>
@@ -790,8 +792,8 @@
     <string name="opt_challenge_battle_sets_hint">Les combats utilisent des formations d\'ennemis plus difficiles.</string>
     <string name="opt_challenge_unpainted">Cartes non peintes</string>
     <string name="opt_challenge_unpainted_hint">Les cartes trouvées ou achetées commencent sans peinture. Désactive « Cartes peintes ».</string>
-    <string name="opt_challenge_thing_paint">Les Trucs coûtent de la peinture</string>
-    <string name="opt_challenge_thing_paint_hint">Les cartes Truc nécessitent de la peinture en combat. Désactive « Peinture illimitée ».</string>
+    <string name="opt_challenge_thing_paint">Les trucs coûtent de la peinture</string>
+    <string name="opt_challenge_thing_paint_hint">Les cartes truc nécessitent de la peinture en combat. Désactive « Peinture illimitée ».</string>
     <string name="opt_challenge_sleep_hammer">Marteau dodo</string>
     <string name="opt_challenge_sleep_hammer_hint">Transforme le Petit marteau ×3 en un marteau à 1 coup qui endort les ennemis.</string>
     <string name="opt_challenge_kamek_hide">Kamek cache les cartes</string>
@@ -811,7 +813,7 @@
     <string name="opt_cheat_partner_dmg">Partenaires plus forts</string>
     <string name="opt_cheat_partner_dmg_hint">Les cartes ennemies infligent plus de dégâts en combat.</string>
     <string name="opt_cheat_boss_spin">Trucs de boss à la roulette</string>
-    <string name="opt_cheat_boss_spin_hint">Remplace les répliques de la roulette de combat par la vraie carte Truc nécessaire pour le boss actuel.</string>
+    <string name="opt_cheat_boss_spin_hint">Remplace les spécimens de la roulette de combat par la vraie carte truc nécessaire pour le boss actuel.</string>
     <string name="opt_cheat_level_paint">Plus de peinture par niveau</string>
     <string name="opt_cheat_level_paint_hint">Ajoute 30 points de peinture max supplémentaires pour chaque niveau de points marteau.</string>
     <string name="opt_cheat_fast_mario">Mario rapide</string>

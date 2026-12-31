@@ -66,7 +66,7 @@ double ppc_frsqrte(double x);
 extern int g_ppc_trace;
 void ppc_trace_enter(uint32_t addr);
 /* per-core scheduling: a higher-priority thread on this core is ready, yield at the next function entry */
-extern volatile int g_core_preempt[3];
+extern volatile int g_core_preempt[4];
 void ppc_preempt(Cpu* c);
 void ppc_yield(Cpu* c);  /* the same inside a function, where a save state could not continue */
 /* the same check in the device-recompiled code (recomp/ops.c ppcop_enter), which may also continue

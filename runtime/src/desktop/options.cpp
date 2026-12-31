@@ -29,7 +29,7 @@ std::map<std::string, std::string> g_values;
 
 const std::map<std::string, int> kPlain = {{"res_scale", 100}, {"res_scale_drc", 100}, {"dyn_res", 0}, {"edge_smoothing", 1}, {"depth_of_field", 1}, {"bloom_strength", 100},
                                            {"shadows", 2}, {"aniso", 0}, {"tv_aspect", 0}, {"frame_rate", 0}, {"auto_state", 0}, {"leave_state", 0},
-                                           {"perf_hud", 0}, {"level_map", 0}, {"cut_top", 0}, {"skip_fade", 0}, {"intro_skip", 0}, {"instant_text", 0}, {"auto_flick", 0}, {"show_damage", 0}, {"show_stats", 0}, {"fast_shaders", 0},
+                                           {"perf_hud", 0}, {"level_map", 0}, {"cut_top", 0}, {"skip_fade", 0}, {"intro_skip", 0}, {"instant_text", 0}, {"auto_flick", 0}, {"show_damage", 0}, {"show_stats", 0}, {"fast_shaders", 0}, {"extra_thread", 0},
                                            {"challenges", 0}, {"challenge_enemy_dmg", 0}, {"challenge_enemy_hp", 0}, {"challenge_boss_paint", 0}, {"challenge_battle_sets", 0},
                                            {"challenge_unpainted", 0}, {"challenge_thing_paint", 0}, {"challenge_sleep_hammer", 0}, {"challenge_kamek_hide", 0},
                                            {"challenge_kamek_purple", 0}, {"challenge_fewer_1up", 0}, {"challenge_no_roshambo_coins", 0},
@@ -164,6 +164,8 @@ int number(const std::string& name, int otherwise) {
     const auto it = g_values.find(name);
     return it == g_values.end() ? otherwise : atoi(it->second.c_str());
 }
+
+int saved(const std::string& name, int otherwise) { return raw_int(name.c_str(), otherwise); }
 
 std::string word(const std::string& name, const std::string& otherwise) {
     const auto it = g_values.find(name);

@@ -57,12 +57,13 @@ bool threads(Reader reader) {
         ThreadRecord record{};
         if(!c.pod(record) || !unique(keys,record.guest) || record.started>1 ||
            record.exited>1 || record.woken>1 || record.wst>2 || record.wait_kind>11 ||
-           record.core>=3 || record.cpu.core>=3 || record.cpu.thread)return false;
+           record.core>=4 || record.cpu.core>=4 || record.cpu.thread)return false;
     }
     c.u32();
     auto n=c.u32();if(!c.count(n,12))return false;keys.clear();
     for(uint32_t i=0;i<n;++i) {
-        if(!unique(keys,c.u32()))return false;c.u32();c.u32();
+        if(!unique(keys,c.u32()))return false;
+        c.u32();c.u32();
     }
     n=c.u32();if(!c.count(n,10))return false;keys.clear();
     for(uint32_t i=0;i<n;++i) {
@@ -84,7 +85,8 @@ bool threads(Reader reader) {
     for(uint32_t i=0;i<n;++i) {if(!unique(keys,c.u32()))return false;c.u32();}
     n=c.u32();if(!c.count(n,36))return false;
     for(uint32_t i=0;i<n;++i) {
-        if(c.u32()>=3)return false;c.u32();c.u64();c.u64();c.u32();c.u64();
+        if(c.u32()>=4)return false;
+        c.u32();c.u64();c.u64();c.u32();c.u64();
     }
     n=c.u32();if(!c.count(n,12,16))return false;keys.clear();
     for(uint32_t i=0;i<n;++i) {if(!unique(keys,c.u32()))return false;c.u64();}

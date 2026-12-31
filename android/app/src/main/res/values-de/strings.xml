@@ -251,6 +251,8 @@
     <string name="opt_quit">Beenden</string>
     <string name="opt_record_thread">Multithread-Rendering</string>
     <string name="opt_record_thread_hint">Teilt die Zeichenarbeit mit einem zweiten CPU-Kern. Auf den meisten Geräten schneller, auf wenigen langsamer.</string>
+    <string name="opt_extra_thread">Zusätzlicher Spiel-Thread</string>
+    <string name="opt_extra_thread_hint">Das Spiel bereitet jedes Bild auf einem CPU-Kern mehr vor. Kann auf Geräten mit sechs oder mehr Kernen helfen. Ausprobieren und vergleichen.</string>
     <string name="opt_vsync">VSync</string>
     <string name="opt_vsync_hint">Behebt starkes Ruckeln auf manchen Geräten, mit etwas mehr Eingabeverzögerung. Die Bildgenerierung nutzt es immer.</string>
     <string name="opt_resolution">Renderauflösung</string>
@@ -797,7 +799,7 @@
     <string name="opt_challenge_kamek_hide">Kamek verdeckt Karten</string>
     <string name="opt_challenge_kamek_hide_hint">Kamek dreht deine Kampfkarten verdeckt um. Schaltet „Kamek abschalten“ aus.</string>
     <string name="opt_challenge_kamek_purple">Kamek nutzt violette Farbe</string>
-    <string name="opt_challenge_kamek_purple_hint">Im Bosskampf gegen Kamek wird Mario mit violetter Farbe bedeckt, statt Karten auf 6 zu reduzieren. Schaltet „Kamek abschalten“ aus.</string>
+    <string name="opt_challenge_kamek_purple_hint">Im Bosskampf gegen Kamek wird Mario mit violetter Farbe bedeckt, statt dass ihm nur 6 Karten bleiben. Schaltet „Kamek abschalten“ aus.</string>
     <string name="opt_challenge_fewer_1up">Weniger 1-Up-Pilze</string>
     <string name="opt_challenge_fewer_1up_hint">Entfernt 1-Up-Pilze aus dem Kartenrad.</string>
     <string name="opt_challenge_no_roshambo_coins">Keine Roshambo-Münzen</string>
