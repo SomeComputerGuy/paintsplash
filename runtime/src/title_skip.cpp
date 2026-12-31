@@ -9,7 +9,7 @@
 namespace title_skip {
 namespace {
 constexpr uint32_t kStep = 0x40, kLayouts = 0x50, kLayout = 0x60, kColours = 0x164, kPlayer = 0x78, kTrack = 0x100, kAt = 0x48, kPressed = 0x1C, kA = 0x100;
-enum Step : uint32_t { kLoads = 5, kLogoComes = 8, kColoursCome = 9, kTextsCome = 10, kWaits = 11 };
+enum Step : uint32_t { kPrepares = 1, kLoads = 5, kLogoComes = 8, kColoursCome = 9, kTextsCome = 10, kWaits = 11 };
 constexpr uint32_t kLogo = 0, kCopyright = 2;
 const release::Data kPad{0x100B5EDC};
 const release::Code kModelOf{0x02414A40}, kEnded{0x026320CC}, kLastPicture{0x023584F0}, kGoTo{0x023584D0};
@@ -27,7 +27,7 @@ void to_end(Cpu* c, uint32_t model, uint32_t track) {
 
 void step(Cpu* c, uint32_t title) {
     const uint32_t at = ld32(title + kStep), pad = ld32(kPad);
-    if (at > kWaits || (at > 1 && at < kLoads)) {
+    if (at != kPrepares && (at < kLoads || at > kWaits)) {
         g_skips = g_starts = false;
         return;
     }
