@@ -39,6 +39,7 @@
 #include "audio_out.h"
 #include "best_settings.h"
 #include "fast_scene.h"
+#include "kept_saves.h"
 #include "packs.h"
 #include "platform.h"
 #include "runtime.h"
@@ -118,6 +119,7 @@ enum : uint32_t {
     kSecMic = 'MIC ',
     kSecPacks = 'PACK',
     kSecSurfaces = 'SURF',
+    kSecSaveOf = 'SAOF',  // the save the game that ran belongs to: not the one on the disk after a state of another game
 };
 
 struct Region { uint32_t base, size; };
@@ -753,6 +755,9 @@ bool do_save(int slot, bool quiet, Result* kept = nullptr) {
     static uint64_t order = last_order();
     w.pod(SaveMark{save_key(config::save_dir), ++order});
     put_section(kSecSaveMark, w);
+    w = Writer();
+    w.u64(kept_saves::playing(config::save_dir));
+    put_section(kSecSaveOf, w);
     put_section(kSecThreads, threads_w);
     w = Writer();
     mem_ss_save(w);
@@ -937,6 +942,11 @@ bool do_load(const std::shared_ptr<Snapshot>& s, bool& ok_out) {
         }
         message(Result::NotLoaded, s->slot, "%s: cannot load here (%s)", slot_label(s->slot, true).c_str(), why.c_str());
         s->load_result.complete(false, why);
+        return true;
+    }
+    if (!kept_saves::make_way(s->sections.count(kSecSaveOf) ? s->section(kSecSaveOf).u64() : 0)) {
+        message(Result::NotLoaded, s->slot, "%s: not loaded (it is of another game, and the game save could not be put away)", slot_label(s->slot, true).c_str());
+        s->load_result.complete(false, "the game save could not be put away");
         return true;
     }
     if (slow) {

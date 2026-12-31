@@ -18,7 +18,7 @@ namespace hp_bars {
 namespace {
 constexpr uint32_t kUnits = 0x84, kScreen = 0x7C, kCamera = 0x24, kFirstEnemy = 0x18 + 4 * 3, kEnemyPlaces = 24;
 constexpr uint32_t kX = 0xD4, kY = 0xD8, kZ = 0xDC, kMostHp = 0x1E4, kHp = 0x1EC, kFlags = 0x204, kGone = 0x4009, kHidden = 0x80, kParts = 0x2BB4, kPartCount = 0x3414, kMostParts = 64, kPartData = 0x2BCC, kPaint = 0x309C, kPainted = 0x30B0, kBlackPaint = 0x28D0 + 3 * 0x12, kNotAnEnemy = 0x10000000, kNamed = 0x2B6B, kTeam = 0x3408, kEnemies = 2, kUnitSize = 0x3500;
-constexpr uint32_t kTvLayer = 0x188, kTvLayout = 0x190;
+constexpr uint32_t kTvLayer = 0x188, kTvLayout = 0x190, kFirstWindow = 0x18;
 constexpr uint32_t kLayoutSize = 0x100, kFile = 8, kModel = 0x10, kBars = 12;
 constexpr uint32_t kLayouts = mem::kFixedStart + 0xF300, kNames = kLayouts + kBars * kLayoutSize, kFull = kNames + 0x40, kSpent = kNames + 0x60;
 constexpr uint32_t kPlayer = 0x78, kSlots = 0x100, kMove = 0xE8, kFrames = 8, kMoveName = 8, kPosition = 0xA8, kTurned = 0xB4, kScale = 0xC0;
@@ -27,7 +27,7 @@ constexpr int kStepsToAppear = 8;  // of a thirtieth of a second: some enemies a
 constexpr int kStepsToFollow = 8;  // of a thirtieth of a second, for a whole bar
 
 const release::Data kUi{0x100B5F44}, kBattles{0x100B5F40}, kTalk{0x100B5F7C};
-const release::Code kObject{0x02414A40}, kOnScreen{0x02362354}, kTalkBusy{0x025E6508};
+const release::Code kObject{0x02414A40}, kOnScreen{0x02362354}, kTalkBusy{0x025E6508}, kWindow{0x025E4910}, kWindowBusy{0x025E60D8};
 const release::Code kConstruct{0x0262F7E8}, kSetFile{0x0262FC28}, kBegin{0x026300E0}, kReady{0x02630134}, kFinish{0x026303B4}, kFree{0x0262F958}, kShow{0x0263198C}, kHide{0x02631A74}, kPlace{0x02630AE4};
 const release::Code kHasMove{0x023584C0}, kStartMove{0x0235846C}, kSetSpeed{0x02358538}, kSetFrame{0x02353C40};
 
@@ -126,10 +126,15 @@ bool draw(Cpu* c, uint32_t at, uint32_t camera, Bar& bar) {
     return true;
 }
 
-// Any window of speech, also those that bosses open for themselves
+// As the game's own scripts ask: the windows in the list (bosses open such), or window 0, which is not in it (Huey)
 bool talks(Cpu* c) {
-    const uint32_t talk = ld32(kTalk);
-    return ok(talk, 0x100) && guest_call(c, kTalkBusy, {talk});
+    static const uint32_t handle = mem::host_alloc(16, 4);
+    const uint32_t talk = ld32(kTalk), first = ok(talk, 0x100) ? ld32(talk + kFirstWindow) : 0;
+    if (!ok(talk, 0x100)) return false;
+    if (guest_call(c, kTalkBusy, {talk})) return true;
+    if (!ok(first, 8) || !ld32(first + 4)) return false;
+    guest_call(c, kWindow, {handle, talk, 0});
+    return guest_call(c, kObject, {handle}) && guest_call(c, kWindowBusy, {talk, handle});
 }
 
 // Scripts put the game's own battle display away for scenes, such as those of the big Things

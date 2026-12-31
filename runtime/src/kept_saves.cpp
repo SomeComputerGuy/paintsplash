@@ -1,6 +1,7 @@
 #include "kept_saves.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
@@ -17,6 +18,7 @@
 #include "folders.h"
 #include "platform.h"
 #include "runtime.h"
+#include "state_save_mark.h"
 
 bool fs_save_busy(std::chrono::steady_clock::time_point now);
 
@@ -26,7 +28,8 @@ namespace {
 namespace fs = std::filesystem;
 using folders::Kind;
 
-constexpr const char *kKept = "save-kept-", *kLatest = "save-latest", *kImported = "save-before-import", *kRemoving = "-removing", *kCopying = "-copying";
+constexpr const char *kKept = "save-kept-", *kLatest = "save-latest", *kImported = "save-before-import", *kRemoving = "-removing", *kCopying = "-copying", *kKeys = "save-keys";
+constexpr uint64_t kUnknown = ~0ull;
 constexpr auto kQuiet = std::chrono::seconds(2);
 constexpr auto kNoRoom = std::chrono::minutes(1);
 constexpr int kTries = 10;
@@ -35,6 +38,10 @@ struct Shared {
     std::mutex work, wake;
     std::condition_variable woken;
     uint64_t writes = 1;
+    fs::path save, home;             // from here on: under work
+    bool first = true;               // the save has not been looked at yet since the start
+    bool beside = false;             // there was a save when the state of another game was loaded
+    std::atomic<uint64_t> other{0};  // that state's save, until the game saves: the save on the disk is not of the game that runs
 };
 Shared& shared() {
     static Shared& s = *new Shared;
@@ -92,26 +99,69 @@ fs::path next_name(const fs::path& home, const std::vector<fs::path>& before) {
     return folders::free_name(home / (kKept + stamp(before)));
 }
 
-// A save state of another game, or a folder changed by hand, can put a whole other game in the place of this one: what is
-// replaced then holds more than an hour of play that is now gone, or the play time has grown more than the clock allows
-// (times 4: fast play)
+// Every save the present game has had, by its key (ss::save_key), the last one is the save as it is. A save state carries the
+// key of the save it belongs to: not in here = of another game, or not known.
+std::vector<uint64_t> keys(const fs::path& home) {
+    std::string text;
+    std::vector<uint64_t> out;
+    if (!bytes_of(home / kKeys, text)) return out;
+    for (const char* at = text.c_str(); *at;) {
+        char* end = nullptr;
+        const uint64_t key = strtoull(at, &end, 16);
+        if (end == at) break;
+        out.push_back(key);
+        at = end;
+    }
+    return out;
+}
+
+bool set_keys(const fs::path& home, const std::vector<uint64_t>& list) {
+    std::string text;
+    char line[24];
+    for (const uint64_t k : list) snprintf(line, sizeof line, "%016llx\n", (unsigned long long)k), text += line;
+    return folders::write_whole(home / kKeys, text);
+}
+
+// 0: not known. A game that was never saved has no key of its own
+uint64_t key_of(const fs::path& save) {
+    std::error_code e;
+    return fs::exists(save / "user" / "data00.bin", e) ? ss::save_key(save.string()) : 0;
+}
+
+void note(const fs::path& save, const fs::path& home, bool compared, bool replaced) {
+    Shared& s = shared();
+    const uint64_t key = key_of(save), other = s.other;
+    auto list = keys(home);
+    const auto before = list;
+    if (other && (replaced || !s.beside)) {
+        list.clear();
+        if (other != kUnknown) list.push_back(other);
+        s.other = 0;
+    } else if ((other && !compared) || (s.first && (list.empty() || list.back() != key))) list.clear();
+    if (key && (list.empty() || list.back() != key)) list.push_back(key);
+    if (list != before) set_keys(home, list);
+    s.first = false;
+}
+
+// Only for a save folder that was changed while the program did not run (by hand, or the program was ended right after a
+// saving): nothing says then whose save it is. Another game's: more than an hour of play is gone, or the play time has grown
+// more than the clock allows (times 4: fast play)
 bool other_game(const fs::path& before, const fs::path& now) {
-    if (!folders::holds(Kind::Save, now)) return true;
     const About a = about(before), b = about(now);
     if (a.minutes < 0 || b.minutes < 0) return false;
     const int64_t passed = std::max<int64_t>(0, folders::changed(Kind::Save, now) - folders::changed(Kind::Save, before)) / 60;
     return a.number != b.number || a.minutes > b.minutes + 60 || b.minutes > a.minutes + 60 + 4 * passed;
 }
 
-bool keep_latest(const fs::path& save, const fs::path& home) {
+bool keep_latest(const fs::path& save, const fs::path& home, bool for_good) {
     const fs::path latest = home / kLatest;
     const auto kept = named(home, kKept);
     for (const fs::path& where : {home, save.parent_path()})
         for (const fs::path& f : named(where, kImported))
-            if (same(f, latest)) return folders::remove(Kind::Save, latest);
+            if (same(f, latest) || (for_good && same_progress(f, latest))) return folders::remove(Kind::Save, latest);
     if (!kept.empty() && same(kept[0], latest)) return folders::remove(Kind::Save, latest);
     std::error_code e;
-    const fs::path to = other_game(latest, save) ? folders::aside(Kind::Save, home) : next_name(home, kept);
+    const fs::path to = for_good ? folders::aside(Kind::Save, home) : next_name(home, kept);
     fs::rename(latest, to, e);
     if (e) return false;
     folders::sync(home);
@@ -215,17 +265,30 @@ bool room(const fs::path& save, const fs::path& home) {
     return e || space.available >= folders::size_of(Kind::Save, save) + folders::kSpare;
 }
 
-bool settle(const fs::path& save, const fs::path& home, const std::function<bool()>& unchanged) {
-    const std::lock_guard<std::mutex> lock(shared().work);
+namespace {
+bool settle_now(const fs::path& save, const fs::path& home, const std::function<bool()>& unchanged) {
+    Shared& s = shared();
+    if (s.home != home || s.save != save) s.save = save, s.home = home, s.first = true, s.other = 0;
     const fs::path latest = home / kLatest;
     clear_up(home);
-    const bool here = folders::holds(Kind::Save, save);
-    if (folders::holds(Kind::Save, latest)) {
-        if (here && same(latest, save)) return tidy(save, home), true;
+    const bool here = folders::holds(Kind::Save, save), compared = folders::holds(Kind::Save, latest);
+    bool replaced = false;
+    if (compared) {
+        if (here && same(latest, save)) return tidy(save, home), note(save, home, true, false), true;
         if (unchanged && !unchanged()) return false;
-        if (here && same_progress(latest, save) ? !folders::remove(Kind::Save, latest) : !keep_latest(save, home)) return false;
+        replaced = !here || !same_progress(latest, save);
+        const auto changed_outside = [&] {
+            const auto list = keys(home);
+            return s.first && (list.empty() || list.back() != key_of(save)) && other_game(latest, save);
+        };
+        if (replaced ? !keep_latest(save, home, !here || s.other || changed_outside()) : !folders::remove(Kind::Save, latest)) return false;
     }
-    if (!here) return true;
+    if (!here) {
+        std::error_code e;
+        fs::remove(home / kKeys, e);
+        s.first = false;
+        return true;
+    }
     if (!room(save, home)) return false;
     folders::Copy job{Kind::Save, save, latest, nullptr, "", 0, 0};
     if (folders::copy(job) != folders::Result::Done) return false;
@@ -234,11 +297,11 @@ bool settle(const fs::path& save, const fs::path& home, const std::function<bool
         return false;
     }
     tidy(save, home);
+    note(save, home, compared, replaced);
     return true;
 }
 
-bool put_away(const fs::path& save, const fs::path& home) {
-    const std::lock_guard<std::mutex> lock(shared().work);
+bool put_away_now(const fs::path& save, const fs::path& home) {
     if (!folders::holds(Kind::Save, save)) return true;
     const auto there = [&] {
         const auto before = named(home, kImported);
@@ -247,6 +310,51 @@ bool put_away(const fs::path& save, const fs::path& home) {
     if (there()) return true;
     folders::Copy job{Kind::Save, save, folders::aside(Kind::Save, home), nullptr, "", 0, 0};
     return folders::copy(job) == folders::Result::Done && there();
+}
+}  // namespace
+
+bool settle(const fs::path& save, const fs::path& home, const std::function<bool()>& unchanged) {
+    const std::lock_guard<std::mutex> lock(shared().work);
+    return settle_now(save, home, unchanged);
+}
+
+bool put_away(const fs::path& save, const fs::path& home) {
+    const std::lock_guard<std::mutex> lock(shared().work);
+    return put_away_now(save, home);
+}
+
+bool make_way(uint64_t of, const fs::path& save, const fs::path& home) {
+    Shared& s = shared();
+    const std::lock_guard<std::mutex> lock(s.work);
+    settle_now(save, home, nullptr);
+    const bool here = folders::holds(Kind::Save, save);
+    const auto list = keys(home);
+    const uint64_t now = here ? key_of(save) : 0;
+    const bool ours = of && of != kUnknown && (of == now || (now && !list.empty() && list.back() == now && std::find(list.begin(), list.end(), of) != list.end()));
+    const auto kept = [&] {
+        const auto before = named(home, kImported);
+        return std::any_of(before.begin(), before.end(), [&](const fs::path& f) { return same_progress(f, save); });
+    };
+    if (!ours && here && !kept() && !put_away_now(save, home)) return false;
+    s.other = ours ? 0 : of ? of : kUnknown;
+    s.beside = here;
+    if (!ours && here) LOG("[saves] a state of another game: the game save is kept");
+    return true;
+}
+
+bool make_way(uint64_t of) {
+    const fs::path save = config::save_dir;
+    fs::path home;
+    {
+        const std::lock_guard<std::mutex> lock(shared().work);
+        home = shared().home;
+    }
+    return home.empty() || make_way(of, save, home);
+}
+
+uint64_t playing(const fs::path& save) {
+    const uint64_t other = shared().other;
+    return other ? other : key_of(save);
 }
 
 bool start_anew(folders::Places& places, const fs::path& home) {
@@ -258,6 +366,11 @@ bool start_anew(folders::Places& places, const fs::path& home) {
 }
 
 void start(const fs::path& home) {
+    {
+        Shared& s = shared();
+        const std::lock_guard<std::mutex> lock(s.work);
+        s.save = config::save_dir, s.home = home, s.first = true, s.other = 0;
+    }
     try {
         std::thread(watch, fs::path(config::save_dir), home).detach();
     } catch (const std::system_error&) {

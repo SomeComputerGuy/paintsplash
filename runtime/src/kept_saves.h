@@ -9,7 +9,7 @@
 // The last game saves the game has replaced: folders save-kept-DATE in the folder of the program's own files.
 // save-latest there is a copy of the save as it is now, made after each saving. The game's next saving therefore never
 // waits: what it replaces is already on the disk and only gets a new name.
-// save-before-import-DATE: what a new game, a save brought back or brought in has replaced. Only the player deletes those.
+// save-before-import-DATE: what a new game, a save brought back or brought in, or a save state of another game has replaced. Only the player deletes those.
 namespace kept_saves {
 
 constexpr int kMost = 5;
@@ -30,6 +30,11 @@ bool settle(const std::filesystem::path& save, const std::filesystem::path& home
 // The present save goes to those that always stay, and its place is empty. false: it could not be put away and is still there
 bool start_anew(folders::Places& places, const std::filesystem::path& home);
 bool put_away(const std::filesystem::path& save, const std::filesystem::path& home);  // a copy goes to those that always stay
+// Before a save state is loaded (the game stands still): of = playing() when it was made. When it is not of the present game, a
+// copy of the present save goes to those that always stay. false: it could not be put away, the state must not be loaded.
+bool make_way(uint64_t of);
+bool make_way(uint64_t of, const std::filesystem::path& save, const std::filesystem::path& home);
+uint64_t playing(const std::filesystem::path& save);  // key of the save the running game belongs to, 0: it was never saved
 bool same(const std::filesystem::path& a, const std::filesystem::path& b);  // what the game wrote; empty folders and mlc, which the program makes itself, do not count
 bool room(const std::filesystem::path& save, const std::filesystem::path& home);
 
