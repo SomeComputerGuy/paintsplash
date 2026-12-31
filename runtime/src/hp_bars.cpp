@@ -124,7 +124,9 @@ void update(Cpu* c) {
     using namespace game_state;
     if (const unsigned n = ss::load_count(); n != g_loads) {
         g_loads = n;
-        for (Bar& bar : g_bars) bar = {0, 0, true};
+        for (uint32_t i = 0; i < kBars; i++)
+            if (loaded(i) && ready(i)) guest_call(c, kHide, {layout(i)});
+        g_bars = {};
     }
     const uint32_t state = now(), ui = ld32(kUi), battle = ld32(kBattles);
     const bool on = g_on.load(std::memory_order_relaxed);
