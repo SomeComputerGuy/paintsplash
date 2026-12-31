@@ -520,7 +520,10 @@
     <string name="space_text">This step needs about %1$d MB of free storage; %2$d MB are free. Free up %3$d MB more and try again.</string>
     <string name="extract_failed">Extraction failed: %1$s</string>
     <string name="compile_running">Preparing the game code...</string>
-    <string name="compile_info">This gets the game ready for your device. It can take several minutes, and some app updates need it again.\n\nFeel free to use other apps while it runs. If it gets interrupted, it picks up where it left off.\n\nWhile the music plays, R skips to the next song. L starts the song again, or goes back to the one before.</string>
+    <string name="compile_info">This gets the game ready for your device. It can take several minutes, and some app updates need it again.\n\nFeel free to use other apps while it runs. If it gets interrupted, it picks up where it left off.</string>
+    <string name="song_key">%1$s (%2$s on the keyboard)</string>
+    <string name="song_next">%1$s skips to the next song.</string>
+    <string name="song_back">%1$s starts the song again, or goes back to the one before.</string>
     <string name="extract_info">This copies your game into the app. You only have to do it once.\n\nFeel free to use other apps while it runs. If it gets interrupted, it starts over.</string>
     <string name="work_detail">%1$d%% · %2$d:%3$02d</string>
     <string name="compile_detail_split">Splitting the code · %1$d:%2$02d</string>

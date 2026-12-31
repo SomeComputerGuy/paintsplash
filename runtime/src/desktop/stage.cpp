@@ -35,6 +35,11 @@ long long taken(const char* name) {
     return n;
 }
 
+bool of_page(SDL_Keycode key) {
+    constexpr SDL_Keycode kOwn[] = {SDLK_LEFT, SDLK_RIGHT, SDLK_UP, SDLK_DOWN, SDLK_TAB, SDLK_ESCAPE, SDLK_F11, SDLK_RETURN, SDLK_KP_ENTER, SDLK_SPACE};
+    return std::find(std::begin(kOwn), std::end(kOwn), key) != std::end(kOwn);
+}
+
 void turn_music(const controls::ButtonMap& map, int code) {
     if (code == map.code[kL] || code == map.code[kR]) menu_audio::setup_music_step(code == map.code[kR]);
 }
@@ -204,6 +209,7 @@ int Stage::event(const SDL_Event& e) {
     case SDL_EVENT_KEY_DOWN:
         if (!e.key.repeat) carried_ = false;
         if (carried_) break;
+        keys_ = true;
         switch (e.key.key) {
         case SDLK_LEFT: move(-1, 0); break;
         case SDLK_RIGHT: move(1, 0); break;
@@ -248,6 +254,7 @@ int Stage::event(const SDL_Event& e) {
         }
         break;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+        keys_ = false;
         switch (e.gbutton.button) {
         case SDL_GAMEPAD_BUTTON_DPAD_LEFT: move(-1, 0); break;
         case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: move(1, 0); break;
@@ -294,12 +301,27 @@ void Stage::tell(ui::Dialog dialog) {
     fresh_ = true;
 }
 
+std::string Stage::song_keys() const {
+    std::string all;
+    const controls::KeyMap map = controls::keys();
+    for (const int button : {kR, kL}) {
+        std::string name = button == kR ? "R" : "L";
+        if (keys_ || !SDL_HasGamepad()) {
+            const int key = map.code[button];
+            if (key <= SDL_SCANCODE_UNKNOWN || key >= SDL_SCANCODE_COUNT || of_page(SDL_GetKeyFromScancode((SDL_Scancode)key, SDL_KMOD_NONE, true))) continue;
+            name = ui::text("song_key", {name, controls::key_name(key)});
+        }
+        all += (all.empty() ? "\n\n" : "\n") + ui::text(button == kR ? "song_next" : "song_back", {name});
+    }
+    return all;
+}
+
 int Stage::icon(ui::SetupView::Icon icon) {
     ui::Dialog d;
     switch (icon) {
     case ui::SetupView::Music: menu_audio::toggle_setup_music(game_); break;
     case ui::SetupView::Info:
-        d.text = page_.info;
+        d.text = page_.info + (page_.music.empty() ? "" : song_keys());
         d.buttons = {{ui::text("opt_ok"), ui::Button::Close}};
         d.reader = true;
         tell(std::move(d));

@@ -530,7 +530,10 @@
     <string name="space_text">Cette étape demande environ %1$d Mo d\'espace libre ; %2$d Mo sont libres. Libérez encore %3$d Mo et réessayez.</string>
     <string name="extract_failed">Échec de l\'extraction : %1$s</string>
     <string name="compile_running">Préparation du code du jeu...</string>
-    <string name="compile_info">Le jeu se prépare pour votre appareil. Cela peut prendre plusieurs minutes, et certaines mises à jour de l\'application le demandent à nouveau.\n\nVous pouvez utiliser d\'autres applications en attendant. En cas d\'interruption, la préparation reprend là où elle s\'est arrêtée.\n\nPendant la musique, R passe au morceau suivant. L reprend le morceau au début ou revient au précédent.</string>
+    <string name="compile_info">Le jeu se prépare pour votre appareil. Cela peut prendre plusieurs minutes, et certaines mises à jour de l\'application le demandent à nouveau.\n\nVous pouvez utiliser d\'autres applications en attendant. En cas d\'interruption, la préparation reprend là où elle s\'est arrêtée.</string>
+    <string name="song_key">%1$s (%2$s au clavier)</string>
+    <string name="song_next">%1$s passe au morceau suivant.</string>
+    <string name="song_back">%1$s reprend le morceau au début ou revient au précédent.</string>
     <string name="extract_info">Votre jeu est copié dans l\'application. Cela ne se fait qu\'une seule fois.\n\nVous pouvez utiliser d\'autres applications en attendant. En cas d\'interruption, la copie recommence depuis le début.</string>
     <string name="work_detail">%1$d&#160;%% · %2$d:%3$02d</string>
     <string name="compile_detail_split">Découpage du code · %1$d:%2$02d</string>

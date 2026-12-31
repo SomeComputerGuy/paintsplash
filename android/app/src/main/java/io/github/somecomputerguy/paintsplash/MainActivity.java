@@ -1250,8 +1250,26 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         musicButton.invalidate();
     }
 
+    private boolean setupKeys;  // a keyboard was used last on the pages before the game
+
+    private String songKeys() {
+        boolean keys = setupKeys;
+        for (int id : InputDevice.getDeviceIds()) keys |= !controllerConnected() && InputMapper.keyboard(InputDevice.getDevice(id));
+        String all = "";
+        for (boolean right : new boolean[] {true, false}) {
+            String name = right ? "R" : "L";
+            if (keys) {
+                String key = InputMapper.shoulderKey(this, prefs, right);
+                if (key == null) continue;
+                name = getString(R.string.song_key, name, key);
+            }
+            all += (all.isEmpty() ? "\n\n" : "\n") + getString(right ? R.string.song_next : R.string.song_back, name);
+        }
+        return all;
+    }
+
     private void showInfo(int text) {
-        new GameDialog(this).title(R.string.setup_details).message(text).within(bannerDialogBox).reader().button(R.string.opt_ok, null).show();
+        new GameDialog(this).title(R.string.setup_details).message(getString(text) + (musicButton == null ? "" : songKeys())).within(bannerDialogBox).reader().button(R.string.opt_ok, null).show();
     }
 
     private int infoSize() {
@@ -2615,6 +2633,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         if (manual != null) return manual.key(e) || super.dispatchKeyEvent(e);
+        if (!started && e.getAction() == KeyEvent.ACTION_DOWN) setupKeys = InputMapper.keyboard(e.getDevice()) || setupKeys && !InputMapper.isController(e.getDevice());
         if (!started) {  // the start page: a controller's A / B as in the menus; its back button does nothing (it left the app)
             boolean work = workCancel != null && workCancel.isAttachedToWindow() && workCancel.isEnabled();
             if (work && e.getAction() == KeyEvent.ACTION_DOWN && InputMapper.isController(e.getDevice())) {

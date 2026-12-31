@@ -235,7 +235,7 @@ final class InputMapper {
         switch (code) {
             case KeyEvent.KEYCODE_DPAD_UP: case KeyEvent.KEYCODE_DPAD_DOWN: case KeyEvent.KEYCODE_DPAD_LEFT: case KeyEvent.KEYCODE_DPAD_RIGHT:
             case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_NUMPAD_ENTER: case KeyEvent.KEYCODE_SPACE:
-            case KeyEvent.KEYCODE_TAB: case KeyEvent.KEYCODE_ESCAPE: case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_BUTTON_B:
+            case KeyEvent.KEYCODE_TAB: case KeyEvent.KEYCODE_ESCAPE: case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_UNKNOWN: case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_BUTTON_B:
                 return 0;
             default: break;
         }
@@ -245,6 +245,18 @@ final class InputMapper {
         else if (code == m.goingBack()) return 0;
         int[] map = pad ? m.map : m.keys;
         return code == map[SHOULDER_R] ? 1 : code == map[SHOULDER_L] ? -1 : 0;
+    }
+
+    /** the key that shoulder() takes for R (or L); null: none */
+    static String shoulderKey(Context c, android.content.SharedPreferences p, boolean right) {
+        InputMapper m = new InputMapper();
+        m.loadKeys(p.getString("key_map", ""));
+        int code = m.keys[right ? SHOULDER_R : SHOULDER_L];
+        return code >= MOUSE || shoulder(p, null, code) == 0 ? null : keyName(c, code);
+    }
+
+    static boolean keyboard(InputDevice d) {
+        return d != null && !d.isVirtual() && !isController(d) && d.supportsSource(InputDevice.SOURCE_KEYBOARD) && d.getKeyboardType() == InputDevice.KEYBOARD_TYPE_ALPHABETIC;
     }
 
     /** a controller nobody has set up yet, whose letters may not be the Wii U's: its player may press either button to select */

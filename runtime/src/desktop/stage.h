@@ -52,6 +52,7 @@ public:
 private:
     int frame(const ui::SetupPage& page, int wait);
     int event(const SDL_Event& e);
+    std::string song_keys() const;
     int icon(ui::SetupView::Icon icon);
     void toggle_fullscreen();
     void tell(ui::Dialog dialog);
@@ -78,7 +79,7 @@ private:
     std::future<std::shared_ptr<const ui::SetupLook>> loading_;
     Uint64 fades_ = 0;
     long long started_ = 0;
-    bool visible_ = false, axis_ = false, told_ = false, quiet_ = false, fresh_ = false, carried_ = false, triggers_[2] = {};
+    bool visible_ = false, axis_ = false, told_ = false, quiet_ = false, fresh_ = false, carried_ = false, triggers_[2] = {}, keys_ = false;
 };
 
 void use_texts(const std::string& offered, const std::string& wanted);
