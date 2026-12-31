@@ -4236,7 +4236,8 @@ static LastVars g_last_vars[2][kLastVarsSlots];
 static uint32_t g_last_vars_next[2] = {};
 static uint32_t g_last_vars_cur[2] = {};
 
-constexpr uint32_t kCameraBlock = 7;
+constexpr uint32_t kCameraBlock = 7, kBonesBlock = 5;
+static bool moves(bool vertex, uint32_t slot) { return vertex && (slot == kCameraBlock || slot == kBonesBlock); }
 
 struct StageBind {
     VkDescriptorSet set = VK_NULL_HANDLE;
@@ -4298,7 +4299,7 @@ static VarsMemos& vars_memos(const Shader* sh) {
 static StageBind prepare_stage(const uint32_t* regs, Shader* sh, bool vertex,
                                const StageTextures& tex, float targetScale, float targetScaleY, game_effects::Effect effect) {
     StageBind out;
-    const auto block = [&](uint32_t slot, uint32_t addr, uint32_t size) { return vertex && slot == kCameraBlock ? shadow_blocks::read_camera(addr, size) : mem::ptr(addr); };
+    const auto block = [&](uint32_t slot, uint32_t addr, uint32_t size) { return moves(vertex, slot) ? shadow_blocks::read_moving(addr, size) : mem::ptr(addr); };
     if (!sh->dsl || sh->bindings.empty()) return out;
     LatteDecompilerShader* dec = sh->dec;
     auto& rm = dec->resourceMapping;
@@ -4402,7 +4403,7 @@ static StageBind prepare_stage(const uint32_t* regs, Shader* sh, bool vertex,
                     for (const auto& rg : plan->remapGroups) {
                         const uint32_t addr = regs[blockBase + rg.regOff];
                         if (!addr) continue;
-                        const uint8_t* from = (vertex && rg.slot == kCameraBlock) ? shadow_blocks::read_camera(addr, rg.camEnd) : mem::ptr(addr);
+                        const uint8_t* from = moves(vertex, rg.slot) ? shadow_blocks::read_moving(addr, rg.camEnd) : mem::ptr(addr);
                         for (const auto& r : rg.runs) memcpy(dst + r.dstOff, from + r.srcOff, r.bytes);
                     }
                 } else {
@@ -4411,10 +4412,10 @@ static StageBind prepare_stage(const uint32_t* regs, Shader* sh, bool vertex,
                         if (!addr) continue;
                         const uint32_t slot = g.kcacheBankIdOffset / 28;
                         const uint8_t* from;
-                        if (vertex && slot == kCameraBlock) {
+                        if (moves(vertex, slot)) {
                             uint32_t end = 0;
                             for (auto& e : g.entries) end = std::max<uint32_t>(end, e.indexOffset + 16);
-                            from = shadow_blocks::read_camera(addr, end);
+                            from = shadow_blocks::read_moving(addr, end);
                         } else {
                             from = mem::ptr(addr);
                         }
@@ -6530,7 +6531,8 @@ Maker* maker_for(const uint32_t* regs, const Prepared& P, uint32_t prim, VkPrimi
 uint32_t keep_bones(const Block& b) {
     static Block last;
     static uint64_t frame = ~0ull;
-    if (frame != R.frame || last.addr != b.addr || last.size != b.size || std::memcmp(g_now.bytes.data() + last.at, mem::ptr(b.addr), b.size)) last = {b.addr, b.size, g_now.keep(mem::ptr(b.addr), b.size)};
+    const uint8_t* from = shadow_blocks::read_moving(b.addr, b.size);
+    if (frame != R.frame || last.addr != b.addr || last.size != b.size || std::memcmp(g_now.bytes.data() + last.at, from, b.size)) last = {b.addr, b.size, g_now.keep(from, b.size)};
     frame = R.frame;
     return last.at;
 }
