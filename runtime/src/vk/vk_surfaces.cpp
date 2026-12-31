@@ -237,6 +237,7 @@ void drc_physical(uint32_t& w, uint32_t& h) {
 static std::atomic<bool> g_sharp_shadows{false};
 static std::atomic<float> g_sun_scale{1.0f};
 enum class SunRoom { NotAsked, Yes, No };
+static std::atomic<bool> g_level_loaded{false};  // once in this session: the game holds its memory
 static std::atomic<SunRoom> g_sun_room{SunRoom::NotAsked};  // asked once when the option comes on: the size never changes in the middle of play
 float sun_map_scale() { return g_sun_scale; }
 bool sharp_shadows() { return g_sharp_shadows.load(std::memory_order_relaxed); }
@@ -260,8 +261,9 @@ static bool room_for_larger_sun_maps() {
     if (SunRoom known = g_sun_room; known != SunRoom::NotAsked) return known == SunRoom::Yes;
     if (!R.props.limits.maxImageDimension2D) return true;  // no device yet: not the moment to ask
     constexpr int kSpare = 96;   // below this the textures are given back too (evict_textures)
-    constexpr int kGame = 1040;  // what the game takes from its start to Port Prisma (Tegra X1, 1080p, 1529 MB available before, 489 there)
-    const int room = memory_room(), needed = kSpare + 45 + (rp::enabled() ? 24 * rp::multiplier() : 0) + std::max(0, kGame - memory_taken());
+    constexpr int kGame = 1040;  // what app and game take up to Port Prisma (Tegra X1, 1080p: 1529 MB available with the app closed, 489 there)
+    const int room = memory_room(), to_come = g_level_loaded ? 0 : std::max(0, kGame - memory_taken(room));
+    const int needed = kSpare + 45 + (rp::enabled() ? 24 * rp::multiplier() : 0) + to_come;
     // interpolated pictures put up to four pieces of a map side by side (reproj_shading.h)
     const bool fits = R.props.limits.maxImageDimension2D >= 4 * 2048 && (g_sun_scale != 1.0f || room < 0 || room >= needed);
     SunRoom before = SunRoom::NotAsked;
@@ -271,6 +273,7 @@ static bool room_for_larger_sun_maps() {
 }
 bool sharp_shadows_left_out() { return sharp_shadows() && shadows() && !room_for_larger_sun_maps(); }
 static void latch_sun_scale() {
+    if ((game_state::now() & (game_state::kReady | game_state::kTitle)) == game_state::kReady) g_level_loaded = true;
     const bool on = sharp_shadows() && shadows();
     if (!on) g_sun_room = SunRoom::NotAsked;
     set_sun_scale(on && room_for_larger_sun_maps() ? 2.0f : 1.0f);

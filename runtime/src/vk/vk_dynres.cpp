@@ -96,7 +96,7 @@ static std::atomic<int> g_room_at_start{-1};
 void set_memory_threshold(int mb) {
     if (g_mem_threshold.exchange(mb) < 0) g_room_at_start = memory_room();
 }
-int memory_taken() { return g_room_at_start < 0 ? 0 : std::max(0, g_room_at_start - memory_room()); }
+int memory_taken(int room) { return g_room_at_start < 0 ? 0 : std::max(0, g_room_at_start - room); }
 namespace {
 // the room above the low-memory line: Java's reading (every 2 s) or, fresher, MemAvailable read here every
 // 250 ms against Java's line, the lower of both (a load can eat 300 MB in 4 s: Tegra X1, 2026-11-02)
