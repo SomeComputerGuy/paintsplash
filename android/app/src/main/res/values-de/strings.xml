@@ -490,7 +490,7 @@
     <string name="backup_states_older_app">Einige Speicherstände stammen aus einer älteren Version der App, können nicht geladen werden und wurden nicht wiederhergestellt.</string>
     <string name="backup_states_newer_app">Einige Speicherstände stammen aus einer neueren Version der App und wurden nicht wiederhergestellt.</string>
     <string name="backup_states_damaged">Einige Speicherstand-Dateien sind beschädigt und wurden nicht wiederhergestellt.</string>
-    <string name="backup_imported_save">Spielstand wiederhergestellt. Den vorigen findest du weiter unter „Wiederherstellen“.</string>
+    <string name="backup_imported_save">Spielstand wiederhergestellt. Den vorigen findest du unter „Frühere Spielstände“.</string>
     <string name="backup_imported_settings">Einstellungen wiederhergestellt.</string>
     <string name="backup_restarts">Das Spiel startet jetzt neu.</string>
     <string name="backup_failed">Fehlgeschlagen: %1$s</string>

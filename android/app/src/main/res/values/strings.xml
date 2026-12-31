@@ -480,7 +480,7 @@
     <string name="backup_states_older_app">Some save states were made by an older version of the app, can\'t be loaded and were not restored.</string>
     <string name="backup_states_newer_app">Some save states were made by a newer version of the app and were not restored.</string>
     <string name="backup_states_damaged">Some save state files are damaged and were not restored.</string>
-    <string name="backup_imported_save">Game save restored. The one before is still there under Restore.</string>
+    <string name="backup_imported_save">Game save restored. The one before is still there under Earlier saves.</string>
     <string name="backup_imported_settings">Settings restored.</string>
     <string name="backup_restarts">The game restarts now.</string>
     <string name="backup_failed">Failed: %1$s</string>

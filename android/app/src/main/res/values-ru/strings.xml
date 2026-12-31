@@ -476,7 +476,7 @@
     <string name="backup_states_older_app">Некоторые слоты сохранений сделаны в более старой версии приложения, их нельзя загрузить, и они не восстановлены.</string>
     <string name="backup_states_newer_app">Некоторые слоты сохранений сделаны в более новой версии приложения и не восстановлены.</string>
     <string name="backup_states_damaged">Некоторые файлы слотов повреждены и не восстановлены.</string>
-    <string name="backup_imported_save">Сохранение игры восстановлено. Прежнее осталось в разделе «Восстановить».</string>
+    <string name="backup_imported_save">Сохранение игры восстановлено. Прежнее осталось в разделе «Прежние сохранения».</string>
     <string name="backup_imported_settings">Настройки восстановлены.</string>
     <string name="backup_restarts">Игра сейчас перезапустится.</string>
     <string name="backup_failed">Не удалось: %1$s</string>

@@ -485,7 +485,7 @@
     <string name="backup_states_older_app">古いバージョンのアプリで作られた途中セーブは読み込めないため、スキップしました。</string>
     <string name="backup_states_newer_app">新しいバージョンのアプリで作られた途中セーブは読み込めないため、スキップしました。</string>
     <string name="backup_states_damaged">こわれている途中セーブは読み込めないため、スキップしました。</string>
-    <string name="backup_imported_save">セーブデータを復元しました。前のデータは「復元」に残っています。</string>
+    <string name="backup_imported_save">セーブデータを復元しました。前のデータは「以前のセーブデータ」に残っています。</string>
     <string name="backup_imported_settings">設定を復元しました。</string>
     <string name="backup_restarts">ゲームを再起動します。</string>
     <string name="backup_failed">失敗しました：%1$s</string>

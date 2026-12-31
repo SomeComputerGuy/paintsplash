@@ -151,11 +151,14 @@
 
 ## Saves
 
-- Save states
+- Save states, each can be deleted (Saves, Save states)
 - Continue where I left off
+- The last five game saves are kept by themselves: each time you save in the game, the save before it is put aside. Bring one back under Saves, Earlier saves; the save you had then goes into the list
 - Backup and restore
+- A game save from the Cemu emulator: choose Cemu's folder under Saves, Restore, and the whole save comes in at once. A save from another region or a damaged one is refused, and the app says why
 - Your own folders
 - Portable mode on a computer
+- In the settings, a dot marks each option that is not at its default; Reset this page puts the options of one page back. With a profile, its values count as the default
 - Restart button in the settings (Game, If something goes wrong)
 - Safe mode
 

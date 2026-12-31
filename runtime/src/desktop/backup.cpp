@@ -57,6 +57,8 @@ using cemu_save::save_name;
 
 bool plain(const std::string& name) { return !name.empty() && name != "." && name != ".." && name.find_first_of("/\\") == name.npos; }
 
+constexpr const char* kDay = "%Y-%m-%d %H:%M:%S";
+
 std::string stamp(const char* format, time_t at) {
     struct tm t;
     char out[64];
@@ -434,7 +436,7 @@ void forget() {
 
 std::vector<Kept> kept() {
     std::vector<Kept> out;
-    for (const kept_saves::Kept& k : kept_saves::list(g_data)) out.push_back({k.folder.string(), places::day(k.saved)});
+    for (const kept_saves::Kept& k : kept_saves::list(g_data)) out.push_back({k.folder.string(), stamp(kDay, k.saved)});
     for (const fs::path& f : kept_folders()) {
         struct tm t{};
         const std::string at = f.filename().string().substr(strlen(kKept));
@@ -442,7 +444,7 @@ std::vector<Kept> kept() {
         t.tm_year -= 1900;
         t.tm_mon--;
         t.tm_isdst = -1;
-        out.push_back({f.string(), dated ? places::day(mktime(&t)) : "", true});
+        out.push_back({f.string(), dated ? stamp(kDay, mktime(&t)) : "", true});
     }
     return out;
 }

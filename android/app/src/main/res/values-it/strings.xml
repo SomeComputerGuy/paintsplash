@@ -490,7 +490,7 @@
     <string name="backup_states_older_app">Alcuni stati sono di una versione precedente dell\'app, non si possono caricare e non sono stati ripristinati.</string>
     <string name="backup_states_newer_app">Alcuni stati sono di una versione più recente dell\'app e non sono stati ripristinati.</string>
     <string name="backup_states_damaged">Alcuni file di stato sono danneggiati e non sono stati ripristinati.</string>
-    <string name="backup_imported_save">Salvataggio ripristinato. Quello di prima resta disponibile in Ripristina.</string>
+    <string name="backup_imported_save">Salvataggio ripristinato. Quello di prima resta disponibile in Salvataggi precedenti.</string>
     <string name="backup_imported_settings">Impostazioni ripristinate.</string>
     <string name="backup_restarts">Il gioco ora si riavvia.</string>
     <string name="backup_failed">Non riuscito: %1$s</string>

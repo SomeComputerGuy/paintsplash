@@ -485,7 +485,7 @@
     <string name="backup_states_older_app">Alguns estados guardados são de uma versão mais antiga da aplicação, não podem ser carregados e não foram repostos.</string>
     <string name="backup_states_newer_app">Alguns estados guardados são de uma versão mais recente da aplicação e não foram repostos.</string>
     <string name="backup_states_damaged">Alguns ficheiros de estados guardados estão danificados e não foram repostos.</string>
-    <string name="backup_imported_save">Jogo guardado reposto. O anterior continua disponível em Repor.</string>
+    <string name="backup_imported_save">Jogo guardado reposto. O anterior continua disponível em Jogos guardados anteriores.</string>
     <string name="backup_imported_settings">Definições repostas.</string>
     <string name="backup_restarts">O jogo reinicia agora.</string>
     <string name="backup_failed">Falhou: %1$s</string>

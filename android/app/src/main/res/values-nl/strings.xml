@@ -485,7 +485,7 @@
     <string name="backup_states_older_app">Sommige save states zijn gemaakt met een oudere versie van de app, kunnen niet worden geladen en zijn niet hersteld.</string>
     <string name="backup_states_newer_app">Sommige save states zijn gemaakt met een nieuwere versie van de app en zijn niet hersteld.</string>
     <string name="backup_states_damaged">Sommige save state-bestanden zijn beschadigd en zijn niet hersteld.</string>
-    <string name="backup_imported_save">Spel-save hersteld. De vorige blijft beschikbaar onder Herstellen.</string>
+    <string name="backup_imported_save">Spel-save hersteld. De vorige blijft beschikbaar onder Eerdere saves.</string>
     <string name="backup_imported_settings">Instellingen hersteld.</string>
     <string name="backup_restarts">Het spel herstart nu.</string>
     <string name="backup_failed">Mislukt: %1$s</string>
