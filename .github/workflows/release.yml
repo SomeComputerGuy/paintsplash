@@ -131,18 +131,20 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
-          APK="paintsplash-arm64-v8a-$TAG.apk"; X64="paintsplash-x86_64-$TAG.apk"; APPIMAGE="paintsplash-linux-x86_64-$TAG.AppImage"; TAR="paintsplash-linux-x86_64-$TAG.tar.gz"; ARM="paintsplash-linux-aarch64-$TAG.AppImage"; ARMTAR="paintsplash-linux-aarch64-$TAG.tar.gz"; ZIP="paintsplash-windows-x86_64-$TAG.zip"; ARMZIP="paintsplash-windows-aarch64-$TAG.zip"; ls -la "$APK" "$X64" "$APPIMAGE" "$TAR" "$ARM" "$ARMTAR" "$ZIP" "$ARMZIP"
+          APK="paintsplash-arm64-v8a-$TAG.apk"; X64="paintsplash-x86_64-$TAG.apk"; APPIMAGE="paintsplash-linux-x86_64-$TAG.AppImage"; TAR="paintsplash-linux-x86_64-$TAG.tar.gz"; ARM="paintsplash-linux-aarch64-$TAG.AppImage"; ARMTAR="paintsplash-linux-aarch64-$TAG.tar.gz"; FLATPAK="paintsplash-linux-x86_64-$TAG.flatpak"; ARMFLATPAK="paintsplash-linux-aarch64-$TAG.flatpak"; ZIP="paintsplash-windows-x86_64-$TAG.zip"; ARMZIP="paintsplash-windows-aarch64-$TAG.zip"; ls -la "$APK" "$X64" "$APPIMAGE" "$TAR" "$FLATPAK" "$ARM" "$ARMTAR" "$ARMFLATPAK" "$ZIP" "$ARMZIP"
           NOTES="Bring your own decrypted copy of Paper Mario: Color Splash as a .wua archive. Install the APK, pick your game, and the app prepares it on your device.
 
           Almost every device needs $APK. $X64 is only for devices with an Intel or AMD processor.
 
           Linux (x86_64, Ubuntu 22.04 or newer and others of that age): $APPIMAGE. Make it executable and start it. $TAR holds the same program as a folder. For Linux on a 64-bit ARM processor: $ARM or $ARMTAR.
 
+          Steam Deck, or Linux with Flatpak: $FLATPAK. Open it to install it. On a 64-bit ARM processor: $ARMFLATPAK.
+
           Windows 10 or 11 (64 bit): $ZIP. Unpack the folder and start PaintSplash.exe. $ARMZIP is only for Windows 11 PCs with an ARM processor (Snapdragon) and has not been tested on a real device yet."
           [ "$(cat paintsplash-*.code | wc -l)" -eq 6 ] || { echo "a code mark is missing"; exit 1; }
           PRE=""; case "$TAG" in *-*) PRE="--prerelease";; esac
           gh release view "$TAG" > /dev/null || gh release create "$TAG" --draft --verify-tag --title "Paint Splash $TAG" $PRE --notes "$NOTES"
-          gh release upload "$TAG" "$APK" "$X64" "$APPIMAGE" "$TAR" "$ARM" "$ARMTAR" "$ZIP" "$ARMZIP" --clobber
+          gh release upload "$TAG" "$APK" "$X64" "$APPIMAGE" "$TAR" "$FLATPAK" "$ARM" "$ARMTAR" "$ARMFLATPAK" "$ZIP" "$ARMZIP" --clobber
           gh release view "$TAG" --json body -q .body > body.txt
           cut -d' ' -f1-3 paintsplash-*.code > ours.txt
           { grep -vFf ours.txt body.txt || true; echo; cat paintsplash-*.code; } > notes.txt

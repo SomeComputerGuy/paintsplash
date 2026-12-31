@@ -8,7 +8,7 @@
 - Android TV
 - Windows
 - Windows on ARM
-- Linux
+- Linux, as an AppImage, a Flatpak or a plain folder
 - Mac
 
 ## Game versions

@@ -79,6 +79,7 @@
     <string name="update_info">A nova versão vem da página do projeto no GitHub. Antes de a instalar, o Paint Splash verifica se o ficheiro está completo e é igual ao que lá foi publicado.</string>
     <string name="pc_update_folder">Esta cópia do Paint Splash não consegue substituir os seus próprios ficheiros aqui:\n%1$s\n\nPodes transferir a nova versão do GitHub:\n%2$s</string>
     <string name="pc_update_flatpak">O Paint Splash está instalado como Flatpak, por isso é o sistema que o substitui. Transfere o novo ficheiro .flatpak do GitHub, fecha o Paint Splash e abre o ficheiro para o instalar:\n%1$s\n\nO teu jogo, as gravações e as definições mantêm-se.</string>
+    <string name="pc_update_flatpak">O Paint Splash está instalado como Flatpak, por isso é o sistema que o substitui. Transfere o novo ficheiro .flatpak do GitHub, fecha o Paint Splash e abre o ficheiro para o instalar:\n%1$s\n\nO teu jogo, as gravações e as definições mantêm-se.</string>
     <string name="pc_update_page">Podes transferir a nova versão do GitHub:\n%1$s</string>
     <string name="pc_update_open">Abrir página</string>
     <string name="pc_update_curl">Para procurar atualizações, o Paint Splash precisa da biblioteca de sistema libcurl, que não foi encontrada. Instala-a ou transfere as novas versões do GitHub:\n%1$s</string>

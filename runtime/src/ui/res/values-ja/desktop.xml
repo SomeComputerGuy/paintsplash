@@ -79,6 +79,7 @@
     <string name="update_info">新しいバージョンはGitHubのプロジェクトのページから届きます。インストールの前に、ファイルが完全で、公開されているものと同じかを確認します。</string>
     <string name="pc_update_folder">この場所ではPaint Splashのファイルを入れかえることができません:\n%1$s\n\n新しいバージョンはGitHubからダウンロードできます:\n%2$s</string>
     <string name="pc_update_flatpak">Paint SplashはFlatpakとしてインストールされているため、システムが入れかえます。GitHubから新しい.flatpakファイルをダウンロードし、Paint Splashを終了してから、ファイルを開いてインストールしてください:\n%1$s\n\nゲーム、セーブデータ、設定はそのまま残ります。</string>
+    <string name="pc_update_flatpak">Paint SplashはFlatpakとしてインストールされているため、システムが入れかえます。GitHubから新しい.flatpakファイルをダウンロードし、Paint Splashを終了してから、ファイルを開いてインストールしてください:\n%1$s\n\nゲーム、セーブデータ、設定はそのまま残ります。</string>
     <string name="pc_update_page">新しいバージョンはGitHubからダウンロードできます:\n%1$s</string>
     <string name="pc_update_open">ページを開く</string>
     <string name="pc_update_curl">アップデートを確認するには、システムのライブラリlibcurlが必要ですが、見つかりませんでした。インストールするか、新しいバージョンをGitHubからダウンロードしてください:\n%1$s</string>

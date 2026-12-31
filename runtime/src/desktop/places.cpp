@@ -1,6 +1,9 @@
 #include "places.h"
 
 #include <SDL3/SDL.h>
+#ifdef __linux__
+#include <sys/xattr.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -91,7 +94,29 @@ bool from_hidden_copy() {
 #endif
 }
 
-std::string shown(const fs::path& path) { return fs::path(path).make_preferred().string(); }
+bool in_flatpak() {
+    static const bool flatpak = SDL_GetSandbox() == SDL_SANDBOX_FLATPAK;
+    return flatpak;
+}
+
+std::string shown(const fs::path& path) {
+#ifdef __linux__
+    // what the player chose is under /run/user/ID/doc in a Flatpak; the portal tells where it really is
+    if (in_flatpak() && path.is_absolute()) {
+        fs::path at = path.lexically_normal(), below;
+        if (!at.has_filename()) at = at.parent_path();
+        for (char real[4096]; at.has_relative_path(); at = at.parent_path()) {
+            const ssize_t n = getxattr(at.c_str(), "user.document-portal.host-path", real, sizeof real);
+            if (n > 0) {
+                const fs::path found = std::string(real, strnlen(real, (size_t)n));
+                return (below.empty() ? found : found / below).string();
+            }
+            below = below.empty() ? at.filename() : at.filename() / below;
+        }
+    }
+#endif
+    return fs::path(path).make_preferred().string();
+}
 
 std::string label(Kind kind) {
     static const char* const names[] = {"opt_group_files", "folder_save", "opt_page_states", "backup_import_settings"};

@@ -42,7 +42,7 @@ void write(const std::string& file) {
     work("backup_exporting", [file, parts = g_parts]() -> std::function<void()> {
         const std::string error = backup::write(file, parts);
         return [error, file] {
-            tell_now(error.empty() ? text("backup_exported", {file}) : text("backup_failed", {error}), "backup_title");
+            tell_now(error.empty() ? text("backup_exported", {places::shown(file)}) : text("backup_failed", {error}), "backup_title");
         };
     });
 }
@@ -53,8 +53,9 @@ void choose_file() {
         namespace fs = std::filesystem;
         if (opened && files.empty()) return;
         const char* home = SDL_GetUserFolder(SDL_FOLDER_HOME);
-        fs::path to = opened ? fs::path(files[0]) : (home ? fs::path(home) : places::all().at(folders::Kind::Save)) / name;
-        if (to.extension() != ".zip") to += ".zip";
+        const bool flatpak = places::in_flatpak();  // there the home folder is empty and gone at the end, and a chosen file must keep its name
+        fs::path to = opened ? fs::path(files[0]) : (flatpak ? places::all().at(folders::Kind::Save).parent_path() : home ? fs::path(home) : places::all().at(folders::Kind::Save)) / name;
+        if (to.extension() != ".zip" && !(opened && flatpak)) to += ".zip";
         write(to.string());
     });
 }

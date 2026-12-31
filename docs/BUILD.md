@@ -37,9 +37,10 @@ cmake -S . -B build/linux -G Ninja -DCMAKE_BUILD_TYPE=Release -DPAINTSPLASH_DESK
   -DCMAKE_EXE_LINKER_FLAGS=-static-libstdc++ -DGLSLC=/path/to/glslc
 ninja -C build/linux paintsplash
 tools/linux/package.sh build/linux out VERSION
+tools/linux/flatpak.sh out VERSION
 ```
 
-The program is `build/linux/paintsplash`; `package.sh` makes the AppImage and the `.tar.gz` in `out`.
+The program is `build/linux/paintsplash`; `package.sh` makes the AppImage and the `.tar.gz` in `out`, and `flatpak.sh` puts the program from the `.tar.gz` into a Flatpak.
 
 ## Windows
 

@@ -70,7 +70,8 @@ Download it from the [releases page](https://github.com/SomeComputerGuy/paintspl
 | --- | --- |
 | Android phone, handheld or TV box | `arm64-v8a` .apk |
 | Windows PC | `windows-x86_64` .zip |
-| Linux PC | `linux-x86_64` .AppImage |
+| Linux PC | `linux-x86_64` .AppImage or .flatpak |
+| Steam Deck | `linux-x86_64` .flatpak |
 | Mac with Apple silicon | `macos-arm64` .zip |
 | Mac with Intel processor | `macos-x86_64` .zip |
 
@@ -93,7 +94,7 @@ Every computer also needs a graphics driver with Vulkan.
 - **Windows 11 on ARM:** `windows-aarch64`
 - **Linux on 64-bit ARM:** `linux-aarch64`
 
-**Linux:** both versions also come as .tar.gz. Unpack it and start `paintsplash`.
+**Linux:** both versions come as .AppImage, .flatpak and .tar.gz. For the .tar.gz, unpack it and start `paintsplash`.
 
 </details>
 
@@ -127,6 +128,13 @@ Have one of these, or another Android device? Tell us how it went!
 - **Windows:** unpack the whole folder and start `PaintSplash.exe`.
   - If a blue warning pops up, choose **More info**, then **Run anyway**.
 - **Linux:** make the AppImage executable and start it.
+  - **Flatpak:** open the .flatpak file with your software center and install it, or run `flatpak install --user` with the file name. Then start Paint Splash from the app menu. The first installation also downloads the runtime it needs from Flathub.
+- **Steam Deck:** not yet tried on a real one.
+  - Switch to **Desktop Mode** and download the .flatpak file.
+  - Double-click it and choose **Install** in Discover.
+  - Start Paint Splash from the app menu, pick your game there and let it get ready.
+  - Close it, right-click it in the app menu and choose **Add to Steam**.
+  - Go back to **Game Mode**. You find it in your library under **Non-Steam**.
 - **Mac:** unpack it and open `PaintSplash`.
   - macOS blocks it the first time, because the app is not notarized by Apple. Click **Done**.
   - Then open **System Settings > Privacy & Security** and click **Open Anyway**.
@@ -152,6 +160,7 @@ Have one of these, or another Android device? Tell us how it went!
 - **Android:** `Android/data/io.github.somecomputerguy.paintsplash/files` (the settings stay inside the app)
 - **Windows:** `%LOCALAPPDATA%\PaintSplash\data`
 - **Linux:** `~/.local/share/paintsplash`, or under `XDG_DATA_HOME` if you set it
+  - **Flatpak:** `~/.var/app/io.github.somecomputerguy.paintsplash/data/paintsplash`. It does not see what the AppImage has saved: use **Back up** in the one and **Restore** in the other.
 - **Mac:** `~/Library/Application Support/PaintSplash`
 
 **Using your own folders**, for example on another drive:
@@ -178,6 +187,7 @@ The first time you open Paint Splash, it asks whether to check for updates each 
 - **Android:** You need to give Paint Splash permission to install apps once. When it asks for this, choose **Open settings** and turn on the switch for Paint Splash.
   - On Android 11 or older, Android also asks you to confirm each update.
 - **Windows, Linux, and macOS:** Paint Splash replaces its own files and restarts. Your game, saves and settings stay where they are.
+  - **Flatpak:** it tells you about a new version and opens the download page. Install the new file like the first one. Your game, saves and settings stay.
   - The folder, app, or AppImage keeps its original name, so an old version number in the name may not match the version inside. **Settings > Game > Updates** shows the version you have.
   - If Paint Splash can't change files in its own folder, it tells you and offers to open the download page instead.
   - On a Mac, move the app to another folder (such as Applications) at least once, or it won't be able to update itself.

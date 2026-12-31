@@ -34,7 +34,7 @@ jobs:
           echo 'Acquire::Retries "3"; Acquire::http::Timeout "30"; Acquire::https::Timeout "30";' > /etc/apt/apt.conf.d/80-ci-timeouts
           apt-get update
           apt-get install -y --no-install-recommends ca-certificates curl git python3 file xz-utils zstd cmake ninja-build make nasm pkg-config \
-            g++-12 imagemagick squashfs-tools desktop-file-utils zlib1g-dev libasound2-dev libpulse-dev libpipewire-0.3-dev \
+            g++-12 imagemagick squashfs-tools desktop-file-utils flatpak appstream appstream-compose zlib1g-dev libasound2-dev libpulse-dev libpipewire-0.3-dev \
             libdecor-0-dev libdbus-1-dev libudev-dev libegl-dev libgles-dev libwayland-dev wayland-protocols libxkbcommon-dev libx11-dev \
             libxext-dev libxcursor-dev libxi-dev libxrandr-dev libxrender-dev libxss-dev libxtst-dev libxfixes-dev
 
@@ -98,6 +98,7 @@ jobs:
       - name: Package and legal check
         run: |
           tools/linux/package.sh build/linux out "$VERSION"
+          tools/linux/flatpak.sh out "$VERSION"
           tar -xzOf out/*.tar.gz --wildcards '*/recomplauncher.json' | python3 -m json.tool > /dev/null
           sh tools/release/code_mark.sh build/linux paintsplash-linux-${{ matrix.cpu }} > out/paintsplash-linux-${{ matrix.cpu }}.code
 

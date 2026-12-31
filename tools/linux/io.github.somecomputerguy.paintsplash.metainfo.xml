@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.somecomputerguy.paintsplash</id>
+  <name>Paint Splash</name>
+  <summary>Play Paper Mario: Color Splash from your own copy of the game</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MPL-2.0</project_license>
+  <developer id="io.github.somecomputerguy">
+    <name>SomeComputerGuy</name>
+  </developer>
+  <description>
+    <p>Paint Splash runs Paper Mario: Color Splash natively on computers and Android devices. It is unofficial and not connected to Nintendo.</p>
+    <p>It contains no part of the game. You need your own decrypted copy of the game as a .wua archive. The first start prepares it for your computer, which takes several minutes.</p>
+    <ul>
+      <li>The whole game in one window, or a second window with the GamePad screen</li>
+      <li>Keyboard, mouse and game controllers</li>
+      <li>Save states, mods, and backups of your save and settings</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">io.github.somecomputerguy.paintsplash.desktop</launchable>
+  <url type="homepage">https://github.com/SomeComputerGuy/paintsplash</url>
+  <url type="bugtracker">https://github.com/SomeComputerGuy/paintsplash/issues</url>
+  <content_rating type="oars-1.1">
+    <content_attribute id="violence-cartoon">mild</content_attribute>
+  </content_rating>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

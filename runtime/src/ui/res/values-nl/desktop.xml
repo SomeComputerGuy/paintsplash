@@ -79,6 +79,7 @@
     <string name="update_info">De nieuwe versie komt van de GitHub-pagina van het project. Voor het installeren controleert Paint Splash of het bestand compleet is en hetzelfde is als het bestand dat daar staat.</string>
     <string name="pc_update_folder">Deze kopie van Paint Splash kan zijn eigen bestanden hier niet vervangen:\n%1$s\n\nJe kunt de nieuwe versie downloaden van GitHub:\n%2$s</string>
     <string name="pc_update_flatpak">Paint Splash is geïnstalleerd als Flatpak, dus je systeem vervangt het. Download het nieuwe .flatpak-bestand van GitHub, sluit Paint Splash en open het bestand om het te installeren:\n%1$s\n\nJe spel, saves en instellingen blijven staan.</string>
+    <string name="pc_update_flatpak">Paint Splash is geïnstalleerd als Flatpak, dus je systeem vervangt het. Download het nieuwe .flatpak-bestand van GitHub, sluit Paint Splash en open het bestand om het te installeren:\n%1$s\n\nJe spel, saves en instellingen blijven staan.</string>
     <string name="pc_update_page">Je kunt de nieuwe versie downloaden van GitHub:\n%1$s</string>
     <string name="pc_update_open">Pagina openen</string>
     <string name="pc_update_curl">Om naar updates te zoeken heeft Paint Splash de systeembibliotheek libcurl nodig, en die is niet gevonden. Installeer die of download nieuwe versies van GitHub:\n%1$s</string>

@@ -70,7 +70,7 @@ update_install::Program find_program() {
 
 update::Package package() {
 #ifdef __linux__
-    const char* const ending = g_program.kind == Kind::Image ? ".AppImage" : ".tar.gz";
+    const char* const ending = places::in_flatpak() ? ".flatpak" : g_program.kind == Kind::Image ? ".AppImage" : ".tar.gz";
 #else
     const char* const ending = ".zip";
 #endif
@@ -324,13 +324,13 @@ void clean_up() {
     tries--;
 }
 
-bool can_install() { return !g_program.file.empty() && !places::from_hidden_copy() && update_install::can_replace(g_program); }
+bool can_install() { return !g_program.file.empty() && !places::in_flatpak() && !places::from_hidden_copy() && update_install::can_replace(g_program); }
 
 std::string title(const update::Release& r) { return text("update_new_title", {r.version}); }
 
 std::string about(const update::Release& r) {
     return text("update_new_text", {build::version(), megabytes(r.size)}) + (r.prepares ? "\n\n" + text("update_maybe_whole") : "") +
-           "\n\n" + (can_install() ? text("update_states") : text("pc_update_folder", {places::shown(g_program.file.parent_path()), kPage}));
+           "\n\n" + (can_install() ? text("update_states") : places::in_flatpak() ? text("pc_update_flatpak", {kPage}) : text("pc_update_folder", {places::shown(g_program.file.parent_path()), kPage}));
 }
 
 void install_at_restart(const update::Release& r) { keep(r, true); }
