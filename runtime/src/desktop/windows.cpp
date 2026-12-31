@@ -280,7 +280,7 @@ bool create(ANativeWindow& w, const char* title, const Frame& frame, SDL_Window*
 #endif
     // Wayland tells on which of several displays a window is once it is shown
     if (&w == &g_game && ((flags() & SDL_WINDOW_HIDDEN) || !several_displays())) match_display();
-    if (frame.fullscreen && SDL_GetWindowFullscreenMode(w.sdl)) keep_display();
+    if (const SDL_DisplayMode* const mode = frame.fullscreen ? SDL_GetWindowFullscreenMode(w.sdl) : nullptr) keep_display(*mode);
     frame.apply(w.sdl);
     read_size(w);
     return true;
