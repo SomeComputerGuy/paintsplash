@@ -49,6 +49,7 @@
 #include "runtime.h"
 #include "sound_volume.h"
 #include "thing_cards.h"
+#include "title_skip.h"
 #include "tv_sound.h"
 #include "under_page.h"
 #include "unused_cards.h"
@@ -708,6 +709,7 @@ void init(const std::string& gameDir) {
     builtin("patch_title_view.asm", kCsTitleViewAsm, "title view");
     builtin("patch_film_end.asm", kCsFilmEndAsm, "opening film end");
     builtin("patch_intro_skip.asm", intro_skip::kPatch, "intro film");
+    builtin("patch_title_skip.asm", title_skip::patch().c_str(), "end of the title animation");
     builtin("patch_opening_skip.asm", opening_skip::patch().c_str(), "start after the opening");
     builtin("patch_card_shuffle.asm", card_shuffle::patch().c_str(), "shuffled cards");
     builtin("patch_instant_text.asm", instant_text::kPatch, "instant text");

@@ -90,6 +90,7 @@
 
 - Skip the opening fade
 - Intro Skip
+- A skips the title animation
 - Skip the Port Prisma opening
 - Shuffled cards by a number
 - Instant text
