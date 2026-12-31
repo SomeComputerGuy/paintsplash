@@ -2826,10 +2826,13 @@ void fg_read_shown() {
     std::lock_guard<std::mutex> wl(g_window_mutex);
     if (!g_display_timing || !g_sc.sc || g_sc.stale) return;
     VkPastPresentationTimingGOOGLE t[16];
-    uint32_t n = 16;
+    uint32_t n = 0;
     refresh_clock::Clock v;
     {
         std::lock_guard<std::mutex> sl(R.swapchainMutex);
+        // never room for more than there are: gamescope's layer up to 3.16.24 removes as many as there is room for and destroys memory
+        if (vkGetPastPresentationTimingGOOGLE(R.device, g_sc.sc, &n, nullptr) != VK_SUCCESS || !n) return;
+        n = std::min<uint32_t>(n, std::size(t));
         const VkResult r = vkGetPastPresentationTimingGOOGLE(R.device, g_sc.sc, &n, t);
         if (r != VK_SUCCESS && r != VK_INCOMPLETE) return;
     }
