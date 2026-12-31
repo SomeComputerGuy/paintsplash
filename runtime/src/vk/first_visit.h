@@ -163,7 +163,7 @@ void add_kind(const Known& k, const std::shared_ptr<Sight>& s) {
     const auto& programs = k.found.programs;
     s->family = programs[pair->second[0]].family;
     PipelineState kind = s->st;
-    if (k.uses[s->family].empty()) return;               // (shadows too: one in 70 of those made was drawn, and the driver makes them quickly)
+    if (k.uses[s->family].empty()) return;               // (shadows too: about one in 90 of those made was drawn, and the driver makes them quickly)
     kind.cull = kind.frontCCW = 0;                       // each material says which sides it draws
     s->kind = hash_bytes(&kind, sizeof kind, s->family);
     if (!g_seen.insert(s->kind).second) return;
