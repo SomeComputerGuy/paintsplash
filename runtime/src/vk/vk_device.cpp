@@ -2030,7 +2030,8 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
     if (caps.maxImageCount) ci.minImageCount = std::min(ci.minImageCount, caps.maxImageCount);
     ci.imageFormat = fmt.format;
     ci.imageColorSpace = fmt.colorSpace;
-    const int turn = !main && turned_here() ? quarter_turns(caps) : 0;
+    // in HDR the main window too: a display chip may turn a picture by way of a copy with 8 bits, before it knows of HDR
+    const int turn = (!main || inHdr) && turned_here() ? quarter_turns(caps) : 0;
     ci.imageExtent = turned(ext, turn);
     ci.imageArrayLayers = 1;
     ci.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
@@ -2311,6 +2312,11 @@ Screen& enlarged(Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode, boo
     return size ? enlarge(scr, {view_of(scr), scr.img.width, scr.img.height, scr.srgb}, *size, bright, place) : scr;
 }
 
+void turn_push(float* pc, int turn) {
+    constexpr float kTurn[4] = {1, 0, -1, 0};
+    pc[10] = kTurn[turn], pc[11] = turn ? kTurn[turn - 1] : 0;
+}
+
 void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode = 0, float aspect = 0, bool edges = false, std::array<float, 2> cut = {}, int turn = 0, bool shade = false, VkPipeline fullPipe = VK_NULL_HANDLE, VkPipeline fastPipe = VK_NULL_HANDLE) {
     if (!scr.img.image) return;
     float pc[18];
@@ -2332,8 +2338,7 @@ void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent
     pc[6] = shade ? 0 : scr.dark;
     pc[7] = edges ? 1.0f : 0.0f;
     pc[8] = cut[0], pc[9] = cut[1];
-    constexpr float kTurn[4] = {1, 0, -1, 0};
-    pc[10] = kTurn[turn], pc[11] = turn ? kTurn[turn - 1] : 0;
+    turn_push(pc, turn);
     pc[12] = wide_of(scr), pc[13] = pc[12] > 1.01f ? g_dark_sides.load(std::memory_order_relaxed) : 0;
     const bool useFast = fastPipe && !shade && pc[4] == 0.0f && pc[6] == 0.0f && pc[13] == 0.0f && cut[0] == 0.0f && cut[1] == 0.0f &&
                          (float)scr.img.width >= (float)ext.width * std::abs(pc[2]) * 0.96f &&
@@ -2518,6 +2523,7 @@ void look_at_refresh(Swapchain& sc) {
 // record the window image and submit the frame; false if there is no window to present to
 bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* page = nullptr, Composed* composed = nullptr) {
     if (const VkResult r = g_present_failed.exchange(VK_SUCCESS, std::memory_order_acquire); r < 0) swapchain_failed(g_sc, r);
+    else if (r == VK_SUBOPTIMAL_KHR && g_sc.hdr) look_for_turn(g_sc);
     if (!ensure_swapchain(g_sc)) return false;
     request_display_rate(g_sc.window, false);
     if (native_window::covered(g_sc.window) || ((waitNs || g_sc.covered) && !takes_picture(g_sc, waitNs ? kCoveredAfter : 0, 1))) return false;
@@ -2549,29 +2555,30 @@ bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* 
     std::vector<TrimRect> drawnPx;
     if (tvDrawn) drawnPx.push_back(tvPx); if (secondDrawn) drawnPx.push_back(secondPx);
     const bool covered = !page && g_sc.passNoClear && trim_covers(drawnPx, TrimRect{0, 0, (int)g_sc.extent.width, (int)g_sc.extent.height});
+    const VkExtent2D out = turned(g_sc.extent, g_sc.turn);
     VkRenderPassBeginInfo bi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
     bi.renderPass = covered ? g_sc.passNoClear : g_sc.pass;
     bi.framebuffer = covered ? g_sc.fbsNoClear[idx] : g_sc.fbs[idx];
-    bi.renderArea = {{0, 0}, g_sc.extent};
+    bi.renderArea = {{0, 0}, out};
     bi.clearValueCount = 1;
     bi.pClearValues = &clear;
     const ProfName name(what);
     vkCmdBeginRenderPass(cmd, &bi, VK_SUBPASS_CONTENTS_INLINE);
-    VkViewport vp{0, 0, (float)g_sc.extent.width, (float)g_sc.extent.height, 0, 1};
-    VkRect2D sc{{0, 0}, g_sc.extent};
+    VkViewport vp{0, 0, (float)out.width, (float)out.height, 0, 1};
+    VkRect2D sc{{0, 0}, out};
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &sc);
     if (aside && g_sc.pipeline) {
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_sc.pipeline);
-        draw_screen(cmd, *aside, {0, 0, (float)g_sc.extent.width, (float)g_sc.extent.height}, g_sc.extent, 1);
+        draw_screen(cmd, *aside, {0, 0, (float)g_sc.extent.width, (float)g_sc.extent.height}, g_sc.extent, 1, 0, false, {}, g_sc.turn);
     } else if (page) page->draw(cmd, g_sc.pass, g_sc.format, g_sc.extent);
     else if (VkPipeline pipe = covered ? g_sc.pipelineNoClear : g_sc.pipeline) {
         VkPipeline fastPipe = covered ? g_sc.pipelineNoClearFast : g_sc.pipelineFast;
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
-        if (tvDrawn && !hideTv) draw_screen(cmd, tv, g_tv_rect, g_sc.extent, tvMode, 0, false, {}, 0, false, pipe, fastPipe);
-        if (backdrop) draw_screen(cmd, R.tv, g_drc_rect, g_sc.extent, 0, 0, false, {}, 0, false, pipe, fastPipe);
-        else if (drcVisible) draw_screen(cmd, pad, drcRect, g_sc.extent, secondMode, 0, false, cut ? g_cut_missing : std::array<float, 2>{}, 0, false, pipe, fastPipe);
-        if (hideTv) draw_screen(cmd, tv, g_tv_rect, g_sc.extent, tvMode, 0, false, {}, 0, false, pipe, fastPipe);
+        if (tvDrawn && !hideTv) draw_screen(cmd, tv, g_tv_rect, g_sc.extent, tvMode, 0, false, {}, g_sc.turn, false, pipe, fastPipe);
+        if (backdrop) draw_screen(cmd, R.tv, g_drc_rect, g_sc.extent, 0, 0, false, {}, g_sc.turn, false, pipe, fastPipe);
+        else if (drcVisible) draw_screen(cmd, pad, drcRect, g_sc.extent, secondMode, 0, false, cut ? g_cut_missing : std::array<float, 2>{}, g_sc.turn, false, pipe, fastPipe);
+        if (hideTv) draw_screen(cmd, tv, g_tv_rect, g_sc.extent, tvMode, 0, false, {}, g_sc.turn, false, pipe, fastPipe);
     }
     vkCmdEndRenderPass(cmd);
     on_complete([free = to.free] { g_acquire_free.push_back(free); });
@@ -2897,6 +2904,7 @@ void fg_show(uint32_t idx, bool paced, int64_t desired, FgSent sent, const VkSub
     g_sc.wished[shownId % 16] = desired;
     const VkResult r = hand_over({g_sc.sc, idx, paced && g_display_timing ? sent.id : 0, g_sc.renderDone[idx], shownId, desired}, drawn, fence);
     if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_ERROR_SURFACE_LOST_KHR) swapchain_failed(g_sc, r);
+    else if (r == VK_SUBOPTIMAL_KHR && g_sc.hdr) look_for_turn(g_sc);
     count_present();
     g_unshown &= ~kMainWindow;
 }
@@ -2975,22 +2983,24 @@ FgShow fg_present(const Image* img, bool timed, bool paced = false, int64_t desi
     const bool noClear = g_sc.passNoClear && g_sc.pipelineNoClear && idx < g_sc.fbsNoClear.size();
     VkClearValue clear{};
     clear.color = {{0, 0, 0, 1}};
+    const VkExtent2D out = turned(g_sc.extent, g_sc.turn);
     VkRenderPassBeginInfo rb{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
     rb.renderPass = noClear ? g_sc.passNoClear : g_sc.pass;
     rb.framebuffer = noClear ? g_sc.fbsNoClear[idx] : g_sc.fbs[idx];
-    rb.renderArea = {{0, 0}, g_sc.extent};
+    rb.renderArea = {{0, 0}, out};
     if (!noClear) {
         rb.clearValueCount = 1;
         rb.pClearValues = &clear;
     }
     vkCmdBeginRenderPass(cmd, &rb, VK_SUBPASS_CONTENTS_INLINE);
-    VkViewport vp{0, 0, (float)g_sc.extent.width, (float)g_sc.extent.height, 0, 1};
-    VkRect2D sc{{0, 0}, g_sc.extent};
+    VkViewport vp{0, 0, (float)out.width, (float)out.height, 0, 1};
+    VkRect2D sc{{0, 0}, out};
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &sc);
     if (VkPipeline pipe = noClear ? g_sc.pipelineNoClear : g_sc.pipeline) {
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
-    float pc[18] = {0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1};  // the whole window; already display encoded
+    float pc[18] = {0, 0, 1, 1};  // the whole window; already display encoded
+    turn_push(pc, g_sc.turn);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_present_layout, 0, 1, &set, 0, nullptr);
     vkCmdPushConstants(cmd, g_present_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, push_size(pc, bright ? 1 / hdr::kKept : 1), pc);
     vkCmdDraw(cmd, 4, 1, 0, 0);
