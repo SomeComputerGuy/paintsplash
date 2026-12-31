@@ -44,6 +44,7 @@
     <string name="opt_shadows_hint">Near only: none far from the camera. Off: none at all. Both are less work for weaker devices.</string>
     <string name="opt_sharp_shadows">Sharper sun shadows</string>
     <string name="opt_sharp_shadows_hint">Cleaner edges on the shadows the sun casts. More work for the graphics chip and more graphics memory.</string>
+    <string name="opt_sharp_shadows_memory">There is too little free memory for this: the shadows stay at their normal size. Turn it off and on again to try once more.</string>
     <string name="opt_hdr">HDR</string>
     <string name="opt_hdr_hint">Shows light that is brighter than white, for example in the sky, on lamps and in effects. Paper, characters and text stay as they are. Pictures made by Lossless Scaling stop at white.</string>
     <string name="opt_hdr_white">HDR: brightness of white</string>

@@ -235,36 +235,43 @@ void drc_physical(uint32_t& w, uint32_t& h) {
 // The game's two sun shadow maps and the depth buffer they share have this size and format, and nothing else does (the idea and
 // this description: Recolored by Flunnk, https://github.com/Flunnk/Recolored, MPL-2.0). All three change together.
 static std::atomic<bool> g_sharp_shadows{false};
-static float g_sun_scale = 1.0f;
-static bool g_sun_refused = false;  // no memory for larger ones: not tried again until the setting changes
-static bool g_sun_larger = false;   // a larger one was made
+static std::atomic<float> g_sun_scale{1.0f};
+enum class SunRoom { NotAsked, Yes, No };
+static std::atomic<SunRoom> g_sun_room{SunRoom::NotAsked};  // asked once when the option comes on: the size never changes in the middle of play
 float sun_map_scale() { return g_sun_scale; }
 bool sharp_shadows() { return g_sharp_shadows.load(std::memory_order_relaxed); }
-void set_sharp_shadows(bool v) { g_sharp_shadows = v; LOG("[gfx] sharper sun shadows %s", v ? "on" : "off"); }
+void set_sharp_shadows(bool v) {
+    if (g_sharp_shadows.exchange(v) != v) g_sun_room = SunRoom::NotAsked;
+    LOG("[gfx] sharper sun shadows %s", v ? "on" : "off");
+}
 bool is_sun_map(const Surface* s) { return s->width == 1024 && s->height == 1024 && s->format == 0x80E && s->slices == 1 && s->mips <= 1; }
 static void set_sun_scale(float to) {
-    if (std::exchange(g_sun_scale, to) == to) return;
+    if (g_sun_scale.exchange(to) == to) return;
     rp::sun_maps_changed();
     forget_remembered_draws();  // their pipelines (pixel_module)
 }
 void refuse_larger_sun_maps() {
-    if (g_sun_scale == 1.0f || g_sun_refused) return;
+    if (g_sun_room.exchange(SunRoom::No) == SunRoom::No) return;
     LOG("[gfx] no memory for sharper sun shadows: the game's own size");
-    g_sun_refused = true;
 }
 // before the larger ones are made: the three pictures grow by 45 MB together, the pieces of the interpolated pictures (reproj_shading.h) by
 // at most 24 MB for each picture shown
 static bool room_for_larger_sun_maps() {
+    if (SunRoom known = g_sun_room; known != SunRoom::NotAsked) return known == SunRoom::Yes;
     constexpr int kSpare = 96;  // below this the textures are given back too (evict_textures)
-    const int room = memory_headroom();
-    return room < 0 || room >= kSpare + 45 + (rp::enabled() ? 24 * rp::multiplier() : 0);
+    const int room = memory_room(), needed = kSpare + 45 + (rp::enabled() ? 24 * rp::multiplier() : 0);
+    // interpolated pictures put up to four pieces of a map side by side (reproj_shading.h)
+    const bool fits = R.props.limits.maxImageDimension2D >= 4 * 2048 && (g_sun_scale != 1.0f || room < 0 || room >= needed);
+    SunRoom before = SunRoom::NotAsked;
+    if (!g_sun_room.compare_exchange_strong(before, fits ? SunRoom::Yes : SunRoom::No)) return before == SunRoom::Yes;
+    if (!fits) LOG("[gfx] sharper sun shadows stay at the game's own size: %d MB free, %d needed", room, needed);
+    return fits;
 }
+bool sharp_shadows_left_out() { return sharp_shadows() && shadows() && !room_for_larger_sun_maps(); }
 void latch_sun_scale() {
     const bool on = sharp_shadows() && shadows();
-    if (!on) g_sun_refused = g_sun_larger = false;
-    // interpolated pictures put up to four pieces of a map side by side (reproj_shading.h)
-    const bool larger = on && !g_sun_refused && R.props.limits.maxImageDimension2D >= 4 * 2048 && (g_sun_larger || room_for_larger_sun_maps());
-    set_sun_scale(larger ? 2.0f : 1.0f);
+    if (!on) g_sun_room = SunRoom::NotAsked;
+    set_sun_scale(on && room_for_larger_sun_maps() ? 2.0f : 1.0f);
 }
 
 void latch_resolution_scale() {
@@ -607,10 +614,7 @@ bool create_surface_image_at(Surface* s, bool forRendering, float scaleOverride)
 }
 
 bool create_surface_image(Surface* s, bool forRendering) {
-    if (create_surface_image_at(s, forRendering, -1.0f)) {
-        g_sun_larger |= s->rscale == 2.0f && is_sun_map(s);
-        return true;
-    }
+    if (create_surface_image_at(s, forRendering, -1.0f)) return true;
     if (!forRendering || !is_sun_map(s) || g_sun_scale == 1.0f) return false;
     refuse_larger_sun_maps();
     set_sun_scale(1.0f);

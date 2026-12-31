@@ -135,6 +135,7 @@ private:
         if (same(pad_scale(best), pad_scale(old_))) best[kPad] = old_.at(kPad);
         for (const auto& [name, value] : best)
             if (old_.at(name) != value) out_.values[name] = value;
+        out_.memory = out_.memory || !b_.shown(old_);
         return with(s == State::Found && out_.values.empty() ? State::Same : s);
     }
 

@@ -42,6 +42,7 @@
     <string name="opt_shadows_hint">Alleen dichtbij: geen ver van de camera. Uit: helemaal geen. Beide zijn minder werk voor zwakkere apparaten.</string>
     <string name="opt_sharp_shadows">Scherpere zonneschaduwen</string>
     <string name="opt_sharp_shadows_hint">Schonere randen bij de schaduwen van de zon. Meer werk voor de grafische chip en meer grafisch geheugen.</string>
+    <string name="opt_sharp_shadows_memory">Er is te weinig vrij geheugen: de schaduwen houden hun normale grootte. Zet dit uit en weer aan om het opnieuw te proberen.</string>
     <string name="opt_hdr">HDR</string>
     <string name="opt_hdr_hint">Toont licht dat feller is dan wit, bijvoorbeeld in de lucht, bij lampen en in effecten. Papier, figuren en tekst blijven zoals ze zijn. Beelden van Lossless Scaling stoppen bij wit.</string>
     <string name="opt_hdr_white">HDR: helderheid van wit</string>

@@ -120,7 +120,7 @@ public:
         LOG("[best] memory: %d MB free, %d stay free, the pictures take %.0f at %.0f %%", memory_.room, memory_.line, memory_.pictures, memory_.scale);
         return memory_;
     }
-    bool shown(const Values& v) override { return !v.at(kSharp) || !v.at(kShadows) || gfx::sun_map_scale() > 1; }
+    bool shown(const Values& v) override { return !v.at(kSharp) || !v.at(kShadows) || !gfx::sharp_shadows_left_out(); }
     bool late() override { return since_ms(g_began) > kLongest * 0.75; }
 
 private:

@@ -45,6 +45,7 @@
     <string name="opt_shadows_hint">Proches : aucune loin de la caméra. Non : aucune ombre. Les deux demandent moins de travail aux appareils modestes.</string>
     <string name="opt_sharp_shadows">Ombres du soleil plus nettes</string>
     <string name="opt_sharp_shadows_hint">Des bords plus propres pour les ombres du soleil. Demande plus de travail à la puce graphique et plus de mémoire graphique.</string>
+    <string name="opt_sharp_shadows_memory">Il n\'y a pas assez de mémoire libre : les ombres gardent leur taille normale. Désactivez puis réactivez l\'option pour réessayer.</string>
     <string name="opt_hdr">HDR</string>
     <string name="opt_hdr_hint">Affiche la lumière plus vive que le blanc, par exemple dans le ciel, les lampes et les effets. Le papier, les personnages et le texte ne changent pas. Les images de Lossless Scaling s\'arrêtent au blanc.</string>
     <string name="opt_hdr_white">HDR : luminosité du blanc</string>

@@ -113,6 +113,7 @@ int shadows();
 void set_shadows(int v);
 bool sharp_shadows();
 void set_sharp_shadows(bool v);
+bool sharp_shadows_left_out();  // on, but there is no memory for the larger maps: the game's own size (any thread)
 int hdr_white();  // cd/m2 (hdr.h)
 void set_hdr_white(int nits);
 void set_hdr_display(bool on);  // the TV picture's display can show HDR now

@@ -45,6 +45,7 @@
     <string name="opt_shadows_hint">Solo cercanas: ninguna lejos de la cámara. No: ninguna sombra. Ambas dan menos trabajo a dispositivos menos potentes.</string>
     <string name="opt_sharp_shadows">Sombras del sol más nítidas</string>
     <string name="opt_sharp_shadows_hint">Bordes más limpios en las sombras que proyecta el sol. Más trabajo para el chip gráfico y más memoria gráfica.</string>
+    <string name="opt_sharp_shadows_memory">No hay suficiente memoria libre: las sombras conservan su tamaño normal. Desactívalo y vuelve a activarlo para intentarlo de nuevo.</string>
     <string name="opt_hdr">HDR</string>
     <string name="opt_hdr_hint">Muestra la luz más brillante que el blanco, por ejemplo en el cielo, las lámparas y los efectos. El papel, los personajes y el texto no cambian. Las imágenes de Lossless Scaling llegan solo hasta el blanco.</string>
     <string name="opt_hdr_white">HDR: brillo del blanco</string>

@@ -42,6 +42,7 @@
     <string name="opt_shadows_hint">Só próximas: nenhuma longe da câmara. Desligado: nenhuma sombra. Ambas dão menos trabalho a dispositivos mais fracos.</string>
     <string name="opt_sharp_shadows">Sombras do sol mais nítidas</string>
     <string name="opt_sharp_shadows_hint">Contornos mais limpos nas sombras criadas pelo sol. Mais trabalho para o chip gráfico e mais memória gráfica.</string>
+    <string name="opt_sharp_shadows_memory">Não há memória livre suficiente: as sombras mantêm o tamanho normal. Desativa e volta a ativar para tentar de novo.</string>
     <string name="opt_hdr">HDR</string>
     <string name="opt_hdr_hint">Mostra a luz mais intensa do que o branco, por exemplo no céu, nas lâmpadas e nos efeitos. O papel, as personagens e o texto ficam iguais. As imagens do Lossless Scaling param no branco.</string>
     <string name="opt_hdr_white">HDR: brilho do branco</string>

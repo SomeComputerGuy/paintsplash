@@ -249,6 +249,14 @@ Row hdr() {
     return r;
 }
 
+Row refilling(Row r) {
+    r.act = [act = std::move(r.act)](int on) {
+        act(on);
+        g_view.refill();
+    };
+    return r;
+}
+
 std::vector<Row> quality() {
     std::vector<std::string> bloom;
     for (int b : kBloom) bloom.push_back(b ? std::to_string(b) + "%" : text("opt_off"));
@@ -256,7 +264,7 @@ std::vector<Row> quality() {
             toggle("opt_depth_of_field", "opt_depth_of_field_hint", "depth_of_field", true),
             choice("opt_bloom", "opt_bloom_hint", "bloom_strength", kBloom, bloom, 100),
             choice("opt_shadows", "opt_shadows_hint", "shadows", kShadows, {text("opt_off"), text("opt_shadows_near"), text("opt_shadows_all")}, 2),
-            toggle("opt_sharp_shadows", "opt_sharp_shadows_hint", "sharp_shadows", false), hdr(),
+            refilling(toggle("opt_sharp_shadows", gfx::sharp_shadows_left_out() ? "opt_sharp_shadows_memory" : "opt_sharp_shadows_hint", "sharp_shadows", false)), hdr(),
             toggle("opt_aniso", "opt_aniso_hint", "aniso", false), toggle("opt_fast_shaders", "opt_fast_shaders_hint", "fast_shaders", false)};
     if (options::saved("hdr", 0)) {
         std::vector<std::string> whites;
@@ -310,14 +318,6 @@ std::vector<Row> advanced() {
              }}};
     if (!gfx::vsync_matters()) rows.erase(rows.begin() + 1);
     return rows;
-}
-
-Row refilling(Row r) {
-    r.act = [act = std::move(r.act)](int on) {
-        act(on);
-        g_view.refill();
-    };
-    return r;
 }
 
 Row aspect() {

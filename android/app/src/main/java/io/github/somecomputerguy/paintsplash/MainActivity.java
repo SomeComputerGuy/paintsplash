@@ -592,6 +592,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Native.start(gameDir(), Folders.save(play).getAbsolutePath(),
                 new File(getNoBackupFilesDir(), "shadercache").getAbsolutePath(), base.getAbsolutePath());
         started = true;
+        checkMemory();
         markFront();
         GameIcons.preload(this);
         GameFont.preload(this);

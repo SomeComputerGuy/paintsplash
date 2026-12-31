@@ -782,6 +782,7 @@ JNI_FN(jint, getOption)(JNIEnv* env, jclass, jstring name) {
     if (n == "fast_shaders") return gfx::fast_shaders();
     if (n == "shadows") return gfx::shadows();
     if (n == "sharp_shadows") return gfx::sharp_shadows();
+    if (n == "sharp_shadows_left_out") return gfx::sharp_shadows_left_out();
     if (n == "hdr_offer") return (int)gfx::hdr_offer();
     if (n == "aniso") return gfx::aniso_enabled();
     if (n == "title_once") return title_view::once();

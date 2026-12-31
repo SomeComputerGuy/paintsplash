@@ -1470,7 +1470,8 @@ final class OptionsMenu extends Dialog {
         choice(R.string.opt_shadows, R.string.opt_shadows_hint,
                new String[] {a.getString(R.string.opt_off), a.getString(R.string.opt_shadows_near), a.getString(R.string.opt_shadows_all)},
                a.shadows(), a::setShadows);
-        toggle(R.string.opt_sharp_shadows, R.string.opt_sharp_shadows_hint, a.prefs.getBoolean("sharp_shadows", false), on -> a.setBool("sharp_shadows", on));
+        toggle(R.string.opt_sharp_shadows, Native.getOption("sharp_shadows_left_out") != 0 ? R.string.opt_sharp_shadows_memory : R.string.opt_sharp_shadows_hint,
+               a.prefs.getBoolean("sharp_shadows", false), on -> a.setBool("sharp_shadows", on));
         boolean hdr = a.prefs.getBoolean("hdr", false);
         int offer = Native.getOption("hdr_offer");
         toggle(R.string.opt_hdr, offer == 1 ? R.string.opt_hdr_no_display : offer == 2 ? R.string.opt_hdr_no_driver : R.string.opt_hdr_hint, hdr, a::setHdr);

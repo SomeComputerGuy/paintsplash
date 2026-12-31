@@ -45,6 +45,7 @@
     <string name="opt_shadows_hint">Только вблизи: без теней вдали от камеры. Выкл.: совсем без теней. Оба варианта снижают нагрузку на слабых устройствах.</string>
     <string name="opt_sharp_shadows">Чёткие тени от солнца</string>
     <string name="opt_sharp_shadows_hint">Более ровные края у теней от солнца. Больше нагрузка на графический чип и больше графической памяти.</string>
+    <string name="opt_sharp_shadows_memory">Для этого слишком мало свободной памяти: тени остаются обычного размера. Чтобы попробовать ещё раз, выключите и снова включите.</string>
     <string name="opt_hdr">HDR</string>
     <string name="opt_hdr_hint">Показывает свет ярче белого: небо, лампы, эффекты. Бумага, персонажи и текст остаются прежними. Кадры Lossless Scaling не ярче белого.</string>
     <string name="opt_hdr_white">HDR: яркость белого</string>

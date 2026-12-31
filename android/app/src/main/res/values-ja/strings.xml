@@ -45,6 +45,7 @@
     <string name="opt_shadows_hint">近くのみ：カメラから遠い影を表示しません。オフ：影を表示しません。どちらも負荷が軽くなります。</string>
     <string name="opt_sharp_shadows">太陽の影をくっきり表示</string>
     <string name="opt_sharp_shadows_hint">太陽の光でできる影のふちがなめらかになります。GPUの負荷とグラフィックメモリーの使用量が増えます。</string>
+    <string name="opt_sharp_shadows_memory">空きメモリが足りないため、影は通常のサイズのままです。もう一度試すには、オフにしてからオンにしてください。</string>
     <string name="opt_hdr">HDR</string>
     <string name="opt_hdr_hint">空や明かり、エフェクトなど、白より明るい光を表示します。紙やキャラクター、文字の見た目は変わりません。Lossless Scalingの画像では白までの明るさになります。</string>
     <string name="opt_hdr_white">HDR：白の明るさ</string>

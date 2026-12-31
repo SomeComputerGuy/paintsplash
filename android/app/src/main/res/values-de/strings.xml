@@ -45,6 +45,7 @@
     <string name="opt_shadows_hint">Nur nahe: keine weit weg von der Kamera. Aus: gar keine. Beides ist weniger Arbeit für schwächere Geräte.</string>
     <string name="opt_sharp_shadows">Schärfere Sonnenschatten</string>
     <string name="opt_sharp_shadows_hint">Sauberere Kanten bei den Schatten der Sonne. Mehr Arbeit für den Grafikchip und mehr Grafikspeicher.</string>
+    <string name="opt_sharp_shadows_memory">Dafür ist zu wenig Speicher frei: Die Schatten behalten ihre normale Größe. Zum erneuten Versuch aus- und wieder einschalten.</string>
     <string name="opt_hdr">HDR</string>
     <string name="opt_hdr_hint">Zeigt Licht, das heller als Weiß ist, zum Beispiel am Himmel, an Lampen und in Effekten. Papier, Figuren und Text bleiben, wie sie sind. Bilder von Lossless Scaling enden bei Weiß.</string>
     <string name="opt_hdr_white">HDR: Helligkeit von Weiß</string>
