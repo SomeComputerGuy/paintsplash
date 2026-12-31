@@ -759,13 +759,7 @@ template <class Whole, class State> double in_halves(uint32_t at, Whole whole, S
     }
     return way;
 }
-void forget() {
-    std::lock_guard lock(g_lock);
-    auto clear = [](auto& kept) {
-        if (kept.size() > kMostKept) kept.clear();
-    };
-    clear(g_halves), clear(g_visits), clear(g_values), clear(g_ways), clear(g_smooths);
-}
+void forget();
 }
 
 int take_step() {
@@ -1281,7 +1275,7 @@ HLE(paintsplash, NativeRateKeepPlace) {
     const uint32_t object = c->r[3];
     c->f[12].ps0 = c->f[12].ps1 = ldf32(object + kDrawnPlace);
     if (!g_on || g_rounds) return;
-    if (g_places.size() > kMostKept && g_places_picture != g_picture) g_places.clear();
+    if (g_places.size() > kMostKept && g_places_picture != g_picture) std::erase_if(g_places, [](const auto& p) { return p.second.picture + 1 < g_picture; });
     g_places_picture = g_picture;
     const Place pb = load_place(object + kPlaceBefore), pl = load_place(object + kLastPlace);
     Places& entry = g_places[object];
@@ -2013,7 +2007,6 @@ HLE(paintsplash, NativeRateWind) {
     if (splits()) {
         const bool late = starts_late(c->r[31]);
         std::lock_guard lock(g_lock);
-        if (g_pushes.size() > kMostKept) g_pushes.clear();
         Push& p = g_pushes[c->r[31]];
         const double force = push;
         const int ticks = g_done + g_step, rem = ticks % g_parts;
@@ -2058,7 +2051,6 @@ HLE(paintsplash, NativeRateWindGoesOn) {
         phase += growth;
     } else if (g_rounds) {
         std::lock_guard lock(g_lock);
-        if (g_sways.size() > kMostKept) g_sways.clear();
         Sway& sway = g_sways[c->r[4]];
         for (int k = 0; k < g_rounds; k++) {
             if (sway_entry(phase, ld32(c->r[5] + 8)) == ~0u) phase = 0;
@@ -2889,7 +2881,6 @@ Kept<State> g_states;
 bool rests(uint32_t at, uint32_t state) {
     if (!splits()) return false;
     std::lock_guard lock(g_lock);
-    if (g_states.size() > kMostKept) g_states.clear();
     State& s = g_states[at];
     if (g_mid && g_done + g_step <= g_parts && kept_from_half(s.picture) && state > s.state) {
         if (g_open) s.picture = g_picture;
@@ -3042,7 +3033,6 @@ template <class Goes> float tilt(uint32_t object, float now, double step, Goes g
     if (!splits()) return (float)(now + step);
     const float most = ldf32(object + kTiltMost);
     std::lock_guard lock(g_lock);
-    if (g_tilts.size() > kMostKept) g_tilts.clear();
     const int ticks = g_done + g_step;
     for (int end = g_parts; end <= ticks && goes(now); end += g_parts) now = (float)(now + step);
     if (const int rem = ticks % g_parts; rem && goes(now)) {
@@ -3051,6 +3041,14 @@ template <class Goes> float tilt(uint32_t object, float now, double step, Goes g
         g_tilts[object] = {g_picture, from, most, now};
     }
     return now;
+}
+// At the start of a whole step nothing is needed any more of what is kept from one of its parts to the next. In the middle of one it is.
+void forget() {
+    std::lock_guard lock(g_lock);
+    auto clear = [](auto& kept) {
+        if (kept.size() > kMostKept) kept.clear();
+    };
+    clear(g_halves), clear(g_visits), clear(g_values), clear(g_ways), clear(g_smooths), clear(g_pushes), clear(g_sways), clear(g_states), clear(g_tilts);
 }
 }
 HLE(paintsplash, NativeRateTilt) {
