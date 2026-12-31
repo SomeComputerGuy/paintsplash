@@ -712,6 +712,7 @@ JNI_FN(void, inputUsed)(JNIEnv* env, jclass, jint input, jstring menu_key) { gam
 // settings shown in the app's menu
 JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     std::string n = jstr(env, name);
+    static int displayWhite = 0;
     if (n != "capture" && n != "memory_headroom" && n != "memory_threshold") crash_info::option(n, value);
     if (n == "bloom_strength") gfx::set_bloom_strength(value);
     else if (n == "sharpening") gfx::set_sharpening(value);
@@ -726,7 +727,8 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "shadows") gfx::set_shadows(value);
     else if (n == "sharp_shadows") gfx::set_sharp_shadows(value != 0);
     else if (n == "hdr_white") gfx::set_hdr_white(value);
-    else if (n == "hdr_display") gfx::set_hdr_display(value != 0, 0, value > 1 ? (float)value : 0);  // the brightest it can show; 1: unknown
+    else if (n == "hdr_display_white") displayWhite = value;  // before hdr_display; 0: not known
+    else if (n == "hdr_display") gfx::set_hdr_display(value != 0, (float)displayWhite, value > 1 ? (float)value : 0);  // the brightest it can show; 1: unknown
     else if (n == "aniso") gfx::set_aniso(value != 0);
     else if (n == "title_once") title_view::set_once(value != 0);
     else if (n == "card_piles") card_piles::enable(value != 0);
