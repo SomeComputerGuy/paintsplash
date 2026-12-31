@@ -21,6 +21,7 @@
 #include <filesystem>
 #include <set>
 #include <shared_mutex>
+#include <span>
 #include <string>
 #include <thread>
 #include <utility>
@@ -3351,17 +3352,17 @@ void drop_composed() {
         }
 }
 
-FgOwn* fg_own_images(VkExtent2D size, VkFormat format, bool bright) {
+FgOwn* fg_own_images(VkExtent2D size, VkFormat format, bool bright, int count) {
     static int turn = 0;
     const Image& has = g_fg_own[0][0].img;
     if (has.image && (has.width != size.width || has.height != size.height || has.format != format || g_fg_own[0][0].bright != bright)) drop_composed();
-    if (!has.image)
-        for (auto& set : g_fg_own)
-            for (FgOwn& own : set) {
-                if (!create_image(own.img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, format, size.width, size.height, 1, 1, 1, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, false, false, false)) return nullptr;
-                own.view = make_view(own.img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
-                own.bright = bright;
-            }
+    for (auto& set : g_fg_own)
+        for (FgOwn& own : std::span(set).first(count)) {
+            if (own.img.image) continue;
+            if (!create_image(own.img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, format, size.width, size.height, 1, 1, 1, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, false, false, false)) return nullptr;
+            own.view = make_view(own.img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
+            own.bright = bright;
+        }
     turn ^= 1;
     return g_fg_own[turn];
 }
@@ -3513,7 +3514,8 @@ bool present_frame_between() {
     const int realAt = rp::real_slot(steps);
     if (planned) generate = steps - std::count(at, at + steps, FgPacer::kDrop) > 1;
     if (bright) format = hdr::kBetween;
-    FgOwn* const own = bright || (steps > 2 && (int)atOnce < steps) ? fg_own_images(size, format, bright) : nullptr;
+    FgOwn* const own = bright || (steps > 2 && (int)atOnce < steps) ? fg_own_images(size, format, bright, steps - 1) : nullptr;
+    if (!bright && g_fg_own[0][0].bright) drop_composed();  // HDR has ended
     const bool padOnly = on.first.w < 0 && on.second_drawn && !on.backdrop;
     generate = generate && (own || !bright) && (padOnly ? !g_page_drawn && R.drc.dark <= 0 : on.tv && !on.hidden && !on.cut);
     auto time_of = [&](int slot) {
