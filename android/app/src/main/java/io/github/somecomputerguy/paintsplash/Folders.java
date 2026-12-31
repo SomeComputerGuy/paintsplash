@@ -153,13 +153,13 @@ final class Folders {
 
     static boolean write(Context c, File f) {
         Properties p = Backup.settings(prefs(c));
-        java.io.StringWriter text = new java.io.StringWriter();
+        java.io.ByteArrayOutputStream text = new java.io.ByteArrayOutputStream();  // a Writer would leave letters outside Latin-1 as they are
         try {
             p.store(text, null);
         } catch (IOException e) {
             return false;
         }
-        return Native.folderWrite(f.getPath(), text.toString().getBytes(StandardCharsets.ISO_8859_1));
+        return Native.folderWrite(f.getPath(), text.toByteArray());
     }
 
     static boolean keepSettings(File f) {
