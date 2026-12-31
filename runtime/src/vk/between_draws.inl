@@ -140,8 +140,7 @@ uint32_t keep_shared(uint32_t addr, uint32_t size) {
     const uint64_t key = (uint64_t)addr << 32 | size;
     bool fresh;
     uint32_t& at = g_kept.put(key, fresh);
-    const uint8_t* from = shadow_blocks::read(addr, size);
-    if (fresh || std::memcmp(g_now.bytes.data() + at, from, size)) at = g_now.keep(from, size);
+    if (fresh || std::memcmp(g_now.bytes.data() + at, mem::ptr(addr), size)) at = g_now.keep(mem::ptr(addr), size);
     return at;
 }
 

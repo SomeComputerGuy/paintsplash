@@ -8,7 +8,7 @@
 
 namespace shadow_blocks {
 namespace {
-constexpr uint32_t kMost = 1024, kPictures = 60, kLargest = 4096;
+constexpr uint32_t kMost = 256, kPictures = 60, kLargest = 4096;
 struct Block {
     uint32_t addr, size;
 };
@@ -73,7 +73,7 @@ const uint8_t* read(uint32_t addr, uint32_t size) {
     return it != g_given.end() && size <= it->second.size ? (const uint8_t*)&g_words[it->second.at] : mem::ptr(addr);
 }
 
-const uint8_t* read_moving(uint32_t addr, uint32_t size) {
+const uint8_t* read_camera(uint32_t addr, uint32_t size) {
     if (size && size <= kLargest && size % 4 == 0) {
         for (uint32_t i = 0; i < g_seen_fast_count; i++) {
             if (g_seen_fast[i].addr == addr) {
