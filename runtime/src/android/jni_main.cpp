@@ -685,7 +685,7 @@ JNI_FN(jboolean, bestStart)(JNIEnv* env, jclass, jintArray now, jboolean two) {
     for (size_t i = 0; i < std::min(v.size(), all.size()); i++) values[all[i]] = v[i];
     return best_settings::start(values, two);
 }
-JNI_FN(void, bestStop)(JNIEnv*, jclass) { best_settings::stop(); }
+JNI_FN(void, bestStop)(JNIEnv*, jclass) { best_settings::cancel(); }
 JNI_FN(jintArray, bestReport)(JNIEnv* env, jclass) {
     const best_settings::Report r = best_settings::report();
     std::vector<jint> v = {(jint)r.state, r.percent, r.left, r.memory};

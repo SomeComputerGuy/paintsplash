@@ -4,6 +4,8 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <condition_variable>
+#include <memory>
 #include <mutex>
 #include <thread>
 
@@ -25,19 +27,25 @@ constexpr int kWarm = 8000, kSettle = 300, kSample = 1000, kSlice = 100, kLonges
 
 struct Stopped {};
 
-std::thread g_thread;
-std::atomic<bool> g_stop{false};
+struct Run {
+    std::atomic<bool> stop{false};
+    Clock::time_point began;
+    Report report;
+};
+
 std::mutex g_mutex;
-Report g_report;
-Clock::time_point g_began;
+std::condition_variable g_changed;
+std::shared_ptr<Run> g_run;  // the last one started
+int g_alive = 0;             // the one before may still be bringing the picture back
 
 double since_ms(Clock::time_point t) { return std::chrono::duration<double, std::milli>(Clock::now() - t).count(); }
 
-void progress(int percent) {
+void progress(Run& run, int percent) {
     std::lock_guard<std::mutex> lk(g_mutex);
-    g_report.percent = std::max(g_report.percent, std::min(percent, 99));
-    const double passed = since_ms(g_began) / 1000;
-    g_report.left = (int)std::lround(g_report.percent < 15 ? std::max(5.0, 50 - passed) : std::max(1.0, passed * (100 - g_report.percent) / g_report.percent));
+    Report& r = run.report;
+    r.percent = std::max(r.percent, std::min(percent, 99));
+    const double passed = since_ms(run.began) / 1000;
+    r.left = (int)std::lround(r.percent < 15 ? std::max(5.0, 50 - passed) : std::max(1.0, passed * (100 - r.percent) / r.percent));
 }
 
 void use(const std::string& option, int v) {
@@ -64,24 +72,25 @@ World world(bool two) {
     w.pad_display = gfx::resscale::auto_scale(854, 480, x, y, true) * 100;
     const gfx::Play p = gfx::last_play();
     w.between = p.between;
-    w.played = {p.current, p.fps, p.game_ms, p.scale * 100.0, p.between_fixed_ms, p.between_sized_ms};
-    LOG("[best] %d pictures a second wanted; play%s: %.1f, the game's thread %.2f ms a picture, lowest resolution %.2fx, in between %.2f ms + %.2f at 1x", w.target,
-        p.current ? "" : " with other settings", p.fps, p.game_ms, p.scale, p.between_fixed_ms, p.between_sized_ms);
+    w.played = {p.current, p.steady, p.faster_half, p.game_ms, p.scale * 100, p.between_fixed_ms, p.between_sized_ms};
+    LOG("[best] %d pictures a second wanted; the last second of play%s: %.1f, its faster half %.1f, the game's thread %.2f ms a picture, lowest resolution %.2fx, in between %.2f ms + %.2f at 1x", w.target,
+        p.current ? "" : " (not whole)", p.steady, p.faster_half, p.game_ms, p.scale, p.between_fixed_ms, p.between_sized_ms);
     return w;
 }
 
 // The picture the game stands still at, drawn with the settings asked for
 class Pictures : public Bench {
 public:
+    explicit Pictures(Run& run) : run_(run) {}
     Load measure(const Values& v, bool heat, int from, int to) override {
         use(v);
         const int warm = heat ? kWarm : 0;
         const Clock::time_point began = Clock::now();
         const auto slice = [&] {
-            if (g_stop) throw Stopped{};
+            if (run_.stop) throw Stopped{};
             still_picture::Times t = still_picture::draw_for(kSlice);
             const double all = std::max(warm, kSettle) + kSample;
-            progress(from + (int)((to - from) * std::min(1.0, since_ms(began) / all)));
+            progress(run_, from + (int)((to - from) * std::min(1.0, since_ms(began) / all)));
             memory_.pictures = (double)t.bytes / (1 << 20);
             memory_.scale = t.scale * 100;
             return t;
@@ -121,11 +130,32 @@ public:
         return memory_;
     }
     bool shown(const Values& v) override { return !v.at(kSharp) || !v.at(kShadows) || !gfx::sharp_shadows_left_out(); }
-    bool late() override { return since_ms(g_began) > kLongest * 0.75; }
+    bool late() override { return since_ms(run_.began) > kLongest * 0.75; }
 
 private:
+    Run& run_;
     Memory memory_;
 };
+
+Report search(Run& run, const Values& now, bool two_displays) {
+    if (run.stop) return {};
+    run.began = Clock::now();
+    const World w = world(two_displays);
+    if (!Search::played(w)) return {.state = State::Later};
+    const still_picture::Begun b = still_picture::begin();
+    if (b != still_picture::Begun::Yes) return {.state = b == still_picture::Begun::NoMemory ? State::Memory : State::Failed};
+    Report r;
+    try {
+        gfx::hold_dynamic_resolution(true);
+        Pictures pictures(run);
+        r = Search(now, w, pictures).run();
+    } catch (const Stopped&) {
+    }
+    use(now);
+    gfx::hold_dynamic_resolution(false);
+    still_picture::end();
+    return run.stop ? Report{} : r;
+}
 
 }  // namespace
 
@@ -139,53 +169,48 @@ const std::vector<std::string>& options() {
 }
 
 bool start(const Values& now, bool two_displays) {
-    stop();
     for (const std::string& o : options())
         if (!now.contains(o)) return false;
-    g_stop = false;
-    g_began = Clock::now();
+    const auto run = std::make_shared<Run>();
+    run->report.state = State::Running;
     {
         std::lock_guard<std::mutex> lk(g_mutex);
-        g_report = {.state = State::Running};
+        if (g_run) g_run->stop = true;
+        g_run = run;
+        g_alive++;
     }
-    g_thread = std::thread([now, two_displays] {
+    g_changed.notify_all();
+    std::thread([run, now, two_displays] {
         platform::set_thread_name("best settings");
-        Report r{.state = State::Failed};
-        const World w = world(two_displays);
-        const std::optional<State> known = Search::from_play(w);
-        if (known) {
-            r.state = *known;
-        } else if (const still_picture::Begun b = still_picture::begin(); b == still_picture::Begun::NoMemory) {
-            r.state = State::Memory;
-        } else if (b == still_picture::Begun::Yes) {
-            try {
-                gfx::hold_dynamic_resolution(true);
-                Pictures pictures;
-                r = Search(now, w, pictures).run();
-            } catch (const Stopped&) {
-                r = {};
-            }
-            use(now);
-            gfx::hold_dynamic_resolution(false);
-            still_picture::end();
-        }
-        LOG("[best] over after %.0f s, state %d", since_ms(g_began) / 1000, (int)r.state);
+        static std::mutex one;
+        std::lock_guard<std::mutex> turn(one);
+        const Clock::time_point began = Clock::now();
+        const Report r = search(*run, now, two_displays);
+        LOG("[best] over after %.0f s, state %d", since_ms(began) / 1000, (int)r.state);
         std::lock_guard<std::mutex> lk(g_mutex);
-        g_report = r;
-    });
+        run->report = r;
+        g_alive--;
+        g_changed.notify_all();
+    }).detach();
     return true;
 }
 
+void cancel() {
+    std::lock_guard<std::mutex> lk(g_mutex);
+    if (g_run) g_run->stop = true;
+}
+
 void stop() {
-    static std::mutex one;
-    std::lock_guard<std::mutex> lk(one);
-    g_stop = true;
-    if (g_thread.joinable()) g_thread.join();
+    std::unique_lock<std::mutex> lk(g_mutex);
+    g_changed.wait(lk, [] {
+        if (g_run) g_run->stop = true;
+        return !g_alive;
+    });
 }
 
 Report report() {
     std::lock_guard<std::mutex> lk(g_mutex);
-    return g_report;
+    return g_run ? g_run->report : Report{};
 }
 
 }  // namespace best_settings

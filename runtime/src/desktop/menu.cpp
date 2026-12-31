@@ -21,6 +21,7 @@
 #include "../ui/settings_view.h"
 #include "../ui/texts.h"
 #include "../vk/vk_window.h"
+#include "../best_settings.h"
 #include "best_menu.h"
 #include "chooser.h"
 #include "controls_menu.h"
@@ -781,7 +782,7 @@ void close(bool back_to_game) {
     g_window = nullptr;
     if (!g_view.bare) menu_audio::play(ui::Sound::Close);
     menu_audio::music(false);
-    if (!back_to_game) return;
+    if (!back_to_game) return best_settings::stop();
     g_painter.show(nullptr);
     windows::take_back();
     windows::set_count(options::number("two_windows", windows::count() == 2) ? 2 : 1);

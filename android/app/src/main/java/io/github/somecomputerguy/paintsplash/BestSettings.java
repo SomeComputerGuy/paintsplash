@@ -67,10 +67,11 @@ final class BestSettings {
             tell(a, a.getString(R.string.best_failed));
             return;
         }
-        boolean[] over = {false};
+        GameDialog[] stopping = {null};
         Runnable stop = () -> {
-            over[0] = true;
             Native.bestStop();
+            stopping[0] = new GameDialog(a).title(R.string.opt_best).message(R.string.compile_stopping).cancelable(false);
+            stopping[0].show();
         };
         GameDialog d = new GameDialog(a).title(R.string.opt_best).message(running(a, Native.bestReport()))
                 .button(R.string.work_stop, stop).destructive();
@@ -80,18 +81,20 @@ final class BestSettings {
         h.postDelayed(new Runnable() {
             @Override
             public void run() {
-                if (over[0]) return;
                 if (a.isFinishing() || a.isDestroyed()) {
-                    stop.run();
+                    Native.bestStop();
                     return;
                 }
                 int[] r = Native.bestReport();
                 if (r[0] == RUNNING) {
-                    d.setMessage(running(a, r));
+                    if (stopping[0] == null) d.setMessage(running(a, r));
                     h.postDelayed(this, EVERY);
                     return;
                 }
-                stop.run();
+                if (stopping[0] != null) {
+                    stopping[0].dismiss();
+                    return;
+                }
                 d.dismiss();
                 show(a, rate, options, now, r, changed);
             }

@@ -32,6 +32,7 @@
 #include "native_window.h"
 #include "first_picture.h"
 #include "game_state.h"
+#include "../last_pictures.h"
 #include "gx2/gx2.h"
 #include "hdr.h"
 #include "fg_pace.h"
@@ -4549,20 +4550,33 @@ static PlayedWith played_with() {
     p.shadows = shadows(), p.blur = depth_of_field(), p.smooth = edge_smoothing(), p.aniso = aniso_enabled(), p.sharp = sharp_shadows();
     return p;
 }
-struct PlayedSecond {
-    float fps, game_ms, scale;
-};
-static std::deque<PlayedSecond> g_played;  // the last ones, all with g_played_with
+static LastPictures g_played;  // all with g_played_with and at one place
 static PlayedWith g_played_with;
-static std::atomic<uint64_t> g_game_us{0};
+static std::atomic<uint64_t> g_game_us{0}, g_place{0};
+static std::atomic<bool> g_stood{false};
 void note_game_time(uint64_t us) { g_game_us.store(us, std::memory_order_relaxed); }
+void note_place(uint64_t place) { g_place.store(place, std::memory_order_relaxed); }
+void note_pause() { g_stood = true; }
+static void note_played(double ms) {
+    static uint64_t before = 0;
+    const PlayedWith with = played_with();
+    const uint64_t place = g_place.load(std::memory_order_relaxed);
+    const bool stood = g_stood.exchange(false), moved = std::exchange(before, place) != place;
+    std::lock_guard<std::mutex> lk(g_perf_mu);
+    if (g_played_with != with || moved) {
+        g_played.clear();
+        rp::forget_cost();
+        g_played_with = with;
+    } else if (!stood && ms <= 1000) {
+        g_played.add(ms, (double)g_game_us.load(std::memory_order_relaxed) / 1000, resolution_scale());
+    }
+}
 static void perf_frame() {
     using clk = std::chrono::steady_clock;
     static clk::time_point last{}, windowStart{};
     static double sumMs = 0, maxMs = 0;
     static int frames = 0, late = 0;
-    static uint64_t presents0 = 0, game0 = 0;
-    static float lowest = 1e9f;
+    static uint64_t presents0 = 0;
     static double totalFrames = 0, totalSec = 0;
     clk::time_point now = clk::now();
     if (last != clk::time_point{}) {
@@ -4571,6 +4585,7 @@ static void perf_frame() {
         maxMs = std::max(maxMs, ms);
         if (ms > 40) late++;
         frames++;
+        note_played(ms);
         // gaps over a second are the app paused or in the background, not game frames
         if (ms <= 1000) {
             std::lock_guard<std::mutex> lk(g_perf_mu);
@@ -4583,15 +4598,8 @@ static void perf_frame() {
         windowStart = now;
     }
     last = now;
-    lowest = std::min(lowest, resolution_scale());
     double el = std::chrono::duration<double>(now - windowStart).count();
     if (el >= 1.0 && frames) {
-        static PlayedWith before;
-        const PlayedWith with = played_with();
-        const bool same = std::exchange(before, with) == with;
-        const uint64_t game = g_game_us.load(std::memory_order_relaxed);
-        const float game_ms = game0 && game > game0 ? (float)((double)(game - game0) / 1000 / frames) : 0.0f;
-        game0 = game;
         uint64_t p = g_presents.load(std::memory_order_relaxed);
         std::lock_guard<std::mutex> lk(g_perf_mu);
         g_perf[0] = (float)(frames / el);
@@ -4599,14 +4607,6 @@ static void perf_frame() {
         g_perf[2] = (float)maxMs;
         g_perf[3] = (float)((p - presents0) / el);
         g_perf[4] = fg::loaded() ? fg::gpu_ms() : 0.0f;
-        if (g_played_with != with) {
-            g_played.clear();
-            rp::forget_cost();
-            g_played_with = with;
-        }
-        if (same && maxMs <= 1000) g_played.push_back({g_perf[0], game_ms, lowest});
-        if (g_played.size() > 10) g_played.pop_front();
-        lowest = 1e9f;
         if (platform::detailed_log()) LOG("[perf] game %.1f fps, frame %.1f ms, max %.1f, late %d", g_perf[0], g_perf[1], g_perf[2], late);
         late = 0;
         presents0 = p;
@@ -4618,21 +4618,11 @@ static void perf_frame() {
 Play last_play() {
     const PlayedWith now = played_with();
     Play p{.between = now.between != 0};
-    std::vector<PlayedSecond> all;
     {
         std::lock_guard<std::mutex> lk(g_perf_mu);
-        if (g_played_with == now) all.assign(g_played.begin(), g_played.end());
+        if (g_played_with != now || !g_played.enough()) return p;
+        p = {true, p.between, g_played.steady(), g_played.faster_half(), g_played.game(), g_played.scale()};
     }
-    if (all.size() < 3) return p;
-    const auto usual = [&](float PlayedSecond::*what) {
-        std::nth_element(all.begin(), all.begin() + (std::ptrdiff_t)all.size() / 2, all.end(), [what](const PlayedSecond& a, const PlayedSecond& b) { return a.*what < b.*what; });
-        return all[all.size() / 2].*what;
-    };
-    p.current = true;
-    p.fps = usual(&PlayedSecond::fps);
-    p.game_ms = usual(&PlayedSecond::game_ms);
-    p.scale = 1e9f;
-    for (const PlayedSecond& s : all) p.scale = std::min(p.scale, s.scale);
     if (rp::enabled()) p.between_fixed_ms = rp::cost().fixed, p.between_sized_ms = rp::cost().sized;
     else if (fg::loaded()) p.between_fixed_ms = fg::gpu_ms();  // works on the window's picture
     return p;

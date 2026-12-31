@@ -86,6 +86,7 @@ void mic_ss_save(ss::Writer& w);
 void mic_ss_load(ss::Reader r);
 namespace gfx {
 bool picture_wanted();
+void note_pause();
 uint64_t frame_count();
 void cache_progress(uint64_t out[4]);
 void request_tv_dump(const std::string& path, int frames_ahead);
@@ -1261,6 +1262,7 @@ static void stand_still() {
     g_paused = false;
     g_hold_cv.notify_all();
     lk.unlock();
+    gfx::note_pause();
     timebase::stand_still(false);
     threads::thaw();
     LOG("[pause] the game goes on");

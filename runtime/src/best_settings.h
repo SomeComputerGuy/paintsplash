@@ -31,7 +31,8 @@ struct Report {
 
 const std::vector<std::string>& options();  // the settings it looks at, in the order they are shown
 bool start(const Values& now, bool two_displays);  // the game stands still; `now` has every option
-void stop();                                // waits until everything is as before; also after it has finished
+void cancel();                              // returns at once: Running until everything is as before, then Idle
+void stop();                                // the same, but waits for that
 Report report();
 
 }  // namespace best_settings

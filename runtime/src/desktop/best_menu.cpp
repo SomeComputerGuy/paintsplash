@@ -22,7 +22,7 @@ const std::vector<Named> kNamed = {{"res_scale", "res_group_tv", 0, {}}, {"res_s
 
 std::string (*g_scale_name)(int, int) = nullptr;
 std::string (*g_rate_name)() = nullptr;
-bool g_running = false;
+bool g_running = false, g_stopping = false;
 
 std::string value_name(const Named& n, int value) {
     if (n.values.empty()) return g_scale_name(value, n.option == std::string("res_scale") ? 720 : 480);
@@ -32,6 +32,10 @@ std::string value_name(const Named& n, int value) {
 ui::Dialog running(const best_settings::Report& r) {
     ui::Dialog q;
     q.title = text("opt_best");
+    if (g_stopping) {
+        q.text = text("compile_stopping");
+        return q;
+    }
     q.text = text("best_running", {std::to_string(r.percent), std::to_string(r.left)});
     q.buttons = {{text("work_stop"), Button::Red}};
     return q;
@@ -42,7 +46,12 @@ void start() {
     for (const Named& n : kNamed) now[n.option] = options::number(n.option, n.usual);
     if (!best_settings::start(now, windows::count() == 2)) return tell_now(text("best_failed"), "opt_best");
     g_running = true;
-    g_view.ask(running(best_settings::report()), [](int) { reset(); });
+    g_stopping = false;
+    g_view.ask(running(best_settings::report()), [](int) {
+        best_settings::cancel();
+        g_stopping = true;
+        g_view.say(running({}));
+    });
 }
 
 void show(const best_settings::Report& r) {
@@ -90,16 +99,16 @@ void tick() {
     if (!g_running) return;
     const best_settings::Report r = best_settings::report();
     if (r.state == State::Running) {
-        if (g_view.asking()) g_view.say(running(r));
+        if (g_view.asking() || g_stopping) g_view.say(running(r));
         return;
     }
-    reset();
+    g_running = false;
     g_view.dismiss();
-    show(r);
+    if (!g_stopping) show(r);
 }
 
 void reset() {
-    if (std::exchange(g_running, false)) best_settings::stop();
+    if (std::exchange(g_running, false)) best_settings::cancel();
 }
 
 }  // namespace desktop::best_menu

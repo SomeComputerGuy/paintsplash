@@ -39,7 +39,7 @@ final class Native {
     static native void checkCancel();
     static native String[] bestOptions();
     static native boolean bestStart(int[] now, boolean two);
-    static native void bestStop();
+    static native void bestStop();  // returns at once; RUNNING until the picture is as it was
     /** BestSettings: state, percent, seconds left, 1 when too little memory left something out, then a value for each option or KEEP. */
     static native int[] bestReport();
     static native boolean needsCompile(String gameDir, String codeDir);
@@ -136,6 +136,8 @@ final class Native {
     static native void saveState(int slot);
     static native boolean deleteState(int slot);
     static native boolean keepSave(String saveDir, String home);
+    static native boolean sameSave(String one, String other);
+    static native boolean roomForSaves(String saveDir, String home);
     static native void loadState(int slot);
     static native void setStartHold(boolean on);
     static native int startHoldState();
