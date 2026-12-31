@@ -1628,8 +1628,7 @@ void _emitALUOP2InstructionCode(LatteDecompilerShaderContext* shaderContext, Lat
 		if( cfInstruction->type == GPU7_CF_INST_ALU_PUSH_BEFORE )
 		{
 			src->addFmt("{} = {};" _CRLF, _getActiveMaskVarName(shaderContext, cfInstruction->activeStackDepth), predResultVar);
-			if (!shaderContext->analyzer.nestsBranches)
-				src->addFmt("{} = {} && {};" _CRLF, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth + 1), predResultVar, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth));
+			src->addFmt("{} = {} && {};" _CRLF, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth + 1), predResultVar, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth));
 		}
 		else if( cfInstruction->type == GPU7_CF_INST_ALU_BREAK )
 		{
@@ -3639,47 +3638,9 @@ void _emitCFCall(LatteDecompilerShaderContext* shaderContext, LatteDecompilerCFI
 	shaderContext->subroutineInfo = nullptr;
 }
 
-// The clauses of a program whose conditions nest (analyzer.nestsBranches)
-static void _emitNestedClauseCode(LatteDecompilerShaderContext* shaderContext, LatteDecompilerCFInstruction* cfInstruction)
-{
-	StringBuf* src = shaderContext->shaderSource;
-	uint32 pops = 0;
-	switch (cfInstruction->type)
-	{
-	case GPU7_CF_INST_TEX:
-		_emitTEXClauseCode(shaderContext, cfInstruction);
-		break;
-	case GPU7_CF_INST_EXPORT:
-	case GPU7_CF_INST_EXPORT_DONE:
-		_emitExportCode(shaderContext, cfInstruction);
-		break;
-	case GPU7_CF_INST_ELSE:
-		src->add("} else {" _CRLF);
-		break;
-	case GPU7_CF_INST_POP:
-		pops = cfInstruction->popCount;
-		break;
-	case GPU7_CF_INST_ALU_PUSH_BEFORE:
-		src->addFmt("{} = true;" _CRLF, _getActiveMaskVarName(shaderContext, cfInstruction->activeStackDepth));
-		_emitALUClauseCode(shaderContext, cfInstruction);
-		src->addFmt("if( {} ) {{" _CRLF, _getActiveMaskVarName(shaderContext, cfInstruction->activeStackDepth));
-		break;
-	default:
-		_emitALUClauseCode(shaderContext, cfInstruction);
-		if (cfInstruction->type == GPU7_CF_INST_ALU_ELSE_AFTER)
-			src->add("} else {" _CRLF);
-		pops = cfInstruction->type == GPU7_CF_INST_ALU_POP_AFTER ? 1 : cfInstruction->type == GPU7_CF_INST_ALU_POP2_AFTER ? 2 : 0;
-		break;
-	}
-	for (; pops > 0; pops--)
-		src->add("}" _CRLF);
-}
-
 void LatteDecompiler_emitClauseCode(LatteDecompilerShaderContext* shaderContext, LatteDecompilerCFInstruction* cfInstruction, bool isSubroutine)
 {
 	StringBuf* src = shaderContext->shaderSource;
-	if (shaderContext->analyzer.nestsBranches)
-		return _emitNestedClauseCode(shaderContext, cfInstruction);
 
 	if( cfInstruction->type == GPU7_CF_INST_ALU || cfInstruction->type == GPU7_CF_INST_ALU_PUSH_BEFORE || cfInstruction->type == GPU7_CF_INST_ALU_POP_AFTER || cfInstruction->type == GPU7_CF_INST_ALU_POP2_AFTER || cfInstruction->type == GPU7_CF_INST_ALU_BREAK || cfInstruction->type == GPU7_CF_INST_ALU_ELSE_AFTER )
 	{

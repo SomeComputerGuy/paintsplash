@@ -1369,81 +1369,6 @@ namespace
 	}
 }
 
-static bool _needsNeighbours(const LatteDecompilerTEXInstruction& t)
-{
-	switch (t.opcode)
-	{
-	case GPU7_TEX_INST_SAMPLE_L:
-	case GPU7_TEX_INST_SAMPLE_LZ:
-	case GPU7_TEX_INST_SAMPLE_C_L:
-	case GPU7_TEX_INST_SAMPLE_C_LZ:
-	case GPU7_TEX_INST_LD:
-	case GPU7_TEX_INST_FETCH4:
-	case GPU7_TEX_INST_GET_TEXTURE_RESINFO:
-	case GPU7_TEX_INST_SET_CUBEMAP_INDEX:
-		return false;
-	default:
-		return true;
-	}
-}
-
-// Clauses whose conditions nest properly; loops, subroutines and exports under a condition keep the flags. So do texture
-// reads that take their level from the neighbour points: in a real branch those points may not run (edges on Mali)
-static bool _nestsBranches(const LatteDecompilerShaderContext* ctx)
-{
-	std::vector<bool> elseSeen;
-	for (auto& cf : ctx->cfInstructions)
-	{
-		const auto depth = (size_t)cf.activeStackDepth;
-		size_t pops = 0;
-		switch (cf.type)
-		{
-		case GPU7_CF_INST_ALU_PUSH_BEFORE:
-			if (depth != elseSeen.size() + 1)
-				return false;
-			elseSeen.push_back(false);
-			continue;
-		case GPU7_CF_INST_TEX:
-			if (depth != 0 && std::any_of(cf.instructionsTEX.begin(), cf.instructionsTEX.end(), _needsNeighbours))
-				return false;
-			break;
-		case GPU7_CF_INST_ALU:
-			break;
-		case GPU7_CF_INST_ALU_POP_AFTER:
-			pops = 1;
-			break;
-		case GPU7_CF_INST_ALU_POP2_AFTER:
-			pops = 2;
-			break;
-		case GPU7_CF_INST_POP:
-			pops = cf.popCount;
-			break;
-		case GPU7_CF_INST_ELSE:
-		case GPU7_CF_INST_ALU_ELSE_AFTER:
-			if (elseSeen.empty() || elseSeen.back())
-				return false;
-			elseSeen.back() = true;
-			break;
-		case GPU7_CF_INST_EXPORT:
-		case GPU7_CF_INST_EXPORT_DONE:
-			if (depth != 0)
-				return false;
-			break;
-		default:
-			return false;
-		}
-		if (depth != elseSeen.size() || pops > depth)
-			return false;
-		elseSeen.resize(depth - pops);
-	}
-	return elseSeen.empty();
-}
-
-static sint32 _stackDepthAfter(const LatteDecompilerCFInstruction& cf)
-{
-	return cf.activeStackDepth - (cf.type == GPU7_CF_INST_ALU_POP_AFTER ? 1 : cf.type == GPU7_CF_INST_ALU_POP2_AFTER ? 2 : cf.type == GPU7_CF_INST_POP ? (sint32)cf.popCount : 0);
-}
-
 // The alpha test stands where its value is final, when no later read needs the neighbour points and at least one texture read follows
 static void _placeAlphaTest(LatteDecompilerShaderContext* ctx)
 {
@@ -1482,7 +1407,6 @@ static void _placeAlphaTest(LatteDecompilerShaderContext* ctx)
 	if (at == cfs.size())
 		return;
 	bool reads = false;
-	size_t next = at; // the clause that takes the value on from the register looked at
 	for (size_t n = at; n-- > 0;)
 	{
 		auto& cf = cfs[n];
@@ -1491,7 +1415,8 @@ static void _placeAlphaTest(LatteDecompilerShaderContext* ctx)
 		for (auto& t : cf.instructionsTEX)
 			if ((uint32)t.dstGpr == g && t.dstSel[c] != 7)
 				final = true;
-			else if (_needsNeighbours(t))
+			else if (t.opcode != GPU7_TEX_INST_SAMPLE_L && t.opcode != GPU7_TEX_INST_SAMPLE_LZ && t.opcode != GPU7_TEX_INST_SAMPLE_C_L && t.opcode != GPU7_TEX_INST_SAMPLE_C_LZ &&
+				t.opcode != GPU7_TEX_INST_LD && t.opcode != GPU7_TEX_INST_FETCH4 && t.opcode != GPU7_TEX_INST_GET_TEXTURE_RESINFO && t.opcode != GPU7_TEX_INST_SET_CUBEMAP_INDEX)
 				final = true;
 		auto& a = cf.instructionsALU;
 		for (size_t end = a.size(); end > 0 && !final;)
@@ -1518,24 +1443,14 @@ static void _placeAlphaTest(LatteDecompilerShaderContext* ctx)
 		}
 		if (final || n == 0)
 		{
-			size_t place = n;
-			while (ctx->analyzer.nestsBranches && place < next && _stackDepthAfter(cfs[place]) > 0)
-			{
-				place++;
-				reads = false;
-				for (size_t later = place + 1; later < at; later++)
-					reads |= !cfs[later].instructionsTEX.empty();
-			}
-			if (!reads || (place != n && place >= next))
+			if (!reads)
 				return;
-			cfs[place].alphaTestGpr = gpr;
-			cfs[place].alphaTestChan = chan;
+			cf.alphaTestGpr = gpr;
+			cf.alphaTestChan = chan;
 			cfs[at].alphaTestDone = true;
 			return;
 		}
 		reads |= !cf.instructionsTEX.empty();
-		if (g != gpr || c != chan)
-			next = n;
 		gpr = g;
 		chan = c;
 	}
@@ -1756,7 +1671,6 @@ void LatteDecompiler_analyzeFiniteness(LatteDecompilerShaderContext* shaderConte
 	if (shaderContext->shaderType == LatteConst::ShaderType::Pixel && !shaderContext->analyzer.hasLoops && shaderContext->list_subroutines.empty())
 	{
 		PaintsplashValueRanges_prove(shaderContext);
-		shaderContext->analyzer.nestsBranches = shaderContext->analyzer.modifiesPixelActiveState && _nestsBranches(shaderContext);
 		_placeAlphaTest(shaderContext);
 	}
 	_analyzeDirectCubemaps(shaderContext);

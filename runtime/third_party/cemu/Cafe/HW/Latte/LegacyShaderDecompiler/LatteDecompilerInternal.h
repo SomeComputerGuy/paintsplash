@@ -251,7 +251,6 @@ struct LatteDecompilerShaderContext
 		bool hasRedcCUBE; // has cube reduction instruction
 		uint16 directCubeCount{0};
 		bool hasFragCoordAccess{false}; // accesses gl_FragCoord
-		bool nestsBranches{}; // PAINTSPLASH: the clauses' conditions are written as nested branches instead of flags
 		bool modifiesPixelActiveState; // set if the active mask is changed anywhere in the shader (If false, we can skip active mask checks)
 		bool usesIntegerValues; // set if the shader uses any kind of integer instruction or integer-based GPR/AR access
 		sint32 activeStackMaxDepth; // maximum depth of pixel state stack
