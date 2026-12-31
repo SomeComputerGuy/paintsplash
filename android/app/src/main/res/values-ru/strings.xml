@@ -660,7 +660,7 @@
     <string name="cheats_backup">Сделайте копию сохранения игры, прежде чем использовать читы.</string>
     <string name="opt_cheats">Включить читы</string>
     <string name="opt_cheat_coins">9999 монет</string>
-    <string name="opt_cheat_coins_hint">У вас всегда остаётся 9999 монет. Отключает «Без монет в Рошамбо».</string>
+    <string name="opt_cheat_coins_hint">У вас всегда остаётся 9999 монет. Отключает «Без монет в Рошамбо» и «Поражение стоит монет».</string>
     <string name="opt_cheat_paint">Бесконечная краска</string>
     <string name="opt_cheat_paint_hint">Краска всегда на максимуме. Отключает «Вещи требуют краску».</string>
     <string name="opt_cheat_shop">Бесплатные магазины</string>
@@ -686,7 +686,7 @@
     <string name="opt_cheat_mushrooms">Грибы лечат полностью</string>
     <string name="opt_cheat_mushrooms_hint">Каждая карта гриба полностью восстанавливает здоровье.</string>
     <string name="opt_cheat_hp">Бесконечное здоровье</string>
-    <string name="opt_cheat_hp_hint">Здоровье всегда остаётся на максимуме. Отключает «Более сильные враги».</string>
+    <string name="opt_cheat_hp_hint">Здоровье всегда остаётся на максимуме. Отключает «Более сильные враги» и «Марио медленно теряет здоровье».</string>
     <string name="opt_cheat_keep">Карты не теряются</string>
     <string name="opt_cheat_keep_hint">Карты, которые вы использовали или отдали в музей, возвращаются в колоду. Враги не могут их украсть. Карты, которые забрал Камек, вернутся, только если вы победите.</string>
     <string name="opt_cheat_replicas">Копии действуют как настоящие</string>
@@ -698,7 +698,7 @@
     <string name="opt_cheat_attack">Идеальные атаки</string>
     <string name="opt_cheat_attack_hint">Каждая атака отличная, нажимать ничего не нужно.</string>
     <string name="opt_cheat_block">Идеальные блоки</string>
-    <string name="opt_cheat_block_hint">Каждая атака, которую можно блокировать, блокируется, нажимать ничего не нужно.</string>
+    <string name="opt_cheat_block_hint">Каждая атака, которую можно блокировать, блокируется, нажимать ничего не нужно. Отключает «Атаки без блока».</string>
     <string name="opt_group_third_party">Моды других авторов</string>
     <string name="opt_reset_settings">Сбросить все настройки</string>
     <string name="opt_reset_settings_hint">Возвращает все настройки к значениям по умолчанию и перезапускает приложение. Сохранения игры, слоты сохранений, файлы игры и моды остаются.</string>

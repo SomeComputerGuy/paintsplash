@@ -673,7 +673,7 @@
     <string name="cheats_backup">Faites une copie de la sauvegarde du jeu avant d\'utiliser les triches.</string>
     <string name="opt_cheats">Activer les triches</string>
     <string name="opt_cheat_coins">9999 pièces</string>
-    <string name="opt_cheat_coins_hint">Vos pièces restent à 9999. Désactive « Aucune pièce au Roshambo ».</string>
+    <string name="opt_cheat_coins_hint">Vos pièces restent à 9999. Désactive « Aucune pièce au Roshambo » et « La défaite coûte des pièces ».</string>
     <string name="opt_cheat_paint">Peinture illimitée</string>
     <string name="opt_cheat_paint_hint">Votre peinture reste toujours au maximum. Désactive « Les trucs coûtent de la peinture ».</string>
     <string name="opt_cheat_shop">Achats gratuits</string>
@@ -699,7 +699,7 @@
     <string name="opt_cheat_mushrooms">Champignons : soin complet</string>
     <string name="opt_cheat_mushrooms_hint">Chaque carte Champignon remplit vos PV au maximum.</string>
     <string name="opt_cheat_hp">PV illimités</string>
-    <string name="opt_cheat_hp_hint">Vos PV restent toujours au maximum. Désactive « Ennemis plus forts ».</string>
+    <string name="opt_cheat_hp_hint">Vos PV restent toujours au maximum. Désactive « Ennemis plus forts » et « Mario perd lentement des PV ».</string>
     <string name="opt_cheat_keep">Ne jamais perdre de cartes</string>
     <string name="opt_cheat_keep_hint">Les cartes utilisées ou données au musée reviennent dans votre jeu de cartes. Les ennemis ne peuvent pas les voler. Celles que prend Kamek ne reviennent que si vous gagnez.</string>
     <string name="opt_cheat_replicas">Les spécimens comptent comme vrais</string>
@@ -711,7 +711,7 @@
     <string name="opt_cheat_attack">Attaques parfaites</string>
     <string name="opt_cheat_attack_hint">Chaque attaque est « Excellent », sans appuyer sur rien.</string>
     <string name="opt_cheat_block">Parades parfaites</string>
-    <string name="opt_cheat_block_hint">Chaque attaque qui peut être parée est parée, sans appuyer sur rien.</string>
+    <string name="opt_cheat_block_hint">Chaque attaque qui peut être parée est parée, sans appuyer sur rien. Désactive « Attaques imparables ».</string>
     <string name="opt_group_third_party">Mods créés par d\'autres</string>
     <string name="opt_reset_settings">Réinitialiser tous les réglages</string>
     <string name="opt_reset_settings_hint">Remet tous les réglages par défaut et redémarre l\'application. Vos sauvegardes, états de sauvegarde, fichiers du jeu et mods sont conservés.</string>

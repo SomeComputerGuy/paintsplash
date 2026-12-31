@@ -664,7 +664,7 @@
     <string name="cheats_backup">Maak een back-up van je spel-save voordat je cheats gebruikt.</string>
     <string name="opt_cheats">Cheats inschakelen</string>
     <string name="opt_cheat_coins">9999 munten</string>
-    <string name="opt_cheat_coins_hint">Je munten blijven op 9999. Schakelt “Geen Roshambo-munten” uit.</string>
+    <string name="opt_cheat_coins_hint">Je munten blijven op 9999. Schakelt “Geen Roshambo-munten” en “Verliezen kost munten” uit.</string>
     <string name="opt_cheat_paint">Onbeperkt verf</string>
     <string name="opt_cheat_paint_hint">Je verf blijft altijd vol. Schakelt “Dingen kosten verf” uit.</string>
     <string name="opt_cheat_shop">Gratis winkels</string>
@@ -690,7 +690,7 @@
     <string name="opt_cheat_mushrooms">Paddenstoelen genezen volledig</string>
     <string name="opt_cheat_mushrooms_hint">Elke Paddenstoel-kaart vult je HP helemaal aan.</string>
     <string name="opt_cheat_hp">Onbeperkte HP</string>
-    <string name="opt_cheat_hp_hint">Je HP blijven altijd op het maximum. Schakelt “Sterkere vijanden” uit.</string>
+    <string name="opt_cheat_hp_hint">Je HP blijven altijd op het maximum. Schakelt “Sterkere vijanden” en “Mario verliest langzaam HP” uit.</string>
     <string name="opt_cheat_keep">Nooit kaarten verliezen</string>
     <string name="opt_cheat_keep_hint">Kaarten die je gebruikt of aan het museum geeft, komen terug in je deck. Vijanden kunnen ze niet stelen. Kaarten die Kamek pakt, komen alleen terug als je wint.</string>
     <string name="opt_cheat_replicas">Kopieën tellen als echt</string>
@@ -702,7 +702,7 @@
     <string name="opt_cheat_attack">Perfecte aanvallen</string>
     <string name="opt_cheat_attack_hint">Elke aanval is perfect, zonder dat je iets indrukt.</string>
     <string name="opt_cheat_block">Perfect afweren</string>
-    <string name="opt_cheat_block_hint">Elke aanval die je kunt afweren wordt afgeweerd, zonder dat je iets indrukt.</string>
+    <string name="opt_cheat_block_hint">Elke aanval die je kunt afweren wordt afgeweerd, zonder dat je iets indrukt. Schakelt “Aanvallen die je niet kunt afweren” uit.</string>
     <string name="opt_group_third_party">Mods van anderen</string>
     <string name="opt_reset_settings">Alle instellingen herstellen</string>
     <string name="opt_reset_settings_hint">Zet alle instellingen terug naar de standaard en start de app opnieuw. Je opgeslagen spel, save states, gamebestanden en mods blijven.</string>

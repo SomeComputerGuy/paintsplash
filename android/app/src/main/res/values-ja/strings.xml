@@ -667,7 +667,7 @@
     <string name="cheats_backup">チートを使う前に、セーブデータをバックアップしてください。</string>
     <string name="opt_cheats">チートを有効にする</string>
     <string name="opt_cheat_coins">コイン9999枚</string>
-    <string name="opt_cheat_coins_hint">コインがいつも9999枚になります。「ジャンケンのコインなし」がオフになります。</string>
+    <string name="opt_cheat_coins_hint">コインがいつも9999枚になります。「ジャンケンのコインなし」と「負けるとコインが減る」がオフになります。</string>
     <string name="opt_cheat_paint">ペンキ無限</string>
     <string name="opt_cheat_paint_hint">ペンキがいつも満タンになります。「モノカードにペンキが必要」がオフになります。</string>
     <string name="opt_cheat_shop">買い物が無料</string>
@@ -693,7 +693,7 @@
     <string name="opt_cheat_mushrooms">キノコで全回復</string>
     <string name="opt_cheat_mushrooms_hint">キノコのカードを使うと、HPが最大まで回復します。</string>
     <string name="opt_cheat_hp">HP無限</string>
-    <string name="opt_cheat_hp_hint">HPがいつも最大のままになります。「敵の攻撃力アップ」がオフになります。</string>
+    <string name="opt_cheat_hp_hint">HPがいつも最大のままになります。「敵の攻撃力アップ」と「HPが少しずつ減る」がオフになります。</string>
     <string name="opt_cheat_keep">カードがなくならない</string>
     <string name="opt_cheat_keep_hint">使ったカードや博物館にわたしたカードが手元に戻ります。敵に盗まれることもありません。カメックに取られたカードは、バトルに勝つと戻ります。</string>
     <string name="opt_cheat_replicas">サンプルも本物あつかい</string>
@@ -705,7 +705,7 @@
     <string name="opt_cheat_attack">こうげきがいつも成功</string>
     <string name="opt_cheat_attack_hint">何も押さなくても、こうげきがいつもエクセレントになります。</string>
     <string name="opt_cheat_block">ガードがいつも成功</string>
-    <string name="opt_cheat_block_hint">何も押さなくても、ガードできるこうげきをすべてガードします。</string>
+    <string name="opt_cheat_block_hint">何も押さなくても、ガードできるこうげきをすべてガードします。「ガードできないこうげき」がオフになります。</string>
     <string name="opt_group_third_party">ほかの人が作ったMod</string>
     <string name="opt_reset_settings">すべての設定をリセット</string>
     <string name="opt_reset_settings_hint">すべての設定を初期値に戻してアプリを再起動します。セーブデータ、途中セーブ、ゲームファイル、Modは残ります。</string>

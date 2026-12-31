@@ -663,7 +663,7 @@
     <string name="cheats_backup">Back up your game save before using cheats.</string>
     <string name="opt_cheats">Enable cheats</string>
     <string name="opt_cheat_coins">9999 coins</string>
-    <string name="opt_cheat_coins_hint">Your coins stay at 9999. Turns off “No Roshambo coins”.</string>
+    <string name="opt_cheat_coins_hint">Your coins stay at 9999. Turns off “No Roshambo coins” and “Defeat costs coins”.</string>
     <string name="opt_cheat_paint">Unlimited paint</string>
     <string name="opt_cheat_paint_hint">Your paint always stays full. Turns off “Things cost paint”.</string>
     <string name="opt_cheat_shop">Free shops</string>
@@ -689,7 +689,7 @@
     <string name="opt_cheat_mushrooms">Mushrooms heal fully</string>
     <string name="opt_cheat_mushrooms_hint">Every Mushroom card fills your HP to the maximum.</string>
     <string name="opt_cheat_hp">Unlimited HP</string>
-    <string name="opt_cheat_hp_hint">Your HP always stays at the maximum. Turns off “Stronger enemies”.</string>
+    <string name="opt_cheat_hp_hint">Your HP always stays at the maximum. Turns off “Stronger enemies” and “Mario slowly loses HP”.</string>
     <string name="opt_cheat_keep">Never lose cards</string>
     <string name="opt_cheat_keep_hint">Cards you use or give to the museum come back to your deck. Enemies cannot steal them; cards Kamek takes only come back if you win.</string>
     <string name="opt_cheat_replicas">Replicas count as real</string>
@@ -701,7 +701,7 @@
     <string name="opt_cheat_attack">Perfect attacks</string>
     <string name="opt_cheat_attack_hint">Every attack is Excellent. You press nothing.</string>
     <string name="opt_cheat_block">Perfect blocks</string>
-    <string name="opt_cheat_block_hint">Every attack that can be blocked is blocked. You press nothing.</string>
+    <string name="opt_cheat_block_hint">Every attack that can be blocked is blocked. You press nothing. Turns off “Unblockable attacks”.</string>
     <string name="opt_group_third_party">Mods by others</string>
     <string name="opt_reset_settings">Reset all settings</string>
     <string name="opt_reset_settings_hint">Puts every setting back to its default and restarts the app. Your saves, save states, game files and mods stay.</string>

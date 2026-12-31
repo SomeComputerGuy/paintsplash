@@ -673,7 +673,7 @@
     <string name="cheats_backup">Haz una copia de tu partida antes de usar trucos.</string>
     <string name="opt_cheats">Activar trucos</string>
     <string name="opt_cheat_coins">9999 monedas</string>
-    <string name="opt_cheat_coins_hint">Tus monedas se quedan en 9999. Desactiva «Sin monedas en Roshambo».</string>
+    <string name="opt_cheat_coins_hint">Tus monedas se quedan en 9999. Desactiva «Sin monedas en Roshambo» y «La derrota cuesta monedas».</string>
     <string name="opt_cheat_paint">Pintura ilimitada</string>
     <string name="opt_cheat_paint_hint">Tu pintura siempre está al máximo. Desactiva «Los objetos cuestan pintura».</string>
     <string name="opt_cheat_shop">Tiendas gratis</string>
@@ -699,7 +699,7 @@
     <string name="opt_cheat_mushrooms">Champiñones: cura total</string>
     <string name="opt_cheat_mushrooms_hint">Cada carta de Champiñón llena tus PC al máximo.</string>
     <string name="opt_cheat_hp">PC ilimitados</string>
-    <string name="opt_cheat_hp_hint">Tus PC se quedan siempre al máximo. Desactiva «Enemigos más fuertes».</string>
+    <string name="opt_cheat_hp_hint">Tus PC se quedan siempre al máximo. Desactiva «Enemigos más fuertes» y «Mario pierde PC poco a poco».</string>
     <string name="opt_cheat_keep">No perder nunca cartas</string>
     <string name="opt_cheat_keep_hint">Las cartas que usas o entregas al museo vuelven a tu mazo. Los enemigos no pueden robarlas. Las que te quita Kamek solo vuelven si ganas.</string>
     <string name="opt_cheat_replicas">Las copias valen como reales</string>
@@ -711,7 +711,7 @@
     <string name="opt_cheat_attack">Ataques perfectos</string>
     <string name="opt_cheat_attack_hint">Todos los ataques son «Excelente» sin pulsar nada.</string>
     <string name="opt_cheat_block">Bloqueos perfectos</string>
-    <string name="opt_cheat_block_hint">Todo ataque que se puede bloquear se bloquea sin pulsar nada.</string>
+    <string name="opt_cheat_block_hint">Todo ataque que se puede bloquear se bloquea sin pulsar nada. Desactiva «Ataques imposibles de bloquear».</string>
     <string name="opt_group_third_party">Mods de otras personas</string>
     <string name="opt_reset_settings">Restablecer todos los ajustes</string>
     <string name="opt_reset_settings_hint">Devuelve todos los ajustes a sus valores predeterminados y reinicia la app. Se conservan tus partidas, estados guardados, archivos del juego y mods.</string>

@@ -664,7 +664,7 @@
     <string name="cheats_backup">Faz uma cópia de segurança do jogo guardado antes de usar batotas.</string>
     <string name="opt_cheats">Ativar batotas</string>
     <string name="opt_cheat_coins">9999 moedas</string>
-    <string name="opt_cheat_coins_hint">As tuas moedas ficam em 9999. Desativa «Sem moedas no Roshambo».</string>
+    <string name="opt_cheat_coins_hint">As tuas moedas ficam em 9999. Desativa «Sem moedas no Roshambo» e «A derrota custa moedas».</string>
     <string name="opt_cheat_paint">Tinta ilimitada</string>
     <string name="opt_cheat_paint_hint">A tua tinta está sempre no máximo. Desativa «Os objetos custam tinta».</string>
     <string name="opt_cheat_shop">Lojas grátis</string>
@@ -690,7 +690,7 @@
     <string name="opt_cheat_mushrooms">Cogumelos curam tudo</string>
     <string name="opt_cheat_mushrooms_hint">Cada carta de Cogumelo enche os teus PV ao máximo.</string>
     <string name="opt_cheat_hp">PV ilimitados</string>
-    <string name="opt_cheat_hp_hint">Os teus PV ficam sempre no máximo. Desativa «Inimigos mais fortes».</string>
+    <string name="opt_cheat_hp_hint">Os teus PV ficam sempre no máximo. Desativa «Inimigos mais fortes» e «O Mario perde PV aos poucos».</string>
     <string name="opt_cheat_keep">Nunca perder cartas</string>
     <string name="opt_cheat_keep_hint">As cartas que usas ou dás ao museu voltam ao teu baralho. Os inimigos não as podem roubar. As que o Kamek tira só voltam se ganhares.</string>
     <string name="opt_cheat_replicas">As amostras valem como reais</string>
@@ -702,7 +702,7 @@
     <string name="opt_cheat_attack">Ataques perfeitos</string>
     <string name="opt_cheat_attack_hint">Todos os ataques são Excelentes, sem premires nada.</string>
     <string name="opt_cheat_block">Bloqueios perfeitos</string>
-    <string name="opt_cheat_block_hint">Todos os ataques que podem ser bloqueados são bloqueados, sem premires nada.</string>
+    <string name="opt_cheat_block_hint">Todos os ataques que podem ser bloqueados são bloqueados, sem premires nada. Desativa «Ataques impossíveis de bloquear».</string>
     <string name="opt_group_third_party">Mods de outras pessoas</string>
     <string name="opt_reset_settings">Repor todas as definições</string>
     <string name="opt_reset_settings_hint">Repõe todas as definições para o padrão e reinicia a aplicação. Os teus jogos guardados, estados guardados, ficheiros do jogo e mods ficam.</string>

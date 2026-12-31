@@ -25,6 +25,7 @@ constexpr uint32_t kTargets = 0x128, kTargetSize = 0x98, kTargetUnit = 0x10;
 constexpr uint32_t kPouchHp = 244, kPouchMostHp = 248, kPouchCoins = 252, kPouchSize = 2520, kCourse = 4, kPortPrisma = 0x544E /* TN */;
 constexpr uint32_t kTouched = 0, kAmbushed = 3;
 constexpr uint32_t kLayout = mem::kFixedStart + 0xF000, kLayoutSize = 0x100, kNames = kLayout + kLayoutSize, kTvLayer = 0x188, kTvLayout = 0x190;
+constexpr uint32_t kRed = 0xFF0000FF;
 constexpr uint32_t kFieldPlaying = 0x0B, kHolds = 0xC58, kHeld = 8, kLetGo = 0x10;
 
 constexpr double kFaster = 1.4, kStill = 0.06;
@@ -34,7 +35,7 @@ constexpr double kEnoughHp = 0.2, kDrainSeconds = 500, kDrainPerTurn = 0.04;
 
 const release::Data kBattles{0x100B5F40}, kUi{0x100B5F44}, kPouch{0x100B5F54}, kField{0x100B5EEC}, kPlayers{0x100B5EF0}, kAlign{0x10092A74};
 const release::Code kObject{0x02414A40}, kUnitOf{0x021348B0}, kAttacks{0x021B362C}, kOnScreen{0x02362354};
-const release::Code kConstruct{0x0262F7E8}, kSetFile{0x0262FC28}, kLoad{0x0262FE84}, kFree{0x0262F958}, kShow{0x0263198C}, kHide{0x02631A74}, kPlace{0x02630AE4}, kSetText{0x02633A30};
+const release::Code kConstruct{0x0262F7E8}, kSetFile{0x0262FC28}, kBegin{0x026300E0}, kReady{0x02630134}, kFinish{0x026303B4}, kFree{0x0262F958}, kShow{0x0263198C}, kHide{0x02631A74}, kPlace{0x02630AE4}, kSetText{0x02633A30}, kTextBox{0x02631BDC};
 
 std::atomic<bool> g_challenges{false}, g_cheats{false}, g_faster{false}, g_feints{false}, g_unblockable{false}, g_ambushes{false}, g_defeat{false}, g_drain{false}, g_one_hit{false};
 
@@ -45,7 +46,7 @@ struct Strike {
     int steps = 0, waits_from = 0, waits_until = 0;
 };
 Strike g_strike;
-bool g_lost = false, g_shown = false;
+bool g_lost = false, g_shown = false, g_ready = false;
 unsigned g_loads = 0;
 int g_drained = 0;
 uint32_t g_turn = 0, g_text = 0;
@@ -73,7 +74,7 @@ bool keeps_its_time(uint32_t unit) {
 bool strikes_on() { return challenge(g_faster) || challenge(g_feints) || challenge(g_unblockable); }
 
 void forget_old_states() {
-    if (const unsigned n = ss::load_count(); n != g_loads) g_loads = n, g_strike = {}, g_shown = true, g_lost = false;
+    if (const unsigned n = ss::load_count(); n != g_loads) g_loads = n, g_strike = {}, g_ready = false, g_lost = false;
 }
 
 double pace(Cpu* c, uint32_t unit) {
@@ -90,33 +91,42 @@ bool loaded() { return ld32(kLayout + 8); }
 uint32_t name(uint32_t i) { return kNames + 48 * i; }
 
 void load_mark(Cpu* c, uint32_t ui) {
-    mem::write_cstr(name(0), "Graphics/UI/Town/ShopPrice.bfres", 48);
-    mem::write_cstr(name(1), "pTxt", 48);
-    mem::write_cstr(name(2), "btlCardNum", 48);
+    mem::write_cstr(name(0), "Graphics/UI/Btl/TxtPnlSet.bfres", 48);
+    mem::write_cstr(name(1), "pTxtSdw", 48);
+    mem::write_cstr(name(2), "pTxt", 48);
+    mem::write_cstr(name(3), "btlBtn_04", 48);
     memset(ppc_ptr(kLayout), 0, kLayoutSize);
     guest_call(c, kConstruct, {kLayout});
     guest_call(c, kSetFile, {kLayout, ld32(ui + kTvLayer), ld32(ui + kTvLayout + 4), name(0)});
-    guest_call(c, kLoad, {kLayout});
-    guest_call(c, kHide, {kLayout});
-    g_shown = false;
+    guest_call(c, kBegin, {kLayout});
 }
 
 void write_mark(Cpu* c) {
-    static const uint32_t text = mem::host_alloc(32);
-    static constexpr char16_t kRedMark[] = {0x0E, 0, 3, 4, 0xE600, 0x12FF, u'!', 0};
-    for (uint32_t i = 0; i < std::size(kRedMark); i++) st16(text + 2 * i, kRedMark[i]);
+    static const uint32_t text = mem::host_alloc(8);
+    st16(text, u'!');
+    st16(text + 2, 0);
     g_text = text;
-    c->f[1].ps0 = c->f[1].ps1 = 0;
-    guest_call(c, kSetText, {kLayout, 0, name(1), name(2), ld32(kAlign), 1, 0, ~0u});
+    for (uint32_t part : {1, 2}) {
+        const uint32_t box = part == 2 ? guest_call(c, kTextBox, {kLayout, name(part)}) : 0, letters = ok(box, 0x100) ? guest_call(c, kObject, {box + 0x90}) : 0;
+        const uint32_t look = ok(letters, 0x20) ? ld32(letters + 0x18) : 0, colours = ok(look) ? ld32(look) : 0;
+        if (ok(colours, 8)) st32(colours, kRed), st32(colours + 4, kRed);
+        c->f[1].ps0 = c->f[1].ps1 = 0;
+        guest_call(c, kSetText, {kLayout, 0, name(part), name(3), ld32(kAlign), 1, colours ? 2u : 0u, ~0u});
+    }
 }
 
 void show_mark(Cpu* c) {
     const uint32_t ui = ld32(kUi), battle = ld32(kBattles);
     const bool wanted = g_strike.unit && g_strike.kind == Kind::Unblockable;
-    if (!ok(ui, 0x2000) || !ok(battle, 0x100) || (!wanted && !loaded())) return;
+    if (!ok(ui, 0x2000) || !ok(battle, 0x100)) return;
     if (!loaded()) {
-        if (!ok(ld32(ui + kTvLayer)) || !ok(ld32(ui + kTvLayout + 4))) return;
-        load_mark(c, ui);
+        if (challenge(g_unblockable) && ok(ld32(ui + kTvLayer)) && ok(ld32(ui + kTvLayout + 4))) load_mark(c, ui);
+        return;
+    }
+    if (!g_ready) {
+        if (!guest_call(c, kReady, {kLayout})) return;
+        guest_call(c, kFinish, {kLayout});
+        g_ready = g_shown = true;
     }
     if (!wanted) {
         if (std::exchange(g_shown, false)) guest_call(c, kHide, {kLayout});
@@ -129,10 +139,10 @@ void show_mark(Cpu* c) {
         stf32(from + 4, ldf32(unit + kY) + std::max(ldf32(unit + kTall), 1.0));
         stf32(from + 8, ldf32(unit + kZ));
         guest_call(c, kOnScreen, {camera, to, from});
-        stf32(model + 0xA8, std::clamp(ldf32(to), -0.95, 0.95) * 640);
-        stf32(model + 0xAC, std::clamp(ldf32(to + 4), -0.8, 0.75) * 360 + 40);
-        stf32(model + 0xB0, 0);
         const double grows = 3 + 1.5 * std::max(0.0, 1 - g_strike.steps / (double)real60::pictures(8));
+        stf32(model + 0xA8, std::clamp(ldf32(to), -0.95, 0.95) * 640);
+        stf32(model + 0xAC, std::clamp(ldf32(to + 4), -0.8, 0.75) * 360 + 20 + 14 * grows);
+        stf32(model + 0xB0, 0);
         for (uint32_t at : {0xC0, 0xC4, 0xC8}) stf32(model + at, grows);
         if (!std::exchange(g_shown, true)) guest_call(c, kShow, {kLayout});
     }
@@ -226,13 +236,13 @@ void battle_ends(Cpu* c) {
     if (loaded()) guest_call(c, kFree, {kLayout});
     memset(ppc_ptr(kLayout), 0, kLayoutSize);
     g_strike = {};
-    g_shown = false;
+    g_ready = false;
 }
 
 HLE(hard_mode, UnitClock) {
     const uint32_t unit = c->r[30];
     double speed = c->f[0].ps0;
-    if (g_strike.unit || loaded()) {
+    if (g_strike.unit || loaded() || challenge(g_unblockable)) {
         speed *= pace(c, unit);
         if (unit == cheats::mario_unit()) {
             GuestVolatileGuard guard(c);
@@ -252,7 +262,7 @@ HLE(hard_mode, EnemyAims) {
     if (!object || guest_call(c, kUnitOf, {object}) != mario) return;
     static bool unblockable_before = false;
     g_strike = {unit};
-    if (challenge(g_unblockable) && !unblockable_before && ldf32(mario + kHp) > kEnoughHp * ldf32(mario + kMostHp) && one_in(kUnblockableOneIn)) g_strike.kind = Kind::Unblockable;
+    if (challenge(g_unblockable) && g_ready && !unblockable_before && ldf32(mario + kHp) > kEnoughHp * ldf32(mario + kMostHp) && one_in(kUnblockableOneIn)) g_strike.kind = Kind::Unblockable;
     else if (challenge(g_feints) && one_in(kFeintOneIn)) g_strike.kind = Kind::Feint;
     unblockable_before = g_strike.kind == Kind::Unblockable;
 }

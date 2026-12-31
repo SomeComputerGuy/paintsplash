@@ -673,7 +673,7 @@
     <string name="cheats_backup">Fai un backup del salvataggio del gioco prima di usare i trucchi.</string>
     <string name="opt_cheats">Attiva i trucchi</string>
     <string name="opt_cheat_coins">9999 monete</string>
-    <string name="opt_cheat_coins_hint">Le tue monete restano a 9999. Disattiva «Nessuna moneta da Roshambo».</string>
+    <string name="opt_cheat_coins_hint">Le tue monete restano a 9999. Disattiva «Nessuna moneta da Roshambo» e «La sconfitta costa monete».</string>
     <string name="opt_cheat_paint">Colore illimitato</string>
     <string name="opt_cheat_paint_hint">Il tuo colore resta sempre al massimo. Disattiva «Gli oggetti costano colore».</string>
     <string name="opt_cheat_shop">Negozi gratis</string>
@@ -699,7 +699,7 @@
     <string name="opt_cheat_mushrooms">Funghi: cura completa</string>
     <string name="opt_cheat_mushrooms_hint">Ogni carta Fungo riempie i tuoi PV al massimo.</string>
     <string name="opt_cheat_hp">PV illimitati</string>
-    <string name="opt_cheat_hp_hint">I tuoi PV restano sempre al massimo. Disattiva «Nemici più forti».</string>
+    <string name="opt_cheat_hp_hint">I tuoi PV restano sempre al massimo. Disattiva «Nemici più forti» e «Mario perde PV lentamente».</string>
     <string name="opt_cheat_keep">Non perdere mai le carte</string>
     <string name="opt_cheat_keep_hint">Le carte che usi o doni al museo tornano nel tuo mazzo. I nemici non possono rubarle. Quelle prese da Kamek tornano solo se vinci.</string>
     <string name="opt_cheat_replicas">Le repliche valgono come vere</string>
@@ -711,7 +711,7 @@
     <string name="opt_cheat_attack">Attacchi perfetti</string>
     <string name="opt_cheat_attack_hint">Ogni attacco è \"Fantastico!\", senza premere nulla.</string>
     <string name="opt_cheat_block">Parate perfette</string>
-    <string name="opt_cheat_block_hint">Ogni attacco che si può parare viene parato, senza premere nulla.</string>
+    <string name="opt_cheat_block_hint">Ogni attacco che si può parare viene parato, senza premere nulla. Disattiva «Attacchi imparabili».</string>
     <string name="opt_group_third_party">Mod di altri</string>
     <string name="opt_reset_settings">Ripristina tutte le impostazioni</string>
     <string name="opt_reset_settings_hint">Riporta tutte le impostazioni ai valori predefiniti e riavvia l\'app. Salvataggi, stati, file del gioco e mod restano.</string>
