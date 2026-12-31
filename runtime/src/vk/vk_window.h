@@ -113,6 +113,8 @@ void set_vsync(bool v);
 void set_drc_window_tv(bool on);
 int bloom_strength();
 void set_bloom_strength(int pct);
+bool fsr();  // pictures smaller than their place on the display are enlarged with FSR 1
+void set_fsr(bool on);
 void set_sharpening(int pct);  // 0 to 100
 void set_saturation(int pct);  // these: 100 is the game's own picture
 void set_brightness(int pct);

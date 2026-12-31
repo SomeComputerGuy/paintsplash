@@ -289,7 +289,7 @@
         <item>Nintendo</item>
     </string-array>
     <string name="opt_page_res">Auflösung</string>
-    <string name="opt_page_res_hint">Renderauflösung, dynamische Auflösung</string>
+    <string name="opt_page_res_hint">Renderauflösung, dynamische Auflösung, Vergrößern</string>
     <string name="opt_edge_smoothing">Kantenglättung</string>
     <string name="opt_edge_smoothing_hint">Die des Spiels macht das ganze Bild etwas weicher. SMAA sucht die Kanten selbst: Das Bild bleibt schärfer, der Grafikchip hat mehr zu tun. Aus: am schärfsten; am besten bei hoher Auflösung.</string>
     <string name="opt_edge_smoothing_game">Die des Spiels</string>
@@ -542,6 +542,10 @@
     <string name="res_original">Original %1$s</string>
     <string name="res_auto">Automatisch</string>
     <string name="opt_resolution_hint">Automatisch passt zum Bildschirm. Höher ist schärfer und anspruchsvoller.</string>
+    <string name="res_group_both">Beide Bilder</string>
+    <string name="opt_enlarging">Vergrößern</string>
+    <string name="opt_enlarging_usual">Normal</string>
+    <string name="opt_enlarging_hint">Wie ein Bild vergrößert wird, das kleiner ist als der Bildschirm. FSR 1 zeigt Kanten und feine Linien schärfer, auch die von Anzeigen und Texten, belastet den Grafikchip aber mehr. Kein Unterschied, wenn die Auflösung zum Bildschirm passt.</string>
     <string name="res_group_tv">TV-Bild</string>
     <string name="res_group_pad">GamePad-Bild</string>
     <string name="res_group_top">Oberer Bildschirm</string>

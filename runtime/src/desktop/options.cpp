@@ -35,7 +35,7 @@ namespace {
 std::string g_file;
 std::map<std::string, std::string> g_values;
 
-const std::map<std::string, int> kPlain = {{"res_scale", 100}, {"res_scale_drc", 100}, {"dyn_res", 0}, {"edge_smoothing", 1}, {"smaa", 0}, {"depth_of_field", 1}, {"bloom_strength", 100}, {"sharpening", 0}, {"saturation", 100}, {"brightness", 100}, {"contrast", 100}, {"gamma", 100},
+const std::map<std::string, int> kPlain = {{"res_scale", 100}, {"res_scale_drc", 100}, {"dyn_res", 0}, {"fsr", 0}, {"edge_smoothing", 1}, {"smaa", 0}, {"depth_of_field", 1}, {"bloom_strength", 100}, {"sharpening", 0}, {"saturation", 100}, {"brightness", 100}, {"contrast", 100}, {"gamma", 100},
                                            {"shadows", 2}, {"sharp_shadows", 0}, {"hdr", 0}, {"hdr_white", 0}, {"aniso", 0}, {"tv_aspect", 0}, {"frame_rate", 0}, {"auto_state", 0}, {"surround_sound", 0}, {"leave_state", 0},
                                            {"perf_hud", 0}, {"level_map", 0}, {"cut_top", 0}, {"skip_fade", 0}, {"intro_skip", 0}, {"skip_opening", 0}, {"shuffle_cards", 0}, {"instant_text", 0}, {"talk_on", 0}, {"auto_flick", 0}, {"fast_cards", 0}, {"battle_speed", 1}, {"hp_bars", 0}, {"show_damage", 0}, {"show_stats", 0}, {"fast_shaders", 0}, {"extra_thread", 0},
                                            {"challenges", 0}, {"challenge_enemy_dmg", 0}, {"challenge_enemy_hp", 0}, {"challenge_boss_paint", 0}, {"challenge_battle_sets", 0},
@@ -112,6 +112,7 @@ void apply(const std::string& name) {
     else if (name == "res_scale_drc") gfx::set_drc_resolution_scale(number(name, 0) / 100.0f);
     else if (name == "dyn_res") gfx::set_dynamic_resolution_min(on(false) ? 0.75f : 0);
     else if (name == "edge_smoothing") gfx::set_edge_smoothing(on(true));
+    else if (name == "fsr") gfx::set_fsr(on(false));
     else if (name == "smaa") gfx::set_smaa(on(false));
     else if (name == "depth_of_field") gfx::set_depth_of_field(on(true));
     else if (name == "bloom_strength") gfx::set_bloom_strength(number(name, 100));
@@ -255,7 +256,7 @@ void apply_all() {
         dirty |= sanitize_conflicts();
     }
     if (dirty) save();
-    for (const char* name : {"res_scale", "res_scale_drc", "dyn_res", "edge_smoothing", "smaa", "depth_of_field", "bloom_strength", "sharpening", "saturation", "brightness", "contrast", "gamma", "shadows", "sharp_shadows", "hdr_white", "aniso", "vsync",
+    for (const char* name : {"res_scale", "res_scale_drc", "dyn_res", "fsr", "edge_smoothing", "smaa", "depth_of_field", "bloom_strength", "sharpening", "saturation", "brightness", "contrast", "gamma", "shadows", "sharp_shadows", "hdr_white", "aniso", "vsync",
                              "tv_aspect", "frame_rate", "auto_state", "audio_boost_db", "surround_sound", "music_volume", "effects_volume", "background_volume", "gamepad_volume", "easy_buttons", "rumble", "rumble_strength", "detailed_log",
                              "challenges", "challenge_enemy_dmg", "challenge_enemy_hp", "challenge_boss_paint", "challenge_battle_sets",
                              "challenge_unpainted", "challenge_thing_paint", "challenge_sleep_hammer", "challenge_kamek_hide",

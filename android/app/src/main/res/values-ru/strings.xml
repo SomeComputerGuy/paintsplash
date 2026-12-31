@@ -289,7 +289,7 @@
         <item>Nintendo</item>
     </string-array>
     <string name="opt_page_res">Разрешение</string>
-    <string name="opt_page_res_hint">Разрешение рендера, динамическое разрешение</string>
+    <string name="opt_page_res_hint">Разрешение рендера, динамическое разрешение, увеличение</string>
     <string name="opt_edge_smoothing">Сглаживание краёв</string>
     <string name="opt_edge_smoothing_hint">Способ игры слегка смягчает всё изображение. SMAA ищет сами края: изображение чётче, но нагрузка на графический чип больше. Выкл.: чётче всего; лучше при высоком разрешении.</string>
     <string name="opt_edge_smoothing_game">Как в игре</string>
@@ -528,6 +528,10 @@
     <string name="res_original">Исходное %1$s</string>
     <string name="res_auto">Авто</string>
     <string name="opt_resolution_hint">Авто подстраивается под экран. Выше — чётче, но тяжелее.</string>
+    <string name="res_group_both">Оба изображения</string>
+    <string name="opt_enlarging">Увеличение</string>
+    <string name="opt_enlarging_usual">Обычное</string>
+    <string name="opt_enlarging_hint">Как увеличивается изображение, которое меньше экрана. FSR 1 показывает края и тонкие линии чётче, в том числе у счётчиков и текстов, но сильнее нагружает графический чип. Если разрешение подходит экрану, разницы нет.</string>
     <string name="res_group_tv">Изображение телевизора</string>
     <string name="res_group_pad">Изображение GamePad</string>
     <string name="res_group_top">Верхний экран</string>

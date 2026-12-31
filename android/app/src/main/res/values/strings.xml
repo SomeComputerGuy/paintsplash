@@ -295,7 +295,7 @@
         <item>Nintendo</item>
     </string-array>
     <string name="opt_page_res">Resolution</string>
-    <string name="opt_page_res_hint">Rendering resolution, dynamic resolution</string>
+    <string name="opt_page_res_hint">Rendering resolution, dynamic resolution, enlarging</string>
     <string name="opt_edge_smoothing">Edge smoothing</string>
     <string name="opt_edge_smoothing_hint">The game\'s own softens the whole picture a little. SMAA finds the edges themselves: the picture stays crisper, but it takes more of the graphics chip. Off: crispest; best at a high resolution.</string>
     <string name="opt_edge_smoothing_game">The game\'s own</string>
@@ -532,6 +532,10 @@
     <string name="res_original">Original %1$s</string>
     <string name="res_auto">Automatic</string>
     <string name="opt_resolution_hint">Automatic fits the screen. Higher is sharper and more demanding.</string>
+    <string name="res_group_both">Both pictures</string>
+    <string name="opt_enlarging">Enlarging</string>
+    <string name="opt_enlarging_usual">Usual</string>
+    <string name="opt_enlarging_hint">How a picture smaller than your display is made larger. FSR 1 shows edges and fine lines sharper, also those of counters and texts, but takes more of the graphics chip. No difference if the resolution fits the display.</string>
     <string name="res_group_tv">TV picture</string>
     <string name="res_group_pad">GamePad picture</string>
     <string name="res_group_top">Top screen</string>

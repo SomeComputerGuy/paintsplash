@@ -289,7 +289,7 @@
         <item>Nintendo</item>
     </string-array>
     <string name="opt_page_res">解像度</string>
-    <string name="opt_page_res_hint">描画解像度、動的解像度</string>
+    <string name="opt_page_res_hint">描画解像度、動的解像度、拡大のしかた</string>
     <string name="opt_edge_smoothing">ふちのなめらかさ</string>
     <string name="opt_edge_smoothing_hint">ゲームの方式は画面全体を少しやわらげます。SMAAは輪郭だけを探すのでくっきりしますが、GPUの負担は増えます。オフは一番くっきりで、高解像度におすすめです。</string>
     <string name="opt_edge_smoothing_game">ゲームの方式</string>
@@ -537,6 +537,10 @@
     <string name="res_original">オリジナル（%1$s）</string>
     <string name="res_auto">自動</string>
     <string name="opt_resolution_hint">「自動」は画面に合わせます。高いほどくっきりしますが負荷も上がります。</string>
+    <string name="res_group_both">両方の画面</string>
+    <string name="opt_enlarging">拡大のしかた</string>
+    <string name="opt_enlarging_usual">標準</string>
+    <string name="opt_enlarging_hint">ディスプレイより小さい画面を拡大する方法です。FSR 1は輪郭や細い線を、数字や文字も含めてくっきり見せますが、GPUの負担は増えます。解像度がディスプレイに合っていれば違いはありません。</string>
     <string name="res_group_tv">テレビ画面</string>
     <string name="res_group_pad">GamePad画面</string>
     <string name="res_group_top">上画面</string>

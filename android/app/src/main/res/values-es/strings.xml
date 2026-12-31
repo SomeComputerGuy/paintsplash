@@ -289,7 +289,7 @@
         <item>Nintendo</item>
     </string-array>
     <string name="opt_page_res">Resolución</string>
-    <string name="opt_page_res_hint">Resolución de renderizado, resolución dinámica</string>
+    <string name="opt_page_res_hint">Resolución de renderizado, resolución dinámica, ampliación</string>
     <string name="opt_edge_smoothing">Suavizado de bordes</string>
     <string name="opt_edge_smoothing_hint">La del juego suaviza un poco toda la imagen. SMAA busca los bordes: la imagen queda más nítida, pero exige más al chip gráfico. No: lo más nítido; mejor en alta resolución.</string>
     <string name="opt_edge_smoothing_game">La del juego</string>
@@ -542,6 +542,10 @@
     <string name="res_original">Original %1$s</string>
     <string name="res_auto">Automático</string>
     <string name="opt_resolution_hint">Automático se ajusta a la pantalla. Más alto es más nítido y más exigente.</string>
+    <string name="res_group_both">Las dos imágenes</string>
+    <string name="opt_enlarging">Ampliación</string>
+    <string name="opt_enlarging_usual">Normal</string>
+    <string name="opt_enlarging_hint">Cómo se amplía una imagen más pequeña que la pantalla. FSR 1 muestra más nítidos los bordes y las líneas finas, también los de contadores y textos, pero exige más al chip gráfico. No cambia nada si la resolución se ajusta a la pantalla.</string>
     <string name="res_group_tv">Imagen del televisor</string>
     <string name="res_group_pad">Imagen del GamePad</string>
     <string name="res_group_top">Pantalla superior</string>

@@ -38,6 +38,8 @@ struct Shown {
     std::function<VkCommandBuffer(VkCommandBuffer cmd, int made)> done;
 };
 void record(VkCommandBuffer cmd, const Shown& to);
+// Begins a pass over a window picture of the last record(), cleared, for one that was made smaller there
+VkRenderPass begin_shown(VkCommandBuffer cmd, VkImageView to, VkExtent2D size);
 void forget_image(VkImage img);
 void forget_window_views(bool immediate = false);
 void sun_maps_changed();  // their size

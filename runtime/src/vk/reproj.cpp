@@ -70,7 +70,7 @@ struct State {
     uint64_t sceneFrame = ~0ull, endingFrame = ~0ull, clearedFrame = ~0ull;
     Surface *endingColor = nullptr, *endingDepth = nullptr;
     uint32_t sceneAddr = 0, tvAddr = 0, drcAddr = 0;
-    VkRenderPass pass = VK_NULL_HANDLE, maskPass = VK_NULL_HANDLE, nearPass = VK_NULL_HANDLE, scenePass = VK_NULL_HANDLE, idPass = VK_NULL_HANDLE, idAgainPass = VK_NULL_HANDLE, movingPass = VK_NULL_HANDLE, lightPass = VK_NULL_HANDLE;
+    VkRenderPass pass = VK_NULL_HANDLE, maskPass = VK_NULL_HANDLE, nearPass = VK_NULL_HANDLE, scenePass = VK_NULL_HANDLE, idPass = VK_NULL_HANDLE, idAgainPass = VK_NULL_HANDLE, movingPass = VK_NULL_HANDLE, clearedPass = VK_NULL_HANDLE, lightPass = VK_NULL_HANDLE;
     VkFormat sceneFormat = VK_FORMAT_UNDEFINED;
     VkDescriptorSetLayout dsl = VK_NULL_HANDLE;
     VkPipelineLayout layout = VK_NULL_HANDLE;
@@ -105,7 +105,7 @@ struct State {
 struct Window {
     VkFormat format;
     bool bright;
-    VkRenderPass pass, movingPass;
+    VkRenderPass pass, movingPass, clearedPass;
 };
 std::vector<Window> g_windows;  // kept: a pass's address must never come back with another format
 bool g_bright = false;
@@ -191,10 +191,11 @@ VkRenderPass shade_pass(uint32_t colors, const VkFormat* formats);
 
 void use_window(VkFormat format, bool bright) {
     auto w = std::find_if(g_windows.begin(), g_windows.end(), [&](const Window& w) { return w.format == format && w.bright == bright; });
-    if (w == g_windows.end()) w = g_windows.insert(w, {format, bright, create_pass(format, true), create_pass(format, true, false, true)});
+    if (w == g_windows.end()) w = g_windows.insert(w, {format, bright, create_pass(format, true), create_pass(format, true, false, true), create_pass(format, true, true)});
     if (S.pass == w->pass) return;
     S.pass = w->pass;
     S.movingPass = w->movingPass;
+    S.clearedPass = w->clearedPass;
     g_bright = bright;
     moving::use({S.idPass, S.movingPass, S.dsl, kId, kGenMoving, S.castPass, kCast, kCastAgain, bright});
 }
@@ -760,6 +761,29 @@ void back_from(const float on[3][4], float to[][4]) {
     }
 }
 
+static VkFramebuffer window_frame(VkRenderPass pass, VkImageView v0, VkImageView v1, uint32_t w, uint32_t h) {
+    std::lock_guard<std::mutex> lk(S.fbMutex);
+    for (const auto& c : S.fbCache)
+        if (c.pass == pass && c.v0 == v0 && c.v1 == v1 && c.w == w && c.h == h) return c.fb;
+    const VkImageView views[2] = {v0, v1};
+    VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
+    fi.renderPass = pass;
+    fi.attachmentCount = v1 ? 2 : 1;
+    fi.pAttachments = views;
+    fi.width = w;
+    fi.height = h;
+    fi.layers = 1;
+    VkFramebuffer fb = VK_NULL_HANDLE;
+    VK_CHECK(vkCreateFramebuffer(R.device, &fi, nullptr, &fb));
+    S.fbCache.push_back({pass, v0, v1, w, h, fb});
+    return fb;
+}
+
+VkRenderPass begin_shown(VkCommandBuffer cmd, VkImageView to, VkExtent2D size) {
+    begin(cmd, S.clearedPass, window_frame(S.clearedPass, to, VK_NULL_HANDLE, size.width, size.height), size.width, size.height);
+    return S.clearedPass;
+}
+
 void record(VkCommandBuffer cmd, const Shown& to) {
     static uint64_t recorded = 0;
     if (++recorded % 600 == 599)
@@ -985,25 +1009,7 @@ void record(VkCommandBuffer cmd, const Shown& to) {
         const ProfName name("picture in between");
         const VkRenderPass pass = found.count ? S.movingPass : S.pass;
         const VkImageView v0 = window[k], v1 = found.count ? S.orderView : VK_NULL_HANDLE;
-        VkFramebuffer fb = VK_NULL_HANDLE;
-        {
-            std::lock_guard<std::mutex> lk(S.fbMutex);
-            for (const auto& c : S.fbCache)
-                if (c.pass == pass && c.v0 == v0 && c.v1 == v1 && c.w == w && c.h == h) { fb = c.fb; break; }
-            if (!fb) {
-                const VkImageView views[2] = {v0, v1};
-                VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
-                fi.renderPass = pass;
-                fi.attachmentCount = found.count ? 2 : 1;
-                fi.pAttachments = views;
-                fi.width = w;
-                fi.height = h;
-                fi.layers = 1;
-                VK_CHECK(vkCreateFramebuffer(R.device, &fi, nullptr, &fb));
-                S.fbCache.push_back({pass, v0, v1, w, h, fb});
-            }
-        }
-        begin(cmd, pass, fb, w, h);
+        begin(cmd, pass, window_frame(pass, v0, v1, w, h), w, h);
         if (found.count) {
             const VkViewport shown{picRect[0] * (float)w, picRect[1] * (float)h, picRect[2] * (float)w, picRect[3] * (float)h, 0, 1}, last{0, 0, (float)w, (float)h, 1, 1};
             const VkRect2D all{{0, 0}, {w, h}};

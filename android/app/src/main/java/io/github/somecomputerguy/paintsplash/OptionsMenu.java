@@ -1571,7 +1571,11 @@ final class OptionsMenu extends Dialog {
         if (!one) {
             group(two ? R.string.res_group_bottom : R.string.res_group_pad);
             resolutionRow("res_scale_drc", 480, a.pictureLines(true), a::setDrcResolution);
+            group(R.string.res_group_both);
         }
+        usualNext = 0;
+        choice(R.string.opt_enlarging, R.string.opt_enlarging_hint, new String[] {a.getString(R.string.opt_enlarging_usual), "FSR 1"}, a.prefs.getBoolean("fsr", false) ? 1 : 0,
+               i -> a.setBool("fsr", i != 0));
     }
 
     private void resolutionRow(String key, int guestLines, int pictureLines, IntSetter set) {

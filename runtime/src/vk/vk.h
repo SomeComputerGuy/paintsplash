@@ -145,6 +145,8 @@ struct Screen {
     bool fill = false, fillNext = false;
     float dark = 0, darkNext = 0;
     float tall = 1, wide = 1;
+    bool exact = false;  // as large as it is drawn: put on whole pixels
+    float scale = 1;     // what brings its points to the display's range
 };
 
 struct DrcPage {

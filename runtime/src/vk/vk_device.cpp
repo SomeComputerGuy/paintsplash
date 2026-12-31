@@ -2234,6 +2234,9 @@ void fit(const ScreenRect& r, const Screen& scr, float out[4], VkExtent2D ext, i
     out[2] *= scr.wide;
     out[1] -= out[3] * (scr.tall - 1) / 2;
     out[3] *= scr.tall;
+    if (!scr.exact) return;
+    out[0] = std::round(out[0] * (float)ext.width) / (float)ext.width, out[1] = std::round(out[1] * (float)ext.height) / (float)ext.height;
+    out[2] = (float)scr.img.width / (float)ext.width, out[3] = (float)scr.img.height / (float)ext.height;
 }
 
 struct TrimRect { int x0 = 0, y0 = 0, x1 = 0, y1 = 0; };
@@ -2314,6 +2317,44 @@ uint32_t push_size(float (&pc)[18], float scale) {
     return kPresentPushHdr;
 }
 
+VkImageView view_of(Screen& scr) {
+    if (scr.viewed != scr.img.image) {
+        if (scr.view) on_complete([old = scr.view] { vkDestroyImageView(R.device, old, nullptr); });
+        scr.view = make_view(scr.img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
+        scr.viewed = scr.img.image;
+    }
+    return scr.view;
+}
+
+// FSR 1: the size a picture is drawn at, if that is larger than it is
+constexpr int kTvPlace = 0, kPadPlace = 1, kSecondDisplayPlace = 2;
+std::optional<VkExtent2D> drawn_larger(const Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode) {
+    if (!looks::enlarges() || !scr.img.image) return std::nullopt;
+    float at[4];
+    fit(r, scr, at, ext, mode);
+    const float w = at[2] * (float)ext.width, h = at[3] * (float)ext.height, most = (float)R.props.limits.maxImageDimension2D;
+    if (w < (float)scr.img.width * 1.05f || h < (float)scr.img.height * 1.05f || w > most || h > most) return std::nullopt;
+    return VkExtent2D{(uint32_t)std::lround(w), (uint32_t)std::lround(h)};
+}
+Screen& enlarge(Screen& scr, const looks::Source& from, VkExtent2D size, bool bright, int place, bool between = false) {
+    static Screen large[looks::kPlaces][2];
+    const looks::Enlarged made = looks::enlarge(from, size.width, size.height, bright, place, between);
+    if (!made.img) return scr;
+    Screen& to = large[place][between];
+    to.img = *made.img;
+    to.view = made.view;
+    to.viewed = made.img->image;
+    to.fill = scr.fill, to.dark = scr.dark, to.tall = scr.tall, to.wide = scr.wide;
+    to.exact = true;
+    to.scale = bright ? 1 / hdr::kKept : 1;
+    return to;
+}
+// The picture to draw instead of `scr`, which is ready to be sampled; before the pass that draws it
+Screen& enlarged(Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode, bool bright, int place) {
+    const auto size = drawn_larger(scr, r, ext, mode);
+    return size ? enlarge(scr, {view_of(scr), scr.img.width, scr.img.height, scr.srgb}, *size, bright, place) : scr;
+}
+
 void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode = 0, float aspect = 0, bool edges = false, std::array<float, 2> cut = {}, int turn = 0, bool shade = false, VkPipeline fullPipe = VK_NULL_HANDLE, VkPipeline fastPipe = VK_NULL_HANDLE) {
     if (!scr.img.image) return;
     float pc[18];
@@ -2344,12 +2385,7 @@ void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent
     if (useFast) vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, fastPipe);
     else if (fullPipe) vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, fullPipe);
     VkDescriptorSet set = alloc_descriptor_set(g_present_dsl);
-    if (scr.viewed != scr.img.image) {
-        if (scr.view) on_complete([old = scr.view] { vkDestroyImageView(R.device, old, nullptr); });
-        scr.view = make_view(scr.img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
-        scr.viewed = scr.img.image;
-    }
-    VkDescriptorImageInfo ii{R.linearClamp, scr.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    VkDescriptorImageInfo ii{R.linearClamp, view_of(scr), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
     VkWriteDescriptorSet w{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
     w.dstSet = set;
     w.descriptorCount = 1;
@@ -2357,7 +2393,7 @@ void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent
     w.pImageInfo = &ii;
     vkUpdateDescriptorSets(R.device, 1, &w, 0, nullptr);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_present_layout, 0, 1, &set, 0, nullptr);
-    vkCmdPushConstants(cmd, g_present_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, push_size(pc, 1), pc);
+    vkCmdPushConstants(cmd, g_present_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, push_size(pc, scr.scale), pc);
     vkCmdDraw(cmd, 4, 1, 0, 0);
     if (larger) {
         VkRect2D full{{0, 0}, turned(ext, turn)};
@@ -2446,6 +2482,7 @@ struct Composed {
     ScreenRect first, second;
     int tvMode = 0, secondMode = 0;
     bool tv = false, hidden = false, second_drawn = false, cut = false, backdrop = false;
+    Screen* pad = nullptr;  // the GamePad's picture, or that enlarged
 };
 
 // our own pages are blended display encoded: in HDR they are drawn aside first
@@ -2518,8 +2555,6 @@ bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* 
     if (page) page->prepare();
     Screen* const aside = page && hdr::live() ? &page_aside(*page, g_sc.extent) : nullptr;
     if (!page && g_page_aside.img.image) retire_image(std::exchange(g_page_aside.img, Image{}));
-    end_pass();
-    VkCommandBuffer cmd = command_buffer();
     VkClearValue clear{};
     clear.color = {{0, 0, 0, 1}};
     const int tvMode = tv_fit_mode();
@@ -2527,12 +2562,16 @@ bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* 
     const bool cut = cut_on_top(g_tv_rect, g_drc_visible), drcVisible = g_drc_visible || cut;
     const ScreenRect drcRect = cut ? g_tv_rect : g_drc_rect;
     const bool secondDrawn = backdrop ? (bool)R.tv.img.image : (drcVisible && (bool)R.drc.img.image);
-    Screen& secondScr = backdrop ? R.tv : R.drc;
     const int secondMode = only_picture_mode();
+    Screen& tv = !page && g_tv_rect.w >= 0 ? enlarged(R.tv, g_tv_rect, g_sc.extent, tvMode, hdr::live(), kTvPlace) : R.tv;
+    Screen& pad = !page && !backdrop && drcVisible ? enlarged(R.drc, drcRect, g_sc.extent, secondMode, hdr::live(), kPadPlace) : R.drc;
+    Screen& secondScr = backdrop ? R.tv : pad;
+    end_pass();
+    VkCommandBuffer cmd = command_buffer();
     TrimRect secondPx = secondDrawn ? quad_pixels(secondScr, drcRect, g_sc.extent, secondMode, false) : TrimRect{};
-    const bool tvDrawn = g_tv_rect.w >= 0 && R.tv.img.image && !(cut && !cut_slides() && trim_covers({secondPx}, quad_pixels(R.tv, g_tv_rect, g_sc.extent, tvMode, true)));
-    TrimRect tvPx = tvDrawn ? quad_pixels(R.tv, g_tv_rect, g_sc.extent, tvMode, false) : TrimRect{};
-    const bool hideTv = !cut && tvDrawn && secondDrawn && trim_covers({secondPx}, quad_pixels(R.tv, g_tv_rect, g_sc.extent, tvMode, true));
+    const bool tvDrawn = g_tv_rect.w >= 0 && R.tv.img.image && !(cut && !cut_slides() && trim_covers({secondPx}, quad_pixels(tv, g_tv_rect, g_sc.extent, tvMode, true)));
+    TrimRect tvPx = tvDrawn ? quad_pixels(tv, g_tv_rect, g_sc.extent, tvMode, false) : TrimRect{};
+    const bool hideTv = !cut && tvDrawn && secondDrawn && trim_covers({secondPx}, quad_pixels(tv, g_tv_rect, g_sc.extent, tvMode, true));
     std::vector<TrimRect> drawnPx;
     if (tvDrawn) drawnPx.push_back(tvPx); if (secondDrawn) drawnPx.push_back(secondPx);
     const bool covered = !page && g_sc.passNoClear && trim_covers(drawnPx, TrimRect{0, 0, (int)g_sc.extent.width, (int)g_sc.extent.height});
@@ -2555,15 +2594,15 @@ bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* 
     else if (VkPipeline pipe = covered ? g_sc.pipelineNoClear : g_sc.pipeline) {
         VkPipeline fastPipe = covered ? g_sc.pipelineNoClearFast : g_sc.pipelineFast;
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
-        if (tvDrawn && !hideTv) draw_screen(cmd, R.tv, g_tv_rect, g_sc.extent, tvMode, 0, false, {}, 0, false, pipe, fastPipe);
+        if (tvDrawn && !hideTv) draw_screen(cmd, tv, g_tv_rect, g_sc.extent, tvMode, 0, false, {}, 0, false, pipe, fastPipe);
         if (backdrop) draw_screen(cmd, R.tv, g_drc_rect, g_sc.extent, 0, 0, false, {}, 0, false, pipe, fastPipe);
-        else if (drcVisible) draw_screen(cmd, R.drc, drcRect, g_sc.extent, secondMode, 0, false, cut ? g_cut_missing : std::array<float, 2>{}, 0, false, pipe, fastPipe);
-        if (hideTv) draw_screen(cmd, R.tv, g_tv_rect, g_sc.extent, tvMode, 0, false, {}, 0, false, pipe, fastPipe);
+        else if (drcVisible) draw_screen(cmd, pad, drcRect, g_sc.extent, secondMode, 0, false, cut ? g_cut_missing : std::array<float, 2>{}, 0, false, pipe, fastPipe);
+        if (hideTv) draw_screen(cmd, tv, g_tv_rect, g_sc.extent, tvMode, 0, false, {}, 0, false, pipe, fastPipe);
     }
     vkCmdEndRenderPass(cmd);
     on_complete([free = to.free] { g_acquire_free.push_back(free); });
     to.submitId = submit({to.free}, {g_sc.renderDone[idx]});
-    if (composed) *composed = {g_tv_rect, drcRect, tvMode, secondMode, tvDrawn, hideTv, secondDrawn, cut, backdrop};
+    if (composed) *composed = {g_tv_rect, drcRect, tvMode, secondMode, tvDrawn, hideTv, secondDrawn, cut, backdrop, &pad};
     return true;
 }
 
@@ -2667,13 +2706,16 @@ void present_drc_window() {
     prepare(shown.img, Use::SAMPLED);
     if (around) prepare(R.tv.img, Use::SAMPLED);
     if (page) page->prepare();
-    end_pass();
-    VkCommandBuffer cmd = command_buffer();
     const float made = g_drc_spread_aspect.load(std::memory_order_relaxed);
     const bool right = tvInDrc || card_layout::made_for(made, g_drc_spread_whole.load(std::memory_order_relaxed), (float)sc.extent.width, (float)sc.extent.height);
     const uint32_t size = drc_physical();
     look_for_drc_picture();
     const uint32_t timingId = g_drc_arrival.presented(right && size == (sc.extent.width << 16 | sc.extent.height), size, sc.generation, frames_submitted() + 1, g_display_timing);
+    const int mode = paper ? 2 : tvInDrc ? 0 : shown.fill ? 1 : drc_fit_mode(g_drc_shape.load(std::memory_order_relaxed));
+    const float aspect = tvInDrc ? 0 : spread_aspect(sc.extent.width, sc.extent.height);
+    Screen& large = !page && !covered && !entry && right && !around && aspect <= 0 ? enlarged(shown, ScreenRect{}, sc.extent, mode, false, kSecondDisplayPlace) : shown;
+    end_pass();
+    VkCommandBuffer cmd = command_buffer();
     VkClearValue clear{};
     clear.color = {{(back >> 16 & 0xFF) / 255.0f, (back >> 8 & 0xFF) / 255.0f, (back & 0xFF) / 255.0f, 1}};
     if (!covered && g_cut_white > 0) clear.color = {{g_cut_white, g_cut_white, g_cut_white, 1}};
@@ -2710,8 +2752,7 @@ void present_drc_window() {
         draw_screen(cmd, shown, ScreenRect{}, sc.extent, 0, made, true, {}, sc.turn, false, drcPipe, drcFast);
     } else if (!covered) {
         if (around) draw_screen(cmd, R.tv, ScreenRect{}, sc.extent, 2, 0, false, {}, sc.turn, false, drcPipe, drcFast);
-        draw_screen(cmd, shown, ScreenRect{}, sc.extent, paper ? 2 : tvInDrc ? 0 : shown.fill ? 1 : drc_fit_mode(g_drc_shape.load(std::memory_order_relaxed)),
-                    tvInDrc ? 0 : spread_aspect(sc.extent.width, sc.extent.height), false, around ? g_cut_missing : std::array<float, 2>{}, sc.turn, false, drcPipe, drcFast);
+        draw_screen(cmd, large, ScreenRect{}, sc.extent, mode, aspect, false, around ? g_cut_missing : std::array<float, 2>{}, sc.turn, false, drcPipe, drcFast);
     }
     }
     if (page) page->draw(cmd, sc.pass, sc.format, sc.extent);
@@ -3323,7 +3364,18 @@ std::mutex g_fg_req_mutex;
 bool g_fg_req_pending = false;
 FgRequest g_fg_req;
 
+// A calculated picture before FSR 1: of the size of the game's
+FgOwn g_fg_small;
+void drop_small() {
+    if (!g_fg_small.img.image) return;
+    rp::forget_window_views();
+    on_complete([view = g_fg_small.view] { vkDestroyImageView(R.device, view, nullptr); });
+    retire_image(g_fg_small.img);
+    g_fg_small = {};
+}
+
 void drop_composed() {
+    drop_small();
     // the present thread finishes what it has; then nothing uses the network's images
     wait_idle();
     fg_wait_present(true);
@@ -3395,24 +3447,40 @@ void start_present_thread() {
     });
 }
 
-void draw_over(VkCommandBuffer cmd, VkRenderPass pass, const Composed& on, Screen* shade, bool bright) {
+bool begin_over(VkCommandBuffer cmd, VkRenderPass pass, bool shade) {
     static std::unordered_map<VkRenderPass, VkPipeline> pipes[2];
-    const auto [it, fresh] = pipes[shade != nullptr].emplace(pass, VK_NULL_HANDLE);
-    if (fresh) it->second = create_present_pipeline(pass, shade != nullptr);
-    if (!it->second) return;
+    const auto [it, fresh] = pipes[shade].emplace(pass, VK_NULL_HANDLE);
+    if (fresh) it->second = create_present_pipeline(pass, shade);
+    if (!it->second) return false;
     const VkViewport vp{0, 0, (float)g_sc.extent.width, (float)g_sc.extent.height, 0, 1};
     const VkRect2D all{{0, 0}, g_sc.extent};
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &all);
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, it->second);
+    return true;
+}
+
+void draw_over(VkCommandBuffer cmd, VkRenderPass pass, const Composed& on, Screen* shade, bool bright) {
+    if (!begin_over(cmd, pass, shade != nullptr)) return;
     if (!shade) {
-        const float dark = R.drc.dark;
-        if (bright) R.drc.dark = 1 - (1 - dark) * hdr::kKept;
-        draw_screen(cmd, R.drc, on.second, g_sc.extent);
-        R.drc.dark = dark;
+        const float dark = on.pad->dark;
+        if (bright && on.pad == &R.drc) on.pad->dark = 1 - (1 - dark) * hdr::kKept;
+        draw_screen(cmd, *on.pad, on.second, g_sc.extent);
+        on.pad->dark = dark;
     }
     else if (shade == &R.tv) draw_screen(cmd, R.tv, on.first, g_sc.extent, on.tvMode, 0, false, {}, 0, true);
     else draw_screen(cmd, R.drc, on.second, g_sc.extent, on.secondMode, 0, false, {}, 0, true);
+}
+
+bool make_small(const Image& of, VkFormat format) {
+    if (g_fg_small.img.image && g_fg_small.img.width == of.width && g_fg_small.img.height == of.height && g_fg_small.img.format == format) return true;
+    drop_small();
+    if (!create_image(g_fg_small.img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, format, of.width, of.height, 1, 1, 1, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, false, false, false)) {
+        g_fg_small = {};
+        return false;
+    }
+    g_fg_small.view = make_view(g_fg_small.img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
+    return true;
 }
 
 bool present_frame_between() {
@@ -3518,7 +3586,18 @@ bool present_frame_between() {
         const int slot = k < realAt ? k : k + 1;
         to.time[k] = planned && at[slot] != FgPacer::kDrop ? time[slot] : (float)(slot - realAt) / (float)steps;
     }
-    if (generate) fit(padOnly ? on.second : on.first, *to.picture, to.rect, size, padOnly ? on.secondMode : on.tvMode);
+    const ScreenRect& place = padOnly ? on.second : on.first;
+    const int placeMode = padOnly ? on.secondMode : on.tvMode;
+    if (generate) fit(place, *to.picture, to.rect, size, placeMode);
+    const std::optional<VkExtent2D> large = generate ? drawn_larger(*to.picture, place, size, placeMode) : std::nullopt;
+    const bool small = large && make_small(to.picture->img, format);
+    if (small) {
+        to.size = {to.picture->img.width, to.picture->img.height};
+        std::copy_n(std::array{0.0f, 0.0f, 1.0f, 1.0f}.data(), 4, to.rect);
+    } else {
+        drop_small();
+    }
+    VkImageView shows[3] = {};
     to.take = [&](const bool (&wanted)[3], VkImageView (&views)[3]) {
         wl = window_for_drawing();
         for (int k = 0; k + 1 < steps; k++) {
@@ -3531,7 +3610,8 @@ bool present_frame_between() {
             WindowPicture p;
             if (own) {
                 p.own = &own[k].img;
-                views[k] = own[k].view;
+                shows[k] = own[k].view;
+                views[k] = small ? g_fg_small.view : shows[k];
                 drawn.push_back({slot, p});
                 continue;
             }
@@ -3549,13 +3629,30 @@ bool present_frame_between() {
                 g_fg_dropped++;
                 continue;
             }
-            views[k] = g_sc.views[p.image];
+            shows[k] = g_sc.views[p.image];
+            views[k] = small ? g_fg_small.view : shows[k];
             drawn.push_back({slot, p});
         }
     };
-    to.over = [&](VkCommandBuffer cmd, VkRenderPass pass) {
+    const auto over = [&](VkCommandBuffer cmd, VkRenderPass pass) {
         if (g_dark_sides.load(std::memory_order_relaxed) > 0 && wide_of(*to.picture) > 1.01f) draw_over(cmd, pass, on, to.picture, bright);
         if (on.second_drawn && !padOnly) draw_over(cmd, pass, on, nullptr, bright);
+    };
+    to.over = [&](VkCommandBuffer cmd, VkRenderPass pass) {
+        if (!small) over(cmd, pass);
+    };
+    const auto enlarge_small = [&](VkCommandBuffer cmd, int k) {
+        VkImageMemoryBarrier b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, nullptr, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                               VK_QUEUE_FAMILY_IGNORED, VK_QUEUE_FAMILY_IGNORED, g_fg_small.img.image, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0, nullptr, 0, nullptr, 1, &b);
+        Screen& made = enlarge(*to.picture, {g_fg_small.view, to.size.width, to.size.height, false, bright}, *large, bright, padOnly ? kPadPlace : kTvPlace, true);
+        const ProfName name("picture in between");
+        const VkRenderPass pass = rp::begin_shown(cmd, shows[k], size);
+        if (&made != to.picture && begin_over(cmd, pass, false)) draw_screen(cmd, made, place, size, placeMode);
+        over(cmd, pass);
+        vkCmdEndRenderPass(cmd);
+        // the next one is made in the same small picture
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, 0, 0, nullptr, 0, nullptr, 0, nullptr);
     };
     std::vector<VkSemaphore> frees, dones;
     auto hand_in = [&](const WindowPicture& p) {
@@ -3563,6 +3660,7 @@ bool present_frame_between() {
         on_complete([free = p.free] { g_acquire_free.push_back(free); });
     };
     to.done = [&](VkCommandBuffer cmd, int k) {
+        if (small) enlarge_small(cmd, k);
         if (own || shown || k >= realAt || drawn.size() < 2 || !rec::enabled()) return cmd;
         auto [slot, p] = drawn.front();
         drawn.erase(drawn.begin());
@@ -3657,15 +3755,17 @@ bool present_frame_fg() {
     const bool backdrop = backdrop_tv(tvRect, drcVisible);
     const bool secondDrawn = backdrop ? (bool)R.tv.img.image : (drcVisible && (bool)R.drc.img.image);
     const int tvMode = tv_fit_mode();
-    const bool hideTv = tvRect.w >= 0 && R.tv.img.image && secondDrawn && !(cut && cut_slides()) &&
-        trim_covers({quad_pixels(R.drc, drcRect, {w, h}, 0, false)},
-                    quad_pixels(R.tv, tvRect, {w, h}, tvMode, true));
-    std::vector<TrimRect> drawnPx;
-    if (tvRect.w >= 0 && R.tv.img.image && !(hideTv && cut)) drawnPx.push_back(quad_pixels(R.tv, tvRect, {w, h}, tvMode, false));
-    if (secondDrawn) drawnPx.push_back(quad_pixels(backdrop ? R.tv : R.drc, drcRect, {w, h}, secondMode, false));
-    const bool covered = g_comp.pipeline && trim_covers(drawnPx, {0, 0, (int)w, (int)h});
     if (R.tv.img.image) prepare(R.tv.img, Use::SAMPLED);
     if (R.drc.img.image) prepare(R.drc.img, Use::SAMPLED);
+    Screen& tv = tvRect.w >= 0 ? enlarged(R.tv, tvRect, {w, h}, tvMode, false, kTvPlace) : R.tv;
+    Screen& pad = !backdrop && drcVisible ? enlarged(R.drc, drcRect, {w, h}, secondMode, false, kPadPlace) : R.drc;
+    const bool hideTv = tvRect.w >= 0 && R.tv.img.image && secondDrawn && !(cut && cut_slides()) &&
+        trim_covers({quad_pixels(pad, drcRect, {w, h}, 0, false)},
+                    quad_pixels(tv, tvRect, {w, h}, tvMode, true));
+    std::vector<TrimRect> drawnPx;
+    if (tvRect.w >= 0 && R.tv.img.image && !(hideTv && cut)) drawnPx.push_back(quad_pixels(tv, tvRect, {w, h}, tvMode, false));
+    if (secondDrawn) drawnPx.push_back(quad_pixels(backdrop ? R.tv : pad, drcRect, {w, h}, secondMode, false));
+    const bool covered = g_comp.pipeline && trim_covers(drawnPx, {0, 0, (int)w, (int)h});
     end_pass();
     VkCommandBuffer cmd = command_buffer();
     VkClearValue clear{};
@@ -3686,10 +3786,10 @@ bool present_frame_fg() {
     vkCmdSetScissor(cmd, 0, 1, &sc);
     if (g_comp.pipeline) vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_comp.pipeline);
     if (g_comp.pipeline) {
-        if (tvRect.w >= 0 && !hideTv) draw_screen(cmd, R.tv, tvRect, {w, h}, tvMode);
+        if (tvRect.w >= 0 && !hideTv) draw_screen(cmd, tv, tvRect, {w, h}, tvMode);
         if (backdrop) draw_screen(cmd, R.tv, drcRect, {w, h});
-        else if (drcVisible) draw_screen(cmd, R.drc, drcRect, {w, h}, secondMode, 0, false, cut ? g_cut_missing : std::array<float, 2>{});
-        if (hideTv && !cut) draw_screen(cmd, R.tv, tvRect, {w, h}, tvMode);
+        else if (drcVisible) draw_screen(cmd, pad, drcRect, {w, h}, secondMode, 0, false, cut ? g_cut_missing : std::array<float, 2>{});
+        if (hideTv && !cut) draw_screen(cmd, tv, tvRect, {w, h}, tvMode);
     }
     vkCmdEndRenderPass(cmd);
     job.timed = prof_timed();
@@ -4594,7 +4694,7 @@ struct PlayedWith {
     int parts = 0, between = 0;  // 0: none, 100 and more: the network's
     float flow = 0, tv = 0, drc = 0;
     int shadows = 0;
-    bool fine = false, blur = false, smooth = false, smaa = false, aniso = false, sharp = false;
+    bool fine = false, blur = false, smooth = false, smaa = false, fsr = false, aniso = false, sharp = false;
     looks::Colours colours;
     bool operator==(const PlayedWith&) const = default;
 };
@@ -4612,7 +4712,7 @@ static PlayedWith played_with() {
     float scales[2];
     resolution_wanted(scales);
     p.tv = scales[0], p.drc = scales[1];
-    p.shadows = shadows(), p.blur = depth_of_field(), p.smooth = edge_smoothing(), p.smaa = smaa(), p.aniso = aniso_enabled(), p.sharp = sharp_shadows();
+    p.shadows = shadows(), p.blur = depth_of_field(), p.smooth = edge_smoothing(), p.smaa = smaa(), p.fsr = fsr(), p.aniso = aniso_enabled(), p.sharp = sharp_shadows();
     p.colours = looks::colours();
     return p;
 }
@@ -4791,6 +4891,8 @@ void draw_still_window() {
     }
     if (R.tv.img.image) prepare(R.tv.img, Use::SAMPLED);
     if (R.drc.img.image) prepare(R.drc.img, Use::SAMPLED);
+    Screen& tv = g_tv_rect.w >= 0 ? enlarged(R.tv, g_tv_rect, g_sc.extent, tv_fit_mode(), hdr::live(), kTvPlace) : R.tv;
+    Screen& pad = g_drc_visible ? enlarged(R.drc, g_drc_rect, g_sc.extent, only_picture_mode(), hdr::live(), kPadPlace) : R.drc;
     end_pass();
     VkCommandBuffer cmd = command_buffer();
     VkClearValue clear{};
@@ -4805,8 +4907,8 @@ void draw_still_window() {
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &bi.renderArea);
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_sc.pipeline);
-    if (g_tv_rect.w >= 0) draw_screen(cmd, R.tv, g_tv_rect, g_sc.extent, tv_fit_mode(), 0, false, {}, 0, false, g_sc.pipeline, g_sc.pipelineFast);
-    if (g_drc_visible) draw_screen(cmd, R.drc, g_drc_rect, g_sc.extent, only_picture_mode(), 0, false, {}, 0, false, g_sc.pipeline, g_sc.pipelineFast);
+    if (g_tv_rect.w >= 0) draw_screen(cmd, tv, g_tv_rect, g_sc.extent, tv_fit_mode(), 0, false, {}, 0, false, g_sc.pipeline, g_sc.pipelineFast);
+    if (g_drc_visible) draw_screen(cmd, pad, g_drc_rect, g_sc.extent, only_picture_mode(), 0, false, {}, 0, false, g_sc.pipeline, g_sc.pipelineFast);
     vkCmdEndRenderPass(cmd);
 }
 }  // namespace

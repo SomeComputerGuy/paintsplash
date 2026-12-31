@@ -40,7 +40,14 @@ const uint32_t kBlendFS[] = {
 const uint32_t kColoursFS[] = {
 #include "colours.frag.inc"
 };
-enum Step { EDGE, WEIGHT, BLEND, COLOURS, STEPS };
+const uint32_t kEasuFS[] = {
+#include "fsr_easu.frag.inc"
+};
+const uint32_t kRcasFS[] = {
+#include "fsr_rcas.frag.inc"
+};
+
+enum Step { EDGE, WEIGHT, BLEND, COLOURS, EASU, RCAS, STEPS };
 struct Code {
     const uint32_t *vs, *fs;
     size_t vsSize, fsSize;
@@ -48,7 +55,7 @@ struct Code {
 };
 #define CODE(vs, fs, name) {vs, fs, sizeof vs, sizeof fs, name}
 constexpr Code kCode[STEPS] = {CODE(kEdgeVS, kEdgeFS, "SMAA edges"), CODE(kWeightVS, kWeightFS, "SMAA weights"), CODE(kBlendVS, kBlendFS, "SMAA"),
-                               CODE(kCoverVS, kColoursFS, "colours")};
+                               CODE(kCoverVS, kColoursFS, "colours"), CODE(kCoverVS, kEasuFS, "FSR 1"), CODE(kCoverVS, kRcasFS, "FSR 1 sharpening")};
 
 struct Push {
     float size[4] = {}, look[4] = {1, 1, 1, 1}, how[4] = {};
@@ -69,9 +76,10 @@ struct Made {
 std::map<std::pair<int, VkFormat>, Made> g_made;
 VkDescriptorSetLayout g_dsl = VK_NULL_HANDLE;
 VkPipelineLayout g_layout = VK_NULL_HANDLE;
-Target g_edges, g_weights, g_area, g_search;
+Target g_edges, g_weights, g_area, g_search, g_large[kPlaces][2], g_between;
 
 std::atomic<int> g_sharp{0}, g_saturation{100}, g_brightness{100}, g_contrast{100}, g_gamma{100};
+std::atomic<bool> g_fsr{false};
 
 VkRenderPass make_pass(VkFormat format, bool cleared) {
     VkAttachmentDescription a{0, format, VK_SAMPLE_COUNT_1_BIT, cleared ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_DONT_CARE, VK_ATTACHMENT_STORE_OP_STORE,
@@ -304,12 +312,35 @@ void colour(Image& from, Image& to, bool linear, Frame frame) {
     run(COLOURS, m, frame(m.pass, &view, 1, w, h), w, h, {whole(from)}, push);
 }
 
+bool enlarges() { return g_fsr.load(std::memory_order_relaxed); }
+
+Enlarged enlarge(const Source& from, uint32_t width, uint32_t height, bool bright, int place, bool between) {
+    const VkFormat format = bright ? hdr::kBetween : VK_FORMAT_R8G8B8A8_UNORM;
+    const Made &easu = made(EASU, format), &rcas = made(RCAS, format);
+    Target &first = g_large[place][0], &last = between ? g_between : g_large[place][1];
+    if (!easu.pipe || !rcas.pipe || !ensure(first, width, height, format, easu.pass) || !ensure(last, width, height, format, rcas.pass)) return {};
+    Push push;
+    push.size[0] = (float)from.width, push.size[1] = (float)from.height, push.size[2] = (float)width, push.size[3] = (float)height;
+    push.how[0] = bright ? hdr::kLight : 1, push.how[1] = from.linear, push.how[2] = bright && !from.kept ? hdr::kKept : 1;
+    prepare(first.img, Use::COLOR);
+    run(EASU, easu, first.fb, width, height, {from.view}, push);
+    prepare(first.img, Use::SAMPLED);
+    prepare(last.img, Use::COLOR);
+    run(RCAS, rcas, last.fb, width, height, {first.view}, push);
+    prepare(last.img, Use::SAMPLED);
+    return {&last.img, last.view};
+}
+
 uint64_t scaled_bytes() { return image_bytes(g_edges.img) + image_bytes(g_weights.img); }
 
 void next_frame() {
     constexpr uint64_t kUnused = 120;
-    for (Target* t : {&g_edges, &g_weights})
-        if (t->img.image && R.frame - t->frame > kUnused) give_back(*t);
+    const auto look = [](Target& t) {
+        if (t.img.image && R.frame - t.frame > kUnused) give_back(t);
+    };
+    for (Target* t : {&g_edges, &g_weights, &g_between}) look(*t);
+    for (auto& place : g_large)
+        for (Target& t : place) look(t);
 }
 
 }  // namespace looks
@@ -323,5 +354,9 @@ void set_saturation(int pct) { set_look(looks::g_saturation, pct, 0, 200, "satur
 void set_brightness(int pct) { set_look(looks::g_brightness, pct, 50, 150, "brightness"); }
 void set_contrast(int pct) { set_look(looks::g_contrast, pct, 50, 150, "contrast"); }
 void set_gamma(int pct) { set_look(looks::g_gamma, pct, 50, 200, "gamma"); }
+bool fsr() { return looks::enlarges(); }
+void set_fsr(bool on) {
+    if (looks::g_fsr.exchange(on) != on) LOG("[gfx] FSR 1 %s", on ? "on" : "off");
+}
 
 }  // namespace gfx

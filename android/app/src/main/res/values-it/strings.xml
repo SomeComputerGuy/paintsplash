@@ -289,7 +289,7 @@
         <item>Nintendo</item>
     </string-array>
     <string name="opt_page_res">Risoluzione</string>
-    <string name="opt_page_res_hint">Risoluzione di rendering, risoluzione dinamica</string>
+    <string name="opt_page_res_hint">Risoluzione di rendering, risoluzione dinamica, ingrandimento</string>
     <string name="opt_edge_smoothing">Bordi più morbidi</string>
     <string name="opt_edge_smoothing_hint">Quello del gioco ammorbidisce un po\' tutta l\'immagine. SMAA cerca i bordi: l\'immagine resta più nitida, ma il chip grafico lavora di più. No: il più nitido; ideale ad alta risoluzione.</string>
     <string name="opt_edge_smoothing_game">Quello del gioco</string>
@@ -542,6 +542,10 @@
     <string name="res_original">Originale %1$s</string>
     <string name="res_auto">Automatico</string>
     <string name="opt_resolution_hint">Automatico si adatta allo schermo. Più alto è più nitido e più impegnativo.</string>
+    <string name="res_group_both">Entrambe le immagini</string>
+    <string name="opt_enlarging">Ingrandimento</string>
+    <string name="opt_enlarging_usual">Normale</string>
+    <string name="opt_enlarging_hint">Come viene ingrandita un\'immagine più piccola dello schermo. FSR 1 mostra più nitidi i bordi e le linee sottili, anche quelli di contatori e testi, ma impegna di più il chip grafico. Nessuna differenza se la risoluzione è quella dello schermo.</string>
     <string name="res_group_tv">Immagine della TV</string>
     <string name="res_group_pad">Immagine del GamePad</string>
     <string name="res_group_top">Schermo superiore</string>

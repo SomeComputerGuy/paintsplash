@@ -285,7 +285,7 @@
         <item>Nintendo</item>
     </string-array>
     <string name="opt_page_res">Resolutie</string>
-    <string name="opt_page_res_hint">Renderresolutie, dynamische resolutie</string>
+    <string name="opt_page_res_hint">Renderresolutie, dynamische resolutie, vergroten</string>
     <string name="opt_edge_smoothing">Randen gladmaken</string>
     <string name="opt_edge_smoothing_hint">Die van het spel maakt het hele beeld iets zachter. SMAA zoekt de randen zelf: het beeld blijft scherper, maar de grafische chip heeft meer werk. Uit: het scherpst; het best bij hoge resolutie.</string>
     <string name="opt_edge_smoothing_game">Die van het spel</string>
@@ -537,6 +537,10 @@
     <string name="res_original">Origineel %1$s</string>
     <string name="res_auto">Automatisch</string>
     <string name="opt_resolution_hint">Automatisch past bij het scherm. Hoger is scherper en zwaarder.</string>
+    <string name="res_group_both">Beide beelden</string>
+    <string name="opt_enlarging">Vergroten</string>
+    <string name="opt_enlarging_usual">Normaal</string>
+    <string name="opt_enlarging_hint">Hoe een beeld dat kleiner is dan het scherm wordt vergroot. FSR 1 toont randen en fijne lijnen scherper, ook die van tellers en teksten, maar vraagt meer van de grafische chip. Geen verschil als de resolutie bij het scherm past.</string>
     <string name="res_group_tv">Tv-beeld</string>
     <string name="res_group_pad">GamePad-beeld</string>
     <string name="res_group_top">Bovenste scherm</string>

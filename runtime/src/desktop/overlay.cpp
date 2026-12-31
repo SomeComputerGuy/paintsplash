@@ -210,6 +210,7 @@ std::string figures() {
     if (on & (kCpu | kCpuHeat)) out.push_back(part("CPU", on & kCpu ? cpu : -1, sources().cpu_heat, on & kCpuHeat));
     if (on & (kGpu | kGpuHeat)) out.push_back(part("GPU", on & kGpu ? gpu_load() : -1, sources().gpu_heat, on & kGpuHeat));
     if (on & kSettings) {
+        if (options::number("fsr", 0)) out.push_back("FSR 1");
         if (!options::number("edge_smoothing", 1)) out.push_back("FXAA off");
         else if (options::number("smaa", 0)) out.push_back("SMAA");
         if (!options::number("depth_of_field", 1)) out.push_back("DoF off");

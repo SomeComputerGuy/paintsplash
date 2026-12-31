@@ -59,7 +59,7 @@ namespace fs = std::filesystem;
 
 constexpr int kFrame = 33, kStick = 20000, kRest = 8000, kPictureWidth = 336;
 constexpr Uint64 kRepeatAfter = 400, kRepeatEvery = 110, kPictureLater = 1500;
-constexpr int kMinutes[] = {0, 2, 5, 10}, kBloom[] = {0, 25, 50, 75, 100}, kAround[] = {70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120, 125, 130}, kSaturations[] = {0, 25, 50, 75, 90, 100, 110, 125, 150, 175, 200}, kShadows[] = {0, 1, 2}, kScales[] = {0, 50, 75, 100, 150, 200, 300, 400};
+constexpr int kMinutes[] = {0, 2, 5, 10}, kBloom[] = {0, 25, 50, 75, 100}, kAround[] = {70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120, 125, 130}, kSaturations[] = {0, 25, 50, 75, 90, 100, 110, 125, 150, 175, 200}, kShadows[] = {0, 1, 2}, kFsr[] = {0, 1}, kScales[] = {0, 50, 75, 100, 150, 200, 300, 400};
 constexpr int kBoosts = 15, kModsTab = 4;
 struct Language {
     const char *code, *name;
@@ -230,9 +230,10 @@ std::vector<Row> resolutions() {
         dynamic.at = 0;
         dynamic.enabled = false;
     }
+    const Row larger = choice("opt_enlarging", "opt_enlarging_hint", "fsr", kFsr, {text("opt_enlarging_usual"), "FSR 1"}, 0);
     // one picture is drawn at the TV picture's resolution
-    if (!options::number("two_windows", windows::count() == 2)) return {title("opt_page_res"), resolution("opt_resolution", "res_scale", 720), dynamic};
-    return {title("opt_page_res"), heading("res_group_tv"), resolution("opt_resolution", "res_scale", 720), dynamic, heading("res_group_pad"), resolution("opt_resolution", "res_scale_drc", 480)};
+    if (!options::number("two_windows", windows::count() == 2)) return {title("opt_page_res"), resolution("opt_resolution", "res_scale", 720), dynamic, larger};
+    return {title("opt_page_res"), heading("res_group_tv"), resolution("opt_resolution", "res_scale", 720), dynamic, heading("res_group_pad"), resolution("opt_resolution", "res_scale_drc", 480), heading("res_group_both"), larger};
 }
 
 constexpr int kHdrWhites[] = {0, 80, 100, 120, 150, 200, 250, 300, 400, 500};
