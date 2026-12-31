@@ -393,8 +393,29 @@ mflr r9
 bl import.builder.Asked
 mtlr r9
 blr
+_BuilderDrops:
+stwu r1, -0x18(r1)
+mflr r0
+stw r0, 0x1C(r1)
+stw r3, 8(r1)
+stw r4, 0xC(r1)
+addi r3, r3, 0x134
+bl import.builder.LockBoth
+lwz r3, 8(r1)
+lwz r4, 0xC(r1)
+bl 0x0211736C
+lwz r3, 8(r1)
+addi r3, r3, 0x134
+bl import.builder.UnlockBoth
+lwz r0, 0x1C(r1)
+mtlr r0
+addi r1, r1, 0x18
+blr
 0x0211AA94 = b _BuilderAsked
 0x021175FC = bla _BuilderStops
+0x02119F3C = bla _BuilderDrops
+0x02119E40 = bla import.builder.LockBoth
+0x02119EA0 = bla import.builder.UnlockBoth
 )ASM";
 
 const char* kCsBattleCameraAsm = R"ASM([BattleCameraCode]

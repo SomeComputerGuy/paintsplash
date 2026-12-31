@@ -16,6 +16,7 @@
 #include <mutex>
 #include <thread>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "frame_log.h"
@@ -1771,6 +1772,25 @@ HLE(coreinit, OSFastMutex_Init) {
 HLE(coreinit, OSFastMutex_Lock) { fastmutex_lock(arg(c, 0)); }
 HLE(coreinit, OSFastMutex_TryLock) { ret(c, fastmutex_trylock(arg(c, 0))); }
 HLE(coreinit, OSFastMutex_Unlock) { fastmutex_unlock(arg(c, 0)); }
+
+// The game's script builder keeps the list of scripts (+0x134) locked while it binds or drops one and then asks for the script engine (+0x23C).
+// The main thread keeps the engine locked for the whole run of a script, which may ask for the list: with bad timing both waited for ever.
+// The builder therefore takes both locks at once and holds neither while it waits.
+constexpr uint32_t kScriptEngine = 0x23C - 0x134;
+
+HLE(builder, LockBoth) {
+    uint32_t wait = arg(c, 0), then = wait + kScriptEngine;
+    for (;;) {
+        fastmutex_lock(wait);
+        if (fastmutex_trylock(then)) return;
+        fastmutex_unlock(wait);
+        std::swap(wait, then);
+    }
+}
+HLE(builder, UnlockBoth) {
+    fastmutex_unlock(arg(c, 0) + kScriptEngine);
+    fastmutex_unlock(arg(c, 0));
+}
 
 struct HSemaphore {
     std::mutex m;
