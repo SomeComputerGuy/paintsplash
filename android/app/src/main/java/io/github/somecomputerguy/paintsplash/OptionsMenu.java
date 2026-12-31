@@ -1025,7 +1025,7 @@ final class OptionsMenu extends Dialog {
         }
     }
 
-    private int[] frameRates() { return FrameRate.values(a.hasFrameGenDll(), a.displayHz()); }
+    private int[] frameRates() { return a.frameRates(); }
 
     private int frameRate(int[] rates) { return a.frameRate(rates); }
 
@@ -1566,7 +1566,7 @@ final class OptionsMenu extends Dialog {
     }
 
     /** the frame rate the player chose, as the settings name it */
-    static String rateName(MainActivity a) { return rateName(a, a.frameRate(FrameRate.values(a.hasFrameGenDll(), a.displayHz()))); }
+    static String rateName(MainActivity a) { return rateName(a, a.frameRate(a.frameRates())); }
 
     private static String rateName(MainActivity a, int rate) {
         return a.getString(FrameRate.lossless(rate) ? R.string.fps_lossless : FrameRate.builtin(rate) ? R.string.fps_builtin : R.string.fps_native,

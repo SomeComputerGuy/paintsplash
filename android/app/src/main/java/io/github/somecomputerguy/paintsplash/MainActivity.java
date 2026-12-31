@@ -1834,7 +1834,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     int tvMode(android.view.Display d) {
         android.view.Display.Mode cur = d.getMode();
         return DisplayModeChoice.pick(modes(d), cur.getPhysicalWidth(), cur.getPhysicalHeight(),
-                FrameRate.displayMode(runRate(hz(d)), true));
+                FrameRate.displayMode(runRate(hz(d), rates(d, cur)), true));
     }
 
     private GameDialog padLost;
@@ -3355,7 +3355,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private android.view.Display.Mode ownMode;
 
-    void preferDisplayMode() { preferDisplayMode(FrameRate.displayMode(runRate(displayHz()), started && (!screenRemote() || tvShows()))); }
+    void preferDisplayMode() { preferDisplayMode(FrameRate.displayMode(runRate(displayHz(), displayRates()), started && (!screenRemote() || tvShows()))); }
 
     void preferDisplayMode(int hz) {
         android.view.Display d = getDisplay();
@@ -4027,7 +4027,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private int nativeFps() {
-        return FrameRate.nativeFps(SafeStart.used(FrameRate.KEY_60, true) ? chosenNativeFps() : 30, displayHz());
+        return FrameRate.nativeFps(SafeStart.used(FrameRate.KEY_60, true) ? chosenNativeFps() : 30, displayHz(), displayRates());
     }
 
     private boolean native60() { return nativeFps() >= 60; }
@@ -4061,11 +4061,17 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         setenv("PAINTSPLASH_LSFG_UI_DETECTION", prefs.getBoolean("fg_ui_detection", true) ? "1" : "0");
     }
 
-    int frameRate(int[] rates) {
-        return FrameRate.current(chosenNativeFps(), prefs.getBoolean("fps_generated", false), generatedRate(), frameGenSwitchedOn() && hasFrameGenDll(), prefs.getInt("fg_multiplier", 2), rates);
+    int frameRate(int[] rates) { return frameRate(rates, FrameRate.nativeFps(chosenNativeFps(), displayHz(), displayRates())); }
+
+    private int frameRate(int[] rates, int nativeFps) {
+        return FrameRate.current(nativeFps, prefs.getBoolean("fps_generated", false), generatedRate(), frameGenSwitchedOn() && hasFrameGenDll(), prefs.getInt("fg_multiplier", 2), rates);
     }
 
-    private int runRate(float hz) { return SafeStart.used("frame_rate", frameRate(FrameRate.values(hasFrameGenDll(), hz))); }
+    int[] frameRates() { return FrameRate.values(hasFrameGenDll(), displayHz(), displayRates()); }
+
+    private int runRate(float hz, float[] rates) {
+        return SafeStart.used("frame_rate", frameRate(FrameRate.values(hasFrameGenDll(), hz, rates), FrameRate.nativeFps(chosenNativeFps(), hz, rates)));
+    }
 
     static final int[] MAP_RATES = {60, 30};
 
@@ -4078,15 +4084,29 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     void menuPace() {
         MenuArt.bottomFps = MAP_RATES[mapRate()];
-        MenuArt.fps = menuOpen() ? MenuArt.SETTINGS_FPS : FrameRate.menuFps(runRate(displayHz()), displayHz());
+        MenuArt.fps = menuOpen() ? MenuArt.SETTINGS_FPS : FrameRate.menuFps(runRate(displayHz(), displayRates()), displayHz());
+    }
+
+    /** all refresh rates of a display at the resolution of this mode */
+    private static float[] rates(android.view.Display d, android.view.Display.Mode cur) {
+        android.view.Display.Mode[] modes = d.getSupportedModes();
+        float[] rates = new float[modes.length + 1];
+        rates[0] = cur.getRefreshRate();
+        int n = 1;
+        for (android.view.Display.Mode m : modes)
+            if (m.getPhysicalWidth() == cur.getPhysicalWidth() && m.getPhysicalHeight() == cur.getPhysicalHeight()) rates[n++] = m.getRefreshRate();
+        return java.util.Arrays.copyOf(rates, n);
     }
 
     private static float hz(android.view.Display d) {
-        android.view.Display.Mode cur = d.getMode();
-        float hz = cur.getRefreshRate();
-        for (android.view.Display.Mode m : d.getSupportedModes())
-            if (m.getPhysicalWidth() == cur.getPhysicalWidth() && m.getPhysicalHeight() == cur.getPhysicalHeight()) hz = Math.max(hz, m.getRefreshRate());
+        float hz = 0;
+        for (float r : rates(d, d.getMode())) hz = Math.max(hz, r);
         return hz;
+    }
+
+    private float[] displayRates() {
+        android.view.Display d = gameOnTv() ? tvOutput.display() : getWindowManager().getDefaultDisplay();
+        return rates(d, ownMode != null && !gameOnTv() ? ownMode : d.getMode());
     }
 
     float displayHz() {
@@ -4634,7 +4654,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (!frameGenSwitchedOn()) return;  // (the warning for this GPU declined)
             setNativeFps(30);
             setFpsGenerated(false);
-            setFrameGenMultiplier(FrameRate.fit(prefs.getInt("fg_multiplier", 2), FrameRate.values(true, displayHz())));
+            setFrameGenMultiplier(FrameRate.fit(prefs.getInt("fg_multiplier", 2), FrameRate.values(true, displayHz(), displayRates())));
             new GameDialog(this).title(R.string.fg_title)
                     .message(Native.frameGenDllTested(frameGenDll(this).getAbsolutePath()) ? R.string.fg_dll_ok : R.string.fg_dll_untested)
                     .button(R.string.opt_ok, null).show();

@@ -11,11 +11,11 @@ final class DisplayModeChoice {
             if (m.length < 4 || m[1] != width || m[2] != height) continue;
             if (m[3] >= hz - 1 && m[3] < bestRate && (hz > 60 || multipleOf(m[3], hz))) { best = m[0]; bestRate = m[3]; }
         }
-        if (hz == 90 && !multipleOf(bestRate, 90)) {
+        if (hz % 90 == 0 && !multipleOf(bestRate, hz)) {
             int even = 0, evenRate = Integer.MAX_VALUE;
             for (int[] m : modes) {
                 if (m.length < 4 || m[1] != width || m[2] != height) continue;
-                if (m[3] >= 89 && m[3] < evenRate && multipleOf(m[3], 90)) { even = m[0]; evenRate = m[3]; }
+                if (m[3] >= hz - 1 && m[3] < evenRate && multipleOf(m[3], hz)) { even = m[0]; evenRate = m[3]; }
             }
             if (even != 0) return even;
         }

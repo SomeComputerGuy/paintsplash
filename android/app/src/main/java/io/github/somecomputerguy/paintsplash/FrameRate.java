@@ -7,27 +7,32 @@ final class FrameRate {
 
     private FrameRate() {}
 
-    static int[] values(boolean dll, float displayHz) {
+    /** displayHz: the display's fastest rate; rates: all it has at the resolution in use, the app switches between them */
+    static int[] values(boolean dll, float displayHz, float[] rates) {
         int[] all = {OFF, BUILTIN, NATIVE, NATIVE_90, BUILTIN_90, BUILTIN_120, NATIVE + BUILTIN, NATIVE_120, NATIVE_180, NATIVE_240, NATIVE_120 + BUILTIN, 2, 3, 4, NATIVE + 2, NATIVE_120 + 2};
         int[] out = new int[all.length];
         int n = 0;
         for (int r : all)
-            if (r == OFF || r == BUILTIN || (base(r) % 90 == 0 ? even(base(r), displayHz) : offers(fps(r), displayHz)) && (dll || !lossless(r))) out[n++] = r;
+            if (r == OFF || r == BUILTIN || (base(r) % 90 == 0 ? even(base(r), rates) : offers(fps(r), displayHz)) && (dll || !lossless(r))) out[n++] = r;
         return java.util.Arrays.copyOf(out, n);
     }
 
     static boolean offers(int fps, float displayHz) { return fps <= displayHz * 1.1f; }
 
     /** Native 90 and 180 only where every picture stands equally long */
-    static boolean even(int fps, float displayHz) {
-        final int n = Math.round(displayHz / fps);
-        return n > 0 && Math.abs(displayHz - n * fps) <= 0.02f * displayHz;
+    static boolean even(int fps, float[] rates) {
+        for (float hz : rates) {
+            final int n = Math.round(hz / fps);
+            if (n > 0 && Math.abs(hz - n * fps) <= 0.02f * hz) return true;
+        }
+        return false;
     }
 
     /** the chosen rate, or what this display can show of it */
-    static int nativeFps(int chosen, float displayHz) {
+    static int nativeFps(int chosen, float displayHz, float[] rates) {
+        final boolean over90 = chosen == 120 || chosen > 120 && even(120, rates);
         for (int fps : new int[] {240, 180, 90, 120, 60})
-            if (chosen >= fps && !(fps == 90 && chosen == 120) && (fps % 90 == 0 ? even(fps, displayHz) : offers(fps, displayHz))) return fps;
+            if (chosen >= fps && !(fps == 90 && over90) && (fps % 90 == 0 ? even(fps, rates) : offers(fps, displayHz))) return fps;
         return 30;
     }
 
