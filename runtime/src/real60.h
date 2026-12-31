@@ -25,8 +25,9 @@ inline int parts() {
 inline bool on() { return parts() > 1; }
 inline void set_parts(int p) { wanted_parts.store(p >= 8 ? 8 : p >= 4 ? 4 : p >= 2 ? 2 : 1, std::memory_order_relaxed); }
 inline void set_rate(int fps) { set_parts(rate_to_parts(fps)); }
-inline void set(bool on) { set_parts(on ? 2 : 1); }
 int take_step();
+float share();  // of a whole step of Native 30: what the step of the game just done was long
+bool behind();  // battle speed: another step has to follow before the next picture is shown
 inline int pictures(int at30) { return parts() * at30; }
 
 }

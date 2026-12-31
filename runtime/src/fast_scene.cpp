@@ -68,7 +68,8 @@ constexpr auto kGap = std::chrono::milliseconds(500), kHintAfter = std::chrono::
 std::atomic<bool> g_offered{false}, g_press{false}, g_held{false}, g_down{false};
 std::atomic<Clock::time_point> g_pressed{};
 std::atomic<int64_t> g_sound{0};
-std::atomic<int> g_asked{0}, g_battle_speed{1};
+std::atomic<int> g_battle_speed{1};
+std::atomic<float> g_asked{0};  // in whole steps
 uint64_t g_pictures = 0;
 Clock::time_point g_since, g_shown, g_ran, g_scene, g_scene_from, g_film, g_film_from;
 bool g_unseen = false;
@@ -150,8 +151,8 @@ void after_step(Cpu* c) {
     const bool battle = state & game_state::kBattle, runs = battle_runs(c, state), speech = battle && !(state & game_state::kMenu) && talk_is(c, kBusy);
     const bool elsewhere = settings_button::scene() != 'D' || state & (game_state::kTitle | game_state::kBattle | game_state::kMenu | game_state::kCutout);
     const bool scene = plays && !elsewhere && mario_held();
-    const bool asked = g_asked || ((scene || speech || races()) && talk_asks(c));
-    if (g_asked) g_asked--;
+    const bool asked = g_asked > 0 || ((scene || speech || races()) && talk_asks(c));
+    if (g_asked > 0) g_asked = g_asked - std::min(real60::share(), 1.0f);
     g_offered = (scene || speech) && !asked;
     const bool fast = g_held && !g_stopped && !asked && (battle ? speech || (runs && races()) : !elsewhere && (scene || (races() && !plays)));
     g_unshown = runs && !asked && !speech && !fast ? g_battle_speed - 1 : 0;
@@ -165,7 +166,7 @@ void after_step(Cpu* c) {
     if (fast) {
         g_ran = now;
         g_pictures++;
-        g_sound = std::min(g_sound + kSoundPicture / real60::pictures(1), kSoundMost);
+        g_sound = std::min(g_sound + (int64_t)(kSoundPicture * real60::share()), kSoundMost);
     }
     if (!on()) return;
     for (const auto latest = Clock::now() + kOrdersWait; ld32(kSoundOrders + kOrdersUsed) > kOrdersLeft && Clock::now() < latest;) std::this_thread::sleep_for(std::chrono::microseconds(100));
@@ -219,7 +220,7 @@ void wait_for_sound(Clock::time_point latest) {
 }
 
 HLE(paintsplash, SceneDraws) {
-    const bool more = races() ? hurries() && (g_unseen_steps < kUnseenLeast || Clock::now() - g_shown < kEach) : g_unseen_steps < g_unshown;
+    const bool more = races() ? hurries() && (g_unseen_steps < kUnseenLeast || Clock::now() - g_shown < kEach) : g_unshown && real60::behind();
     g_unseen = more && !picture_copied();
     c->r[12] = g_unseen ? 0xFF : ld8(c->r[30] + kBlankPictures);
 }
@@ -236,22 +237,22 @@ HLE(paintsplash, SceneShows) {
 }
 
 HLE(paintsplash, SceneAsksPad) {
-    g_asked = real60::pictures(kAskedSteps);
+    g_asked = kAskedSteps;
     c->r[0] = 1;
 }
 
 HLE(paintsplash, SceneWaitsPad) {
-    g_asked = real60::pictures(kAskedSteps);
+    g_asked = kAskedSteps;
     c->r[31] = c->r[3];
 }
 
 HLE(paintsplash, SceneOpensMenu) {
-    g_asked = real60::pictures(kAskedSteps);
+    g_asked = kAskedSteps;
     c->r[0] = c->r[8] = c->r[12] = ld32(c->r[3] + kFirstCall);
 }
 
 HLE(paintsplash, SceneShops) {
-    g_asked = real60::pictures(kAskedSteps);
+    g_asked = kAskedSteps;
     c->r[31] = 1;
 }
 }

@@ -668,6 +668,28 @@ void forget() {
 }
 
 int take_step() { return std::exchange(g_taken, 8 / parts()); }
+float share() { return g_step / (g_on ? (float)g_parts : 2.0f); }
+
+namespace {
+float g_owed = 0, g_passed = 0;
+bool g_behind = false, g_late = false;
+
+// Battle speed: the time since the last shown picture, TIMES as long. It is taken in steps that end with a whole step at the latest, and only the last one is shown.
+// A device that is late for its pictures takes whole steps only: a round costs the same time for a short step.
+int hurried_step(float ticks, int times, int whole, int done) {
+    g_passed += ticks * times;
+    if (!g_behind) {
+        g_late = g_on && g_passed > 1.5f * times;
+        g_owed = std::min(g_owed + std::exchange(g_passed, 0.0f), (float)(times * whole));
+    }
+    const int step = g_on ? std::clamp((int)std::lround(g_owed), 1, whole - done) : whole;
+    g_owed -= step;
+    g_behind = g_owed >= (!g_on ? 0.5f * whole : g_late ? whole - 0.5f : 0.5f);
+    return step;
+}
+}
+
+bool behind() { return g_behind; }
 
 int whole_steps(float ticks, int limit, int align_parts = 1, int done = 0, bool reset = false) {
     static float rest = 0;
@@ -785,9 +807,15 @@ HLE(paintsplash, Real60Step) {
     const int scale = g_on ? g_parts / 2 : 1;
     const int limit = (int)ld32(c->r[29] + kLimit) * scale, later = kLater * scale;
     const int align = g_on ? g_parts : 1;
+    const int whole = g_on ? g_parts : 2, times = fast_scene::races() ? 1 : fast_scene::g_unshown + 1;
     const bool fast = fast_scene::on();
     if (fast && reset) whole_steps(1.0f, limit, align, done, true);
-    const int step = fast ? (g_on ? 1 : 2) : whole_steps(((float)c->f[12].ps0 - 0.1f) * scale, limit, align, done, reset);
+    if (reset || times == 1) {
+        g_owed = g_passed = 0;
+        g_behind = g_late = false;
+    }
+    // nothing is drawn while the button is held, so small steps would only cost time
+    const int step = !fast ? whole_steps(ticks, limit, align, done, reset) : times == 1 ? whole - done : hurried_step(ticks > limit + later ? (float)whole : ticks, times, whole, done);
     g_step_before = g_step;
     g_step = step > limit + later ? (g_on ? g_parts : 2) : std::clamp(step, 1, limit);
     g_taken = g_on ? g_step * (8 / g_parts) : g_step * 4;
