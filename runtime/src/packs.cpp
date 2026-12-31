@@ -38,6 +38,7 @@
 #include "fast_scene.h"
 #include "talk_on.h"
 #include "intro_skip.h"
+#include "opening_skip.h"
 #include "extra_worker.h"
 #include "lz11.h"
 #include "one_picture.h"
@@ -685,6 +686,7 @@ void init(const std::string& gameDir) {
     builtin("patch_title_view.asm", kCsTitleViewAsm, "title view");
     builtin("patch_film_end.asm", kCsFilmEndAsm, "opening film end");
     builtin("patch_intro_skip.asm", intro_skip::kPatch, "intro film");
+    builtin("patch_opening_skip.asm", opening_skip::patch().c_str(), "start after the opening");
     builtin("patch_instant_text.asm", instant_text::kPatch, "instant text");
     builtin("patch_talk_on.asm", talk_on::kPatch, "talk goes on while A is held");
     builtin("patch_fast_scene.asm", fast_scene::kPatch, "fast forward of a scene");

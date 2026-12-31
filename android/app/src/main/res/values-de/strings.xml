@@ -238,6 +238,8 @@
     <string name="opt_skip_fade_hint">Das Titelbild erscheint sofort, statt langsam eingeblendet zu werden. Wirkt nach einem Neustart.</string>
     <string name="opt_intro_skip">Intro überspringen</string>
     <string name="opt_intro_skip_hint">Ein neues Spiel beginnt ohne das Video am Anfang.</string>
+    <string name="opt_skip_opening">Anfang in Port Prisma überspringen</string>
+    <string name="opt_skip_opening_hint">Ein neues Spiel beginnt auf der Weltkarte, direkt nach dem ersten Farbstern, mit allem, was man bis dahin bekommt.</string>
     <string name="opt_instant_text">Text sofort anzeigen</string>
     <string name="opt_instant_text_hint">Sprechblasen zeigen den ganzen Text auf einmal.</string>
     <string name="opt_talk_on">%1$s halten: Gespräche laufen weiter</string>

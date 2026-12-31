@@ -51,6 +51,7 @@
 #include "../talk_on.h"
 #include "../hp_bars.h"
 #include "../intro_skip.h"
+#include "../opening_skip.h"
 #include "../packs.h"
 #include "../platform.h"
 #include "../release.h"
@@ -730,6 +731,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "bonus_cards") bonus_cards::enable(value != 0);
     else if (n == "hp_bars") hp_bars::enable(value != 0);
     else if (n == "intro_skip") intro_skip::enable(value != 0);
+    else if (n == "skip_opening") opening_skip::enable(value != 0);
     else if (n == "instant_text") instant_text::enable(value != 0);
     else if (n == "talk_on") talk_on::enable(value != 0);
     else if (n == "fast_cards") card_menu::enable_fast(value != 0);

@@ -177,6 +177,7 @@ std::vector<Row> rows() {
     std::vector<Row> all = {heading("opt_group_mods"),
                             toggle("opt_skip_fade", "opt_skip_fade_hint", "skip_fade", true),
                             toggle("opt_intro_skip", "opt_intro_skip_hint", "intro_skip", false),
+                            toggle("opt_skip_opening", "opt_skip_opening_hint", "skip_opening", false),
                             toggle("opt_instant_text", "opt_instant_text_hint", "instant_text", false),
                             talk_on(),
                             toggle("opt_auto_flick", "opt_auto_flick_hint", "auto_flick", false),

@@ -365,6 +365,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 
 - **Skip the opening fade** (on from the start): the title screen appears right away
 - **Intro Skip** (off from the start): skips the opening video when you start a new game
+- **Skip the Port Prisma opening** (off from the start): a new game starts on the world map, right after the first Paint Star, with the hammer, the 21 cards and the coins you have by then
 - **Instant text** (off from the start): speech bubbles show all their text at once
 - **Talk goes on while A is held** (off from the start): hold A, or a finger on the GamePad picture, and speech goes on by itself until a question comes
 - **Skip battle card flick** (off from the start): confirms your painted battle cards automatically without needing to flick them upward

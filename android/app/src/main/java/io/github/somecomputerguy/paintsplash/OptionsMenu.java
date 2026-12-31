@@ -1842,6 +1842,7 @@ final class OptionsMenu extends Dialog {
         toggle(R.string.opt_skip_fade, R.string.opt_skip_fade_hint, modBool("skip_fade", true),
                 on -> a.prefs.edit().putBoolean("skip_fade", on).apply());
         toggle(R.string.opt_intro_skip, R.string.opt_intro_skip_hint, modBool("intro_skip", false), on -> a.setBool("intro_skip", on));
+        toggle(R.string.opt_skip_opening, R.string.opt_skip_opening_hint, modBool("skip_opening", false), on -> a.setBool("skip_opening", on));
         toggle(R.string.opt_instant_text, R.string.opt_instant_text_hint, modBool("instant_text", false), on -> a.setBool("instant_text", on));
         toggle(rowText(a.getString(R.string.opt_talk_on, a.talkMark()), a.getString(R.string.opt_talk_on_hint, a.talkMark())), modBool("talk_on", false), on -> a.setBool("talk_on", on));
         toggle(R.string.opt_auto_flick, R.string.opt_auto_flick_hint, modBool("auto_flick", false), on -> a.setBool("auto_flick", on));

@@ -16,6 +16,7 @@
 #include "../talk_on.h"
 #include "../hp_bars.h"
 #include "../intro_skip.h"
+#include "../opening_skip.h"
 #include "../platform.h"
 #include "../runtime.h"
 #include "../savestate.h"
@@ -35,7 +36,7 @@ std::map<std::string, std::string> g_values;
 
 const std::map<std::string, int> kPlain = {{"res_scale", 100}, {"res_scale_drc", 100}, {"dyn_res", 0}, {"edge_smoothing", 1}, {"depth_of_field", 1}, {"bloom_strength", 100},
                                            {"shadows", 2}, {"sharp_shadows", 0}, {"hdr", 0}, {"hdr_white", 0}, {"aniso", 0}, {"tv_aspect", 0}, {"frame_rate", 0}, {"auto_state", 0}, {"surround_sound", 0}, {"leave_state", 0},
-                                           {"perf_hud", 0}, {"level_map", 0}, {"cut_top", 0}, {"skip_fade", 0}, {"intro_skip", 0}, {"instant_text", 0}, {"talk_on", 0}, {"auto_flick", 0}, {"fast_cards", 0}, {"battle_speed", 1}, {"hp_bars", 0}, {"show_damage", 0}, {"show_stats", 0}, {"fast_shaders", 0}, {"extra_thread", 0},
+                                           {"perf_hud", 0}, {"level_map", 0}, {"cut_top", 0}, {"skip_fade", 0}, {"intro_skip", 0}, {"skip_opening", 0}, {"instant_text", 0}, {"talk_on", 0}, {"auto_flick", 0}, {"fast_cards", 0}, {"battle_speed", 1}, {"hp_bars", 0}, {"show_damage", 0}, {"show_stats", 0}, {"fast_shaders", 0}, {"extra_thread", 0},
                                            {"challenges", 0}, {"challenge_enemy_dmg", 0}, {"challenge_enemy_hp", 0}, {"challenge_boss_paint", 0}, {"challenge_battle_sets", 0},
                                            {"challenge_unpainted", 0}, {"challenge_thing_paint", 0}, {"challenge_sleep_hammer", 0}, {"challenge_kamek_hide", 0},
                                            {"challenge_kamek_purple", 0}, {"challenge_fewer_1up", 0}, {"challenge_no_roshambo_coins", 0},
@@ -140,6 +141,7 @@ void apply(const std::string& name) {
     else if (name == "bonus_cards") bonus_cards::enable(on(false));
     else if (name == "hp_bars") hp_bars::enable(on(false));
     else if (name == "intro_skip") intro_skip::enable(on(false));
+    else if (name == "skip_opening") opening_skip::enable(on(false));
     else if (name == "instant_text") instant_text::enable(on(false));
     else if (name == "talk_on") talk_on::enable(on(false));
     else if (name == "fast_cards") card_menu::enable_fast(on(false));
@@ -245,7 +247,7 @@ void apply_all() {
                              "cheat_copies", "cheat_spin_things", "cheat_attack", "cheat_block", "cheat_hearts", "cheat_mushrooms", "cheat_hp", "cheat_kamek",
                              "cheat_spin", "cheat_strike", "cheat_things", "cheat_level_damage", "cheat_no_oneshot", "cheat_boss_partners", "cheat_partner_dmg",
                              "cheat_boss_spin", "cheat_one_hit", "cheat_level_paint", "cheat_fast_mario",
-                             "unused_cards", "card_upgrades", "bonus_cards", "card_piles", "intro_skip", "instant_text", "auto_flick", "talk_on", "fast_cards", "battle_speed", "hp_bars", "show_damage", "show_stats", "fast_shaders"})
+                             "unused_cards", "card_upgrades", "bonus_cards", "card_piles", "intro_skip", "skip_opening", "instant_text", "auto_flick", "talk_on", "fast_cards", "battle_speed", "hp_bars", "show_damage", "show_stats", "fast_shaders"})
         if (g_values.contains(name) || g_plain.contains(name)) apply(name);
 }
 

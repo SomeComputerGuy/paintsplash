@@ -238,6 +238,8 @@
     <string name="opt_skip_fade_hint">L\'image titre s\'affiche tout de suite au lieu d\'apparaître lentement en fondu. Pris en compte après un redémarrage.</string>
     <string name="opt_intro_skip">Passer l\'intro</string>
     <string name="opt_intro_skip_hint">Une nouvelle partie commence sans la vidéo du début.</string>
+    <string name="opt_skip_opening">Passer le début à Port-Barbouille</string>
+    <string name="opt_skip_opening_hint">Une nouvelle partie commence sur la carte, juste après la première étoile de couleur, avec tout ce que le début donne.</string>
     <string name="opt_instant_text">Texte instantané</string>
     <string name="opt_instant_text_hint">Les bulles affichent tout leur texte d\'un coup.</string>
     <string name="opt_talk_on">Maintenir %1$s pour continuer les dialogues</string>

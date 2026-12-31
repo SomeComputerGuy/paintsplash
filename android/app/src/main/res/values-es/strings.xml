@@ -238,6 +238,8 @@
     <string name="opt_skip_fade_hint">La imagen del título aparece al instante en vez de aparecer poco a poco. Se aplica tras reiniciar.</string>
     <string name="opt_intro_skip">Saltar la introducción</string>
     <string name="opt_intro_skip_hint">Una partida nueva empieza sin el vídeo del principio.</string>
+    <string name="opt_skip_opening">Saltar el comienzo en Puerto Prisma</string>
+    <string name="opt_skip_opening_hint">Una partida nueva empieza en el mapa, justo después de la primera estrella iris, con todo lo que se consigue hasta ahí.</string>
     <string name="opt_instant_text">Texto instantáneo</string>
     <string name="opt_instant_text_hint">Los bocadillos muestran todo el texto de una vez.</string>
     <string name="opt_talk_on">Mantener %1$s para seguir el diálogo</string>

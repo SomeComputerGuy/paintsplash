@@ -238,6 +238,8 @@
     <string name="opt_skip_fade_hint">タイトル画面がゆっくり明るくならず、すぐ表示されます。再起動後に有効になります。</string>
     <string name="opt_intro_skip">オープニングを省略</string>
     <string name="opt_intro_skip_hint">はじめから遊ぶとき、最初のムービーが流れません。</string>
+    <string name="opt_skip_opening">イロドリタウンの序盤を省略</string>
+    <string name="opt_skip_opening_hint">はじめから遊ぶとき、最初のペンキスターを取ったあとのワールドマップから始まります。それまでにもらえるものは全部持っています。</string>
     <string name="opt_instant_text">メッセージを一気に表示</string>
     <string name="opt_instant_text_hint">ふきだしの文章を一度にすべて表示します。</string>
     <string name="opt_talk_on">%1$sを押し続けて会話を進める</string>
