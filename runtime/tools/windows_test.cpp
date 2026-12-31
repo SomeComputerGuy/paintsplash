@@ -283,6 +283,13 @@ void file_tests(const std::string& folder) {
         fs::rename(part, saved, e);
         return !e;
     }) && read_text(saved) == "newest");
+    write_text(part, "after read-only");
+    fs::permissions(saved, fs::perms::owner_write, fs::perm_options::remove, e);
+    check("a save replaces a read-only one", put() && read_text(saved) == "after read-only");
+    write_text(part, "after open");
+    const int held = open(saved.c_str(), O_RDONLY);
+    check("a file replaces one the program itself holds open", put() && read_text(saved) == "after open");
+    close(held);
     fs::create_directories(in);
     write_text(in + "/file", "x");
     check("a folder with a file another program holds for a moment gets its name", while_held(in + "/file", FILE_SHARE_READ | FILE_SHARE_WRITE, [&] {
