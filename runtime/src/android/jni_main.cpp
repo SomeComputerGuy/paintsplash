@@ -35,7 +35,6 @@
 #include "../title_view.h"
 #include "../game_menu.h"
 #include "../game_state.h"
-#include "../battle_marks.h"
 #include "../button_pictures.h"
 #include "../menu_pad.h"
 #include "../one_picture.h"
@@ -693,7 +692,6 @@ JNI_FN(void, setMenuPause)(JNIEnv*, jclass, jboolean on) { ss::set_pause(ss::kPa
 
 JNI_FN(void, setButtonMarks)(JNIEnv* env, jclass, jstring marks, jint style) {
     button_pictures::set((button_art::Style)style, jstr(env, marks));
-    battle_marks::set(jstr(env, marks));
 }
 
 // settings shown in the app's menu

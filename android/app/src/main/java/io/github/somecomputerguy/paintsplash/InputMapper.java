@@ -149,6 +149,10 @@ final class InputMapper {
     /** a Nintendo controller: Android reads it by position, where its letters are the Wii U's */
     static boolean isNintendo(InputDevice d) { return d != null && d.getVendorId() == 0x057E; }
 
+    private static boolean named(InputDevice d, String part) { return d.getName() != null && d.getName().toLowerCase(java.util.Locale.ROOT).contains(part); }
+
+    static boolean isGameCube(InputDevice d) { return isNintendo(d) && (d.getProductId() == 0x0337 || d.getProductId() == 0x2073) || d != null && named(d, "gamecube"); }
+
     /** a face button's printed letter: Xbox-style (A bottom), Nintendo's (B bottom); null for other buttons */
     static String faceLetter(int code, boolean nintendo) {
         switch (code) {
@@ -193,13 +197,12 @@ final class InputMapper {
     static final int PICTURES = 5;  // the setting: automatic, then the first four of button_art::Style
     static final int WII_U = 0, XBOX = 1, PLAYSTATION = 2, NINTENDO = 3, LETTERS = 5;
 
-    /** whose pictures the game shows for this controller; WII_U also for one of an unknown kind */
+    /** whose pictures the game shows for this controller; LETTERS: the names printed on one of another maker */
     static int style(InputDevice d) {
-        if (d == null) return WII_U;
-        if (odinThor(d)) return LETTERS;
+        if (d == null || isGameCube(d)) return WII_U;
         if (isSony(d)) return PLAYSTATION;
         if (isNintendo(d)) return NINTENDO;
-        return d.getVendorId() == 0x045E || d.getName() != null && d.getName().toLowerCase(java.util.Locale.ROOT).contains("xbox") ? XBOX : WII_U;
+        return !odinThor(d) && (d.getVendorId() == 0x045E || named(d, "xbox")) ? XBOX : LETTERS;
     }
 
     String marks(InputDevice d, boolean easy) { return d == null ? "" : marks(isSony(d), isNintendo(d), easy, map); }

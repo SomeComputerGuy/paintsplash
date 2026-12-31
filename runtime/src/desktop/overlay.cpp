@@ -237,7 +237,10 @@ std::vector<Row> page_rows() {
 
 std::string fast_button() {
     constexpr int kR = 5;
-    return pad::used_last() ? ui::has_game_fonts() ? "\uE084" : "R" : controls::key_name(controls::keys().code[kR]);
+    if (!pad::used_last()) return controls::key_name(controls::keys().code[kR]);
+    const controls::Pad p = pad::last();
+    const std::string mark = p.key.empty() ? "R" : controls::short_mark(p, pad::map_of(p.id).code[kR]);
+    return mark == "R" && ui::has_game_fonts() ? "\uE084" : mark;
 }
 
 }  // namespace

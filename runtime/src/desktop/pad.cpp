@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "../android/jni_bridge.h"
-#include "../battle_marks.h"
 #include "../button_pictures.h"
 #include "../game_menu.h"
 #include "../input.h"
@@ -361,7 +360,6 @@ void tell_marks() {
     const std::string marks = style == Style::Keyboard ? controls::key_marks(g_keys) : chosen ? controls::short_marks(controls::pad_like(style), style == Style::WiiU ? controls::usual_buttons() : map)
                                                                                        : controls::short_marks(p->about, map);
     button_pictures::set(style, marks);
-    battle_marks::set(marks);
 }
 
 void maps_changed() {

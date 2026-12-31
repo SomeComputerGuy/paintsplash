@@ -1,4 +1,6 @@
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstring>
 
@@ -195,6 +197,49 @@ void enlarge_picture(const uint8_t* rgba, int w, int h, uint8_t* out) {
         for (int c = 0; c < 3; c++) out[4 * i + c] = (uint8_t)(255 * std::min(1.f, colour[c][i] * gain) * part + 0.5f);
         out[4 * i + 3] = (uint8_t)(255 * cover + 0.5f);
     }
+}
+
+std::vector<uint8_t> three_times(const uint8_t* rgba, int w, int h) {
+    static const auto tables = [] {
+        constexpr int kSteps = 1 << 14;
+        struct {
+            std::array<float, 256> light;
+            std::vector<uint8_t> stored = std::vector<uint8_t>(kSteps + 1);
+        } t;
+        for (int i = 0; i < 256; i++) t.light[i] = (i <= 10 ? i / 255.f / 12.92f : std::pow((i / 255.f + 0.055f) / 1.055f, 2.4f)) * kSteps;
+        for (int i = 0; i <= kSteps; i++) {
+            const float v = (float)i / kSteps;
+            t.stored[i] = (uint8_t)(255 * (v <= 0.0031308f ? 12.92f * v : 1.055f * std::pow(v, 1 / 2.4f) - 0.055f) + 0.5f);
+        }
+        return t;
+    }();
+    const int wide = 3 * w;
+    const auto across = [&](int y, std::vector<float>& row) {
+        const uint8_t* in = rgba + (size_t)std::clamp(y, 0, h - 1) * w * 4;
+        const auto at = [&](int x, int c) { return c == 3 ? (float)in[4 * x + 3] : tables.light[in[4 * x + c]]; };
+        for (int x = 0; x < w; x++)
+            for (int c = 0; c < 4; c++) {
+                const float v = at(x, c), l = at(std::max(x - 1, 0), c), r = at(std::min(x + 1, w - 1), c);
+                row[12 * x + c] = (2 * v + l) / 3, row[12 * x + 4 + c] = v, row[12 * x + 8 + c] = (2 * v + r) / 3;
+            }
+    };
+    std::vector<uint8_t> out((size_t)wide * 3 * h * 4);
+    std::vector<float> rows[3];
+    for (auto& r : rows) r.resize((size_t)wide * 4);
+    across(0, rows[0]), across(0, rows[1]), across(1, rows[2]);
+    for (int y = 0; y < h; y++) {
+        for (int k = 0; k < 3; k++) {
+            const std::vector<float>&near = rows[1], &far = rows[k == 0 ? 0 : 2];
+            uint8_t* o = &out[(size_t)(3 * y + k) * wide * 4];
+            for (int i = 0; i < 4 * wide; i++) {
+                const float v = (k == 1 ? near[i] : (2 * near[i] + far[i]) / 3) + 0.5f;
+                o[i] = i % 4 == 3 ? (uint8_t)v : tables.stored[(int)v];
+            }
+        }
+        std::swap(rows[0], rows[1]), std::swap(rows[1], rows[2]);
+        across(y + 2, rows[2]);
+    }
+    return out;
 }
 
 std::vector<uint8_t> packed(const std::vector<uint8_t>* planes, int count, int w, int h) {

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstring>
 #include <mutex>
 
@@ -26,9 +27,10 @@ constexpr Spot kSpots[] = {
     {0x0198618e23fd0d01, 368, 86, Ground::Bar, 39, 42, 18.8f, kPlus},
     {0xf64b978d8b04ccfc, 864, 486, Ground::White, 591, 241, 8.6f, kA},
     {0xf64b978d8b04ccfc, 864, 486, Ground::White, 573, 258, 8.6f, kB},
-    {0xf64b978d8b04ccfc, 864, 486, Ground::White, 573, 223.5f, 8.6f, kX},
+    {0xf64b978d8b04ccfc, 864, 486, Ground::White, 573, 225, 8.6f, kX},
     {0xf64b978d8b04ccfc, 864, 486, Ground::White, 555, 241, 8.6f, kY},
-    {0xf64b978d8b04ccfc, 864, 486, Ground::White, 554.5f, 284.5f, 6.3f, kPlus},
+    {0xf64b978d8b04ccfc, 864, 486, Ground::White, 554.5f, 284.5f, 6.3f, kPlus, 0, 0, {548, 292, 563, 297}},
+    {0xf64b978d8b04ccfc, 864, 486, Ground::White, 554.5f, 305.5f, 6.3f, kMinus, 0, 0, {547, 313, 564, 319}},
     {0x15a229cd856c4972, 224, 56, Ground::Sticker, 51, 27, 14.5f, kA, 31, 72},
     {0x2c7ea3cf08cb9aa2, 224, 56, Ground::Sticker, 90, 27, 14.5f, kA, 70, 111},
     {0x3ab29d27df10cdc1, 224, 56, Ground::Sticker, 100, 27, 14.5f, kA, 80, 121},
@@ -84,6 +86,21 @@ int sign_of(const Look& look, Slot slot) {
 
 bool same(const Look& look, Slot slot) { return look.style != Style::Keyboard && look.names[slot] == kOwn[slot]; }
 
+bool painted(const Look& look, Slot slot, const Mark& mark) { return mark.kind != Mark::None && !(same(look, slot) && (mark.kind != Mark::Face || look.style == Style::Letters)); }
+
+float part_of(float v) { return v - std::floor(v); }
+
+// the first spot whose sign at this scale is the same picture
+int sign_at(int spot, int scale) {
+    const Spot& s = kSpots[spot];
+    const auto alike = [&](const Spot& o) {
+        return o.ground == s.ground && o.slot == s.slot && o.r == s.r && part_of(o.x * scale) == part_of(s.x * scale) && part_of(o.y * scale) == part_of(s.y * scale);
+    };
+    return (int)(std::find_if(std::begin(kSpots), std::end(kSpots), alike) - std::begin(kSpots));
+}
+
+size_t index_of(int spot, int scale) { return 2 * (size_t)spot + (scale == kLarge); }
+
 const uint8_t* at(uint32_t address, uint32_t size) { return address >= mem::kMem2Start && address < mem::kMem2End - size ? mem::ptr(address) : nullptr; }
 }
 
@@ -116,7 +133,7 @@ Look look() {
 char16_t glyph(int slot) {
     if (!key()) return 0;
     const Look now = look();
-    if (sign_of(now, (Slot)slot) < 0 && button_art::mark_of(now.names[slot], now.style).kind == Mark::None) return 0;
+    if (now.names[slot].empty() || (sign_of(now, (Slot)slot) < 0 && button_art::mark_of(now.names[slot], now.style).kind == Mark::None)) return 0;
     const bool japanese = release::id() == release::Id::CS_JPN;
     for (const Sign& s : kSigns)
         if (s.slot == slot && !(japanese && s.code >= 0xE052 && s.code <= 0xE055) && !(!japanese && s.code >= 0xE083)) return s.code;
@@ -134,17 +151,59 @@ std::vector<const Spot*> spots(uint32_t width, uint32_t height, uint64_t hash) {
     return all;
 }
 
-bool paint(const std::vector<const Spot*>& spots, const Look& look, uint8_t* rgba, int scale) {
-    bool any = false;
-    for (const Spot* s : spots) {
-        const Mark mark = button_art::mark_of(look.names[s->slot], look.style);
-        if (mark.kind == Mark::None || (same(look, s->slot) && (mark.kind != Mark::Face || look.style == Style::Letters))) continue;
-        const int w = s->width * scale, h = s->height * scale;
-        for (int y = 0; s->to && y < h; y++) memset(rgba + ((size_t)y * w + s->from * scale) * 4, 0, (size_t)(s->to - s->from) * scale * 4);
-        button_art::draw(rgba, w, h, s->ground, s->x * scale, s->y * scale, s->r * scale, mark, look.style);
-        any = true;
+bool changes(const std::vector<const Spot*>& spots, const Look& look) {
+    return look.key && std::any_of(spots.begin(), spots.end(), [&](const Spot* s) { return painted(look, s->slot, button_art::mark_of(look.names[s->slot], look.style)); });
+}
+
+Signs::Signs(const Look& l, const std::vector<Cell>& wanted) : look(l), pictures(2 * std::size(kSpots)) {
+    for (int i = 0; i < (int)std::size(kSpots); i++)
+        for (const int scale : {1, kLarge}) {
+            const Spot& s = kSpots[i];
+            const Mark mark = button_art::mark_of(look.names[s.slot], look.style);
+            if (sign_at(i, scale) == i && painted(look, s.slot, mark))
+                pictures[index_of(i, scale)] = button_art::draw(s.ground, part_of(s.x * scale), part_of(s.y * scale), s.r * scale, mark, look.style);
+        }
+    for (const Cell& c : wanted) cell(c);
+}
+
+const std::vector<uint8_t>& Signs::cell(const Cell& c) {
+    const auto [it, isNew] = cells.try_emplace(c);
+    if (isNew) {
+        const Mark mark = button_art::mark_of(look.names[kSigns[c.sign].slot], look.style);
+        if (mark.kind != Mark::None) {
+            it->second.resize((size_t)c.width * c.height);
+            button_art::draw_glyph(it->second.data(), c.width, c.height, c.x0, c.y0, c.x1, c.y1, mark);
+        }
     }
-    return any;
+    return it->second;
+}
+
+std::vector<Area> areas(const std::vector<const Spot*>& spots) {
+    std::vector<Area> all;
+    for (const Spot* s : spots) {
+        const int reach = (int)std::ceil(s->r * 1.4f) + 2;
+        int x0 = (int)s->x - reach, x1 = (int)s->x + reach + 1, y0 = (int)s->y - reach, y1 = (int)s->y + reach + 1;
+        if (s->to) x0 = std::min<int>(x0, s->from), x1 = std::max<int>(x1, s->to), y0 = 0, y1 = s->height;
+        if (s->word.x1) x0 = std::min<int>(x0, s->word.x0), x1 = std::max<int>(x1, s->word.x1), y0 = std::min<int>(y0, s->word.y0), y1 = std::max<int>(y1, s->word.y1);
+        x0 = std::max(x0, 0), y0 = std::max(y0, 0);
+        all.push_back({x0, y0, std::min<int>(x1, s->width) - x0, std::min<int>(y1, s->height) - y0});
+    }
+    return all;
+}
+
+void paint(const std::vector<const Spot*>& spots, const Signs& signs, uint8_t* rgba, const Area& area, int scale) {
+    const int w = area.width * scale, h = area.height * scale;
+    const auto fill = [&](int x0, int y0, int x1, int y1, int value) {
+        x0 = std::max(0, (x0 - area.x) * scale), x1 = std::min(w, (x1 - area.x) * scale);
+        for (int y = std::max(0, (y0 - area.y) * scale); x0 < x1 && y < std::min(h, (y1 - area.y) * scale); y++) memset(rgba + ((size_t)y * w + x0) * 4, value, (size_t)(x1 - x0) * 4);
+    };
+    for (const Spot* s : spots) {
+        const button_art::Picture& sign = signs.pictures[index_of(sign_at((int)(s - kSpots), scale), scale)];
+        if (sign.rgba.empty()) continue;
+        fill(s->from, 0, s->to, s->height, 0);
+        fill(s->word.x0, s->word.y0, s->word.x1, s->word.y1, 255);
+        button_art::put(rgba, w, h, sign, (int)(s->x * scale) - area.x * scale, (int)(s->y * scale) - area.y * scale, s->ground);
+    }
 }
 
 Font font(uint32_t head) {
@@ -177,40 +236,44 @@ Font font(uint32_t head) {
     return f;
 }
 
-std::vector<Box> paint(const Font& f, const Look& look, uint8_t* sheets, int width, int height) {
-    const int w = f.cell_width, h = f.cell_height, per = f.columns * f.rows;
-    const auto box_of = [&](int glyph) {
-        const int n = glyph % per;
-        return Box{glyph / per, n % f.columns * (w + 1) + 1, height - 1 - (n / f.columns + 1) * (h + 1) + 1, w, h};
-    };
+static Box box_of(const Font& f, int glyph, int height) {
+    const int per = f.columns * f.rows, n = glyph % per;
+    return {glyph / per, n % f.columns * (f.cell_width + 1) + 1, height - 1 - (n / f.columns + 1) * (f.cell_height + 1) + 1, f.cell_width, f.cell_height};
+}
+
+std::vector<Box> boxes(const Font& f, int height) {
+    std::vector<Box> all;
+    for (const int g : f.glyphs)
+        if (g >= 0) all.push_back(box_of(f, g, height));
+    return all;
+}
+
+std::vector<Box> paint(const Font& f, Signs* signs, uint8_t* sheets, int width, int height, std::vector<Cell>& cells) {
+    const int w = f.cell_width, h = f.cell_height;
     const auto row = [&](const Box& b, int y) { return sheets + ((size_t)b.layer * height + b.y + h - 1 - y) * width + b.x; };
     std::array<std::vector<uint8_t>, std::size(kSigns)> old;
     for (size_t i = 0; i < old.size(); i++) {
         if (f.glyphs[i] < 0) continue;
         old[i].resize((size_t)w * h);
-        for (int y = 0; y < h; y++) memcpy(&old[i][(size_t)y * w], row(box_of(f.glyphs[i]), y), w);
+        for (int y = 0; y < h; y++) memcpy(&old[i][(size_t)y * w], row(box_of(f, f.glyphs[i], height), y), w);
     }
-    std::vector<Box> boxes;
+    std::vector<Box> changed;
     for (size_t i = 0; i < old.size(); i++) {
-        const Slot slot = kSigns[i].slot;
-        if (old[i].empty() || same(look, slot)) continue;
-        std::vector<uint8_t> cell(old[i].size());
-        if (const int other = sign_of(look, slot); other >= 0 && !old[other].empty()) {
-            cell = old[other];
-        } else {
-            const Mark mark = button_art::mark_of(look.names[slot], look.style);
-            if (mark.kind == Mark::None) continue;
-            int x0 = w, y0 = h, x1 = 0, y1 = 0;
-            for (int y = 0; y < h; y++)
-                for (int x = 0; x < w; x++)
-                    if (old[i][(size_t)y * w + x] > 100) x0 = std::min(x0, x), x1 = std::max(x1, x + 1), y0 = std::min(y0, y), y1 = std::max(y1, y + 1);
-            if (x0 >= x1) continue;
-            button_art::draw_glyph(cell.data(), w, h, x0, y0, x1, y1, mark);
-        }
-        const Box b = box_of(f.glyphs[i]);
+        if (old[i].empty()) continue;
+        Cell c{(int)i, w, h, w, h, 0, 0};
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+                if (old[i][(size_t)y * w + x] > 100) c.x0 = std::min(c.x0, x), c.x1 = std::max(c.x1, x + 1), c.y0 = std::min(c.y0, y), c.y1 = std::max(c.y1, y + 1);
+        if (c.x0 >= c.x1) continue;
+        if (std::find(cells.begin(), cells.end(), c) == cells.end()) cells.push_back(c);
+        if (!signs || same(signs->look, kSigns[i].slot)) continue;
+        const int other = sign_of(signs->look, kSigns[i].slot);
+        const std::vector<uint8_t>& cell = other >= 0 && !old[other].empty() ? old[other] : signs->cell(c);
+        if (cell.empty()) continue;
+        const Box b = box_of(f, f.glyphs[i], height);
         for (int y = 0; y < h; y++) memcpy(row(b, y), &cell[(size_t)y * w], w);
-        boxes.push_back(b);
+        changed.push_back(b);
     }
-    return boxes;
+    return changed;
 }
 }

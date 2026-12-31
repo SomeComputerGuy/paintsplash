@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
-#include <mutex>
 
 #include "button_pictures.h"
 #include "game_state.h"
@@ -73,8 +72,7 @@ constexpr uint32_t kLongest = 120, kCallerSaved = 652;
 const release::Data kUi{0x100B5F44}, kAlign{0x10092A74};
 const release::Code kSetText{0x02633A30}, kIsShown{0x0263192C}, kCardOf{0x02130128}, kThingOf{0x022035BC}, kCardName{0x0218988C}, kNamed{0x021899A8}, kNamedInRing{0x0260BF3C}, kNamedInQuiz{0x02610D10}, kSortInMenu{0x0241E610}, kSortInShop{0x0261F110};
 
-std::mutex g_mutex;
-Marks g_given, g_marks;
+Marks g_marks;
 bool g_stale = false;
 uint32_t g_spin = 0;
 
@@ -130,26 +128,11 @@ std::u16string drawn(Button button, Font font) {
 }
 }
 
-void set(const std::string& names) {
-    Marks marks;
-    size_t from = 0;
-    for (std::string& m : marks) {
-        const size_t to = std::min(names.find(',', from), names.size());
-        m = names.substr(from, to - from);
-        from = std::min(to + 1, names.size());
-    }
-    std::lock_guard<std::mutex> lk(g_mutex);
-    g_given = marks;
-}
-
 void update(Cpu* c, bool buttons_used) {
     static unsigned loads = 0;
     static uint64_t look = 0;
     Marks marks;
-    if (buttons_used && (game_state::now() & game_state::kOffTv)) {
-        std::lock_guard<std::mutex> lk(g_mutex);
-        marks = g_given;
-    }
+    if (buttons_used && (game_state::now() & game_state::kOffTv)) marks = button_pictures::look().names;
     if (marks != g_marks) g_marks = marks, g_stale = true;
     if (const uint64_t now = button_pictures::key(); now != look) look = now, g_stale = true;
     if (const unsigned n = ss::load_count(); n != loads) loads = n, g_stale = true, g_spin = 0;

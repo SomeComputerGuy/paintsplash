@@ -233,7 +233,8 @@ button_art::Style style(const Pad& pad) {
     case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT:
     case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT:
     case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR: return Style::Nintendo;
-    default: return is_sony(pad) ? Style::PlayStation : Style::WiiU;
+    case SDL_GAMEPAD_TYPE_GAMECUBE: return Style::WiiU;
+    default: return is_sony(pad) ? Style::PlayStation : pad.key.empty() ? Style::WiiU : Style::Letters;
     }
 }
 
@@ -246,7 +247,7 @@ Pad pad_like(button_art::Style style) {
     return p;
 }
 
-std::string key_name(int code) {
+static std::string layout_name(int code) {
     switch (code) {
     case kNone: return "\u2014";
     case SDL_SCANCODE_UP: return "\u2191";
@@ -255,6 +256,17 @@ std::string key_name(int code) {
     case SDL_SCANCODE_RIGHT: return "\u2192";
     default: return SDL_GetKeyName(SDL_GetKeyFromScancode((SDL_Scancode)code, SDL_KMOD_NONE, false));
     }
+}
+
+// as the player's layout names the key; one the game cannot draw by its place, unless that names another key
+std::string key_name(int code) {
+    const std::string name = layout_name(code);
+    if (code == kNone || !button_art::key_label(name).empty()) return name;
+    const std::string other = SDL_GetScancodeName((SDL_Scancode)code), label = button_art::key_label(other);
+    if (label.empty()) return name;
+    for (int c = SDL_SCANCODE_A; c < SDL_SCANCODE_COUNT; c++)
+        if (c != code && button_art::key_label(layout_name(c)) == label) return name;
+    return other;
 }
 
 }  // namespace desktop::controls

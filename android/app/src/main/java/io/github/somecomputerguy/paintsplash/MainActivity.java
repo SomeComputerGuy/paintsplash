@@ -88,7 +88,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         public void run() {
             checkMemory();
             showSaveFailure();
-            if (lastController == null) usePadMap(firstController());  // (the one the menu's buttons page edits)
+            if (lastController == null) usePadMap(mapController());  // (the one the menu's buttons page edits)
             showPlusHint();
             frontHandler.postDelayed(this, 250);
         }
@@ -1622,6 +1622,17 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         updateBufferSize();  // may ask for another size: surfaceChanged again
         updateLayout();
         routePictures();
+    /** the controller whose assignment is in use while it is connected (null: none) */
+    private InputDevice padInUse() {
+        InputDevice d = mapper.mapUser < 0 ? null : InputDevice.getDevice(mapper.mapUser);
+        return InputMapper.isController(d) ? d : null;
+    }
+
+    private InputDevice mapController() {
+        InputDevice d = padInUse();
+        return d != null ? d : firstController();
+    }
+
     }
 
     @Override
@@ -2244,7 +2255,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Native.setOption("last_input", input);
     }
 
-    String leaveMark() { return lastInput != PAD && controls.controlsVisible() ? "+" : easyButtons() ? mapper.mark(8) : "Start"; }
+    String leaveMark() { return lastInput != PAD && controls.controlsVisible() ? "+" : mapper.mark(easyButtons() ? 8 : 9); }
 
     private void controllerUsed() {
         lastInput(PAD);
@@ -2750,7 +2761,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     int buttonPictures() { return MenuRules.pick(prefs.getInt("button_pictures", 0), InputMapper.PICTURES, 0); }
 
     private void tellButtonMarks() {
-        InputDevice d = InputDevice.getDevice(mapper.mapUser);
+        InputDevice d = padInUse();
         int chosen = buttonPictures();
         if (chosen == 0) Native.setButtonMarks(mapper.marks(d, easyButtons()), InputMapper.style(d));
         else Native.setButtonMarks(mapper.marks(chosen - 1, easyButtons()), chosen - 1);

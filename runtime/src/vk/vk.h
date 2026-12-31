@@ -349,7 +349,7 @@ uint64_t content_hash(const uint8_t* p, size_t n);
 uint64_t picture_hash(const uint8_t* p, size_t n);
 std::vector<uint8_t> stored_blocks(const Surface* s, uint32_t addr);
 bool paint_buttons(const Surface* s, std::vector<uint8_t>& data, bool blocks);
-LetterSheet* letter_sheet(const Surface* s, const std::vector<uint8_t>& data, bool blocks, LetterSheet* before);
+LetterSheet* letter_sheet(const Surface* s, const std::vector<uint8_t>& data, bool blocks);
 void follow_controller();  // frame boundary
 Image* sharp_letters(LetterSheet* sheet);
 // a private image like `like` (render targets the game doesn't know about)
