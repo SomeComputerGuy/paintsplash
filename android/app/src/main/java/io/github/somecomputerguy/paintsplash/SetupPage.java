@@ -142,7 +142,7 @@ final class SetupPage extends FrameLayout {
         corners = before.corners;
         keptWide = before.getWidth();
         keptTall = before.getHeight();
-        keptCard = before.card.getHeight();
+        if (bar != null && before.bar != null) keptCard = before.card.getHeight();
         for (int i = 0; i < before.getChildCount(); i++)
             if (before.getChildAt(i) != before.card) keptCorners.add(box(before.getChildAt(i)));
     }
