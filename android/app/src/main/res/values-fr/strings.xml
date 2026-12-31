@@ -361,7 +361,7 @@
     <string name="opt_best">Trouver les meilleurs réglages</string>
     <string name="opt_best_hint">Mesure pendant une minute environ les réglages graphiques que cet appareil peut tenir, puis demande avant de changer quoi que ce soit</string>
     <string name="opt_slow_hint">Le proposer si le jeu est trop lent</string>
-    <string name="opt_slow_hint_hint">Une fois par choix de réglages graphiques, quelques secondes en bas de l\'image. Pas en combat ni pendant les films, en économie d\'énergie ou si l\'appareil est chaud.</string>
+    <string name="opt_slow_hint_hint">Seulement si le jeu est beaucoup trop lent pendant une minute ou plus : au plus une fois par démarrage et une fois par choix de réglages graphiques, quelques secondes en bas de l\'image. Pas en combat ni pendant les films, en économie d\'énergie ou si l\'appareil est chaud.</string>
     <string name="slow_hint">Trop lent ? %1$s : %2$s</string>
     <string name="slow_hint_hold">Maintenir %1$s</string>
     <string name="slow_hint_tap">Touchez ici</string>

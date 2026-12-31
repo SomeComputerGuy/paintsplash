@@ -57,6 +57,7 @@
 #include "../runtime.h"
 #include "../kept_saves.h"
 #include "../savestate.h"
+#include "../slow_play.h"
 #include "../setup_songs.h"
 #include "../sound_volume.h"
 #include "../unused_cards.h"
@@ -687,6 +688,7 @@ JNI_FN(jboolean, bestStart)(JNIEnv* env, jclass, jintArray now, jboolean two) {
     for (size_t i = 0; i < std::min(v.size(), all.size()); i++) values[all[i]] = v[i];
     return best_settings::start(values, two);
 }
+JNI_FN(void, slowShown)(JNIEnv*, jclass) { slow_play::shown(); }
 JNI_FN(void, bestStop)(JNIEnv*, jclass) { best_settings::cancel(); }
 JNI_FN(jintArray, bestReport)(JNIEnv* env, jclass) {
     const best_settings::Report r = best_settings::report();

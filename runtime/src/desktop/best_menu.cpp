@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 
 #include "../best_settings.h"
+#include "../slow_play.h"
 #include "desktop.h"
 #include "rows.h"
 
@@ -24,7 +25,10 @@ const std::vector<Named> kNamed = {{"res_scale", "res_group_tv", 0, {}}, {"res_s
 
 std::string (*g_scale_name)(int, int) = nullptr;
 std::string (*g_rate_name)() = nullptr;
+constexpr Uint64 kStands = 10000;  // until the game stands still: it may be writing its save
+
 bool g_running = false, g_stopping = false;
+Uint64 g_begin_until = 0;  // not measuring yet
 
 std::string value_name(const Named& n, int value) {
     if (value && n.option == std::string("edge_smoothing") && options::number("smaa", 0)) return "SMAA";
@@ -44,13 +48,32 @@ ui::Dialog running(const best_settings::Report& r) {
     return q;
 }
 
-void start() {
+// true once for every choice of settings
+bool note_settings() {
+    std::string all;
+    for (const Named& n : kNamed) all += std::to_string(options::number(n.option, n.usual)) + " ";
+    for (const char* o : {"frame_rate", "dyn_res", "smaa", "fsr"}) all += std::to_string(options::number(o, 0)) + " ";
+    char key[16];
+    snprintf(key, sizeof key, "%08x.", SDL_crc32(0, all.data(), all.size()));
+    const std::string seen = options::word("slow_hint_seen");
+    if (seen.find(key) != std::string::npos) return false;
+    options::set("slow_hint_seen", seen + key);
+    return true;
+}
+
+bool begin() {
     best_settings::Values now;
     for (const Named& n : kNamed) now[n.option] = options::number(n.option, n.usual);
-    if (!best_settings::start(now, windows::count() == 2)) return tell_now(text("best_failed"), "opt_best");
+    if (!best_settings::start(now, windows::count() == 2)) return false;
+    g_begin_until = 0;
+    return true;
+}
+
+void start() {
     g_running = true;
     g_stopping = false;
-    g_view.ask(running(best_settings::report()), [](int) {
+    g_begin_until = SDL_GetTicks() + kStands;
+    g_view.ask(running({}), [](int) {
         best_settings::cancel();
         g_stopping = true;
         g_view.say(running({}));
@@ -58,6 +81,7 @@ void start() {
 }
 
 void show(const best_settings::Report& r) {
+    if (best_settings::settled(r.state)) note_settings();
     const std::string rate = g_rate_name(), left_out = r.memory ? "\n\n" + text("best_left_out") : "";
     switch (r.state) {
     case State::Same: return tell_now(text("best_same", {rate}) + left_out, "opt_best");
@@ -85,6 +109,7 @@ void show(const best_settings::Report& r) {
     ask("opt_best", words, taken ? std::vector{keep, take} : std::vector{take, keep}, [r, taken](int i) {
         if (i != taken) return;
         for (const auto& [name, value] : r.values) options::set(name, value);
+        if (best_settings::settled(r.state)) note_settings();
         g_view.refill();
     });
 }
@@ -111,14 +136,8 @@ ui::Row hint_row() {
 }
 
 bool first_offer() {
-    std::string all;
-    for (const Named& n : kNamed) all += std::to_string(options::number(n.option, n.usual)) + " ";
-    for (const char* o : {"frame_rate", "dyn_res", "smaa", "fsr"}) all += std::to_string(options::number(o, 0)) + " ";
-    char key[16];
-    snprintf(key, sizeof key, "%08x.", SDL_crc32(0, all.data(), all.size()));
-    const std::string seen = options::word("slow_hint_seen");
-    if (seen.find(key) != std::string::npos) return false;
-    options::set("slow_hint_seen", seen + key);
+    if (!note_settings()) return false;
+    slow_play::shown();
     return true;
 }
 
@@ -133,6 +152,14 @@ void offer() {
 
 void tick() {
     if (!g_running) return;
+    if (g_begin_until) {
+        if (!g_stopping && (begin() || SDL_GetTicks() < g_begin_until)) return;
+        g_begin_until = 0;
+        g_running = false;
+        g_view.dismiss();
+        if (!g_stopping) tell_now(text("best_failed"), "opt_best");
+        return;
+    }
     const best_settings::Report r = best_settings::report();
     if (r.state == State::Running) {
         if (g_view.asking() || g_stopping) g_view.say(running(r));
@@ -144,6 +171,7 @@ void tick() {
 }
 
 void reset() {
+    g_begin_until = 0;
     if (std::exchange(g_running, false)) best_settings::cancel();
 }
 

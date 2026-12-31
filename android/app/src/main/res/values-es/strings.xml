@@ -361,7 +361,7 @@
     <string name="opt_best">Buscar los mejores ajustes</string>
     <string name="opt_best_hint">Mide durante un minuto qué ajustes gráficos aguanta este dispositivo y pregunta antes de cambiar nada</string>
     <string name="opt_slow_hint">Ofrecerlo si el juego va lento</string>
-    <string name="opt_slow_hint_hint">Una vez por cada selección de ajustes gráficos, unos segundos en la parte inferior de la imagen. No en combates ni películas, al ahorrar energía o con el dispositivo caliente.</string>
+    <string name="opt_slow_hint_hint">Solo si el juego va demasiado lento durante un minuto o más: como mucho una vez por inicio y una vez por cada selección de ajustes gráficos, unos segundos en la parte inferior de la imagen. No en combates ni películas, al ahorrar energía o con el dispositivo caliente.</string>
     <string name="slow_hint">¿Va lento? %1$s: %2$s</string>
     <string name="slow_hint_hold">Mantén %1$s</string>
     <string name="slow_hint_tap">Toca aquí</string>

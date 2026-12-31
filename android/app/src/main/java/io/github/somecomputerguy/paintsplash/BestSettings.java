@@ -7,24 +7,37 @@ import android.os.Looper;
 final class BestSettings {
     private BestSettings() {}
 
-    static final int IDLE = 0, RUNNING = 1, FOUND = 2, SAME = 3, LIGHTEST = 4, PROCESSOR = 5, LATER = 6, MEMORY = 8, OTHER = 9, EDGE = 10, HEAVIER = 11, STEP = 12;
+    static final int IDLE = 0, RUNNING = 1, FOUND = 2, SAME = 3, LIGHTEST = 4, PROCESSOR = 5, LATER = 6, FAILED = 7, MEMORY = 8, OTHER = 9, EDGE = 10, HEAVIER = 11, STEP = 12;
     static final int KEEP = Integer.MIN_VALUE, FIRST = 4, EVERY = 250;
 
+    private static final int STANDS_MS = 10000;  // until the game stands still: it may be writing its save
+
+    /** Holds the game while it is there. The next dialog of a run is made before the last one lets go. */
+    private static GameDialog dialog(MainActivity a) {
+        GameDialog d = new GameDialog(a).title(R.string.opt_best);
+        a.holdMenuPause();
+        d.setOnDismissListener(x -> a.releaseMenuPause());
+        return d;
+    }
+
     static void ask(MainActivity a, String rate, Runnable changed) {
-        new GameDialog(a).title(R.string.opt_best).message(a.getString(R.string.best_ask, rate))
+        dialog(a).message(a.getString(R.string.best_ask, rate))
                 .button(R.string.opt_cancel, null).button(R.string.best_go, () -> start(a, rate, changed)).primary().show();
     }
 
     /** the question over the game, asked by the hint */
     static void offer(MainActivity a) {
         String rate = OptionsMenu.rateName(a);
-        new GameDialog(a).title(R.string.opt_best).message(a.getString(R.string.best_ask, rate)).button(R.string.opt_cancel, null)
+        dialog(a).message(a.getString(R.string.best_ask, rate)).button(R.string.opt_cancel, null)
                 .button(R.string.slow_hint_never, () -> a.prefs.edit().putBoolean("slow_hint", false).apply())
                 .button(R.string.best_go, () -> start(a, rate, () -> {})).primary().show();
     }
 
+    /** a result that says all there is to say about the settings it leaves in use */
+    private static boolean settled(int state) { return state != IDLE && state != RUNNING && state != LATER && state != MEMORY && state != FAILED && state != STEP; }
+
     /** true once for every choice of settings */
-    static boolean firstOffer(MainActivity a) {
+    static boolean noteSettings(MainActivity a) {
         StringBuilder all = new StringBuilder(OptionsMenu.rateName(a));
         for (String option : Native.bestOptions()) all.append(' ').append(now(a, option));
         all.append(' ').append(a.prefs.getInt("dyn_res_min", 0)).append(a.prefs.getBoolean("smaa", false)).append(a.prefs.getBoolean("fsr", false));
@@ -83,29 +96,36 @@ final class BestSettings {
         String[] options = Native.bestOptions();
         int[] now = new int[options.length];
         for (int i = 0; i < now.length; i++) now[i] = now(a, options[i]);
-        if (!Native.bestStart(now, !a.onePicture())) {
-            tell(a, a.getString(R.string.best_failed));
-            return;
-        }
         GameDialog[] stopping = {null};
         Runnable stop = () -> {
             Native.bestStop();
-            stopping[0] = new GameDialog(a).title(R.string.opt_best).message(R.string.compile_stopping).cancelable(false);
+            stopping[0] = dialog(a).message(R.string.compile_stopping).cancelable(false);
             stopping[0].show();
         };
-        GameDialog d = new GameDialog(a).title(R.string.opt_best).message(running(a, Native.bestReport()))
+        GameDialog d = dialog(a).message(R.string.best_starting)
                 .button(R.string.work_stop, stop).destructive();
         d.setOnCancelListener(x -> stop.run());
         d.show();
         Handler h = new Handler(Looper.getMainLooper());
+        final long until = android.os.SystemClock.uptimeMillis() + STANDS_MS;
         h.postDelayed(new Runnable() {
+            private boolean begun;
+
             @Override
             public void run() {
                 if (a.isFinishing() || a.isDestroyed()) {
                     Native.bestStop();
                     return;
                 }
-                int[] r = Native.bestReport();
+                if (!begun && stopping[0] == null) {
+                    begun = Native.bestStart(now, !a.onePicture());
+                    if (!begun && android.os.SystemClock.uptimeMillis() >= until) {
+                        d.dismiss();
+                        tell(a, a.getString(R.string.best_failed));
+                        return;
+                    }
+                }
+                int[] r = begun ? Native.bestReport() : new int[] {stopping[0] == null ? RUNNING : IDLE, 0, 0};
                 if (r[0] == RUNNING) {
                     if (stopping[0] == null) d.setMessage(running(a, r));
                     h.postDelayed(this, EVERY);
@@ -121,10 +141,11 @@ final class BestSettings {
         }, EVERY);
     }
 
-    private static void tell(MainActivity a, String words) { new GameDialog(a).title(R.string.opt_best).message(words).button(R.string.opt_ok, null).show(); }
+    private static void tell(MainActivity a, String words) { dialog(a).message(words).button(R.string.opt_ok, null).show(); }
 
     private static void show(MainActivity a, String rate, String[] options, int[] now, int[] r, Runnable changed) {
         if (r[0] == IDLE) return;
+        if (settled(r[0])) noteSettings(a);
         String leftOut = r[3] != 0 ? "\n\n" + a.getString(R.string.best_left_out) : "";
         boolean any = false;
         for (int i = FIRST; i < r.length; i++) any |= r[i] != KEEP;
@@ -141,9 +162,10 @@ final class BestSettings {
         words.append(leftOut);
         Runnable take = () -> {
             for (int i = 0; i < options.length; i++) if (r[FIRST + i] != KEEP) use(a, options[i], r[FIRST + i]);
+            if (settled(r[0])) noteSettings(a);
             changed.run();
         };
-        GameDialog d = new GameDialog(a).title(R.string.opt_best).message(words);
+        GameDialog d = dialog(a).message(words);
         if (r[0] != LIGHTEST) d.button(R.string.best_keep, null).button(R.string.best_use, take).primary().show();
         else d.button(R.string.best_use, take).button(R.string.best_keep, null).primary().show();
     }

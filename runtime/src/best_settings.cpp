@@ -13,6 +13,8 @@
 #include "platform.h"
 #include "real60.h"
 #include "runtime.h"
+#include "savestate.h"
+#include "slow_play.h"
 #include "vk/resscale_core.h"
 #include "vk/still_picture.h"
 #include "vk/vk.h"
@@ -168,6 +170,7 @@ const std::vector<std::string>& options() {
 }
 
 bool start(const Values& now, bool two_displays) {
+    if (!ss::paused()) return false;
     for (const std::string& o : options())
         if (!now.contains(o)) return false;
     const auto run = std::make_shared<Run>();
@@ -185,6 +188,7 @@ bool start(const Values& now, bool two_displays) {
         std::lock_guard<std::mutex> turn(one);
         const Clock::time_point began = Clock::now();
         const Report r = search(*run, now, two_displays);
+        if (r.state != State::Idle) slow_play::start_over();
         LOG("[best] over after %.0f s, state %d", since_ms(began) / 1000, (int)r.state);
         std::lock_guard<std::mutex> lk(g_mutex);
         run->report = r;

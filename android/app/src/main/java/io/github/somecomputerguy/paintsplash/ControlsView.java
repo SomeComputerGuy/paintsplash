@@ -674,6 +674,20 @@ final class ControlsView extends SeeThroughView {
 
     boolean plusShown() { return controlsVisible && usable(controls.get(11)); }
 
+    /** where a press belongs to a button, with the reach around it, or to the performance line */
+    List<RectF> taken() {
+        List<RectF> all = new ArrayList<>();
+        for (Control c : controls) {
+            if (!usable(c)) continue;
+            boolean round = c.kind == KIND_STICK || c.kind == KIND_DPAD;
+            float x = (round ? c.w : c.w / 2) * REACH, y = (round ? c.w : c.h / 2) * REACH;
+            all.add(new RectF(c.cx - x, c.cy - y, c.cx + x, c.cy + y));
+        }
+        if (placeBgButton()) all.add(new RectF(bgButtonRect));
+        if (!perfRect.isEmpty()) all.add(new RectF(perfRect));
+        return all;
+    }
+
     boolean rShown() { return controlsVisible && usable(controls.get(3)); }
 
     boolean touchPage;
@@ -758,8 +772,10 @@ final class ControlsView extends SeeThroughView {
         c.hx = Float.NaN;
     }
 
+    private static final float REACH = 1.35f;
+
     private Control controlAt(float x, float y) {
-        for (float slack : new float[] {1f, 1.35f}) {
+        for (float slack : new float[] {1f, REACH}) {
             for (Control c : controls) {
                 if (!usable(c)) continue;
                 if (c.hit(x, y, slack)) return c;

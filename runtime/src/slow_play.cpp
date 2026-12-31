@@ -1,9 +1,9 @@
 #include "slow_play.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 
-#include "dynres_core.h"
 #include "game_state.h"
 #include "real60.h"
 #include "runtime.h"
@@ -15,9 +15,12 @@ using Clock = std::chrono::steady_clock;
 using namespace game_state;
 
 // Seconds of calm play. In the first ones of a session the game's pages and effects still come from the disk and the compiler.
-constexpr int kFirst = 180, kLate = 30, kRecovers = 2, kOffer = 12;
+constexpr int kFirst = 180, kLate = 60, kRecovers = 2, kOffer = 12;
+constexpr double kFarBelow = 0.75;  // of the wanted pictures
 constexpr uint32_t kCalm = kPlaying | kReady;
-constexpr uint32_t kNotCalm = kTitle | kMenu | kBattle | kCutout | kFading | kLooking | kCardsLeaving | kFastScene | kFilm;
+constexpr uint32_t kNotCalm = kTitle | kMenu | kBattle | kCutout | kFading | kLooking | kCardsLeaving | kFastScene | kFastHint | kFilm;
+
+std::atomic<bool> g_shown{false}, g_again{false};
 }  // namespace
 
 bool on_swap(uint32_t state) {
@@ -25,6 +28,7 @@ bool on_swap(uint32_t state) {
     static int played = 0, late = 0;
     static unsigned setup = 0;
     const Clock::time_point now = Clock::now();
+    if (g_again.exchange(false)) late = 0, until = {};
     if ((state & kCalm) != kCalm || (state & kNotCalm)) {
         until = {};
         return false;
@@ -38,14 +42,17 @@ bool on_swap(uint32_t state) {
     if (gfx::prepares_effects()) return now < until;
     const double wanted = real60::pictures(30);
     // with a processor that is too slow, lighter graphics would not help (best_search.h)
-    const bool missed = p.steady < wanted * dynres::Controller::kMissed && p.game_ms <= 1000 / wanted;
+    const bool missed = p.steady < wanted * kFarBelow && p.game_ms <= 1000 / wanted;
     late = missed ? late + 1 : std::max(0, late - kRecovers);
-    if (late >= kLate && played >= kFirst) {
+    if (late >= kLate && played >= kFirst && !g_shown) {
         LOG("[slow] %.1f of %.0f pictures a second, the game's thread %.1f ms a picture", p.steady, wanted, p.game_ms);
         late = 0;
         until = now + std::chrono::seconds(kOffer);
     }
     return now < until;
 }
+
+void shown() { g_shown = true; }
+void start_over() { g_again = true; }
 
 }  // namespace slow_play
