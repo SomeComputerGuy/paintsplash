@@ -2565,10 +2565,12 @@ struct Halfway {
     Place3 last;           // the camera behind Mario: where he was before the last picture
     double ran = 0;        // and the share of the open whole step that has run
     int skipped = 0;       // the parts of the open whole step that passed in a pause
+    bool runs = false;     // a thread is inside this part now
 };
 Kept<Halfway> g_halfway;
+// The game fills figures with paint on several threads at once: each has its own.
 struct Running {
-    bool on = false;
+    bool on = false, lends = false;
     int end = 0;  // the tick of this picture at which the whole step that runs now is over
     std::vector<Span> spans;
     Halfway* half = nullptr;
@@ -2577,7 +2579,8 @@ struct Running {
     uint32_t object = 0, count = 0;
     double step = 0;
     int skips = 0;  // ticks of this picture before the first whole step that runs
-} g_run;
+};
+thread_local Running g_run;
 
 template <class Each> void each_word(const std::vector<Span>& spans, Each each) {
     size_t i = 0;
@@ -2601,11 +2604,14 @@ Place3 at_end(const Place3& last, const Place3& now) {
     return {then(last.x, now.x), then(last.y, now.y), then(last.z, now.z)};
 }
 Place3 behind(const Place3& now, const Place3& begin, double k) { return {now.x - (now.x - begin.x) * k, now.y - (now.y - begin.y) * k, now.z - (now.z - begin.z) * k}; }
-bool section_begins(uint32_t object, std::vector<Span> spans) {
+// lends: what runs inside reads the time of a step from the game's timer. Not for a part that several threads run at once, as all read the same timer.
+bool section_begins(uint32_t object, std::vector<Span> spans, bool lends = true) {
     if (!g_run.on) {
         if (!splits()) return false;
-        if (g_halfway.size() > kMostKept) std::erase_if(g_halfway, [](const auto& h) { return h.second.picture + 1 < g_picture; });
+        std::lock_guard lock(g_lock);
+        if (g_halfway.size() > kMostKept) std::erase_if(g_halfway, [](const auto& h) { return !h.second.runs && h.second.picture + 1 < g_picture; });
         Halfway& h = g_halfway[object];
+        h.runs = true;
         g_run.on = true;
         g_run.end = g_parts - g_done;
         g_run.half = &h;
@@ -2619,18 +2625,22 @@ bool section_begins(uint32_t object, std::vector<Span> spans) {
     }
     g_run.spans = std::move(spans);
     g_run.half->from = words(g_run.spans);
-    lend_steps(times(g_parts));
+    if (g_run.lends = lends) lend_steps(times(g_parts));
     return true;
 }
 // Says whether one more whole step begins in this picture.
 bool section_ends(Cpu* c, bool* half_way = nullptr) {
     bool more = false;
     if (g_run.on) {
-        take_steps_back();
+        if (g_run.lends) take_steps_back();
         Halfway& h = *g_run.half;
         h.open = g_run.end > g_step;
         if (!h.open) more = (g_run.end += g_parts) <= g_step + g_parts - 1;
-        if (!more) g_run.on = false, h.picture = g_picture;
+        if (!more) {
+            std::lock_guard lock(g_lock);
+            g_run.on = h.runs = false;
+            h.picture = g_picture;
+        }
         if (h.open) {
             const double frac = double(g_parts - (g_run.end - g_step)) / g_parts;
             each_word(g_run.spans, [&](uint32_t at, size_t i, Span::Kind kind) {
@@ -2766,7 +2776,7 @@ HLE(paintsplash, Real60SideCameraEnd) {
 
 // Paint that fills a cutout or a card, faster and faster.
 HLE(paintsplash, Real60FillsBegin) {
-    if (section_begins(c->r[30], {{c->r[30] + 360, 1, Span::kShown}, {c->r[30] + 380, 1, Span::kAtEnd}, {c->r[30] + 384, 1, Span::kShown}})) c->f[30].ps0 = c->f[30].ps1 = ldf32(ld32(kTimer) + 88);
+    if (section_begins(c->r[30], {{c->r[30] + 360, 1, Span::kShown}, {c->r[30] + 380, 1, Span::kAtEnd}, {c->r[30] + 384, 1, Span::kShown}}, false)) c->f[30].ps0 = c->f[30].ps1 = (float)(ldf32(ld32(kTimer) + 88) * times(g_parts));
 }
 HLE(paintsplash, Real60FillsEnd) {
     if (!section_ends(c) && splits()) c->f[30].ps0 = c->f[30].ps1 = ldf32(ld32(kTimer) + 88);
