@@ -1157,16 +1157,36 @@ static void spirv_cache_open_local(const std::string& dir) {
 namespace gfx {
 
 // The game's shadow filter takes four taps at +-0.6 texel of a sun map of 1024, a distance written into the program. In all of the game's
-// shader files the number stands only in programs that read the sun maps (units 10 and 11), five times for each map they read.
+// shader files the number stands only in programs that read the sun maps (units 10 and 11), five times for each map they read. The size
+// of the maps is a constant of the translated program too (knownTextureSizes). For larger maps both numbers are changed in a copy of the
+// compiled program: nothing is translated again, and no driver has to handle specialization constants.
 constexpr uint32_t kSunTap = 0x3A19999A, kSign = 0x80000000u, kHalf = 0x00800000u;
 static bool has_sun_taps(const std::string& src) { return src.find("0x3a19999a") != std::string::npos && src.find("0xba19999a") != std::string::npos; }
 static bool for_larger_sun_maps(const Module* from, std::vector<uint32_t>& spirv) {
     if (from->state.load(std::memory_order_acquire) != CS_READY || !spirv_cache_read(from->hash, spirv)) return false;
-    constexpr uint32_t kHeader = 5, kOpConstant = 43;
-    int changed = 0;
-    for (size_t i = kHeader; i < spirv.size() && spirv[i] >> 16; i += spirv[i] >> 16)
-        if (spirv[i] == (4u << 16 | kOpConstant) && i + 3 < spirv.size() && (spirv[i + 3] & ~kSign) == kSunTap) spirv[i + 3] -= kHalf, changed++;
-    return changed != 0;
+    constexpr uint32_t kHeader = 5, kBound = 3, kOpConstant = 4u << 16 | 43, kOpConstantComposite = 7u << 16 | 44;
+    struct Constant { uint32_t type, id, value; };
+    std::vector<Constant> constants;
+    auto is = [&](uint32_t id, uint32_t value) { return std::any_of(constants.begin(), constants.end(), [&](const Constant& c) { return c.id == id && c.value == value; }); };
+    bool changed = false;
+    for (size_t i = kHeader; i < spirv.size() && spirv[i] >> 16; i += spirv[i] >> 16) {
+        if (i + (spirv[i] >> 16) > spirv.size()) return false;
+        if (spirv[i] == kOpConstant) {
+            if ((spirv[i + 3] & ~kSign) == kSunTap) spirv[i + 3] -= kHalf, changed = true;
+            constants.push_back({spirv[i + 1], spirv[i + 2], spirv[i + 3]});
+        } else if (spirv[i] == kOpConstantComposite) {
+            // ivec4(1024, 1024, 0, 1): the size as the translator writes it (_emitTEXGetTextureResInfoCode)
+            const uint32_t size = spirv[i + 3];
+            if (spirv[i + 4] != size || !is(size, 1024) || !is(spirv[i + 5], 0) || !is(spirv[i + 6], 1)) continue;
+            const uint32_t type = std::find_if(constants.begin(), constants.end(), [&](const Constant& c) { return c.id == size; })->type;
+            const uint32_t larger[] = {kOpConstant, type, spirv[kBound]++, 2048};
+            spirv[i + 3] = spirv[i + 4] = larger[2];
+            spirv.insert(spirv.begin() + i, std::begin(larger), std::end(larger));
+            i += std::size(larger);
+            changed = true;
+        }
+    }
+    return changed;
 }
 
 static void compile_now(Module* m, uint64_t hash, uint64_t key, bool vertex, const std::string& src) {
@@ -1864,7 +1884,7 @@ static LatteDecompilerOptions translate_options() {
     opt.strictMul = true;
     opt.finiteColorOutputs = true;
     opt.fastShaders = fast_shaders();
-    opt.knownTextureSizes = !sharp_shadows();
+    opt.knownTextureSizes = true;
     swaps_bytes();
     return opt;
 }
@@ -1900,9 +1920,22 @@ static bool checked_uniforms_hold(const LatteDecompilerShader* dec, const uint32
     return !over;
 }
 
+constexpr uint32_t kSunMapSize = 1024 << 16 | 1024;
+static bool knows_sun_map_size(const Shader* ps) {
+    const auto& sizes = ps->dec->knownTextureSizes;
+    return std::any_of(sizes.begin(), sizes.end(), [](auto& s) { return (s.first == 10 || s.first == 11) && s.second == kSunMapSize; });
+}
+static bool changes_with_sun_maps(const Shader* ps, const Module* m) { return m->sunFilter || knows_sun_map_size(ps); }
+
 static bool texture_sizes_hold(const uint32_t* regs, const Shader* ps) {
-    for (auto& [unit, size] : ps->dec->knownTextureSizes)
-        if (sun_map_scale() != 1.0f || LatteDecompiler_oneLevelSize(&regs[REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS + unit * 7]) != size) return false;
+    if (ps->dec->knownTextureSizes.empty()) return true;
+    const bool larger = sun_map_scale() != 1.0f && ps->mod && changes_with_sun_maps(ps, ps->mod);
+    for (auto& [unit, size] : ps->dec->knownTextureSizes) {
+        const uint32_t* words = &regs[REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS + unit * 7];
+        if (LatteDecompiler_oneLevelSize(words) != size) return false;
+        // every size of 1024 in the program is the larger one then (for_larger_sun_maps)
+        if (larger && size == kSunMapSize && (Latte::E_HWFMT)(words[1] >> 26) != Latte::E_HWFMT::HWFMT_32_FLOAT) return false;
+    }
     return true;
 }
 
@@ -2660,7 +2693,7 @@ static Module* larger_sun_module(Module* m) {
     if (!m->larger) {
         auto* made = m->larger = new Module();
         made->of = m;
-        made->hash = m->hash ^ 0x53554E3230343800ull;
+        made->hash = m->hash ^ 0x53554E3230343801ull;
         made->key = m->key;
         made->state = CS_DEFERRED;
         g_modules[made->hash] = made;
@@ -2671,7 +2704,7 @@ static Module* pixel_module(const Shader* ps, const PipelineState& st) {
     const bool writesStencil = (st.depthControl & (0x3Fu << 11)) || ((st.depthControl & 0x80u) && (st.depthControl & (0x3Fu << 23)));  // fail and pass operations, front and back
     const bool stencilOnly = st.pass.depth && st.pass.stencil && (st.depthControl & 3) == 1 && writesStencil;  // stencil test on, depth test off
     Module* m = stencilOnly && ps->lateMod && ps->lateMod->state != CS_FAILED ? ps->lateMod : ps->mod;
-    if (m && m->sunFilter && sun_map_scale() != 1.0f)
+    if (m && sun_map_scale() != 1.0f && changes_with_sun_maps(ps, m))
         if (Module* larger = larger_sun_module(m); larger->state != CS_FAILED) return larger;
     return m;
 }
@@ -7765,7 +7798,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
             ps->anyInputs = get_shader_uncached(regs, false, fs, fsKey, ps_link(regs, vs), true);
             if (platform::detailed_log())
                 LOG("[gfx] pixel shader %016llx is drawn without assumptions: %s", (unsigned long long)ps->key,
-                    vs && vs->fromPack ? "vertex shader from a pack" : !fixed_point_textures_hold(regs, ps) ? "texture format" : "uniform value");
+                    vs && vs->fromPack ? "vertex shader from a pack" : !fixed_point_textures_hold(regs, ps) ? "texture format" : !texture_sizes_hold(regs, ps) ? "texture size" : "uniform value");
         }
         ps = ps->anyInputs;
     }
