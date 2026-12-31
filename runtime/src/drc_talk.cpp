@@ -3,6 +3,7 @@
 #include <cstring>
 
 #include "drc_shapes.h"
+#include "game_state.h"
 #include "release.h"
 #include "runtime.h"
 
@@ -59,6 +60,61 @@ void on_swap(Scale part) {
     each(ld32(scenes + 0x40), 4, [](uint32_t scene) {
         if (!strcmp(text(scene + 0x14), "btl_scene_drc_2d")) each(ld32(scene + 0x34), 4, fit_tutorial);
     });
+}
+
+// With one picture the page of the cards covers what an enemy says while the player chooses. The bubble goes on that page then, above the
+// picture of the enemies and with its tail to it. It is moved as long as it is in another scene than that of its window.
+constexpr uint32_t kBubbleScene = 0xC, kBubbleTail = 0x1A24, kTailSide = 0x4C, kTailDown = 1;
+constexpr float kBubbleRight = 592, kBubbleY = 316, kBubbleNear = 150;  // nearer than the page and its buttons, behind the hand of cards
+constexpr Point kBubbleOf{491, 250};
+struct {
+    uint32_t tail = 0, side = 0;
+} g_turned;
+float g_bubble_width = 392;
+
+bool moved(uint32_t window) {
+    const uint32_t model = ld32(window + 8);
+    return ok(model) && ld32(model + 8) != ld32(window + kBubbleScene);
+}
+
+uint32_t card_scene() {
+    static const release::Data kScenes{0x100B5EC8};
+    uint32_t found = 0;
+    each(ld32(ld32(kScenes) + 0x40), 4, [&](uint32_t scene) {
+        if (!strcmp(text(scene + 0x14), "btl_scene_drc_2d")) found = scene;
+    });
+    return found;
+}
+
+void place_bubble(Cpu* c) {
+    static const release::Code kMove{0x023778F4};
+    const uint32_t window = c->r[3], model = c->r[12], home = ld32(window + kBubbleScene), tail = ld32(window + kBubbleTail), matrix = c->r[1] + 8;
+    if (!ok(home) || strncmp(drc_shapes::name(model), "WdwBln", 6) || strcmp(text(home + 0x14), "btl_scene_tv_2d")) return;
+    const uint32_t state = game_state::now();
+    const uint32_t cards = (state & game_state::kOffTv) && (state & game_state::kChoosing) ? card_scene() : 0, to = cards ? cards : home;
+    if (ld32(model + 8) != to) {
+        guest_call(c, kMove, {model, to});
+        if (ok(tail) && cards) g_turned = {tail, ld32(tail + kTailSide)};
+        if (ok(tail) && !cards && g_turned.tail == tail) st32(tail + kTailSide, g_turned.side);
+    }
+    if (!cards) return;
+    if (ok(tail)) st32(tail + kTailSide, kTailDown);
+    stf32(matrix, ldf32(matrix) * g_part.x);
+    stf32(matrix + 0x14, ldf32(matrix + 0x14) * g_part.y);
+    stf32(matrix + 0xC, card_layout::across(g_part.x, kBubbleRight, false) - g_bubble_width / 2 * g_part.x);
+    stf32(matrix + 0x1C, kBubbleY);
+    stf32(matrix + 0x2C, kBubbleNear);
+}
+
+// the game leaves a tail alone whose bubble is in another scene than the one who speaks
+HLE(drc_talk, TailScene) { c->r[4] = moved(ld32(c->r[31])) ? c->r[0] : ld32(c->r[3] + 0x180); }
+
+HLE(drc_talk, TailTarget) {
+    const uint32_t window = c->r[5] = ld32(c->r[31]), frame = c->r[29];
+    if (!moved(window)) return;
+    g_bubble_width = ldf32(frame + 8) - ldf32(frame);
+    stf32(c->r[1] + 8, card_layout::across(g_part.x, kBubbleOf.x, false));
+    stf32(c->r[1] + 12, kBubbleOf.y);
 }
 
 HLE(drc_talk, Speaker) {

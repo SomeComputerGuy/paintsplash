@@ -21,6 +21,7 @@
 
 - Two screens: the game on top, the GamePad below
 - One screen
+- What enemies say while you choose cards, also with one screen
 - Foldables: both pictures at once
 - TV over USB-C
 - A second window on a computer

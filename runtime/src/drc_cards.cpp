@@ -419,6 +419,7 @@ HLE(drc_cards, RowCards) { c->r[5] = g_row_cards; }
 HLE(drc_cards, Window) {
     c->r[6] = 3;
     c->lr = c->r[9];
+    drc_talk::place_bubble(c);
     if (const Window* w = window_of(c->r[12])) drc_shapes::fit_shade(c->r[12], fit_window(c->r[1] + 8, *w));
 }
 
