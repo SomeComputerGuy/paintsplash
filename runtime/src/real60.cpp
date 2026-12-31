@@ -25,6 +25,11 @@ struct Code {
 const Code kSites[] = {
     {0x0211A5F0, "b _Real60First"}, {0x0211A71C, "b _Real60Last"}, {0x02116288, "b _Real60ScriptStep"},
     {0x0228DBE4, "bla import.paintsplash.Real60ItemMeets"}, {0x022604C8, "bla import.paintsplash.Real60ItemDecides"},
+    {0x0228D3E4, "bla import.paintsplash.Real60MarioMeets"},
+    {0x022A66C4, "bla import.paintsplash.Real60SandCatches"},
+    {0x02329000, "bla import.paintsplash.Real60RunGround"}, {0x02328CC8, "bla import.paintsplash.Real60RunGround"},
+    {0x0225FA84, "bla import.paintsplash.Real60StateWaits"},
+    {0x023288B8, "bla import.paintsplash.Real60RunSpeed"}, {0x023288E0, "bla import.paintsplash.Real60RunSpeedSet"},
     {0x02280224, "bla import.paintsplash.Real60ItemFloor"}, {0x0228DAB8, "bla import.paintsplash.Real60FigureMeets"},
     {0x022C42C8, "bla import.paintsplash.Real60ItemBorn"},
     {0x02415DD0, "bla import.paintsplash.Real60Up_0_12"},
@@ -76,6 +81,7 @@ const Code kSites[] = {
     {0x022ABC18, "bla import.paintsplash.Real60WholeWay"}, {0x022ABC1C, "bla import.paintsplash.Real60WaySlot"},
     {0x022AC66C, "bla import.paintsplash.Real60StepFirst_30_6"}, {0x022AC8F8, "bla import.paintsplash.Real60StepFirst_12_6"},
     {0x0229E6C0, "bla import.paintsplash.Real60RideWay_12_11"}, {0x0229E710, "bla import.paintsplash.Real60RideWay_12_13"},
+    {0x0229E718, "bla import.paintsplash.Real60RideX"}, {0x0229E71C, "bla import.paintsplash.Real60RideZ"},
     {0x023168B4, "bla import.paintsplash.Real60NearlyThere"}, {0x02316944, "bla import.paintsplash.Real60NearlyThere"},
     {0x02319F64, "bla import.paintsplash.Real60Arrives"}, {0x0231A03C, "bla import.paintsplash.Real60NotAbove_1_0"},
     {0x0232AF04, "bla import.paintsplash.Real60FasterThanJump"}, {0x0232AF38, "bla import.paintsplash.Real60Sub_8_31_12"},
@@ -863,6 +869,7 @@ HLE(paintsplash, Real60StepDone) {
 }
 
 namespace {
+void keep_mario();
 void put_items_back();
 }
 
@@ -919,6 +926,7 @@ HLE(paintsplash, Real60Step) {
     g_ticks += g_step;
     g_picture++;
     if (!g_mid) g_began = g_picture;
+    keep_mario();
     lend_speed(c->r[29]);
     c->f[12].ps0 = c->f[12].ps1 = g_on ? (float)g_step * (2.0f / g_parts) : (float)g_step;
 }
@@ -1266,7 +1274,12 @@ struct Item {
     uint32_t last[3] = {};  // its place at the beginning of the whole step
     std::vector<std::array<uint32_t, 3>> shown;  // where, what it was, what it shows
 };
-Kept<Item> g_items, g_figures;
+Kept<Item> g_items, g_figures, g_mario;
+struct Whole {
+    uint32_t object = 0, table = 0, picture = 0;
+    std::array<uint32_t, 3> start = {}, now = {}, shown = {};  // the place at the beginning of the whole step and of this picture, and what the picture before showed
+} g_whole;
+std::array<uint32_t, 3> load3(uint32_t at) { return {ld32(at), ld32(at + 4), ld32(at + 8)}; }
 
 void put_back(Kept<Item>& items) {
     for (auto& [item, i] : items) {
@@ -1284,8 +1297,32 @@ void put_back(Kept<Item>& items) {
     if (items.size() > kMostKept) std::erase_if(items, [](const auto& i) { return i.second.picture != g_picture; });
 }
 void put_items_back() {
+    if (g_whole.object) g_whole.shown = load3(g_whole.object + kPlace);
     put_back(g_items);
     put_back(g_figures);
+    put_back(g_mario);
+}
+void store3(uint32_t at, const std::array<uint32_t, 3>& v) {
+    for (uint32_t k = 0; k < 3; k++) st32(at + 4 * k, v[k]);
+}
+uint32_t mario() {
+    static const release::Data kPlayers{0x100B5EF0};
+    uint32_t at = ld32(kPlayers);
+    for (const uint32_t next : {0xCu, 0u, 4u})
+        if (at < mem::kMem2Start || at >= mem::kMem2End || !(at = ld32(at + next))) return 0;
+    return at >= mem::kMem2Start && at < mem::kMem2End ? at : 0;
+}
+void keep_mario() {
+    const uint32_t object = g_on ? mario() : 0;
+    if (!object) {
+        g_whole = {};
+        return;
+    }
+    const uint32_t table = ld32(object + kTable);
+    const bool goes_on = g_mid && g_whole.object == object && g_whole.table == table && g_whole.picture + 1 == g_picture;
+    const auto now = load3(object + kPlace);
+    g_whole = {object, table, g_picture, goes_on ? g_whole.start : now, now, g_whole.shown};
+    if (g_mid && !goes_on) g_whole.object = 0;
 }
 void swap_last_place(uint32_t item, Item& i) {
     i.swapped = !i.swapped;
@@ -1407,7 +1444,35 @@ HLE(paintsplash, Real60FigureMeets) {
     }
 }
 
-std::vector<uint32_t> called() { return {kObjectOf, kMoveAlong, kMeets, kDecides, kFigureMeets}; }
+// Someone who stands in the way of Mario pushes him back in four parts of the way he has gone. In a whole step that is its whole way; the sub-steps before its end only show where he would stand.
+namespace {
+constexpr release::Code kMarioMeets{0x0228289C}, kGroundNormal{0x0228C168};
+}
+
+HLE(paintsplash, Real60MarioMeets) {
+    const uint32_t mario = c->r[3], other = c->r[4];
+    const auto begins = load3(mario + kLastPlace);
+    if (!splits() || g_whole.object != mario || g_whole.picture != g_picture || (begins != g_whole.now && begins != g_whole.shown)) {
+        c->r[3] = guest_call(c, kMarioMeets, {mario, other});
+        return;
+    }
+    if (half_step()) {
+        Item& i = g_mario[mario];
+        if (i.picture != g_picture || i.shown.empty()) {
+            i.shown.clear();
+            for (uint32_t k = 0; k < 3; k++) i.shown.push_back({mario + kPlace + 4 * k, ld32(mario + kPlace + 4 * k)});
+        }
+        i.picture = g_picture;
+        i.table = g_whole.table;
+    }
+    store3(mario + kLastPlace, g_whole.start);
+    c->r[3] = guest_call(c, kMarioMeets, {mario, other});
+    if (load3(mario + kLastPlace) == g_whole.start) store3(mario + kLastPlace, begins);
+    if (half_step())
+        for (auto& [at, was, shows] : g_mario[mario].shown) shows = ld32(at);
+}
+
+std::vector<uint32_t> called() { return {kMarioMeets, kGroundNormal, kObjectOf, kMoveAlong, kMeets, kDecides, kFigureMeets}; }
 
 // A new item stands still for one picture before it jumps: here to the end of the whole step that made it.
 HLE(paintsplash, Real60ItemBorn) {
@@ -1424,6 +1489,69 @@ HLE(paintsplash, Real60ItemFloor) {
     const uint32_t item = c->r[25];
     if (splits() && g_open && (ldf32(item + kPlace + 4) > ldf32(item + kLastPlace + 4) || new_to_jump(item))) c->r[3] = 0;
     cr_set_s(c, 0, (int32_t)c->r[3], 0);
+}
+
+// Mario gets faster by a fixed part of his full speed in every picture of the game: once in a whole step, and the way of all its parts is gone with the speed it then has.
+namespace {
+constexpr uint32_t kRunSpeed = 0x350;
+struct RunSpeed {
+    uint32_t picture = 0;
+    float begin = 0, shown = 0;
+};
+Kept<RunSpeed> g_run_speeds;
+}
+HLE(paintsplash, Real60RunSpeed) {
+    float speed = ldf32(c->r[3] + kRunSpeed);
+    if (splits()) {
+        std::lock_guard lock(g_lock);
+        RunSpeed& s = g_run_speeds[c->r[3]];
+        if (g_rounds || !kept_from_half(s.picture) || s.shown != speed) s.begin = speed;
+        s.picture = g_picture;
+        speed = s.begin;
+    }
+    c->f[1].ps0 = c->f[1].ps1 = speed;
+}
+HLE(paintsplash, Real60RunSpeedSet) {
+    if (splits()) {
+        std::lock_guard lock(g_lock);
+        g_run_speeds[c->r[3]].shown = (float)c->f[1].ps0;
+    }
+    stf32(c->r[3] + kRunSpeed, (float)c->f[1].ps0);
+}
+
+// Mario changes from standing to walking to running at the beginning of a picture of the game, and gets faster by another part in each: a change asked for inside a whole step waits for the next one.
+HLE(paintsplash, Real60StateWaits) {
+    constexpr uint32_t kLocked = 0x564;
+    static uint32_t seen = 0;  // the picture in which this was asked last: a change that is to happen at once comes here again
+    if (splits() && c->r[29] == mario() && std::exchange(seen, g_picture) != g_picture && !g_rounds && c->r[11] != c->r[3]) {
+        cr_set_u(c, 0, 0, 0);
+        return;
+    }
+    st8(c->r[29] + kLocked, (uint8_t)c->r[30]);
+}
+
+// A whole step goes along the ground on which Mario stood when it began, also where a slope begins in the middle of it.
+HLE(paintsplash, Real60RunGround) {
+    static uint32_t kept = 0, found = 0;
+    static std::array<uint32_t, 3> normal;
+    const uint32_t to = c->r[3];
+    if (g_rounds || !kept_from_half(kept)) {
+        if (kept != g_picture || !splits()) {
+            c->r[3] = found = guest_call(c, kGroundNormal, {to, c->r[4]});
+            if (!splits()) return;
+            normal = load3(to);
+            kept = g_picture;
+        }
+    } else {
+        kept = g_picture;
+    }
+    store3(to, normal);
+    c->r[3] = found;
+}
+
+// Quicksand catches a falling item at the end of a whole step, not in between: there the item would begin to sink too early.
+HLE(paintsplash, Real60SandCatches) {
+    cr_set_f(c, 0, half_step() ? c->f[1].ps0 : c->f[30].ps0, c->f[1].ps0);
 }
 
 HLE(paintsplash, Real60ScriptStep) {
@@ -1667,6 +1795,27 @@ REAL60_WAY_OF(9, 8, 10)
     }
 REAL60_RIDE_WAY(12, 11)
 REAL60_RIDE_WAY(12, 13)
+// The place at the end of a whole step is the one at its beginning and the way of all its parts in one sum, as at Native 30: rounded once.
+namespace {
+struct Sum {
+    uint32_t picture = 0;
+    float begin = 0, shown = 0;
+    double way = 0;
+};
+Kept<Sum> g_sums;
+float sum_of_step(uint32_t key, float now, double way) {
+    if (!splits()) return (float)(now + way);
+    std::lock_guard lock(g_lock);
+    if (g_sums.size() > kMostKept) std::erase_if(g_sums, [](const auto& s) { return s.second.picture + 1 < g_picture; });
+    Sum& s = g_sums[key];
+    if (!kept_from_half(s.picture) || s.shown != now || g_done + g_step > g_parts) s = {0, now};
+    s.way += way;
+    s.picture = g_picture;
+    return s.shown = (float)(s.begin + s.way);
+}
+}
+HLE(paintsplash, Real60RideX) { c->f[10].ps0 = c->f[10].ps1 = sum_of_step(c->r[30] + 72, (float)c->f[10].ps0, c->f[29].ps0); }
+HLE(paintsplash, Real60RideZ) { c->f[8].ps0 = c->f[8].ps1 = !splits() ? ppc_madds(c->f[12].ps0, c->f[26].ps0, c->f[8].ps0, 0, 0) : sum_of_step(c->r[30] + 76, (float)c->f[8].ps0, c->f[12].ps0 * c->f[26].ps0); }
 // After a step the ride leaves the directions it must not take. When that was before the end of the step, the rest of it still goes the way of the whole step.
 namespace {
 struct Direction {
