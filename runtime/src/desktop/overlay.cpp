@@ -225,14 +225,14 @@ std::vector<Row> page_rows() {
     static constexpr std::pair<int, const char*> kItems[] = {{kFps, "perf_fps"}, {kFrame, "perf_frame"}, {kCpu, "perf_cpu"}, {kGpu, "perf_gpu"},
                                                              {kCpuHeat, "perf_temp_cpu"}, {kGpuHeat, "perf_temp_gpu"}, {kSettings, "perf_settings"}};
     const bool shown = options::number("perf_hud", 0);
-    std::vector<Row> rows = {title("opt_perf"), {.kind = Row::Toggle, .label = text("perf_show"), .values = on_off(), .at = shown, .act = [](int on) { options::set("perf_hud", on); }, .usual = 0}};
+    std::vector<Row> rows = {title("opt_perf"), {.kind = Row::Toggle, .label = text("perf_show"), .values = on_off(), .at = shown, .act = [](int on) { options::set("perf_hud", on); }}};
     for (const auto& [bit, name] : kItems)
         if (items() & bit)
             rows.push_back({.kind = Row::Toggle, .label = text(name), .values = on_off(), .at = (options::number("perf_items", kAll) & bit) != 0,
                             .act = [bit = bit](int on) {
                                 const int now = options::number("perf_items", kAll);
                                 options::set("perf_items", on ? now | bit : now & ~bit);
-                            }, .enabled = shown, .indent = true, .usual = 1});
+                            }, .enabled = shown, .indent = true});
     return rows;
 }
 

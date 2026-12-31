@@ -118,12 +118,12 @@ Row scraps() {
     static constexpr std::array kTimes{1, 2, 5, 10};
     const auto now = std::ranges::find(kTimes, options::saved("cheat_scraps", 1));
     return {.kind = Row::Choice, .label = text("opt_cheat_scraps"), .hint = text("opt_cheat_scraps_hint"), .values = {text("opt_off"), "×2", "×5", "×10"},
-            .at = now == kTimes.end() ? 0 : (int)(now - kTimes.begin()), .act = [](int i) { options::set("cheat_scraps", kTimes[i]); }, .indent = true, .usual = 0};
+            .at = now == kTimes.end() ? 0 : (int)(now - kTimes.begin()), .act = [](int i) { options::set("cheat_scraps", kTimes[i]); }, .indent = true};
 }
 
 Row card_slots() {
     return {.kind = Row::Choice, .label = text("opt_cheat_card_slots"), .hint = text("opt_cheat_card_slots_hint"), .values = {text("opt_off"), "2", "3", "4"},
-            .at = std::clamp(options::saved("cheat_card_slots", 1), 1, 4) - 1, .act = [](int i) { options::set("cheat_card_slots", i + 1); }, .indent = true, .usual = 0};
+            .at = std::clamp(options::saved("cheat_card_slots", 1), 1, 4) - 1, .act = [](int i) { options::set("cheat_card_slots", i + 1); }, .indent = true};
 }
 
 Row talk_on() {
@@ -135,7 +135,7 @@ Row talk_on() {
 
 Row battle_speed() {
     return {.kind = Row::Choice, .label = text("opt_battle_speed"), .hint = text("opt_battle_speed_hint"), .values = {text("opt_off"), "×2", "×3"},
-            .at = std::clamp(options::saved("battle_speed", 1), 1, 3) - 1, .act = [](int i) { options::set("battle_speed", i + 1); }, .usual = 0};
+            .at = std::clamp(options::saved("battle_speed", 1), 1, 3) - 1, .act = [](int i) { options::set("battle_speed", i + 1); }};
 }
 
 std::vector<const char*> conflicts(std::string_view name) {
