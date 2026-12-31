@@ -361,7 +361,7 @@ float sun_map_scale();
 void resolution_wanted(float out[2]);  // the settings for the TV and the GamePad picture, also when not in use yet; 0: the display's
 uint64_t image_bytes(const Image& img);
 uint64_t scaled_bytes();  // of the pictures that follow the resolution (render thread)
-void latch_sun_scale();
+void first_draw_begins();
 void forget_remembered_draws();
 void refuse_larger_sun_maps();
 void latch_resolution_scale();  // frame boundary (swap)

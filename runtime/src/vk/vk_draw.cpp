@@ -5450,7 +5450,7 @@ static void make_changed_pipelines() {
 }
 
 static void cache_load() {
-    latch_sun_scale();
+    first_draw_begins();
     struct Done { ~Done() { g_cache_state = 2; } } done;  // on every way out
     g_cache_state = 1;
     std::string path = cache_path();
