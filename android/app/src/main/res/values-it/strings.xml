@@ -49,7 +49,7 @@
     <string name="opt_hdr">HDR</string>
     <string name="opt_hdr_hint">Mostra la luce più intensa del bianco, per esempio nel cielo, nelle lampade e negli effetti. Carta, personaggi e testo restano uguali. Le immagini di Lossless Scaling si fermano al bianco.</string>
     <string name="opt_hdr_white">HDR: luminosità del bianco</string>
-    <string name="opt_hdr_white_hint">Quanto sono luminosi carta, menu e testo. Aumentala se in HDR il gioco sembra troppo scuro, riducila se è troppo luminoso. Automatico: luminoso quanto il bianco delle altre finestre, se il sistema lo comunica.</string>
+    <string name="opt_hdr_white_hint">Quanto sono luminosi carta, menu e testo. Aumentala se in HDR il gioco sembra troppo scuro, riducila se è troppo luminoso. Automatico: adatto al tuo schermo.</string>
     <string name="opt_hdr_no_display">Ora non è possibile: questo schermo non ha l\'HDR, oppure è disattivato nelle sue impostazioni.</string>
     <string name="opt_hdr_no_driver">Non è possibile: il driver grafico non offre immagini HDR.</string>
     <string name="opt_aspect">Proporzioni</string>

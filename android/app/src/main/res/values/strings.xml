@@ -48,7 +48,7 @@
     <string name="opt_hdr">HDR</string>
     <string name="opt_hdr_hint">Shows light that is brighter than white, for example in the sky, on lamps and in effects. Paper, characters and text stay as they are. Pictures made by Lossless Scaling stop at white.</string>
     <string name="opt_hdr_white">HDR: brightness of white</string>
-    <string name="opt_hdr_white_hint">How bright paper, menus and text are. Higher if the game looks too dark in HDR, lower if it is too bright. Automatic: as bright as the system shows white in other windows, where it says so.</string>
+    <string name="opt_hdr_white_hint">How bright paper, menus and text are. Higher if the game looks too dark in HDR, lower if it is too bright. Automatic: chosen to suit your display.</string>
     <string name="opt_hdr_no_display">Not possible now: this display has no HDR, or HDR is switched off in its settings.</string>
     <string name="opt_hdr_no_driver">Not possible: the graphics driver offers no HDR picture.</string>
     <string name="opt_aspect">Aspect ratio</string>

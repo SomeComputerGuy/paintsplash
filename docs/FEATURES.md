@@ -38,7 +38,7 @@
 - Edge smoothing: the game's own, SMAA (the picture stays crisper) or none
 - Shadows: All, Near only or Off
 - Sharper sun shadows (off by default)
-- HDR for a TV or monitor that has it: the light above white that the Wii U cut off, with a setting for the brightness of white (off by default)
+- HDR for a TV, monitor, handheld or phone that has it: the light above white that the Wii U cut off, with a setting for the brightness of white (off by default)
 - Depth of field on or off
 - Bloom strength
 - Colors and sharpness: sharpening, saturation, brightness, contrast and gamma of the 3D picture; counters, text and menus stay as they are (nothing changed by default)

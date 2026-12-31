@@ -46,7 +46,7 @@
     <string name="opt_hdr">HDR</string>
     <string name="opt_hdr_hint">Toont licht dat feller is dan wit, bijvoorbeeld in de lucht, bij lampen en in effecten. Papier, figuren en tekst blijven zoals ze zijn. Beelden van Lossless Scaling stoppen bij wit.</string>
     <string name="opt_hdr_white">HDR: helderheid van wit</string>
-    <string name="opt_hdr_white_hint">Hoe helder papier, menu\'s en tekst zijn. Hoger als het spel in HDR te donker is, lager als het te fel is. Automatisch: zo helder als wit in andere vensters, als het systeem dat doorgeeft.</string>
+    <string name="opt_hdr_white_hint">Hoe helder papier, menu\'s en tekst zijn. Hoger als het spel in HDR te donker is, lager als het te fel is. Automatisch: passend bij je scherm.</string>
     <string name="opt_hdr_no_display">Nu niet mogelijk: dit scherm heeft geen HDR, of HDR staat uit in de instellingen van het scherm.</string>
     <string name="opt_hdr_no_driver">Niet mogelijk: het grafische stuurprogramma biedt geen HDR-beeld.</string>
     <string name="opt_aspect">Beeldverhouding</string>

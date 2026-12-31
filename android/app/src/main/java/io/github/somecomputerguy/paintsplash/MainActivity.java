@@ -273,23 +273,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Native.setOption("hdr_display", peak);
     }
 
-    private Display hdrRatioOf;
-
-    /** cd/m2 of white on the device's own display, a little below its brightest so that lights have room; 0: a TV or monitor, which goes by the standard */
+    /** cd/m2 of white on the device's own display: brighter than on a TV, below the brightest it can show so that lights have room; 0: a TV or monitor, which goes by the standard */
     private int builtInWhite(Display d, int peak) {
-        if (isTv(this) || d.getDisplayId() != Display.DEFAULT_DISPLAY) return 0;
-        float room = 1.25f;
-        if (android.os.Build.VERSION.SDK_INT >= 34 && d.isHdrSdrRatioAvailable()) {
-            room = Math.max(room, d.getHdrSdrRatio());
-            if (hdrRatioOf == null && prefs.getBoolean("hdr", false)) {
-                hdrRatioOf = d;
-                d.registerHdrSdrRatioChangedListener(getMainExecutor(), hdrRatioChanged);
-            }
-        }
-        return Math.round(peak / room);
+        return isTv(this) || d.getDisplayId() != Display.DEFAULT_DISPLAY ? 0 : Math.min(peak * 4 / 5, 340);
     }
-
-    private final java.util.function.Consumer<Display> hdrRatioChanged = d -> tellHdrDisplay();
 
     void askRestartForLanguage() {
         holdMenuPause();
@@ -3003,7 +2990,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         for (android.app.Dialog d : new ArrayList<>(openDialogs)) if (openedHere(d)) d.dismiss();
         if (manual != null) manual.close();
         if (heldUnseen) releaseMenuPause();
-        if (hdrRatioOf != null && android.os.Build.VERSION.SDK_INT >= 34) hdrRatioOf.unregisterHdrSdrRatioChangedListener(hdrRatioChanged);
         if (drcDisplay != null) drcDisplay.release();
         if (tvOutput != null) tvOutput.release();
         android.view.Choreographer.getInstance().removeFrameCallback(pointerCallback);

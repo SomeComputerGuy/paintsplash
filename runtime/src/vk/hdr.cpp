@@ -49,7 +49,7 @@ bool unlisted(const VkSurfaceFormatKHR& f) {
 float white() {
     if (const int chosen = g_white.load(std::memory_order_relaxed)) return (float)chosen;
     const float system = g_system_white.load(std::memory_order_relaxed);
-    return system > 0 ? std::clamp(system, 80.0f, 1000.0f) : (float)kWhite;
+    return system > 0 ? std::clamp(system, 80.0f, 500.0f) : (float)kWhite;
 }
 
 // 10000 is the end of the PQ scale: some desktops name it for a display they know nothing about, and none with HDR is darker than kWhite

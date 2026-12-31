@@ -257,7 +257,7 @@ The first time you open Paint Splash, it asks whether to check for updates each 
 - **Resolution:** sharper than on the Wii U, up to four times the resolution, depending on your display
 - **Colors and sharpness:** sharpening, saturation, brightness, contrast and gamma to your taste; at first exactly the game's own
 - **Edges and enlarging:** SMAA for smooth edges with a crisper picture, FSR 1 where the picture is smaller than your display; both off from the start
-- **HDR:** the game's light above white on a TV or monitor with HDR, off from the start
+- **HDR:** the game's light above white on a TV, monitor, handheld or phone with HDR, off from the start
 - **Frame rate:** smoother if your device can keep up, up to 240 fps
 - **Cutouts on the top screen**
 - **Saves:** save states, picking up right where you left off, your last five game saves to go back to, and a new game at any time with your present save kept
