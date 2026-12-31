@@ -56,11 +56,6 @@
 #include <unordered_set>
 #include <vector>
 
-// The seven register words of a texture unit: true for a format whose samples are fixed-point numbers
-// from -1 to 1. Bits 8 and 9 of word 4 must say "normalised" (not integer, not scaled). The 8-bit
-// formats also need all four components unsigned (bits 0 to 7 of word 4): a signed one may be kept in
-// a float image by the renderer (vk_formats.cpp, snorm8), which can hold larger values. No other
-// format counts: float, depth, and those with 16 or more bits per component.
 uint32 LatteDecompiler_oneLevelSize(const uint32* words)
 {
 	const bool oneLevel = words[4] >> 28 == 0 && (words[5] & 0xF) == 0;
@@ -69,6 +64,11 @@ uint32 LatteDecompiler_oneLevelSize(const uint32* words)
 	return ((words[0] >> 19) + 1) | ((words[1] & 0x1FFF) + 1) << 16;
 }
 
+// The seven register words of a texture unit: true for a format whose samples are fixed-point numbers
+// from -1 to 1. Bits 8 and 9 of word 4 must say "normalised" (not integer, not scaled). The 8-bit
+// formats also need all four components unsigned (bits 0 to 7 of word 4): a signed one may be kept in
+// a float image by the renderer (vk_formats.cpp, snorm8), which can hold larger values. No other
+// format counts: float, depth, and those with 16 or more bits per component.
 bool LatteDecompiler_isFixedPointTexture(const uint32* words)
 {
 	using enum Latte::E_HWFMT;
