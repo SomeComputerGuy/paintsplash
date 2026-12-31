@@ -3,6 +3,7 @@
 #include <archive.h>
 #include <archive_entry.h>
 #include <fcntl.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -169,7 +170,8 @@ bool add(archive* zip, const fs::path& file, const std::string& name, bool pack)
     archive_entry_set_size(entry.get(), (la_int64_t)size);
     archive_entry_set_filetype(entry.get(), AE_IFREG);
     archive_entry_set_perm(entry.get(), 0644);
-    archive_entry_set_mtime(entry.get(), time(nullptr), 0);
+    struct stat st{};
+    archive_entry_set_mtime(entry.get(), stat(file.string().c_str(), &st) ? time(nullptr) : st.st_mtime, 0);
     if (pack) archive_write_zip_set_compression_deflate(zip);
     else archive_write_zip_set_compression_store(zip);
     if (archive_write_header(zip, entry.get()) != ARCHIVE_OK) return false;
@@ -182,6 +184,20 @@ bool add(archive* zip, const fs::path& file, const std::string& name, bool pack)
         left -= (uint64_t)n;
     }
     return in.peek() == EOF && archive_write_finish_entry(zip) == ARCHIVE_OK;
+}
+
+void copy_with_times(const fs::path& from, const fs::path& to, std::error_code& e) {
+    fs::create_directories(to.parent_path(), e);
+    fs::copy_file(from, to, fs::copy_options::overwrite_existing, e);
+    std::error_code ignored;
+    if (const auto time = fs::last_write_time(from, ignored); !ignored) fs::last_write_time(to, time, ignored);
+}
+
+// the half second keeps the difference between the two clocks from ending in the second before
+void set_time(const fs::path& file, time_t at) {
+    using namespace std::chrono;
+    std::error_code ignored;
+    fs::last_write_time(file, fs::file_time_type::clock::now() + duration_cast<fs::file_time_type::duration>(system_clock::from_time_t(at) - system_clock::now() + milliseconds(500)), ignored);
 }
 
 fs::path place(const std::string& name) {
@@ -223,6 +239,8 @@ std::string unzip(const fs::path& file) {
             out.write(part.data(), n);
         }
         if (!out.flush()) return full;
+        out.close();
+        if (!state && archive_entry_mtime_is_set(entry)) set_time(to, archive_entry_mtime(entry));
     }
     return r == ARCHIVE_EOF ? "" : damaged;
 }
@@ -234,16 +252,8 @@ std::string take_file(const fs::path& file) {
     const fs::path to = save_name(name) ? place("save/user/" + name) : slot_of(name) ? place("states/" + name) : fs::path();
     if (to.empty()) return "";
     if (fs::file_size(file, e) > (save_name(name) ? kSaveFile : kState) || e) return text("backup_damaged");
-    fs::create_directories(to.parent_path(), e);
-    fs::copy_file(file, to, fs::copy_options::overwrite_existing, e);
+    copy_with_times(file, to, e);
     return e ? text("files_not_written") : "";
-}
-
-void copy_with_times(const fs::path& from, const fs::path& to, std::error_code& e) {
-    fs::create_directories(to.parent_path(), e);
-    fs::copy_file(from, to, fs::copy_options::overwrite_existing, e);
-    std::error_code ignored;
-    if (const auto time = fs::last_write_time(from, ignored); !ignored) fs::last_write_time(to, time, ignored);
 }
 
 uint64_t mine() { return release::title_of(release::id()); }
@@ -344,10 +354,10 @@ Found read(const std::vector<std::string>& files, const Stop& stop) {
         if (!fs::is_directory(f, e)) {
             error = take_file(f);
         } else {
-            saves = cemu_save::look(f, mine(), stop);
+            saves = cemu_save::look(f, mine(), at(Kind::Save), stop);
             if (std::any_of(saves.saves.begin(), saves.saves.end(), [](const auto& s) { return s.title != 0; })) continue;
             for (const fs::path& inside : files_in(f, stop))
-                if (error.empty() && inside.extension() == ".bin" && (saves.saves.empty() || slot_of(inside.filename().string()))) error = take_file(fs::path(f) / inside);
+                if (error.empty() && inside.extension() == ".bin" && ((saves.saves.empty() && !saves.present) || slot_of(inside.filename().string()))) error = take_file(fs::path(f) / inside);
         }
         if (!error.empty()) break;
     }
@@ -374,7 +384,8 @@ Found read_kept(const std::string& folder) {
 
 Found read_cemu(const std::string& folder, const Stop& stop) {
     forget();
-    cemu_save::Found saves = cemu_save::look(folder, mine(), stop);
+    cemu_save::Found saves = cemu_save::look(folder, mine(), at(Kind::Save), stop);
+    std::erase_if(saves.saves, [](const auto& s) { return s.ours; });
     return with_saves(saves, "backup_cemu_none");
 }
 
@@ -449,16 +460,10 @@ void forget() {
 
 std::vector<Kept> kept() {
     std::vector<Kept> out;
-    for (const kept_saves::Kept& k : kept_saves::list(g_data)) out.push_back({k.folder.string(), stamp(kDay, k.saved)});
-    for (const fs::path& f : kept_folders()) {
-        struct tm t{};
-        const std::string at = f.filename().string().substr(strlen(kKept));
-        const bool dated = sscanf(at.c_str(), "-%4d%2d%2d-%2d%2d%2d", &t.tm_year, &t.tm_mon, &t.tm_mday, &t.tm_hour, &t.tm_min, &t.tm_sec) == 6;
-        t.tm_year -= 1900;
-        t.tm_mon--;
-        t.tm_isdst = -1;
-        out.push_back({f.string(), dated ? stamp(kDay, mktime(&t)) : "", true});
-    }
+    const auto add = [&](const fs::path& f, int64_t saved, bool imported) { out.push_back({f.string(), stamp(kDay, saved), saved, imported}); };
+    for (const kept_saves::Kept& k : kept_saves::list(g_data)) add(k.folder, k.saved, false);
+    for (const fs::path& f : kept_folders()) add(f, folders::changed(Kind::Save, f), true);
+    std::stable_sort(out.begin(), out.end(), [](const Kept& a, const Kept& b) { return a.saved > b.saved; });
     return out;
 }
 

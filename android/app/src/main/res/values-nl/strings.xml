@@ -203,7 +203,7 @@
     <string name="delete_state_failed">De save state kon niet worden verwijderd. Probeer het zo nog eens.</string>
     <string name="backup_cemu">Een Cemu-map kiezen</string>
     <string name="backup_cemu_hint">Haalt de hele spel-save van de emulator Cemu in één keer binnen. Kies de map mlc01 van Cemu, een map daarboven of de map van de save.</string>
-    <string name="backup_cemu_none">In deze map staat geen save van Paper Mario: Color Splash.</string>
+    <string name="backup_cemu_none">In deze map staat geen Cemu-save van Paper Mario: Color Splash.</string>
     <string name="backup_cemu_limit">Het zoeken is na 4000 mappen gestopt. Is je save niet gevonden, kies dan de map mlc01 van Cemu zelf.</string>
     <string name="backup_cemu_choose">Welke save?</string>
     <string name="backup_saved_on">Opgeslagen op %1$s</string>

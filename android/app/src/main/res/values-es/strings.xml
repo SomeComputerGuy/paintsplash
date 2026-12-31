@@ -207,7 +207,7 @@
     <string name="delete_state_failed">No se ha podido borrar el estado. Inténtalo de nuevo en un momento.</string>
     <string name="backup_cemu">Elegir una carpeta de Cemu</string>
     <string name="backup_cemu_hint">Trae de una vez toda la partida del emulador Cemu. Elige la carpeta mlc01 de Cemu, una que la contenga o la carpeta de la partida.</string>
-    <string name="backup_cemu_none">En esta carpeta no hay ninguna partida de Paper Mario: Color Splash.</string>
+    <string name="backup_cemu_none">En esta carpeta no hay ninguna partida de Cemu de Paper Mario: Color Splash.</string>
     <string name="backup_cemu_limit">La búsqueda se ha detenido tras 4000 carpetas. Si no ha encontrado tu partida, elige directamente la carpeta mlc01 de Cemu.</string>
     <string name="backup_cemu_choose">¿Qué partida?</string>
     <string name="backup_saved_on">Guardada el %1$s</string>

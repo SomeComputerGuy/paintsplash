@@ -49,6 +49,9 @@ bool other_game(const fs::path& account) {
     return small(user.filename().string()) == "user" && title_folder(title) && !title_in(title);
 }
 
+// save/user, with the files right in it: Cemu has a folder for each account there
+bool lies_as_ours(const fs::path& folder) { return small(folder.filename().string()) == "user" && small(folder.parent_path().filename().string()) == "save"; }
+
 bool is_account(const std::string& name) { return name.size() == 8 && name[0] == '8' && name.find_first_not_of("0123456789abcdefABCDEF") == name.npos; }
 
 // the large folders of an emulator that hold no saves, and what this program keeps beside its own save
@@ -114,7 +117,7 @@ bool whole(const std::string& name, const std::string& bytes) {
     return strtoul(sum.c_str(), &end, 16) == crc32(bytes, bytes.size() - kSum) && !*end;
 }
 
-Found look(const fs::path& chosen, uint64_t title, const std::function<bool()>& stop) {
+Found look(const fs::path& chosen, uint64_t title, const fs::path& present, const std::function<bool()>& stop) {
     std::error_code e;
     fs::path top = fs::absolute(chosen, e).lexically_normal();
     if (!top.has_filename()) top = top.parent_path();
@@ -130,7 +133,11 @@ Found look(const fs::path& chosen, uint64_t title, const std::function<bool()>& 
         const Place at = open.front();
         open.pop_front();
         if (const fs::path data = at.folder / "data00.bin"; fs::is_regular_file(data, e) && !other_game(at.folder) && !other_game(at.real)) {
-            Save save{.folder = at.folder, .title = title_of(at.folder)};
+            if (std::error_code g; fs::equivalent(at.folder, present / "user", g)) {
+                found.present = true;
+                continue;
+            }
+            Save save{.folder = at.folder, .title = title_of(at.folder), .ours = lies_as_ours(at.real)};
             if (!save.title) save.title = title_of(at.real);
             for (const fs::path& f : {at.folder, at.real})
                 if (save.account.empty() && is_account(f.filename().string())) save.account = f.filename().string();

@@ -20,6 +20,7 @@ bool inside(const std::filesystem::path& path, const std::filesystem::path& fold
 bool writable(const std::filesystem::path& folder);
 std::filesystem::path base_of(Kind kind, const std::filesystem::path& chosen);
 
+bool files(Kind kind, const std::filesystem::path& at, std::vector<std::filesystem::path>& out);  // false: not all could be read
 uint64_t size_of(Kind kind, const std::filesystem::path& at);
 
 constexpr uint64_t kSpare = 32ull << 20;  // stays free besides a copy

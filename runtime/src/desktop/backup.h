@@ -22,6 +22,7 @@ struct Found {
 
 struct Kept {
     std::string folder, when;
+    int64_t saved = 0;
     bool imported = false;  // set aside before a file was brought in, not by the game's own saving
 };
 

@@ -50,18 +50,6 @@ std::vector<fs::path> named(const fs::path& home, const char* start) {
     return out;
 }
 
-std::vector<fs::path> files_of(const fs::path& save) {
-    std::vector<fs::path> out;
-    std::error_code e;
-    for (fs::recursive_directory_iterator it(save, e), end; !e && it != end; it.increment(e)) {
-        const fs::path file = it->path().lexically_relative(save);
-        std::error_code f;
-        if (!it->is_directory(f) && folders::belongs(Kind::Save, file)) out.push_back(file);
-    }
-    std::sort(out.begin(), out.end());
-    return out;
-}
-
 bool bytes_of(const fs::path& file, std::string& out) {
     std::ifstream in(file, std::ios::binary);
     out.assign(std::istreambuf_iterator<char>(in), {});
@@ -69,7 +57,8 @@ bool bytes_of(const fs::path& file, std::string& out) {
 }
 
 bool same_files(const fs::path& a, const fs::path& b, bool (*counts)(const fs::path&)) {
-    auto files = files_of(a), others = files_of(b);
+    std::vector<fs::path> files, others;
+    if (!folders::files(Kind::Save, a, files) || !folders::files(Kind::Save, b, others)) return false;
     std::erase_if(files, std::not_fn(counts));
     std::erase_if(others, std::not_fn(counts));
     if (files != others) return false;

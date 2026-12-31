@@ -90,6 +90,12 @@ final class CemuSave {
         return TITLE.matcher(title).matches() && titleIn(title).isEmpty();
     }
 
+    /** save/user, with the files right in it: so this app and the computer versions keep a save, Cemu has a folder for each account there */
+    private static boolean ours(List<String> path) {
+        int n = path.size();
+        return n > 1 && path.get(n - 1).equalsIgnoreCase("user") && path.get(n - 2).equalsIgnoreCase("save");
+    }
+
     /** the game ends data00.bin with the CRC-32 of what stands before it, as text */
     static boolean whole(String name, byte[] bytes) {
         if (name.equals("pr.bin")) return bytes.length == PROGRESS;
@@ -133,7 +139,8 @@ final class CemuSave {
             for (Node c : at.children) {
                 String name = c.name(), small = name.toLowerCase(Locale.ROOT);
                 if (!c.folder()) {
-                    if (name.equals("data00.bin") && !otherGame(at.path) && !otherGame(parts(at.folder.real()))) found.saves.add(save(at, c.changed()));
+                    List<String> real = parts(at.folder.real());
+                    if (name.equals("data00.bin") && !otherGame(at.path) && !otherGame(real) && !ours(real)) found.saves.add(save(at, c.changed()));
                     continue;
                 }
                 if (at.path.size() - path.size() >= DEPTH || SKIPPED.contains(small) || SKIPPED_START.matcher(small).matches() || !known.add(c.real())) continue;

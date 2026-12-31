@@ -207,7 +207,7 @@
     <string name="delete_state_failed">Der Speicherstand konnte nicht gelöscht werden. Versuche es gleich noch einmal.</string>
     <string name="backup_cemu">Cemu-Ordner auswählen</string>
     <string name="backup_cemu_hint">Holt den ganzen Spielstand des Emulators Cemu auf einmal. Wähle den Ordner mlc01 von Cemu, einen Ordner darüber oder den Ordner des Spielstands.</string>
-    <string name="backup_cemu_none">In diesem Ordner ist kein Spielstand von Paper Mario: Color Splash.</string>
+    <string name="backup_cemu_none">In diesem Ordner ist kein Cemu-Spielstand von Paper Mario: Color Splash.</string>
     <string name="backup_cemu_limit">Die Suche hat nach 4000 Ordnern aufgehört. Wurde dein Spielstand nicht gefunden, wähle direkt den Ordner mlc01 von Cemu.</string>
     <string name="backup_cemu_choose">Welcher Spielstand?</string>
     <string name="backup_saved_on">Gespeichert am %1$s</string>

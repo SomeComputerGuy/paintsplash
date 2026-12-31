@@ -15,13 +15,15 @@ struct Save {
     std::string account;
     int64_t saved = 0;
     bool whole = false;
+    bool ours = false;  // lies as this program keeps a save, not as Cemu does
     std::vector<std::filesystem::path> user, common;
 };
 struct Found {
     std::vector<Save> saves;  // those of the title first, then the newest first
     bool cut_short = false;   // there were more folders than it looks into
+    bool present = false;     // the save in use was there; it is never one of the saves
 };
-Found look(const std::filesystem::path& chosen, uint64_t title, const std::function<bool()>& stop = nullptr);
+Found look(const std::filesystem::path& chosen, uint64_t title, const std::filesystem::path& present, const std::function<bool()>& stop = nullptr);
 
 bool save_name(const std::string& name);
 bool whole(const std::string& name, const std::string& bytes);

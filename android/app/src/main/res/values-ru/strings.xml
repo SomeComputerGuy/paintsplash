@@ -207,7 +207,7 @@
     <string name="delete_state_failed">Не удалось удалить слот. Попробуйте ещё раз чуть позже.</string>
     <string name="backup_cemu">Выбрать папку Cemu</string>
     <string name="backup_cemu_hint">Переносит сразу всё сохранение игры из эмулятора Cemu. Выберите папку mlc01, папку, в которой она лежит, или папку самого сохранения.</string>
-    <string name="backup_cemu_none">В этой папке нет сохранения Paper Mario: Color Splash.</string>
+    <string name="backup_cemu_none">В этой папке нет сохранения Paper Mario: Color Splash из Cemu.</string>
     <string name="backup_cemu_limit">Поиск остановился после 4000 папок. Если ваше сохранение не найдено, выберите саму папку mlc01 из Cemu.</string>
     <string name="backup_cemu_choose">Какое сохранение?</string>
     <string name="backup_saved_on">Сохранено: %1$s</string>

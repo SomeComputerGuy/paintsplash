@@ -39,7 +39,7 @@ final class Backup {
 
     private static final Pattern SAVE_FILE = Pattern.compile("(cf|pr|data\\d\\d)\\.bin");
     static final Pattern STATE_FILE = Pattern.compile("slot[1-5]\\.(bin|png)");
-    static final String KEY_TYPES = "|b:aniso|b:asked_notifications|i:audio_boost_db|i:music_volume|i:effects_volume|i:background_volume|i:gamepad_volume|b:surround_sound|b:menu_music|i:auto_state|i:bloom_strength|s:controls_layout|s:controls_layout_flex|f:controls_opacity|f:controls_scale|i:controls_style|i:controls_tv_backdrop|b:depth_of_field|b:detailed_log|i:drc_shape|b:cut_top|b:level_map|b:level_map_all|i:shadows|b:sharp_shadows|b:hdr|i:hdr_white|i:dyn_res_min|b:easy_buttons|i:button_pictures|b:edge_smoothing|b:extra_thread|b:fg_enabled|s:fg_flow_scale|i:fg_multiplier|b:fg_quality|b:fg_ui_detection|b:fps_generated|b:fps_generated_120|b:native_60|i:native_fps|b:profile_custom_120|b:profile_custom_60|i:profile_custom_fps|s:language|b:leave_state|i:onscreen_mode|b:pack_on_|b:pad_asked@|b:pad_auto|s:pad_map|s:pad_map@|s:key_map|s:pad_sticks|s:pad_sticks@|s:pad_name@|b:perf_hud|i:perf_items|f:perf_line_x|f:perf_line_y|i:record_thread|s:res_scale|b:rumble|i:rumble_strength|b:touch_buzz|i:screen_orientation|i:single_screen|b:stick_follows|i:tv_aspect|i:tv_role|b:vsync|s:preset_state|s:pack_sel_|s:pack_order|s:res_scale_drc|b:cs_task_perf|b:skip_fade|b:low_latency_audio|i:map_fps|i:menu_place|b:plus_hint|i:menu_border|i:perf_screen|i:text_size|i:profile|s:profile_custom|b:profile_changed|b:new_look|b:face_down|b:challenges|b:challenge_enemy_dmg|b:challenge_enemy_hp|b:challenge_boss_paint|b:challenge_battle_sets|b:challenge_unpainted|b:challenge_thing_paint|b:challenge_sleep_hammer|b:challenge_kamek_hide|b:challenge_kamek_purple|b:challenge_fewer_1up|b:challenge_no_roshambo_coins|b:challenge_faster|b:challenge_feints|b:challenge_unblockable|b:challenge_ambushes|b:challenge_hp_drain|b:challenge_defeat_coins|b:cheat_one_hit|b:cheats|b:cheat_coins|b:cheat_shop|b:cheat_stock|b:cheat_kamek|b:cheat_spin|b:cheat_strike|b:cheat_paint|i:cheat_scraps|i:cheat_card_slots|b:cheat_cards|b:cheat_keep|b:cheat_replicas|b:cheat_copies|b:cheat_spin_things|b:cheat_attack|b:cheat_block|b:cheat_hearts|b:cheat_mushrooms|b:cheat_hp|b:cheat_things|b:cheat_level_damage|b:cheat_no_oneshot|b:cheat_boss_partners|b:cheat_partner_dmg|b:cheat_boss_spin|b:cheat_level_paint|b:cheat_fast_mario|b:cheat_leave_level|b:cheat_flee|b:unused_cards|b:unused_cards_migrated|b:card_upgrades|b:bonus_cards|b:intro_skip|b:instant_text|b:talk_on|b:auto_flick|b:fast_cards|i:battle_speed|b:hp_bars|b:skip_opening|b:shuffle_cards|i:shuffle_number|b:show_damage|b:show_stats|b:fast_shaders|b:update_pre|b:card_piles|";
+    static final String KEY_TYPES = "|b:aniso|b:asked_notifications|i:audio_boost_db|i:music_volume|i:effects_volume|i:background_volume|i:gamepad_volume|b:surround_sound|b:menu_music|i:auto_state|i:bloom_strength|s:controls_layout|s:controls_layout_flex|f:controls_opacity|f:controls_scale|i:controls_style|i:controls_tv_backdrop|b:depth_of_field|b:detailed_log|i:drc_shape|b:cut_top|b:level_map|b:level_map_all|i:shadows|b:sharp_shadows|b:hdr|i:hdr_white|i:dyn_res_min|b:easy_buttons|i:button_pictures|b:edge_smoothing|b:extra_thread|b:fg_enabled|s:fg_flow_scale|i:fg_multiplier|b:fg_quality|b:fg_ui_detection|b:fps_generated|b:fps_generated_90|b:fps_generated_120|b:native_60|i:native_fps|b:profile_custom_120|b:profile_custom_60|i:profile_custom_fps|s:language|b:leave_state|i:onscreen_mode|b:pack_on_|b:pad_asked@|b:pad_auto|s:pad_map|s:pad_map@|s:key_map|s:pad_sticks|s:pad_sticks@|s:pad_name@|b:perf_hud|i:perf_items|f:perf_line_x|f:perf_line_y|i:record_thread|s:res_scale|b:rumble|i:rumble_strength|b:touch_buzz|i:screen_orientation|i:single_screen|b:stick_follows|i:tv_aspect|i:tv_role|b:vsync|s:preset_state|s:pack_sel_|s:pack_order|s:res_scale_drc|b:cs_task_perf|b:skip_fade|b:low_latency_audio|i:map_fps|i:menu_place|b:plus_hint|i:menu_border|i:perf_screen|i:text_size|i:profile|s:profile_custom|b:profile_changed|b:new_look|b:face_down|b:challenges|b:challenge_enemy_dmg|b:challenge_enemy_hp|b:challenge_boss_paint|b:challenge_battle_sets|b:challenge_unpainted|b:challenge_thing_paint|b:challenge_sleep_hammer|b:challenge_kamek_hide|b:challenge_kamek_purple|b:challenge_fewer_1up|b:challenge_no_roshambo_coins|b:challenge_faster|b:challenge_feints|b:challenge_unblockable|b:challenge_ambushes|b:challenge_hp_drain|b:challenge_defeat_coins|b:cheat_one_hit|b:cheats|b:cheat_coins|b:cheat_shop|b:cheat_stock|b:cheat_kamek|b:cheat_spin|b:cheat_strike|b:cheat_paint|i:cheat_scraps|i:cheat_card_slots|b:cheat_cards|b:cheat_keep|b:cheat_replicas|b:cheat_copies|b:cheat_spin_things|b:cheat_attack|b:cheat_block|b:cheat_hearts|b:cheat_mushrooms|b:cheat_hp|b:cheat_things|b:cheat_level_damage|b:cheat_no_oneshot|b:cheat_boss_partners|b:cheat_partner_dmg|b:cheat_boss_spin|b:cheat_level_paint|b:cheat_fast_mario|b:cheat_leave_level|b:cheat_flee|b:unused_cards|b:unused_cards_migrated|b:card_upgrades|b:bonus_cards|b:intro_skip|b:instant_text|b:talk_on|b:auto_flick|b:fast_cards|i:battle_speed|b:hp_bars|b:skip_opening|b:shuffle_cards|i:shuffle_number|b:show_damage|b:show_stats|b:fast_shaders|b:update_pre|b:card_piles|";
 
     static char type(String key) {
         char family = 0;
@@ -131,7 +131,9 @@ final class Backup {
 
     private static void zipFile(ZipOutputStream zip, File f, String name) throws IOException {
         try (InputStream in = new FileInputStream(f)) {
-            zip.putNextEntry(new ZipEntry(name));
+            ZipEntry entry = new ZipEntry(name);
+            entry.setLastModifiedTime(java.nio.file.attribute.FileTime.fromMillis(f.lastModified()));
+            zip.putNextEntry(entry);
             copy(in, zip);
         } catch (java.io.FileNotFoundException e) {
             throw new Unreadable(name);
@@ -234,6 +236,7 @@ final class Backup {
                     else copyBounded(zip.data, out, 0, MAX_STATE_FILE, MAX_STATE_FILE);
                     out.getFD().sync();
                 }
+                if (saveFile && e.getTime() > 0) dst.setLastModified(e.getTime());
             }
             boolean all = !settings || !f.hasSettings || zip.has("settings.properties");
             if (save) for (String n : f.saveUser.keySet()) all &= zip.has("save/user/" + n);
@@ -393,11 +396,13 @@ final class Backup {
     /** the last saves the game has replaced, and those an import has replaced: the newest first */
     static List<Kept> kept(File base) {
         List<Kept> l = new ArrayList<>();
-        for (File f : keptByGame(base)) l.add(new Kept(f, Native.folderChanged(Folders.SAVE, f.getPath()) * 1000, false));
-        for (File f : setAside(base)) l.add(new Kept(f, setAsideAt(f), true));
+        for (File f : keptByGame(base)) l.add(new Kept(f, savedAt(f), false));
+        for (File f : setAside(base)) l.add(new Kept(f, savedAt(f), true));
         l.sort((a, b) -> Long.compare(b.at, a.at));
         return l;
     }
+
+    private static long savedAt(File save) { return Native.folderChanged(Folders.SAVE, save.getPath()) * 1000; }
 
     private static List<File> keptByGame(File base) {
         File[] in = base.listFiles((d, n) -> KEPT_NAME.matcher(n).matches());
@@ -529,11 +534,24 @@ final class Backup {
     }
 
     private static long copyIn(ContentResolver cr, Uri src, File dst, long totalSoFar) throws IOException {
+        long size;
         try (InputStream in = cr.openInputStream(src); FileOutputStream out = new FileOutputStream(dst)) {
             if (in == null) throw new IOException("cannot read " + src);
-            long size = copySave(in, out, totalSoFar);
+            size = copySave(in, out, totalSoFar);
             out.getFD().sync();
-            return size;
+        }
+        long changed = changed(cr, src);
+        if (changed > 0) dst.setLastModified(changed);
+        return size;
+    }
+
+    /** 0 where it is not known */
+    private static long changed(ContentResolver cr, Uri file) {
+        if ("file".equals(file.getScheme())) return new File(file.getPath()).lastModified();
+        try (android.database.Cursor c = cr.query(file, new String[] {android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED}, null, null, null)) {
+            return c != null && c.moveToFirst() ? c.getLong(0) : 0;
+        } catch (RuntimeException e) {
+            return 0;
         }
     }
 

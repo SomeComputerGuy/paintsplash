@@ -207,7 +207,7 @@
     <string name="delete_state_failed">L\'état n\'a pas pu être supprimé. Réessayez dans un instant.</string>
     <string name="backup_cemu">Choisir un dossier de Cemu</string>
     <string name="backup_cemu_hint">Reprend d\'un coup toute la sauvegarde du jeu de l\'émulateur Cemu. Choisissez le dossier mlc01 de Cemu, un dossier qui le contient ou celui de la sauvegarde.</string>
-    <string name="backup_cemu_none">Ce dossier ne contient aucune sauvegarde de Paper Mario: Color Splash.</string>
+    <string name="backup_cemu_none">Ce dossier ne contient aucune sauvegarde Cemu de Paper Mario: Color Splash.</string>
     <string name="backup_cemu_limit">La recherche s\'est arrêtée après 4000 dossiers. Si votre sauvegarde n\'a pas été trouvée, choisissez directement le dossier mlc01 de Cemu.</string>
     <string name="backup_cemu_choose">Quelle sauvegarde ?</string>
     <string name="backup_saved_on">Sauvegardée le %1$s</string>

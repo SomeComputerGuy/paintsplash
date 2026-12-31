@@ -207,7 +207,7 @@
     <string name="delete_state_failed">途中セーブを削除できませんでした。少し待ってからもう一度お試しください。</string>
     <string name="backup_cemu">Cemuのフォルダーを選ぶ</string>
     <string name="backup_cemu_hint">エミュレーターCemuのセーブデータをまとめて取り込みます。Cemuのmlc01フォルダー、その上のフォルダー、またはセーブデータのフォルダーを選んでください。</string>
-    <string name="backup_cemu_none">このフォルダーには「ペーパーマリオ カラースプラッシュ」のセーブデータがありません。</string>
+    <string name="backup_cemu_none">このフォルダーには「ペーパーマリオ カラースプラッシュ」のCemuのセーブデータがありません。</string>
     <string name="backup_cemu_limit">フォルダーを4000個まで調べて終わりました。セーブデータが見つからないときは、Cemuのmlc01フォルダーを直接選んでください。</string>
     <string name="backup_cemu_choose">どのセーブデータにしますか？</string>
     <string name="backup_saved_on">セーブした日時：%1$s</string>

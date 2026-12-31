@@ -203,7 +203,7 @@
     <string name="delete_state_failed">Não foi possível apagar o estado guardado. Tenta de novo daqui a pouco.</string>
     <string name="backup_cemu">Escolher uma pasta do Cemu</string>
     <string name="backup_cemu_hint">Traz de uma vez todo o jogo guardado do emulador Cemu. Escolhe a pasta mlc01 do Cemu, uma pasta acima dela ou a pasta do jogo guardado.</string>
-    <string name="backup_cemu_none">Nesta pasta não há nenhum jogo guardado de Paper Mario: Color Splash.</string>
+    <string name="backup_cemu_none">Nesta pasta não há nenhum jogo guardado do Cemu de Paper Mario: Color Splash.</string>
     <string name="backup_cemu_limit">A procura parou depois de 4000 pastas. Se o teu jogo guardado não foi encontrado, escolhe diretamente a pasta mlc01 do Cemu.</string>
     <string name="backup_cemu_choose">Que jogo guardado?</string>
     <string name="backup_saved_on">Guardado em %1$s</string>

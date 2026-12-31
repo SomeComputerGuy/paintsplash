@@ -211,7 +211,7 @@
     <string name="delete_state_failed">The save state could not be deleted. Try again in a moment.</string>
     <string name="backup_cemu">Choose a Cemu folder</string>
     <string name="backup_cemu_hint">Brings in your whole game save from the Cemu emulator at once. Choose Cemu\'s mlc01 folder, a folder above it or the folder of the save.</string>
-    <string name="backup_cemu_none">There is no Paper Mario: Color Splash save in this folder.</string>
+    <string name="backup_cemu_none">There is no Cemu save of Paper Mario: Color Splash in this folder.</string>
     <string name="backup_cemu_limit">The search stopped after 4,000 folders. If your save was not found, choose Cemu\'s mlc01 folder itself.</string>
     <string name="backup_cemu_choose">Which save?</string>
     <string name="backup_saved_on">Saved on %1$s</string>

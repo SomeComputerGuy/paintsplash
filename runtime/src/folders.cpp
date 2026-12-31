@@ -288,6 +288,8 @@ fs::path base_of(Kind kind, const fs::path& chosen) {
     return kind != Kind::Settings && at.filename() == name(kind) && holds(kind, at) ? at.parent_path() : at;
 }
 
+bool files(Kind kind, const fs::path& at, std::vector<fs::path>& out) { return list(kind, at, out); }
+
 uint64_t size_of(Kind kind, const fs::path& at) {
     std::vector<fs::path> files;
     list(kind, at, files);
