@@ -767,7 +767,7 @@
     <string name="opt_audio_boost_hint">Augmente le volume du jeu. Les passages forts sont limités pour éviter les grésillements.</string>
     <string name="opt_audio_boost_db">+%1$d dB</string>
     <string name="opt_surround">Son surround</string>
-    <string name="opt_surround_hint">Joue le son du jeu sur des enceintes 5.1 si elles sont branchées : des effets aussi derrière toi, la musique tout autour. Sinon, le son reste en stéréo.</string>
+    <string name="opt_surround_hint">Joue le son du jeu sur des enceintes 5.1 si elles sont branchées : des effets aussi derrière vous, la musique tout autour. Sinon, le son reste en stéréo.</string>
     <string name="opt_speaker_test">Test des enceintes</string>
     <string name="opt_speaker_test_hint">Joue un court son sur chaque enceinte à tour de rôle et affiche son nom</string>
     <string name="speaker_front_left">Avant gauche</string>

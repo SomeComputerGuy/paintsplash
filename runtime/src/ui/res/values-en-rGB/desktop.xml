@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="opt_page_controller_hint">See and try what each button does, or change it; sticks; controllers that aren\'t recognised; Wii controllers</string>
+    <string name="teach_title">Controller that is not recognised</string>
+    <string name="teach_none">All connected controllers are recognised and work without this.\n\nIf yours is missing, check that it is connected and switched on.</string>
+</resources>

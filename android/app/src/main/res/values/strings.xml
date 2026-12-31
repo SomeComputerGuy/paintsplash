@@ -300,12 +300,12 @@
     <string name="opt_edge_smoothing_game">The game\'s own</string>
     <string name="opt_page_quality">Picture quality</string>
     <string name="opt_page_quality_hint">Edge smoothing, depth of field, bloom, shadows, sharper sun shadows, HDR, texture filtering, faster shaders</string>
-    <string name="opt_page_looks">Colours and sharpness</string>
+    <string name="opt_page_looks">Colors and sharpness</string>
     <string name="opt_page_looks_hint">Sharpening, saturation, brightness, contrast, gamma</string>
     <string name="opt_sharpening">Sharpening</string>
     <string name="opt_sharpening_hint">Draws fine lines more clearly. Counters, texts and menus stay as they are.</string>
     <string name="opt_saturation">Saturation</string>
-    <string name="opt_saturation_hint">How strong the colours are. 0%: black and white.</string>
+    <string name="opt_saturation_hint">How strong the colors are. 0%: black and white.</string>
     <string name="opt_brightness">Brightness</string>
     <string name="opt_brightness_hint">Makes everything lighter or darker by the same share.</string>
     <string name="opt_contrast">Contrast</string>

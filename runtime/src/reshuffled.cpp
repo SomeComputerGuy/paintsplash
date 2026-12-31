@@ -32,7 +32,7 @@ constexpr uint32_t kUnitCondOffset = 0x28D0, kUnitNamePlate = 0x2B6B, kUnitActor
 constexpr uint32_t kBossFlag = 0x20000000u, kNpcFlag = 0x10000000u, kBossCardFlag = 0x08000000u, kDeadFlag = 1u;
 constexpr uint32_t kCondPaintMagenta = 0x0E;
 constexpr uint32_t kKamekMode = 0x1D10;
-constexpr uint32_t kOfferItem = 16, kItemSize = 88, kItemCardData = 0x08, kItemNumber = 80, kMostItems = 4096;
+constexpr uint32_t kItemSize = 88, kItemCardData = 0x08, kItemNumber = 80, kMostItems = 4096;
 constexpr uint32_t kCardDataWeapon = 0x10;
 constexpr uint32_t kHandFirst = 1644, kHandEnd = 1648, kCardBaseNumber = 220, kCardNumber = 224, kMaxHand = 198;
 constexpr uint32_t kActorStride = 0x140, kActorCount = 263, kActorHp = 0x18, kActorMsbtName = 0x34;

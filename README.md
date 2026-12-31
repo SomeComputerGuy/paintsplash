@@ -202,7 +202,7 @@ The first time you open Paint Splash, it asks whether to check for updates each 
 
 **After updating:**
 - Your game, your save and your settings are still there.
-- If the new version changes the game code, the first start prepares the whole game again. This can take as long as the first time.
+- If the new version changes the game code, the first start prepares the changed parts of the game again. This can take up to as long as the first time.
 - Save states from an older version may not load.
 - Android won't let you go back to an older version without uninstalling.
   - Uninstalling can delete your save, so keep the backup.
@@ -255,7 +255,7 @@ The first time you open Paint Splash, it asks whether to check for updates each 
 - **Controls:** play by touch, with a controller, or with keyboard and mouse
 - **Languages:** every language of your release (the European one also has German, Italian, Dutch, Russian and Portuguese)
 - **Resolution:** sharper than on the Wii U, up to four times the resolution, depending on your display
-- **Colours and sharpness:** sharpening, saturation, brightness, contrast and gamma to your taste; at first exactly the game's own
+- **Colors and sharpness:** sharpening, saturation, brightness, contrast and gamma to your taste; at first exactly the game's own
 - **Edges and enlarging:** SMAA for smooth edges with a crisper picture, FSR 1 where the picture is smaller than your display; both off from the start
 - **HDR:** the game's light above white on a TV or monitor with HDR, off from the start
 - **Frame rate:** smoother if your device can keep up, 60 or even 120 fps
@@ -324,7 +324,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 
 **Controllers on computers**
 
-- Your controller is not recognised? Choose **"Controller that is not recognised"** on the controller page and press its buttons one after another.
+- Your controller is not recognized? Choose **"Controller that is not recognized"** on the controller page and press its buttons one after another.
 - Wii Remote and Wii U Pro Controller: not yet tried with a real one. Linux makes them game controllers by itself. On Windows and Mac, turn on **Settings > Controls > Set up buttons > Wii Remote and Wii U Pro Controller** once your system has paired them. The DolphinBar is not supported. They have no motion or pointer controls here.
 - A Wii Remote has no stick: put the stick directions on its D-pad. On Windows and Mac you can also plug in a Nunchuk; on Linux its stick does not reach Paint Splash.
 
@@ -366,7 +366,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 | **Shield TV Pro (2019)** | 720p, Interpolated 60 |
 | **Pixel 10/11** | 1080p, Interpolated 120, faster shaders on |
 | **Pixel 10/11 Pro** (including XL and Fold) | 1440p, Interpolated 60, faster shaders on |
-| **Orange Pi 5** (Linux) | 720p, Native 30, shadows, depth of field and edge smoothing off, faster shaders on |
+| **Orange Pi 5** (Linux) | 720p, Native 30, shadows, depth of field and edge smoothing off, faster shaders on, full screen switches the display to the game's resolution |
 
 **Known problems with Interpolated 60, 90 and 120**
 
@@ -395,7 +395,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 *Speech*
 
 - **Instant text** (off from the start): speech bubbles show all their text at once
-- **Talk goes on while A is held** (off from the start): hold A, or a finger on the GamePad picture, and speech goes on by itself until a question comes
+- **Hold A to keep speech going** (off from the start): hold A, or a finger on the GamePad picture, and speech goes on by itself until a question comes
 
 *Starting the game*
 

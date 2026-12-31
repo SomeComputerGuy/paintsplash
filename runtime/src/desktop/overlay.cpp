@@ -234,7 +234,7 @@ std::string figures() {
         if (const int b = options::number("bloom_strength", 100); b < 100) out.push_back("Bloom " + (b ? std::to_string(b) + "%" : "off"));
         if (const int shadows = options::number("shadows", 2); shadows < 2) out.push_back(shadows == 1 ? "Near shadows only" : "Shadows off");
         if (const int s = options::number("sharpening", 0)) out.push_back("Sharpened " + std::to_string(s) + "%");
-        if (std::ranges::any_of(std::array{"saturation", "brightness", "contrast", "gamma"}, [](const char* n) { return options::number(n, 100) != 100; })) out.push_back("Own colours");
+        if (std::ranges::any_of(std::array{"saturation", "brightness", "contrast", "gamma"}, [](const char* n) { return options::number(n, 100) != 100; })) out.push_back("Own colors");
         if (options::number("sharp_shadows", 0)) out.push_back("Sharp shadows");
         if (options::number("aniso", 0)) out.push_back("Aniso 16×");
         if (options::number("fast_shaders", 0)) out.push_back("Fast shaders");

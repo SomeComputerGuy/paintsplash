@@ -18,8 +18,8 @@
 
 namespace hard_mode {
 namespace {
-constexpr uint32_t kUnits = 0x84, kFirstPlace = 0x18, kPlaces = 27, kResultLost = 2, kPhases = 0x90, kTurn = 0x930, kEvent = 0x354, kScreen = 0x7C, kCamera = 0x24;
-constexpr uint32_t kClock = 0x164, kAttack = 0x3B0, kHp = 0x1EC, kMostHp = 0x1E4, kFlags = 0x204, kDead = 1, kActor = 0x2D44, kTeam = 0x3408, kEnemies = 2;
+constexpr uint32_t kResultLost = 2, kPhases = 0x90, kTurn = 0x930, kEvent = 0x354, kScreen = 0x7C, kCamera = 0x24;
+constexpr uint32_t kClock = 0x164, kAttack = 0x3B0, kHp = 0x1EC, kMostHp = 0x1E4, kActor = 0x2D44, kTeam = 0x3408, kEnemies = 2;
 constexpr uint32_t kX = 0xD4, kY = 0xD8, kZ = 0xDC, kTall = 0x118;
 constexpr uint32_t kTargets = 0x128, kTargetSize = 0x98, kTargetUnit = 0x10;
 constexpr uint32_t kPouchHp = 244, kPouchMostHp = 248, kPouchCoins = 252, kPouchSize = 2520, kCourse = 4, kPortPrisma = 0x544E /* TN */;

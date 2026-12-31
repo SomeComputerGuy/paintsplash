@@ -25,7 +25,7 @@
 - Foldables: both pictures at once
 - TV over USB-C
 - A second window on a computer
-- Computers: the display can switch to the game's resolution in full screen (off by default)
+- Computers: the display can switch to the game's resolution in full screen (off by default, on in the Orange Pi 5 profile)
 - Level map
 - Face down to pause
 
@@ -41,7 +41,7 @@
 - HDR for a TV or monitor that has it: the light above white that the Wii U cut off, with a setting for the brightness of white (off by default)
 - Depth of field on or off
 - Bloom strength
-- Colours and sharpness: sharpening, saturation, brightness, contrast and gamma of the 3D picture; counters, texts and menus keep their own (nothing changed by default)
+- Colors and sharpness: sharpening, saturation, brightness, contrast and gamma of the 3D picture; counters, texts and menus keep their own (nothing changed by default)
 - Performance overlay: frame rate, load, temperatures; on request battery charge and power use in watts
 - Find the best settings: measures for about a minute what the device can hold, then asks; offered once per start when the game drops many pictures for several seconds (can be switched off)
 - Profiles for the AYN Thor, Shield TV Pro, Pixel 10/11, Pixel 10/11 Pro and Orange Pi 5
@@ -52,17 +52,17 @@
 
 - Native 30
 - Native 60
-- Native 90, for displays with 90 or 180 Hz
+- Native 90, for displays with 90, 180 or 360 Hz
 - Native 120
 - Native 180, for displays with 180 or 360 Hz
 - Native 240
 - Interpolated 60 (2x 30)
-- Interpolated 90 (3x 30), for displays with 90 or 180 Hz
+- Interpolated 90 (3x 30), for displays with 90, 180 or 360 Hz
 - Interpolated 120 (4x 30)
 - Interpolated 120 (2x 60)
 - Interpolated 240 (2x 120)
 - Lossless 60 (2x 30) \*
-- Lossless 90 (3x 30) \*
+- Lossless 90 (3x 30), for displays with 90, 180 or 360 Hz \*
 - Lossless 120 (4x 30) \*
 - Lossless 120 (2x 60) \*
 - Lossless 240 (2x 120) \*
@@ -82,10 +82,11 @@
 - Mouse buttons and wheel for any button or action
 - Stick directions on buttons
 - L and R page through the battle cards, both together start Battle Spin
+- In the battle card menu the left stick only moves along the cards; up and down on the D-pad, A and B confirm and go back
 - Shortcuts for saving and loading a state, mute, fast-forward and more
 - Dead zone and range of the sticks, with a live picture
 - Vibration strength, buzz for the touch buttons
-- Set up controllers that are not recognised (computers)
+- Set up controllers that are not recognized (computers)
 - A switch for the Wii Remote and the Wii U Pro Controller by Bluetooth (Windows and Mac; off by default, not yet tried with a real one)
 - Layout editor for the touch controls
 
@@ -101,7 +102,7 @@
 - Card upgrades
 - Won cards of the red bonus room land side by side
 - Instant text
-- Talk goes on while A is held
+- Hold A to keep speech going
 - Skip the opening fade
 - Intro Skip
 - A skips the title animation

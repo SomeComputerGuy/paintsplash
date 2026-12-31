@@ -2561,7 +2561,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (sharp > 0) l.add("Sharpened " + sharp + "%");
         for (String key : LOOKS)
             if (!key.equals("sharpening") && SafeStart.used(key, look(key)) != 100) {
-                l.add("Own colours");
+                l.add("Own colors");
                 break;
             }
         return l;
