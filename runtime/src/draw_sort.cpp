@@ -1,7 +1,6 @@
 #include <algorithm>
 #include <atomic>
 #include <iterator>
-#include <memory>
 #include <mutex>
 #include <tuple>
 #include <utility>
@@ -32,7 +31,7 @@ constexpr uint64_t kAfterThings = (1u << kNumberBits) - 1;
 struct Pool {
     std::atomic<uint32_t> entries{0};
     uint32_t size = 0;
-    std::unique_ptr<uint64_t[]> places;
+    uint64_t places[kMost];
 };
 Pool g_pools[8];
 std::atomic<uint64_t> g_layer{0};
@@ -47,21 +46,32 @@ Pool* pool_with(uint32_t entry) {
 // the lists of a picture share one pool, each from where the one before ended
 const uint64_t* places_of(uint32_t entries) {
     const Pool* const p = pool_with(entries);
-    return p ? p->places.get() + (entries - p->entries.load(std::memory_order_relaxed)) / kEntrySize : nullptr;
+    return p ? p->places + (entries - p->entries.load(std::memory_order_relaxed)) / kEntrySize : nullptr;
 }
 
-Pool& places_for(uint32_t entries, uint32_t size) {
+// The game makes its two pools again when it comes back to the foreground. One that overlaps a new one no longer exists.
+uint64_t* places_for(uint32_t entries, uint32_t size) {
     static std::mutex mutex;
-    if (Pool* p = pool_with(entries); p && p->size == size) return *p;
+    const auto known = [&]() -> uint64_t* {
+        Pool* const p = pool_with(entries);
+        return p && p->entries.load(std::memory_order_relaxed) == entries && p->size == size ? p->places : nullptr;
+    };
+    if (uint64_t* const places = known()) return places;
+    if (size > kMost) return nullptr;
     std::lock_guard<std::mutex> lock(mutex);
-    if (Pool* p = pool_with(entries); p && p->size == size) return *p;
+    if (uint64_t* const places = known()) return places;
+    Pool* free = nullptr;
+    for (Pool& p : g_pools) {
+        const uint32_t first = p.entries.load(std::memory_order_relaxed);
+        if (first && first < entries + size * kEntrySize && entries < first + p.size * kEntrySize) p.entries = 0;
+        if (!p.entries && !free) free = &p;
+    }
     static uint32_t next = 0;
-    Pool& p = g_pools[next++ % std::size(g_pools)];
-    p.entries = 0;
-    p.places = std::make_unique<uint64_t[]>(size);
-    p.size = size;
-    p.entries.store(entries, std::memory_order_release);
-    return p;
+    if (!free) free = &g_pools[next++ % std::size(g_pools)];
+    free->entries = 0;
+    free->size = size;
+    free->entries.store(entries, std::memory_order_release);
+    return free->places;
 }
 
 uint32_t count(uint32_t counter, int by) {
@@ -215,7 +225,7 @@ extern "C" uint32_t hook_0236420C(Cpu* c) {
         return 1;
     }
     const uint32_t entries = ld32(pool + kPoolEntries);
-    places_for(entries, ld32(pool)).places[index] = g_layer.load(std::memory_order_relaxed) << 2 * kNumberBits | t_thing << kNumberBits | (t_draw++ & ((1u << kNumberBits) - 1));
+    if (uint64_t* const places = places_for(entries, ld32(pool))) places[index] = g_layer.load(std::memory_order_relaxed) << 2 * kNumberBits | t_thing << kNumberBits | (t_draw++ & ((1u << kNumberBits) - 1));
     c->r[3] = entries + index * kEntrySize;
     st32(c->r[3] + kKind, 1);  // the game sets it only for things with a material: else it is what the entry's last user left
     return 1;
