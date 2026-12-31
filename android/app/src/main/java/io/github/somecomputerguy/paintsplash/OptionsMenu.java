@@ -1529,7 +1529,7 @@ final class OptionsMenu extends Dialog {
         String[] rateNames = new String[rates.length];
         for (int i = 0; i < rates.length; i++)
             rateNames[i] = rateName(rates[i]);
-        usualNext = indexOf(rates, FrameRate.current(usual("fps_generated", false), usual(FrameRate.KEY_120, false), false, 2, rates));
+        usualNext = indexOf(rates, FrameRate.current(usual("fps_generated", false), FrameRate.generated(false, usual(FrameRate.KEY_120, false)), false, 2, rates));
         choice(R.string.opt_interp, R.string.opt_interp_hint, rateNames, indexOf(rates, rate), i -> {
             a.setNativeFps(FrameRate.base(rates[i]));
             a.setBuiltinRate(FrameRate.builtin(rates[i]) ? rates[i] : FrameRate.OFF);

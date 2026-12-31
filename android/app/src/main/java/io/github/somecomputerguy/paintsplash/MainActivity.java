@@ -3978,7 +3978,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     void setFpsGenerated(boolean on) {
-        setBuiltinRate(!on ? FrameRate.OFF : prefs.getBoolean(FrameRate.KEY_120, false) ? FrameRate.BUILTIN_120 : FrameRate.BUILTIN);
+        setBuiltinRate(!on ? FrameRate.OFF : generatedRate());
     }
 
     int chosenNativeFps() { return prefs.getBoolean(FrameRate.KEY_60, false) ? prefs.getInt(FrameRate.KEY_FPS, 60) : 30; }
@@ -3997,8 +3997,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private int frameGenMultiplier() { return native60() ? 2 : prefs.getInt("fg_multiplier", 2); }
 
+    private int generatedRate() { return FrameRate.generated(prefs.getBoolean(FrameRate.KEY_90, false), prefs.getBoolean(FrameRate.KEY_120, false)); }
+
     void setBuiltinRate(int rate) {
-        prefs.edit().putBoolean("fps_generated", FrameRate.builtin(rate)).putBoolean(FrameRate.KEY_120, rate == FrameRate.BUILTIN_120).apply();
+        prefs.edit().putBoolean("fps_generated", FrameRate.builtin(rate)).putBoolean(FrameRate.KEY_90, rate == FrameRate.BUILTIN_90).putBoolean(FrameRate.KEY_120, rate == FrameRate.BUILTIN_120).apply();
         Native.setOption("fps_generated", builtinMultiplier());
         preferDisplayMode();
     }
@@ -4006,7 +4008,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private int builtinMultiplier() {
         if (!SafeStart.used("fps_generated", prefs.getBoolean("fps_generated", false)) || displayHz() < 45) return 0;
         if (native60()) return FrameRate.offers(2 * nativeFps(), displayHz()) ? 1 : 0;
-        return prefs.getBoolean(FrameRate.KEY_120, false) && FrameRate.offers(120, displayHz()) ? 4 : 1;
+        return FrameRate.offers(FrameRate.fps(generatedRate()), displayHz()) ? Math.max(FrameRate.times(generatedRate()), 2) : 1;
     }
 
     private void applyFrameGenSettings() {
@@ -4023,7 +4025,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     int frameRate(int[] rates) {
-        return FrameRate.current(chosenNativeFps(), prefs.getBoolean("fps_generated", false), prefs.getBoolean(FrameRate.KEY_120, false), frameGenSwitchedOn() && hasFrameGenDll(), prefs.getInt("fg_multiplier", 2), rates);
+        return FrameRate.current(chosenNativeFps(), prefs.getBoolean("fps_generated", false), generatedRate(), frameGenSwitchedOn() && hasFrameGenDll(), prefs.getInt("fg_multiplier", 2), rates);
     }
 
     private int runRate(float hz) { return SafeStart.used("frame_rate", frameRate(FrameRate.values(hasFrameGenDll(), hz))); }

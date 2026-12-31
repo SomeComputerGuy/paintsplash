@@ -7,7 +7,7 @@ import java.util.Map;
 final class Profiles {
     private Profiles() {}
 
-    static final String KEY = "profile", OWN = "profile_custom", OWN_120 = "profile_custom_120", OWN_60 = "profile_custom_60", OWN_FPS = "profile_custom_fps", NEW_LOOK = "new_look";
+    static final String KEY = "profile", OWN = "profile_custom", OWN_90 = "profile_custom_90", OWN_120 = "profile_custom_120", OWN_60 = "profile_custom_60", OWN_FPS = "profile_custom_fps", NEW_LOOK = "new_look";
     static final int CUSTOM = 0, AYN_THOR = 1, SHIELD_PRO = 2, PIXEL_PRO = 3, PIXEL_BASE = 4, ORANGE_PI = 5, COUNT = 6;
 
     static final Object[][] THOR = {
@@ -138,7 +138,7 @@ final class Profiles {
     static int afterChange(int profile, String key, Object value) {
         for (Object[] kv : values(profile))
             if (kv[0].equals(key)) return kv[1].equals(value) ? profile : CUSTOM;
-        if ((FrameRate.KEY_120.equals(key) || FrameRate.KEY_60.equals(key)) && Boolean.TRUE.equals(value)) return CUSTOM;
+        if ((FrameRate.KEY_90.equals(key) || FrameRate.KEY_120.equals(key) || FrameRate.KEY_60.equals(key)) && Boolean.TRUE.equals(value)) return CUSTOM;
         return profile;
     }
 
@@ -177,12 +177,12 @@ final class Profiles {
             p.edit().putString(OWN, p.getString(OWN, "").replaceFirst("(?m)^" + key + "=.*\n", "") + key + '=' + (v != null ? v : fallback(key, k -> 0)) + '\n').apply();
     }
 
-    static final String[] COSTLY = {"res_scale", "res_scale_drc", "dyn_res_min", "fps_generated", FrameRate.KEY_120, FrameRate.KEY_60, FrameRate.KEY_FPS, "fg_enabled", "fg_multiplier", "fg_quality", "fg_flow_scale"};
+    static final String[] COSTLY = {"res_scale", "res_scale_drc", "dyn_res_min", "fps_generated", FrameRate.KEY_90, FrameRate.KEY_120, FrameRate.KEY_60, FrameRate.KEY_FPS, "fg_enabled", "fg_multiplier", "fg_quality", "fg_flow_scale"};
 
     static void resetPicture(SharedPreferences p, int device) {
         java.util.List<String> costly = java.util.Arrays.asList(COSTLY);
         int now = current(p.getAll(), device);
-        SharedPreferences.Editor e = p.edit().remove(OWN_120).remove(OWN_60).remove(FrontMark.ENDS);
+        SharedPreferences.Editor e = p.edit().remove(OWN_90).remove(OWN_120).remove(OWN_60).remove(FrontMark.ENDS);
         for (String k : COSTLY) e.remove(k);
         Map<String, Object> start = new java.util.HashMap<>();
         for (Object[] kv : values(device)) if (costly.contains(kv[0])) {
@@ -209,10 +209,10 @@ final class Profiles {
         SharedPreferences.Editor e = a.prefs.edit().putInt(KEY, profile);
         boolean keep = current(a.prefs) == CUSTOM || !a.prefs.contains(OWN);
         if (keep)
-            e.putString(OWN, pack(a.prefs.getAll(), Native::getOption)).putBoolean(OWN_120, a.prefs.getBoolean(FrameRate.KEY_120, false))
+            e.putString(OWN, pack(a.prefs.getAll(), Native::getOption)).putBoolean(OWN_120, a.prefs.getBoolean(FrameRate.KEY_120, false)).putBoolean(OWN_90, a.prefs.getBoolean(FrameRate.KEY_90, false))
                     .putBoolean(OWN_60, a.prefs.getBoolean(FrameRate.KEY_60, false)).putInt(OWN_FPS, a.prefs.getInt(FrameRate.KEY_FPS, 60));
-        if (profile != CUSTOM) e.putBoolean(FrameRate.KEY_120, fast(profile));
-        else if (!keep) e.putBoolean(FrameRate.KEY_120, a.prefs.getBoolean(OWN_120, false));
+        if (profile != CUSTOM) e.putBoolean(FrameRate.KEY_120, fast(profile)).putBoolean(FrameRate.KEY_90, false);
+        else if (!keep) e.putBoolean(FrameRate.KEY_120, a.prefs.getBoolean(OWN_120, false)).putBoolean(FrameRate.KEY_90, a.prefs.getBoolean(OWN_90, false));
         final int nativeFps = profile == CUSTOM && a.prefs.getBoolean(keep ? FrameRate.KEY_60 : OWN_60, false) ? a.prefs.getInt(keep ? FrameRate.KEY_FPS : OWN_FPS, 60) : 30;
         e.apply();
         a.setNativeFps(nativeFps);

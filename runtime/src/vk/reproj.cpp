@@ -476,7 +476,7 @@ int real_slot(int steps) { return steps > 2 ? 1 : 0; }
 void forget_cost();
 void set_enabled(bool on, int multiplier) {
     S.enabled = on;
-    S.multiplier = multiplier > 2 ? 4 : 2;
+    S.multiplier = std::clamp(multiplier, 2, 4);
     forget_cost();
     LOG("[framegen] built-in %d fps generation %s", real60::pictures(30) * S.multiplier, on ? "on" : "off");
 }

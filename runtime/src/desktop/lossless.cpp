@@ -106,8 +106,8 @@ int chosen() {
     const float hz = windows::refresh_rate();
     if (wanted > kNative120 && hz * 1.1f >= 120 && hz * 1.1f < 240) return kNative120;
     if (wanted > kNative && hz * 1.1f < 120) return hz * 1.1f < 60 ? 0 : kNative;
-    if (wanted != 1 && wanted != 4) return wanted;
-    return hz < kSlowDisplay ? 0 : hz * 1.1f < 120 ? 1 : wanted;
+    if (wanted != 1 && wanted != 3 && wanted != 4) return wanted;
+    return hz < kSlowDisplay ? 0 : hz * 1.1f < 30 * wanted ? 1 : wanted;
 }
 
 bool generated() { return on() || (rate() > 0 && rate() < kRate); }

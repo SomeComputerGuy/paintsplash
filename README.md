@@ -329,7 +329,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 | **Native 30** | As on the Wii U |
 | **Native 60** | The game itself draws 60 fps; needs a fast device |
 | **Native 120** | The game itself draws 120 fps; needs a very fast device and a 120 Hz display |
-| **Interpolated 60, 120 or 240** | Adds extra frames in between; 240 is made from Native 120 |
+| **Interpolated 60, 90, 120 or 240** | Adds extra frames in between; 240 is made from Native 120 |
 | **Lossless 60, 90, 120 or 240** | Same with Lossless Scaling, using your own `Lossless.dll` (tested with 3.2.2) |
 
 **Too slow?**
@@ -350,7 +350,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 | **Pixel 10/11 Pro** (including XL and Fold) | 1440p, Interpolated 60, faster shaders on |
 | **Orange Pi 5** (Linux) | 720p, Native 30, shadows, depth of field and edge smoothing off, faster shaders on |
 
-**Known problems with Interpolated 60 and 120**
+**Known problems with Interpolated 60, 90 and 120**
 
 - Shadows, dust and water get less smooth when your device can't keep up
 - With less than 4.5 GB of memory, dust, water, fog and other transparent effects get no extra frames
