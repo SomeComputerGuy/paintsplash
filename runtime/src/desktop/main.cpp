@@ -350,10 +350,23 @@ int run(int argc, char** argv) {
     if (!places::lock()) return say(stage, a.windows, ui::text("pc_running"));
     updater::use(data.string());
     backup::use(data.string());
-    const bool restored = backup::finish();
+    const auto restored = [&] {
+        while (!backup::finish() && !a.prepare) {
+            if (!stage.is_open() && !stage.open(a.windows)) return false;
+            ui::Dialog q;
+            q.title = ui::text("backup_title");
+            q.text = ui::text("backup_failed", {ui::text("files_not_written")});
+            q.buttons = {{ui::text("opt_quit"), ui::Button::Cancel}, {ui::text("folder_try_again"), ui::Button::Main}};
+            q.first = 1;
+            q.cancel = -1;
+            if (const int i = stage.ask(std::move(q)); i == 0 || i == Stage::kClosed) return false;
+        }
+        return true;
+    };
+    backup::finish();  // a save folder of the player's own can be away because its exchange was cut off
     if (!places::reachable(stage, a.windows)) leave();
     if (!places::lock()) return say(stage, a.windows, ui::text("pc_running"));
-    if (!places::change(stage, a.windows)) leave();
+    if (!restored() || !places::change(stage, a.windows) || !restored()) leave();
     options::load(places::all().at(Kind::Settings).string());
     teach::recall();
     profiles::first_start();
@@ -364,7 +377,6 @@ int run(int argc, char** argv) {
         fs::create_directories(cache / "shaders", e);
         options::set("forget_shaders", 0);
     }
-    if (!restored) menu::tell(ui::text("backup_failed", {ui::text("files_not_written")}));
     std::vector<char*> again(argv, argv + argc + 1);
     const auto forget_argument = [&] {
         std::erase_if(again, [&](const char* s) { return s && !a.game.empty() && (a.game == s || "--game=" + a.game == s); });

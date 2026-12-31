@@ -39,7 +39,9 @@ constexpr uint64_t kSaveFile = 16ull << 20, kSaveAll = 128ull << 20, kState = 51
 constexpr int kMaxEntries = 2048;
 constexpr const char *kSettings = "desktop-settings.txt", *kIncoming = "restoring", *kReady = "save-restored", *kKept = "save-before-import", *kRemoving = "-removing";
 // kUndo is there while a restore puts its files in place: "save" in it = it brings a save (kReady), "settings" = those before it.
-// The states before it are in kBefore in their folder, an empty file there: that slot was empty
+// The states before it are in kBefore in their folder, an empty file there: that slot was empty.
+// At the end kUndo gets kRemoving behind its name until kBefore is gone: kBefore without either belongs to a restore that did
+// not end, in a folder that was missing when the rest was taken back
 constexpr const char *kUndo = "restore-undo", *kBefore = "before-import";
 constexpr auto kSaveTime = std::chrono::seconds(15);
 
@@ -111,11 +113,37 @@ bool set_states_aside(const fs::path& states, const std::vector<int>& slots) {
     return true;
 }
 
-// All a restore has put in place that did not come to its end. The settings: only at the start, before they are read
-bool take_back(bool at_start) {
+fs::path ended() { return g_data / (std::string(kUndo) + kRemoving); }
+
+void drop_states_aside() {
+    std::error_code e;
+    const fs::path states = at(Kind::States);
+    if (places::all().missing(Kind::States) || !drop(states / kBefore)) return;
+    sync(states);
+    fs::remove_all(ended(), e);
+}
+
+bool end_undo() {
+    std::error_code e;
+    fs::remove_all(ended(), e);
+    fs::rename(g_data / kUndo, ended(), e);
+    if (e) return false;
+    sync(g_data);
+    drop_states_aside();
+    return true;
+}
+
+// The settings: at the start their file, before it is read, else those in use where they are replaced already
+enum class Settings { AtStart, Replaced, Untouched };
+
+// All a restore has put in place that did not come to its end
+bool take_back(Settings settings) {
     std::error_code e;
     const fs::path undo = g_data / kUndo, states = at(Kind::States), before = states / kBefore;
-    if (!fs::exists(undo, e)) return !e;
+    const bool begun = fs::exists(undo, e);
+    if (e) return false;
+    if (!begun && fs::exists(ended(), e)) return drop_states_aside(), true;
+    if (!begun && !fs::exists(before, e)) return !e;
     if (fs::exists(undo / "save", e) && !drop(g_data / kReady)) return false;
     if (places::all().missing(Kind::States)) return false;
     std::vector<fs::path> names;
@@ -128,14 +156,14 @@ bool take_back(bool at_start) {
     }
     if (e) return false;
     sync(states);
-    if (at_start && fs::exists(undo / "settings", e)) {
+    if (settings == Settings::Replaced && !options::replace((undo / "settings").string())) return false;
+    if (settings == Settings::AtStart && fs::exists(undo / "settings", e)) {
         std::ifstream in(undo / "settings", std::ios::binary);
         const std::string text(std::istreambuf_iterator<char>(in), {});
         if (!in.is_open() || in.bad() || !folders::write_whole(at(Kind::Settings), text)) return false;
     }
-    if (!drop(undo)) return false;
-    sync(g_data);
-    drop(before);
+    if (begun && !end_undo()) return false;
+    if (!begun && !drop(before)) return false;
     LOG("[backup] a restore that did not end is taken back");
     return true;
 }
@@ -189,11 +217,16 @@ bool is_kept(const fs::path& save) {
     return std::any_of(before.begin(), before.end(), [&](const fs::path& f) { return !folders::same(f, save) && kept_saves::same(f, save); });
 }
 
-bool keep(const fs::path& save) {
-    std::error_code e;
-    if (!fs::exists(save, e)) return true;
-    if (!holds_save(save) || is_kept(save)) return drop(save);
-    fs::rename(save, folders::aside(Kind::Save, g_data), e);
+// the save in place is set aside, and goes back when the restored one cannot take its place
+bool exchange(const fs::path& ready, const fs::path& save) {
+    std::error_code e, back;
+    fs::path old;
+    if (fs::exists(save, e)) fs::rename(save, old = folders::aside(Kind::Save, g_data), e);
+    if (e) return false;
+    fs::rename(ready, save, e);
+    if (old.empty()) return !e;
+    if (e) fs::rename(old, save, back);
+    else if (!holds_save(old) || is_kept(old)) drop(old);
     return !e;
 }
 
@@ -483,17 +516,19 @@ std::string restore(const Parts& parts, std::vector<int>& refused, bool from_kep
         }
     }
     const auto prepare = [&] {
-        if ((from_kept && !kept_saves::put_away(at(Kind::Save), g_data)) || !take_back(false) || !drop(states / kBefore)) return false;
+        if ((from_kept && !kept_saves::put_away(at(Kind::Save), g_data)) || !take_back(Settings::Untouched) || !drop(states / kBefore)) return false;
         const fs::path made = in / kUndo;
         fs::create_directories(made, e);
         if (e || (parts.save && !folders::write_whole(made / "save", ""))) return false;
         if (parts.settings && fs::exists(at(Kind::Settings), e)) fs::copy_file(at(Kind::Settings), made / "settings", e);
+        else if (parts.settings && !e && !folders::write_whole(made / "settings", "")) return false;
         if (e) return false;
         sync_all(made);
         fs::rename(made, undo, e);
         sync(g_data);
         return !e;
     };
+    auto settings = Settings::Untouched;
     const auto put_in_place = [&] {
         if (!slots.empty() && !set_states_aside(states, slots)) return false;
         for (int n : slots) {
@@ -508,22 +543,24 @@ std::string restore(const Parts& parts, std::vector<int>& refused, bool from_kep
             if (e) return false;
             sync(g_data);
         }
-        if (parts.settings && !options::replace((in / kSettings).string())) return false;
-        if (drop(undo)) return true;
-        if (parts.settings) options::replace((undo / "settings").string());
-        return false;
+        if (parts.settings) {
+            if (!options::replace((in / kSettings).string())) return false;
+            settings = Settings::Replaced;
+        }
+        return end_undo();
     };
     bool ok = prepare();
     if (ok && !put_in_place()) {
-        take_back(false);
+        take_back(settings);
         ok = false;
-    }
-    if (ok) {
-        sync(g_data);
-        drop(states / kBefore);
     }
     forget();
     return ok ? "" : failed;
+}
+
+bool unfinished() {
+    std::error_code e;
+    return fs::exists(g_data / kUndo, e) || e;
 }
 
 void forget() {
@@ -552,26 +589,27 @@ bool room_to_keep() { return kept_saves::room(at(Kind::Save), g_data); }
 
 bool finish() {
     std::error_code e;
-    bool ok = take_back(true);
+    bool ok = take_back(Settings::AtStart);
     forget();
-    if (ok && drop(at(Kind::States) / kBefore)) fs::remove_all(at(Kind::States) / (std::string(kBefore) + kRemoving), e);
+    if (ok) fs::remove_all(at(Kind::States) / (std::string(kBefore) + kRemoving), e);
     const fs::path save = at(Kind::Save), ready = g_data / kReady;
-    if (ok && holds_save(ready) && fs::exists(save.parent_path(), e)) {
-        if (places::all().custom(Kind::Save)) {
+    if (ok && holds_save(ready)) {
+        e.clear();
+        if (!fs::exists(save.parent_path(), e)) e = std::make_error_code(std::errc::io_error);
+        else if (places::all().custom(Kind::Save)) {
             folders::Copy job{Kind::Save, ready, save, nullptr, "", 0, 0};
             if (kept_saves::same(ready, save) || folders::copy(job) == folders::Result::Done) {
                 drop(ready);
                 if (!job.kept.empty() && is_kept(job.kept)) folders::remove(Kind::Save, job.kept);
             } else e = std::make_error_code(std::errc::io_error);
-        } else if (keep(save)) fs::rename(ready, save, e);
-        else e = std::make_error_code(std::errc::io_error);
+        } else if (!exchange(ready, save)) e = std::make_error_code(std::errc::io_error);
         ok &= !e;
         LOG("[backup] the restored save %s", e ? "could not be put in place" : "is in place");
         sync(g_data);
     }
     std::vector<fs::path> left;
     for (fs::directory_iterator it(g_data, e), end; !e && it != end; it.increment(e))
-        if (it->path().string().ends_with(kRemoving)) left.push_back(it->path());
+        if (it->path().string().ends_with(kRemoving) && it->path() != ended()) left.push_back(it->path());
     for (const fs::path& f : left) fs::remove_all(f, e);
     return ok;
 }

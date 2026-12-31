@@ -40,11 +40,12 @@ Found take(const cemu_save::Save& save);
 std::string day(const cemu_save::Save& save);
 std::string whose(const cemu_save::Save& save);
 std::string restore(const Parts& parts, std::vector<int>& refused, bool from_kept = false);
+bool unfinished();  // a restore neither ended nor taken back: no play before finish() has done it, what is saved then would be lost with it
 void forget();
 std::vector<Kept> kept();
 bool room_to_keep();
 
-bool finish();
+bool finish();  // false: not yet, call it again
 bool delete_save();
 bool remove_game(const std::vector<std::string>& made);
 

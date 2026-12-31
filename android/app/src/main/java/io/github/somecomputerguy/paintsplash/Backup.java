@@ -75,21 +75,34 @@ final class Backup {
      * Writes one zip file (the picked document): save/user/..., save/common/... and states/slotN.bin /
      * .png. One file, not a folder: some devices' folder picker can't choose or make folders (Android
      * 16 with AOSP DocumentsUI), while "save as" works there. The states are stored as they are (already
-     * compressed), the save files packed. The zip is made in the cache first: opening the picked document
-     * empties it, and it can be an older backup.
+     * compressed), the save files packed. Where the picked document holds something, it can be an older backup:
+     * opening it empties it, so the zip is made in the cache first.
      */
     static void export(ContentResolver cr, Uri file, File cache, File base, boolean save, boolean states, boolean settings,
                        SharedPreferences prefs) throws IOException {
         File[] stateFiles = Folders.states(base).listFiles((d, n) -> STATE_FILE.matcher(n).matches());
         if (save && !holdsSave(Folders.save(base))) throw new Unreadable("save");
         if (states && (stateFiles == null || stateFiles.length == 0)) throw new Unreadable("states");
+        if (!states) stateFiles = new File[0];
+        if (sizeOf(cr, file) == 0) {
+            try (OutputStream out = cr.openOutputStream(file, "wt")) {
+                if (out == null) throw new IOException("cannot write " + file);
+                writeZip(out, base, save, stateFiles, settings ? prefs : null);
+            } catch (IOException | RuntimeException failure) {
+                removeUnfinished(cr, file);
+                throw failure;
+            }
+            return;
+        }
         long need = EXPORT_SPARE + (save ? sizeOf(Folders.save(base)) : 0);
-        if (states) for (File f : stateFiles) need += f.length();
+        for (File f : stateFiles) need += f.length();
         File made = exportCopy(cache);
         try {
             made.delete();
             if (cache.getUsableSpace() < need) throw new IOException("no space in " + cache + " (ENOSPC)");
-            writeZip(made, base, save, states ? stateFiles : new File[0], settings ? prefs : null);
+            try (OutputStream out = new FileOutputStream(made)) {
+                writeZip(out, base, save, stateFiles, settings ? prefs : null);
+            }
             checkSpace(cr, file, made.length());
             try (InputStream in = new FileInputStream(made); OutputStream out = cr.openOutputStream(file, "wt")) {
                 if (out == null) throw new IOException("cannot write " + file);
@@ -103,6 +116,34 @@ final class Backup {
     private static final long EXPORT_SPARE = 16L * 1024 * 1024;
 
     static File exportCopy(File cache) { return new File(cache, "backup-being-made.zip"); }
+
+    /** -1: not known */
+    private static long sizeOf(ContentResolver cr, Uri file) {
+        if ("file".equals(file.getScheme())) return new File(file.getPath()).length();
+        try (android.os.ParcelFileDescriptor now = cr.openFileDescriptor(file, "r")) {
+            if (now != null && now.getStatSize() >= 0) return now.getStatSize();
+        } catch (IOException | RuntimeException unknown) {
+            android.util.Log.i("paintsplash", "size of " + file + ": " + unknown);
+        }
+        try (android.database.Cursor c = cr.query(file, new String[] {android.provider.OpenableColumns.SIZE}, null, null, null)) {
+            return c != null && c.moveToFirst() && !c.isNull(0) ? c.getLong(0) : -1;
+        } catch (RuntimeException unknown) {
+            return -1;
+        }
+    }
+
+    private static void removeUnfinished(ContentResolver cr, Uri file) {
+        try {
+            if ("file".equals(file.getScheme()) ? new File(file.getPath()).delete() : android.provider.DocumentsContract.deleteDocument(cr, file)) return;
+        } catch (IOException | RuntimeException stays) {
+            android.util.Log.w("paintsplash", "cannot delete " + file, stays);
+        }
+        try (OutputStream emptied = cr.openOutputStream(file, "wt")) {
+            android.util.Log.w("paintsplash", "emptied: " + file);
+        } catch (IOException | RuntimeException stays) {
+            android.util.Log.w("paintsplash", "an unfinished backup stays in " + file, stays);
+        }
+    }
 
     private static long sizeOf(File f) {
         File[] list = f.listFiles();
@@ -126,19 +167,18 @@ final class Backup {
         if (free < size) throw new IOException("no space for " + file + " (ENOSPC)");
     }
 
-    private static void writeZip(File to, File base, boolean save, File[] stateFiles, SharedPreferences prefs) throws IOException {
-        try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(to))) {
-            if (save) {
-                zip.setLevel(java.util.zip.Deflater.DEFAULT_COMPRESSION);
-                zipTree(zip, Folders.save(base), "save");
-            }
-            zip.setLevel(java.util.zip.Deflater.NO_COMPRESSION);
-            for (File f : stateFiles) zipFile(zip, f, "states/" + f.getName());
-            if (prefs != null) {
-                zip.putNextEntry(new ZipEntry("settings.properties")); settings(prefs).store(zip, null); zip.closeEntry();
-            }
-            zip.finish();
+    private static void writeZip(OutputStream to, File base, boolean save, File[] stateFiles, SharedPreferences prefs) throws IOException {
+        ZipOutputStream zip = new ZipOutputStream(to);
+        if (save) {
+            zip.setLevel(java.util.zip.Deflater.DEFAULT_COMPRESSION);
+            zipTree(zip, Folders.save(base), "save");
         }
+        zip.setLevel(java.util.zip.Deflater.NO_COMPRESSION);
+        for (File f : stateFiles) zipFile(zip, f, "states/" + f.getName());
+        if (prefs != null) {
+            zip.putNextEntry(new ZipEntry("settings.properties")); settings(prefs).store(zip, null); zip.closeEntry();
+        }
+        zip.finish();
     }
 
     static java.util.Properties settings(SharedPreferences prefs) {
@@ -367,9 +407,15 @@ final class Backup {
         if (left != null) for (File f : left) f.delete();
     }
 
-    // UNDO (in the program's own folder) is there while an import puts its files in place. It holds the settings before it;
-    // the save before it is ASIDE, the states are in STATES_ASIDE, an empty file there: that slot was empty
-    private static final String UNDO = "import-undo", STATES_ASIDE = "before-import";
+    // UNDO (in the program's own folder) is there while an import puts its files in place. It holds the settings before it if it
+    // brings any (UNDO_SETTINGS), and where the save is if it brings one (UNDO_SAVE): only then ASIDE beside it is the save before it.
+    // The states before it are in STATES_ASIDE, an empty file there: that slot was empty.
+    // At the end UNDO is renamed (tombstone) until STATES_ASIDE is gone: STATES_ASIDE without either belongs to an import that did
+    // not end, in a folder that was missing when the rest was taken back
+    private static final String UNDO = "import-undo", STATES_ASIDE = "before-import", UNDO_SAVE = "import:save", UNDO_SETTINGS = "import:settings";
+
+    /** an import neither ended nor taken back: nothing may be played before it is, what is saved then would be lost with it */
+    static boolean unfinished(File base) { return new File(base, UNDO).exists(); }
 
     /** All of it or nothing: what fails, or was cut off (undoImport at the next start), leaves everything as it was. */
     private static void putInPlace(File base, List<Integer> slots, File incoming, java.util.Properties settings, SharedPreferences prefs) throws IOException {
@@ -381,9 +427,12 @@ final class Backup {
             if (!save.exists() && !save.mkdirs()) throw new IOException("cannot create " + save);
         }
         if (!dropStatesAside(dir)) throw new IOException("cannot remove the states set aside before");
-        java.io.StringWriter before = new java.io.StringWriter();
-        if (settings != null) settings(prefs).store(before, null);
-        if (!Native.folderWrite(undo.getPath(), before.toString().getBytes(java.nio.charset.StandardCharsets.ISO_8859_1))) throw new IOException("cannot write " + undo + " (ENOSPC)");
+        java.util.Properties before = settings != null ? settings(prefs) : new java.util.Properties();
+        if (settings != null) before.setProperty(UNDO_SETTINGS, "");
+        if (incoming != null) before.setProperty(UNDO_SAVE, Folders.save(base).getPath());
+        java.io.ByteArrayOutputStream note = new java.io.ByteArrayOutputStream();
+        before.store(note, null);
+        if (!Native.folderWrite(undo.getPath(), note.toByteArray())) throw new IOException("cannot write " + undo + " (ENOSPC)");
         try {
             if (!slots.isEmpty()) {
                 setStatesAside(dir, slots);
@@ -391,7 +440,7 @@ final class Backup {
             }
             if (incoming != null) putSaveInPlace(base, incoming);
             if (settings != null && !applySettings(settings, prefs)) throw new IOException("cannot write settings");
-            if (!undo.delete()) throw new IOException("cannot delete " + undo);
+            if (!undo.renameTo(tombstone(undo))) throw new IOException("cannot rename " + undo);
         } catch (IOException | RuntimeException failure) {
             try {
                 undoImport(base, prefs);
@@ -401,14 +450,21 @@ final class Backup {
             throw failure;
         }
         try {
-            syncDir(base);
-            dropStatesAside(dir);
+            endUndo(base);
             if (incoming == null) return;
             File home = Folders.besideSave(base), keep = new File(home, ASIDE);
             if (keep.exists() && nameAside(base, keep, System.currentTimeMillis())) syncDir(home);
         } catch (IOException stays) {
             android.util.Log.w("paintsplash", "what the import has replaced stays set aside", stays);
         }
+    }
+
+    private static void endUndo(File base) throws IOException {
+        File dir = Folders.states(base);
+        syncDir(base);
+        if (Folders.missing(base).contains(Folders.STATES) || !dropStatesAside(dir)) return;
+        if (dir.exists()) syncDir(dir);
+        tombstone(new File(base, UNDO)).delete();
     }
 
     private static boolean dropStatesAside(File dir) {
@@ -433,13 +489,22 @@ final class Backup {
 
     /** Takes an import back that did not come to its end. */
     static void undoImport(File base, SharedPreferences prefs) throws IOException {
-        File undo = new File(base, UNDO);
-        if (!undo.exists()) return;
-        List<Integer> missing = Folders.missing(base);
-        if (missing.contains(Folders.SAVE) || missing.contains(Folders.STATES)) throw new IOException("a folder is missing");
+        File undo = new File(base, UNDO), dir = Folders.states(base), aside = new File(dir, STATES_ASIDE);
+        boolean begun = undo.exists();
+        if (!begun && tombstone(undo).exists()) {
+            endUndo(base);
+            return;
+        }
+        if (!begun && !aside.exists()) return;
+        java.util.Properties before = new java.util.Properties();
+        if (begun) try (InputStream in = new FileInputStream(undo)) {
+            before.load(in);
+        }
         File save = Folders.save(base), home = save.getParentFile(), keep = new File(home, ASIDE);
-        if (keep.exists()) {
-            // a save put in place is kept too: it may have been played since, if this could not be done before
+        boolean replaced = save.getPath().equals(before.getProperty(UNDO_SAVE)) && keep.exists();
+        List<Integer> missing = Folders.missing(base);  // a save folder of the player's own is also away between the two renames
+        if (missing.contains(Folders.STATES) || missing.contains(Folders.SAVE) && !replaced) throw new IOException("a folder is missing");
+        if (replaced) {
             File off = holdsSave(save) ? asideName(home, System.currentTimeMillis()) : new File(home, "save-importing");
             if (save.exists()) {
                 deleteTree(new File(home, "save-importing"));
@@ -448,7 +513,6 @@ final class Backup {
             if (!keep.renameTo(save)) throw new IOException("cannot put the save back");
             syncDir(home);
         }
-        File dir = Folders.states(base), aside = new File(dir, STATES_ASIDE);
         File[] states = aside.listFiles();
         if (states == null && aside.exists()) throw new IOException("cannot read " + aside);
         if (states != null) {
@@ -458,19 +522,14 @@ final class Backup {
             }
             syncDir(dir);
         }
-        if (undo.length() > 0) {
-            java.util.Properties before = new java.util.Properties();
-            try (InputStream in = new FileInputStream(undo)) {
-                before.load(in);
-            }
+        if (before.containsKey(UNDO_SETTINGS)) {
             SharedPreferences.Editor e = prefs.edit();
             for (String k : prefs.getAll().keySet()) if (inBackup(k) && !before.containsKey(k)) e.remove(k);
             e.apply();
             if (!applySettings(before, prefs)) throw new IOException("cannot write settings");
         }
-        if (!undo.delete()) throw new IOException("cannot delete " + undo);
-        syncDir(base);
-        dropStatesAside(dir);
+        if (begun && !undo.renameTo(tombstone(undo))) throw new IOException("cannot rename " + undo);
+        endUndo(base);
     }
 
     private static void placeStates(File dir, List<Integer> slots) throws IOException {
@@ -805,7 +864,6 @@ final class Backup {
 
     static void recoverAtStart(File base, File files, File noBackup, File game, File unpacking) {
         dropStaged(base);
-        if (!new File(base, UNDO).exists()) dropStatesAside(Folders.states(base));
         List<File> all = new ArrayList<>();
         for (File f : gameFiles(base, files, noBackup)) listTree(tombstone(f), all);
         for (File f : saveFiles(base)) listTree(tombstone(f), all);

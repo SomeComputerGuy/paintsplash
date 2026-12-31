@@ -502,14 +502,26 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private boolean foldersReady() {
         Folders.start(this);
         Backup.exportCopy(getCacheDir()).delete();
-        try { Backup.undoImport(baseDir(), prefs); } catch (IOException | RuntimeException undoFailure) { Log.e("paintsplash", "the unfinished import stays", undoFailure); }
+        boolean whole = true;
+        try { Backup.undoImport(baseDir(), prefs); } catch (IOException | RuntimeException undoFailure) { whole = false; Log.e("paintsplash", "the unfinished import stays", undoFailure); }
         Backup.recoverAtStart(baseDir(), getFilesDir(), getNoBackupFilesDir(), new File(gameDir()), unpackingDir());
         Backup.deleteTree(new File(unpackingDir(), "game-extracting"));
-        try { Backup.recoverSave(baseDir()); } catch (IOException recoverFailure) { Log.e("paintsplash", "save recovery failed", recoverFailure); }
+        try { Backup.recoverSave(baseDir()); } catch (IOException recoverFailure) { whole = false; Log.e("paintsplash", "save recovery failed", recoverFailure); }
         List<Integer> missing = Folders.missing(baseDir());
-        if (missing.isEmpty()) return true;
-        showFoldersMissing(missing);
-        return false;
+        if (!missing.isEmpty()) showFoldersMissing(missing);
+        else if (!whole) showImportUnfinished();
+        return whole && missing.isEmpty();
+    }
+
+    private void showImportUnfinished() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        TextView t = cardText();
+        t.setText(getString(R.string.backup_failed, getString(R.string.files_not_written)));
+        box.addView(t);
+        box.addView(cardButton(getText(R.string.opt_quit), v -> quitApp(), false));
+        box.addView(cardButton(getText(R.string.folder_try_again), v -> folderPage.tryAgain()));
+        setContentView(bannerScreen(box));
     }
 
     void showFoldersMissing(List<Integer> missing) {
@@ -4556,8 +4568,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return "";
         }, r -> {
             if (r.startsWith("!")) {
+                String failed = getString(R.string.backup_failed, r.substring(1));
+                if (Backup.unfinished(baseDir())) {
+                    restartAfterImport(failed);
+                    return;
+                }
                 sessionOver = false;
-                info(getString(R.string.backup_failed, r.substring(1)));
+                info(failed);
                 return;
             }
             String msg = settings ? getString(R.string.backup_imported_settings) : "";
@@ -4572,12 +4589,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 msg += (msg.isEmpty() ? "" : "\n") + (left > 0 || why.isEmpty() ? getString(R.string.backup_imported_states) + why : why.substring(1));
             }
             if (save || settings) {
-                new GameDialog(this).title(R.string.backup_title).message(msg + "\n" + getString(R.string.backup_restarts)).cancelable(false)
-                        .button(R.string.res_restart_now, this::restartFresh).show();
+                restartAfterImport(msg);
             } else {
                 info(msg);
             }
         });
+    }
+
+    private void restartAfterImport(String msg) {
+        new GameDialog(this).title(R.string.backup_title).message(msg + "\n" + getString(R.string.backup_restarts)).cancelable(false)
+                .button(R.string.res_restart_now, this::restartFresh).show();
     }
 
     @Override

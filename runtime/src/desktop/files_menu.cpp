@@ -77,7 +77,7 @@ void put_back(bool from_kept) {
             }
             for (int i = 1; i < 5 && i < (int)refused.size(); i++)
                 if (refused[i]) line(text(why[i]));
-            if (!error.empty() || !(parts.save || parts.settings)) return tell_now(said, "backup_title");
+            if (!backup::unfinished() && (!error.empty() || !(parts.save || parts.settings))) return tell_now(said, "backup_title");
             ask("backup_title", said + "\n" + text("backup_restarts"), {{text("res_restart_now"), ui::Button::Main}}, [](int) { want(Wish::Restart); });
         };
     });
