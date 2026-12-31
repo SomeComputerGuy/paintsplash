@@ -17,17 +17,17 @@ namespace hp_bars {
 namespace {
 constexpr uint32_t kUnits = 0x84, kScreen = 0x7C, kCamera = 0x24, kFirstEnemy = 0x18 + 4 * 3, kEnemyPlaces = 24;
 constexpr uint32_t kX = 0xD4, kY = 0xD8, kZ = 0xDC, kMostHp = 0x1E4, kHp = 0x1EC, kFlags = 0x204, kDead = 1, kNotAnEnemy = 0x10000000, kNamed = 0x2B6B, kTeam = 0x3408, kEnemies = 2, kUnitSize = 0x3500;
-constexpr uint32_t kTvLayer = 0x188, kTvLayout = 0x190, kTalkWindows = 24;
+constexpr uint32_t kTvLayer = 0x188, kTvLayout = 0x190, kTalkWindows = 24, kTalkCalls = 160, kTalkBusy = 52;
 constexpr uint32_t kLayoutSize = 0x100, kFile = 8, kModel = 0x10, kBars = 12;
 constexpr uint32_t kLayouts = mem::kFixedStart + 0xF300, kNames = kLayouts + kBars * kLayoutSize, kFull = kNames + 0x40, kSpent = kNames + 0x60;
-constexpr uint32_t kPlayer = 0x78, kSlots = 0x100, kPosition = 0xA8, kTurned = 0xB4, kScale = 0xC0;
+constexpr uint32_t kPlayer = 0x78, kSlots = 0x100, kMove = 0xE8, kFrames = 8, kPosition = 0xA8, kTurned = 0xB4, kScale = 0xC0;
 constexpr double kLong = 0.8, kThick = 0.42, kBelow = 16, kQuarter = -1.57079632679;
 constexpr int kStepsToFollow = 8;  // of a thirtieth of a second, for a whole bar
 
 const release::Data kUi{0x100B5F44}, kBattles{0x100B5F40}, kTalk{0x100B5F7C};
-const release::Code kObject{0x02414A40}, kOnScreen{0x02362354};
+const release::Code kObject{0x02414A40}, kOnScreen{0x02362354}, kWindow{0x025E4910}, kWindowObject{0x025E4604};
 const release::Code kConstruct{0x0262F7E8}, kSetFile{0x0262FC28}, kBegin{0x026300E0}, kReady{0x02630134}, kFinish{0x026303B4}, kFree{0x0262F958}, kShow{0x0263198C}, kHide{0x02631A74}, kPlace{0x02630AE4};
-const release::Code kHasMove{0x023584C0}, kStartMove{0x0235846C}, kSetSpeed{0x02358538}, kSetFrame{0x02353C40}, kFrames{0x023523C4};
+const release::Code kHasMove{0x023584C0}, kStartMove{0x0235846C}, kSetSpeed{0x02358538}, kSetFrame{0x02353C40};
 
 struct Bar {
     uint32_t unit = 0;
@@ -60,10 +60,10 @@ void load(Cpu* c, uint32_t ui, uint32_t at) {
 
 // Both moves run from a full to an empty meter: their picture is chosen by hand
 void set_level(Cpu* c, uint32_t player, uint32_t slot, double level) {
-    const uint32_t move = ld32(player) + slot * kSlots;
-    guest_call(c, kFrames, {move});
-    c->f[1].ps0 = c->f[1].ps1 = (1 - level) * std::max(0.0, c->f[1].ps0 - 1);
-    guest_call(c, kSetFrame, {move});
+    const uint32_t place = ld32(player) + slot * kSlots, move = ld32(place + kMove);
+    if (!ok(move, 16)) return;
+    c->f[1].ps0 = c->f[1].ps1 = (1 - level) * ldf32(move + kFrames);
+    guest_call(c, kSetFrame, {place});
 }
 
 bool finish(Cpu* c, uint32_t at) {
@@ -98,9 +98,13 @@ void draw(Cpu* c, uint32_t at, uint32_t camera, Bar& bar) {
     stf32(model + kScale, kThick), stf32(model + kScale + 4, kLong), stf32(model + kScale + 8, 1);
 }
 
-bool talks() {
-    const uint32_t talk = ld32(kTalk), window = ok(talk, 0x100) ? ld32(talk + kTalkWindows) : 0;
-    return ok(window, 8) && ld32(window + 4);
+bool talks(Cpu* c) {
+    static const uint32_t handle = mem::host_alloc(16, 4);
+    const uint32_t talk = ld32(kTalk), slot = ok(talk, 0x100) ? ld32(talk + kTalkWindows) : 0;
+    if (!ok(slot, 8) || !ld32(slot + 4)) return false;
+    guest_call(c, kWindow, {handle, talk, 0});
+    const uint32_t window = guest_call(c, kWindowObject, {handle});
+    return ok(window, 0x100) && guest_call(c, ld32(ld32(window + kTalkCalls) + kTalkBusy), {window});
 }
 }
 
@@ -123,7 +127,7 @@ void update(Cpu* c) {
     const bool on = g_on.load(std::memory_order_relaxed);
     if (!(state & kBattle) || !ok(ui, 0x2000) || !ok(battle, 0x100) || (!on && !loaded(0))) return;
     const uint32_t units = ld32(battle + kUnits), screen = ld32(battle + kScreen), camera = ok(screen, 0x40) ? ld32(screen + kCamera) : 0;
-    const bool seen = on && ok(camera) && !(state & (kFading | kMenu)) && !talks();
+    const bool seen = on && ok(camera) && !(state & (kFading | kMenu)) && !talks(c);
     std::array<uint32_t, kBars> wanted{};
     uint32_t count = 0;
     for (uint32_t i = 0; i < kEnemyPlaces && count < kBars && on && ok(units, 0x100); i++) {
