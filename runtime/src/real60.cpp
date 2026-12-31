@@ -781,10 +781,10 @@ float g_real = 0;    // battle speed: pictures of real time since the last shown
 int g_counted = 0;   // of them handed to the display
 
 // The pictures of real time that have passed for the display. An undrawn step delays the next one a little: only from three quarters on that is another picture.
-int real_pictures(float ticks, int limit) {
+int real_pictures(float ticks, int least, int limit) {
     if (std::exchange(g_handed, false)) g_real = std::clamp(g_real - g_counted, -1.0f, 1.0f);
     g_real += ticks;
-    return g_counted = std::clamp((int)std::floor(g_real + 0.25f), 1, limit);
+    return g_counted = std::clamp((int)std::floor(g_real + 0.25f), least, limit);
 }
 
 // Battle speed: the time since the last shown picture, TIMES as long. It is taken in steps that end with a whole step at the latest, and only the last one is shown.
@@ -937,7 +937,8 @@ HLE(paintsplash, Real60Step) {
     const int step = !fast ? whole_steps(ticks, limit, align, done, reset) : times == 1 ? whole - done : hurried_step(passed, times, whole, done);
     g_step_before = g_step;
     const int pictures = step > limit + later ? whole : std::clamp(step, 1, limit);
-    g_taken = (g_on && fast && times > 1 ? real_pictures(passed, limit) : pictures) * kStepParts / whole;
+    // at Native 30 a hurried picture is never shorter than a whole step; counting shorter ones would make even pictures uneven
+    g_taken = (fast && times > 1 ? real_pictures(passed, g_on ? 1 : std::min(whole, limit), limit) : pictures) * kStepParts / whole;
     g_step = g_on ? parts_at(done + pictures) - parts_at(done) : pictures;
     if (g_on) {
         g_done = parts_at(done);
