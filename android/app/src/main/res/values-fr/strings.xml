@@ -688,6 +688,10 @@
     <string name="opt_music_volume_hint">La musique et le film du début.</string>
     <string name="opt_effects_volume">Effets</string>
     <string name="opt_effects_volume_hint">Les pas, les coups, les voix et tout le reste.</string>
+    <string name="opt_background_volume">Ambiance</string>
+    <string name="opt_background_volume_hint">Le vent, l\'eau, les oiseaux et la foule.</string>
+    <string name="opt_gamepad_volume">Haut-parleur du GamePad</string>
+    <string name="opt_gamepad_volume_hint">Les sons que seul le haut-parleur du GamePad jouait sur Wii U.</string>
     <string name="opt_volume_percent">%1$d&#160;%%</string>
     <string name="opt_audio_boost">Amplification du volume</string>
     <string name="opt_audio_boost_hint">Augmente le volume du jeu. Les passages forts sont limités pour éviter les grésillements.</string>

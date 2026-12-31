@@ -126,6 +126,8 @@ void apply(const std::string& name) {
         sound_volume::set_effects(number(name, 100));
         menu_audio::set_effects_volume(sound_volume::gain(number(name, 100)));
     }
+    else if (name == "background_volume") sound_volume::set_background(number(name, 100));
+    else if (name == "gamepad_volume") audio::set_gamepad_volume(sound_volume::gain(number(name, 100)));
     else if (name == "cut_top") windows::options_changed();
     else if (name == "easy_buttons") {
         game_menu::set_easy(on(true));
@@ -228,7 +230,7 @@ void apply_all() {
         if (dirty) save();
     }
     for (const char* name : {"res_scale", "res_scale_drc", "dyn_res", "edge_smoothing", "depth_of_field", "bloom_strength", "shadows", "sharp_shadows", "hdr_white", "aniso", "vsync",
-                             "tv_aspect", "frame_rate", "auto_state", "audio_boost_db", "surround_sound", "music_volume", "effects_volume", "easy_buttons", "rumble", "rumble_strength", "detailed_log",
+                             "tv_aspect", "frame_rate", "auto_state", "audio_boost_db", "surround_sound", "music_volume", "effects_volume", "background_volume", "gamepad_volume", "easy_buttons", "rumble", "rumble_strength", "detailed_log",
                              "challenges", "challenge_enemy_dmg", "challenge_enemy_hp", "challenge_boss_paint", "challenge_battle_sets",
                              "challenge_unpainted", "challenge_thing_paint", "challenge_sleep_hammer", "challenge_kamek_hide",
                              "challenge_kamek_purple", "challenge_fewer_1up", "challenge_no_roshambo_coins",

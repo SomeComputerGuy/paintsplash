@@ -21,9 +21,9 @@ namespace {
 constexpr uint32_t kNumber = 260, kArchive = 4, kIndex = 0xFFFFFF, kSounds = 8192, kHandles = 3;
 const release::Data kSoundSystem{0x100B5F2C};
 const release::Code kNameOf{0x026D0964};
-enum Kind : uint8_t { kUnknown, kMusic, kEffect };
+enum Kind : uint8_t { kUnknown, kMusic, kEffect, kBackground };
 std::array<std::atomic<uint8_t>, kSounds> g_kinds{};
-std::atomic<float> g_music{1}, g_effects{1};
+std::atomic<float> g_music{1}, g_effects{1}, g_background{1};
 
 Kind kind_of(Cpu* c, uint32_t sound) {
     const uint32_t index = sound & kIndex;
@@ -31,7 +31,10 @@ Kind kind_of(Cpu* c, uint32_t sound) {
     if (const uint8_t known = g_kinds[index]) return (Kind)known;
     const uint32_t at = guest_call_preserving(c, kNameOf, {ld32(ld32(kSoundSystem) + kArchive), sound});
     const std::string_view name = at ? (const char*)ppc_ptr(at) : "";
-    const Kind kind = name.starts_with("BGM_") || (name.starts_with("FF_") && !name.starts_with("FF_AC_")) ? kMusic : kEffect;
+    // AMB_: the streams; SE_AMB_: exactly the sounds of the archive's own SE_AMB sets
+    const Kind kind = name.starts_with("BGM_") || (name.starts_with("FF_") && !name.starts_with("FF_AC_")) ? kMusic
+                      : name.starts_with("AMB_") || name.starts_with("SE_AMB_")                            ? kBackground
+                                                                                                           : kEffect;
     g_kinds[index] = kind;
     return kind;
 }
@@ -39,6 +42,7 @@ Kind kind_of(Cpu* c, uint32_t sound) {
 
 void set_music(int percent) { g_music = gain(percent); }
 void set_effects(int percent) { g_effects = gain(percent); }
+void set_background(int percent) { g_background = gain(percent); }
 float gain(int percent) {
     const float part = (float)std::clamp(percent, 0, 100) / 100;
     return part * part;
@@ -46,9 +50,11 @@ float gain(int percent) {
 float music() { return g_music; }
 
 HLE(paintsplash, SoundVolume) {
-    const float music = g_music, effects = g_effects;
-    if (music != 1 || effects != 1)
-        c->f[31].ps0 = c->f[31].ps1 = (float)(c->f[31].ps0 * (kind_of(c, ld32(c->r[31] + kNumber)) == kMusic ? music : effects));
+    const float music = g_music, effects = g_effects, background = g_background;
+    if (music != 1 || effects != 1 || background != 1) {
+        const Kind kind = kind_of(c, ld32(c->r[31] + kNumber));
+        c->f[31].ps0 = c->f[31].ps1 = (float)(c->f[31].ps0 * (kind == kMusic ? music : kind == kBackground ? background : effects));
+    }
     c->r[6] = kHandles;
 }
 }

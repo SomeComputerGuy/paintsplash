@@ -265,6 +265,7 @@ void apply_lpf(Voice& v, float* s) {
 float g_tv_bus[kBuses][kTvChannels][kSamples];
 float g_gamepad_only[2][kSamples];  // this frame's GamePad-only voices (main L/R)
 ax_resample::UpHistory g_gamepad_only_hist[2] = {};
+float g_pad_gain = 1;
 bool g_six = false;                   // this frame goes out as 5.1
 float g_stream_bus[2][kSamples];      // the part of the TV's main bus (L/R) that comes from streams
 ax_resample::UpHistory g_stream_hist[2] = {};
@@ -537,7 +538,10 @@ void output_frame(Cpu* c) {
         for (int i = 0; i < kSamples; i++) in[i] = (int32_t)std::clamp(g_gamepad_only[ch][i], -2147483648.0f, 2147483520.0f);
         ax_resample::upsample<kSamples>(in, pad[ch], g_gamepad_only_hist[ch], 8);
     }
-    const float pad_gain = audio::gamepad_sounds() ? audio::gamepad_sounds_volume() : 0.0f;
+    constexpr float kGainStep = 0.125f;  // per frame of 3 ms: a new volume makes no click
+    const float pad_from = g_pad_gain;
+    g_pad_gain += std::clamp((audio::gamepad_sounds() ? audio::gamepad_sounds_volume() : 0.0f) - pad_from, -kGainStep, kGainStep);
+    const float pad_step = (g_pad_gain - pad_from) / kSamples48;
     auto out = [](int32_t s) -> int16_t { return (int16_t)std::clamp(s, -32768, 32767); };
     if (g_six) {
         int32_t streams[2][kSamples48];
@@ -548,10 +552,13 @@ void output_frame(Cpu* c) {
         }
         float six[kSamples48][surround_mix::kOut];
         surround_mix::spread(lr, streams, six, g_surround);
-        for (int i = 0; i < kSamples48; i++)
+        for (int i = 0; i < kSamples48; i++) {
+            const float pad_gain = pad_from + pad_step * (i + 1);
             for (int ch = 0; ch < channels; ch++) pcm[i * channels + ch] = out((int32_t)std::lrint(six[i][ch] + (ch < 2 ? pad[ch][i] * pad_gain : 0.0f)));
+        }
     } else {
         for (int i = 0; i < kSamples48; i++) {
+            const float pad_gain = pad_from + pad_step * (i + 1);
             pcm[i * 2] = out(lr[0][i] + (int32_t)(pad[0][i] * pad_gain));
             pcm[i * 2 + 1] = out(lr[1][i] + (int32_t)(pad[1][i] * pad_gain));
         }

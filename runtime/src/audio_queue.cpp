@@ -167,5 +167,6 @@ void set_boost_db(int db) { g_boost = std::pow(10.0f, std::clamp(db, 0, 15) / 20
 void set_muted(bool on) { g_muted = on; }
 bool gamepad_sounds() { return g_gamepad_sounds.load(); }
 float gamepad_sounds_volume() { return g_gamepad_gain.load(); }
+void set_gamepad_volume(float gain) { g_gamepad_gain = gain; }
 
 }  // namespace audio

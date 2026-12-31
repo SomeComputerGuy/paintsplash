@@ -1646,6 +1646,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         SafeStart.option("surround_sound", prefs.getBoolean("surround_sound", false) ? 1 : 0);
         Native.setOption("music_volume", prefs.getInt("music_volume", 100));
         Native.setOption("effects_volume", prefs.getInt("effects_volume", 100));
+        Native.setOption("background_volume", prefs.getInt("background_volume", 100));
+        Native.setOption("gamepad_volume", prefs.getInt("gamepad_volume", 100));
         SafeStart.option("unused_cards", prefs.getBoolean("unused_cards", OptionsMenu.UNUSED_CARDS) ? 1 : 0);
     }
 

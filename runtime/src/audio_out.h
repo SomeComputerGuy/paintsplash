@@ -24,6 +24,7 @@ void set_boost_db(int db);
 void set_muted(bool on);
 bool gamepad_sounds();
 float gamepad_sounds_volume();
+void set_gamepad_volume(float gain);
 
 #if defined(__ANDROID__)
 // SurroundSound.java

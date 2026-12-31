@@ -166,7 +166,7 @@
 
 ## Sound
 
-- Music and Effects volume
+- Volume of the music, the effects, the background (wind, water, birds, crowds) and the GamePad speaker, each on its own
 - Volume boost
 - Surround sound (5.1) for speakers behind and beside you, off by default, with a speaker test (on Linux with PipeWire or PulseAudio; with ALSA alone the sound stays stereo)
 - GamePad speaker sounds

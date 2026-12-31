@@ -1704,6 +1704,8 @@ final class OptionsMenu extends Dialog {
         group(R.string.opt_group_sound);
         volume(R.string.opt_music_volume, R.string.opt_music_volume_hint, "music_volume", MenuMusic::volume);
         volume(R.string.opt_effects_volume, R.string.opt_effects_volume_hint, "effects_volume", i -> {});
+        volume(R.string.opt_background_volume, R.string.opt_background_volume_hint, "background_volume", i -> {});
+        volume(R.string.opt_gamepad_volume, R.string.opt_gamepad_volume_hint, "gamepad_volume", i -> {});
         String[] boosts = new String[MenuRules.BOOST_MAX + 1];
         for (int i = 0; i < boosts.length; i++) boosts[i] = i == 0 ? a.getString(R.string.opt_off) : a.getString(R.string.opt_audio_boost_db, i);
         usualNext = 0;
