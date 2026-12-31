@@ -25,6 +25,7 @@ enum class Convert : uint8_t {
     D24S8,
     F32S8_D24PACK,
     F32_D24PACK,
+    RGBA8_FLOAT11,  // the finished TV picture kept with its light above white (hdr.h)
     BC1, BC2, BC3, BC4U, BC4S, BC5U, BC5S,  // block compressed -> decoded texels (device lacks BC)
 };
 

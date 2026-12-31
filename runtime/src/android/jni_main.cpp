@@ -705,6 +705,8 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "depth_of_field") gfx::set_depth_of_field(value != 0);
     else if (n == "shadows") gfx::set_shadows(value);
     else if (n == "sharp_shadows") gfx::set_sharp_shadows(value != 0);
+    else if (n == "hdr_white") gfx::set_hdr_white(value);
+    else if (n == "hdr_display") gfx::set_hdr_display(value != 0);
     else if (n == "aniso") gfx::set_aniso(value != 0);
     else if (n == "title_once") title_view::set_once(value != 0);
     else if (n == "card_upgrades") card_upgrades::enable(value != 0);
@@ -768,6 +770,7 @@ JNI_FN(jint, getOption)(JNIEnv* env, jclass, jstring name) {
     if (n == "fast_shaders") return gfx::fast_shaders();
     if (n == "shadows") return gfx::shadows();
     if (n == "sharp_shadows") return gfx::sharp_shadows();
+    if (n == "hdr_offer") return (int)gfx::hdr_offer();
     if (n == "aniso") return gfx::aniso_enabled();
     if (n == "title_once") return title_view::once();
     if (n == "vsync") return gfx::vsync();

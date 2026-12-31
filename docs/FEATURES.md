@@ -35,6 +35,7 @@
 - Edge smoothing
 - Shadows: All, Near only or Off
 - Sharper sun shadows (off by default)
+- HDR for a TV or monitor that has it: the light above white that the Wii U cut off, with a setting for the brightness of white (off by default)
 - Depth of field on or off
 - Bloom strength
 - Performance overlay

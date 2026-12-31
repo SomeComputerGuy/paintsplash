@@ -45,6 +45,12 @@
     <string name="opt_shadows_hint">近くのみ：カメラから遠い影を表示しません。オフ：影を表示しません。どちらも負荷が軽くなります。</string>
     <string name="opt_sharp_shadows">太陽の影をくっきり表示</string>
     <string name="opt_sharp_shadows_hint">太陽の光でできる影のふちがなめらかになります。GPUの負荷とグラフィックメモリーの使用量が増えます。</string>
+    <string name="opt_hdr">HDR</string>
+    <string name="opt_hdr_hint">空や明かり、エフェクトなど、白より明るい光を表示します。紙やキャラクター、文字の見た目は変わりません。Lossless Scalingの画像では白までの明るさになります。</string>
+    <string name="opt_hdr_white">HDR：白の明るさ</string>
+    <string name="opt_hdr_white_hint">紙やメニュー、文字の明るさです。HDRで暗く見えるときは上げ、まぶしいときは下げてください。</string>
+    <string name="opt_hdr_no_display">今は使えません。この画面がHDRに対応していないか、画面の設定でHDRがオフになっています。</string>
+    <string name="opt_hdr_no_driver">使えません。グラフィックドライバーがHDR表示に対応していません。</string>
     <string name="opt_aspect">画面比率</string>
     <string name="opt_aspect_top">上画面の比率</string>
     <string name="opt_aspect_tv">テレビの画面比率</string>

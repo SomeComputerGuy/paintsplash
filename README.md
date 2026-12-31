@@ -242,6 +242,7 @@ The first time you open Paint Splash, it asks whether to check for updates each 
 - **Controls:** play by touch, with a controller, or with keyboard and mouse
 - **Languages:** every language of your release (the European one also has German, Italian, Dutch, Russian and Portuguese)
 - **Resolution:** sharper than on the Wii U, up to four times the resolution, depending on your display
+- **HDR:** the game's light above white on a TV or monitor with HDR, off from the start
 - **Frame rate:** smoother if your device can keep up, 60 or even 120 fps
 - **Cutouts on the top screen**
 - **Saves:** save states, and picking up right where you left off

@@ -1467,6 +1467,16 @@ final class OptionsMenu extends Dialog {
                new String[] {a.getString(R.string.opt_off), a.getString(R.string.opt_shadows_near), a.getString(R.string.opt_shadows_all)},
                a.shadows(), a::setShadows);
         toggle(R.string.opt_sharp_shadows, R.string.opt_sharp_shadows_hint, a.prefs.getBoolean("sharp_shadows", false), on -> a.setBool("sharp_shadows", on));
+        boolean hdr = a.prefs.getBoolean("hdr", false);
+        int offer = Native.getOption("hdr_offer");
+        toggle(R.string.opt_hdr, offer == 1 ? R.string.opt_hdr_no_display : offer == 2 ? R.string.opt_hdr_no_driver : R.string.opt_hdr_hint, hdr, a::setHdr);
+        if (offer != 0 && !hdr) dimLast();
+        if (hdr) {
+            String[] whites = new String[MainActivity.HDR_WHITES.length];
+            for (int i = 0; i < whites.length; i++) whites[i] = MainActivity.HDR_WHITES[i] + " cd/m²";
+            choice(R.string.opt_hdr_white, R.string.opt_hdr_white_hint, whites, indexOf(MainActivity.HDR_WHITES, a.prefs.getInt("hdr_white", MainActivity.HDR_WHITE)),
+                    i -> a.setHdrWhite(MainActivity.HDR_WHITES[i]));
+        }
         toggle(R.string.opt_aniso, R.string.opt_aniso_hint, a.prefs.getBoolean("aniso", Native.getOption("aniso") != 0), on -> a.setBool("aniso", on));
         toggle(R.string.opt_fast_shaders, R.string.opt_fast_shaders_hint, a.prefs.getBoolean("fast_shaders", Native.getOption("fast_shaders") != 0),
                on -> a.setBool("fast_shaders", on));

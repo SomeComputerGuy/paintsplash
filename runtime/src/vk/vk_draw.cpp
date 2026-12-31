@@ -18,6 +18,7 @@ constexpr uint32_t kSgPsTex = 1u << 1, kSgVsTex = 1u << 2, kSgScissor = 1u << 3;
 #include "../title_texts.h"
 #include "area_sample.h"
 #include "game_effects.h"
+#include "hdr.h"
 #include "shadow_blocks.h"
 #include "texture_swizzle.h"
 #include "hud_coverage.h"
@@ -1242,6 +1243,7 @@ static bool split_attributes(const Shader* sh, std::string& src) {
 // defer (the cache replay) a new module is only created, keeping the source, and compiled later
 static void compile_shader(Shader* sh, bool defer = false) {
     std::string src = sh->dec->strBuf_shaderSource->c_str();
+    if (sh->effect == game_effects::TONE_CURVE && hdr::wanted()) hdr::open_curve(src);
     if (sh->vertex && !split_attributes(sh, src)) {
         sh->state = CS_FAILED;
         free_source(sh);
@@ -4395,6 +4397,8 @@ static StageBind prepare_stage(const uint32_t* regs, Shader* sh, bool vertex,
                 }
                 if (sh->effect == game_effects::BLOOM_EXTRACT && (uint32_t)dec->uniform.loc_remapped + 2 * 4 <= size)
                     game_effects::scale_bloom((float*)dst, bloom_strength());
+                if (sh->effect == game_effects::TONE_CURVE && hdr::wanted() && (uint32_t)dec->uniform.loc_remapped + 4 * 4 <= size)
+                    ((float*)dst)[3] = hdr::highest();
                 if ((effect == game_effects::GLOW_BLUR && !vertex) || effect == game_effects::EDGE_SMOOTHING) {
                     float wide, up, down;
                     tv_shape(wide, up, down);

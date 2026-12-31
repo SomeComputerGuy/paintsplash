@@ -107,6 +107,11 @@ int shadows();
 void set_shadows(int v);
 bool sharp_shadows();
 void set_sharp_shadows(bool v);
+int hdr_white();  // cd/m2 (hdr.h)
+void set_hdr_white(int nits);
+void set_hdr_display(bool on);  // the TV picture's display can show HDR now
+enum class HdrOffer { Yes, NoDisplay, NoDriver };
+HdrOffer hdr_offer();
 bool edge_smoothing();
 void set_edge_smoothing(bool v);
 bool depth_of_field();

@@ -185,15 +185,43 @@ std::vector<Row> resolutions() {
     return {title("opt_page_res"), heading("res_group_tv"), resolution("opt_resolution", "res_scale", 720), dynamic, heading("res_group_pad"), resolution("opt_resolution", "res_scale_drc", 480)};
 }
 
+constexpr int kHdrWhites[] = {80, 100, 120, 150, 200, 250, 300, 400, 500};
+
+Row hdr() {
+    Row r = toggle("opt_hdr", "opt_hdr_hint", "hdr", false);
+    const gfx::HdrOffer offer = windows::hdr_offer();
+    if (offer != gfx::HdrOffer::Yes) {
+        r.hint = text(offer == gfx::HdrOffer::NoDisplay ? "opt_hdr_no_display" : "opt_hdr_no_driver");
+        r.enabled = r.at != 0;
+    }
+    r.act = [](int on) {
+        options::set("hdr", on);
+        g_view.refill();
+        const char* env = getenv("PAINTSPLASH_HDR");
+        if ((on != 0) == (env && atoi(env) != 0)) return;
+        ask("opt_hdr", text("record_thread_restart"), {{text("gpu_driver_later"), Button::Normal}, {text("res_restart_now"), Button::Main}}, [](int i) {
+            if (i == 1) g_wish = Wish::Restart;
+        });
+    };
+    return r;
+}
+
 std::vector<Row> quality() {
     std::vector<std::string> bloom;
     for (int b : kBloom) bloom.push_back(b ? std::to_string(b) + "%" : text("opt_off"));
-    return {title("opt_page_quality"), toggle("opt_edge_smoothing", "opt_edge_smoothing_hint", "edge_smoothing", true),
+    std::vector<Row> rows = {title("opt_page_quality"), toggle("opt_edge_smoothing", "opt_edge_smoothing_hint", "edge_smoothing", true),
             toggle("opt_depth_of_field", "opt_depth_of_field_hint", "depth_of_field", true),
             choice("opt_bloom", "opt_bloom_hint", "bloom_strength", kBloom, bloom, 100),
             choice("opt_shadows", "opt_shadows_hint", "shadows", kShadows, {text("opt_off"), text("opt_shadows_near"), text("opt_shadows_all")}, 2),
-            toggle("opt_sharp_shadows", "opt_sharp_shadows_hint", "sharp_shadows", false),
+            toggle("opt_sharp_shadows", "opt_sharp_shadows_hint", "sharp_shadows", false), hdr(),
             toggle("opt_aniso", "opt_aniso_hint", "aniso", false), toggle("opt_fast_shaders", "opt_fast_shaders_hint", "fast_shaders", false)};
+    if (options::saved("hdr", 0)) {
+        std::vector<std::string> whites;
+        for (int w : kHdrWhites) whites.push_back(std::to_string(w) + " cd/m²");
+        const auto at = std::find_if(rows.begin(), rows.end(), [](const Row& r) { return r.label == text("opt_aniso"); });
+        rows.insert(at, choice("opt_hdr_white", "opt_hdr_white_hint", "hdr_white", kHdrWhites, whites, 200));
+    }
+    return rows;
 }
 
 Row task_perf() {

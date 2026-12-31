@@ -6,11 +6,13 @@
 
 #include "../ui/dialog.h"
 #include "../ui/setup_page.h"
+#include "../vk/vk_window.h"
 #include "controls.h"
 
 namespace desktop {
 
 namespace windows {
+gfx::HdrOffer hdr_offer();
 struct Options {
     int count = 1;
     bool fullscreen = false;

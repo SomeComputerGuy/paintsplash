@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "between_draws.h"
+#include "hdr.h"
 #include "moving_draws.h"
 #include "real60.h"
 #include "runtime.h"
@@ -37,7 +38,7 @@ vec3 enc(vec3 c, bool on) {
 )glsl"
 
 #define RP_SHOWN R"glsl(
-vec3 shown(vec2 tv, bool enlarged, bool srgb) { return enc(clamp(look(pictureImg, tv, vec4(textureSize(pictureImg, 0), 1.0 / vec2(textureSize(pictureImg, 0))), enlarged ? 0.5 : 2.0), 0.0, 1.0), srgb); }
+vec3 shown(vec2 tv, bool enlarged, bool srgb) { return enc(clamp(look(pictureImg, tv, vec4(textureSize(pictureImg, 0), 1.0 / vec2(textureSize(pictureImg, 0))), enlarged ? 0.5 : 2.0), 0.0, TOP), srgb); }
 )glsl"
 
 #define RP_ONCE R"glsl(
@@ -334,10 +335,10 @@ void main() {
  tileAt = clamp(ivec2(tv * p.size.xy), ivec2(0), ivec2(p.size.xy) - 1) >> 4;
  tileHeld = texelFetch(tileImg, tileAt, 0).rg;
  float cov = textureLod(covImg, tv, 0.0).r;
- if (cov > 0.996) { result.rgb = shown(tv, enlarged, srgb); return; }
+ if (cov > 0.996) { result.rgb = shown(tv, enlarged, srgb) KEPT; return; }
  vec3 c = scene(tv);
- if (cov >= 0.004) c = clamp(shown(tv, enlarged, srgb) + (c - still(tv)) * (1.0 - cov), 0.0, 1.0);
- result = vec4(tint ? c * vec3(1.0, 0.6, 0.6) : c, 1.0);
+ if (cov >= 0.004) c = clamp(shown(tv, enlarged, srgb) + (c - still(tv)) * (1.0 - cov), 0.0, TOP);
+ result = vec4((tint ? c * vec3(1.0, 0.6, 0.6) : c) KEPT, 1.0);
 }
 )glsl"
 
@@ -506,8 +507,8 @@ void main() {
  vec3 c = enc(clean || (sum.a > 0.99 && others == 0.0) ? look(sceneImg, at, vec4(textureSize(sceneImg, 0), 1.0 / vec2(textureSize(sceneImg, 0))), how) : sum.rgb / sum.a, srgb);
  if (clean || p.how.w < 0.75) sum.a = 1.0;
  if (mod(p.t.w, 16.0) > 7.5) c *= vec3(0.6, 1.0, 0.6);
- if (cov >= 0.004) c = clamp(shown(tv, p.t.w > 15.5, srgb) + (c - enc(textureLod(stillImg, tv, 0.0).rgb, srgb)) * (1.0 - cov), 0.0, 1.0);
- result = vec4(c, 1.0) * sum.a;
+ if (cov >= 0.004) c = clamp(shown(tv, p.t.w > 15.5, srgb) + (c - enc(textureLod(stillImg, tv, 0.0).rgb, srgb)) * (1.0 - cov), 0.0, TOP);
+ result = vec4(c KEPT, 1.0) * sum.a;
 }
 )glsl";
 
@@ -565,7 +566,7 @@ const vec3 kWeight = vec3(0.298912, 0.586611, 0.114478);
 vec3 shown(vec3 c) {
  c *= p.curve.x;
  float a = dot(c, kWeight) + 0.001, m = p.curve.z * a;
- return min(c * m * (m / (p.curve.y * p.curve.y) + 1.0) / (m + 1.0) / a, 1.0);
+ return min(c * m * (m / (p.curve.y * p.curve.y) + 1.0) / (m + 1.0) / a, p.curve.w);
 }
 void main() {
  ivec2 at = ivec2(gl_FragCoord.xy);
@@ -573,7 +574,7 @@ void main() {
  result = vec4(scene, 1.0);
  if (now == then) return;
  vec3 was = shown(now);
- result.rgb = clamp(scene + (shown(then) - was) * min(1.0, (dot(scene, kWeight) + 0.02) / (dot(was, kWeight) + 0.02)), 0.0, 1.0);
+ result.rgb = clamp(scene + (shown(then) - was) * min(1.0, (dot(scene, kWeight) + 0.02) / (dot(was, kWeight) + 0.02)), 0.0, p.curve.w);
 }
 )glsl";
 
@@ -673,8 +674,11 @@ struct State {
 
 VkShaderModule module(const char* src, bool vertex, uint64_t* journalIdOut) {
     std::vector<uint32_t> spirv;
-    std::string log;
-    if (!compile_glsl(src, vertex, spirv, log)) {
+    std::string log, text = src;
+    // in HDR generated pictures keep light above white, display encoded and halved (hdr::kBetween)
+    if (const size_t line = text.find('\n'); line != std::string::npos)
+        text.insert(line + 1, hdr::wanted() ? "#define TOP 16.0\n#define KEPT * 0.5\n" : "#define TOP 1.0\n#define KEPT\n");
+    if (!compile_glsl(text.c_str(), vertex, spirv, log)) {
         LOG("[framegen] shader failed: %s", log.c_str());
         return VK_NULL_HANDLE;
     }
@@ -1263,7 +1267,7 @@ Input in_between(VkCommandBuffer cmd, const Input& scene, float time) {
         between::draw_over(cmd, light, time, ground);
     }
     const between::Curve c = between::curve();
-    const Push curve{{{c.exposure, c.white, c.key}}};
+    const Push curve{{{c.exposure, c.white, c.key, hdr::highest()}}};
     const ProfName mist("fog and blur");
     run_pass(cmd, "3D picture in between", S.scenePass, S.then, {scene, input(between::through_mist(cmd, *p.after, 0)), input(between::through_mist(cmd, light, time))}, {pipeline_for(kThen, S.scenePass), &curve});
     prepare(scene_depth(), Use::SAMPLED);

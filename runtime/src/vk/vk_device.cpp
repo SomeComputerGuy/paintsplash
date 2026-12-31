@@ -33,6 +33,7 @@
 #include "first_picture.h"
 #include "game_state.h"
 #include "gx2/gx2.h"
+#include "hdr.h"
 #include "fg_pace.h"
 #include "lsfg.h"
 #include "reproj.h"
@@ -1403,7 +1404,8 @@ static bool open_device() {
     VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
     app.pApplicationName = "Paint Splash";
     app.apiVersion = VK_API_VERSION_1_1;
-    const std::vector<const char*> instExts = native_window::instance_extensions();
+    std::vector<const char*> instExts = native_window::instance_extensions();
+    hdr::instance_extensions(instExts);
     VkInstanceCreateInfo ici{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
     ici.pApplicationInfo = &app;
     ici.enabledExtensionCount = (uint32_t)instExts.size();
@@ -1558,6 +1560,7 @@ static bool open_device() {
     if (g_store_none) devExts.push_back(VK_EXT_LOAD_STORE_OP_NONE_EXTENSION_NAME);
     g_display_timing = has_ext(exts, VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME);
     if (g_display_timing) devExts.push_back(VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME);
+    hdr::device_extensions(exts, devExts);
     if (has_ext(exts, "VK_KHR_portability_subset")) devExts.push_back("VK_KHR_portability_subset");
 
     // frame generation runs 16-bit float shaders where the GPU supports them
@@ -1673,6 +1676,9 @@ const uint32_t kPresentFS[] = {
 const uint32_t kPresentFastFS[] = {
 #include "present_fast.frag.inc"
 };
+const uint32_t kPresentHdrFS[] = {
+#include "present_hdr.frag.inc"
+};
 
 struct Swapchain {
     ANativeWindow* window = nullptr;
@@ -1730,7 +1736,8 @@ bool g_drc_visible = false;
 std::vector<VkSemaphore> g_acquire_free;
 VkDescriptorSetLayout g_present_dsl = VK_NULL_HANDLE;
 VkPipelineLayout g_present_layout = VK_NULL_HANDLE;
-VkShaderModule g_present_vs = VK_NULL_HANDLE, g_present_fs = VK_NULL_HANDLE, g_present_fs_fast = VK_NULL_HANDLE;
+VkShaderModule g_present_vs = VK_NULL_HANDLE, g_present_fs = VK_NULL_HANDLE, g_present_fs_fast = VK_NULL_HANDLE, g_present_fs_hdr = VK_NULL_HANDLE;
+constexpr uint32_t kPresentPush = 56, kPresentPushHdr = 64;
 
 template <size_t N> VkShaderModule make_module(const uint32_t (&spv)[N]) {
     VkShaderModuleCreateInfo ci{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
@@ -1752,12 +1759,13 @@ void create_present_objects() {
     g_present_vs = make_module(kPresentVS);
     g_present_fs = make_module(kPresentFS);
     g_present_fs_fast = make_module(kPresentFastFS);
+    if (hdr::wanted()) g_present_fs_hdr = make_module(kPresentHdrFS);
     VkDescriptorSetLayoutBinding b{0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
     VkDescriptorSetLayoutCreateInfo dl{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     dl.bindingCount = 1;
     dl.pBindings = &b;
     VK_CHECK(vkCreateDescriptorSetLayout(R.device, &dl, nullptr, &g_present_dsl));
-    VkPushConstantRange pc{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, 56};
+    VkPushConstantRange pc{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, hdr::wanted() ? kPresentPushHdr : kPresentPush};
     VkPipelineLayoutCreateInfo pl{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
     pl.setLayoutCount = 1;
     pl.pSetLayouts = &g_present_dsl;
@@ -1771,8 +1779,8 @@ void create_present_objects() {
     VK_CHECK(vkCreateSampler(R.device, &si, nullptr, &R.linearClamp));
 }
 
-VkPipeline create_present_pipeline(VkRenderPass pass, bool over = false, bool fast = false) {
-    VkShaderModule fs = fast ? g_present_fs_fast : g_present_fs;
+VkPipeline create_present_pipeline(VkRenderPass pass, bool over = false, bool fast = false, bool hdrWindow = false) {
+    VkShaderModule fs = hdrWindow ? g_present_fs_hdr : fast ? g_present_fs_fast : g_present_fs;
     if (!g_present_vs || !fs) return VK_NULL_HANDLE;
     VkPipelineShaderStageCreateInfo st[2] = {{VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO},
                                              {VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO}};
@@ -1823,7 +1831,8 @@ VkPipeline create_present_pipeline(VkRenderPass pass, bool over = false, bool fa
     pi.layout = g_present_layout;
     pi.renderPass = pass;
     const uint64_t stageIds[2]{compile_journal::module_id(kPresentVS, sizeof kPresentVS),
-                              fast ? compile_journal::module_id(kPresentFastFS, sizeof kPresentFastFS)
+                              hdrWindow ? compile_journal::module_id(kPresentHdrFS, sizeof kPresentHdrFS)
+                              : fast ? compile_journal::module_id(kPresentFastFS, sizeof kPresentFastFS)
                                    : compile_journal::module_id(kPresentFS, sizeof kPresentFS)};
     const uint64_t journalId = compile_journal::pipeline_id(stageIds, 2);
     if (compile_journal::left_out(compile_journal::kPipeline, journalId)) return VK_NULL_HANDLE;
@@ -1932,6 +1941,7 @@ void look_for_turn(Swapchain& sc) {
 // presents there); else the GamePad's own display
 bool ensure_swapchain(Swapchain& sc, bool main = true) {
     if (!sc.window) return false;
+    if (main && hdr::changed()) sc.stale = true;
     if (sc.sc && !sc.stale) return true;
     const bool turnOnly = std::exchange(sc.turnOnly, false);
     VkSwapchainKHR oldSc = VK_NULL_HANDLE;
@@ -1975,6 +1985,8 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
             fmt = f;
             if (sc.format == VK_FORMAT_UNDEFINED || f.format == sc.format) break;
         }
+    if (main) hdr::look_at(fmts);
+    const bool inHdr = main && hdr::choose(fmts, fmt), hdrWindow = main && hdr::wanted();
     // the window's size in its current orientation; the compositor applies any rotation not drawn here
     VkExtent2D ext = native_window::extent(sc.window, caps);
     if (!ext.width || !ext.height) { retireOld(); return false; }
@@ -2025,6 +2037,7 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
         return false;
     }
     retireOld();
+    if (main) hdr::created(sc.window, sc.sc, fmt, inHdr);
     if (!turnOnly || ext.width != sc.extent.width || ext.height != sc.extent.height) sc.generation++;
     if (sc.format != fmt.format) {
         if (sc.pass) vkDestroyRenderPass(R.device, sc.pass, nullptr);
@@ -2047,8 +2060,8 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
             VkRenderPassCreateInfo rp{VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO};
             rp.attachmentCount = 1; rp.pAttachments = &a; rp.subpassCount = 1; rp.pSubpasses = &sp; rp.dependencyCount = 1; rp.pDependencies = &dep;
             VK_CHECK(vkCreateRenderPass(R.device, &rp, nullptr, &pass));
-            pipe = create_present_pipeline(pass);
-            fastPipe = create_present_pipeline(pass, false, true);
+            pipe = create_present_pipeline(pass, false, false, hdrWindow);
+            fastPipe = hdrWindow ? VK_NULL_HANDLE : create_present_pipeline(pass, false, true);
         };
         make_pass(VK_ATTACHMENT_LOAD_OP_CLEAR, sc.pass, sc.pipeline, sc.pipelineFast);
         make_pass(VK_ATTACHMENT_LOAD_OP_DONT_CARE, sc.passNoClear, sc.pipelineNoClear, sc.pipelineNoClearFast);
@@ -2226,9 +2239,16 @@ static bool backdrop_tv(const ScreenRect& tv, bool drcVisible) {
     return g_backdrop_tv.load(std::memory_order_relaxed) && tv.w < 0 && drcVisible && R.tv.img.image;
 }
 
+// present_hdr.frag needs the brightness of white too; the other shaders of this layout do not read it
+uint32_t push_size(float (&pc)[16], float scale) {
+    if (!hdr::wanted()) return kPresentPush;
+    hdr::push(pc + 14, scale);
+    return kPresentPushHdr;
+}
+
 void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent2D ext, int mode = 0, float aspect = 0, bool edges = false, std::array<float, 2> cut = {}, int turn = 0, bool shade = false, VkPipeline fullPipe = VK_NULL_HANDLE, VkPipeline fastPipe = VK_NULL_HANDLE) {
     if (!scr.img.image) return;
-    float pc[14];
+    float pc[16];
     if (aspect > 0) fit(r, aspect, pc, ext, mode);
     else fit(r, scr, pc, ext, mode);
     const bool larger = mode == 2 || (aspect <= 0 && (scr.tall > 1 || scr.wide > 1));
@@ -2269,7 +2289,7 @@ void draw_screen(VkCommandBuffer cmd, Screen& scr, const ScreenRect& r, VkExtent
     w.pImageInfo = &ii;
     vkUpdateDescriptorSets(R.device, 1, &w, 0, nullptr);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_present_layout, 0, 1, &set, 0, nullptr);
-    vkCmdPushConstants(cmd, g_present_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof pc, pc);
+    vkCmdPushConstants(cmd, g_present_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, push_size(pc, 1), pc);
     vkCmdDraw(cmd, 4, 1, 0, 0);
     if (larger) {
         VkRect2D full{{0, 0}, turned(ext, turn)};
@@ -2360,6 +2380,63 @@ struct Composed {
     bool tv = false, hidden = false, second_drawn = false, cut = false, backdrop = false;
 };
 
+// our own pages are blended display encoded: in HDR they are drawn aside first
+Screen g_page_aside;
+Screen& page_aside(DrcPage& page, VkExtent2D size) {
+    static VkRenderPass pass = VK_NULL_HANDLE;
+    static VkFramebuffer frame = VK_NULL_HANDLE;
+    constexpr VkFormat kFormat = VK_FORMAT_R8G8B8A8_UNORM;
+    if (!pass) {
+        VkAttachmentDescription a{0, kFormat, VK_SAMPLE_COUNT_1_BIT, VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_STORE_OP_STORE, VK_ATTACHMENT_LOAD_OP_DONT_CARE,
+                                  VK_ATTACHMENT_STORE_OP_DONT_CARE, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL};
+        const VkAttachmentReference ref{0, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL};
+        VkSubpassDescription sp{};
+        sp.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
+        sp.colorAttachmentCount = 1;
+        sp.pColorAttachments = &ref;
+        VkRenderPassCreateInfo rp{VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO};
+        rp.attachmentCount = rp.subpassCount = 1;
+        rp.pAttachments = &a;
+        rp.pSubpasses = &sp;
+        VK_CHECK(vkCreateRenderPass(R.device, &rp, nullptr, &pass));
+    }
+    Screen& to = g_page_aside;
+    if (!to.img.image || to.img.width != size.width || to.img.height != size.height) {
+        if (to.img.image) retire_image(std::exchange(to.img, Image{}));
+        if (frame) on_complete([frame = std::exchange(frame, VK_NULL_HANDLE)] { vkDestroyFramebuffer(R.device, frame, nullptr); });
+        if (!create_image(to.img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, kFormat, size.width, size.height, 1, 1, 1, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
+                          false, false, false))
+            fatal("no memory for the menu (%u x %u)", size.width, size.height);
+        if (to.view) on_complete([old = to.view] { vkDestroyImageView(R.device, old, nullptr); });
+        to.view = make_view(to.img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
+        to.viewed = to.img.image;
+        VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
+        fi.renderPass = pass;
+        fi.attachmentCount = 1;
+        fi.pAttachments = &to.view;
+        fi.width = size.width;
+        fi.height = size.height;
+        fi.layers = 1;
+        VK_CHECK(vkCreateFramebuffer(R.device, &fi, nullptr, &frame));
+    }
+    prepare(to.img, Use::COLOR);
+    end_pass();
+    VkCommandBuffer cmd = command_buffer();
+    VkClearValue clear{};
+    clear.color = {{0, 0, 0, 1}};
+    VkRenderPassBeginInfo bi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
+    bi.renderPass = pass;
+    bi.framebuffer = frame;
+    bi.renderArea = {{0, 0}, size};
+    bi.clearValueCount = 1;
+    bi.pClearValues = &clear;
+    vkCmdBeginRenderPass(cmd, &bi, VK_SUBPASS_CONTENTS_INLINE);
+    page.draw(cmd, pass, kFormat, size);
+    vkCmdEndRenderPass(cmd);
+    prepare(to.img, Use::SAMPLED);
+    return to;
+}
+
 // record the window image and submit the frame; false if there is no window to present to
 bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* page = nullptr, Composed* composed = nullptr) {
     if (const VkResult r = g_present_failed.exchange(VK_SUCCESS, std::memory_order_acquire); r < 0) swapchain_failed(g_sc, r);
@@ -2371,6 +2448,8 @@ bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* 
     if (R.tv.img.image) prepare(R.tv.img, Use::SAMPLED);
     if (R.drc.img.image) prepare(R.drc.img, Use::SAMPLED);
     if (page) page->prepare();
+    Screen* const aside = page && hdr::live() ? &page_aside(*page, g_sc.extent) : nullptr;
+    if (!page && g_page_aside.img.image) retire_image(std::exchange(g_page_aside.img, Image{}));
     end_pass();
     VkCommandBuffer cmd = command_buffer();
     VkClearValue clear{};
@@ -2401,7 +2480,10 @@ bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* 
     VkRect2D sc{{0, 0}, g_sc.extent};
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &sc);
-    if (page) page->draw(cmd, g_sc.pass, g_sc.format, g_sc.extent);
+    if (aside && g_sc.pipeline) {
+        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_sc.pipeline);
+        draw_screen(cmd, *aside, {0, 0, (float)g_sc.extent.width, (float)g_sc.extent.height}, g_sc.extent, 1);
+    } else if (page) page->draw(cmd, g_sc.pass, g_sc.format, g_sc.extent);
     else if (VkPipeline pipe = covered ? g_sc.pipelineNoClear : g_sc.pipeline) {
         VkPipeline fastPipe = covered ? g_sc.pipelineNoClearFast : g_sc.pipelineFast;
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
@@ -2816,9 +2898,9 @@ FgShow fg_present(const Image* img, bool timed, bool paced = false, int64_t desi
     vkCmdSetScissor(cmd, 0, 1, &sc);
     if (VkPipeline pipe = noClear ? g_sc.pipelineNoClear : g_sc.pipeline) {
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
-    float pc[14] = {0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1};  // the whole window; already display encoded
+    float pc[16] = {0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1};  // the whole window; already display encoded
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_present_layout, 0, 1, &set, 0, nullptr);
-    vkCmdPushConstants(cmd, g_present_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof pc, pc);
+    vkCmdPushConstants(cmd, g_present_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, push_size(pc, img->format == hdr::kBetween ? 2 : 1), pc);
     vkCmdDraw(cmd, 4, 1, 0, 0);
     }
     vkCmdEndRenderPass(cmd);
@@ -3251,7 +3333,12 @@ void draw_over(VkCommandBuffer cmd, VkRenderPass pass, const Composed& on, Scree
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &all);
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, it->second);
-    if (!shade) draw_screen(cmd, R.drc, on.second, g_sc.extent);
+    if (!shade) {
+        const float dark = R.drc.dark;
+        if (hdr::wanted()) R.drc.dark = 0.5f + dark / 2;  // generated pictures are kept halved (hdr::kBetween)
+        draw_screen(cmd, R.drc, on.second, g_sc.extent);
+        R.drc.dark = dark;
+    }
     else if (shade == &R.tv) draw_screen(cmd, R.tv, on.first, g_sc.extent, on.tvMode, 0, false, {}, 0, true);
     else draw_screen(cmd, R.drc, on.second, g_sc.extent, on.secondMode, 0, false, {}, 0, true);
 }
@@ -3297,7 +3384,7 @@ bool present_frame_between() {
     }
     const Clock::time_point arrival = Clock::now();
     std::unique_lock<std::mutex> wl;
-    const bool direct = g_display_timing && (int)atOnce >= gen_multiplier();
+    const bool direct = !hdr::wanted() && g_display_timing && (int)atOnce >= gen_multiplier();
     auto show = [&](std::vector<FgShot> shots) {
         if (direct) {
             std::unique_lock<std::mutex> here;
@@ -3332,7 +3419,8 @@ bool present_frame_between() {
     }
     const int realAt = rp::real_slot(steps);
     if (planned) generate = steps - std::count(at, at + steps, FgPacer::kDrop) > 1;
-    FgOwn* const own = steps > 2 && (int)atOnce < steps ? fg_own_images(size, format) : nullptr;
+    if (hdr::wanted()) format = hdr::kBetween;
+    FgOwn* const own = hdr::wanted() || (steps > 2 && (int)atOnce < steps) ? fg_own_images(size, format) : nullptr;
     const bool padOnly = on.first.w < 0 && on.second_drawn && !on.backdrop;
     generate = generate && (padOnly ? !g_page_drawn && R.drc.dark <= 0 : on.tv && !on.hidden && !on.cut);
     auto time_of = [&](int slot) {

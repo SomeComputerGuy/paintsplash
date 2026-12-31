@@ -10,6 +10,7 @@
 #include "Cafe/HW/Latte/LatteAddrLib/LatteAddrLib.h"
 #include "game_state.h"
 #include "gx2/gx2.h"
+#include "hdr.h"
 #include "gx2_texture_regs.h"
 #include "surface_key.h"
 #include "mem_writes.h"
@@ -697,7 +698,7 @@ Surface* find_or_create_surface(const SurfaceDesc& desc, bool forRendering) {
         // a render target is one level: don't adopt a texture made first by sampling the address with
         // a mip chain (rendering would define level 0 only and mip-filtered reads would see the
         // never-rendered levels: black shadows for the session; original project efc9f66)
-        if (forRendering && s->mips > 1) continue;
+        if (forRendering && (s->mips > 1 || (hdr::final_picture(d) && s->fmt.convert == Convert::NONE))) continue;
         if (s->width == d.width && s->height == d.height && s->format == d.format && s->slices == d.slices &&
             (forRendering || s->mips >= d.mips || s->gpuWritten)) {
             if (forRendering) {
@@ -733,7 +734,7 @@ Surface* find_or_create_surface(const SurfaceDesc& desc, bool forRendering) {
     s->tileMode = d.tileMode;
     s->swizzle = d.swizzle;
     s->isDepth = d.isDepth;
-    s->fmt = d.isDepth && !forRendering ? comparison_format_info(d.format) : format_info(d.format, d.isDepth);
+    s->fmt = d.isDepth && !forRendering ? comparison_format_info(d.format) : forRendering && hdr::final_picture(d) ? hdr::final_format() : format_info(d.format, d.isDepth);
     if (s->fmt.format == VK_FORMAT_UNDEFINED) {
         LOG("[gfx] unsupported surface format %X", d.format);
         return nullptr;

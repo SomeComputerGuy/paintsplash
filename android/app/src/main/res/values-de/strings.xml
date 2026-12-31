@@ -45,6 +45,12 @@
     <string name="opt_shadows_hint">Nur nahe: keine weit weg von der Kamera. Aus: gar keine. Beides ist weniger Arbeit für schwächere Geräte.</string>
     <string name="opt_sharp_shadows">Schärfere Sonnenschatten</string>
     <string name="opt_sharp_shadows_hint">Sauberere Kanten bei den Schatten der Sonne. Mehr Arbeit für den Grafikchip und mehr Grafikspeicher.</string>
+    <string name="opt_hdr">HDR</string>
+    <string name="opt_hdr_hint">Zeigt Licht, das heller als Weiß ist, zum Beispiel am Himmel, an Lampen und in Effekten. Papier, Figuren und Text bleiben, wie sie sind. Bilder von Lossless Scaling enden bei Weiß.</string>
+    <string name="opt_hdr_white">HDR: Helligkeit von Weiß</string>
+    <string name="opt_hdr_white_hint">Wie hell Papier, Menüs und Text sind. Höher, wenn das Spiel in HDR zu dunkel wirkt, niedriger, wenn es zu hell ist.</string>
+    <string name="opt_hdr_no_display">Jetzt nicht möglich: Dieser Bildschirm hat kein HDR, oder HDR ist in seinen Einstellungen ausgeschaltet.</string>
+    <string name="opt_hdr_no_driver">Nicht möglich: Der Grafiktreiber bietet kein HDR-Bild an.</string>
     <string name="opt_aspect">Seitenverhältnis</string>
     <string name="opt_aspect_top">Seitenverhältnis des oberen Bildschirms</string>
     <string name="opt_aspect_tv">Seitenverhältnis des TV-Bilds</string>

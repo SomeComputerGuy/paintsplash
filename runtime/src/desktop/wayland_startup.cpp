@@ -92,6 +92,16 @@ const char* syncobj_support() {
 }  // namespace
 #endif
 
+bool only_there_hdr() {
+#if defined(__linux__) && !defined(__ANDROID__)
+    const char* driver = SDL_GetCurrentVideoDriver();
+    const char* there = std::getenv("WAYLAND_DISPLAY");
+    return driver && std::strcmp(driver, "x11") == 0 && there && *there && !std::getenv("SDL_VIDEO_DRIVER") && !std::getenv("SDL_VIDEODRIVER") && !std::getenv("GAMESCOPE_WAYLAND_DISPLAY");
+#else
+    return false;
+#endif
+}
+
 void configure() {
     const char* driver = SDL_GetCurrentVideoDriver();
     const bool wayland = driver && std::strcmp(driver, "wayland") == 0;

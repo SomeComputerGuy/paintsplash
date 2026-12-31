@@ -27,6 +27,7 @@
 #include "lossless.h"
 #include "options.h"
 #include "pointer.h"
+#include "wayland_startup.h"
 
 struct ANativeWindow {
     SDL_Window* sdl = nullptr;
@@ -122,6 +123,11 @@ constexpr SDL_WindowFlags kGraphics = SDL_WINDOW_VULKAN;
 SDL_WindowFlags flags() {
     const bool hidden = strcmp(SDL_GetCurrentVideoDriver(), "wayland") != 0;
     return kGraphics | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (hidden && !g_shown ? SDL_WINDOW_HIDDEN : 0);
+}
+
+// on X11 the driver's formats decide alone: gamescope offers HDR there
+bool display_has_hdr() {
+    return !strcmp(SDL_GetCurrentVideoDriver(), "x11") || SDL_GetBooleanProperty(SDL_GetWindowProperties(g_game.sdl), SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN, false);
 }
 
 void read_size(ANativeWindow& w) {
@@ -505,11 +511,14 @@ bool event(const SDL_Event& e) {
     }
 }
 
+gfx::HdrOffer hdr_offer() { return wayland_startup::only_there_hdr() ? gfx::HdrOffer::Yes : gfx::hdr_offer(); }
+
 void tick() {
     if (const float hz = refresh_rate(); gfx::native_window::g_display_rate.exchange(hz) != hz) {
         LOG("[window] the display shows %.2f pictures a second", hz);
         if (options::number("frame_rate", 0)) lossless::apply();
     }
+    if (g_game.sdl) gfx::set_hdr_display(display_has_hdr());
     const Uint64 now = SDL_GetTicks();
     if (g_resized && now - g_resized >= kSizeSettles) {
         g_resized = 0;

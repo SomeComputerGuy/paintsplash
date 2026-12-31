@@ -42,6 +42,12 @@
     <string name="opt_shadows_hint">Só próximas: nenhuma longe da câmara. Desligado: nenhuma sombra. Ambas dão menos trabalho a dispositivos mais fracos.</string>
     <string name="opt_sharp_shadows">Sombras do sol mais nítidas</string>
     <string name="opt_sharp_shadows_hint">Contornos mais limpos nas sombras criadas pelo sol. Mais trabalho para o chip gráfico e mais memória gráfica.</string>
+    <string name="opt_hdr">HDR</string>
+    <string name="opt_hdr_hint">Mostra a luz mais intensa do que o branco, por exemplo no céu, nas lâmpadas e nos efeitos. O papel, as personagens e o texto ficam iguais. As imagens do Lossless Scaling param no branco.</string>
+    <string name="opt_hdr_white">HDR: brilho do branco</string>
+    <string name="opt_hdr_white_hint">O brilho do papel, dos menus e do texto. Aumenta-o se o jogo parecer demasiado escuro em HDR, reduz se estiver demasiado claro.</string>
+    <string name="opt_hdr_no_display">Agora não é possível: este ecrã não tem HDR, ou o HDR está desligado nas definições do ecrã.</string>
+    <string name="opt_hdr_no_driver">Não é possível: o controlador gráfico não oferece imagem HDR.</string>
     <string name="opt_aspect">Proporção</string>
     <string name="opt_aspect_top">Proporção do ecrã superior</string>
     <string name="opt_aspect_tv">Proporção da imagem da TV</string>

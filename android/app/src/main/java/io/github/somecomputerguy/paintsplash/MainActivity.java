@@ -9,6 +9,7 @@ import android.system.ErrnoException;
 import android.system.Os;
 import android.util.Log;
 import android.util.TypedValue;
+import android.view.Display;
 import android.view.Gravity;
 import android.view.InputDevice;
 import android.view.KeyEvent;
@@ -145,6 +146,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             setenv("PAINTSPLASH_APP_VERSION", CrashLogs.appVersion(this));
             if (!MenuRules.recordThread(prefs.getInt("record_thread", 0))) setenv("PAINTSPLASH_RECORD_THREAD", "0");
             if (prefs.getBoolean("extra_thread", false)) setenv("PAINTSPLASH_EXTRA_THREAD", "1");
+            if (prefs.getBoolean("hdr", false)) setenv("PAINTSPLASH_HDR", "1");
             // 60 fps (generated): in-between frames made on the GPU (vk/reproj.cpp); goes before LSFG
             if (prefs.getBoolean("fps_generated", false)) setenv("PAINTSPLASH_FPS_GENERATED", String.valueOf(builtinMultiplier()));
             taskPerfLoaded = prefs.getBoolean("cs_task_perf", true);
@@ -226,6 +228,32 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         new GameDialog(this).title(R.string.opt_extra_thread).message(R.string.record_thread_restart)
                 .button(R.string.gpu_driver_later, null)
                 .button(R.string.res_restart_now, this::restartApp).show();
+    }
+
+    static final int HDR_WHITE = 200;
+    static final int[] HDR_WHITES = {80, 100, 120, 150, HDR_WHITE, 250, 300, 400, 500};
+
+    void setHdr(boolean on) {
+        prefs.edit().putBoolean("hdr", on).commit();
+        if (on == "1".equals(Os.getenv("PAINTSPLASH_HDR"))) return;
+        new GameDialog(this).title(R.string.opt_hdr).message(R.string.record_thread_restart)
+                .button(R.string.gpu_driver_later, null)
+                .button(R.string.res_restart_now, this::restartApp).show();
+    }
+
+    void setHdrWhite(int nits) {
+        prefs.edit().putInt("hdr_white", nits).apply();
+        SafeStart.option("hdr_white", nits);
+    }
+
+    /** whether the display the TV picture is on can show HDR: before the renderer gets its surface, and when a display changes */
+    private void tellHdrDisplay() {
+        Display d = tvOutput != null && tvOutput.showing() ? tvOutput.display() : getDisplay();
+        Display.HdrCapabilities can = d == null ? null : d.getHdrCapabilities();
+        boolean hdr = false;
+        if (can != null)
+            for (int type : can.getSupportedHdrTypes()) hdr |= type == Display.HdrCapabilities.HDR_TYPE_HDR10 || type == Display.HdrCapabilities.HDR_TYPE_HDR10_PLUS;
+        Native.setOption("hdr_display", hdr ? 1 : 0);
     }
 
     void askRestartForLanguage() {
@@ -1447,6 +1475,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         SafeStart.option("depth_of_field", prefs.getBoolean("depth_of_field", true) ? 1 : 0);
         SafeStart.option("shadows", shadows());
         SafeStart.option("sharp_shadows", prefs.getBoolean("sharp_shadows", false) ? 1 : 0);
+        SafeStart.option("hdr_white", prefs.getInt("hdr_white", HDR_WHITE));
         SafeStart.option("aniso", prefs.getBoolean("aniso", Native.getOption("aniso") != 0) ? 1 : 0);
         Native.setOption("vsync", prefs.getBoolean("vsync", false) ? 1 : 0);
         sendAspect();
@@ -1626,6 +1655,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             padWindow(null, 0, 0);
         }
         ownGamePad = pad;
+        tellHdrDisplay();
         if (away) {
             Native.setTvPhysical(tvOutput.width(), tvOutput.height());
             Native.surfaceChanged(tvOutput.surface());
@@ -1690,7 +1720,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     boolean onTv() { return tv || tvOutput != null && (tvOutput.elsewhere() || putDown()); }
 
-    void tvChanged() { if (!isDestroyed()) updateDrcDisplay(); }
+    void tvChanged() {
+        if (isDestroyed()) return;
+        updateDrcDisplay();
+        if (libraryLoaded && !replaced()) tellHdrDisplay();
+    }
 
     void tvShown() {
         applyControlsAppearance();

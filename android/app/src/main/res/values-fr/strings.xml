@@ -45,6 +45,12 @@
     <string name="opt_shadows_hint">Proches : aucune loin de la caméra. Non : aucune ombre. Les deux demandent moins de travail aux appareils modestes.</string>
     <string name="opt_sharp_shadows">Ombres du soleil plus nettes</string>
     <string name="opt_sharp_shadows_hint">Des bords plus propres pour les ombres du soleil. Demande plus de travail à la puce graphique et plus de mémoire graphique.</string>
+    <string name="opt_hdr">HDR</string>
+    <string name="opt_hdr_hint">Affiche la lumière plus vive que le blanc, par exemple dans le ciel, les lampes et les effets. Le papier, les personnages et le texte ne changent pas. Les images de Lossless Scaling s\'arrêtent au blanc.</string>
+    <string name="opt_hdr_white">HDR : luminosité du blanc</string>
+    <string name="opt_hdr_white_hint">Luminosité du papier, des menus et du texte. À augmenter si le jeu paraît trop sombre en HDR, à baisser s\'il est trop lumineux.</string>
+    <string name="opt_hdr_no_display">Impossible pour le moment : cet écran n\'a pas le HDR, ou le HDR est désactivé dans ses réglages.</string>
+    <string name="opt_hdr_no_driver">Impossible : le pilote graphique ne propose pas d\'image HDR.</string>
     <string name="opt_aspect">Format d\'image</string>
     <string name="opt_aspect_top">Format de l\'écran du haut</string>
     <string name="opt_aspect_tv">Format de l\'image du téléviseur</string>
