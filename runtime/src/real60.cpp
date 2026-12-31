@@ -33,7 +33,7 @@ const Code kSites[] = {
     {0x023288B8, "bla import.paintsplash.Real60RunSpeed"}, {0x023288E0, "bla import.paintsplash.Real60RunSpeedSet"},
     {0x0232AF00, "bla import.paintsplash.Real60AirSpeed"}, {0x0232AF5C, "bla import.paintsplash.Real60AirSpeed"}, {0x023355A8, "bla import.paintsplash.Real60AirStops"},
     {0x02330510, "bla import.paintsplash.Real60SlopeStops"}, {0x02329044, "bla import.paintsplash.Real60WalkWaits"}, {0x023290A0, "bla import.paintsplash.Real60WalkWaits"},
-    {0x0231D184, "bla import.paintsplash.Real60MarioStopped"}, {0x0231D22C, "bla import.paintsplash.Real60MarioWay"}, {0x0231C8B0, "bla import.paintsplash.Real60Add_31_31_11"},
+    {0x0231D184, "bla import.paintsplash.Real60MarioStopped"}, {0x0231D22C, "bla import.paintsplash.Real60MarioWay"}, {0x0231C8B0, "bla import.paintsplash.Real60Add_31_31_11"}, {0x02321380, "bla import.paintsplash.Real60Add_1_1_0"},
     {0x02280224, "bla import.paintsplash.Real60ItemFloor"}, {0x0228DAB8, "bla import.paintsplash.Real60FigureMeets"},
     {0x022C42C8, "bla import.paintsplash.Real60ItemBorn"},
     {0x02415DD0, "bla import.paintsplash.Real60Up_0_12"},
@@ -346,6 +346,7 @@ const Rounds kRounds[] = {
     {0x0217D604, "stwu r1,-200(r1)", 0},
     {0x0219001C, "stwu r1,-424(r1)", 1},
     {0x021A2D5C, "stwu r1,-288(r1)", 0},
+    {0x022E21E4, "stwu r1,-48(r1)", 0},  // an enemy that stands waits for Mario
     {0x022E2748, "mflr r0", 0},
     {0x0230F158, "mflr r0", 0},
     {0x02314CAC, "mflr r0", 0},
@@ -1292,7 +1293,8 @@ HLE(paintsplash, Real60OtherPlaceBefore) { c->r[3] = place_before(c, c->r[3], kO
 // What an item meets (floor, walls) and what follows from it are decided once in a whole step, at its end and over its whole way, as with 30 pictures: a card out of a block is still lower than the
 // top of the block in the middle of a step, as the block jumps as well, and would be put down on it. Until the step is whole the item only shows where it would stand and goes on from where it was.
 namespace {
-constexpr release::Code kMeets{0x022806B8}, kDecides{0x022601E0};
+constexpr release::Code kMeets{0x022806B8}, kDecides{0x022601E0}, kFigureEnds{0x022EA860};
+constexpr uint32_t kEnds = 60, kTouched = 900;  // what touches it in this picture, one bit for each kind
 constexpr uint32_t kJumpTicks = 20, kJumpKind = 24, kItemMotion = 2384, kFalls = 0, kFirstCount = 16;
 constexpr uint32_t kTable = 2420;
 constexpr std::array<uint32_t, 2> kMet[] = {{kPlace, 3}, {884, 1}, {1324, 1}, {1352, 2}, {2648, 32}};  // what an item keeps of what it met, in words; the place comes first
@@ -1409,8 +1411,10 @@ HLE(paintsplash, Real60ItemMeets) {
     with_whole_steps(c, kMeets, {world, item});
 }
 
+// After the move an enemy looks whether Mario is near enough or gone, and takes on another state: once, at the end of the whole step. Only a touch counts at once, it may be over at the end.
 HLE(paintsplash, Real60ItemDecides) {
     const uint32_t object = c->r[3];
+    if (half_step() && splits() && !ld32(object + kTouched) && ld32(ld32(object + kTable) + kEnds) == kFigureEnds) return;
     const auto at = splits() ? g_items.find(object) : g_items.end();
     if (at == g_items.end() || at->second.picture != g_picture || at->second.table != ld32(object + kTable)) {
         guest_call(c, kDecides, {object});
@@ -1425,11 +1429,11 @@ HLE(paintsplash, Real60ItemDecides) {
     if (i.swapped) swap_last_place(object, i);
 }
 
-// The same for enemies and other figures (not Mario and his companions): in open sub-steps they keep what they met in the whole step before. Their states still run in every picture, as they also
+// The same for enemies and other figures (not Mario and his companions): in open sub-steps they keep what they met in the whole step before. Their states run in every picture, as they also
 // answer hits.
 namespace {
-constexpr release::Code kFigureMeets{0x0227EF78}, kFigureEnds{0x022EA860};
-constexpr uint32_t kEnds = 60, kMeetsHow = 940, kMeetsByRays = 2, kMarks = 1324, kMarksMet = 0x001F0000, kMarksStay = 0x00010000, kFound = 912, kFoundWords = 5;  // 0x00020000 and 0x00040000: has just landed, has just left the floor
+constexpr release::Code kFigureMeets{0x0227EF78};
+constexpr uint32_t kMeetsHow = 940, kMeetsByRays = 2, kMarks = 1324, kMarksMet = 0x001F0000, kMarksStay = 0x00010000, kFound = 912, kFoundWords = 5;  // 0x00020000 and 0x00040000: has just landed, has just left the floor
 
 // Mario moves a body of his own from where it is to where he wants to go; it slides along the walls and stops at ceilings. All sub-steps start from where it was when the whole step began and go
 // the way since then in one piece; those before the end only show where he would stand and leave the marks of what he met to the last one.
@@ -1635,11 +1639,14 @@ HLE(paintsplash, Real60WalkWaits) {
     c->f[13].ps0 = c->f[13].ps1 = (float)left;
 }
 
-// Mario changes from standing to walking to running at the beginning of a picture of the game, and gets faster by another part in each: a change asked for inside a whole step waits for the next one.
+// Mario and all other figures change their state (from standing to walking to running) at the beginning of a picture of the game: a change asked for inside a whole step waits for the next one.
 HLE(paintsplash, Real60StateWaits) {
     constexpr uint32_t kLocked = 0x564;
-    static uint32_t seen = 0;  // the picture in which this was asked last: a change that is to happen at once comes here again
-    if (splits() && c->r[29] == mario() && std::exchange(seen, g_picture) != g_picture && !g_rounds && c->r[11] != c->r[3]) {
+    static thread_local uint32_t seen = 0, asked = 0;  // the picture in which this was asked last, for whom: a change that is to happen at once comes here again; figures run on several threads
+    const bool again = asked == c->r[29] && seen == g_picture;
+    seen = g_picture;
+    asked = c->r[29];
+    if (splits() && !again && !g_rounds && c->r[11] != c->r[3]) {
         cr_set_u(c, 0, 0, 0);
         return;
     }
@@ -3232,6 +3239,7 @@ REAL60_ADD(3, 7, 31)
 REAL60_ADD(3, 9, 31)
 REAL60_ADD(3, 11, 30)
 REAL60_ADD(31, 31, 11)
+REAL60_ADD(1, 1, 0)
 REAL60_ADD(3, 12, 31)
 REAL60_ADD(3, 13, 31)
 REAL60_ADD(7, 8, 31)
