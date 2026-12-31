@@ -26,10 +26,10 @@ constexpr uint32_t kCards = 280, kCardPlaces = 99, kItems = 184, kItemNumber = 8
 constexpr uint32_t kItemPaint = 24, kItemPaintSize = 8;
 constexpr uint32_t kPaint = 260, kMostPaint = 276, kColours = 3;
 constexpr std::string_view kPainted = "_100", kCard = "PNL_", kReplica = "PNL_SMPL_";
-const release::Data kPouch{0x100B5F54}, kField{0x100B5EEC};
+const release::Data kPouch{0x100B5F54}, kField{0x100B5EEC}, kPlayers{0x100B5EF0};
 constexpr uint32_t kShopState = 0x38, kShopOffers = 0x84, kShopPrices = 0x4C, kShopFirst = 0x94, kShopEnd = 0x98, kShopPlaces = 66, kShopOpens = 2, kOfferItem = 16, kItemPrice = 20;
 const release::Data kAlign{0x10092A74}, kPriceText{0x10090B44}, kPriceLabel{0x10090BDC};
-constexpr uint32_t kCardSlots = 0x41C;
+constexpr uint32_t kCardSlots = 0x41C, kCleared = 0x60, kCourse = 4, kBowsersCastle = 0x4B50 /* KP */, kForbidden = 0xD38, kLeaving = 0x100;
 const release::Code kSetText{0x02633A30}, kIsOnSale{0x0261EB0C};
 constexpr uint32_t kDealerState = 0x38, kDealerCells = 0xD8, kDealerNextCells = 0xE8, kDealerPage = 0xFC, kDealerFirst = 0x104, kDealerEnd = 0x108, kDealerThing = 0x110, kDealerPrice = 0x118, kDealerPlaces = 10, kDealerOpens = 30, kDealerTurnsPage = 60, kGamePad = 0x647263;
 const release::Data kDealerLabel{0x10091540};
@@ -51,7 +51,7 @@ constexpr uint32_t kSpinPrice = 0x20, kFacesPrice = 0x34, kSlowPrice = 0x38, kNu
 constexpr std::string_view kSpinLesson = "btl/event/as_btl_event_tn_ba_01", kLessons = "btl/event/as_btl_event_tn_";
 const release::Data kBattleUi{0x100B5F44}, kAlignCoins{0x10092A78}, kSpinButton{0x1001EBFC}, kFacesButton{0x10020988}, kSlowButton{0x1002095C}, kButtonCoins{0x1001ED90}, kButtonShadow{0x1001EB04}, kCoinsLabel{0x1001EC14};
 const release::Code kBattleNumbers{0x021EC81C};
-std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_no_kamek{false}, g_spin{false}, g_strike{false}, g_things{false}, g_shop{false}, g_fill_by_hearts{false}, g_fill_by_mushrooms{false}, g_keep_hp{false}, g_keep{false}, g_attacks{false}, g_blocks{false}, g_replicas{false}, g_stock{false}, g_copies{false}, g_spin_things{false};
+std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_no_kamek{false}, g_spin{false}, g_strike{false}, g_things{false}, g_shop{false}, g_fill_by_hearts{false}, g_fill_by_mushrooms{false}, g_keep_hp{false}, g_keep{false}, g_attacks{false}, g_blocks{false}, g_replicas{false}, g_stock{false}, g_copies{false}, g_spin_things{false}, g_leave{false};
 std::atomic<int> g_scraps{1}, g_card_slots{1};
 struct Thing {
     uint32_t real, replica, painted;
@@ -290,7 +290,7 @@ void hurt(uint32_t unit, double hp) { stf32(unit + kUnitHp, unlimited() && unit 
 }
 
 std::string patch() {
-    char text[4096];
+    char text[5120];
     snprintf(text, sizeof text, R"ASM([CheatCode]
 moduleMatches = 0x7467d6cf, 0xca6b9a52
 .origin = codecave
@@ -371,6 +371,13 @@ b 0x%08X
 0x%08X = bla import.paintsplash.FieldBattleCardSlots
 0x%08X = bla import.paintsplash.ScriptBattleCardSlots
 0x%08X = bla import.paintsplash.MapBattleCardSlots
+0x%08X = bla import.paintsplash.LeavesRoom
+0x%08X = bla import.paintsplash.LeavesByButton
+0x%08X = bla import.paintsplash.LeavesByAction
+0x%08X = bla import.paintsplash.LeavesByMenu
+0x%08X = bla import.paintsplash.LeavesByMenu
+0x%08X = bla import.paintsplash.LeavesByHint
+0x%08X = bla import.paintsplash.LeavesClearedLevel
 )ASM", release::code(0x02212230), release::code(0x02212294), release::code(0x02181270), release::code(0x021814D0), release::code(0x022CB468), release::code(0x02211048), release::code(0x0221222C), release::code(0x02212290),
              release::code(0x02212320), release::code(0x0218126C), release::code(0x021814CC), release::code(0x022CB464),
              release::code(0x0261F2FC), release::code(0x02621F7C), release::code(0x0261F3DC), release::code(0x0262332C), release::code(0x026233D0),
@@ -381,7 +388,8 @@ b 0x%08X
              release::code(0x0231F770), release::code(0x0213DD40), release::code(0x02144274), release::code(0x0213C458), release::code(0x022C7374),
              release::code(0x022B3A28), release::code(0x022B3B08),
              release::code(0x021EC878), release::code(0x021A5830), release::code(0x024C43A4),
-             release::code(0x022B3CDC), release::code(0x022B5580), release::code(0x02488CFC), release::code(0x0248875C), release::code(0x0263C93C));
+             release::code(0x022B3CDC), release::code(0x022B5580), release::code(0x02488CFC), release::code(0x0248875C), release::code(0x0263C93C),
+             release::code(0x022B2068), release::code(0x022B26B8), release::code(0x0229C4F0), release::code(0x022A590C), release::code(0x0241D168), release::code(0x02571BBC), release::code(0x0241D14C));
     return text;
 }
 
@@ -392,7 +400,7 @@ void set_option(std::string_view name, int value) {
         {"cheat_strike", &g_strike}, {"cheat_hearts", &g_fill_by_hearts}, {"cheat_mushrooms", &g_fill_by_mushrooms},
         {"cheat_hp", &g_keep_hp}, {"cheat_keep", &g_keep}, {"cheat_attack", &g_attacks}, {"cheat_block", &g_blocks},
         {"cheat_replicas", &g_replicas}, {"cheat_stock", &g_stock}, {"cheat_copies", &g_copies},
-        {"cheat_spin_things", &g_spin_things},
+        {"cheat_spin_things", &g_spin_things}, {"cheat_leave_level", &g_leave},
     };
     if (hard_mode::set_option(name, value)) return;
     if (name == "cheat_scraps") {
@@ -412,6 +420,15 @@ void set_option(std::string_view name, int value) {
     reshuffled::set_option(name, value);
 }
 int shop_price(uint32_t item) { return shop() ? 0 : (int16_t)ld16(item + kItemPrice); }
+static bool leaves_any_level() {
+    const uint32_t pouch = ld32(kPouch);
+    return g_on.load(std::memory_order_relaxed) && g_leave.load(std::memory_order_relaxed) && ok(pouch, kPouchSize) && ld16(pouch + kCourse) != kBowsersCastle;
+}
+bool level_can_be_left(uint32_t field) {
+    if (ld8(field + kCleared)) return true;
+    const uint32_t players = ld32(kPlayers), list = ok(players, 0x10) ? ld32(players + 0xC) : 0, first = ok(list, 4) ? ld32(list) : 0, mario = ok(first, 8) ? ld32(first + 4) : 0;
+    return leaves_any_level() && ok(mario, kForbidden + 4) && !(ld32(mario + kForbidden) & kLeaving);
+}
 bool enabled() { return g_on.load(std::memory_order_relaxed); }
 bool attacks_are_perfect() { return g_on.load(std::memory_order_relaxed) && g_attacks.load(std::memory_order_relaxed); }
 bool paints_cards() { return cards(); }
@@ -618,6 +635,19 @@ HLE(paintsplash, HpChanges) {
 
 HLE(paintsplash, MarioHit) { hurt(c->r[28], c->f[29].ps0); }
 HLE(paintsplash, MarioDrained) { hurt(c->r[28], c->f[10].ps0); }
+
+// Archipelago for Color Splash (MIT) found these places
+// The start of a room forbids the button while the level is not cleared; scripts can forbid it too, and that stays.
+HLE(paintsplash, LeavesRoom) { c->r[0] = ld8(c->r[30] + kCleared) || leaves_any_level(); }
+HLE(paintsplash, LeavesByButton) { c->r[0] = level_can_be_left(c->r[3]); }
+HLE(paintsplash, LeavesByAction) { c->r[11] = level_can_be_left(c->r[12]); }
+HLE(paintsplash, LeavesByMenu) { c->r[0] = level_can_be_left(c->r[12]); }
+HLE(paintsplash, LeavesByHint) { c->r[9] = level_can_be_left(c->r[12]); }
+
+HLE(paintsplash, LeavesClearedLevel) {
+    const uint32_t field = ld32(kField);
+    c->cr[2] = !c->r[3] && !(ok(field, kCleared + 4) && level_can_be_left(field));
+}
 
 HLE(paintsplash, GuardJudged) {
     const uint32_t guard = c->r[3], attack = c->r[27], unit = c->r[28], part = c->r[29];

@@ -863,5 +863,7 @@
     <string name="opt_cheat_level_paint_hint">Adds 30 extra max paint for each Hammer Scrap level.</string>
     <string name="opt_cheat_fast_mario">Fast Mario</string>
     <string name="opt_cheat_fast_mario_hint">Mario moves faster when walking and running.</string>
+    <string name="opt_cheat_leave_level">Leave a level at any time</string>
+    <string name="opt_cheat_leave_level_hint">Go back to the world map from a level you haven\'t finished. Not in Black Bowser\'s Castle or where the story keeps you. Works from the next room on.</string>
     <string name="third_party_deprecated">Warning: Mods by others are untested and will be removed in an upcoming version.</string>
 </resources>

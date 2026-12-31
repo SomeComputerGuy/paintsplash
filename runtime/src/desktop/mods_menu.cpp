@@ -198,7 +198,7 @@ std::vector<Row> rows() {
                                  "cheat_hp", "cheat_hearts", "cheat_mushrooms",
                                  "unused_cards", "cheat_keep", "cheat_cards", "cheat_replicas", "cheat_copies", "cheat_spin_things", "cheat_boss_spin",
                                  "cheat_shop", "cheat_stock", "cheat_coins", "cheat_paint", "cheat_level_paint",
-                                 "cheat_fast_mario"}) {
+                                 "cheat_fast_mario", "cheat_leave_level"}) {
             all.push_back(sub(name));
             if (!strcmp(name, "cheat_cards") && options::saved(name, 0)) all.push_back(sub("cheat_things"));
             if (!strcmp(name, "cheat_partner_dmg")) all.push_back(card_slots());

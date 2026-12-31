@@ -137,6 +137,7 @@
 - Hammer Scraps x2, x5 or x10
 - More paint on level up
 - Fast Mario
+- Leave a level at any time
 
 ## Mods by others (deprecated)
 

@@ -867,5 +867,7 @@
     <string name="opt_cheat_level_paint_hint">ハンマープレートのレベルごとに最大ペンキが30増えます。</string>
     <string name="opt_cheat_fast_mario">マリオの移動速度アップ</string>
     <string name="opt_cheat_fast_mario_hint">マリオの歩きや走りが速くなります。</string>
+    <string name="opt_cheat_leave_level">いつでもステージから出る</string>
+    <string name="opt_cheat_leave_level_hint">クリアしていないステージからもワールドマップに戻れます。黒いクッパの城と、ストーリー上出られない場所は除きます。次の場所に移動してから使えます。</string>
     <string name="third_party_deprecated">警告：ほかの人が作ったModは未検証であり、今後のバージョンで削除される予定です。</string>
 </resources>

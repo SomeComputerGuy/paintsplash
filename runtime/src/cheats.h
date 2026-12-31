@@ -8,6 +8,7 @@ std::string patch();
 void set_option(std::string_view name, int value);
 int shop_price(uint32_t item);
 bool enabled();
+bool level_can_be_left(uint32_t field);
 bool paints_cards();
 bool keeps_cards();
 bool keeps_hp();

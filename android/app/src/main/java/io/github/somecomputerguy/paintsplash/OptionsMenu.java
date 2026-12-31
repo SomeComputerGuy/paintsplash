@@ -1790,6 +1790,8 @@ final class OptionsMenu extends Dialog {
             toggle(R.string.opt_cheat_level_paint, R.string.opt_cheat_level_paint_hint, modBool("cheat_level_paint", false), on -> setModBool("cheat_level_paint", on));
             indentNext = true;
             toggle(R.string.opt_cheat_fast_mario, R.string.opt_cheat_fast_mario_hint, modBool("cheat_fast_mario", false), on -> setModBool("cheat_fast_mario", on));
+            indentNext = true;
+            toggle(R.string.opt_cheat_leave_level, R.string.opt_cheat_leave_level_hint, modBool("cheat_leave_level", false), on -> setModBool("cheat_leave_level", on));
         }
 
         group(R.string.opt_group_third_party);

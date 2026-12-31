@@ -860,5 +860,7 @@
     <string name="opt_cheat_level_paint_hint">Добавляет 30 дополнительной максимальной краски за каждый уровень молоточков.</string>
     <string name="opt_cheat_fast_mario">Быстрый Марио</string>
     <string name="opt_cheat_fast_mario_hint">Марио быстрее ходит и бегает.</string>
+    <string name="opt_cheat_leave_level">Выход с уровня в любой момент</string>
+    <string name="opt_cheat_leave_level_hint">Возвращайтесь на карту мира с непройденного уровня. Не работает в замке чёрного Боузера и там, где вас удерживает сюжет. Действует со следующей зоны.</string>
     <string name="third_party_deprecated">Предупреждение: моды других авторов не тестировались и будут удалены в следующей версии.</string>
 </resources>

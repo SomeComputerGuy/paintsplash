@@ -873,5 +873,7 @@
     <string name="opt_cheat_level_paint_hint">Fügt 30 zusätzliche maximale Farbe für jedes Hammerpappen-Level hinzu.</string>
     <string name="opt_cheat_fast_mario">Schneller Mario</string>
     <string name="opt_cheat_fast_mario_hint">Mario bewegt sich beim Gehen und Laufen schneller.</string>
+    <string name="opt_cheat_leave_level">Level jederzeit verlassen</string>
+    <string name="opt_cheat_leave_level_hint">Kehre auch aus einem nicht abgeschlossenen Level zur Weltkarte zurück. Nicht in der Festung des schwarzen Bowsers und nicht, wo dich die Geschichte festhält. Gilt ab dem nächsten Raum.</string>
     <string name="third_party_deprecated">Warnung: Mods von anderen sind ungetestet und werden in einer kommenden Version entfernt.</string>
 </resources>

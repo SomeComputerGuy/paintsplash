@@ -410,6 +410,7 @@ Switch them on and off while you play. Back up your save first.
 - **Hammer Scraps:** each one counts 2, 5 or 10 times
 - **More paint on level up:** adds 30 extra max paint for each Hammer Scrap level
 - **Fast Mario:** Mario moves faster when walking and running
+- **Leave a level at any time:** go back to the world map from a level you haven't finished, except in Black Bowser's Castle and where the story keeps you
 
 **Mods by others** (**Settings > Mods > Mod packs**, deprecated)
 

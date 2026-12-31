@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include "cheats.h"
 
 #include "cut_top.h"
 #include "drc_fade.h"
@@ -78,7 +79,7 @@ uint32_t read() {
     if (ok(field)) {
         if (ld32(field + 0x68)) s |= kTitle;
         if (ld32(field + 0x38) == kFieldPlaying && ld32(field + 0x3C) == kFieldPlaying) s |= kPlaying;
-        if ((s & kPlaying) && player_ready()) s |= ld8(field + 0x60) ? kReady | kCanLeave : kReady;
+        if ((s & kPlaying) && player_ready()) s |= cheats::level_can_be_left(field) ? kReady | kCanLeave : kReady;
     }
     if (ok(menu) && ld32(menu)) s |= ld32(menu) == 2 ? kMenu | kMenuOpen : kMenu;
     uint32_t drawing = ok(scenes) ? ld32(scenes + 0x108) : 0;

@@ -873,5 +873,7 @@
     <string name="opt_cheat_level_paint_hint">Añade 30 de pintura máxima extra por cada nivel de mejoras de martillo.</string>
     <string name="opt_cheat_fast_mario">Mario rápido</string>
     <string name="opt_cheat_fast_mario_hint">Mario se mueve más rápido al caminar y correr.</string>
+    <string name="opt_cheat_leave_level">Salir de un nivel en cualquier momento</string>
+    <string name="opt_cheat_leave_level_hint">Vuelve al mapa del mundo desde un nivel sin terminar. No funciona en el castillo de Bowser negro ni donde la historia te retiene. Funciona a partir de la siguiente zona.</string>
     <string name="third_party_deprecated">Advertencia: Los mods de otras personas no están probados y se eliminarán en una próxima versión.</string>
 </resources>

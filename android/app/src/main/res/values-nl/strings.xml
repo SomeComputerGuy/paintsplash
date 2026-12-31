@@ -864,5 +864,7 @@
     <string name="opt_cheat_level_paint_hint">Voegt 30 extra maximale verf toe voor elk Hamer-EP-level.</string>
     <string name="opt_cheat_fast_mario">Snelle Mario</string>
     <string name="opt_cheat_fast_mario_hint">Mario beweegt sneller tijdens het lopen en rennen.</string>
+    <string name="opt_cheat_leave_level">Een level altijd verlaten</string>
+    <string name="opt_cheat_leave_level_hint">Ga terug naar de wereldkaart vanuit een level dat nog niet af is. Niet in het kasteel van zwarte Bowser of waar het verhaal je vasthoudt. Werkt vanaf het volgende gebied.</string>
     <string name="third_party_deprecated">Waarschuwing: Mods van anderen zijn ongetest en worden in een komende versie verwijderd.</string>
 </resources>
