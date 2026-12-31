@@ -54,6 +54,7 @@ enum Op : uint32_t {
     OP_LEAVE,
     OP_COME_BACK,
     OP_SHADOW_BLOCKS,
+    OP_STILL_PICTURE,   // still_picture.h: 0 begin, 1 draw for payload[1] ms, 2 end
     OP_COUNT
 };
 
@@ -73,6 +74,8 @@ void set_regs(uint32_t first, const uint32_t* values, uint32_t count);
 void warm_while_held();
 void show_again();
 void show_page();
+void still_picture(uint32_t what, uint32_t ms);
+bool picture_kept();
 void leave();
 void come_back();
 void drain_render();

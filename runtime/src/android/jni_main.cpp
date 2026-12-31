@@ -18,6 +18,7 @@
 
 #include "../build_info.h"
 #include "../audio_out.h"
+#include "../best_settings.h"
 #include "../disc/wua.h"
 #include "game_check.h"
 #include "../gameid.h"
@@ -652,6 +653,33 @@ JNI_FN(void, setPaused)(JNIEnv*, jclass, jboolean paused) {
     ss::set_pause(ss::kPauseBackground, paused);
     if (paused && g_started && gfx::low_memory()) ss::wait_left(300);
     if (paused && g_started) gfx::save_caches();
+}
+
+JNI_FN(jobjectArray, bestOptions)(JNIEnv* env, jclass) {
+    const std::vector<std::string>& all = best_settings::options();
+    jobjectArray out = env->NewObjectArray((jsize)all.size(), env->FindClass("java/lang/String"), nullptr);
+    for (size_t i = 0; out && i < all.size(); i++) env->SetObjectArrayElement(out, (jsize)i, env->NewStringUTF(all[i].c_str()));
+    return out;
+}
+JNI_FN(jboolean, bestStart)(JNIEnv* env, jclass, jintArray now, jboolean two) {
+    const std::vector<std::string>& all = best_settings::options();
+    std::vector<jint> v((size_t)env->GetArrayLength(now));
+    env->GetIntArrayRegion(now, 0, (jsize)v.size(), v.data());
+    best_settings::Values values;
+    for (size_t i = 0; i < std::min(v.size(), all.size()); i++) values[all[i]] = v[i];
+    return best_settings::start(values, two);
+}
+JNI_FN(void, bestStop)(JNIEnv*, jclass) { best_settings::stop(); }
+JNI_FN(jintArray, bestReport)(JNIEnv* env, jclass) {
+    const best_settings::Report r = best_settings::report();
+    std::vector<jint> v = {(jint)r.state, r.percent, r.left, r.fps};
+    for (const std::string& o : best_settings::options()) {
+        const auto it = r.values.find(o);
+        v.push_back(it == r.values.end() ? INT32_MIN : it->second);
+    }
+    jintArray out = env->NewIntArray((jsize)v.size());
+    if (out) env->SetIntArrayRegion(out, 0, (jsize)v.size(), v.data());
+    return out;
 }
 JNI_FN(void, setMenuPause)(JNIEnv*, jclass, jboolean on) { ss::set_pause(ss::kPauseMenu, on); }
 

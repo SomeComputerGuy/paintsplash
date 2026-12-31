@@ -21,6 +21,7 @@
 #include "../ui/settings_view.h"
 #include "../ui/texts.h"
 #include "../vk/vk_window.h"
+#include "best_menu.h"
 #include "chooser.h"
 #include "controls_menu.h"
 #include "desktop.h"
@@ -287,7 +288,7 @@ std::vector<Row> graphics() {
     Row two = refilling(toggle("pc_two_windows", "pc_two_windows_hint", "two_windows", windows::count() == 2));
     two.hint = text("pc_two_windows_hint", {second_window_key()});
     const Row profile{.kind = Row::Choice, .label = text("opt_profile"), .hint = text("opt_profile_hint"), .values = profiles::names(), .at = profiles::chosen(), .act = profiles::choose};
-    std::vector<Row> rows = {heading("opt_group_picture"), profile, page("opt_page_res", text("opt_page_res_hint"), resolutions),
+    std::vector<Row> rows = {heading("opt_group_picture"), profile, best_menu::row(scale_name), page("opt_page_res", text("opt_page_res_hint"), resolutions),
             aspect(),
             rate, lossless::row(), page("opt_page_quality", text("opt_page_quality_hint"), quality),
             overlay::row(), heading("opt_page_screen"),
@@ -606,6 +607,7 @@ Wish tick() {
     controls_menu::tick();
     files_menu::tick();
     update_menu::tick();
+    best_menu::tick();
     const bool opened = !unseen && g_view.unseen();
     if (opened) {
         g_same_page = false;
@@ -641,6 +643,7 @@ void close(bool back_to_game) {
     controls_menu::reset();
     files_menu::reset();
     update_menu::reset();
+    best_menu::reset();
     g_dropped.clear();
     g_window = nullptr;
     if (!g_view.bare) menu_audio::play(ui::Sound::Close);

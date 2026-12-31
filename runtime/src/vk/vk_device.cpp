@@ -4391,6 +4391,7 @@ uint64_t compile_ms();
 extern uint64_t g_draws_left_out;
 
 void descriptor_cache_trim();
+void drop_still_window();
 
 // TV image dumps requested ahead of time (save state thumbnails and checks)
 static std::mutex g_tv_dump_mu;
@@ -4426,6 +4427,7 @@ void take_tv_dumps() {
 // performance overlay: game frame times over one-second windows, and running totals for the average
 static std::mutex g_perf_mu;
 static float g_perf[kPerfStats];
+static std::deque<float> g_recent_fps;  // of the last seconds of play
 static void perf_frame() {
     using clk = std::chrono::steady_clock;
     static clk::time_point last{}, windowStart{};
@@ -4461,6 +4463,8 @@ static void perf_frame() {
         g_perf[2] = (float)maxMs;
         g_perf[3] = (float)((p - presents0) / el);
         g_perf[4] = fg::loaded() ? fg::gpu_ms() : 0.0f;
+        if (maxMs <= 1000) g_recent_fps.push_back(g_perf[0]);
+        if (g_recent_fps.size() > 10) g_recent_fps.pop_front();
         if (platform::detailed_log()) LOG("[perf] game %.1f fps, frame %.1f ms, max %.1f, late %d", g_perf[0], g_perf[1], g_perf[2], late);
         late = 0;
         presents0 = p;
@@ -4469,6 +4473,18 @@ static void perf_frame() {
         frames = 0;
     }
 }
+float recent_fps() {
+    std::vector<float> all;
+    {
+        std::lock_guard<std::mutex> lk(g_perf_mu);
+        all.assign(g_recent_fps.begin(), g_recent_fps.end());
+    }
+    if (all.size() < 3) return 0;
+    std::nth_element(all.begin(), all.begin() + all.size() / 2, all.end());
+    return all[all.size() / 2];
+}
+float between_ms() { return rp::enabled() ? rp::gpu_ms() : fg::loaded() ? fg::gpu_ms() : 0; }
+bool between_on() { return gen_on(); }
 const char* driver_info() { return R.driverInfo.c_str(); }
 const char* gpu_name() { return R.device ? R.props.deviceName : ""; }
 
@@ -4531,6 +4547,87 @@ void show_again() {
         g_showing_again = false;
     }
     if (g_unshown & kDrcWindow) present_drc_window();
+}
+
+namespace {
+struct StillWindow {
+    Image img;
+    VkImageView view = VK_NULL_HANDLE;
+    VkFramebuffer fb = VK_NULL_HANDLE;
+    uint64_t life = 0;
+} g_still;
+
+// the work the display's picture is, without a display
+void draw_still_window() {
+    const std::unique_lock<std::mutex> wl = window_for_drawing();
+    if (!g_sc.sc || !g_sc.pass || !g_sc.pipeline) return;
+    if (!g_still.fb || g_still.life != g_sc.life) {
+        drop_still_window();
+        if (!create_image(g_still.img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, g_sc.format, g_sc.extent.width, g_sc.extent.height, 1, 1, 1, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, false, false, false)) return;
+        g_still.view = make_view(g_still.img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
+        VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
+        fi.renderPass = g_sc.pass;
+        fi.attachmentCount = 1;
+        fi.pAttachments = &g_still.view;
+        fi.width = g_sc.extent.width;
+        fi.height = g_sc.extent.height;
+        fi.layers = 1;
+        VK_CHECK(vkCreateFramebuffer(R.device, &fi, nullptr, &g_still.fb));
+        g_still.life = g_sc.life;
+    }
+    if (R.tv.img.image) prepare(R.tv.img, Use::SAMPLED);
+    if (R.drc.img.image) prepare(R.drc.img, Use::SAMPLED);
+    end_pass();
+    VkCommandBuffer cmd = command_buffer();
+    VkClearValue clear{};
+    VkRenderPassBeginInfo bi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
+    bi.renderPass = g_sc.pass;
+    bi.framebuffer = g_still.fb;
+    bi.renderArea = {{0, 0}, g_sc.extent};
+    bi.clearValueCount = 1;
+    bi.pClearValues = &clear;
+    vkCmdBeginRenderPass(cmd, &bi, VK_SUBPASS_CONTENTS_INLINE);
+    const VkViewport vp{0, 0, (float)g_sc.extent.width, (float)g_sc.extent.height, 0, 1};
+    vkCmdSetViewport(cmd, 0, 1, &vp);
+    vkCmdSetScissor(cmd, 0, 1, &bi.renderArea);
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_sc.pipeline);
+    if (g_tv_rect.w >= 0) draw_screen(cmd, R.tv, g_tv_rect, g_sc.extent, tv_fit_mode(), 0, false, {}, 0, false, g_sc.pipeline, g_sc.pipelineFast);
+    if (g_drc_visible) draw_screen(cmd, R.drc, g_drc_rect, g_sc.extent, only_picture_mode(), 0, false, {}, 0, false, g_sc.pipeline, g_sc.pipelineFast);
+    vkCmdEndRenderPass(cmd);
+}
+}  // namespace
+
+void drop_still_window() {
+    if (g_still.fb || g_still.view)
+        on_complete([fb = g_still.fb, view = g_still.view] {
+            vkDestroyFramebuffer(R.device, fb, nullptr);
+            vkDestroyImageView(R.device, view, nullptr);
+        });
+    if (g_still.img.image) retire_image(g_still.img);
+    g_still = {};
+}
+
+// swap() for a picture of still_picture.h: nothing is shown or counted, the game's flips do not see it
+void close_still_picture() {
+    static uint64_t before = 0;
+    end_pass();
+    R.frame++;
+    take_shown_tv();
+    draw_still_window();
+    const uint64_t id = submit();
+    if (rec::enabled()) {
+        // as in play, the next picture is recorded while the graphics chip draws this one
+        const uint64_t done = std::exchange(before, id);
+        std::unique_lock<std::mutex> lk(g_record_mutex);
+        g_record_cv.wait(lk, [done] { return g_record_finished_id >= done; });
+    } else {
+        wait_idle();
+    }
+    latch_resolution_scale();
+    evict_unused_textures(false);
+    trim_upload_chunks();
+    descriptor_cache_trim();
+    R.picture++;
 }
 
 void leave() {

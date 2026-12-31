@@ -1034,6 +1034,9 @@ void set_enabled(bool on, int multiplier) {
     LOG("[framegen] built-in %d fps generation %s", real60::pictures(30) * S.multiplier, on ? "on" : "off");
 }
 
+static std::atomic<float> g_between_ms{0};
+float gpu_ms() { return g_between_ms; }
+
 void note_camera(const scene_camera::View& v) {
     std::lock_guard<std::mutex> lk(S.mu);
     if (S.after.frame != R.frame + 1) {
@@ -1189,7 +1192,9 @@ int time_begin(VkCommandBuffer cmd, int made) {
     const int slot = (int)(S.asked++ % 3);
     uint64_t t[2];
     if (S.timed[slot] && vkGetQueryPoolResults(R.device, S.queries, 2 * slot, 2, sizeof t, t, sizeof t[0], VK_QUERY_RESULT_64_BIT) == VK_SUCCESS) {
-        S.gpuMs += ((t[1] - t[0]) & S.timeMask) * R.props.limits.timestampPeriod * 1e-6;
+        const float took = (float)(((t[1] - t[0]) & S.timeMask) * R.props.limits.timestampPeriod * 1e-6), usual = g_between_ms;
+        g_between_ms = usual > 0 ? usual + (took - usual) * (took > usual ? 0.1f : 0.002f) : took;  // a still scene costs next to nothing: stays near the moving ones
+        S.gpuMs += took;
         if (++S.gpuSamples == 300) {
             LOG("[framegen] built-in GPU time %.2f ms per game frame (%d generated)", S.gpuMs / S.gpuSamples, made);
             S.gpuMs = 0;

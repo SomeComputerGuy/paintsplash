@@ -10,6 +10,7 @@ bool enabled();
 void set_enabled(bool on, int multiplier = 2);
 int multiplier();
 bool affordable();
+float gpu_ms();  // for the pictures in between, per picture of the game; 0 when not measured yet
 int real_slot(int steps);
 void note_camera(const scene_camera::View& v);
 void lit(Surface* picture, Surface* light, Surface* normals);

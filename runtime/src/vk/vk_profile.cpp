@@ -11,6 +11,7 @@
 
 #include "frame_log.h"
 #include "runtime.h"
+#include "still_picture.h"
 #include "vk.h"
 
 namespace gfx {
@@ -27,7 +28,7 @@ struct Pass {
 };
 struct CmdProf {
     VkQueryPool pool = VK_NULL_HANDLE;
-    bool passesTimed = false;
+    bool passesTimed = false, still = false;
     uint32_t used = 0;
     uint32_t cmdBegin = 0;
     std::vector<Pass> passes;
@@ -96,8 +97,8 @@ bool on() {
     return g_on;
 }
 
-// timestamps at the command buffers' start and end: for the profile, dynamic resolution or the benchmark
-bool timing() { return on() || (g_timestamps && (dynamic_resolution_on() || platform::detailed_log())); }
+// timestamps at the command buffers' start and end: for the profile, dynamic resolution or still_picture.h
+bool timing() { return on() || (g_timestamps && (dynamic_resolution_on() || platform::detailed_log() || still_picture::on())); }
 bool passes_timed() { return g_cur && g_cur->passesTimed; }
 uint32_t pool_queries(const CmdProf& p) { return p.passesTimed ? kQueries : 2; }
 
@@ -156,7 +157,8 @@ void collect(const std::shared_ptr<CmdProf>& p) {
             frame_log::g_gpu += (int64_t)busy;
             // dynamic resolution: only time no earlier command buffer covered (the next one's start
             // timestamp can come while the GPU still works on the previous one: the sum went past 100%)
-            dynres_gpu_interval(first * g_period, last * g_period);
+            if (p->still) still_picture::gpu_interval(first * g_period, last * g_period);
+            else dynres_gpu_interval(first * g_period, last * g_period);
         }
         if (p->passesTimed && g_last_end && first > g_last_end) {
             g_gap_ns += (first - g_last_end) * g_period;
@@ -184,6 +186,7 @@ void prof_cmd_begin() {
     if (!timing()) return;
     g_cur = std::make_shared<CmdProf>();
     g_cur->passesTimed = g_on || g_sampled;
+    g_cur->still = still_picture::on();
     auto& unused = g_free[g_cur->passesTimed];
     if (!unused.empty()) {
         g_cur->pool = unused.back();

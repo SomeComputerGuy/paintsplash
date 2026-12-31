@@ -15,6 +15,7 @@
 #include "mem_writes.h"
 #include "runtime.h"
 #include "savestate.h"
+#include "still_picture.h"
 #include "../../third_party/paintsplash_vk/bc_decoder_choice.h"
 #include "../../third_party/paintsplash_vk/bc_reference.h"
 #include "texture_levels.h"
@@ -287,6 +288,8 @@ static bool can_scale(const Surface* s) {
     float aspect = (float)s->width / (float)s->height;
     return aspect > 1.70f && aspect < 1.84f;
 }
+
+bool target_scales(const Surface* s) { return can_scale(s); }
 
 static float tv_base_scale() {
     return resscale::effective(g_tv_mode.load(std::memory_order_relaxed), 1280, 720,
@@ -2079,6 +2082,7 @@ static void guest_memory_written(uint32_t addr) {
 }
 
 void write_back_linear() {
+    if (still_picture::on()) return g_linear_copies.clear();
     std::vector<uint8_t> texels;
     for (Surface* s : g_linear_targets) {
         if (!s->gpuWritten || s->writtenBackSeq == s->writeSeq) continue;

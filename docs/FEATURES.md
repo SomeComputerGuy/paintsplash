@@ -38,6 +38,7 @@
 - Depth of field on or off
 - Bloom strength
 - Performance overlay
+- Find the best settings: measures for about a minute what the device can hold, then asks
 - Profiles for the AYN Thor, Shield TV Pro, Pixel 10/11, Pixel 10/11 Pro and Orange Pi 5
 - Turnip driver for Adreno, or your own driver package
 

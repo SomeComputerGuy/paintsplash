@@ -1387,6 +1387,7 @@ final class OptionsMenu extends Dialog {
         group(R.string.opt_group_picture);
         String[] profiles = {a.getString(R.string.preset_custom), a.getString(R.string.profile_ayn_thor), a.getString(R.string.profile_shield_pro), a.getString(R.string.profile_pixel_pro), a.getString(R.string.profile_pixel), a.getString(R.string.profile_orange_pi)};
         choice(R.string.opt_profile, R.string.opt_profile_hint, profiles, Profiles.current(a.prefs), i -> Profiles.apply(a, i));
+        submenu(R.string.opt_best, R.string.opt_best_hint, "", () -> BestSettings.ask(a, this::fill));
         pageRow(R.string.opt_page_res, R.string.opt_page_res_hint,
                 a.resolutionLabel(MainActivity.RES_SCALES[indexOf(MainActivity.RES_SCALES, a.prefs.getString("res_scale", "auto"), 0)], 720), this::resolutionPage);
         if (a.aspectMatters())

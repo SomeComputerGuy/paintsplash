@@ -36,6 +36,7 @@
 #include <unordered_map>
 
 #include "audio_out.h"
+#include "best_settings.h"
 #include "fast_scene.h"
 #include "packs.h"
 #include "platform.h"
@@ -1218,6 +1219,11 @@ static void stand_still() {
     while (g_pause.load()) {
         if (retry) g_hold_cv.wait_for(lk, std::chrono::milliseconds(20), [] { return !g_pause.load(); });
         else g_hold_cv.wait(lk, [&] { return !g_pause.load() || g_save_req.load() || g_load_ready || gfx::picture_wanted() || leaves() || (left && !g_left.load()); });
+        if (!g_pause.load() || g_save_req.load() || g_load_ready || leaves()) {
+            lk.unlock();
+            best_settings::stop();
+            lk.lock();
+        }
         if (leaves()) {
             lk.unlock();
             gx2::leave();

@@ -35,6 +35,9 @@ void save_caches();
 // height, dynamic resolution's minimum (0 = off), its GPU busy share (-1 = off)} (any thread)
 constexpr int kPerfStats = 12;
 void perf_stats(float out[kPerfStats]);
+float recent_fps();   // the game's usual pictures a second in the last ten seconds of play, 0 when not known
+bool between_on();    // pictures are calculated between the game's
+float between_ms();   // the graphics chip's work for them per picture of the game, 0 when not measured yet
 // the running GPU driver's name and version ("" before the renderer started)
 const char* driver_info();
 const char* gpu_name();

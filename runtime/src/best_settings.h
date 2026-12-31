@@ -1,0 +1,35 @@
+// "Find the best settings": which graphics settings hold the chosen frame rate on this device, measured with the picture the game
+// stands still at (vk/still_picture.h). Only suggests; the menus save what the player accepts.
+#pragma once
+#include <map>
+#include <string>
+#include <vector>
+
+namespace best_settings {
+
+using Values = std::map<std::string, int>;  // by the option's name: resolutions in percent (0: the display's), the others as in the settings file
+
+enum class State {
+    Idle,
+    Running,
+    Found,      // `values` are better than the player's
+    Same,       // the player's are the best ones already
+    Lightest,   // nothing holds; `values` come closest
+    Processor,  // the processor is the limit: other graphics settings do not help
+    Later,      // the pictures in between have not been timed yet: play first
+    Failed,     // no picture to measure with, or no memory
+};
+
+struct Report {
+    State state = State::Idle;
+    int percent = 0, left = 0;  // seconds, about
+    int fps = 0;                // the pictures a second the game itself is to draw
+    Values values;              // only those that differ from the player's
+};
+
+const std::vector<std::string>& options();  // the settings it looks at, in the order they are shown
+bool start(const Values& now, bool two_displays);  // the game stands still; `now` has every option
+void stop();                                // waits until everything is as before; also after it has finished
+Report report();
+
+}  // namespace best_settings

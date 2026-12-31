@@ -15,6 +15,7 @@
 #include "gx2.h"
 #include "gx2_cmd.h"
 #include "../vk/shadow_blocks.h"
+#include "../vk/still_picture.h"
 #include "gx2_regs.h"
 #include "gx2_texture_regs.h"
 #include "deep_thread.h"
@@ -368,6 +369,18 @@ static bool g_q_waiting = false;
 static uint64_t g_fence_issued = 0, g_fence_done = 0;
 static bool g_gx2_prof = false;
 
+// The commands of the picture being drawn, since the last swap (still_picture.h)
+static std::vector<uint32> g_picture_words;
+static size_t g_after_swap = 0;  // the first word after a swap in g_q_work
+static bool g_drawing_again = false;
+static void keep_picture_words() {
+    if (g_after_swap) g_picture_words.clear();
+    const size_t from = std::exchange(g_after_swap, 0);
+    const Op first = Op(g_q_work[0] & 0xFF);
+    if (still_picture::on() || (g_q_work.size() <= 2 && (first == OP_SHOW_PAGE || first == OP_SHOW_AGAIN || first == OP_FENCE))) return;
+    g_picture_words.insert(g_picture_words.end(), g_q_work.begin() + from, g_q_work.end());
+}
+
 static void render_thread_main() {
     g_gx2_prof = getenv("PAINTSPLASH_DRAW_PROF") != nullptr;
     platform::set_thread_name("GX2 render");
@@ -385,6 +398,7 @@ static void render_thread_main() {
         {
             std::lock_guard<std::recursive_mutex> lk(g_exec_mutex);
             execute(g_q_work.data(), (uint32)g_q_work.size());
+            keep_picture_words();
         }
         g_q_work.clear();
     }
@@ -494,6 +508,11 @@ void show_again() {
     render_sync();
 }
 void show_page() { emit_host(OP_SHOW_PAGE, {}); }
+void still_picture(uint32 what, uint32 ms) {
+    emit_host(OP_STILL_PICTURE, {what, ms});
+    render_sync();
+}
+bool picture_kept() { return g_render_thread && !g_picture_words.empty(); }
 void leave() {
     emit_host(OP_LEAVE, {});
     render_sync();
@@ -610,7 +629,23 @@ static uint32 unpack_struct(const uint32* words, uint32 count, int slot) {
     return addr;
 }
 
+// Drawn once more, a picture must not change the game's memory or answer its questions a second time
+static bool left_out_again(Op op, uint32 n) {
+    switch (op) {
+    case OP_QUERY: case OP_FENCE: case OP_WARM: case OP_SHOW_AGAIN: case OP_SHOW_PAGE: case OP_LEAVE: case OP_COME_BACK: case OP_STILL_PICTURE: case OP_SWAP: return true;
+    case OP_STREAMOUT_CTX: return n != 3;
+    default: return false;
+    }
+}
+
+static void draw_picture_again() {
+    g_drawing_again = true;
+    execute(g_picture_words.data(), (uint32)g_picture_words.size());
+    g_drawing_again = false;
+}
+
 static void execute_one(Op op, const uint32* p, uint32 n) {
+    if (g_drawing_again && left_out_again(op, n)) return;
     switch (op) {
     case OP_NOP: break;
     case OP_SET_REGS: apply_regs(p[0], p + 1, n - 1); break;
@@ -713,6 +748,7 @@ static void execute_one(Op op, const uint32* p, uint32 n) {
         gfx::set_game_drawn(n > 11 && p[11]);
 #endif
         gfx::swap();
+        if (g_render_thread) g_after_swap = p + n - g_q_work.data();
         break;
     case OP_SETUP_CONTEXT:
         flush_shadow();
@@ -732,6 +768,7 @@ static void execute_one(Op op, const uint32* p, uint32 n) {
     case OP_LEAVE: gfx::leave(); break;
     case OP_COME_BACK: gfx::come_back(); break;
     case OP_SHOW_PAGE: gfx::show_page(); break;
+    case OP_STILL_PICTURE: still_picture::serve(p[0], n > 1 ? p[1] : 0, draw_picture_again); break;
     default: break;
     }
 }
