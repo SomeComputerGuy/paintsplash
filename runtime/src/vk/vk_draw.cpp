@@ -7419,7 +7419,7 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
     }();
     (void)traceInit;
     if ((tracePS && R.frame >= traceFrom && R.frame <= traceTo && (regs[mmSQ_PGM_START_PS] << 8) == tracePS) ||
-        (capturing() && count <= 6)) {
+        (capturing() && count <= 6 && regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START])) {
         uint32_t vb = regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START];
         uint32_t stride = (regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + 2] >> 11) & 0xFFFF;
         char line[1024];
