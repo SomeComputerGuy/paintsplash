@@ -25,6 +25,7 @@ struct Frame {
 
     SDL_Rect seen{};
     Uint64 since = 0;
+    bool told = false;
 };
 struct Options {
     int count = 1;

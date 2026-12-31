@@ -14,6 +14,7 @@
 #include <ctime>
 #include <future>
 #include <sstream>
+#include <utility>
 
 #include "../cut_top.h"
 #include "../game_state.h"
@@ -302,9 +303,18 @@ void Frame::follow(SDL_Window* window) {
     const SDL_WindowFlags now = SDL_GetWindowFlags(window);
     if (now & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED)) return;
     fullscreen = now & SDL_WINDOW_FULLSCREEN;
-    if (fullscreen) return;
-    maximised = now & SDL_WINDOW_MAXIMIZED;
-    if (maximised) return;
+    if (fullscreen) {
+        // SDL on X11 forgets it when a window is shown for the first time in full screen on another display
+        if (!std::exchange(told, true) && maximised && !strcmp(SDL_GetCurrentVideoDriver(), "x11")) SDL_MaximizeWindow(window);
+        seen = {};
+        return;
+    }
+    told = false;
+    if (now & SDL_WINDOW_MAXIMIZED) {
+        maximised = true;
+        seen = {};
+        return;
+    }
     SDL_Rect r;
     SDL_GetWindowPosition(window, &r.x, &r.y);
     SDL_GetWindowSize(window, &r.w, &r.h);
@@ -313,6 +323,7 @@ void Frame::follow(SDL_Window* window) {
         since = SDL_GetTicks();
     } else if (SDL_GetTicks() - since >= kSizeSettles) {
         x = r.x, y = r.y, width = r.w, height = r.h;
+        maximised = false;
     }
 }
 
@@ -320,8 +331,10 @@ Frame Frame::of(SDL_Window* window) const {
     Frame f = *this;
     if (!window || SDL_GetWindowFlags(window) & SDL_WINDOW_HIDDEN) return f;
     f.follow(window);
+    f.told = false;
     if (!(SDL_GetWindowFlags(window) & kNotNormal)) {
         f.x = f.seen.x, f.y = f.seen.y, f.width = f.seen.w, f.height = f.seen.h;
+        f.maximised = false;
         return f;
     }
     SDL_Rect display;
