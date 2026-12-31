@@ -149,7 +149,7 @@ void Stage::draw() {
     SDL_GetRenderOutputSize(renderer_, &w, &h);
     if (w <= 0 || h <= 0) return;
     if (!dialog_ && loading_.valid() && loading_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) take_look(loading_.get());
-    if (page_.done >= 0 && !page_.info.empty() && look_ && menu_audio::has_music(game_)) {
+    if (has_music()) {
         page_.music = game_;
         page_.music_on = menu_audio::setup_music_on();
         if (page_.music_on && !quiet_) menu_audio::setup_music(game_);
@@ -301,6 +301,8 @@ void Stage::tell(ui::Dialog dialog) {
     fresh_ = true;
 }
 
+bool Stage::has_music() const { return page_.done >= 0 && !page_.info.empty() && look_ && menu_audio::has_music(game_); }
+
 std::string Stage::song_keys() const {
     std::string all;
     const controls::KeyMap map = controls::keys();
@@ -321,7 +323,7 @@ int Stage::icon(ui::SetupView::Icon icon) {
     switch (icon) {
     case ui::SetupView::Music: menu_audio::toggle_setup_music(game_); break;
     case ui::SetupView::Info:
-        d.text = page_.info + (page_.music.empty() ? "" : song_keys());
+        d.text = page_.info + (has_music() ? song_keys() : "");
         d.buttons = {{ui::text("opt_ok"), ui::Button::Close}};
         d.reader = true;
         tell(std::move(d));

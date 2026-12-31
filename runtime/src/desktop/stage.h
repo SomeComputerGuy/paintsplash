@@ -52,6 +52,7 @@ public:
 private:
     int frame(const ui::SetupPage& page, int wait);
     int event(const SDL_Event& e);
+    bool has_music() const;
     std::string song_keys() const;
     int icon(ui::SetupView::Icon icon);
     void toggle_fullscreen();
