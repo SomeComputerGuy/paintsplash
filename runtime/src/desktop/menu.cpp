@@ -339,7 +339,7 @@ Row extra_thread() {
 }
 
 std::vector<Row> advanced() {
-    Row vsync = toggle("opt_vsync", gfx::vsync_usual() ? "pc_vsync_off_hint" : "opt_vsync_hint", "vsync", gfx::vsync_usual());
+    Row vsync = toggle("opt_vsync", gfx::vsync_off_tears() ? "pc_vsync_off_hint" : "opt_vsync_hint", "vsync", gfx::vsync_usual());
     if (lossless::generated()) {
         vsync.at = 1;
         vsync.enabled = false;

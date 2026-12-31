@@ -69,6 +69,7 @@ float dynamic_resolution_min();
 void hold_dynamic_resolution(bool on);  // the full setting meanwhile; after it dynamic resolution goes on where it was
 bool dynamic_resolution_possible();
 bool vsync_usual();
+bool vsync_off_tears();
 bool vsync_matters();
 void trim_memory();      // Android runs low on memory: pipelines unused lately are freed (any thread; vk_draw.cpp)
 void set_memory_headroom(int mb);  // MB above Android's low-memory line
@@ -110,6 +111,7 @@ bool aniso_enabled();
 void set_aniso(bool v);
 bool vsync();
 void set_vsync(bool v);
+void set_vsync_by_rate(bool on);  // what counts as long as the player has not chosen
 void set_drc_window_tv(bool on);
 int bloom_strength();
 void set_bloom_strength(int pct);

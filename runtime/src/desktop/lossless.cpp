@@ -136,7 +136,10 @@ int shown() {
 bool generated() { return on() || (rate() > 0 && rate() < kRate); }
 
 void apply() {
-    native_rate::set_rate(windows::refresh_rate() * 1.1f < 60 ? 30 : native_fps(chosen()));
+    const int fps = windows::refresh_rate() * 1.1f < 60 ? 30 : native_fps(chosen());
+    native_rate::set_rate(fps);
+    // nearly as many pictures as refreshes: without VSync the two drift past each other and pictures show twice in bursts. Not on a slower display, which would hold the game back
+    gfx::set_vsync_by_rate(fps >= 90 && windows::refresh_rate() >= fps * 0.998f);
     gfx::request_frame_generation(on(), g_dll.string().c_str(), options::number("fg_quality", 0), options::number("fg_flow", 50) / 100.0f, std::max(rate() - kRate, 2), options::number("fg_ui_detection", 1));
     gfx::request_builtin_frame_generation(rate() < kRate ? rate() : 0);
 }

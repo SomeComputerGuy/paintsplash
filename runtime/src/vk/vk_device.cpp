@@ -1667,7 +1667,7 @@ static void create_device() {
 namespace {
 // Graphics > Advanced > VSync on: FIFO always (frames wait for the display's refresh), for devices whose
 // mailbox presentation falls out of step with the display (issue #54: a slideshow). Off: mailbox where offered
-std::atomic<bool> g_vsync{false}, g_vsync_chosen{false}, g_has_mailbox{true}, g_has_immediate{false};
+std::atomic<bool> g_vsync{false}, g_vsync_chosen{false}, g_vsync_by_rate{false}, g_has_mailbox{true}, g_has_immediate{false};
 // runtime/shaders/present.vert and .frag, compiled to SPIR-V at build time
 const uint32_t kPresentVS[] = {
 #include "present.vert.inc"
@@ -2017,9 +2017,10 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
         g_has_immediate = offers(VK_PRESENT_MODE_IMMEDIATE_KHR);
     }
     VkPresentModeKHR mode = VK_PRESENT_MODE_FIFO_KHR;
+    const bool vsync = g_vsync_chosen.load() ? g_vsync.load() : g_vsync_by_rate.load();
     if (native_window::kCanTear && g_vsync_chosen.load() && !g_vsync.load() && !(main && gen_on()) && offers(VK_PRESENT_MODE_IMMEDIATE_KHR)) mode = VK_PRESENT_MODE_IMMEDIATE_KHR;
     for (auto m : modes)
-        if (m == VK_PRESENT_MODE_MAILBOX_KHR && (native_window::mailbox_never_tears() || !(main && gen_on()) && !(g_vsync.load() && (main || !native_window::kHiddenBlocks)))) mode = m;
+        if (m == VK_PRESENT_MODE_MAILBOX_KHR && (native_window::mailbox_never_tears() || !(main && gen_on()) && !(vsync && (main || !native_window::kHiddenBlocks)))) mode = m;
 
     VkSwapchainCreateInfoKHR ci{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR};
     ci.surface = sc.surface;
@@ -3798,7 +3799,11 @@ void set_page(DrcPage* page) { g_page.store(page, std::memory_order_release); }
 void set_drc_marks(DrcMarks* marks) { g_drc_marks.store(marks, std::memory_order_release); }
 
 void set_drc_window_tv(bool on) { g_drc_window_tv.store(on, std::memory_order_relaxed); }
-bool vsync_usual() { return native_window::kCanTear && !g_has_mailbox.load(); }
+bool vsync_usual() { return native_window::kCanTear && (!g_has_mailbox.load() || g_vsync_by_rate.load()); }
+bool vsync_off_tears() { return native_window::kCanTear && !g_has_mailbox.load(); }
+void set_vsync_by_rate(bool on) {
+    if (g_vsync_by_rate.exchange(on) != on && !g_vsync_chosen.load()) g_present_failed = VK_ERROR_OUT_OF_DATE_KHR;
+}
 bool vsync_matters() { return g_has_mailbox.load() ? !native_window::mailbox_never_tears() : native_window::kCanTear && g_has_immediate.load(); }
 void set_vsync(bool v) {
     const bool chosen = g_vsync_chosen.exchange(true);
