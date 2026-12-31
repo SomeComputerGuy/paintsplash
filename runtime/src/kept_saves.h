@@ -9,7 +9,7 @@
 // The last game saves the game has replaced: folders save-kept-DATE in the folder of the program's own files.
 // save-latest there is a copy of the save as it is now, made after each saving. The game's next saving therefore never
 // waits: what it replaces is already on the disk and only gets a new name.
-// save-before-import-DATE: what a new game, a save brought back or brought in, or a save state of another game has replaced. Only the player deletes those.
+// save-before-import-DATE: what a new game, a save brought back or brought in, or a save state of another game has replaced, and any save with over an hour more play than the one after it. Only the player deletes those.
 namespace kept_saves {
 
 constexpr int kMost = 5;
