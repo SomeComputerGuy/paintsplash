@@ -57,7 +57,7 @@ final class BestSettings {
         }
     }
 
-    private static String running(MainActivity a, int[] r) { return a.getString(R.string.best_running, r[1], r[2]); }
+    private static String running(MainActivity a, int[] r) { return r[2] == 0 ? a.getString(R.string.best_starting) : a.getString(R.string.best_running, r[1], r[2]); }
 
     private static void start(MainActivity a, String rate, Runnable changed) {
         String[] options = Native.bestOptions();

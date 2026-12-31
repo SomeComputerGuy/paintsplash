@@ -4,7 +4,6 @@
 #include <map>
 #include <optional>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "best_settings.h"
@@ -15,13 +14,13 @@ namespace best_settings {
 struct Load {
     double ms = 0, gpu = 0;  // a picture, and the graphics chip's part of it (0: it has no clock)
     bool whole = true;       // nothing was missing in the pictures
+    bool refused = false;    // the renderer had no memory for one of the settings
 };
 
-// Per picture of the game, from the last second of play (last_pictures.h). It may already be another moment than the paused
-// picture: where the two disagree, the picture counts.
+// Per picture of the game, from the last second of play (last_pictures.h)
 struct Played {
     bool current = false;  // at this place, with the settings of now
-    double steady = 0, faster_half = 0;  // pictures a second
+    double steady = 0;     // pictures a second
     double game = 0;       // the game's own thread at work, without its waits; 0 when not known
     double scale = 0;      // the lowest resolution in percent (dynamic resolution)
     double between_fixed = 0, between_sized = 0;  // pictures in between: the part that does not follow the resolution, the other at 100 %
@@ -45,8 +44,7 @@ struct Bench {
     virtual ~Bench() = default;
     virtual Load measure(const Values& v, bool warm, int from, int to) = 0;  // percent of the whole search
     virtual Memory memory() = 0;  // read now
-    virtual bool shown(const Values& v) = 0;  // after measure(): false when the renderer had no memory for one of them
-    virtual bool late() = 0;      // no more tries
+    virtual bool late() = 0;      // no new tries
 };
 
 struct Look {
@@ -61,155 +59,138 @@ inline constexpr double kSame = 1.02;  // resolutions this close are the same on
 // Tried one after the other once the resolution is found. A new setting is a line here and in best_settings.cpp, plus its names in the two menus.
 inline const std::vector<Look> kLooks = {{kShadows, {0, 1, 2}, 2}, {"depth_of_field", {0, 1}, 1}, {"edge_smoothing", {0, 1}, 0}, {"aniso", {0, 1}, 0}, {kSharp, {0, 1}, 0}};
 
+// Play that held the rate can only lead to equal or higher values, play that missed it only to equal or lower ones
 class Search {
 public:
-    Search(const Values& now, const World& w, Bench& b) : old_(now), w_(w), b_(b), limit_(share(dynres::kMostOfPicture)) {}
+    Search(const Values& now, const World& w, Bench& b) : old_(now), w_(w), b_(b) {}
 
     static bool played(const World& w) {
         const Played& p = w.played;
-        return p.current && p.steady > 0 && p.faster_half > 0 && (!w.between || p.between_fixed + p.between_sized > 0);
+        return p.current && p.steady > 0 && (!w.between || p.between_fixed + p.between_sized > 0);
     }
 
     Report run() {
         if (!played(w_)) return with(State::Later);
-        const Load before = measure(old_, true, 0, 20);
+        const Load before = measure(old_, 0, 20, true);
         if (!before.whole) return with(State::Failed);
-        const double now = all(before, old_);
-        if (w_.played.steady >= kHeld * w_.target && w_.played.scale * kSame >= scale(old_) && now <= share(kHeld)) limit_ = std::max(limit_, now);
-        if (w_.played.faster_half < dynres::Controller::kMissed * w_.target) {
-            if (fits(before, old_)) limit_ = share(dynres::Controller::kUpShare);  // play needs more room here than usual
-            const bool game = w_.played.game >= share(dynres::kMostOfPicture);
-            if (game || fits(before, old_)) {
-                const Values light = lightest();
-                const Load t = measure(light, false, 20, 25);
-                if (!t.whole) return with(State::Failed);
-                if (game) return with(State::Processor);
-                if (1000 / w_.played.faster_half - (now - all(t, light)) > share(1)) return with(State::Other);
+        now_ = all(before, old_);
+        chip_ = before.gpu > 0 ? before.gpu + between(old_) : now_;
+        held_ = w_.played.steady >= kHeld * w_.target;
+        const bool as_set = w_.played.scale * kSame >= scale(old_);  // not lowered by dynamic resolution
+        if (held_ && as_set && now_ > share(1)) return with(State::Later);
+        up_ = held_ && now_ <= share(as_set ? 1 : kMost);
+        limit_ = up_ ? std::max(share(kMost), now_) : share(held_ ? kMost : dynres::Controller::kUpShare);
+        low_ = high_ = old_;
+        if (up_) {
+            out_.memory = before.refused;
+            for (const Look& l : kLooks) high_[l.option] = std::max(old_.at(l.option), l.steps.back());
+            if (w_.tv_display > scale(old_) * kSame) {
+                const auto exact = std::find_if(std::begin(kScales), std::end(kScales), [&](int s) { return same(s, w_.tv_display); });
+                high_[kTv] = exact == std::end(kScales) ? 0 : *exact;
             }
+        } else {
+            if (!held_ && w_.played.game <= share(1) && now_ <= limit_) return with(State::Other);
+            for (const Look& l : kLooks) low_[l.option] = l.steps.front();
+            if (!old_.at(kShadows)) low_[kSharp] = old_.at(kSharp);  // changes nothing without shadows
+            low_ = at(low_, kScales[0]);
+            const Load light = measure(low_, 20, 30);
+            if (!light.whole) return with(State::Failed);
+            if (const auto end = without_reach(all(light, low_))) return *end;
         }
-        const bool good = fits(before, old_);
-        Values best = old_;
-        if (good ? !more(best) : !less(best)) return with(state_);
-        std::vector<Values> lighter;
-        add_looks(best, lighter);
-        // the device is warm now
-        const Values light = lightest();
-        std::optional<int> found;  // the resolution before it went down
-        double slower = 0;         // the time of a picture one resolution higher, 0 when not known
-        bool again = false;
-        for (bool warm = true; best != old_ || !good; warm = false) {
-            const Load t = b_.measure(best, warm, 80, 97);
+        for (bool warm = true;; warm = false) {
+            const Values best = pick();
+            if (best == old_) return with(missing_ ? State::Failed : State::Same);
+            // the device is warm now: what does not fit any more is not picked again
+            const Load t = done_[best] = b_.measure(best, warm, 80, 97);
+            if (fits(t, best)) return close(State::Found, best);
+            missing_ |= !t.whole;
+            if (best != low_) continue;
             if (!t.whole) return with(State::Failed);
-            if (fits(t, best)) {
-                if (!std::exchange(again, false)) break;
-                const Values holds = best;
-                add_looks(best, lighter);
-                if (best == holds) break;
-                continue;
-            }
-            if (!lighter.empty()) {
-                best = lighter.back();
-                lighter.pop_back();
-            } else if (good) {
-                best = old_;
-            } else if (is_lightest(best)) {
-                if (chip_alone(t, best)) return with(State::Processor);
-                return close(State::Lightest, best);
-            } else {
-                const double took = all(t, best);
-                const bool helps = !slower || took * kSame < slower, lowest = scale(best) <= kScales[0] * kSame;
-                if (!found) found = best[kTv];
-                slower = took;
-                if (helps && !lowest) {
-                    set_scale(best, std::lower_bound(std::begin(kScales), std::end(kScales), scale(best) / kSame)[-1]);
-                } else if (!plain(best)) {
-                    // fewer pixels do not help, or there are no fewer: the lighter look instead
-                    best = light;
-                    set_scale(best, *found);
-                    slower = 0;
-                    again = true;
-                } else {
-                    best = light;
-                }
-            }
-            if (b_.late()) best = good ? old_ : light, lighter.clear(), again = false;
+            done_ = {{low_, t}};
+            if (const Load again = measure(old_, 80, 97); again.whole) now_ = all(again, old_);
+            if (const auto end = without_reach(all(t, best))) return *end;
         }
-        return close(State::Found, best);
     }
 
-    bool fits(const Load& l, const Values& v) const { return l.whole && all(l, v) <= limit_ + 1e-6; }
-
 private:
-    static constexpr double kHeld = 0.98;  // of the rate; a picture that takes more of its time than this does not hold it
+    static constexpr double kHeld = 0.98, kMost = dynres::kMostOfPicture, kHardly = 1.05;
 
-    // One after the other, `lighter` gets the values before each
-    void add_looks(Values& best, std::vector<Values>& lighter) {
+    double share(double of) const { return of * 1000 / w_.target; }
+    bool fits(const Load& l, const Values& v) const { return l.whole && all(l, v) <= limit_; }
+
+    // The end of the search when lower settings do not bring the rate; `light` ms a picture with the lightest
+    std::optional<Report> without_reach(double light) {
+        if (light > limit_) limit_ = share(kMost);
+        const double game = w_.played.game;
+        const bool holds = light <= limit_;
+        if (held_) return holds ? std::nullopt : std::optional(with(State::Later));
+        if (holds && game <= share(1)) return now_ <= limit_ ? std::optional(with(State::Other)) : std::nullopt;
+        limit_ = std::max(game, light * kHardly);  // then the graphics are not the slower part, or as fast as they get
+        if (now_ > limit_) return close(State::Lightest, pick());
+        return with(game > share(1) && chip_ <= game ? State::Processor : State::Lightest);
+    }
+
+    // The best values from low_ to high_ that fit; low_ when none does
+    Values pick() {
+        Values best = low_, look = low_;
+        for (const Look& l : kLooks) look[l.option] = std::clamp(l.game, low_.at(l.option), high_.at(l.option));
+        if (!highest(best, look, kOriginal)) highest(best, low_, 0);
         for (size_t i = 0; i < kLooks.size(); i++) {
             const Look& l = kLooks[i];
             if (l.option == std::string(kSharp) && !best[kShadows]) continue;
-            for (size_t s = l.steps.size(); s-- > 0 && l.steps[s] > best[l.option] && !b_.late();) {
+            for (size_t s = l.steps.size(); s-- > 0 && l.steps[s] > best[l.option];) {
+                if (l.steps[s] > high_[l.option]) continue;
                 Values better = best;
                 better[l.option] = l.steps[s];
-                const Load t = measure(better, false, 60 + (int)(20 * i / kLooks.size()), 80);
-                if (!b_.shown(better)) {
-                    out_.memory = true;
-                    continue;
-                }
-                if (!fits(t, better)) continue;
-                lighter.push_back(best);
-                best = better;
-                break;
+                const Load t = measure(better, 60 + (int)(20 * i / kLooks.size()), 80);
+                if (t.refused) out_.memory |= up_;
+                else if (fits(t, better)) best = better;
             }
         }
+        return best;
     }
 
-    double share(double of) const { return of * 1000 / w_.target; }
-
-    Report with(State s) {
-        out_.state = s;
-        return out_;
+    // The highest resolution of at least `from` percent that fits with these looks
+    bool highest(Values& best, const Values& look, double from) {
+        std::vector<Values> tries;
+        const auto add = [&](int tv) {
+            const Values v = at(look, tv);
+            if (scale(v) * kSame >= from && (tries.empty() || scale(v) > scale(tries.back()) * kSame)) tries.push_back(v);
+        };
+        add(low_[kTv]);
+        for (int s : kScales)
+            if (s > scale(low_) && s * kSame < scale(high_)) add(s);
+        add(high_[kTv]);
+        size_t low = 0, high = tries.size();  // below low: holds; from high on: does not
+        while (low < high) {
+            const size_t mid = (low + high) / 2;
+            const bool room = done_.contains(tries[mid]) || room_for(tries[mid]);
+            if (!room) out_.memory = true;
+            if (room && fits(measure(tries[mid], 30, 60), tries[mid])) best = tries[mid], low = mid + 1;
+            else high = mid;
+        }
+        return low > 0;
     }
-    Report close(State s, Values& best) {
-        if (same(scale(best), scale(old_))) best[kTv] = old_.at(kTv);
-        if (same(pad_scale(best), pad_scale(old_))) best[kPad] = old_.at(kPad);
-        for (const auto& [name, value] : best)
-            if (old_.at(name) != value) out_.values[name] = value;
-        out_.memory = out_.memory || !b_.shown(old_);
-        return with(s == State::Found && out_.values.empty() ? State::Same : s);
+
+    Values at(Values v, int tv) const {
+        v[kTv] = tv, v[kPad] = old_.at(kPad);
+        if (same(scale(v), scale(old_))) v[kTv] = old_.at(kTv);
+        else if (w_.two) {
+            // both displays' pictures equally sharp: the GamePad's gets the same share of its display's lines
+            const double lines = std::min(1.0, scale(v) / w_.tv_display) * w_.pad_display / kSame;
+            const auto pad = std::find_if(std::begin(kScales), std::end(kScales), [&](int s) { return s >= kOriginal && s >= lines; });
+            v[kPad] = pad == std::end(kScales) || *pad >= w_.pad_display / kSame ? 0 : *pad;
+            if (same(pad_scale(v), pad_scale(old_)) || (scale(v) > scale(old_)) != (pad_scale(v) > pad_scale(old_))) v[kPad] = old_.at(kPad);
+        }
+        return v;
     }
 
     double scale(const Values& v) const { return v.at(kTv) ? v.at(kTv) : w_.tv_display; }
     double pad_scale(const Values& v) const { return v.at(kPad) ? v.at(kPad) : w_.pad_display; }
     static bool same(double a, double b) { return a < b * kSame && b < a * kSame; }
 
-    // Both displays' pictures equally sharp: the GamePad's gets the same share of its display's lines
-    void set_scale(Values& v, int tv) const {
-        v[kTv] = tv;
-        if (!w_.two) return;
-        const double share = std::min(1.0, scale(v) / w_.tv_display);
-        v[kPad] = 0;
-        for (int s : kScales)
-            if (s >= kOriginal && s < w_.pad_display / kSame && s >= share * w_.pad_display / kSame) {
-                v[kPad] = s;
-                break;
-            }
-    }
-
     double between(const Values& v) const { return !w_.between ? 0 : w_.played.between_fixed + w_.played.between_sized * scale(v) * scale(v) / 1e4; }
     double all(const Load& l, const Values& v) const { return l.ms + between(v); }
-
-    Values lightest() const {
-        Values v = old_;
-        for (const Look& l : kLooks) v[l.option] = l.steps.front();
-        set_scale(v, kScales[0]);
-        return v;
-    }
-    static bool plain(const Values& v) {
-        return std::all_of(kLooks.begin(), kLooks.end(), [&](const Look& l) { return v.at(l.option) == l.steps.front(); });
-    }
-    bool is_lightest(const Values& v) const { return plain(v) && scale(v) <= kScales[0] * kSame; }
-    // The graphics chip would be fast enough, only the processor's part of the drawing is not
-    bool chip_alone(const Load& l, const Values& v) const { return l.gpu > 0 && l.gpu + between(v) <= limit_; }
 
     bool room_for(const Values& v) {
         if (scale(v) <= scale(old_) * kSame) return true;
@@ -219,96 +200,31 @@ private:
         return m.room < 0 || m.room >= m.line + m.pictures * grow * grow;
     }
 
-    // The settings of now hold: only better ones, never a lower value of any
-    bool more(Values& best) {
-        Values full = old_;
-        for (const Look& l : kLooks) full[l.option] = std::max(full[l.option], l.game);
-        std::vector<int> scales = {old_.at(kTv)};
-        for (int s : kScales)
-            if (s > scale(old_) * kSame && s <= w_.tv_display * kSame) scales.push_back(s);
-        if (w_.tv_display > (scales.back() ? scales.back() : w_.tv_display) * kSame) scales.push_back(0);
-        if (highest(full, scales, 40)) best = full;
-        else if (!failed_) highest(best, scales, 60);
-        return !failed_;
-    }
-
-    // They do not hold
-    bool less(Values& best) {
-        const Values light = lightest();
-        Load t = measure(light, false, 20, 25);
-        if (t.whole && !fits(t, light)) t = done_[light] = b_.measure(light, false, 25, 30);
-        if (!t.whole) return give_up(State::Failed);
-        if (!fits(t, light)) {
-            if (chip_alone(t, light)) return give_up(State::Processor);
-            Values offer = light;
-            close(State::Lightest, offer);
-            return give_up(State::Lightest);
-        }
-        for (const Look& l : kLooks) best[l.option] = l.game;
-        std::vector<int> scales;
-        for (int s : kScales)
-            if (s >= kOriginal && s <= w_.tv_display * kSame) scales.push_back(s);
-        if (scales.empty() || w_.tv_display > scales.back() * kSame) scales.push_back(0);
-        if (highest(best, scales, 45)) return true;
-        if (failed_) return false;
-        best = light;
-        highest(best, {50, 75, kOriginal}, 60);
-        if (failed_ || scale(best) >= scale(old_)) return !failed_;
-        // fewer pixels are no offer when they save nothing
-        Values full = best;
-        full[kTv] = old_.at(kTv), full[kPad] = old_.at(kPad);
-        const Load all_pixels = measure(full, false, 55, 60);
-        if (fits(all_pixels, full) && all(all_pixels, full) <= all(measure(best, false, 55, 60), best) * kSame) best = full;
-        return true;
-    }
-    bool give_up(State s) {
-        state_ = s;
-        failed_ = true;
-        return false;
-    }
-
-    bool highest(Values& best, const std::vector<int>& scales, int to) {
-        const Values start = best;
-        const auto at = [&](size_t i) {
-            Values v = start;
-            set_scale(v, scales[i]);
-            if (same(scale(v), scale(old_))) v[kTv] = old_.at(kTv), v[kPad] = old_.at(kPad);
-            // a sharper TV picture never costs the GamePad's sharpness
-            else if (scale(v) > scale(old_) && pad_scale(v) < pad_scale(old_)) v[kPad] = old_.at(kPad);
-            return v;
-        };
-        size_t low = 0, high = scales.size(), refused = high;  // below low: holds; from high on: does not
-        while (low < high) {
-            const size_t mid = (low + high) / 2;
-            const Values v = at(mid);
-            bool holds = room_for(v);
-            if (!holds) refused = mid;
-            else {
-                const Load t = measure(v, false, to - 15, to);
-                if (!t.whole) return give_up(State::Failed);
-                holds = fits(t, v);
-            }
-            if (holds) low = mid + 1;
-            else high = mid;
-        }
-        out_.memory = low < scales.size() && refused == low;
-        if (low) best = at(low - 1);
-        return low > 0;
-    }
-
-    Load measure(const Values& v, bool warm, int from, int to) {
+    Load measure(const Values& v, int from, int to, bool warm = false) {
         if (const auto it = done_.find(v); it != done_.end()) return it->second;
-        return done_[v] = b_.measure(v, warm, from, to);
+        const Load t = b_.late() ? Load{.whole = false} : b_.measure(v, warm, from, to);
+        missing_ |= !t.whole;
+        return done_[v] = t;
+    }
+
+    Report with(State s) {
+        out_.state = s;
+        return out_;
+    }
+    Report close(State s, const Values& best) {
+        for (const auto& [name, value] : best)
+            if (old_.at(name) != value) out_.values[name] = value;
+        return with(s);
     }
 
     const Values old_;
     const World w_;
     Bench& b_;
-    double limit_;  // ms
-    Report out_;
+    Values low_, high_;
+    bool held_ = false, up_ = false, missing_ = false;
+    double now_ = 0, chip_ = 0, limit_ = 0;  // ms
     std::map<Values, Load> done_;
-    State state_ = State::Failed;
-    bool failed_ = false;
+    Report out_;
 };
 
 }  // namespace best_settings

@@ -29,14 +29,6 @@ public:
         for (const Picture& p : all_) longest = std::max(longest, p.ms);
         return (double)(all_.size() - 1) * 1000 / (span_ - longest);
     }
-    // Of the older and the newer half the faster one: below the rate only when both are
-    double faster_half() const {
-        double newer = 0;
-        size_t n = 0;
-        while (newer < span_ / 2) newer += all_[all_.size() - ++n].ms;
-        const double older = span_ - newer;
-        return std::max((double)n * 1000 / newer, older > 0 ? (double)(all_.size() - n) * 1000 / older : 0.0);
-    }
     double game() const { return all_.front().game > 0 ? (all_.back().game - all_.front().game) / (double)(all_.size() - 1) : 0; }
     double scale() const {
         double lowest = all_.front().scale;

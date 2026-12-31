@@ -1232,7 +1232,9 @@ HLE(gx2, GX2SwapScanBuffers) {
 #ifdef ENABLE_VULKAN
     gfx::note_game_time(platform::thread_cpu_us(pthread_self()));
     const char* map = level::map_name();
-    gfx::note_place(std::hash<std::string_view>{}(map ? std::string_view(map, strnlen(map, level::kMapName)) : std::string_view()) + 2 * (uint64_t)ss::load_count() + !!(game_state::now() & game_state::kBattle));
+    const uint32_t state = game_state::now();
+    const bool shown_place = state & (game_state::kPlaying | game_state::kBattle | game_state::kWorldMap) && !(state & game_state::kFading);
+    gfx::note_place(!shown_place ? 0 : std::hash<std::string_view>{}(map ? std::string_view(map, strnlen(map, level::kMapName)) : std::string_view()) + 2 * (uint64_t)ss::load_count() + !!(state & game_state::kBattle));
     if (scene_camera::View v; gfx::rp::enabled() && scene_camera::read(v)) v.tanY *= taller, v.tanX *= wider, emit_host(OP_FRAMEGEN_CAMERA, &v, sizeof v / 4);
     const uint32_t size = gfx::drc_physical();
     const level_entry::State& entry = level_entry::next();

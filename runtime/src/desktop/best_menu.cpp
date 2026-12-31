@@ -36,7 +36,7 @@ ui::Dialog running(const best_settings::Report& r) {
         q.text = text("compile_stopping");
         return q;
     }
-    q.text = text("best_running", {std::to_string(r.percent), std::to_string(r.left)});
+    q.text = r.left ? text("best_running", {std::to_string(r.percent), std::to_string(r.left)}) : text("best_starting");
     q.buttons = {{text("work_stop"), Button::Red}};
     return q;
 }

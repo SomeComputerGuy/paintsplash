@@ -14,17 +14,17 @@ enum class State {
     Running,
     Found,      // `values` are better than the player's
     Same,       // the player's are the best ones already
-    Lightest,   // nothing holds; `values` come closest, none when the player has them already
-    Processor,  // the processor is the limit: other graphics settings do not help
-    Later,      // no numbers from play with the settings of now: play first
+    Lightest,   // nothing holds; `values` come closest, none when lower ones than the player's are hardly faster
+    Processor,  // nothing holds: the game's own thread is too slow for the frame rate, and the graphics chip is not slower
+    Later,      // no whole second of play like this picture with the settings of now: play first
     Failed,     // no picture to measure with, or parts of it are still missing
     Memory,     // too little memory to measure at all
-    Other,      // play misses the frame rate though the graphics of now are fast enough for it
+    Other,      // play missed the frame rate, but the paused picture is fast enough
 };
 
 struct Report {
     State state = State::Idle;
-    int percent = 0, left = 0;  // seconds, about
+    int percent = 0, left = 0;  // seconds, about; 0: not known yet
     bool memory = false;        // larger pictures or sharper shadows were left out: too little memory
     Values values;              // only those that differ from the player's
 };

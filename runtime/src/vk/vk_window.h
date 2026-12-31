@@ -39,7 +39,7 @@ void perf_stats(float out[kPerfStats]);
 struct Play {
     bool current = false;  // a whole second at this place, with the frame rate, generation and graphics settings of now
     bool between = false;  // pictures are to be calculated between the game's
-    double steady = 0, faster_half = 0;  // pictures a second
+    double steady = 0;     // pictures a second
     double game_ms = 0, scale = 0;       // the lowest resolution scale
     float between_fixed_ms = 0, between_sized_ms = 0;  // the graphics chip's work for them: whatever the resolution, and at scale 1
 };

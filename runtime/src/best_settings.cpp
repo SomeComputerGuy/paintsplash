@@ -72,9 +72,9 @@ World world(bool two) {
     w.pad_display = gfx::resscale::auto_scale(854, 480, x, y, true) * 100;
     const gfx::Play p = gfx::last_play();
     w.between = p.between;
-    w.played = {p.current, p.steady, p.faster_half, p.game_ms, p.scale * 100, p.between_fixed_ms, p.between_sized_ms};
-    LOG("[best] %d pictures a second wanted; the last second of play%s: %.1f, its faster half %.1f, the game's thread %.2f ms a picture, lowest resolution %.2fx, in between %.2f ms + %.2f at 1x", w.target,
-        p.current ? "" : " (not whole)", p.steady, p.faster_half, p.game_ms, p.scale, p.between_fixed_ms, p.between_sized_ms);
+    w.played = {p.current, p.steady, p.game_ms, p.scale * 100, p.between_fixed_ms, p.between_sized_ms};
+    LOG("[best] %d pictures a second wanted; the last second of play%s: %.1f, the game's thread %.2f ms a picture, lowest resolution %.2fx, in between %.2f ms + %.2f at 1x", w.target,
+        p.current ? "" : " (not whole)", p.steady, p.game_ms, p.scale, p.between_fixed_ms, p.between_sized_ms);
     return w;
 }
 
@@ -117,7 +117,7 @@ public:
             gpu += t.gpuMs;
         }
         std::nth_element(ms.begin(), ms.begin() + ms.size() / 2, ms.end());
-        const Load l{ms[ms.size() / 2], gpu / (double)ms.size()};
+        const Load l{.ms = ms[ms.size() / 2], .gpu = gpu / (double)ms.size(), .refused = v.at(kSharp) && v.at(kShadows) && gfx::sharp_shadows_left_out()};
         std::string words;
         for (const auto& [name, value] : v) words += " " + name + " " + std::to_string(value);
         LOG("[best]%s: %.2f ms a picture, graphics chip %.2f, %zu pictures", words.c_str(), l.ms, l.gpu, ms.size());
@@ -129,7 +129,6 @@ public:
         LOG("[best] memory: %d MB free, %d stay free, the pictures take %.0f at %.0f %%", memory_.room, memory_.line, memory_.pictures, memory_.scale);
         return memory_;
     }
-    bool shown(const Values& v) override { return !v.at(kSharp) || !v.at(kShadows) || !gfx::sharp_shadows_left_out(); }
     bool late() override { return since_ms(run_.began) > kLongest * 0.75; }
 
 private:
