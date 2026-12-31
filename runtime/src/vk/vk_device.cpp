@@ -4344,22 +4344,22 @@ void set_tv_format(uint32_t gx2Format, bool tv) {
 }
 
 // ---------------------------------------------------------------- debug image dumps (PNG)
-static void png_chunk(FILE* f, const char* type, const uint8_t* data, uint32_t len) {
-    uint8_t be[4] = {(uint8_t)(len >> 24), (uint8_t)(len >> 16), (uint8_t)(len >> 8), (uint8_t)len};
-    fwrite(be, 1, 4, f);
-    fwrite(type, 1, 4, f);
-    if (len) fwrite(data, 1, len, f);
+static void png_chunk(std::vector<uint8_t>& png, const char* type, const uint8_t* data, uint32_t len) {
+    const uint8_t be[4] = {(uint8_t)(len >> 24), (uint8_t)(len >> 16), (uint8_t)(len >> 8), (uint8_t)len};
+    png.insert(png.end(), be, be + 4);
+    png.insert(png.end(), type, type + 4);
+    if (len) png.insert(png.end(), data, data + len);
     uLong crc = crc32(0, (const Bytef*)type, 4);
     if (len) crc = crc32(crc, data, len);
-    uint8_t c[4] = {(uint8_t)(crc >> 24), (uint8_t)(crc >> 16), (uint8_t)(crc >> 8), (uint8_t)crc};
-    fwrite(c, 1, 4, f);
+    const uint8_t c[4] = {(uint8_t)(crc >> 24), (uint8_t)(crc >> 16), (uint8_t)(crc >> 8), (uint8_t)crc};
+    png.insert(png.end(), c, c + 4);
 }
 
 static std::atomic<int> g_pictures_writing{0};
 static std::atomic<unsigned> g_png_parts{0};
 int pictures_pending() { return g_pictures_writing.load(); }
 
-static bool write_png(const char* path, const uint8_t* rgba, uint32_t w, uint32_t h) {
+static std::vector<uint8_t> encode_png(const uint8_t* rgba, uint32_t w, uint32_t h) {
     std::vector<uint8_t> raw((size_t)(w * 4 + 1) * h);
     for (uint32_t y = 0; y < h; y++) {
         raw[(size_t)y * (w * 4 + 1)] = 0;
@@ -4367,18 +4367,23 @@ static bool write_png(const char* path, const uint8_t* rgba, uint32_t w, uint32_
     }
     uLongf clen = compressBound(raw.size());
     std::vector<uint8_t> comp(clen);
-    if (compress2(comp.data(), &clen, raw.data(), raw.size(), 6) != Z_OK) return false;
+    if (compress2(comp.data(), &clen, raw.data(), raw.size(), 6) != Z_OK) return {};
+    std::vector<uint8_t> png{0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
+    png.reserve(clen + 64);
+    uint8_t ihdr[13] = {(uint8_t)(w >> 24), (uint8_t)(w >> 16), (uint8_t)(w >> 8), (uint8_t)w,
+                        (uint8_t)(h >> 24), (uint8_t)(h >> 16), (uint8_t)(h >> 8), (uint8_t)h, 8, 6, 0, 0, 0};
+    png_chunk(png, "IHDR", ihdr, 13);
+    png_chunk(png, "IDAT", comp.data(), (uint32_t)clen);
+    png_chunk(png, "IEND", nullptr, 0);
+    return png;
+}
+
+static bool write_png(const char* path, const std::vector<uint8_t>& png) {
+    if (png.empty()) return false;
     std::string part = std::string(path) + ".part" + std::to_string(++g_png_parts);
     FILE* f = fopen(part.c_str(), "wb");
     if (!f) return false;
-    static const uint8_t sig[8] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
-    fwrite(sig, 1, 8, f);
-    uint8_t ihdr[13] = {(uint8_t)(w >> 24), (uint8_t)(w >> 16), (uint8_t)(w >> 8), (uint8_t)w,
-                        (uint8_t)(h >> 24), (uint8_t)(h >> 16), (uint8_t)(h >> 8), (uint8_t)h, 8, 6, 0, 0, 0};
-    png_chunk(f, "IHDR", ihdr, 13);
-    png_chunk(f, "IDAT", comp.data(), (uint32_t)clen);
-    png_chunk(f, "IEND", nullptr, 0);
-    bool ok = !ferror(f);
+    bool ok = fwrite(png.data(), 1, png.size(), f) == png.size();
     ok = fclose(f) == 0 && ok;
     if (ok) ok = rename(part.c_str(), path) == 0;
     if (!ok) remove(part.c_str());
@@ -4392,8 +4397,8 @@ static float half_to_float(uint16_t h) {
 }
 
 
-void dump_texture(Image& src, const char* name, bool async, bool srgbEncode) {
-    if (!src.image) return;
+bool dump_texture(Image& src, const char* name, bool async, bool srgbEncode, TakePng take) {
+    if (!src.image) return false;
     uint32_t w = src.width, h = src.height;
     VkFormat f = src.format;
     bool depth = (src.aspect & VK_IMAGE_ASPECT_DEPTH_BIT) != 0;
@@ -4406,7 +4411,7 @@ void dump_texture(Image& src, const char* name, bool async, bool srgbEncode) {
     case VK_FORMAT_R8G8B8A8_UNORM: case VK_FORMAT_R8G8B8A8_SRGB: case VK_FORMAT_A2B10G10R10_UNORM_PACK32:
     case VK_FORMAT_B10G11R11_UFLOAT_PACK32: case VK_FORMAT_D32_SFLOAT: case VK_FORMAT_D32_SFLOAT_S8_UINT:
     case VK_FORMAT_D24_UNORM_S8_UINT: case VK_FORMAT_X8_D24_UNORM_PACK32: bpp = 4; break;
-    default: LOG("[gfx] dump: unsupported format %d", (int)f); return;
+    default: LOG("[gfx] dump: unsupported format %d", (int)f); return false;
     }
     VkBufferCreateInfo bi{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
     bi.size = (VkDeviceSize)w * h * bpp * layers;
@@ -4417,7 +4422,7 @@ void dump_texture(Image& src, const char* name, bool async, bool srgbEncode) {
     VkBuffer buf;
     VmaAllocation alloc;
     VmaAllocationInfo info{};
-    if (vmaCreateBuffer(R.vma, &bi, &ai, &buf, &alloc, &info) != VK_SUCCESS) return;
+    if (vmaCreateBuffer(R.vma, &bi, &ai, &buf, &alloc, &info) != VK_SUCCESS) return false;
     prepare(src, Use::COPY_SRC);
     std::vector<VkBufferImageCopy> regions;
     for (uint32_t z = 0; z < layers; z++) {
@@ -4496,7 +4501,9 @@ void dump_texture(Image& src, const char* name, bool async, bool srgbEncode) {
                         }
                 }
             }
-            if (write_png(file.c_str(), px.data(), W, h)) LOG("[gfx] wrote %s (%ux%u)", file.c_str(), W, h);
+            std::vector<uint8_t> png = encode_png(px.data(), W, h);
+            if (take) take(std::move(png));
+            else if (write_png(file.c_str(), png)) LOG("[gfx] wrote %s (%ux%u)", file.c_str(), W, h);
             if (async) g_pictures_writing--;
         };
         if (async) std::thread(encode).detach();
@@ -4509,6 +4516,7 @@ void dump_texture(Image& src, const char* name, bool async, bool srgbEncode) {
         wait_idle();
         write();
     }
+    return true;
 }
 
 static std::set<uint64_t> g_dump_frames = [] {
@@ -4656,17 +4664,26 @@ void drop_still_window();
 
 // TV image dumps requested ahead of time (save state thumbnails and checks)
 static std::mutex g_tv_dump_mu;
-static std::vector<std::pair<uint64_t, std::string>> g_tv_dumps;
+struct TvDump {
+    uint64_t frame;
+    std::string path;
+    TakePng take;
+};
+static std::vector<TvDump> g_tv_dumps;
 uint64_t frame_count() { return __atomic_load_n(&R.frame, __ATOMIC_RELAXED); }
 void request_tv_dump(const std::string& path, int frames_ahead) {
     std::lock_guard<std::mutex> lk(g_tv_dump_mu);
-    g_tv_dumps.push_back({frame_count() + frames_ahead, path});
+    g_tv_dumps.push_back({frame_count() + frames_ahead, path, {}});
+}
+void request_tv_picture(TakePng take) {
+    std::lock_guard<std::mutex> lk(g_tv_dump_mu);
+    g_tv_dumps.push_back({frame_count(), {}, std::move(take)});
 }
 static void service_tv_dumps() {
     std::lock_guard<std::mutex> lk(g_tv_dump_mu);
     for (auto it = g_tv_dumps.begin(); it != g_tv_dumps.end();)
-        if (Screen& shown = (game_state::now() & game_state::kOffTv) && R.drc.img.image ? R.drc : R.tv; it->first <= R.frame && shown.img.image) {
-            dump_texture(shown.img, it->second.c_str(), true, shown.srgb);
+        if (Screen& shown = (game_state::now() & game_state::kOffTv) && R.drc.img.image ? R.drc : R.tv; it->frame <= R.frame && shown.img.image) {
+            if (!dump_texture(shown.img, it->path.c_str(), true, shown.srgb, it->take) && it->take) it->take({});
             it = g_tv_dumps.erase(it);
         } else {
             ++it;
@@ -4675,7 +4692,7 @@ static void service_tv_dumps() {
 static bool tv_dump_pending() {
     std::lock_guard<std::mutex> lk(g_tv_dump_mu);
     for (auto it = g_tv_dumps.begin(); it != g_tv_dumps.end(); ++it)
-        if (it->first <= R.frame) return true;
+        if (it->frame <= R.frame) return true;
     return false;
 }
 void take_tv_dumps() {

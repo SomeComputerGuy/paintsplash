@@ -90,6 +90,7 @@ void note_pause(bool on);
 uint64_t frame_count();
 void cache_progress(uint64_t out[4]);
 void request_tv_dump(const std::string& path, int frames_ahead);
+void request_tv_picture(std::function<void(std::vector<uint8_t>)> take);
 int pictures_pending();
 }
 namespace dispatch { std::vector<std::pair<uint32_t, std::string>> host_functions(); }
@@ -221,21 +222,34 @@ void make_dirs(const std::string& d) {
         if (i == d.size() || d[i] == '/') mkdir(d.substr(0, i).c_str(), 0777);  // umask decides (group-writable, #70)
 }
 
+// slots 1..5 (slotN), then the auto slots (autoN), the last session (last), the shortcut's (quick) and the moment before it loaded (before)
+std::string slot_file(int slot) {
+    return slot == kBeforeSlot ? "before" : slot == kQuickSlot ? "quick" : slot == kLastSlot ? "last" : slot > kSlots ? "auto" + std::to_string(slot - kSlots) : "slot" + std::to_string(slot);
+}
+
+// What a save that was cut off (a crash, no power) has left behind. A picture without its tmp: the state is in its place already.
+void tidy_slots(const std::string& dir) {
+    for (int slot = 1; slot <= kAllSlots; slot++) {
+        const std::string file = dir + "/" + slot_file(slot);
+        unlink((file + ".png.part").c_str());
+        if (access((file + ".tmp").c_str(), F_OK) != 0) rename((file + ".png.tmp").c_str(), (file + ".png").c_str());
+        unlink((file + ".png.tmp").c_str());
+        unlink((file + ".tmp").c_str());
+    }
+}
+
 std::string state_dir() {
     static const std::string dir = [] {
         std::string d;
         if (const char* e = getenv("PAINTSPLASH_STATE_DIR")) d = e;
         else d = config::save_dir.substr(0, config::save_dir.find_last_of('/')) + "/states";  // next to save/
         make_dirs(d);
+        tidy_slots(d);
         return d;
     }();
     return dir;
 }
-// slots 1..5 (slotN), then the auto slots (autoN), the last session (last), the shortcut's (quick) and the moment before it loaded (before)
-std::string slot_path(int slot, const char* ext = "bin") {
-    std::string name = slot == kBeforeSlot ? "before" : slot == kQuickSlot ? "quick" : slot == kLastSlot ? "last" : slot > kSlots ? "auto" + std::to_string(slot - kSlots) : "slot" + std::to_string(slot);
-    return state_dir() + "/" + name + "." + ext;
-}
+std::string slot_path(int slot, const char* ext = "bin") { return state_dir() + "/" + slot_file(slot) + "." + ext; }
 // "slot 3" / "auto slot 1" (Cap: at the start of a message)
 std::string slot_label(int slot, bool cap = false) {
     std::string s = slot == kBeforeSlot ? "slot before the last load"
@@ -385,10 +399,65 @@ FILE* open_tmp_slot(int slot) {
     return f;
 }
 
-bool commit_tmp_slot(int slot, bool ok) {
-    if (ok) ok = rename(slot_path(slot, "tmp").c_str(), slot_path(slot).c_str()) == 0;
-    if (!ok) unlink(slot_path(slot, "tmp").c_str());
+// The picture of a state that is being saved: made by the renderer while the state is written
+struct SlotPicture {
+    std::mutex mu;
+    std::condition_variable cv;
+    bool made = false, late = false;
+    std::vector<uint8_t> png;
+};
+std::shared_ptr<SlotPicture> g_late_picture[kAllSlots + 1];  // of the state in this slot, still to come (g_io)
+
+bool write_picture(const std::string& path, const std::vector<uint8_t>& png) {
+    if (png.empty()) return false;
+    FILE* f = fopen(path.c_str(), "wb");
+    if (!f) return false;
+    bool ok = fwrite(png.data(), 1, png.size(), f) == png.size() && fflush(f) == 0 && fsync(fileno(f)) == 0;
+    ok = fclose(f) == 0 && ok;
+    if (!ok) unlink(path.c_str());
     return ok;
+}
+
+std::shared_ptr<SlotPicture> request_picture(int slot) {
+    auto p = std::make_shared<SlotPicture>();
+    gfx::request_tv_picture([p, slot](std::vector<uint8_t> png) {
+        {
+            std::lock_guard<std::mutex> lk(p->mu);
+            p->made = true;
+            if (!p->late) {
+                p->png = std::move(png);
+                p->cv.notify_all();
+                return;
+            }
+        }
+        std::lock_guard<std::mutex> io(g_io);
+        if (g_late_picture[slot] != p) return;
+        g_late_picture[slot].reset();
+        const std::string part = slot_path(slot, "png.part");
+        if (write_picture(part, png) && rename(part.c_str(), slot_path(slot, "png").c_str()) != 0) unlink(part.c_str());
+    });
+    return p;
+}
+
+// The state and its picture take their places one right after the other: until then the slot keeps the old pair.
+// png.tmp is whole before tmp goes, and goes before tmp when the state failed (tidy_slots).
+bool commit_tmp_slot(int slot, bool ok, const std::shared_ptr<SlotPicture>& picture) {
+    const std::string tmp = slot_path(slot, "tmp"), png = slot_path(slot, "png"), png_tmp = slot_path(slot, "png.tmp");
+    bool pictured = false, late = false;
+    if (ok) {
+        std::unique_lock<std::mutex> lk(picture->mu);
+        late = picture->late = !picture->cv.wait_for(lk, std::chrono::seconds(2), [&] { return picture->made; });
+        pictured = !late && write_picture(png_tmp, picture->png);
+        ok = rename(tmp.c_str(), slot_path(slot).c_str()) == 0;
+    }
+    if (!ok) {
+        unlink(png_tmp.c_str());
+        unlink(tmp.c_str());
+        return false;
+    }
+    if (!pictured || rename(png_tmp.c_str(), png.c_str()) != 0) unlink(png.c_str());
+    g_late_picture[slot] = late ? picture : nullptr;
+    return true;
 }
 
 bool regions_whitelisted(const std::vector<Region>& regs) {
@@ -587,14 +656,14 @@ void load_dispatch() {
 }
 
 
-void finish_save(int slot, bool quiet, FILE* f, bool ok, std::function<void(bool, const std::string&)> done) {
+void finish_save(int slot, bool quiet, FILE* f, bool ok, const std::shared_ptr<SlotPicture>& picture, std::function<void(bool, const std::string&)> done) {
     struct Done { ~Done() { g_writes--; } } guard;
     auto t1 = std::chrono::steady_clock::now();
     {
         std::lock_guard<std::mutex> io(g_io);
         ok = ok && fflush(f) == 0 && fsync(fileno(f)) == 0;
         ok = fclose(f) == 0 && ok;
-        ok = commit_tmp_slot(slot, ok);
+        ok = commit_tmp_slot(slot, ok, picture);
     }
     double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t1).count();
     struct stat st{};
@@ -666,7 +735,7 @@ bool do_save(int slot, bool quiet, Result* kept = nullptr) {
         if (!quiet && ++g_attempts < 30) return false;
         return fail(Result::NotSaved, why);
     }
-    gfx::request_tv_dump(slot_path(slot, "png"), 0);
+    const auto picture = request_picture(slot);
     gx2_ss_drain();
     std::vector<std::pair<uint32_t, Writer>> sections;
     auto put_section = [&](uint32_t tag, Writer& sec) { sections.emplace_back(tag, std::move(sec)); };
@@ -765,7 +834,7 @@ bool do_save(int slot, bool quiet, Result* kept = nullptr) {
     const bool cancelled = slot != kBeforeSlot && !g_save_req.load();
     if (!f || cancelled || (kept && !ok)) {
         if (f) fclose(f);
-        commit_tmp_slot(slot, false);
+        commit_tmp_slot(slot, false, picture);
         g_writes--;
         return cancelled ? fail(Result::None, "cancelled") : fail(Result::NotWritten, kWriteFailed);
     }
@@ -776,9 +845,9 @@ bool do_save(int slot, bool quiet, Result* kept = nullptr) {
         quiet = true;
     }
     try {
-        std::thread(finish_save, slot, quiet, f, ok, done).detach();
+        std::thread(finish_save, slot, quiet, f, ok, picture, done).detach();
     } catch (const std::system_error&) {
-        finish_save(slot, quiet, f, ok, done);
+        finish_save(slot, quiet, f, ok, picture, done);
     }
     return true;
 }
@@ -1026,6 +1095,7 @@ bool delete_state(int slot) {
     std::error_code e;
     if (!std::filesystem::remove(slot_path(slot), e) || e) return false;
     std::filesystem::remove(slot_path(slot, "png"), e);
+    g_late_picture[slot].reset();
     LOG("[savestate] %s: deleted", slot_label(slot).c_str());
     return true;
 }

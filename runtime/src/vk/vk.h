@@ -420,7 +420,8 @@ void compile_journal_open_early();
 bool compile_glsl(const char* src, bool vertex, std::vector<uint32_t>& spirv, std::string& log, bool relaxedPrecision = false);
 
 // ---- debugging (vk_device.cpp)
-void dump_texture(Image& img, const char* name, bool async, bool srgbEncode);
+using TakePng = std::function<void(std::vector<uint8_t>)>;  // on a thread of its own; empty: no picture
+bool dump_texture(Image& img, const char* name, bool async, bool srgbEncode, TakePng take = {});  // take: gets the PNG instead of a file
 bool log_this_frame();
 
 }  // namespace gfx
