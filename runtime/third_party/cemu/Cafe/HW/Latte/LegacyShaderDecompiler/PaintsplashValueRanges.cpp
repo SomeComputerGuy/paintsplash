@@ -61,6 +61,14 @@
 // formats also need all four components unsigned (bits 0 to 7 of word 4): a signed one may be kept in
 // a float image by the renderer (vk_formats.cpp, snorm8), which can hold larger values. No other
 // format counts: float, depth, and those with 16 or more bits per component.
+uint32 LatteDecompiler_oneLevelSize(const uint32* words)
+{
+	const bool oneLevel = words[4] >> 28 == 0 && (words[5] & 0xF) == 0;
+	if ((Latte::E_DIM)(words[0] & 7) != Latte::E_DIM::DIM_2D || !oneLevel)
+		return 0;
+	return ((words[0] >> 19) + 1) | ((words[1] & 0x1FFF) + 1) << 16;
+}
+
 bool LatteDecompiler_isFixedPointTexture(const uint32* words)
 {
 	using enum Latte::E_HWFMT;

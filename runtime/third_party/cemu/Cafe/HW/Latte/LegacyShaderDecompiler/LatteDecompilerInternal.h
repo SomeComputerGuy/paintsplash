@@ -98,6 +98,9 @@ struct LatteDecompilerCFInstruction
 	bool alphaTestDone{}; // PAINTSPLASH: this export's alpha test already stands after an earlier clause
 	sint32 alphaTestGpr{-1}; // the alpha test stands after this clause and reads this register
 	uint8 alphaTestChan{};
+	bool alphaTestDemotes{}; // a texture read after it needs the neighbour points
+	LatteDecompilerALUInstruction* alphaTestMul{}; // the tested value is the register times this instruction's constant (operand alphaTestMulConst)
+	uint8 alphaTestMulConst{};
 	// for mem write
 	uint32 memWriteArraySize{};
 	uint8 memWriteCompMask{};
@@ -251,6 +254,7 @@ struct LatteDecompilerShaderContext
 		bool hasRedcCUBE; // has cube reduction instruction
 		uint16 directCubeCount{0};
 		bool hasFragCoordAccess{false}; // accesses gl_FragCoord
+		bool nestsBranches{}; // PAINTSPLASH: the clauses' conditions are written as nested branches instead of flags
 		bool modifiesPixelActiveState; // set if the active mask is changed anywhere in the shader (If false, we can skip active mask checks)
 		bool usesIntegerValues; // set if the shader uses any kind of integer instruction or integer-based GPR/AR access
 		sint32 activeStackMaxDepth; // maximum depth of pixel state stack

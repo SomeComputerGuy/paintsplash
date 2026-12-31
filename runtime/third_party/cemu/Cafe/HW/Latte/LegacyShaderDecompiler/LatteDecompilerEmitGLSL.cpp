@@ -6,6 +6,7 @@
 #include "Cafe/HW/Latte/Core/LatteDraw.h"
 #include "Cafe/HW/Latte/Core/LatteShader.h"
 #include "Cafe/HW/Latte/LegacyShaderDecompiler/LatteDecompiler.h"
+#include "Cafe/HW/Latte/LegacyShaderDecompiler/PaintsplashValueRanges.h"
 #include "Cafe/HW/Latte/LegacyShaderDecompiler/LatteDecompilerInternal.h"
 #include "Cafe/HW/Latte/LegacyShaderDecompiler/LatteDecompilerInstructions.h"
 #include "Cafe/HW/Latte/Core/FetchShader.h"
@@ -1627,7 +1628,8 @@ void _emitALUOP2InstructionCode(LatteDecompilerShaderContext* shaderContext, Lat
 		if( cfInstruction->type == GPU7_CF_INST_ALU_PUSH_BEFORE )
 		{
 			src->addFmt("{} = {};" _CRLF, _getActiveMaskVarName(shaderContext, cfInstruction->activeStackDepth), predResultVar);
-			src->addFmt("{} = {} && {};" _CRLF, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth + 1), predResultVar, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth));
+			if (!shaderContext->analyzer.nestsBranches)
+				src->addFmt("{} = {} && {};" _CRLF, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth + 1), predResultVar, _getActiveMaskCVarName(shaderContext, cfInstruction->activeStackDepth));
 		}
 		else if( cfInstruction->type == GPU7_CF_INST_ALU_BREAK )
 		{
@@ -2778,21 +2780,33 @@ void _emitTEXGetTextureResInfoCode(LatteDecompilerShaderContext* shaderContext, 
 	const auto texture = fmt::format("{}{}", _getTextureUnitVariablePrefixName(shaderContext->shaderType), texInstruction->textureFetch.textureIndex);
 	const auto dim = shaderContext->shader->textureUnitDim[texInstruction->textureFetch.textureIndex];
 	src->add("{" _CRLF);
-	src->addFmt("int levels = textureQueryLevels({});" _CRLF, texture);
-	src->add("int mip = clamp(");
-	_emitTEXSampleCoordInputComponent(shaderContext, texInstruction, 3, LATTE_DECOMPILER_DTYPE_SIGNED_INT);
-	src->add(", 0, levels - 1);" _CRLF);
-	if (dim == Latte::E_DIM::DIM_1D)
-		src->addFmt("ivec4 info = ivec4(textureSize({}, mip), 0, 0, levels);" _CRLF, texture);
-	else if (dim == Latte::E_DIM::DIM_1D_ARRAY || dim == Latte::E_DIM::DIM_2D || dim == Latte::E_DIM::DIM_2D_MSAA)
-		src->addFmt("ivec4 info = ivec4(textureSize({}, mip), 0, levels);" _CRLF, texture);
-	else if (dim == Latte::E_DIM::DIM_CUBEMAP)
-		src->addFmt("ivec4 info = ivec4(textureSize({}, mip).xy, 0, levels);" _CRLF, texture);
+	const uint32 unit = texInstruction->textureFetch.textureIndex;
+	const uint32 known = shaderContext->options->knownTextureSizes && shaderContext->options->checkedInputs && shaderContext->shaderType == LatteConst::ShaderType::Pixel ?
+		LatteDecompiler_oneLevelSize(shaderContext->contextRegisters + Latte::REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS + unit * 7) : 0;
+	if (known)
+	{
+		auto& sizes = shaderContext->shader->knownTextureSizes;
+		if (std::find(sizes.begin(), sizes.end(), std::pair<uint8, uint32>(unit, known)) == sizes.end())
+			sizes.emplace_back(unit, known);
+		src->addFmt("ivec4 info = ivec4({}, {}, 0, 1);" _CRLF, known & 0xFFFF, known >> 16);
+	}
 	else
-		src->addFmt("ivec4 info = ivec4(textureSize({}, mip), levels);" _CRLF, texture);
-	if (dim == Latte::E_DIM::DIM_2D || dim == Latte::E_DIM::DIM_2D_ARRAY)
-		src->addFmt("info.xy = ivec2(round(vec2(info.xy) / abs(uf_tex{}Scale)));" _CRLF,
-			texInstruction->textureFetch.textureIndex);
+	{
+		src->addFmt("int levels = textureQueryLevels({});" _CRLF, texture);
+		src->add("int mip = clamp(");
+		_emitTEXSampleCoordInputComponent(shaderContext, texInstruction, 3, LATTE_DECOMPILER_DTYPE_SIGNED_INT);
+		src->add(", 0, levels - 1);" _CRLF);
+		if (dim == Latte::E_DIM::DIM_1D)
+			src->addFmt("ivec4 info = ivec4(textureSize({}, mip), 0, 0, levels);" _CRLF, texture);
+		else if (dim == Latte::E_DIM::DIM_1D_ARRAY || dim == Latte::E_DIM::DIM_2D || dim == Latte::E_DIM::DIM_2D_MSAA)
+			src->addFmt("ivec4 info = ivec4(textureSize({}, mip), 0, levels);" _CRLF, texture);
+		else if (dim == Latte::E_DIM::DIM_CUBEMAP)
+			src->addFmt("ivec4 info = ivec4(textureSize({}, mip).xy, 0, levels);" _CRLF, texture);
+		else
+			src->addFmt("ivec4 info = ivec4(textureSize({}, mip), levels);" _CRLF, texture);
+		if (dim == Latte::E_DIM::DIM_2D || dim == Latte::E_DIM::DIM_2D_ARRAY)
+			src->addFmt("info.xy = ivec2(round(vec2(info.xy) / abs(uf_tex{}Scale)));" _CRLF, unit);
+	}
 
 	for (sint32 i = 0; i < 4; ++i)
 	{
@@ -3219,7 +3233,7 @@ void _emitExportGPRReadCode(LatteDecompilerShaderContext* shaderContext, LatteDe
 		cemu_assert_unimplemented();
 }
 
-static void _emitAlphaTestEnd(LatteDecompilerShaderContext* shaderContext)
+static void _emitAlphaTestEnd(LatteDecompilerShaderContext* shaderContext, bool demotes = false)
 {
 	StringBuf* src = shaderContext->shaderSource;
 	switch( shaderContext->contextRegistersNew->SX_ALPHA_TEST_CONTROL.get_ALPHA_FUNC() )
@@ -3246,7 +3260,7 @@ static void _emitAlphaTestEnd(LatteDecompilerShaderContext* shaderContext)
 		break;
 	}
 	src->add(" uf_alphaTestRef");
-	src->add(") == false) discard;" _CRLF);
+	src->addFmt(") == false) {};" _CRLF, demotes ? "demote" : "discard");
 }
 
 void _emitExportCode(LatteDecompilerShaderContext* shaderContext, LatteDecompilerCFInstruction* cfInstruction)
@@ -3625,9 +3639,47 @@ void _emitCFCall(LatteDecompilerShaderContext* shaderContext, LatteDecompilerCFI
 	shaderContext->subroutineInfo = nullptr;
 }
 
+// The clauses of a program whose conditions nest (analyzer.nestsBranches)
+static void _emitNestedClauseCode(LatteDecompilerShaderContext* shaderContext, LatteDecompilerCFInstruction* cfInstruction)
+{
+	StringBuf* src = shaderContext->shaderSource;
+	uint32 pops = 0;
+	switch (cfInstruction->type)
+	{
+	case GPU7_CF_INST_TEX:
+		_emitTEXClauseCode(shaderContext, cfInstruction);
+		break;
+	case GPU7_CF_INST_EXPORT:
+	case GPU7_CF_INST_EXPORT_DONE:
+		_emitExportCode(shaderContext, cfInstruction);
+		break;
+	case GPU7_CF_INST_ELSE:
+		src->add("} else {" _CRLF);
+		break;
+	case GPU7_CF_INST_POP:
+		pops = cfInstruction->popCount;
+		break;
+	case GPU7_CF_INST_ALU_PUSH_BEFORE:
+		src->addFmt("{} = true;" _CRLF, _getActiveMaskVarName(shaderContext, cfInstruction->activeStackDepth));
+		_emitALUClauseCode(shaderContext, cfInstruction);
+		src->addFmt("if( {} ) {{" _CRLF, _getActiveMaskVarName(shaderContext, cfInstruction->activeStackDepth));
+		break;
+	default:
+		_emitALUClauseCode(shaderContext, cfInstruction);
+		if (cfInstruction->type == GPU7_CF_INST_ALU_ELSE_AFTER)
+			src->add("} else {" _CRLF);
+		pops = cfInstruction->type == GPU7_CF_INST_ALU_POP_AFTER ? 1 : cfInstruction->type == GPU7_CF_INST_ALU_POP2_AFTER ? 2 : 0;
+		break;
+	}
+	for (; pops > 0; pops--)
+		src->add("}" _CRLF);
+}
+
 void LatteDecompiler_emitClauseCode(LatteDecompilerShaderContext* shaderContext, LatteDecompilerCFInstruction* cfInstruction, bool isSubroutine)
 {
 	StringBuf* src = shaderContext->shaderSource;
+	if (shaderContext->analyzer.nestsBranches)
+		return _emitNestedClauseCode(shaderContext, cfInstruction);
 
 	if( cfInstruction->type == GPU7_CF_INST_ALU || cfInstruction->type == GPU7_CF_INST_ALU_PUSH_BEFORE || cfInstruction->type == GPU7_CF_INST_ALU_POP_AFTER || cfInstruction->type == GPU7_CF_INST_ALU_POP2_AFTER || cfInstruction->type == GPU7_CF_INST_ALU_BREAK || cfInstruction->type == GPU7_CF_INST_ALU_ELSE_AFTER )
 	{
@@ -3959,6 +4011,8 @@ void LatteDecompiler_emitGLSLShader(LatteDecompilerShaderContext* shaderContext,
 	src->add("#version 430" _CRLF); // 430 is required for shader storage (Vulkan alternative TF path)
 	src->add("#extension GL_ARB_texture_gather : enable" _CRLF);
 	src->add("#extension GL_ARB_separate_shader_objects : enable" _CRLF);
+	if (std::any_of(shaderContext->cfInstructions.begin(), shaderContext->cfInstructions.end(), [](auto& cf) { return cf.alphaTestDemotes; }))
+		src->add("#extension GL_EXT_demote_to_helper_invocation : require" _CRLF);
 	if (shader->shaderType == LatteConst::ShaderType::Pixel)
 		src->add("#extension GL_EXT_control_flow_attributes : enable" _CRLF);
 
@@ -4225,7 +4279,13 @@ void LatteDecompiler_emitGLSLShader(LatteDecompilerShaderContext* shaderContext,
 		{
 			const bool isInt = shaderContext->typeTracker.defaultDataType == LATTE_DECOMPILER_DTYPE_SIGNED_INT;
 			src->addFmt("if( ({}{}.{}{} ", isInt ? "intBitsToFloat(" : "", _getRegisterVarName(shaderContext, cfInstruction.alphaTestGpr), _getElementStrByIndex(cfInstruction.alphaTestChan), isInt ? ")" : "");
-			_emitAlphaTestEnd(shaderContext);
+			if (cfInstruction.alphaTestMul)
+			{
+				src->add("* ");
+				_emitOperandInputCode(shaderContext, cfInstruction.alphaTestMul, cfInstruction.alphaTestMulConst, LATTE_DECOMPILER_DTYPE_FLOAT);
+				src->add(" ");
+			}
+			_emitAlphaTestEnd(shaderContext, cfInstruction.alphaTestDemotes);
 		}
 	}
 	if (shaderContext->predResultCount > 0)

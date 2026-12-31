@@ -1862,6 +1862,8 @@ static LatteDecompilerOptions translate_options() {
     opt.strictMul = true;
     opt.finiteColorOutputs = true;
     opt.fastShaders = fast_shaders();
+    opt.demote = R.shaderDemote;
+    opt.knownTextureSizes = !sharp_shadows();
     swaps_bytes();
     return opt;
 }
@@ -1897,8 +1899,14 @@ static bool checked_uniforms_hold(const LatteDecompilerShader* dec, const uint32
     return !over;
 }
 
+static bool texture_sizes_hold(const uint32_t* regs, const Shader* ps) {
+    for (auto& [unit, size] : ps->dec->knownTextureSizes)
+        if (sun_map_scale() != 1.0f || LatteDecompiler_oneLevelSize(&regs[REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS + unit * 7]) != size) return false;
+    return true;
+}
+
 static bool inputs_hold(const uint32_t* regs, const Shader* vs, const Shader* ps) {
-    return !(vs && vs->fromPack) && fixed_point_textures_hold(regs, ps) &&
+    return !(vs && vs->fromPack) && fixed_point_textures_hold(regs, ps) && texture_sizes_hold(regs, ps) &&
            checked_uniforms_hold(ps->dec, regs);
 }
 

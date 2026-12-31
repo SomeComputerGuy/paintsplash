@@ -224,6 +224,7 @@ struct LatteDecompilerShader
 	static constexpr float kCheckedUniformEnd = 4294967296.0f;
 	std::vector<uint32> checkedUniforms;
 	uint32 fixedPointTextures{};
+	std::vector<std::pair<uint8, uint32>> knownTextureSizes; // PAINTSPLASH: textures whose size the translation took from the registers (LatteDecompiler_oneLevelSize), by unit
 	// keys in shader state cache
 	std::vector<uint64> m_shaderStateCacheKeys;
 };
@@ -274,6 +275,8 @@ struct LatteDecompilerOptions
 	bool finiteColorOutputs{ false };
 	bool checkedInputs{ false };
 	bool fastShaders{ false };
+	bool knownTextureSizes{ false }; // PAINTSPLASH: with checkedInputs: the size of a one-level 2D texture is a constant, the caller checks it for each draw
+	bool demote{ false }; // PAINTSPLASH: the alpha test may stand before texture reads that need the neighbour points (GL_EXT_demote_to_helper_invocation)
 	// Vulkan-specific
 	bool useTFViaSSBO{ false };
 	struct

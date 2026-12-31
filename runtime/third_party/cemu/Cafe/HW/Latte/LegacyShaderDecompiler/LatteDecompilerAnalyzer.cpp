@@ -1369,7 +1369,61 @@ namespace
 	}
 }
 
-// The alpha test stands where its value is final, when no later read needs the neighbour points and at least one texture read follows
+// Clauses whose conditions nest properly; loops, subroutines and exports under a condition keep the flags
+static bool _nestsBranches(const LatteDecompilerShaderContext* ctx)
+{
+	std::vector<bool> elseSeen;
+	for (auto& cf : ctx->cfInstructions)
+	{
+		const auto depth = (size_t)cf.activeStackDepth;
+		size_t pops = 0;
+		switch (cf.type)
+		{
+		case GPU7_CF_INST_ALU_PUSH_BEFORE:
+			if (depth != elseSeen.size() + 1)
+				return false;
+			elseSeen.push_back(false);
+			continue;
+		case GPU7_CF_INST_ALU:
+		case GPU7_CF_INST_TEX:
+			break;
+		case GPU7_CF_INST_ALU_POP_AFTER:
+			pops = 1;
+			break;
+		case GPU7_CF_INST_ALU_POP2_AFTER:
+			pops = 2;
+			break;
+		case GPU7_CF_INST_POP:
+			pops = cf.popCount;
+			break;
+		case GPU7_CF_INST_ELSE:
+		case GPU7_CF_INST_ALU_ELSE_AFTER:
+			if (elseSeen.empty() || elseSeen.back())
+				return false;
+			elseSeen.back() = true;
+			break;
+		case GPU7_CF_INST_EXPORT:
+		case GPU7_CF_INST_EXPORT_DONE:
+			if (depth != 0)
+				return false;
+			break;
+		default:
+			return false;
+		}
+		if (depth != elseSeen.size() || pops > depth)
+			return false;
+		elseSeen.resize(depth - pops);
+	}
+	return elseSeen.empty();
+}
+
+static sint32 _stackDepthAfter(const LatteDecompilerCFInstruction& cf)
+{
+	return cf.activeStackDepth - (cf.type == GPU7_CF_INST_ALU_POP_AFTER ? 1 : cf.type == GPU7_CF_INST_ALU_POP2_AFTER ? 2 : cf.type == GPU7_CF_INST_POP ? (sint32)cf.popCount : 0);
+}
+
+// The alpha test stands where its value is final, when at least one texture read follows. A read that needs the
+// neighbour points can follow only where the test may leave them running (demote)
 static void _placeAlphaTest(LatteDecompilerShaderContext* ctx)
 {
 	const auto control = ctx->contextRegistersNew->SX_ALPHA_TEST_CONTROL;
@@ -1406,25 +1460,33 @@ static void _placeAlphaTest(LatteDecompilerShaderContext* ctx)
 	}
 	if (at == cfs.size())
 		return;
-	bool reads = false;
+	bool reads = false, needsNeighbours = false;
+	LatteDecompilerALUInstruction* mul = nullptr;
+	uint8 mulConst = 0;
+	size_t next = at; // the clause that takes the value on from the register looked at
 	for (size_t n = at; n-- > 0;)
 	{
 		auto& cf = cfs[n];
-		bool final = false;
+		bool final = false, neighbours = false;
 		uint32 g = gpr, c = chan;
+		LatteDecompilerALUInstruction* m = mul;
+		uint8 mConst = mulConst;
 		for (auto& t : cf.instructionsTEX)
 			if ((uint32)t.dstGpr == g && t.dstSel[c] != 7)
 				final = true;
 			else if (t.opcode != GPU7_TEX_INST_SAMPLE_L && t.opcode != GPU7_TEX_INST_SAMPLE_LZ && t.opcode != GPU7_TEX_INST_SAMPLE_C_L && t.opcode != GPU7_TEX_INST_SAMPLE_C_LZ &&
 				t.opcode != GPU7_TEX_INST_LD && t.opcode != GPU7_TEX_INST_FETCH4 && t.opcode != GPU7_TEX_INST_GET_TEXTURE_RESINFO && t.opcode != GPU7_TEX_INST_SET_CUBEMAP_INDEX)
-				final = true;
+			{
+				neighbours = true;
+				final |= !ctx->options->demote;
+			}
 		auto& a = cf.instructionsALU;
 		for (size_t end = a.size(); end > 0 && !final;)
 		{
 			size_t begin = end - 1;
 			while (begin > 0 && a[begin - 1].instructionGroupIndex == a[end - 1].instructionGroupIndex)
 				begin--;
-			const LatteDecompilerALUInstruction* write = nullptr;
+			LatteDecompilerALUInstruction* write = nullptr;
 			for (size_t i = begin; i < end; i++)
 				if ((a[i].isOP3 || a[i].writeMask) && a[i].destGpr == g && a[i].destElem == c)
 				{
@@ -1433,26 +1495,54 @@ static void _placeAlphaTest(LatteDecompilerShaderContext* ctx)
 				}
 			if (write)
 			{
-				const auto& s = write->sourceOperand[0];
-				if (write->isOP3 || write->opcode != ALU_OP2_INST_MOV || write->omod || write->destClamp || s.sel >= 128 || s.rel || s.abs || s.neg || cf.type != GPU7_CF_INST_ALU || cf.activeStackDepth || masked)
+				const bool multiplies = !write->isOP3 && !m && (write->opcode == ALU_OP2_INST_MUL || write->opcode == ALU_OP2_INST_MUL_IEEE);
+				const uint8 from = multiplies && write->sourceOperand[0].sel >= 128 ? 1 : 0;
+				const auto& s = write->sourceOperand[from];
+				const auto& k = write->sourceOperand[1 - from];
+				if (write->isOP3 || (write->opcode != ALU_OP2_INST_MOV && !multiplies) || write->omod || write->destClamp || s.sel >= 128 || s.rel || s.abs || s.neg || cf.type != GPU7_CF_INST_ALU || cf.activeStackDepth || masked ||
+					(multiplies && (k.rel || !(GPU7_ALU_SRC_IS_ANY_CONST(k.sel) || GPU7_ALU_SRC_IS_LITERAL(k.sel)))))
 					final = true;
-				g = s.sel;
-				c = s.chan;
+				else
+				{
+					g = s.sel;
+					c = s.chan;
+					if (multiplies)
+					{
+						m = write;
+						mConst = 1 - from;
+					}
+				}
 			}
 			end = begin;
 		}
 		if (final || n == 0)
 		{
-			if (!reads)
+			size_t place = n;
+			while (ctx->analyzer.nestsBranches && place < next && _stackDepthAfter(cfs[place]) > 0)
+			{
+				place++;
+				reads = false;
+				for (size_t later = place + 1; later < at; later++)
+					reads |= !cfs[later].instructionsTEX.empty();
+			}
+			if (!reads || (place != n && place >= next))
 				return;
-			cf.alphaTestGpr = gpr;
-			cf.alphaTestChan = chan;
+			cfs[place].alphaTestGpr = gpr;
+			cfs[place].alphaTestChan = chan;
+			cfs[place].alphaTestDemotes = needsNeighbours;
+			cfs[place].alphaTestMul = mul;
+			cfs[place].alphaTestMulConst = mulConst;
 			cfs[at].alphaTestDone = true;
 			return;
 		}
 		reads |= !cf.instructionsTEX.empty();
+		needsNeighbours |= neighbours;
+		if (g != gpr || c != chan || m != mul)
+			next = n;
 		gpr = g;
 		chan = c;
+		mul = m;
+		mulConst = mConst;
 	}
 }
 
@@ -1671,6 +1761,7 @@ void LatteDecompiler_analyzeFiniteness(LatteDecompilerShaderContext* shaderConte
 	if (shaderContext->shaderType == LatteConst::ShaderType::Pixel && !shaderContext->analyzer.hasLoops && shaderContext->list_subroutines.empty())
 	{
 		PaintsplashValueRanges_prove(shaderContext);
+		shaderContext->analyzer.nestsBranches = shaderContext->analyzer.modifiesPixelActiveState && _nestsBranches(shaderContext);
 		_placeAlphaTest(shaderContext);
 	}
 	_analyzeDirectCubemaps(shaderContext);
