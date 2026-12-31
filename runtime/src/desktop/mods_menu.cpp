@@ -227,7 +227,6 @@ std::vector<Row> rows() {
         all.push_back(toggle("pc_cut_top", "pc_cut_top_hint", "cut_top", true));
     }
     all.push_back(toggle("opt_card_upgrades", "opt_card_upgrades_hint", "card_upgrades", true));
-    all.push_back(toggle("opt_bonus_cards", "opt_bonus_cards_hint", "bonus_cards", false));
 
     all.insert(all.end(), {heading("opt_group_challenges"), sub("challenges", false)});
     if (options::saved("challenges", 0)) {
