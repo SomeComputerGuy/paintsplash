@@ -63,6 +63,7 @@ private:
     float seconds() const;
 
     SDL_Window* window_ = nullptr;
+    windows::Frame frame_;
     SDL_Renderer* renderer_ = nullptr;
     std::unique_ptr<SdlPainter> painter_;
     ui::Canvas canvas_;

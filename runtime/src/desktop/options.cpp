@@ -46,7 +46,7 @@ const std::map<std::string, int> kPlain = {{"res_scale", 100}, {"res_scale_drc",
                                            {"cheat_level_damage", 0}, {"cheat_no_oneshot", 0}, {"cheat_boss_partners", 0}, {"cheat_partner_dmg", 0},
                                            {"cheat_boss_spin", 0}, {"cheat_one_hit", 0}, {"cheat_level_paint", 0}, {"cheat_fast_mario", 0}, {"unused_cards", 0}, {"card_upgrades", 0}, {"bonus_cards", 0}, {"card_piles", 0}};
 std::map<std::string, int> g_plain;
-bool g_is_plain = false;
+bool g_is_plain = false, g_exchanged = false;
 
 int raw_int(const char* name, int otherwise) {
     const auto it = g_values.find(name);
@@ -158,6 +158,7 @@ void load(const std::string& file) {
 }
 
 void replace(const std::string& file) {
+    g_exchanged = true;
     const std::string own = g_file;
     const auto before = g_values;
     load(file);
@@ -173,7 +174,10 @@ void replace(const std::string& file) {
     save();
 }
 
+bool exchanged() { return g_exchanged; }
+
 void clear() {
+    g_exchanged = true;
     g_values.clear();
     save();
     profiles::first_start();

@@ -12,6 +12,7 @@
 #endif
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -73,7 +74,7 @@ constexpr const char* kSafeMode = "PAINTSPLASH_SAFE_MODE";
 constexpr uint64_t kCovered = 4;
 constexpr int kLowMemory = 4608;
 constexpr auto kSaveTime = std::chrono::seconds(15), kPauseTime = std::chrono::seconds(2);
-constexpr auto kCloseTime = std::chrono::seconds(5);
+constexpr Uint64 kCacheTime = 20000, kCloseTime = 5000;
 
 struct Arguments {
     std::string game;
@@ -125,13 +126,14 @@ Arguments read(int argc, char** argv) {
         const char* value = i + 1 < argc ? argv[i + 1] : nullptr;
         if (s == "--prepare") a.prepare = true;
         else if (s.starts_with("--game=")) a.game = s.substr(7);
-        else if (s == "--fullscreen") a.windows.fullscreen = true;
+        else if (s == "--fullscreen") a.windows.game.fullscreen = a.windows.pad.fullscreen = true;
         else if (s == "--windows" && value) a.ok &= (a.chose_count = true) && ((a.windows.count = atoi(argv[++i])) == 1 || a.windows.count == 2);
-        else if (s == "--size" && value) a.ok &= sscanf(argv[++i], "%dx%d", &a.windows.width, &a.windows.height) == 2 && a.windows.width > 0 && a.windows.height > 0;
-        else if (s == "--at" && value) a.ok &= sscanf(argv[++i], "%d,%d", &a.windows.x, &a.windows.y) == 2;
+        else if (s == "--size" && value) a.ok &= sscanf(argv[++i], "%dx%d", &a.windows.game.width, &a.windows.game.height) == 2 && a.windows.game.width > 0 && a.windows.game.height > 0;
+        else if (s == "--at" && value) a.ok &= sscanf(argv[++i], "%d,%d", &a.windows.game.x, &a.windows.game.y) == 2;  // from versions up to 0.8.0
         else if (s[0] != '-' && a.game.empty()) a.game = s;
         else a.ok = false;
     }
+    windows::take_over(a.windows);
     return a;
 }
 
@@ -377,8 +379,10 @@ int run(int argc, char** argv) {
         return platform::start_again(again.data(), nullptr);
     }
     setenv("PAINTSPLASH_SKIP_FADE", options::number("skip_fade", 1) ? "1" : "0", 1);
-    if (!a.chose_count && options::number("two_windows", 0)) a.windows.count = 2;
-    a.windows.fullscreen |= options::number("fullscreen", 0) != 0;
+    if (!a.windows.handed_over) {
+        if (!a.chose_count && options::number("two_windows", 0)) a.windows.count = 2;
+        if (options::number("fullscreen", 0)) a.windows.game.fullscreen = a.windows.pad.fullscreen = true;
+    }
     std::string software;
     if (a.prepare) {
     } else if (const auto found = windows::graphics(software); found != windows::Graphics::Card)
@@ -419,13 +423,7 @@ int run(int argc, char** argv) {
     const char* now = getenv("PAINTSPLASH_RELEASE");
     const auto start_in_place = [&](const ui::SetupPage& page) {
         stage.hand_over(page);
-        const windows::Options place = stage.place(a.windows);
-        std::string size = std::to_string(place.width) + "x" + std::to_string(place.height), at = std::to_string(place.x) + "," + std::to_string(place.y);
-        std::string words[] = {"--size", size, "--at", at, "--fullscreen"};
-        again.pop_back();
-        for (std::string& w : words)
-            if (&w != &words[4] || place.fullscreen) again.push_back(w.data());
-        again.push_back(nullptr);
+        windows::hand_over(stage.place(a.windows));
         return platform::start_again(again.data(), [&](bool shown) {
             if (shown) return stage.close();
             stage.again();
@@ -462,6 +460,7 @@ int run(int argc, char** argv) {
         platform::unlock_file();
     };
     const auto start_new = [&] {
+        windows::hand_over(stage.place(a.windows));
         forget_start();
         return platform::start_again(again.data(), nullptr);
     };
@@ -556,38 +555,39 @@ int run(int argc, char** argv) {
     overlay::hide();
     level_page::stop();
     pad::close();
-    std::string size, at;
+    const bool restart = wish == Wish::Restart || wish == Wish::Plain;
+    static std::atomic<bool> starting_again{false};
+    static std::atomic<Uint64> patience{0};
+    const auto start_over_again = [&] {
+        if (starting_again.exchange(true))
+            for (;;) SDL_Delay(1000);
+        start_over();
+        if (wish == Wish::Plain) setenv(kSafeMode, "1", 1);
+        else unsetenv(kSafeMode);
+        LOG("[exit] starting again");
+        return start_new();
+    };
     if (windows::shown()) {
-        const windows::Options place = windows::place();
-        size = std::to_string(place.width) + "x" + std::to_string(place.height);
-        at = std::to_string(place.x) + "," + std::to_string(place.y);
+        a.windows = windows::place();
         last_session::leave();
         windows::keep_answering(finish_saves);
-        std::thread([] {
-            std::this_thread::sleep_for(kCloseTime);
+        patience = SDL_GetTicks() + kCacheTime;
+        std::thread([&] {
+            while (SDL_GetTicks() < patience) SDL_Delay(50);
+            if (restart && starting_again) return;
             LOG("[exit] the window does not close");
             log_flush();
-            _exit(0);
+            _exit(restart ? start_over_again() : 0);
         }).detach();
         const Uint64 stopped = SDL_GetTicks();
         gfx::save_caches();
         const Uint64 written = SDL_GetTicks();
+        patience = written + kCloseTime;
         windows::close();
         LOG("[exit] caches written in %llu ms, windows closed in %llu ms", (unsigned long long)(written - stopped), (unsigned long long)(SDL_GetTicks() - written));
     }
+    if (restart) return start_over_again();
     start_over();
-    if (wish == Wish::Restart || wish == Wish::Plain) {
-        if (wish == Wish::Plain) setenv(kSafeMode, "1", 1);
-        else unsetenv(kSafeMode);
-        for (auto [name, value] : {std::pair("--size", &size), std::pair("--at", &at)}) {
-            if (value->empty()) continue;
-            const auto old = std::find_if(again.begin(), again.end() - 1, [&](const char* s) { return s && !strcmp(s, name); });
-            if (old != again.end() - 1) *(old + 1) = value->data();
-            else again.insert(again.end() - 1, {const_cast<char*>(name), value->data()});
-        }
-        LOG("[exit] starting again");
-        return start_new();
-    }
     leave();
 }
 

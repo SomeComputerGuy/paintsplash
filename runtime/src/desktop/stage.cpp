@@ -59,14 +59,14 @@ float Stage::seconds() const { return (float)(now() - started_) / 1000; }
 
 bool Stage::open(const windows::Options& o) {
     if (window_ || windowless_) return true;
-    window_ = SDL_CreateWindow("Paint Splash", o.width, o.height, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN);
+    window_ = SDL_CreateWindow("Paint Splash", o.game.width, o.game.height, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN);
     renderer_ = window_ ? SDL_CreateRenderer(window_, nullptr) : nullptr;
     if (!renderer_) {
         close();
         return false;
     }
-    if (o.x != SDL_WINDOWPOS_CENTERED) SDL_SetWindowPosition(window_, o.x, o.y);
-    if (o.fullscreen) SDL_SetWindowFullscreen(window_, true);
+    frame_ = o.game;
+    frame_.apply(window_);
     painter_ = std::make_unique<SdlPainter>(renderer_);
     return true;
 }
@@ -132,6 +132,7 @@ void Stage::keep_look(const std::string& game) {
 
 void Stage::draw() {
     if (!window_) return;
+    frame_.follow(window_);
     int w = 0, h = 0;
     SDL_GetRenderOutputSize(renderer_, &w, &h);
     if (w <= 0 || h <= 0) return;
@@ -465,11 +466,7 @@ void Stage::hand_over(const ui::SetupPage& page) {
 bool Stage::pass(const SDL_Event& e) { return !window_ || event(e) != kClosed; }
 
 windows::Options Stage::place(windows::Options o) const {
-    if (!window_) return o;
-    o.fullscreen = SDL_GetWindowFlags(window_) & SDL_WINDOW_FULLSCREEN;
-    if (o.fullscreen) return o;
-    SDL_GetWindowSize(window_, &o.width, &o.height);
-    SDL_GetWindowPosition(window_, &o.x, &o.y);
+    if (window_) o.game = frame_.of(window_);
     return o;
 }
 

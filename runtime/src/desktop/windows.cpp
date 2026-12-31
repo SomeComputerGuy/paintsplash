@@ -13,6 +13,7 @@
 #include <cstring>
 #include <ctime>
 #include <future>
+#include <sstream>
 
 #include "../cut_top.h"
 #include "../game_state.h"
@@ -106,6 +107,8 @@ namespace {
 
 constexpr Uint64 kSizeSettles = 250, kPointerRests = 3000;
 constexpr int kPadWidth = 854, kPadHeight = 480;
+constexpr const char* kHandedOver = "PAINTSPLASH_WINDOWS";
+constexpr SDL_WindowFlags kNotNormal = SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED | SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN;
 
 ANativeWindow g_game, g_pad;
 Options g_options;
@@ -123,7 +126,7 @@ constexpr SDL_WindowFlags kGraphics = SDL_WINDOW_VULKAN;
 
 SDL_WindowFlags flags() {
     const bool hidden = strcmp(SDL_GetCurrentVideoDriver(), "wayland") != 0;
-    return kGraphics | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (hidden && !g_shown ? SDL_WINDOW_HIDDEN : 0);
+    return kGraphics | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (hidden ? SDL_WINDOW_HIDDEN : 0);
 }
 
 void tell_hdr() {
@@ -150,18 +153,14 @@ void read_size(ANativeWindow& w) {
     w.height = height;
 }
 
-SDL_DisplayID display_for(int window) {
-    int n = 0;
-    SDL_DisplayID* all = SDL_GetDisplays(&n);
-    const SDL_DisplayID d = all && n > 0 ? all[std::min(window, n - 1)] : 0;
+SDL_DisplayID display_without(SDL_Window* other) {
+    const SDL_DisplayID taken = other ? SDL_GetDisplayForWindow(other) : 0;
+    SDL_DisplayID* all = SDL_GetDisplays(nullptr);
+    SDL_DisplayID found = 0;
+    for (int i = 0; all && all[i] && !found; i++)
+        if (all[i] != taken) found = all[i];
     SDL_free(all);
-    return d;
-}
-
-int displays() {
-    int n = 0;
-    SDL_free(SDL_GetDisplays(&n));
-    return n;
+    return found;
 }
 
 void destroy(ANativeWindow& w) {
@@ -173,8 +172,8 @@ void destroy(ANativeWindow& w) {
     w.sdl = nullptr;
 }
 
-bool create(ANativeWindow& w, const char* title, int width, int height, int number) {
-    w.sdl = SDL_CreateWindow(title, width, height, flags());
+bool create(ANativeWindow& w, const char* title, const Frame& frame, SDL_Window* other) {
+    w.sdl = SDL_CreateWindow(title, frame.width, frame.height, flags());
     if (!w.sdl) {
         LOG("[window] cannot open a window: %s", SDL_GetError());
         return false;
@@ -186,13 +185,11 @@ bool create(ANativeWindow& w, const char* title, int width, int height, int numb
         return false;
     }
 #endif
-    if (number == 0 && g_options.x != SDL_WINDOWPOS_CENTERED) {
-        SDL_SetWindowPosition(w.sdl, g_options.x, g_options.y);
-        if (g_options.fullscreen) SDL_SetWindowFullscreen(w.sdl, true);
-    } else if (number < displays()) {
-        const int at = SDL_WINDOWPOS_CENTERED_DISPLAY(display_for(number));
-        SDL_SetWindowPosition(w.sdl, at, at);
-        if (g_options.fullscreen) SDL_SetWindowFullscreen(w.sdl, true);
+    if (frame.placed()) frame.apply(w.sdl);
+    else if (const SDL_DisplayID display = display_without(other)) {
+        Frame there = frame;
+        there.x = there.y = SDL_WINDOWPOS_CENTERED_DISPLAY(display);
+        there.apply(w.sdl);
     }
     read_size(w);
     return true;
@@ -280,10 +277,11 @@ void toggle_fullscreen(SDL_WindowID id) {
 }
 
 void open_pad_window() {
-    if (!create(g_pad, "Paint Splash - GamePad", kPadWidth, kPadHeight, 1)) {
+    if (!create(g_pad, "Paint Splash - GamePad", g_options.pad, g_game.sdl)) {
         g_options.count = 1;
         return;
     }
+    SDL_ShowWindow(g_pad.sdl);
     keep_answering([] { gfx::set_drc_window(&g_pad); });
 }
 
@@ -298,6 +296,68 @@ void options_for_count() {
 }
 
 }  // namespace
+
+// an animation or a change of state shows sizes in between: only one that stays is the player's
+void Frame::follow(SDL_Window* window) {
+    const SDL_WindowFlags now = SDL_GetWindowFlags(window);
+    if (now & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED)) return;
+    fullscreen = now & SDL_WINDOW_FULLSCREEN;
+    if (fullscreen) return;
+    maximised = now & SDL_WINDOW_MAXIMIZED;
+    if (maximised) return;
+    SDL_Rect r;
+    SDL_GetWindowPosition(window, &r.x, &r.y);
+    SDL_GetWindowSize(window, &r.w, &r.h);
+    if (!SDL_RectsEqual(&r, &seen)) {
+        seen = r;
+        since = SDL_GetTicks();
+    } else if (SDL_GetTicks() - since >= kSizeSettles) {
+        x = r.x, y = r.y, width = r.w, height = r.h;
+    }
+}
+
+Frame Frame::of(SDL_Window* window) const {
+    Frame f = *this;
+    if (!window || SDL_GetWindowFlags(window) & SDL_WINDOW_HIDDEN) return f;
+    f.follow(window);
+    if (!(SDL_GetWindowFlags(window) & kNotNormal)) {
+        f.x = f.seen.x, f.y = f.seen.y, f.width = f.seen.w, f.height = f.seen.h;
+        return f;
+    }
+    SDL_Rect display;
+    const SDL_Point middle{f.x + f.width / 2, f.y + f.height / 2};
+    if (SDL_GetDisplayBounds(SDL_GetDisplayForWindow(window), &display) && !(f.placed() && SDL_PointInRect(&middle, &display))) {
+        f.x = display.x + (display.w - f.width) / 2;
+        f.y = display.y + (display.h - f.height) / 2;
+    }
+    return f;
+}
+
+void Frame::apply(SDL_Window* window) const {
+    if (placed()) SDL_SetWindowPosition(window, x, y);
+    if (maximised) SDL_MaximizeWindow(window);
+    if (fullscreen) SDL_SetWindowFullscreen(window, true);
+}
+
+void hand_over(const Options& o) {
+    if (options::exchanged()) return (void)unsetenv(kHandedOver);  // other settings decide about the windows too
+    std::string all = std::to_string(o.count);
+    for (const Frame& f : {o.game, o.pad})
+        for (const int n : {f.width, f.height, f.x, f.y, (int)f.maximised, (int)f.fullscreen}) all += " " + std::to_string(n);
+    setenv(kHandedOver, all.c_str(), 1);
+}
+
+void take_over(Options& options) {
+    const char* all = getenv(kHandedOver);
+    if (!all) return;
+    std::istringstream in(all);
+    Options o;
+    in >> o.count;
+    for (Frame* f : {&o.game, &o.pad}) in >> f->width >> f->height >> f->x >> f->y >> f->maximised >> f->fullscreen;
+    if (!in || o.count < 1 || o.count > 2) return;
+    options = o;
+    options.handed_over = true;
+}
 
 void keep_answering(const std::function<void()>& change) {
     const auto done = std::async(std::launch::async, change);
@@ -342,7 +402,7 @@ bool open(const Options& options) {
     g_options = options;
     g_state_event = SDL_RegisterEvents(1);
     SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
-    if (!create(g_game, "Paint Splash", options.width, options.height, 0)) return false;
+    if (!create(g_game, "Paint Splash", options.game, nullptr)) return false;
     gfx::set_window(&g_game);
     options_for_count();
     send_physical();
@@ -360,6 +420,7 @@ void set_count(int count) {
         open_pad_window();
     } else if (g_pad.sdl) {
         keep_answering([] { gfx::set_drc_window(nullptr); });
+        g_options.pad = g_options.pad.of(g_pad.sdl);
         destroy(g_pad);
     }
     options_for_count();
@@ -388,12 +449,9 @@ void set_fullscreen(bool on) {
 
 Options place() {
     Options o = g_options;
-    if (fullscreen()) {
-        o.x = o.y = SDL_WINDOWPOS_CENTERED_DISPLAY(SDL_GetDisplayForWindow(g_game.sdl));
-        return o;
-    }
-    SDL_GetWindowSize(g_game.sdl, &o.width, &o.height);
-    SDL_GetWindowPosition(g_game.sdl, &o.x, &o.y);
+    o.count = options::number("two_windows", o.count == 2) ? 2 : 1;  // changed in the settings, the windows follow when these are closed
+    o.game = o.game.of(g_game.sdl);
+    o.pad = o.pad.of(g_pad.sdl);
     return o;
 }
 
@@ -549,6 +607,8 @@ void tick() {
         send_physical();
     }
     if (g_shown && !g_lent && now - g_pointer_moved >= kPointerRests && !g_touching) SDL_HideCursor();
+    if (g_game.sdl) g_options.game.follow(g_game.sdl);
+    if (g_pad.sdl) g_options.pad.follow(g_pad.sdl);
 }
 
 }  // namespace desktop::windows

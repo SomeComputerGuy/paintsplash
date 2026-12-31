@@ -13,12 +13,26 @@ namespace desktop {
 
 namespace windows {
 gfx::HdrOffer hdr_offer();
+struct Frame {
+    int width = 1280, height = 720;  // the normal window, also while it is maximised or in full screen
+    int x = SDL_WINDOWPOS_CENTERED, y = SDL_WINDOWPOS_CENTERED;
+    bool maximised = false, fullscreen = false;
+
+    void follow(SDL_Window* window);
+    Frame of(SDL_Window* window) const;
+    bool placed() const { return x != SDL_WINDOWPOS_CENTERED; }
+    void apply(SDL_Window* window) const;
+
+    SDL_Rect seen{};
+    Uint64 since = 0;
+};
 struct Options {
     int count = 1;
-    bool fullscreen = false;
-    int width = 1280, height = 720;
-    int x = SDL_WINDOWPOS_CENTERED, y = SDL_WINDOWPOS_CENTERED;
+    Frame game, pad{854, 480};
+    bool handed_over = false;  // by the program before this one: then neither the arguments nor the settings decide
 };
+void hand_over(const Options& options);
+void take_over(Options& options);
 enum class Graphics { None, Software, Card };
 Graphics graphics(std::string& name);
 bool open(const Options& options);
