@@ -29,7 +29,7 @@ constexpr std::string_view kPainted = "_100", kCard = "PNL_", kReplica = "PNL_SM
 const release::Data kPouch{0x100B5F54}, kField{0x100B5EEC}, kPlayers{0x100B5EF0};
 constexpr uint32_t kShopState = 0x38, kShopOffers = 0x84, kShopPrices = 0x4C, kShopFirst = 0x94, kShopEnd = 0x98, kShopPlaces = 66, kShopOpens = 2, kOfferItem = 16, kItemPrice = 20;
 const release::Data kAlign{0x10092A74}, kPriceText{0x10090B44}, kPriceLabel{0x10090BDC};
-constexpr uint32_t kCardSlots = 0x41C, kCleared = 0x60, kCourse = 4, kBowsersCastle = 0x4B50 /* KP */, kForbidden = 0xD38, kLeaving = 0x100;
+constexpr uint32_t kBattleSlots = 0x1C, kCleared = 0x60, kCourse = 4, kBowsersCastle = 0x4B50 /* KP */, kForbidden = 0xD38, kLeaving = 0x100;
 const release::Code kSetText{0x02633A30}, kIsOnSale{0x0261EB0C};
 constexpr uint32_t kDealerState = 0x38, kDealerCells = 0xD8, kDealerNextCells = 0xE8, kDealerPage = 0xFC, kDealerFirst = 0x104, kDealerEnd = 0x108, kDealerThing = 0x110, kDealerPrice = 0x118, kDealerPlaces = 10, kDealerOpens = 30, kDealerTurnsPage = 60, kGamePad = 0x647263;
 const release::Data kDealerLabel{0x10091540};
@@ -46,9 +46,9 @@ const release::Code kGuards{0x02120DF8}, kStartGuard{0x02120558}, kStartFrog{0x0
 constexpr uint32_t kNotDrawnYet = ~0u;
 constexpr uint32_t kBattleStart = 160, kHammered = 1, kJumpedOn = 2, kSetMusic = 16, kSetEvent = 36, kResult = 40, kWon = 1, kForBattle = 64, kBackInPlace = 27;
 constexpr std::string_view kBossMusic = "BOSS_";
-const release::Code kBattleEnemy{0x022ED040}, kBattleSet{0x022EC234}, kHoldPlace{0x025DDE0C}, kSetNamed{0x021EC508}, kScriptText{0x0211E564};
+const release::Code kBattleEnemy{0x022ED040}, kBattleSet{0x022EC234}, kHoldPlace{0x025DDE0C};
 constexpr uint32_t kSpinPrice = 0x20, kFacesPrice = 0x34, kSlowPrice = 0x38, kNumbersSize = 80, kBattleButtons = 0x288, kSpinButtons = 0x270, kButtonsReady = 2, kBattleMap = 0x90, kBattleEvent = 0x354, kHueysCoins = 10;
-constexpr std::string_view kSpinLesson = "btl/event/as_btl_event_tn_ba_01", kLessons = "btl/event/as_btl_event_tn_";
+constexpr std::string_view kSpinLesson = "btl/event/as_btl_event_tn_ba_01", kPaintLesson = "btl/event/as_btl_event_tn_ya_01_02";
 const release::Data kBattleUi{0x100B5F44}, kAlignCoins{0x10092A78}, kSpinButton{0x1001EBFC}, kFacesButton{0x10020988}, kSlowButton{0x1002095C}, kButtonCoins{0x1001ED90}, kButtonShadow{0x1001EB04}, kCoinsLabel{0x1001EC14};
 const release::Code kBattleNumbers{0x021EC81C};
 std::atomic<bool> g_on{false}, g_coins{false}, g_paint{false}, g_cards{false}, g_no_kamek{false}, g_spin{false}, g_strike{false}, g_things{false}, g_shop{false}, g_fill_by_hearts{false}, g_fill_by_mushrooms{false}, g_keep_hp{false}, g_keep{false}, g_attacks{false}, g_blocks{false}, g_replicas{false}, g_stock{false}, g_copies{false}, g_spin_things{false}, g_leave{false}, g_flee{false};
@@ -367,10 +367,6 @@ b 0x%08X
 0x%08X = bla import.paintsplash.SpinRuns
 0x%08X = bla import.paintsplash.HueyPays
 0x%08X = bla import.paintsplash.BattleCardSlots
-0x%08X = bla import.paintsplash.LoadedBattleCardSlots
-0x%08X = bla import.paintsplash.FieldBattleCardSlots
-0x%08X = bla import.paintsplash.ScriptBattleCardSlots
-0x%08X = bla import.paintsplash.MapBattleCardSlots
 0x%08X = bla import.paintsplash.LeavesRoom
 0x%08X = bla import.paintsplash.LeavesByButton
 0x%08X = bla import.paintsplash.LeavesByAction
@@ -389,7 +385,7 @@ b 0x%08X
              release::code(0x0231F770), release::code(0x0213DD40), release::code(0x02144274), release::code(0x0213C458), release::code(0x022C7374),
              release::code(0x022B3A28), release::code(0x022B3B08),
              release::code(0x021EC878), release::code(0x021A5830), release::code(0x024C43A4),
-             release::code(0x022B3CDC), release::code(0x022B5580), release::code(0x02488CFC), release::code(0x0248875C), release::code(0x0263C93C),
+             release::code(0x0212E5AC),
              release::code(0x022B2068), release::code(0x022B26B8), release::code(0x0229C4F0), release::code(0x022A590C), release::code(0x0241D168), release::code(0x02571BBC), release::code(0x0241D14C), release::code(0x0213224C));
     return text;
 }
@@ -507,19 +503,13 @@ HLE(paintsplash, BattleSkipped) {
     c->r[7] = kBackInPlace;
 }
 
-// how many cards Mario plays in a turn; the save keeps its own number. Huey's lessons are for the game's number: he wants every card
-// painted, and more of them can need more paint than there is
-static uint32_t card_slots(uint32_t pouch, uint32_t set) {
-    const uint32_t saved = ld32(pouch + kCardSlots);
-    const uint32_t wanted = g_on.load(std::memory_order_relaxed) ? g_card_slots.load(std::memory_order_relaxed) : 0;
-    return wanted > saved && !set_text(set, kSetEvent).starts_with(kLessons) ? wanted : saved;
+// Every battle starts here, with its row in r27. The game has just copied the saved number of cards per turn into the battle; only the
+// battle's number is raised. Not in Huey's first lesson: he wants every card painted, and more cards can need more paint than there is
+HLE(paintsplash, BattleCardSlots) {
+    const uint32_t battle = c->r[26], wanted = g_on.load(std::memory_order_relaxed) ? g_card_slots.load(std::memory_order_relaxed) : 0;
+    st8(battle + 0x44, c->r[9]);  // the replaced instruction
+    if (wanted > ld32(battle + kBattleSlots) && set_text(c->r[27], kSetEvent) != kPaintLesson) st32(battle + kBattleSlots, wanted);
 }
-HLE(paintsplash, BattleCardSlots) { c->r[5] = card_slots(c->r[12], met_set(c)); }
-HLE(paintsplash, LoadedBattleCardSlots) { c->r[8] = card_slots(c->r[8], met_set(c)); }
-// battles a script starts, and those with the thief on the world map: they name their row themselves
-HLE(paintsplash, FieldBattleCardSlots) { c->r[10] = card_slots(c->r[12], guest_call(c, kSetNamed, {guest_call(c, kScriptText, {c->r[24]})})); }
-HLE(paintsplash, ScriptBattleCardSlots) { c->r[31] = card_slots(c->r[9], guest_call(c, kSetNamed, {guest_call(c, kScriptText, {c->r[25]})})); }
-HLE(paintsplash, MapBattleCardSlots) { c->r[8] = card_slots(c->r[12], guest_call(c, kSetNamed, {c->r[4]})); }
 
 HLE(paintsplash, ShopStocks) {
     const uint32_t offer = c->r[3], shop_task = c->r[27];

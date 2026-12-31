@@ -870,7 +870,7 @@
     <string name="opt_cheat_partner_dmg">Stronger partners</string>
     <string name="opt_cheat_partner_dmg_hint">Enemy cards deal more damage in battle.</string>
     <string name="opt_cheat_card_slots">More battle cards per turn</string>
-    <string name="opt_cheat_card_slots_hint">Play this many cards in each turn from the start of the game. Your save keeps its own number. A change counts from the next battle.</string>
+    <string name="opt_cheat_card_slots_hint">Play this many cards in each turn from the start of the game. Only the first lesson keeps the game\'s own number. Your save keeps its own number. A change counts from the next battle.</string>
     <string name="opt_cheat_boss_spin">Boss Things in Battle Spin</string>
     <string name="opt_cheat_boss_spin_hint">Replaces Battle Spin replica slots with the real Thing card needed for the current boss fight.</string>
     <string name="opt_cheat_level_paint">More paint on level up</string>
