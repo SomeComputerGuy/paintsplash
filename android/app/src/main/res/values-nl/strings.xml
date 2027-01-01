@@ -990,7 +990,7 @@
     <string name="opt_cheat_level_damage">Schadebonus per level-up</string>
     <string name="opt_cheat_level_damage_hint">Verhoogt Mario\'s kaartaanvalsschade met 10% per Hamer-EP-level, inclusief eerste aanvallen.</string>
     <string name="opt_cheat_no_oneshot">Geen baas-one-shots</string>
-    <string name="opt_cheat_no_oneshot_hint">Verlaagt dodelijke Koopaling-baasaanvallen zodat je zonder hun ding kunt overleven, en verwijdert hun 1-HP-grens. Gevaren buiten gevechten schakelen nog steeds direct uit.</string>
+    <string name="opt_cheat_no_oneshot_hint">Verzwakt dodelijke aanvallen van de Koopalings, zodat je zonder het juiste ding kunt overleven. Hun HP blijft zonder dat ding niet meer op 1 staan. Gevaren buiten gevechten schakelen je nog steeds direct uit.</string>
     <string name="opt_cheat_boss_partners">Partners in baasgevechten</string>
     <string name="opt_cheat_boss_partners_hint">Staat toe om vijandkaarten te gebruiken tijdens baasgevechten.</string>
     <string name="opt_cheat_partner_dmg">Sterkere partners</string>

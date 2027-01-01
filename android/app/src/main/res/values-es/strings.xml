@@ -999,7 +999,7 @@
     <string name="opt_cheat_level_damage">Más daño al subir de nivel</string>
     <string name="opt_cheat_level_damage_hint">Aumenta el daño de ataque de las cartas de Mario un 10 % por cada nivel de mejoras de martillo, incluidos los primeros golpes.</string>
     <string name="opt_cheat_no_oneshot">Sin KO en un golpe de jefes</string>
-    <string name="opt_cheat_no_oneshot_hint">Reduce los ataques letales de los Koopalings para que puedas sobrevivir sin su objeto, y elimina su límite mínimo de 1 PC. Los peligros fuera de combate siguen derrotando al instante.</string>
+    <string name="opt_cheat_no_oneshot_hint">Debilita los ataques letales de los Koopalings para que puedas sobrevivir sin la cosa necesaria. Sus PC ya no se quedan en 1 sin ella. Los peligros fuera de combate siguen derrotándote al instante.</string>
     <string name="opt_cheat_boss_partners">Aliados en combates contra jefes</string>
     <string name="opt_cheat_boss_partners_hint">Permite usar cartas de enemigos durante los combates contra jefes.</string>
     <string name="opt_cheat_partner_dmg">Aliados más fuertes</string>

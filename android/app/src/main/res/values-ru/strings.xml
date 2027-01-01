@@ -986,7 +986,7 @@
     <string name="opt_cheat_level_damage">Бонус урона за уровень</string>
     <string name="opt_cheat_level_damage_hint">Увеличивает урон атакующих карт Марио на 10% за каждый уровень молоточков, включая первые удары.</string>
     <string name="opt_cheat_no_oneshot">Без мгновенного КО от боссов</string>
-    <string name="opt_cheat_no_oneshot_hint">Снижает смертельные атаки боссов-Купалингов, чтобы можно было выжить без нужной вещи, и снимает их порог в 1 ОЗ. Опасности вне боя по-прежнему сразу побеждают.</string>
+    <string name="opt_cheat_no_oneshot_hint">Ослабляет смертельные атаки Купалингов, позволяя выжить без нужной вещи. Без неё их ОЗ больше не останавливаются на 1. Опасности вне боя по-прежнему сразу выводят из строя.</string>
     <string name="opt_cheat_boss_partners">Напарники в боях с боссами</string>
     <string name="opt_cheat_boss_partners_hint">Позволяет использовать карты врагов в боях с боссами.</string>
     <string name="opt_cheat_partner_dmg">Более сильные напарники</string>

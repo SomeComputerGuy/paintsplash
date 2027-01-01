@@ -990,7 +990,7 @@
     <string name="opt_cheat_level_damage">Bónus de dano por nível</string>
     <string name="opt_cheat_level_damage_hint">Aumenta o dano de ataque das cartas do Mario em 10% por cada nível de Martelos EXP, incluindo primeiros ataques.</string>
     <string name="opt_cheat_no_oneshot">Sem KO imediato de chefes</string>
-    <string name="opt_cheat_no_oneshot_hint">Reduz os ataques letais dos Koopalings para sobreviveres sem o objeto certo e remove o limite mínimo de 1 PV. Os perigos fora de combate continuam a derrotar imediatamente.</string>
+    <string name="opt_cheat_no_oneshot_hint">Enfraquece os ataques letais dos Koopalings para sobreviveres sem o objeto certo. Sem ele, os PV deles já não param em 1. Os perigos fora de combate continuam a derrotar-te imediatamente.</string>
     <string name="opt_cheat_boss_partners">Aliados em combates com chefes</string>
     <string name="opt_cheat_boss_partners_hint">Permite usar cartas de inimigos durante os combates contra chefes.</string>
     <string name="opt_cheat_partner_dmg">Aliados mais fortes</string>

@@ -989,7 +989,7 @@
     <string name="opt_cheat_level_damage">Level-up damage boost</string>
     <string name="opt_cheat_level_damage_hint">Increases Mario\'s card attack damage by 10% per Hammer Scrap level, including first strikes.</string>
     <string name="opt_cheat_no_oneshot">No boss one-shots</string>
-    <string name="opt_cheat_no_oneshot_hint">Lowers lethal Koopaling boss attacks so you can survive missing their Thing, and removes their 1-HP floor. Overworld hazards still KO.</string>
+    <string name="opt_cheat_no_oneshot_hint">Weakens lethal Koopaling attacks so you can survive without the Thing you need for them. Their HP no longer stops at 1 without it. Dangers outside of battles still KO you.</string>
     <string name="opt_cheat_boss_partners">Partners in boss battles</string>
     <string name="opt_cheat_boss_partners_hint">Allows enemy cards to be used during boss battles.</string>
     <string name="opt_cheat_partner_dmg">Stronger partners</string>

@@ -993,7 +993,7 @@
     <string name="opt_cheat_level_damage">レベルアップで攻撃力アップ</string>
     <string name="opt_cheat_level_damage_hint">先制攻撃を含め、ハンマープレートのレベルごとにマリオのカード攻撃ダメージが10%上がります。</string>
     <string name="opt_cheat_no_oneshot">ボスの即死攻撃を無効化</string>
-    <string name="opt_cheat_no_oneshot_hint">モノがなくても耐えられるようコクッパの即死級攻撃を弱め、HP1残りの制限も解除します。フィールドの即死ギミックはそのままです。</string>
+    <string name="opt_cheat_no_oneshot_hint">必要なモノがなくても耐えられるように、コクッパの即死級の攻撃を弱めます。モノがなくても、コクッパのHPが1で止まらなくなります。フィールドの即死ギミックはそのままです。</string>
     <string name="opt_cheat_boss_partners">ボス戦でなかまカード使用可</string>
     <string name="opt_cheat_boss_partners_hint">ボス戦でも敵カード（なかま）を使えるようになります。</string>
     <string name="opt_cheat_partner_dmg">なかまの攻撃力アップ</string>

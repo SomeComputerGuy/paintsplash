@@ -999,7 +999,7 @@
     <string name="opt_cheat_level_damage">Schadensbonus pro Levelaufstieg</string>
     <string name="opt_cheat_level_damage_hint">Erhöht Marios Karten-Angriffsschaden um 10 % pro Hammerpappen-Level, einschließlich Erstschlägen.</string>
     <string name="opt_cheat_no_oneshot">Keine Boss-Sofort-KOs</string>
-    <string name="opt_cheat_no_oneshot_hint">Schwächt tödliche Koopaling-Bossangriffe ab, sodass du ohne das passende Dings überlebst, und entfernt deren 1-KP-Grenze. Gefahren außerhalb des Kampfes besiegen dich weiterhin sofort.</string>
+    <string name="opt_cheat_no_oneshot_hint">Schwächt tödliche Angriffe der Koopalinge, sodass du ohne das passende Dings überlebst. Ihre KP bleiben ohne das Dings nicht mehr bei 1 stehen. Gefahren außerhalb des Kampfes setzen dich weiterhin sofort außer Gefecht.</string>
     <string name="opt_cheat_boss_partners">Partner in Bosskämpfen</string>
     <string name="opt_cheat_boss_partners_hint">Erlaubt Gegnerkarten auch in Bosskämpfen.</string>
     <string name="opt_cheat_partner_dmg">Stärkere Partner</string>

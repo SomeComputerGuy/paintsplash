@@ -14,7 +14,7 @@
     <string name="opt_challenge_thing_paint_hint">Les cartes Chose nécessitent de la peinture en combat. Désactive « Peinture illimitée ».</string>
     <string name="opt_cheat_paint_hint">Votre peinture reste toujours au maximum. Désactive « Les Choses coûtent de la peinture ».</string>
     <string name="opt_challenge_fewer_1up_hint">Retire les champignons 1-Up du Mélange de combat.</string>
-    <string name="opt_cheat_no_oneshot_hint">Réduit les attaques mortelles des Koopalings pour survivre sans leur Chose, et supprime leur seuil de 1 PV. Les dangers hors combat mettent toujours KO.</string>
+    <string name="opt_cheat_no_oneshot_hint">Affaiblit les attaques mortelles des Koopalings pour survivre sans la Chose nécessaire. Sans elle, leurs PV ne restent plus bloqués à 1. Les dangers hors combat mettent toujours KO.</string>
     <string name="opt_cheat_boss_spin">Choses de boss au Mélange de combat</string>
     <string name="opt_cheat_boss_spin_hint">Remplace les répliques du Mélange de combat par la vraie carte Chose nécessaire pour le boss actuel.</string>
 </resources>

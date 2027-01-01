@@ -999,7 +999,7 @@
     <string name="opt_cheat_level_damage">Bonus de dégâts par niveau</string>
     <string name="opt_cheat_level_damage_hint">Augmente les dégâts des cartes d\'attaque de Mario de 10 % par niveau de points marteau, premières attaques incluses.</string>
     <string name="opt_cheat_no_oneshot">Pas de KO en un coup des boss</string>
-    <string name="opt_cheat_no_oneshot_hint">Réduit les attaques mortelles des Koopalings pour survivre sans leur truc, et supprime leur seuil de 1 PV. Les dangers hors combat mettent toujours KO.</string>
+    <string name="opt_cheat_no_oneshot_hint">Affaiblit les attaques mortelles des Terreurs de Bowser pour survivre sans le Truc nécessaire. Sans lui, leurs PV ne restent plus bloqués à 1. Les dangers hors combat mettent toujours KO.</string>
     <string name="opt_cheat_boss_partners">Partenaires contre les boss</string>
     <string name="opt_cheat_boss_partners_hint">Permet d\'utiliser les cartes ennemies pendant les combats de boss.</string>
     <string name="opt_cheat_partner_dmg">Partenaires plus forts</string>

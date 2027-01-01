@@ -999,7 +999,7 @@
     <string name="opt_cheat_level_damage">Bonus danni per livello</string>
     <string name="opt_cheat_level_damage_hint">Aumenta i danni delle carte d\'attacco di Mario del 10% per ogni livello di Punti martello, inclusi i primi attacchi.</string>
     <string name="opt_cheat_no_oneshot">Niente KO in un colpo dai boss</string>
-    <string name="opt_cheat_no_oneshot_hint">Riduce gli attacchi letali dei Bowserotti così puoi sopravvivere senza il loro Oggetto, e rimuove il loro limite minimo di 1 PV. I pericoli fuori battaglia mettono ancora KO.</string>
+    <string name="opt_cheat_no_oneshot_hint">Indebolisce gli attacchi letali dei Bowserotti, così puoi sopravvivere senza l\'Oggetto necessario. Senza di esso, i loro PV non si fermano più a 1. I pericoli fuori battaglia mettono ancora KO.</string>
     <string name="opt_cheat_boss_partners">Alleati nelle battaglie boss</string>
     <string name="opt_cheat_boss_partners_hint">Permette di usare le carte nemico durante le battaglie contro i boss.</string>
     <string name="opt_cheat_partner_dmg">Alleati più forti</string>
