@@ -234,7 +234,7 @@ final class GameDialog extends Dialog {
         }
         if (capture != null && ofKeys) return capturesKey(e) || super.dispatchKeyEvent(e);
         if (capture == null || !(InputMapper.isController(e.getDevice()) || KeyEvent.isGamepadButton(code)))
-            return scrollWords(e) || capture == null && SetupMusic.key(e) || super.dispatchKeyEvent(e);
+            return scrollWords(e) || capture == null && SetupMusic.key(e) || operates(e);
         if (code == KeyEvent.KEYCODE_BACK) code = KeyEvent.KEYCODE_BUTTON_SELECT;
         if (code == KeyEvent.KEYCODE_BUTTON_MODE) {
             if (e.getAction() == KeyEvent.ACTION_UP) dismiss();
@@ -246,6 +246,16 @@ final class GameDialog extends Dialog {
             captureFrom = e.getDevice();
         } else if (e.getAction() == KeyEvent.ACTION_UP && code == captureCode && ofCapture(e)) captured();
         return true;
+    }
+
+    /** A list that scrolls moves the focus before onKeyDown is asked: the sound for both ways is here. */
+    private boolean operates(KeyEvent e) {
+        int code = e.getKeyCode();
+        boolean moves = e.getAction() == KeyEvent.ACTION_DOWN && (code == KeyEvent.KEYCODE_TAB || code >= KeyEvent.KEYCODE_DPAD_UP && code <= KeyEvent.KEYCODE_DPAD_RIGHT);
+        View before = moves ? getCurrentFocus() : null;
+        boolean r = super.dispatchKeyEvent(e);
+        if (before != null && !before.isSoundEffectsEnabled() && getCurrentFocus() != before) sound(MenuSounds.CURSOR);
+        return r;
     }
 
     @Override
@@ -819,10 +829,7 @@ final class GameDialog extends Dialog {
             if (e.getRepeatCount() == 0) downHere.add(code);
             return true;
         }
-        if (super.onKeyDown(code, e)) return true;
-        if (!GameUi.moveFocus(getWindow(), e)) return false;
-        sound(MenuSounds.CURSOR);
-        return true;
+        return super.onKeyDown(code, e) || GameUi.moveFocus(getWindow(), e);
     }
 
     @Override
