@@ -36,7 +36,7 @@ All artwork in this repository, including the app icon, was made for this projec
 
 - **Format:** your own copy of the game as a decrypted Cemu archive (`.wua`).
 - **Supported releases:** USA, European and Japanese all work.
-- **On a computer:** a decrypted folder with `code`, `content` and `meta` is fine too, and is played from where it is.
+- **On a computer:** a decrypted folder with `code`, `content` and `meta` is fine too. It is played from where it is, or copied once if it's on a network drive (see step 4).
 - **On a TV:** put the file on a USB drive.
 
 <details>
@@ -87,10 +87,10 @@ Use Obtainium? The **Add to Obtainium** button at the top of this page adds Pain
 | **Linux** | Ubuntu 22.04, or another system of that age or newer |
 | **Mac** | Apple silicon (M1 or newer) or Intel (64-bit), macOS 13.3 or newer |
 
-Every computer also needs a graphics driver with Vulkan.
+Windows and Linux also need a graphics driver with Vulkan.
 
 **Other processors:**
-- **Android on Intel or AMD:** `x86_64` .apk (no Turnip driver, can't use other driver packages)
+- **Android on Intel or AMD:** `x86_64` .apk (always uses the device's own graphics driver)
 - **Windows 11 on ARM:** `windows-aarch64`
 - **Linux on 64-bit ARM:** `linux-aarch64`
 
@@ -106,13 +106,14 @@ Every computer also needs a graphics driver with Vulkan.
 - **NVIDIA Shield TV Pro** (2019)
 - **Orange Pi 5** with Linux
 - **Google Pixel 10 and 11**
+- **Steam Deck OLED**
 - **A Windows PC** with Intel graphics
 - **Linux** with Intel and NVIDIA graphics (run by us)
 
 **No reports yet:**
 - Mac
 - Windows with an ARM processor
-- AMD graphics
+- PCs with AMD graphics
 
 Have one of these, or another Android device? Tell us how it went!
 
@@ -124,21 +125,21 @@ Have one of these, or another Android device? Tell us how it went!
 <summary><b>3. Start it</b></summary>
 
 - **Android:** install the APK and open it.
-  - **On a TV:** sideload the APK, for example with `adb install`.
+  - **On a TV:** open the APK from a USB drive with a file manager app, or install it from a computer with `adb install`.
   - **TV controls:** you need a controller to play. The remote only works in the menus.
 - **Windows:** unpack the whole folder and start `PaintSplash.exe`.
   - If a blue warning pops up, choose **More info**, then **Run anyway**.
 - **Linux:** make the AppImage executable (in the file's properties, or with `chmod +x`) and start it.
   - **Flatpak:** open the .flatpak file with your software center and install it, or run `flatpak install --user` with the file name. Then start Paint Splash from the app menu. The first installation also downloads the runtime it needs from Flathub.
-  - The Flatpak may read your home folder, your cards and drives, and network drives that your system has connected in your home folder or under `/run/media`, `/media` or `/mnt`, and write only to `Documents/PaintSplash` there. For anything else, choose the file with the button instead of dropping it on the window.
+  - The Flatpak can read your home folder and everything under `/run/media`, `/media` and `/mnt`, where cards, USB drives and network drives usually are. The only one of these folders it can write to is `Documents/PaintSplash` in your home folder. For a game anywhere else, use **Choose your game .wua** or **Choose your game folder** instead of dropping it on the window.
 - **Steam Deck:** tried on a Steam Deck OLED, in Game Mode.
   - Switch to **Desktop Mode** and download the .flatpak file.
   - Double-click it and choose **Install** in Discover.
   - Right-click Paint Splash in the app menu and choose **Add to Steam**.
   - Go back to **Game Mode**. You find it in your library under **Non-Steam**.
   - Start it there. It looks for your game by itself, or you pick it with the controller, from the internal storage or a microSD card that the Steam Deck has formatted. Then let it get ready.
-- **Mac:** unpack it and open `PaintSplash`.
-  - macOS blocks it the first time, because the app is not notarized by Apple. Click **Done**.
+- **Mac:** unpack it, move `PaintSplash` to another folder, such as Applications, and open it.
+  - macOS blocks it the first time, because Apple has not checked the app. Close the message, but don't move the app to the Trash.
   - Then open **System Settings > Privacy & Security** and click **Open Anyway**.
 
 </details>
@@ -147,7 +148,7 @@ Have one of these, or another Android device? Tell us how it went!
 <summary><b>4. Pick your game and play</b></summary>
 
 - **Pick the file:** choose your `.wua` file, or on a computer your decrypted game folder.
-  - **Network drive:** on a computer, a game folder that you choose when you set up the game, or drop on the setup page, is copied to the computer once if it's on a network drive. After that, the drive isn't needed. The Flatpak only copies from drives it can see (see step 3); a game on any other drive is played from there. A folder that you set under **Settings > Game > Folders**, or that Paint Splash is started with (by a shortcut or a launcher, or dropped on the program's file), is played from where it is.
+  - **Network drive:** on a computer, a game that you choose or drop during setup is copied to the computer once. After that, the drive isn't needed. A game folder is not copied, so you still need the drive, if you set it under **Settings > Game > Folders**, if a shortcut or launcher starts Paint Splash with it, or if the Flatpak can't see the drive (see step 3).
   - **Computer:** you can also drop it on the window.
   - **TV:** you can also copy it into the folder the app shows you.
 - **First-time setup:** the app prepares the game for your device.
@@ -160,10 +161,10 @@ Have one of these, or another Android device? Tell us how it went!
 
 **Default folders** (look for `game`, `save`, `states` and `settings` inside):
 
-- **Android:** `Android/data/io.github.somecomputerguy.paintsplash/files` (the settings stay inside the app)
+- **Android:** `Android/data/io.github.somecomputerguy.paintsplash/files` (the settings stay inside the app). If your file manager can't open it, look for **Paint Splash** in the side menu of Android's own Files app.
 - **Windows:** `%LOCALAPPDATA%\PaintSplash\data`
 - **Linux:** `~/.local/share/paintsplash`, or under `XDG_DATA_HOME` if you set it
-  - **Flatpak:** `~/.var/app/io.github.somecomputerguy.paintsplash/data/paintsplash`. It does not see what the AppImage has saved: use **Back up** in the one and **Restore** in the other.
+  - **Flatpak:** `~/.var/app/io.github.somecomputerguy.paintsplash/data/paintsplash`. It does not share saves with the AppImage: use **Settings > Saves > Back up** in one and **Restore** in the other.
 - **Mac:** `~/Library/Application Support/PaintSplash`
 
 **Using your own folders**, for example on another drive:
@@ -200,14 +201,13 @@ The first time you open Paint Splash, it asks whether to check for updates each 
 **Updating by hand**
 
 1. Save inside the game, then back up under **Settings > Saves > Back up**.
-2. Install the new version over the old one (or on a computer, just start the new one).
+2. Install the APK or the Flatpak over the old version. With the other computer files, unpack or start the new one like the first time. If you use a `portable` folder, move it next to the new program.
 
 **After updating:**
 - Your game, your save and your settings are still there.
 - If the new version changes the game code, the first start prepares the changed parts of the game again. This can take up to as long as the first time.
 - Save states from an older version may not load.
-- Android won't let you go back to an older version without uninstalling.
-  - Uninstalling can delete your save, so keep the backup.
+- Android won't let you go back to an older version without uninstalling, so keep the backup.
 
 </details>
 
@@ -255,21 +255,21 @@ The first time you open Paint Splash, it asks whether to check for updates each 
 ## Features
 
 - **Controls:** play by touch, with a controller, or with keyboard and mouse
-- **Languages:** every language of your release (the European one also has German, Italian, Dutch, Russian and Portuguese)
+- **Languages:** those of your release. USA: English, French and Spanish. Europe: also German, Italian, Dutch, Russian and Portuguese. Japan: Japanese
 - **Resolution:** sharper than on the Wii U, up to four times the resolution, depending on your display
 - **Colors and sharpness:** sharpening, saturation, brightness, contrast and gamma to your taste; at first exactly the game's own
-- **Edges and enlarging:** SMAA for smooth edges with a crisper picture, FSR 1 where the picture is smaller than your display; both off from the start
-- **HDR:** the game's light above white on a TV, monitor, handheld or phone with HDR, off from the start
+- **Edge smoothing and enlarging:** SMAA smooths edges and keeps the picture crisper than the game's own way; FSR 1 makes edges sharper when the picture is smaller than your display. Both are off from the start
+- **HDR:** the sky, lamps and effects shine brighter on a TV, monitor, handheld or phone with HDR, off from the start
 - **TV game mode (ALLM):** on Android, the app asks the TV to switch to its game mode, so your button presses show up sooner. This works if your TV and your device support it
 - **Frame rate:** smoother if your device can keep up, up to 240 fps
 - **Cutouts on the top screen**
-- **Saves:** save states, picking up right where you left off, five earlier game saves to go back to, from minutes to days old, and a new game at any time with your present save kept
+- **Saves:** save states, picking up right where you left off, five earlier game saves to go back to, from minutes to days old, and a new game at any time with your current save kept
 - **Backups and safety:** backups of your save and settings in one file, a game save brought in from the Cemu emulator, a restart button, and a safe mode if something goes wrong
 - **Volumes:** music, effects, background sounds and the GamePad speaker, each on its own
 - **Menus:** the game's own art, music and sounds
 - **Mods, challenges, and cheats:** game changes (including card upgrades and battle helpers), optional challenge modifiers, and cheats such as unlimited paint
 - **Surround sound:** 5.1 on computers and Android TV boxes with a receiver, off from the start
-- **Adreno drivers:** the Turnip graphics driver is built in, and you can add your own
+- **Adreno drivers:** on Android devices with an Adreno graphics chip, the Turnip driver is built in, and you can add your own
 - **Performance overlay**
 
 See the [full list](docs/FEATURES.md) for every feature.
@@ -292,7 +292,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 
 - These are the usual names. The game shows the buttons of your own controller, also after you change them.
 - In battle, the screen shows which button does what.
-- Want **Start** to be **+**? Turn off **"Easy buttons"** under **Settings > Controls**.
+- Want **Start** to be **+**? Turn off **"Easy buttons"** under **Settings > Controls**. Then hold **Start** for the settings, and press **Select** for the Game Menu.
 
 **Keyboard**
 
@@ -323,7 +323,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 - **Buttons:** change any button, or put a stick direction on a button.
 - **Shortcuts:** save and load a save state, mute, fast-forward and more. They have no button until you choose one. The moment before a load is kept in the list of save states.
 - **Sticks:** dead zone and range. A live picture shows what the game gets.
-- **Vibration:** weak, normal or strong. Touch buttons can buzz too.
+- **Rumble:** weak, normal or strong. Touch buttons can buzz too.
 
 **Controllers on computers**
 
@@ -347,11 +347,12 @@ See the [full list](docs/FEATURES.md) for every feature.
 | --- | --- |
 | **Native 30** | As on the Wii U |
 | **Native 60** | The game itself draws 60 fps; needs a fast device |
+| **Native 90** | The game itself draws 90 fps; needs a very fast device and a display with 90, 180 or 360 Hz |
 | **Native 120** | The game itself draws 120 fps; needs a very fast device and a 120 Hz display |
-| **Native 90 and 180** | The game itself draws 90 or 180 fps; needs a very fast device and a display of 90, 180 or 360 Hz for 90, of 180 or 360 Hz for 180 |
+| **Native 180** | The game itself draws 180 fps; needs a very fast device and a display with 180 or 360 Hz |
 | **Native 240** | The game itself draws 240 fps; needs an extremely fast device and a 240 Hz display |
 | **Interpolated 60, 90, 120 or 240** | Adds extra frames in between; 240 is made from Native 120 |
-| **Lossless 60, 90, 120 or 240** | Same with Lossless Scaling, using your own `Lossless.dll` (tested with 3.2.2) |
+| **Lossless 60, 90, 120 or 240** | The same with Lossless Scaling. Needs `Lossless.dll` from your own copy of that program (tested with 3.2.2): choose it under **Settings > Graphics > Frame generation (Lossless Scaling)** |
 
 **Too slow?**
 
@@ -370,7 +371,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 | **Pixel 10/11 Pro** (including XL and Fold) | 1440p, Interpolated 60, faster shaders on |
 | **Orange Pi 5** (Linux) | 720p, Native 30, shadows, depth of field and edge smoothing off, faster shaders on, full screen switches the display to the game's resolution |
 
-**Known problems with Interpolated 60, 90 and 120**
+**Known problems with Interpolated 60, 90, 120 and 240**
 
 - With less than 4.5 GB of memory, dust, water, fog and other transparent effects get no extra frames
 - When Mario turns around, you may see a thin strip beside him, or he may disappear for a single frame
@@ -439,7 +440,7 @@ Switch them on and off while you play. Back up your save first.
 - **Perfect attacks:** every attack is Excellent
 - **Level-up damage boost:** increases Mario's card attack damage by 10% per Hammer Scrap level, including first strikes
 - **Perfect blocks:** every attack that can be blocked is blocked
-- **No boss one-shots:** lowers lethal Koopaling boss attacks so you can survive missing their Thing, and removes their 1-HP floor. Overworld hazards still KO.
+- **No boss one-shots:** weakens lethal Koopaling attacks so you can survive without the Thing you need for them. Their HP no longer stops at 1 without it. Dangers outside of battles still KO you.
 - **Partners in boss battles:** allows enemy cards to be used during boss battles
 - **Stronger partners:** enemy cards deal more damage in battle
 - **More battle cards per turn:** play 2, 3 or 4 cards in each turn from the start; only the first lesson keeps the game's own number
@@ -492,7 +493,7 @@ Stuck, or found a bug? [Open an issue](https://github.com/SomeComputerGuy/paints
 - **Your device**, the **version** and **what you did**
 - **A log** (it helps a lot):
   - **Android:** use **"Share game logs"** under **About and licenses** in the settings (after a crash, the app offers to report it)
-  - **Computer:** the crash page tells you where the log is
+  - **Computer:** there is a log only after a crash; the crash page at the next start tells you where it is
 
 > [!IMPORTANT]
 > Please don't attach game files.
