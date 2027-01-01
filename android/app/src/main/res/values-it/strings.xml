@@ -183,7 +183,7 @@
         <item>Senso unico</item>
         <item>Uscita dal livello</item>
         <item>Stanza inesplorata</item>
-        <item>Più zone incolori</item>
+        <item>Varie zone incolori</item>
         <item>Qui puoi ritagliare</item>
     </string-array>
     <string name="opt_map_fps">Frequenza dei fotogrammi della mappa</string>

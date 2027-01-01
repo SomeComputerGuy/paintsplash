@@ -175,15 +175,15 @@
     <string name="opt_level_map_all_hint">まだ見つけていない場所やアイテムも表示します。オフにすると表示しません。</string>
     <string-array name="level_map_signs">
         <item>マップの見かた</item>
-        <item>同じ文字はつながる</item>
+        <item>同じ文字へつながる</item>
         <item>部屋の番号</item>
         <item>今は通れない</item>
         <item>橋や足場がまだない</item>
         <item>乗って移動できる</item>
         <item>一方通行</item>
         <item>コースの出口</item>
-        <item>行っていない部屋</item>
-        <item>いくつかの色ヌケ</item>
+        <item>まだ行ってない部屋</item>
+        <item>色ヌケがいくつか</item>
         <item>キリトリできる場所</item>
     </string-array>
     <string name="opt_map_fps">マップのフレームレート</string>

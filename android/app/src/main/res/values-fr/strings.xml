@@ -175,11 +175,11 @@
     <string name="opt_level_map_all_hint">Affiche aussi les zones et les objets pas encore trouvés. Non : ils restent cachés.</string>
     <string-array name="level_map_signs">
         <item>Guide de la carte</item>
-        <item>Lettres identiques reliées</item>
+        <item>Les mêmes lettres sont reliées</item>
         <item>Numéro de la salle</item>
         <item>Bloqué pour l\'instant</item>
         <item>Il manque un pont ou une marche</item>
-        <item>Montez à bord !</item>
+        <item>Montez pour traverser !</item>
         <item>Sens unique</item>
         <item>Sortie du niveau</item>
         <item>Salle inexplorée</item>

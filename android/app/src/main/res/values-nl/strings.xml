@@ -171,13 +171,13 @@
     <string name="opt_level_map_all_hint">Toont ook plekken en voorwerpen die je nog niet hebt gevonden. Uit: ze blijven verborgen.</string>
     <string-array name="level_map_signs">
         <item>Kaartuitleg</item>
-        <item>Gelijke letters zijn verbonden</item>
+        <item>Dezelfde letters zijn verbonden</item>
         <item>Kamernummer</item>
         <item>Nog geblokkeerd</item>
         <item>Brug of trede ontbreekt</item>
         <item>Hier kun je meerijden</item>
-        <item>Eenrichtingsweg</item>
-        <item>Uitgang</item>
+        <item>Maar één kant op</item>
+        <item>Leveluitgang</item>
         <item>Onverkende kamer</item>
         <item>Meerdere kleurloze plekken</item>
         <item>Hier kun je knippen</item>
