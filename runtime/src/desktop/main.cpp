@@ -224,7 +224,6 @@ bool has_desktop_files() {
 
 std::string copy_of(const std::string& archive) {
     std::error_code e;
-    if (!fs::is_regular_file(archive, e)) return "";
     const auto size = fs::file_size(archive, e);
     const auto time = fs::last_write_time(archive, e);
     return e ? "" : std::to_string(size) + " " + std::to_string((long long)time.time_since_epoch().count()) + "\n";
@@ -233,20 +232,6 @@ std::string copy_of(const std::string& archive) {
 std::string whole(const fs::path& file) {
     std::ifstream in(file, std::ios::binary);
     return {std::istreambuf_iterator<char>(in), {}};
-}
-
-std::string full(const std::string& game) {
-    if (game.empty()) return "";
-    std::error_code e;
-    const fs::path at = fs::absolute(game, e).lexically_normal();
-    return (at.has_filename() ? at : at.parent_path()).generic_string();
-}
-
-// The game in use is a copy of this folder on a network drive, which is not asked then
-bool is_copied(const fs::path& data, const std::string& folder) {
-    if (folder.empty() || !whole(data / places::kCopiedFrom).starts_with(folder + "\n")) return false;
-    const fs::path game = places::all().at(Kind::Game);
-    return !browse::away(game) && of_game(game.string());
 }
 
 constexpr const char* kLeft = "game-left";
@@ -293,7 +278,6 @@ ui::SetupPage starting() {
 struct Known {
     const gameid::Build* build = nullptr;
     std::string release;
-    bool copy = false;  // on a network drive
 };
 
 // false: the window was closed meanwhile
@@ -302,7 +286,7 @@ bool look_at(Stage& stage, const windows::Options& options, const std::string& g
     if (browse::away(game)) return true;
     const auto answer = on_thread([game] {
         const gameid::Build* build = build_of(game);
-        return build ? Known{build, release_of(*build, game), places::to_copy(game)} : Known();
+        return build ? Known{build, release_of(*build, game)} : Known();
     }).share();
     const int end = stage.wait([&] { return ready(answer); }, [&] { return ui::text(browse::silent(game) ? "pick_late" : "check_running"); }, 0, &options);
     if (end == 0) found = answer.get();
@@ -354,7 +338,7 @@ int run(int argc, char** argv) {
     if (!getenv("PAINTSPLASH_RELEASE") && platform::lock_file((data / "lock").string())) {
         places::load(data, {});
         if (const fs::path settings = places::all().at(Kind::Settings); !browse::away(settings)) options::load(settings.string());
-        const std::string named = full(a.game), game = named.empty() || is_copied(data, named) ? places::all().at(Kind::Game).generic_string() : named;
+        const std::string game = a.game.empty() ? places::all().at(Kind::Game).generic_string() : a.game;
         const gameid::Build* build = browse::away(game) ? nullptr : build_of(game);
         if (build) environment(release_of(*build, game));
         platform::unlock_file();
@@ -399,9 +383,7 @@ int run(int argc, char** argv) {
     for (const char* own : {"game-extracting", "game-before-extract", "game-looking", kLeft, "restoring", "save-restored"}) closed.push_back(data / own);
     places::load(data, closed);
     remove_left(data);
-    const fs::path copied = data / places::kCopiedFrom;
-    const std::string held = whole(copied), named = full(a.game);
-    if (!places::wait(stage, a.windows, is_copied(data, named) ? "" : named)) leave();
+    if (!places::wait(stage, a.windows, a.game)) leave();
     if (!places::lock()) return say(stage, a.windows, ui::text("pc_running"));
     updater::use(data.string());
     backup::use(data.string());
@@ -467,17 +449,17 @@ int run(int argc, char** argv) {
     } else if (const auto found = windows::graphics(software); found != windows::Graphics::Card)
         return say(stage, a.windows, found == windows::Graphics::None ? ui::text("pc_no_vulkan") : ui::text("pc_slow_graphics", {software}));
 
-    const std::string installed = places::all().at(Kind::Game).generic_string();
-    const bool known = is_copied(data, named);
-    const std::string copy = known || !a.prepare || named.empty() || browse::away(named) ? "" : copy_of(named);
-    if (known || (!copy.empty() && held == copy && !browse::away(installed) && of_game(installed))) forget_argument();
-    std::string game = a.game.empty() ? installed : named;
+    const fs::path copied = data / "game-copy";
+    const std::string copy = a.prepare && !a.game.empty() && !browse::away(a.game) ? copy_of(a.game) : "";
+    if (const std::string made = places::all().at(Kind::Game).generic_string(); !copy.empty() && whole(copied) == copy && !browse::away(made) && of_game(made)) forget_argument();
+    std::string game = a.game.empty() ? places::all().at(Kind::Game).generic_string() : fs::absolute(a.game, e).lexically_normal().generic_string();
     std::string game_arg;
     Known found;
     if (!look_at(stage, a.windows, game, found)) leave();
-    if (!found.build || (!a.game.empty() && found.copy && !folders::same(game, installed))) {
+    if (!found.build) {
         if (!stage.open(a.windows)) return fail(std::string("cannot open a window: ") + SDL_GetError());
         const std::string lost = a.game.empty() && (a.prepare || game != (data / "game").generic_string()) ? ui::text("pc_not_found", {fs::path(game).make_preferred().string()}) : news;
+        if (a.prepare) fs::remove(copied, e);
         const std::string first = a.game.empty() ? "" : game;
         game.clear();
         if (!setup(stage, data.string(), first, lost, game) || !look_at(stage, a.windows, game, found)) leave();

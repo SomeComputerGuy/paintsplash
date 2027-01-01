@@ -7,8 +7,6 @@
 
 namespace desktop::places {
 
-constexpr const char* kCopiedFrom = "game-copy";  // in the data folder: the folder on a network drive, or the archive of a launcher, that the game there was made from
-
 folders::Places& all();
 bool by_launcher();
 const std::filesystem::path& portable();

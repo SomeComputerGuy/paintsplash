@@ -217,8 +217,6 @@ bool change(Stage& stage, const windows::Options& options) {
     };
     const auto now = std::make_shared<Change>();
     if (!all().take(now->job)) return true;
-    std::error_code e;
-    if (now->job.kind == Kind::Game && !now->job.copy) fs::remove(g_data / kCopiedFrom, e);
     const fs::path from = all().at(now->job.kind);
     const folders::Copy& copy = now->copy;
     now->copy.progress = [now = now.get()](uint64_t at, uint64_t total) {

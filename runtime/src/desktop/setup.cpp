@@ -192,10 +192,10 @@ public:
         Next next = Next::Ask;
         if (places::all().custom(folders::Kind::Game)) again_ = places::all().at(folders::Kind::Game).make_preferred().string();
         if (!first.empty()) {
-            next = take(first);
+            next = take(first, false);
         } else if (const std::string left = read_line(pending()); !left.empty()) {
             again_ = places::all().found(left).string();
-            next = take(again_, browse::kGiveUp);
+            next = take(again_, false, browse::kGiveUp);
         }
         if (next == Next::Ask && !stage_.windowless() && browse::only_ours()) finder_.start();
         while (next == Next::Ask) next = welcome();
@@ -256,8 +256,8 @@ private:
         if (pressed == Stage::kNothing) return Next::Ask;
         if (pressed == Stage::kClosed) return Next::Closed;
         if (pressed == Stage::kDropped) return drop(stage_.dropped());
-        if (const int i = pressed - (int)p.buttons.size(); i >= 0) return take(found[(size_t)i].string());
-        if (pressed == 2 && again) return take(again_, browse::kGiveUp);
+        if (const int i = pressed - (int)p.buttons.size(); i >= 0) return take(found[(size_t)i].string(), true);
+        if (pressed == 2 && again) return take(again_, false, browse::kGiveUp);
         if (pressed == 2) {
             game_ = present_;
             return Next::Ready;
@@ -268,12 +268,12 @@ private:
         switch (stage_.choose(p, p.buttons[(size_t)pressed].text, *walk, path)) {
         case Stage::kClosed: return Next::Closed;
         case Stage::kDropped: return drop(path);
-        case 0: return take(path);
+        case 0: return take(path, true);
         default: return Next::Ask;
         }
     }
 
-    Next drop(const std::string& path) { return take(path, 0, places::in_flatpak() ? "pc_out_of_reach" : "pc_not_found"); }
+    Next drop(const std::string& path) { return take(path, true, 0, places::in_flatpak() ? "pc_out_of_reach" : "pc_not_found"); }
 
     struct Seen {
         bool folder = false, there = false, right = false;
@@ -283,7 +283,7 @@ private:
         uint64_t size = 0;  // if it is to be copied
     };
 
-    static Seen see(const fs::path& path, const Stop& stop) {
+    static Seen see(const fs::path& path, bool chosen, const Stop& stop) {
         std::error_code e;
         Seen s;
         s.folder = fs::is_directory(path, e);
@@ -292,7 +292,7 @@ private:
         if (s.folder && s.game.empty()) s.archive = find(path, true, stop);
         s.right = !s.game.empty() && !stop() && of_game(s.game.string());
         if (s.right) s.check = game_check::check(s.game.string(), false, [&](uint64_t, uint64_t) { return !stop(); });
-        s.copy = s.right && !stop() && places::to_copy(s.game);
+        s.copy = chosen && s.right && !stop() && places::to_copy(s.game);
         if (s.copy) s.size = folders::size_of(folders::Kind::Game, s.game);
         return s;
     }
@@ -305,18 +305,19 @@ private:
         return end == 0;
     }
 
-    Next take(const std::string& path, Uint64 limit = 0, const char* missing = "pc_not_found") {
+    // chosen: here, by the player. A game that was given at the start or is in use already stays where it is
+    Next take(const std::string& path, bool chosen, Uint64 limit = 0, const char* missing = "pc_not_found") {
         problem_.clear();
         if (stage_.windowless() && browse::away(path, std::chrono::milliseconds(browse::kGiveUp))) return refuse(text(missing, {path}));
         const auto stop = std::make_shared<std::atomic<bool>>(false);
-        const auto answer = on_thread([path, stop] { return see(path, [&] { return stop->load(); }); }).share();
+        const auto answer = on_thread([path, chosen, stop] { return see(path, chosen, [&] { return stop->load(); }); }).share();
         if (Next next; !wait(answer, path, limit, next)) {
             *stop = true;
             return limit && next == Next::Ask ? refuse(text(missing, {path})) : next;
         }
         const Seen& seen = answer.get();
         if (!seen.folder) return seen.there ? unpack(path) : refuse(text(missing, {path}));
-        if (!seen.game.empty()) return use(seen, path);
+        if (!seen.game.empty()) return use(seen);
         return seen.archive.empty() ? refuse(text("pc_folder_bad")) : unpack(seen.archive.string());
     }
 
@@ -335,12 +336,12 @@ private:
         return pressed == 1;
     }
 
-    Next use(const Seen& seen, const std::string& path) {
+    Next use(const Seen& seen) {
         if (!seen.right) return refuse(text("pc_wrong_game"));
         Next next;
         if (!complete(seen.check, next)) return next;
-        if (seen.copy) return copy(seen, path);
-        if (!forget_source() || !places::all().set(folders::Kind::Game, seen.game)) return refuse(text("pc_cannot_write", {data_.string()}));
+        if (seen.copy) return copy(seen);
+        if (!places::all().set(folders::Kind::Game, seen.game)) return refuse(text("pc_cannot_write", {data_.string()}));
         forget();
         game_ = seen.game.generic_string();
         return Next::Ready;
@@ -354,18 +355,10 @@ private:
         return false;
     }
 
-    // before another game is set: a start with the old path would get that one
-    bool forget_source() const {
-        std::error_code e;
-        fs::remove(data_ / places::kCopiedFrom, e);
-        return !e;
-    }
-
     // what is in made takes the place of the game that was there
     bool put_in_place(const fs::path& made) {
         std::error_code e;
         const fs::path game = data_ / "game", before = data_ / "game-before-extract";
-        if (!forget_source()) return false;
         fs::remove_all(before, e);
         fs::rename(game, before, e);
         fs::rename(made, game, e);
@@ -380,7 +373,7 @@ private:
         return true;
     }
 
-    Next copy(const Seen& seen, const std::string& path) {
+    Next copy(const Seen& seen) {
         forget();
         if (!room(seen.size + kSetupSpace)) return Next::Ask;
         std::error_code e;
@@ -407,10 +400,8 @@ private:
         const auto result = ready(running) ? running.get().value_or(folders::Result::NotWritten) : folders::Result::Stopped;
         Next next = end == Stage::Work::Closed ? Next::Closed : Next::Ask;
         if (end == Stage::Work::Done) {
-            if (result == folders::Result::Done && put_in_place(made)) {
-                folders::write_whole(data_ / places::kCopiedFrom, fs::path(path).lexically_normal().generic_string() + "\n");
-                next = Next::Ready;
-            } else if (now->gone) problem_ = text("pc_not_found", {places::shown(seen.game)});
+            if (result == folders::Result::Done && put_in_place(made)) next = Next::Ready;
+            else if (now->gone) problem_ = text("pc_not_found", {places::shown(seen.game)});
             else if (result == folders::Result::Different) problem_ = text("folder_different");
             else if (result == folders::Result::NotWritten) problem_ = text("folder_not_written");
             else problem_ = text("pc_cannot_write", {data_.string()});
