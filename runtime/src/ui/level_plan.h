@@ -61,6 +61,7 @@ struct Room {
     float lo[3], hi[3];
     std::vector<float> floor;
     std::vector<level_map::AreaKind> kinds;
+    std::vector<level_layout::Points> cuts;
 
     int ground(const State& now) const;
     void stand(int which);
@@ -78,6 +79,10 @@ public:
     int storey(float x, float y, float z, int was, float slack) const;
     float height(float x, float y, float z) const;
     std::vector<uint8_t> fate(int storey) const;
+    // the ground that is a floor over or under that of a storey, not only higher or lower
+    std::vector<uint8_t> floors(int storey) const;
+    // the storey of a place as seen from storey `from`: another one only for another floor; floors: of `from`
+    int floor(const std::vector<uint8_t>& floors, int from, float x, float y, float z) const;
 
 private:
     int next(int cell, int entry) const;
@@ -95,7 +100,28 @@ Rect extent(const Room& room, const level_layout::Piece& piece);
 level_map::AreaKind usual(const double (&size)[level_map::DeepSand + 1]);
 std::array<ImagePtr, 4> edges(const Raster& back, float x, float y, float w, float h, float wide);
 
-void lay(Raster& to, const Room& room, const level_layout::Piece& piece, const level_layout::Place& place, int area, level_map::AreaKind usual, float unit, bool present, const Storeys* storeys = nullptr, int storey = 0);
+struct Sprite {
+    ImagePtr image;
+    int x = 0, y = 0;
+};
+// the ground of a room on a page of w x h, nothing else
+Sprite lay(const Room& room, const level_layout::Piece& piece, const level_layout::Place& place, int w, int h, int area, level_map::AreaKind usual, float unit, const Storeys* storeys = nullptr, int storey = 0);
+
+// a light edge around pictures that lie on the page, without what is hidden by themselves and by later ones
+class Rim {
+public:
+    Rim(int x, int y, int w, int h) : x_(x), y_(y), w_(w), h_(h), cover_((size_t)w * h) {}
+    void around(const Sprite& s, float wide);
+    void under(const Sprite& s);
+    ImagePtr take(uint32_t rgb) const;
+
+private:
+    int x_, y_, w_, h_;
+    std::vector<uint8_t> cover_;
+};
+
+constexpr uint32_t kSpikes = 0x8C857C;
+uint32_t colour(uint32_t fill, int area);
 inline bool above(level_layout::Line l) { return l == level_layout::Dots || l == level_layout::Fall; }
 void polygon(Raster& to, const level_layout::Points& points, uint32_t fill, int area, float unit);
 void bar(Raster& to, const level_layout::Points& points, float unit);

@@ -118,6 +118,7 @@ final class GameFont {
                     if (f != null) got.put(n, f);
                 }
             Font jp = got.remove(JP), pop = got.get(POP);
+            setLike(got.get(POP_O), pop);
             for (Font f : got.values()) f.japanese = japanese(f, jp == null ? pop : jp, pop);
             List<Runnable> run;
             synchronized (GameFont.class) {
@@ -166,6 +167,17 @@ final class GameFont {
             return f.baseline > 0 && f.baseline <= f.cellH ? f : null;
         } catch (IOException | RuntimeException e) {
             return null;
+        }
+    }
+
+    /** The file gives some letters of the outlined font (all Russian ones) one wide advance: they stand as in the font without the line. */
+    static void setLike(Font f, Font plain) {
+        if (f == null || plain == null) return;
+        for (Map.Entry<Character, Glyph> e : f.glyphs.entrySet()) {
+            Glyph g = e.getValue(), p = plain.glyphs.get(e.getKey());
+            if (p == null || p.advance == g.advance || g.ink0 < 0) continue;
+            g.left = p.left + p.ink0 - g.ink0 - (f.top - f.outer);
+            g.advance = p.advance;
         }
     }
 

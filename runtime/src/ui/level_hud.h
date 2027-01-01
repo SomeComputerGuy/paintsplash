@@ -31,6 +31,8 @@ public:
     ~LevelHud();
     bool ready(int w, int h);
     bool loading() const;
+    bool working() const;  // results are on their way: ready() takes them
+    void spare();          // gives back what is made again when it is needed
     bool away() const;
     bool drawn() const;
     void draw(Canvas& canvas, float seconds);

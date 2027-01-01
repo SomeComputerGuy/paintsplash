@@ -28,7 +28,7 @@ Page moved(Page out, float k, float x, float y) {
 }
 
 Page place(const Level& level, float w, float h) {
-    constexpr float kFull = .8f, kGap = 16, kCardWorth = .55f;
+    constexpr float kFull = .8f, kGap = 16, kCardWorth = .4f;
     Page out;
     float best = 0;
     const auto scale = [](const Rect& r, float w, float h) { return std::min(w / r.w, h / r.h); };
@@ -45,8 +45,9 @@ Page place(const Level& level, float w, float h) {
         const Page& p = level.pages[i];
         for (int share = 25; share <= 65; share++)
             for (const bool beside : {true, false}) {
+                if (beside && share < 30) continue;
                 const float cw = beside ? w * share / 100 : w, ch = beside ? h : h * share / 100, bw = beside ? w - cw - kGap : w, bh = beside ? h : h - ch - kGap;
-                const float k = scale(p.body, bw, bh), worth = k * std::sqrt(p.body.w * p.body.h / (w * h)) + kCardWorth * std::min({cw, 1.4f * ch, std::min(w, h)}) / std::min(w, h) + .2f * cw * ch / (w * h);
+                const float k = scale(p.body, bw, bh), worth = 1.3f * k * std::sqrt(p.body.w * p.body.h / (w * h)) + kCardWorth * std::min({cw, 1.4f * ch, std::min(w, h)}) / std::min(w, h) + .2f * cw * ch / (w * h);
                 if (worth <= best) continue;
                 best = worth;
                 out = moved(p, k, (bw - p.body.w * k) / 2 - p.body.x * k, (bh - p.body.h * k) / 2 - p.body.y * k);

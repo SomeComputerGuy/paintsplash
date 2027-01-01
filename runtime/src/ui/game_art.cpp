@@ -262,6 +262,19 @@ std::vector<Peeker> load_peekers(const std::string& game, const std::string& fol
     return all;
 }
 
+std::shared_ptr<const GameArt> load_game_space(const std::string& game, const std::string& folder) {
+    std::error_code e;
+    const std::string key = files_key(game, {"content/Graphics/UI/Bg/BigStarSpace.bfres.lz"});
+    if (whole(fs::path(folder) / "done") != key) {
+        fs::remove_all(folder, e);
+        fs::create_directories(folder, e);
+        if (menu_bg::build_space(game, folder)) std::ofstream(fs::path(folder) / "done", std::ios::binary) << key;
+    }
+    auto a = std::make_shared<GameArt>();
+    if (!load_space(folder, *a)) a->space = a->space_mask = nullptr;
+    return a;
+}
+
 std::shared_ptr<const GameArt> load_game_art(const std::string& game, const std::string& folder, bool cast) {
     const fs::path dir = folder;
     std::error_code e;

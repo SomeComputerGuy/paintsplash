@@ -179,12 +179,12 @@
         <item>Номер комнаты</item>
         <item>Пока закрыто</item>
         <item>Нет моста или ступеньки</item>
-        <item>Здесь можно прокатиться</item>
-        <item>Только в одну сторону</item>
-        <item>Выход с уровня</item>
+        <item>Переправа</item>
         <item>Неисследованная комната</item>
         <item>Несколько белых пятен</item>
-        <item>Здесь можно вырезать</item>
+        <item>Можно закрасить позже</item>
+        <item>На другом этаже</item>
+        <item>Опасная поверхность</item>
     </string-array>
     <string name="opt_map_fps">Частота кадров карты</string>
     <string name="opt_map_fps_hint">60 — плавнее. 30 экономит заряд.</string>

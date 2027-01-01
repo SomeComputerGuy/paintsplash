@@ -238,7 +238,7 @@ bool load(const std::string& game, const std::string& folder, const std::string&
     for (int i = 0; i < 7; i++) want.push_back({"Fld/StatusGoalStar", "GoalStar.0" + std::to_string(i)});
     want.insert(want.end(), {{"Fld/StatusPaintStar", "PaintStar.0" + number}, {"Fld/StatusPaintStar", "PaintStar.07"}, {"Fld/StatusBg", kMario}, {"Fld/StatusBg", kHeart},
                              {"Cmn/SelectCur", kExit}, {"WorldMap/GoalIcon", kSave}, {"Cmn/IconInfo", kFrame}, {"ItemIcon/ItemIcon", kNote}, {"ItemIcon/ItemIcon", kBook},
-                             {"Pnl/PNL_Fld", kCard}, {"Fld/" + spoken(game, "Graphics/UI/Fld", "CheckIcon", language), kNew}});
+                             {"Pnl/PNL_Fld", kCard}});
     std::set<std::string> drawn, spare = {kCard, kNote, kBook, kHeart, kSave, kBonus};
     for (const char* l : kLayers) {
         want.push_back({"WorldTran/" + course + "_" + l, course + "_" + l});

@@ -133,7 +133,7 @@ public:
     }
 
     bool has(const std::u32string& s) const {
-        return std::all_of(s.begin(), s.end(), [&](char32_t c) { return c == U'\n' || stbtt_FindGlyphIndex(&info_, (int)c) != 0; });
+        return ready() && std::all_of(s.begin(), s.end(), [&](char32_t c) { return c == U'\n' || stbtt_FindGlyphIndex(&info_, (int)c) != 0; });
     }
 
     bool covers(const std::u32string&) const override { return true; }
@@ -158,8 +158,9 @@ public:
         canvas.image(d.image, {std::round(x) - d.left, std::round(y) - d.pad, (float)d.image->w, (float)d.image->h}, 0xFFFFFF | (fill & 0xFF000000));
     }
 
-private:
     bool ready() const { return !data_.empty() && up_ > down_; }
+
+private:
     float scale(float size) const { return ready() ? stbtt_ScaleForMappingEmToPixels(&info_, size) : 0; }
 
     int drawn(char32_t c) const {
@@ -254,6 +255,16 @@ struct Cells {
     }
 
     bool has(char32_t c) const { return glyphs.count(c) != 0; }
+
+    // the file gives some letters of the outlined font (all Russian ones) one wide advance: they stand as in the font without the line
+    void set_like(const Cells& plain) {
+        for (auto& [c, g] : glyphs) {
+            const auto p = plain.glyphs.find(c);
+            if (p == plain.glyphs.end() || p->second.advance == g.advance || g.ink0 < 0) continue;
+            g.left = p->second.left + p->second.ink0 - g.ink0 - (top - outer);
+            g.advance = p->second.advance;
+        }
+    }
 
     Tile tile(const Glyph& g, float left, float up, float k, float spare = 0) const {
         Tile t;
@@ -454,6 +465,7 @@ private:
 };
 
 SystemFont g_system;
+FindFont g_find;
 std::unique_ptr<GameFont> g_game[std::size(kGameFonts)];
 
 bool one_of(char32_t c, const char32_t* all) { return std::u32string_view(all).find(c) != std::u32string_view::npos; }
@@ -501,6 +513,7 @@ void use_game_fonts(const std::string& folder) {
     std::shared_ptr<Cells> all[std::size(kGameFonts)];
     for (size_t i = 0; i < std::size(all); i++)
         if (!(all[i] = std::make_shared<Cells>())->load(folder, kGameFonts[i])) return;
+    all[3]->set_like(*all[1]);
     const auto jp = std::make_shared<Cells>();
     const bool japanese = jp->load(folder, kJapanese);
     for (size_t i = 0; i < std::size(all); i++) {
@@ -509,13 +522,17 @@ void use_game_fonts(const std::string& folder) {
     }
 }
 
+void find_system_font(FindFont find) { g_find = std::move(find); }
+
 bool has_game_fonts() { return g_game[0] != nullptr; }
 
 const Font& font(Face face, const std::u32string& text) {
     if (face == kPlain) return g_system;
     for (const Face f : {face, kText})
         if (g_game[f - 1] && g_game[f - 1]->covers(text)) return *g_game[f - 1];
-    return g_system;
+    if (g_find && !g_system.has(text))
+        if (const auto [file, index] = g_find(text); !file.empty()) use_system_font(file, index, text);
+    return !g_system.ready() && g_game[face - 1] ? (const Font&)*g_game[face - 1] : g_system;
 }
 
 std::vector<std::u32string> wrap(const Font& f, const std::u32string& text, float size, float room) {

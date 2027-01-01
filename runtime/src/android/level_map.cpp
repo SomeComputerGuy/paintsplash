@@ -8,10 +8,10 @@
 #include <cstring>
 #include <fstream>
 #include <map>
+#include <optional>
 #include <set>
 #include <sstream>
 #include <stdexcept>
-#include <unordered_map>
 
 #include "level_room.h"
 #include "ui_icons.h"
@@ -65,7 +65,7 @@ struct Elf {
     Bytes b;
     std::vector<uint32_t> start;
     std::map<std::string, Symbol> symbols;
-    std::unordered_map<uint64_t, At> pointers;
+    std::vector<std::pair<uint64_t, At>> pointers;  // by place
 
     explicit Elf(Bytes file) : b(std::move(file)) {
         uint32_t table = u32(b, 0x20), count = u16(b, 0x30);
@@ -74,11 +74,13 @@ struct Elf {
         for (uint32_t i = 0; i < count; i++) {
             if (field(i, 1) != 4) continue;
             uint32_t into = field(i, 7), symtab = start.at(field(i, 6)), n = field(i, 5) / 12;
+            pointers.reserve(pointers.size() + n);
             for (uint32_t k = 0; k < n; k++) {
                 uint64_t r = (uint64_t)start[i] + 12 * k, s = (uint64_t)symtab + 16 * (u32(b, r + 4) >> 8);
-                pointers[(uint64_t)into << 32 | u32(b, r)] = {u16(b, s + 14), u32(b, s + 4) + u32(b, r + 8)};
+                pointers.push_back({(uint64_t)into << 32 | u32(b, r), {u16(b, s + 14), u32(b, s + 4) + u32(b, r + 8)}});
             }
         }
+        std::stable_sort(pointers.begin(), pointers.end(), [](const auto& p, const auto& q) { return p.first < q.first; });
         for (uint32_t i = 0; i < count; i++) {
             if (field(i, 1) != 2) continue;
             uint32_t names = start.at(field(i, 6));
@@ -92,8 +94,9 @@ struct Elf {
     uint32_t word(At a) const { return u32(b, file(a)); }
     float number(At a) const { return f32(b, file(a)); }
     bool follow(At a, At& to) const {
-        auto p = pointers.find((uint64_t)a.section << 32 | a.offset);
-        return p != pointers.end() && (to = p->second, true);
+        const uint64_t at = (uint64_t)a.section << 32 | a.offset;
+        const auto p = std::upper_bound(pointers.begin(), pointers.end(), at, [](uint64_t v, const auto& q) { return v < q.first; });
+        return p != pointers.begin() && p[-1].first == at && (to = p[-1].second, true);
     }
     std::string string(At a) const {
         At to;
@@ -590,7 +593,7 @@ constexpr Heals kHeals[] = {
     {"Fld_TN_RedArea", "", "gf_ext_getr_penkistar gf_ext_gety_penkistar gf_ext_getb_penkistar gf_ext_getv_penkistar gf_ext_geto_penkistar gf_ext_getg_penkistar", {0, -1, -20}},
     {"Fld_TN_BlueArea", "KNP03", "gf_ext_tn_r1_cafekinopio_swap", {}},
     {"Fld_TN_GuestHouse", "PCH", "!gf_ext_getr_penkistar", {}},
-    {"Fld_R1_RollGround", "KNP_01", "gf_ext_tn_r1_cafekinopio_swap", {}},
+    {"Fld_R1_RollGround", "KNP_01", "gf_ext_tn_r1_cafekinopio_swap", {124.2f, .8f, -9.3f}},
     {"Fld_Y4_DesertCafe", "CafeKinopio", "gs_y4_cafekinopiostate=6", {}},
     {"Fld_BB_CafeSpace", "Cafe_KNP", "", {}},
     {"Fld_B3_Front", "KNP_front", "gf_b3_attainghost_flg !cf_b3_stayhotel_flg", {}},
@@ -662,40 +665,25 @@ constexpr Car kCars[] = {
     {"Fld_OB_Train", "SL_Train7", "O_SL_Passenger", {356.5f, .8f, 0}, {{{-23, 17, 0}, {-23, 6.5f, 0}}}},
     {"Fld_OB_Train_Boss", "SL_Train7", "O_SL_Passenger", {356.5f, .8f, 0}, {{{-23, 17, 0}, {30, 17, 0}}}},
 };
-constexpr const char* kGates[][3] = {
-    {"Fld_B2_SeaFestival", "Gate_01", "!#20361"},
-    {"Fld_R2_LakeGate", "GATE_LG", "!gf_r2_gate_open_flg !#10400"},
-    {"Fld_RB_TowerGate", "TowerGate", "!gf_ext_rb_kknp_fitting"},
-    {"Fld_TN_YellowArea", "KoopaTape", "!gf_tn_repairstairs_flg"},
-    {"Fld_V1_GardenEntrance", "FallDownBarrier", "!gf_v1_downfence1_flg"},
-    {"Fld_V1_GardenMaze", "FallDownBarrier", "!gf_v1_downfence2_flg"},
-    {"Fld_Y1_MountainGate", "MainGate", "!gf_y1_maingate_flg"},
-    {"Fld_Y1_MountainGate", "RightGate", "!gf_y1_rightgate_flg"},
-    {"Fld_Y2_GiantGate", "Gate_Door", "!#11400"},
-    {"Fld_Y2_Pitfall", "Door_00", "!#11408"},
-    {"Fld_Y3_KinopioHouse", "Door_White", "!#11600"},
-    {"Fld_Y4_DesertCafe", "Cafe_Gate01", "gs_y4_cafekinopiostate=0-5"},
+constexpr const char* kGates[][2] = {
+    {"Fld_B2_SeaFestival", "Gate_01"},
+    {"Fld_R2_LakeGate", "GATE_LG"},
+    {"Fld_RB_TowerGate", "TowerGate"},
+    {"Fld_TN_YellowArea", "KoopaTape"},
+    {"Fld_V1_GardenEntrance", "FallDownBarrier"},
+    {"Fld_V1_GardenMaze", "FallDownBarrier"},
+    {"Fld_Y1_MountainGate", "MainGate"},
+    {"Fld_Y1_MountainGate", "RightGate"},
+    {"Fld_Y2_GiantGate", "Gate_Door"},
+    {"Fld_Y2_Pitfall", "Door_00"},
+    {"Fld_Y3_KinopioHouse", "Door_White"},
+    {"Fld_Y4_DesertCafe", "Cafe_Gate01"},
 };
 struct Fence {
     const char* room;
     float x0, z0, x1, z1;
     const char* when = "";
     float y = 0;
-};
-constexpr Fence kFences[] = {
-    {"Fld_R1_RollGround", 250, -10, 250, 15, "gf_r1_rollstart_flg !gf_r1_tape_flg"},
-    {"Fld_YB_WaitingRoom4", -2.5f, 5.8f, 2.5f, 5.8f, "!gf_yb_room4box_flg"},
-    {"Fld_Y3_KinopioHouse", 57.5f, -63, 60, -63}, {"Fld_Y3_KinopioHouse", 65, -63, 67, -63}, {"Fld_Y3_KinopioHouse", 67, -63, 67, -90},
-    {"Fld_Y3_KinopioHouse", 37.6f, -75, 37.6f, -55.2f}, {"Fld_Y3_KinopioHouse", 37.6f, -55.2f, 57.4f, -55.2f}, {"Fld_Y3_KinopioHouse", 57.4f, -55.2f, 57.4f, -75},
-    {"Fld_Y3_KinopioHouse", 37.6f, -75, 41, -75}, {"Fld_Y3_KinopioHouse", 54, -75, 57.4f, -75},
-    {"Fld_BB_CafeSpace", -4, -45, 24, -45, "!gf_bb_cafespace_paperyzeok_flg"},
-    {"Fld_GB_CircusTent", -4, -54, 4, -54, "!gf_gb_circustent_isopened"}, {"Fld_GB_CircusTent", -45, -70, -29, -70},
-    {"Fld_O3_CraneArea", 40, -27.5f, 40, -17.5f}, {"Fld_O3_CraneArea", -89.6f, -27.5f, -89.6f, -17.5f, "!gf_ext_o2_locomotivedeparture"},
-    {"Fld_O4_VipRoom", -44.5f, -10.4f, -10.5f, -10.4f, "!gf_o4_clear_viproom_flg"},
-    {"Fld_B4_BaseGate", 77, -64.3f, 88, -64.3f, "!#8801"}, {"Fld_Y3_KinopioHouse", 60, -63, 65, -63, "!#11610"},
-    {"Fld_V3_KinopioHouse", 80, -48.5f, 84.5f, -48.5f, "!gf_v3_kinopiohouseshortcutlinkpile_flg"},
-    {"Fld_V1_Theater", -5, -79.6f, 45, -79.6f, "!gf_v1_theaterbackgroundhammer_flg"},
-    {"Fld_V4_Waterfall", 30, -22.5f, 45, -22.5f, "!gf_v4_wf_rock_flg | !gf_v4_wf_fallin_flg"},
 };
 constexpr Fence kBlocks[] = {
     {"Fld_O3_CraneArea", -25, -29, 15, -16, "gf_ext_o2_locomotivedeparture !gf_ext_o3_locomotivedeparture"},
@@ -706,7 +694,7 @@ constexpr Fence kBlocks[] = {
     {"Fld_V2_VioletPort", 43, -21.5f, 61, -11.5f, "gs_v2_violetportwhite_flg=0"},
     {"Fld_OB_StartingStation", -51, -48.6f, 176.5f, -35.4f, "gs_ob_forceevent_flg=0-4"},
     {"Fld_OB_StartingStation", -51, -48.6f, 267.5f, -35.4f, "gs_ob_forceevent_flg=15-99"},
-    {"Fld_OB_TerminalStation", -104, -6.6f, 53, 6.6f},
+    {"Fld_OB_TerminalStation", -74, -6.6f, 53, 6.6f},
     {"Fld_OB_StartingStation", -101, -21, -65.6f, -8, "gs_ob_forceevent_flg=0-4"},
     {"Fld_OB_Train", 94.4f, -5.4f, 94.9f, 1.8f, "", 6.4f}, {"Fld_OB_Train", 102.1f, -5.4f, 102.4f, 1.4f, "", 6.4f},
     {"Fld_OB_Train", 109.6f, -5.4f, 109.9f, 1.4f, "", 6.4f}, {"Fld_OB_Train", 117.1f, -5.4f, 117.6f, 1.8f, "", 6.4f},
@@ -774,7 +762,7 @@ constexpr Changes kChanges[] = {
     {"Fld_OB_Train_Boss", "", ".", 371.2f, -2, 376.7f, 2, 16.4f},
     {"Fld_OB_Train_Boss", "", ".", 376.5f, -6.5f, 390.5f, 6.5f, 16.4f},
     {"Fld_OB_Train_Boss", "", ".", 390.5f, -4.1f, 416.5f, 4.1f, 16.4f},
-    {"Fld_OB_TerminalStation", "", ".", -104, -6.6f, -69, 6.6f, 0},
+    {"Fld_OB_TerminalStation", "", ".", -74, -6.6f, -69, 6.6f, 0},
     {"Fld_OB_Train", "gs_ob_forceevent_flg=0-13", "", 2, -2.5f, 25.5f, 2.5f, 3},
     {"Fld_OB_Train", "gs_ob_forceevent_flg=14-255", "-Carries_Handcar"},
     {"Fld_KP_EntranceHall", "gs_kp_stage_flg=0-3", ".", -5, -85, 5, -75, .1f},
@@ -1015,6 +1003,7 @@ float ground_at(const Ground& room, Point p, float low, float high) {
     for (size_t i = 0; i < room.kinds.size(); i++) {
         const float* f = &room.floor[9 * i];
         if (room.kinds[i] == Obstacle || room.kinds[i] == Drop) continue;
+        if (std::min({f[0], f[3], f[6]}) > p.x || std::max({f[0], f[3], f[6]}) < p.x || std::min({f[2], f[5], f[8]}) > p.z || std::max({f[2], f[5], f[8]}) < p.z) continue;
         float s[3], all = 0;
         for (int k = 0; k < 3; k++) {
             const float *a = f + 3 * k, *b = f + 3 * ((k + 1) % 3);
@@ -1338,17 +1327,14 @@ constexpr Sign kSigns[] = {
     {"Fld_B1_SlopingRoad", "", 'x', "gf_ext_r2_paperyze_ok !gf_b1_paperyzewaterfall_flg", {44.4f, 0.3f, 7.9f}},
     {"Fld_B2_BigWave", "", 'x', "gf_ext_r2_paperyze_ok gs_b2_kknp_stranding_flg=1", {55.6f, 0, -98.4f}},
     {"Fld_B2_PrivateBeach", "", 'x', "gf_ext_r2_paperyze_ok", {103, -2, -3}},
-    {"Fld_B2_SeaFestival", "", 'x', "gf_ext_r2_paperyze_ok !gf_ext_luigi_b", {79, 0, -52.7f}},
     {"Fld_B3_DiningRoom", "", 'x', "gf_ext_r2_paperyze_ok gf_b3_ghostcollected_flg !gf_b3_attainghost_flg", {-9.5f, 0, -18.6f}},
     {"Fld_B3_SecondFloor", "", 'x', "gf_ext_r2_paperyze_ok !gf_b3_ghostcollected_flg !cf_b3_cut201_flg", {-55, 0, 24}},
     {"Fld_BB_CafeSpace", "", 'x', "gf_ext_r2_paperyze_ok !gf_bb_cafespace_paperyzeok_flg", {10.1f, 5, -11.4f}},
     {"Fld_BB_ShuffleFence", "", 'x', "gf_ext_r2_paperyze_ok !gf_paperyze_bb_shufflefence_shufflefence", {0.2f, -50, -88.8f}},
     {"Fld_G2_AntsLine", "", 'x', "gf_ext_r2_paperyze_ok !gf_g2_minidokan_flg", {96, -2, 18.4f}},
     {"Fld_G3_LabOutside", "", 'x', "gf_ext_r2_paperyze_ok gs_g3_event_state_flg=1-3", {17.5f, 40.5f, -53.4f}},
-    {"Fld_G3_LabOutside", "", 'x', "gf_ext_r2_paperyze_ok !gf_ext_luigi_g", {72.5f, 0, -16}},
     {"Fld_G3_LabRoom", "Evt0201", 'x', "gf_ext_r2_paperyze_ok gs_g3_event_state_flg=6-255 | gf_ext_r2_paperyze_ok gs_g3_event_state_flg=4-5 gf_g3_resucuepainky_flg | gf_ext_r2_paperyze_ok gs_g3_event_state_flg=0-3"},
     {"Fld_GB_BackStage", "", 'x', "gf_ext_r2_paperyze_ok !gf_paperyze_gb_backstage_backstage", {28.8f, 0, -8.7f}},
-    {"Fld_O1_DigSite", "", 'x', "gf_ext_r2_paperyze_ok !gf_ext_luigi_o", {190, 24, 37.5f}},
     {"Fld_O3_TruckArea", "", 'x', "gf_ext_r2_paperyze_ok gf_ext_o3_locomotivedeparture !gf_paperyze_o3_truckarea_casual", {-95, 10, -9}},
     {"Fld_O4_Kitchen", "", 'x', "gf_ext_r2_paperyze_ok !gf_o4_freezer_use_dryer_flg", {19.5f, 0, -27.5f}},
     {"Fld_OB_PassingTrain", "", 'x', "gf_ext_r2_paperyze_ok gs_ob_forceevent_flg=0-3", {94, 0, 0}},
@@ -1360,12 +1346,9 @@ constexpr Sign kSigns[] = {
     {"Fld_R3_Magma2D", "", 'x', "gf_ext_r2_paperyze_ok !gf_paperyze_r3_magma2d_r3_casual", {160, -27.5f, -0.4f}},
     {"Fld_R3_MagmaEntrance", "", 'x', "gf_ext_r2_paperyze_ok gf_ext_geto_penkistar !gf_r3_dragodonbequiet_flg", {68.5f, -3, 0}},
     {"Fld_R3_MagmaPond", "", 'x', "gf_ext_r2_paperyze_ok !gf_r3_useopener_flg", {103.5f, 1, -11}},
-    {"Fld_R4_HotSpa", "", 'x', "gf_ext_r2_paperyze_ok !gf_ext_luigi_r", {53.6f, 0, -11.6f}},
     {"Fld_R4_MagmaFall", "", 'x', "gf_ext_r2_paperyze_ok", {54.5f, 1, 5.5f}},
     {"Fld_RB_BridgeBreak", "", 'x', "gf_ext_r2_paperyze_ok gf_rb_mtn_bridgebreak_flg", {14.6f, 32.7f, 38}},
     {"Fld_RB_LongStairs", "", 'x', "gf_ext_r2_paperyze_ok !gf_paperyze_rb_longstairs_bigpillar", {12.5f, 43, 0}},
-    {"Fld_V1_Theater", "", 'x', "gf_ext_r2_paperyze_ok !gf_v1_theaterbackgroundhammer_flg !gf_ext_luigi_v", {6.5f, 2.5f, 1.8f}},
-    {"Fld_V1_Theater", "", 'x', "gf_ext_r2_paperyze_ok gf_v1_theaterbackgroundhammer_flg !gf_ext_luigi_v", {24.5f, 0, 1.2f}},
     {"Fld_V2_HeavyFog", "", 'x', "gf_ext_r2_paperyze_ok !gf_v2_heavyfoghasusedcompass_flg", {34.4f, 7.5f, 0}},
     {"Fld_V2_VioletPort", "", 'x', "gf_ext_r2_paperyze_ok gs_v2_violetportwhite_flg=4-255 gs_v2_violetport_flg=0-4", {165, 7.5f, -78.5f}},
     {"Fld_V4_ToudaiTop", "", 'x', "gf_ext_r2_paperyze_ok gs_v4_eventphase=0-7", {-2.5f, 0, 25}},
@@ -1377,7 +1360,6 @@ constexpr Sign kSigns[] = {
     {"Fld_Y3_KinopioHouse", "", 'x', "gf_ext_r2_paperyze_ok !gf_paperyze_y3_kinopiohouse_y3_goal", {42.5f, 0, -85}},
     {"Fld_Y4_PainkyLost", "", 'x', "gf_ext_r2_paperyze_ok !gf_y4_cutrock_flg", {37.2f, 0, -9.9f}},
     {"Fld_Y4_SilentZone", "", 'x', "gf_ext_r2_paperyze_ok", {-67.8f, 0, 3}},
-    {"Fld_YB_BattleStage", "", 'x', "gf_ext_r2_paperyze_ok !gf_ext_luigi_y", {32.5f, 0, 13.8f}},
     {"Fld_YB_WaitingRoom3", "", 'x', "gf_ext_r2_paperyze_ok !gf_paperyze_yb_waitingroom3_yb_casual", {80, 0, 1}},
     {"Fld_Y1_KinopioRoom", "BLT01", 'j', "gs_y1_repairevent_flg=0-1"},
     {"Fld_Y1_KinopioRoom", "Y1_KR_Chair01", 'v', "gs_y1_repairevent_flg=0-1"},
@@ -1427,13 +1409,6 @@ constexpr Drained kDrained[] = {
     {"Fld_TN_BlueArea", {-71, 1.3f, -10.5f}, 8052, "gf_ext_rb_bridgekinopio_movetown"},
 };
 constexpr Sign kFinds[] = {
-    {"Fld_B2_SeaFestival", "", item(52), "!gf_ext_luigi_b", {79, 0, -52.7f}},
-    {"Fld_O1_DigSite", "", item(52), "!gf_ext_luigi_o", {190, 24, 37.5f}},
-    {"Fld_YB_BattleStage", "", item(52), "!gf_ext_luigi_y", {32.5f, 0, 13.8f}},
-    {"Fld_R4_HotSpa", "", item(52), "!gf_ext_luigi_r", {53.6f, 0, -11.6f}},
-    {"Fld_G3_LabOutside", "", item(52), "!gf_ext_luigi_g", {72.5f, 0, -16}},
-    {"Fld_V1_Theater", "", item(52), "!gf_v1_theaterbackgroundhammer_flg !gf_ext_luigi_v", {6.5f, 2.5f, 1.8f}},
-    {"Fld_V1_Theater", "", item(52), "gf_v1_theaterbackgroundhammer_flg !gf_ext_luigi_v", {24.5f, 0, 1.2f}},
     {"Fld_TN_RedArea", "LETTER_PEACH_02", item(51), "gs_ext_peachletter_02=1"},
     {"Fld_R3_MagmaEntrance", "PeachLetter", item(51), "gs_ext_peachletter_03=1"},
     {"Fld_Y4_DesertCafe", "PeachLetter", item(51), "gs_ext_peachletter_04=1"},
@@ -1630,6 +1605,14 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         each_room(e, table, level, 0x14, 64, [&](const std::string& set, Elf::At a) { const std::string r = whole(set); items[r].push_back({e.string(a), e.string(a + 4), point(e, a + 8), (int32_t)e.word(a + 0x38)}); });
     }
 
+    std::map<std::string, ui_icons::Lzarc> archives;
+    std::map<std::string, std::optional<Bytes>> shapes;  // of one room
+    auto inside = [&](const std::string& archive, const std::string& name, Bytes& out) { return archives.try_emplace(archive, archive).first->second.file(name, out); };
+    auto shaped = [&](const std::string& archive, const std::string& id, Bytes& out) {
+        auto [f, first] = shapes.try_emplace(archive + ' ' + id);
+        if (Bytes b; first && inside(archive, "*/MOBJ_" + id + ".csb", b)) f->second = std::move(b);
+        return f->second ? (out = *f->second, true) : false;
+    };
     std::set<int32_t> cards;
     auto card = [&](const std::string& id) {
         for (const std::string& name : card_names(id))
@@ -1645,8 +1628,9 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             if (starts(p.id, "PNL_")) card(p.id.substr(4));
         if (base(id) != id) continue;
         Bytes b;
-        const std::string arc = content + "/arc/" + id + "_map.lzarc", file = "Graphics/Map/Fld/" + id;
-        if (!ui_icons::lzarc_file(arc, "*.csb", b)) continue;
+        shapes.clear();
+        const std::string arc = content + "/arc/" + id + "_map.lzarc", placed = content + "/arc/" + id + "_mobj.lzarc", file = "Graphics/Map/Fld/" + id;
+        if (!inside(arc, "*.csb", b)) continue;
         Mesh c = collision(b);
         for (const auto* list : {&people[id], &solids[id], &items[id]})
             for (const Placed& p : *list)
@@ -1665,8 +1649,8 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                 const size_t before = c.nodes.size();
                 Bytes shape;
                 bool found = false;
-                for (const std::string& objects : {content + "/arc/" + id + "_mobj.lzarc", content + "/arc/" + id.substr(0, id.find('_', 4)) + ".lzarc"})
-                    found = found || ui_icons::lzarc_file(objects, "*/MOBJ_" + p.id + ".csb", shape) || ui_icons::lzarc_file(objects, "*/MOBJ_" + p.id.substr(0, p.id.rfind('_')) + ".csb", shape);
+                for (const std::string& from : {placed, content + "/arc/" + id.substr(0, id.find('_', 4)) + ".lzarc"})
+                    found = found || shaped(from, p.id, shape) || shaped(from, p.id.substr(0, p.id.rfind('_')), shape);
                 if (found) add_object(c, shape, "Carries_" + p.name, k.material, k.belt, {p.at.x, p.at.y + k.rise, p.at.z}, p.turn);
                 carried.push_back({p.at.x, p.at.y + k.rise + 1, p.at.z});
                 if (p.id.find("Bridge") != std::string::npos) ends(c, (uint32_t)before, carried);
@@ -1674,7 +1658,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             }
         for (const Car& k : kCars) {
             Bytes shape;
-            if (id != k.room || !(ui_icons::lzarc_file(content + "/arc/" + id + "_mobj.lzarc", std::string("*/MOBJ_") + k.shape + ".csb", shape) || ui_icons::lzarc_file(content + "/arc/" + level + ".lzarc", std::string("*/MOBJ_") + k.shape + ".csb", shape))) continue;
+            if (id != k.room || !(shaped(placed, k.shape, shape) || shaped(content + "/arc/" + level + ".lzarc", k.shape, shape))) continue;
             const size_t before = c.nodes.size();
             add_object(c, shape, std::string("Carries_") + k.name, kWood, false, k.at, {});
             for (size_t n = before; n < c.nodes.size(); n++)
@@ -1694,7 +1678,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             room.marks.back().to = base(to);
         };
         std::vector<std::pair<Point, int32_t>> uncounted;
-        if (!(spots[id].empty() && extra[id].empty()) && ui_icons::lzarc_file(arc, file + ".wht", b)) {
+        if (!(spots[id].empty() && extra[id].empty()) && inside(arc, file + ".wht", b)) {
             Elf e(std::move(b));
             Elf::Symbol s = e.symbol("dataList__Q3_4data3fld5white");
             for (uint32_t i = 0; i + 48 <= s.size; i += 48) {
@@ -1767,15 +1751,6 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                 for (auto& all : when) all.push_back({kVersion, 0, last});
             return when;
         };
-        auto passage = [&](const Way& w, Point a) {
-            const std::string other = w.to.substr(w.to.find(':') + 1);
-            auto b = at.find(other);
-            if (b == at.end() || other == w.name || b->second.y < -500) return;
-            auto same = [&](const float* p, Point q) { return p[0] == q.x && p[1] == q.y && p[2] == q.z; };
-            Point z = b->second;
-            if (std::any_of(room.pipes.begin(), room.pipes.end(), [&](const Pipe& p) { return same(p.from, z) && same(p.to, a); })) return;
-            room.pipes.push_back({{a.x, a.y, a.z}, {z.x, z.y, z.z}, opens(std::min(w.name, other))});
-        };
         std::vector<Point> doors;
         struct Left {
             std::string to;
@@ -1792,7 +1767,6 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             } else {
                 if (!places.count(w.name)) doors.push_back(p->second);
                 std::string to = base(w.to);
-                if (to == id) passage(w, p->second);
                 const Point a = p->second;
                 if (to == id || to == "none" || (!places.count(w.name) && !within(c, w.name, falls(w), w.kind == kHanging)) || std::any_of(left.begin(), left.end(), [&](const Left& l) { return l.to == to && std::hypot(l.at.x - a.x, l.at.y - a.y, l.at.z - a.z) < 8 && std::cos((l.angle - outward(w)) * 3.14159265f / 180) > .5f; })) continue;
                 if (std::any_of(exits.begin(), exits.end(), [&](const Way& o) {
@@ -1828,6 +1802,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             for (const Placed& p : items[id + end]) {
                 const bool european = p.id.size() > 3 && !p.id.compare(p.id.size() - 3, 3, "_EU");
                 if (!starts(p.id, "REAL_") || p.id.find("DEMO") != std::string::npos || !things[id + end].count(p.name)) continue;
+                if (id == "Fld_OB_Train_Boss" && p.name == "CORK") continue;  // only a prop of the scene after the fight
                 if (starts(p.id, "REAL_WASHER") && european != starts(language, "EU_")) continue;
                 if (const int32_t f = things[id + end][p.name]; f < 0 || found.insert(f).second) mark(Thing, p.at, f);
             }
@@ -1854,9 +1829,15 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                 }
             }
         auto heals = [&](const std::string& person, Point p, const std::string& when) { room.healing.push_back({person, {p.x, p.y, p.z}, rules(when, flag, score)}); };
+        const auto stands = [&](const std::string& person) {
+            for (const char* end : kGroups)
+                for (const Placed& p : people[id + end])
+                    if (p.name == person && p.at.y > -500) return p.at;
+            return Point{0, kNowhere, 0};
+        };
         for (const Heals& h : kHeals)
-            if (id == h.room) heals(h.what, *h.what ? Point{0, kNowhere, 0} : h.at, h.when);
-        if (id.size() > 7 && id[4] == 'J' && id.compare(6, 8, "_OutSide") == 0) heals("KNP_Clerk", {0, kNowhere, 0}, "");
+            if (id == h.room) heals(h.what, *h.what && !h.at.x ? stands(h.what) : h.at, h.when);  // with a place of its own: the script puts him there
+        if (id.size() > 7 && id[4] == 'J' && id.compare(6, 8, "_OutSide") == 0) heals("KNP_Clerk", stands("KNP_Clerk"), "");
         for (const char* end : kVersions)
             for (const Placed& p : items[id + end]) {
                 if (!starts(p.id, "IC_HEART")) continue;
@@ -1891,28 +1872,8 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         const std::vector<Area> plain = reached(shown, c, doors);
         plan(room, shown, c, plain);
         auto outside = [&](const float* e) { return e[0] < room.lo[0] || e[0] > room.hi[0] || e[2] < room.lo[2] || e[2] > room.hi[2]; };
-        for (Pipe& p : room.pipes)
-            if (outside(p.from) != outside(p.to)) std::copy_n(outside(p.from) ? p.to : p.from, 3, outside(p.from) ? p.from : p.to);
-        std::erase_if(room.pipes, [&](const Pipe& p) { return outside(p.from); });
         for (Mark& m : room.marks)
             if (m.kind == Star && outside(m.at)) m.at[1] = kNowhere;
-        for (const Fence& f : kFences)
-            if (id == f.room) room.bars.push_back({{f.x0, 0, f.z0}, {f.x1, 0, f.z1}, rules(f.when, flag, score)});
-        for (const auto& [where, name, when] : kGates)
-            for (const Placed& p : solids[id]) {
-                if (id != where || p.name != name) continue;
-                Mesh gate;
-                Bytes shape;
-                if (ui_icons::lzarc_file(content + "/arc/" + id + "_mobj.lzarc", "*/MOBJ_" + p.id + ".csb", shape)) add_object(gate, shape, "", 0, true, p.at, p.turn);
-                Point a{p.at.x, p.at.y, p.at.z - 5}, b{p.at.x, p.at.y, p.at.z + 5};
-                if (!gate.faces.empty()) {
-                    const Point *q = gate.faces[0].p, *o = gate.faces[1].p;
-                    auto half = [](Point m, Point n) { return Point{(m.x + n.x) / 2, (m.y + n.y) / 2, (m.z + n.z) / 2}; };
-                    const bool wide = std::hypot(q[2].x - q[0].x, q[2].z - q[0].z) > std::hypot(o[1].x - o[0].x, o[1].z - o[0].z);
-                    a = half(q[0], wide ? o[1] : q[2]), b = half(q[1], wide ? q[2] : o[1]);
-                }
-                room.bars.push_back({{a.x, a.y, a.z}, {b.x, b.y, b.z}, rules(when, flag, score)});
-            }
         std::vector<const Placed*> hidden;
         for (const Placed& p : solids[id])
             if (auto f = objects[id].find(p.name); (p.id.find("_HTA_") == 1 || p.id.find("_HTB_") == 1) && f != objects[id].end() && f->second >= 0) hidden.push_back(&p);
@@ -1925,7 +1886,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                     const Placed& p = *hidden[i];
                     Bytes shape;
                     Mesh m;
-                    if (ui_icons::lzarc_file(content + "/arc/" + id + "_mobj.lzarc", "*/MOBJ_" + p.id + ".csb", shape)) add_object(m, shape, "", 0, false, p.at, p.turn);
+                    if (shaped(placed, p.id, shape)) add_object(m, shape, "", 0, false, p.at, p.turn);
                     for (const Face& f : m.faces) {
                         if (m.nodes[f.node].name.find("Base_Top") == std::string::npos) continue;
                         now.kinds.push_back(Floor);
@@ -1971,9 +1932,8 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             auto any = [&](const auto& names) { return std::any_of(std::begin(names), std::end(names), [&](const char* n) { return p.id.find(n) != std::string::npos; }); };
             const bool brick = p.id.find("BLOCK_RENGA_BIG") != std::string::npos, stands = std::any_of(std::begin(kStands), std::end(kStands), [&](const auto& s) { return id == s[0] && starts(p.name, s[1]); });
             if (p.at.y < -500 || (any(kLoose) && !brick && !stands) || std::any_of(std::begin(kCarriers), std::end(kCarriers), [&](const Carrier& k) { return carries(k, p.id); }) || std::any_of(std::begin(kGates), std::end(kGates), [&](const auto& g) { return id == g[0] && p.name == g[1]; })) continue;
-            const std::string objectsFile = content + "/arc/" + id + "_mobj.lzarc";
             Bytes shape;
-            if (!brick && !ui_icons::lzarc_file(objectsFile, "*/MOBJ_" + p.id + ".csb", shape) && !ui_icons::lzarc_file(objectsFile, "*/MOBJ_" + p.id.substr(0, p.id.rfind('_')) + ".csb", shape)) continue;
+            if (!brick && !shaped(placed, p.id, shape) && !shaped(placed, p.id.substr(0, p.id.rfind('_')), shape)) continue;
             Mesh object;
             if (brick) {
                 constexpr float kHalf = 2.5f;
@@ -2045,7 +2005,6 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         if (dotted) {
             keep_far(room);
             for (Ground& g : room.changed) keep_far(g);
-            std::erase_if(room.pipes, [](const Pipe& p) { return p.from[2] < 50; });
         }
         if (dotted || flat(room)) {
             room.side = true;
@@ -2057,8 +2016,6 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                 if (m.at[1] > kNowhere) turn(m.at);
             for (Healing& h : room.healing)
                 if (h.at[1] > kNowhere) turn(h.at);
-            for (auto* all : {&room.pipes, &room.bars})
-                for (Pipe& p : *all) turn(p.from), turn(p.to);
             for (size_t i = 0; i < room.marks.size(); i++)
                 for (size_t k = room.marks.size() - 1; k > i; k--)
                     if (const Mark &a = room.marks[i], &b = room.marks[k]; dotted && a.kind == Exit && b.kind == Exit && std::equal(a.at, a.at + 3, b.at)) room.marks.erase(room.marks.begin() + k);

@@ -179,12 +179,12 @@
         <item>Número de sala</item>
         <item>Bloqueado por ahora</item>
         <item>Falta un puente o escalón</item>
-        <item>¡Sube y déjate llevar!</item>
-        <item>Sentido único</item>
-        <item>Salida del nivel</item>
+        <item>Súbete para cruzar</item>
         <item>Sala sin explorar</item>
         <item>Varias zonas incoloras</item>
-        <item>Aquí puedes recortar</item>
+        <item>Se puede pintar más adelante</item>
+        <item>En otro piso</item>
+        <item>Suelo peligroso</item>
     </string-array>
     <string name="opt_map_fps">Tasa de fotogramas del mapa</string>
     <string name="opt_map_fps_hint">60 se mueve con más fluidez. 30 ahorra batería.</string>

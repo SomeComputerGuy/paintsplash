@@ -8,6 +8,18 @@
 namespace ui_icons {
 bool unpack_lz(const std::vector<uint8_t>& in, std::vector<uint8_t>& out);
 bool read_lz(const std::string& path, std::vector<uint8_t>& out);
+class Lzarc {
+public:
+    explicit Lzarc(const std::string& path);
+    ~Lzarc();
+    Lzarc(const Lzarc&) = delete;
+    bool file(const std::string& name, std::vector<uint8_t>& out) const;  // a name after '*': the first that ends so
+
+private:
+    FILE* f_;
+    uint64_t size_ = 0;
+    std::vector<uint8_t> table_;
+};
 bool lzarc_file(const std::string& path, const std::string& name, std::vector<uint8_t>& out);
 bool texture(const std::vector<uint8_t>& bfres, const std::string& name, uint32_t& w, uint32_t& h, std::vector<uint8_t>& rgba);
 bool anim_param(const std::vector<uint8_t>& bfres, int group, const std::string& anim, const std::string& param, float frame, float* out, int n,

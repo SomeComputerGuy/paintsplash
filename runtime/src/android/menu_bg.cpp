@@ -821,6 +821,12 @@ bool build_drc_art(const std::string& gameDir, const std::string& outDir, uint64
     return false;
 }
 
+bool build_space(const std::string& gameDir, const std::string& outDir) try {
+    return space(gameDir + "/content", outDir) && sync_dir(outDir);
+} catch (const std::exception&) {
+    return false;
+}
+
 bool build_art(const std::string& gameDir, const std::string& outDir) try {
     std::string content = gameDir + "/content", ui = content + "/Graphics/UI/";
     bool ok = space(content, outDir);

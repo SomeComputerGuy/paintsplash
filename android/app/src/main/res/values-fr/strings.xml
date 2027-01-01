@@ -179,12 +179,12 @@
         <item>Numéro de la salle</item>
         <item>Bloqué pour l\'instant</item>
         <item>Il manque un pont ou une marche</item>
-        <item>Montez pour traverser !</item>
-        <item>Sens unique</item>
-        <item>Sortie du niveau</item>
+        <item>Montez à bord pour traverser</item>
         <item>Salle inexplorée</item>
         <item>Plusieurs taches blanches</item>
-        <item>Découpage possible</item>
+        <item>À peindre plus tard</item>
+        <item>À un autre étage</item>
+        <item>Sol dangereux</item>
     </string-array>
     <string name="opt_map_fps">Fréquence d\'images de la carte</string>
     <string name="opt_map_fps_hint">60 est plus fluide. 30 économise la batterie.</string>

@@ -175,12 +175,12 @@
         <item>Kamernummer</item>
         <item>Nog geblokkeerd</item>
         <item>Brug of trede ontbreekt</item>
-        <item>Hier kun je meerijden</item>
-        <item>Maar één kant op</item>
-        <item>Leveluitgang</item>
+        <item>Stap op om over te steken</item>
         <item>Onverkende kamer</item>
         <item>Meerdere kleurloze plekken</item>
-        <item>Hier kun je knippen</item>
+        <item>Pas later in te kleuren</item>
+        <item>Op een andere verdieping</item>
+        <item>Gevaarlijke grond</item>
     </string-array>
     <string name="opt_map_fps">Framerate van de kaart</string>
     <string name="opt_map_fps_hint">60 beweegt vloeiender. 30 bespaart stroom.</string>

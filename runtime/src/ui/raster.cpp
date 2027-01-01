@@ -15,37 +15,46 @@ void widen(float& left, float& right, float from, float to) {
     right = std::max(right, to);
 }
 
-void cross(const Hull& h, float y, float& left, float& right) {
-    for (int k = 0; k < 3; k++) {
-        const int n = (k + 1) % 3;
-        const float ya = h.y[k], yb = h.y[n];
-        if (std::min(ya, yb) > y || std::max(ya, yb) < y) continue;
-        if (ya == yb) {
-            widen(left, right, std::min(h.x[k], h.x[n]), std::max(h.x[k], h.x[n]));
-            continue;
+// what of each row lies within `grow` of a triangle: between its sides moved out, or in the circles of its corners
+class Spread {
+public:
+    // row r is at the height (r + 0.5) / kRows
+    void set(const Hull& h, float grow, float x, float y, int first, int last) {
+        first_ = first;
+        left.assign((size_t)std::max(0, last - first + 1), 1e9f);
+        right.assign(left.size(), -1e9f);
+        for (int k = 0; k < 3; k++) {
+            const int o = (k + 1) % 3;
+            const float ax = h.x[k] - x, ay = h.y[k] - y, bx = h.x[o] - x, by = h.y[o] - y;
+            if (grow <= 0) {
+                side(ax, ay, bx, by);
+                continue;
+            }
+            rows(ay - grow, ay + grow, [&](size_t r, float at) {
+                const float half = std::sqrt(std::max(0.0f, grow * grow - (at - ay) * (at - ay)));
+                widen(left[r], right[r], ax - half, ax + half);
+            });
+            const float ex = bx - ax, ey = by - ay, far = std::hypot(ex, ey);
+            if (far < 1e-6f) continue;
+            const float ox = -ey / far * grow, oy = ex / far * grow;
+            side(ax - ox, ay - oy, bx - ox, by - oy);
+            side(ax + ox, ay + oy, bx + ox, by + oy);
         }
-        const float x = h.x[k] + (h.x[n] - h.x[k]) * (y - ya) / (yb - ya);
-        widen(left, right, x, x);
     }
-}
+    std::vector<float> left, right;
 
-void cross_grown(const Hull& h, float grow, float y, float& left, float& right) {
-    for (int k = 0; k < 3; k++) {
-        const int n = (k + 1) % 3;
-        const float dy = y - h.y[k];
-        if (std::fabs(dy) <= grow) {
-            const float half = std::sqrt(grow * grow - dy * dy);
-            widen(left, right, h.x[k] - half, h.x[k] + half);
-        }
-        const float ex = h.x[n] - h.x[k], ey = h.y[n] - h.y[k], far = std::hypot(ex, ey);
-        if (far < 1e-6f) continue;
-        const float ox = -ey / far * grow, oy = ex / far * grow;
-        const Hull a{{h.x[k] - ox, h.x[n] - ox, h.x[n] + ox}, {h.y[k] - oy, h.y[n] - oy, h.y[n] + oy}};
-        const Hull b{{h.x[k] - ox, h.x[n] + ox, h.x[k] + ox}, {h.y[k] - oy, h.y[n] + oy, h.y[k] + oy}};
-        cross(a, y, left, right);
-        cross(b, y, left, right);
+private:
+    template <class F> void rows(float top, float bottom, F f) const {
+        const int from = std::max(0, (int)std::ceil(top * kRows - 0.5f) - first_), to = std::min((int)left.size() - 1, (int)std::floor(bottom * kRows - 0.5f) - first_);
+        for (int r = from; r <= to; r++) f((size_t)r, ((float)(r + first_) + 0.5f) / kRows);
     }
-}
+    void side(float ax, float ay, float bx, float by) {
+        if (ay == by) return rows(ay, by, [&](size_t r, float) { widen(left[r], right[r], std::min(ax, bx), std::max(ax, bx)); });
+        const float slope = (bx - ax) / (by - ay);
+        rows(std::min(ay, by), std::max(ay, by), [&](size_t r, float at) { widen(left[r], right[r], ax + slope * (at - ay), ax + slope * (at - ay)); });
+    }
+    int first_ = 0;
+};
 
 }  // namespace
 
@@ -75,26 +84,37 @@ Mask Raster::mask(const Shape& shape, float grow, float down) const {
     m.h = std::max(0, std::min(h_, (int)std::ceil(b + grow + down)) - m.y);
     if (!m.w || !m.h) return m;
     std::vector<uint32_t> bits((size_t)m.w * m.h);
+    std::vector<std::pair<int, int>> used(m.h, {m.w, 0});  // of each row
+    Spread spread;
     for (const Hull& h : shape) {
         const float top = std::min({h.y[0], h.y[1], h.y[2]}) - grow + down, bottom = std::max({h.y[0], h.y[1], h.y[2]}) + grow + down;
         const int first = std::max(0, (int)std::floor((top - m.y) * kRows)), last = std::min(m.h * kRows - 1, (int)std::ceil((bottom - m.y) * kRows));
+        spread.set(h, grow, (float)m.x, (float)m.y - down, first, last);
         for (int row = first; row <= last; row++) {
-            const float y = m.y + (row + 0.5f) / kRows - down;
-            float left = 1e9f, right = -1e9f;
-            cross(h, y, left, right);
-            if (grow > 0) cross_grown(h, grow, y, left, right);
-            const int from = std::max(0, (int)std::ceil((left - m.x) * kColumns - 0.5f)), to = std::min(m.w * kColumns, (int)std::ceil((right - m.x) * kColumns - 0.5f));
+            const float left = spread.left[row - first], right = spread.right[row - first];
+            if (left > right) continue;
+            const int from = std::max(0, (int)std::ceil(left * kColumns - 0.5f)), to = std::min(m.w * kColumns, (int)std::ceil(right * kColumns - 0.5f));
             if (from >= to) continue;
             uint32_t* line = &bits[(size_t)(row / kRows) * m.w];
-            const int shift = row % kRows * kColumns;
-            for (int px = from / kColumns; px * kColumns < to; px++) {
-                const int a = std::max(0, from - px * kColumns), z = std::min(kColumns, to - px * kColumns);
-                line[px] |= ((1u << z) - (1u << a)) << shift;
+            const int shift = row % kRows * kColumns, a = from / kColumns, z = (to - 1) / kColumns;
+            auto& [left_most, right_most] = used[row / kRows];
+            left_most = std::min(left_most, a), right_most = std::max(right_most, z + 1);
+            const uint32_t all = (1u << kColumns) - 1, begin = all << from % kColumns & all, end = all >> (kColumns - 1 - (to - 1) % kColumns);
+            if (a == z) {
+                line[a] |= (begin & end) << shift;
+                continue;
             }
+            line[a] |= begin << shift;
+            for (int px = a + 1; px < z; px++) line[px] |= all << shift;
+            line[z] |= end << shift;
         }
     }
     m.cover.resize(bits.size());
-    for (size_t i = 0; i < bits.size(); i++) m.cover[i] = (uint8_t)((std::popcount(bits[i]) * 255 + 16) / (kRows * kColumns));
+    for (int y = 0; y < m.h; y++)
+        for (int x = used[y].first; x < used[y].second; x++) {
+            const size_t i = (size_t)y * m.w + x;
+            if (bits[i]) m.cover[i] = bits[i] == ~0u ? 255 : (uint8_t)((std::popcount(bits[i]) * 255 + 16) / (kRows * kColumns));
+        }
     return m;
 }
 
@@ -179,42 +199,78 @@ void Raster::turned(const Image& source, float cx, float cy, float w, float h, f
         if (!half) break;
         from = half.get();
     }
+    const float x0 = cx - w / 2, y0 = cy - h / 2;
+    if (degrees == 0 && alpha == 1 && !only && clips_.empty() && w == (float)from->w && h == (float)from->h && x0 == std::floor(x0) && y0 == std::floor(y0)) {
+        for (int y = std::max(0, (int)y0); y < std::min((float)h_, y0 + h); y++) {
+            const int left = std::max(0, (int)x0), right = std::min(w_, (int)x0 + from->w);
+            const uint8_t* p = &from->pixels[((size_t)(y - (int)y0) * from->w + (left - (int)x0)) * 4];
+            uint8_t* o = at(left, y);
+            for (int x = left; x < right; x++, p += 4, o += 4) {
+                if (p[3] == 255) std::copy_n(p, 4, o);
+                else if (p[3])
+                    for (int k = 0; k < 4; k++) o[k] = (uint8_t)std::min(255, p[k] + (o[k] * (255 - p[3]) + 127) / 255);
+            }
+        }
+        return;
+    }
     const float turn = degrees * kPi / 180, cs = std::cos(turn), sn = std::sin(turn);
     const float reach_x = (std::fabs(w * cs) + std::fabs(h * sn)) / 2 + 1, reach_y = (std::fabs(w * sn) + std::fabs(h * cs)) / 2 + 1;
     const auto texel = [&](int x, int y) { return x < 0 || y < 0 || x >= from->w || y >= from->h ? nullptr : &from->pixels[((size_t)y * from->w + x) * 4]; };
-    for (int y = std::max(0, (int)(cy - reach_y)); y < h_ && y < cy + reach_y; y++)
-        for (int x = std::max(0, (int)(cx - reach_x)); x < w_ && x < cx + reach_x; x++) {
-            const float shown = clips_.empty() ? 1 : seen(x, y) / 255.0f;
-            if (shown <= 0) continue;
-            const float dx = x + 0.5f - cx, dy = y + 0.5f - cy;
-            const float u = ((dx * cs + dy * sn) / w + 0.5f) * from->w - 0.5f, v = ((dy * cs - dx * sn) / h + 0.5f) * from->h - 0.5f;
-            const int x0 = (int)std::floor(u), y0 = (int)std::floor(v);
-            const float fx = u - x0, fy = v - y0, part[4] = {(1 - fx) * (1 - fy), fx * (1 - fy), (1 - fx) * fy, fx * fy};
+    struct Near {
+        int at;
+        float part;
+    };
+    const auto near = [](float v) {
+        const float low = std::floor(v);
+        return Near{(int)low, v - low};
+    };
+    const int left = std::max(0, (int)(cx - reach_x)), top = std::max(0, (int)(cy - reach_y));
+    std::vector<Near> columns;  // upright pictures: the same for every row
+    for (int x = left; degrees == 0 && x < w_ && x < cx + reach_x; x++) columns.push_back(near(((x + 0.5f - cx) / w + 0.5f) * from->w - 0.5f));
+    for (int y = top; y < h_ && y < cy + reach_y; y++) {
+        const float dy = y + 0.5f - cy;
+        const Near row = near((dy / h + 0.5f) * from->h - 0.5f);
+        for (int x = left; x < w_ && x < cx + reach_x; x++) {
+            const float dx = x + 0.5f - cx;
+            const Near u = degrees == 0 ? columns[x - left] : near(((dx * cs + dy * sn) / w + 0.5f) * from->w - 0.5f), v = degrees == 0 ? row : near(((dy * cs - dx * sn) / h + 0.5f) * from->h - 0.5f);
+            const uint8_t* around[4];
+            bool any = false;
+            for (int i = 0; i < 4; i++) around[i] = texel(u.at + (i & 1), v.at + (i >> 1)), any |= around[i] && around[i][3];
+            if (!any) continue;
+            const float a = clips_.empty() ? alpha : alpha * (seen(x, y) / 255.0f);
+            if (a <= 0) continue;
+            const float part[4] = {(1 - u.part) * (1 - v.part), u.part * (1 - v.part), (1 - u.part) * v.part, u.part * v.part};
             float p[4] = {};
             for (int i = 0; i < 4; i++)
-                if (const uint8_t* t = texel(x0 + (i & 1), y0 + (i >> 1)))
-                    for (int k = 0; k < 4; k++) p[k] += part[i] * t[k];
+                for (int k = 0; k < 4 && around[i]; k++) p[k] += part[i] * around[i][k];
             if (p[3] <= 0) continue;
             if (only)
                 for (int k = 0; k < 3; k++) p[k] = (*only >> (16 - 8 * k) & 255) * p[3] / 255;
-            const float a = alpha * shown;
             uint8_t* o = at(x, y);
-            for (int k = 0; k < 4; k++) o[k] = (uint8_t)std::min(255L, std::lround(p[k] * a + o[k] * (255 - p[3] * a) / 255));
+            for (int k = 0; k < 4; k++) o[k] = (uint8_t)std::min(255, (int)(p[k] * a + o[k] * (255 - p[3] * a) / 255 + 0.5f));
         }
+    }
 }
 
-Rect solid(const Image& image, int least) {
-    int x0 = image.w, y0 = image.h, x1 = -1, y1 = -1;
-    for (int y = 0; y < image.h; y++)
-        for (int x = 0; x < image.w; x++) {
-            if (image.pixels[((size_t)y * image.w + x) * 4 + 3] < least) continue;
+static Rect solid(const uint8_t* pixels, int w, int h, int least) {
+    int x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) {
+            if (pixels[((size_t)y * w + x) * 4 + 3] < least) continue;
             x0 = std::min(x0, x);
             x1 = std::max(x1, x);
             y0 = std::min(y0, y);
             y1 = y;
         }
-    return x1 < 0 ? Rect{0, 0, (float)image.w, (float)image.h} : Rect{(float)x0, (float)y0, (float)(x1 + 1 - x0), (float)(y1 + 1 - y0)};
+    return x1 < 0 ? Rect{} : Rect{(float)x0, (float)y0, (float)(x1 + 1 - x0), (float)(y1 + 1 - y0)};
 }
+
+Rect solid(const Image& image, int least) {
+    const Rect r = solid(image.pixels.data(), image.w, image.h, least);
+    return r.w > 0 ? r : Rect{0, 0, (float)image.w, (float)image.h};
+}
+
+Rect solid(const Raster& image, int least) { return solid(image.at(0, 0), image.w(), image.h(), least); }
 
 ImagePtr trimmed(const ImagePtr& image) {
     const Rect r = solid(*image, 8);

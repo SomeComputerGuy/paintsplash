@@ -623,8 +623,21 @@ final class DrcExtend {
         }
 
         void mapChanged() {
-            if (!behind || a == null || hud == null || getWidth() == 0) invalidate();
-            else if (cover(Native.drcScreen()) && hud.ready(getWidth(), getHeight())) map = 1;
+            removeCallbacks(goOn);
+            if (!behind || a == null || hud == null || getWidth() == 0) {
+                invalidate();
+                return;
+            }
+            if (!cover(Native.drcScreen())) return;
+            if (hud.ready(getWidth(), getHeight())) map = 1;
+            if (hud.working()) postDelayed(goOn, GO_ON_MS);
+        }
+
+        private static final int GO_ON_MS = 100;
+        private final Runnable goOn = this::mapChanged;  // the map is made ready behind the settings too
+
+        void spare() {
+            if (hud != null) hud.spare();
         }
 
         @Override

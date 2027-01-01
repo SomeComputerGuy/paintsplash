@@ -1,4 +1,5 @@
 #pragma once
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -21,6 +22,9 @@ public:
     virtual void draw(Canvas& canvas, const std::u32string& s, float x, float y, float size, Color fill, Color edge, int style) const = 0;
 };
 
+using FindFont = std::function<std::pair<std::string, int>(const std::u32string&)>;  // file and index of a font of the system that has a text
+
+void find_system_font(FindFont find);  // asked when a text has letters no loaded font has
 bool use_system_font(const std::string& file, int index, const std::u32string& needed);
 void use_game_fonts(const std::string& folder);
 bool has_game_fonts();

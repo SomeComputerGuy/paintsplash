@@ -179,12 +179,12 @@
         <item>Numero della stanza</item>
         <item>Bloccato per ora</item>
         <item>Manca un ponte o un gradino</item>
-        <item>Sali e fatti portare!</item>
-        <item>Senso unico</item>
-        <item>Uscita dal livello</item>
+        <item>Sali a bordo per attraversare</item>
         <item>Stanza inesplorata</item>
         <item>Varie zone incolori</item>
-        <item>Qui puoi ritagliare</item>
+        <item>Si può colorare più avanti</item>
+        <item>Su un altro piano</item>
+        <item>Terreno pericoloso</item>
     </string-array>
     <string name="opt_map_fps">Frequenza dei fotogrammi della mappa</string>
     <string name="opt_map_fps_hint">60 è più fluido. 30 risparmia energia.</string>

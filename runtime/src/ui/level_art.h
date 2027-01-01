@@ -9,7 +9,7 @@
 
 namespace ui::level_art {
 
-constexpr const char *kSpot = "Bln", *kFrame = "IconFrm", *kMario = "Player", *kExit = "Cur_RT", *kCard = "PnlBack_Default", *kNew = "lg_UI_Fld_Item_Check.00", *kUnknown = "Bln.30",
+constexpr const char *kSpot = "Bln", *kFrame = "IconFrm", *kMario = "Player", *kExit = "Cur_RT", *kCard = "PnlBack_Default", *kUnknown = "Bln.30",
                      *kNote = "ItemIcon.25", *kBook = "ItemIcon.03", *kHeart = "Sheet", *kCards = "Cards", *kSave = "SavePin_Head", *kBonus = "Bln.19";
 constexpr float kMargin = 26, kTitleTall = 150, kTitleWide = 440, kBoardY = 164;
 

@@ -28,7 +28,7 @@ ImagePtr Image::straight(int w, int h, std::vector<uint8_t> rgba) {
 ImagePtr Image::smaller() const {
     static std::mutex making;
     std::lock_guard lock(making);
-    if (half_ || w < 2 || h < 2) return half_;
+    if (half_ || w < 2 || h < 2 || pixels.empty()) return half_;
     const int hw = w / 2, hh = h / 2;
     std::vector<uint8_t> out((size_t)hw * hh * 4);
     for (int y = 0; y < hh; y++)

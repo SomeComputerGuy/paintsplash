@@ -30,7 +30,8 @@ struct Image {
     ImagePtr smaller() const;
     const int w, h;
     const uint64_t id;
-    const std::vector<uint8_t> pixels;
+    mutable std::vector<uint8_t> pixels;
+    mutable bool once = false;  // only for showing: a painter with a copy of its own may empty `pixels`
 
 private:
     mutable ImagePtr half_;

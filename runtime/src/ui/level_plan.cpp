@@ -16,6 +16,8 @@ constexpr int kSlots = 10;
 constexpr float kPi = 3.14159265f;
 constexpr Tones kAreas[] = {{0xCE5C60, 0xFACEC8, 0x8C282E}, {0x4A7AD6, 0xBED4FA, 0x1E3C8C}, {0xE2823E, 0xFCD6B0, 0x964614},
                             {0xCEAC42, 0xFAECAA, 0x826414}, {0x68A448, 0xCEF0B4, 0x32641E}, {0x8E70D4, 0xDED0FA, 0x503296}};
+constexpr uint32_t kHalo = 0xFFF6E6;  // the light edge that keeps lines readable on dark ground
+constexpr float kHaloStrength = .7f;
 
 bool liquid(AreaKind k) {
     return k == level_map::Water || k == level_map::Lava || k == level_map::Poison || k == level_map::Spikes || k == level_map::Drop || k == level_map::DeepSand;
@@ -71,7 +73,7 @@ uint32_t tone(AreaKind kind, uint32_t floor, const Tones& tones, AreaKind usual)
     case level_map::Water: return 0x7CC4E4;
     case level_map::Lava: return 0xF07020;
     case level_map::Poison: return 0xA848A0;
-    case level_map::Spikes: return 0x8C857C;
+    case level_map::Spikes: return kSpikes;
     case level_map::DeepSand: return 0xB98A56;
     case level_map::Drop: return mix(mix(tones[0], tones[2], .5f), kPaper, .68f);
     case level_map::Grass: return mix(floor, tones[2], usual == level_map::Path ? .2f : .1f);
@@ -392,6 +394,13 @@ int Room::ground(const State& now) const {
     return n + ((int)map->changes.size() + 1) * all;
 }
 
+static bool within(const level_layout::Points& all, float x, float z) {
+    bool in = false;
+    for (size_t i = 0, k = all.size() - 1; i < all.size(); k = i++)
+        if ((all[i][1] > z) != (all[k][1] > z) && x < all[k][0] + (z - all[k][1]) / (all[i][1] - all[k][1]) * (all[i][0] - all[k][0])) in = !in;
+    return in;
+}
+
 void Room::stand(int which) {
     standing = which;
     const int count = (int)map->changes.size() + 1, n = which % count;
@@ -405,6 +414,12 @@ void Room::stand(int which) {
         if (!(which / count >> i & 1)) continue;
         floor.insert(floor.end(), map->solids[i].floor.begin(), map->solids[i].floor.end());
         kinds.resize(floor.size() / 9, level_map::Obstacle);
+    }
+    for (size_t i = kinds.size(); i-- > 0;) {
+        const float x = (floor[9 * i] + floor[9 * i + 3] + floor[9 * i + 6]) / 3, z = (floor[9 * i + 2] + floor[9 * i + 5] + floor[9 * i + 8]) / 3;
+        if (std::none_of(cuts.begin(), cuts.end(), [&](const level_layout::Points& c) { return within(c, x, z); })) continue;
+        floor.erase(floor.begin() + 9 * (long)i, floor.begin() + 9 * (long)i + 9);
+        kinds.erase(kinds.begin() + (long)i);
     }
 }
 
@@ -559,6 +574,34 @@ int Storeys::storey(float x, float y, float z, int was, float slack) const {
     return k;
 }
 
+std::vector<uint8_t> Storeys::floors(int storey) const {
+    const auto of = [&](float y) { return (int)(std::lower_bound(cuts_.begin(), cuts_.end(), y) - cuts_.begin()); };
+    std::vector<uint8_t> out(base_.size());
+    for (int k = 0; k <= storey && k < (int)cuts_.size(); k++) {
+        const std::vector<uint8_t> fate = this->fate(k);
+        int all = 0, floor = 0;
+        for (size_t e = 0; k < storey && e < face_.size(); e++) {
+            if (!ground(kinds_[face_[e]]) || of(high_[e]) != storey) continue;
+            all++;
+            floor += fate[face_[e]] == Other;
+        }
+        for (size_t i = 0; i < out.size(); i++)
+            if (k == storey ? fate[i] == Over || fate[i] == Other : 2 * floor > all && of(base_[i]) == k) out[i] = 1;
+    }
+    return out;
+}
+
+int Storeys::floor(const std::vector<uint8_t>& floors, int from, float x, float y, float z) const {
+    const int k = storey(x, y, z, 0, 0), e = under(x, y, z);
+    if (k == from || (e >= 0 && floors[face_[e]])) return k;
+    const int cx = (int)std::floor(x - x0_), cz = (int)std::floor(z - z0_);
+    if (k > from || cx < 0 || cz < 0 || cx >= w_ || cz >= d_) return from;
+    const int c = cz * w_ + cx;
+    for (int o = next(c, first_[c]); o < first_[c + 1]; o = next(c, o + 1))
+        if (high_[o] - y > kGap) return k;
+    return from;
+}
+
 float Storeys::height(float x, float y, float z) const {
     const int e = under(x, y, z);
     return e < 0 || y - high_[e] > kInAir ? y : high_[e];
@@ -644,7 +687,7 @@ std::array<ImagePtr, 4> edges(const Raster& back, float x, float y, float w, flo
     return out;
 }
 
-void lay(Raster& to, const Room& whole, const level_layout::Piece& piece, const level_layout::Place& place, int area, AreaKind usual, float unit, bool present, const Storeys* storeys, int storey) {
+Sprite lay(const Room& whole, const level_layout::Piece& piece, const level_layout::Place& place, int w, int h, int area, AreaKind usual, float unit, const Storeys* storeys, int storey) {
     constexpr float kAround = 14;
     Room part;
     part.map = whole.map;
@@ -656,11 +699,11 @@ void lay(Raster& to, const Room& whole, const level_layout::Piece& piece, const 
         part.kinds.push_back(whole.kinds[i]);
         for (int k = 0; k < 9; k += 3) e.reach(f[k], f[k + 2], 0);
     }
-    if (part.kinds.empty()) return;
+    if (part.kinds.empty()) return {};
     const float k = place.scale, x = place.x, y = place.z;
     const int left = std::max(-1, (int)std::floor(x + e.left * k - kAround)), top = std::max(-1, (int)std::floor(y + e.top * k - kAround)),
-              right = std::min(to.w() + 1, (int)std::ceil(x + e.right * k + kAround)), bottom = std::min(to.h() + 1, (int)std::ceil(y + e.bottom * k + kAround));
-    if (right <= left || bottom <= top) return;
+              right = std::min(w + 1, (int)std::ceil(x + e.right * k + kAround)), bottom = std::min(h + 1, (int)std::ceil(y + e.bottom * k + kAround));
+    if (right <= left || bottom <= top) return {};
     Plan p;
     p.scale = k;
     p.x = ((float)left - x) / k;
@@ -673,27 +716,55 @@ void lay(Raster& to, const Room& whole, const level_layout::Piece& piece, const 
     Drawing d(own, part, p, kAreas[area], kSteps, unit, usual);
     if (storeys && piece.whole() && storey < (int)storeys->cuts().size()) storeyed(own, d, part, storeys->fate(storey));
     else d.floor(nullptr, 0);
-    const ImagePtr b = own.take();
-    const uint32_t halo = 0xFFFAEB;
-    for (int i = 0; i < 12 && present; i++) to.image(*b, left + 4 * unit * std::cos(i * kPi / 6), top + 4 * unit * std::sin(i * kPi / 6), (float)b->w, (float)b->h, 1, &halo);
-    to.image(*b, (float)left, (float)top, (float)b->w, (float)b->h);
+    return {own.take(), left, top};
+}
+
+void Rim::around(const Sprite& s, float wide) {
+    constexpr int kTurns = 12;
+    for (int i = 0; i < kTurns; i++) {
+        const int dx = s.x - x_ + (int)std::lround(wide * std::cos(i * 2 * kPi / kTurns)), dy = s.y - y_ + (int)std::lround(wide * std::sin(i * 2 * kPi / kTurns));
+        const int from = std::max(0, -dx), to = std::min(s.image->w, w_ - dx);
+        for (int y = std::max(0, -dy); y < std::min(s.image->h, h_ - dy); y++) {
+            const uint8_t* a = &s.image->pixels[(size_t)y * s.image->w * 4 + 3];
+            uint8_t* o = &cover_[(size_t)(y + dy) * w_];
+            for (int x = from; x < to; x++) o[x + dx] = std::max(o[x + dx], a[4 * x]);
+        }
+    }
+}
+
+void Rim::under(const Sprite& s) {
+    for (int y = std::max(s.y, y_); y < std::min(s.y + s.image->h, y_ + h_); y++) {
+        const uint8_t* a = &s.image->pixels[(size_t)(y - s.y) * s.image->w * 4 + 3];
+        uint8_t* o = &cover_[(size_t)(y - y_) * w_];
+        for (int x = std::max(s.x, x_); x < std::min(s.x + s.image->w, x_ + w_); x++) o[x - x_] = (uint8_t)(o[x - x_] * (255 - a[4 * (x - s.x)]) / 255);
+    }
+}
+
+ImagePtr Rim::take(uint32_t rgb) const {
+    std::vector<uint8_t> out(cover_.size() * 4);
+    for (size_t i = 0; i < cover_.size(); i++)
+        for (int k = 0; k < 4; k++) out[4 * i + k] = (uint8_t)((k == 3 ? 255 : rgb >> (16 - 8 * k) & 255) * cover_[i] / 255);
+    return std::make_shared<Image>(w_, h_, std::move(out));
 }
 
 constexpr float kEdge = 1.2f;
 
-void polygon(Raster& to, const level_layout::Points& points, uint32_t fill, int area, float unit) {
+uint32_t colour(uint32_t fill, int area) {
     const Tones& tones = kAreas[area];
-    const uint32_t colour = fill == level_layout::kGround ? mix(tones[0], tones[1], .4f) : fill == level_layout::kPathway ? mix(tones[0], tones[1], .5f) : fill == level_layout::kWater ? 0x78AADC : fill == level_layout::kPaper ? kCardPaper : fill & 0xFFFFFF;
+    return fill == level_layout::kGround ? mix(tones[0], tones[1], .4f) : fill == level_layout::kPathway ? mix(tones[0], tones[1], .5f) : fill == level_layout::kWater ? 0x78AADC : fill == level_layout::kPaper ? kCardPaper : fill & 0xFFFFFF;
+}
+
+void polygon(Raster& to, const level_layout::Points& points, uint32_t fill, int area, float unit) {
     Shape shape;
     for (const auto& h : pieces(points)) shape.push_back({{h[0][0], h[1][0], h[2][0]}, {h[0][1], h[1][1], h[2][1]}});
     if (unit > 0) to.fill(to.mask(shape, kEdge * unit), 0x46301C);
-    to.fill(to.mask(shape, unit > 0 ? 0 : kEdge), colour);
+    to.fill(to.mask(shape, unit > 0 ? 0 : kEdge), colour(fill, area));
 }
 
 void bar(Raster& to, const level_layout::Points& points, float unit) {
     Shape shape;
     for (const auto& h : pieces(points)) shape.push_back({{h[0][0], h[1][0], h[2][0]}, {h[0][1], h[1][1], h[2][1]}});
-    to.fill(to.mask(shape, 4.4f * unit), 0xFFF6E6);
+    to.fill(to.mask(shape, 4.4f * unit), kHalo);
     to.fill(to.mask(shape, 2 * unit), 0x9C1C1C);
 }
 
@@ -713,6 +784,7 @@ void dashes(Raster& to, const level_layout::Points& points, float unit) {
             if (left < .01f) on = !on, left = (on ? kOn : kOff) * unit;
         }
     }
+    to.fill(to.mask(shape, 2.9f * unit), kHalo, kHaloStrength);
     to.fill(to.mask(shape, 1.3f * unit), kPath);
 }
 
@@ -731,11 +803,14 @@ void line(Raster& to, const level_layout::Points& way, level_layout::Line kind, 
     };
     const auto triangle = [&](float ax, float ay, float bx, float by, float cx, float cy, float grow, uint32_t colour) { to.fill(to.mask({{{ax, bx, cx}, {ay, by, cy}}}, grow), colour); };
     if (kind == level_layout::Dots || kind == level_layout::Fall) {
-        along(20 * unit, [&](float x, float y, float, float) { triangle(x, y, x, y, x, y, 5.2f * unit, kPath); });
+        Shape all;
+        along(20 * unit, [&](float x, float y, float, float) { all.push_back({{x, x, x}, {y, y, y}}); });
+        to.fill(to.mask(all, 6.8f * unit), kHalo, kHaloStrength);
+        to.fill(to.mask(all, 5.2f * unit), kPath);
         if (kind == level_layout::Dots || way.size() < 2) return;
         const auto &a = way[way.size() - 2], &b = way.back();
         const float far = std::max(.01f, std::hypot(b[0] - a[0], b[1] - a[1])), u = (b[0] - a[0]) / far * unit, v = (b[1] - a[1]) / far * unit;
-        triangle(b[0], b[1], b[0] - 24 * u - 15 * v, b[1] - 24 * v + 15 * u, b[0] - 24 * u + 15 * v, b[1] - 24 * v - 15 * u, 0, kPath);
+        for (const bool halo : {true, false}) to.fill(to.mask({{{b[0], b[0] - 24 * u - 15 * v, b[0] - 24 * u + 15 * v}, {b[1], b[1] - 24 * v + 15 * u, b[1] - 24 * v - 15 * u}}}, halo ? 1.6f * unit : 0), halo ? kHalo : kPath, halo ? kHaloStrength : 1);
         return;
     }
     const bool tube = kind == level_layout::Tube;

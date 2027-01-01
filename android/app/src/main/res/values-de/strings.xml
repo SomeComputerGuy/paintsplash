@@ -179,12 +179,12 @@
         <item>Raumnummer</item>
         <item>Noch versperrt</item>
         <item>Brücke oder Stufe fehlt</item>
-        <item>Hier kannst du mitfahren</item>
-        <item>Nur in eine Richtung</item>
-        <item>Level-Ausgang</item>
+        <item>Hinüberfahren</item>
         <item>Unerforschter Raum</item>
         <item>Mehrere Farblos-Flecken</item>
-        <item>Hier ausschneiden</item>
+        <item>Erst später einfärbbar</item>
+        <item>Auf einer anderen Etage</item>
+        <item>Gefährlicher Boden</item>
     </string-array>
     <string name="opt_map_fps">Bildrate der Karte</string>
     <string name="opt_map_fps_hint">60 bewegt sich flüssiger. 30 spart Strom.</string>

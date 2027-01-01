@@ -53,6 +53,7 @@ private:
 };
 
 Rect solid(const Image& image, int least);
+Rect solid(const Raster& image, int least);  // nothing solid: an empty rectangle
 ImagePtr trimmed(const ImagePtr& image);
 ImagePtr rimmed(const ImagePtr& image, float edge);
 ImagePtr shaded(const ImagePtr& image, const float (&matrix)[12]);

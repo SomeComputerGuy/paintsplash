@@ -183,12 +183,12 @@
         <item>Room number</item>
         <item>Blocked for now</item>
         <item>Missing bridge or step</item>
-        <item>Hop on for a ride</item>
-        <item>One way only</item>
-        <item>Level exit</item>
+        <item>Ride across</item>
         <item>Unexplored room</item>
         <item>Several colorless spots</item>
-        <item>Cutout spot</item>
+        <item>Can be painted later</item>
+        <item>On another floor</item>
+        <item>Dangerous ground</item>
     </string-array>
     <string name="opt_map_fps">Map frame rate</string>
     <string name="opt_map_fps_hint">60 moves more smoothly. 30 saves power.</string>

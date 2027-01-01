@@ -180,11 +180,11 @@
         <item>今は通れない</item>
         <item>橋や足場がまだない</item>
         <item>乗って移動できる</item>
-        <item>一方通行</item>
-        <item>コースの出口</item>
         <item>まだ行ってない部屋</item>
         <item>色ヌケがいくつか</item>
-        <item>キリトリできる場所</item>
+        <item>あとでぬれる色ヌケ</item>
+        <item>別の階にある</item>
+        <item>危険な地形</item>
     </string-array>
     <string name="opt_map_fps">マップのフレームレート</string>
     <string name="opt_map_fps_hint">60はなめらかに動き、30はバッテリーを節約します。</string>

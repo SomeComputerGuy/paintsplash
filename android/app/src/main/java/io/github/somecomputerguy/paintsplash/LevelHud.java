@@ -16,7 +16,7 @@ import java.util.Set;
 /** Shows the level map's page, which is laid out and drawn in runtime/src/ui/level_hud.cpp. */
 final class LevelHud {
     static final String MAP = "level_map", ALL = "level_map_all";
-    private static final int READY = 1, LOADING = 2, AWAY = 4, DRAWN = 8;
+    private static final int READY = 1, LOADING = 2, AWAY = 4, DRAWN = 8, WORKING = 16;
     private static final int PRESS = 0, RELEASE = 1, DROP = 2;
     private static final int VALUES = 15, UNUSED = 120;
     private static final int PAPER = 0xFFE6D9B4;
@@ -51,11 +51,11 @@ final class LevelHud {
 
     LevelHud(MainActivity a, Runnable changed) {
         activity = a;
-        String game = a.gameDir(), folder = a.getFilesDir().getPath(), language = a.gameLanguage();
+        String game = a.gameDir(), folder = a.getFilesDir().getPath(), fonts = GameFont.dir(a.getFilesDir()).getPath(), language = a.gameLanguage();
         boolean all = all(a.prefs);
         String[] signs = a.getResources().getStringArray(R.array.level_map_signs);
         Thread t = new Thread(() -> {
-            long opened = Native.levelPageOpen(this, game, folder, language, all, signs);
+            long opened = Native.levelPageOpen(this, game, folder, fonts, language, all, signs);
             new Handler(Looper.getMainLooper()).post(() -> {
                 page = opened;
                 if (closed) close();
@@ -63,7 +63,7 @@ final class LevelHud {
             });
         }, "level-map-open");
         t.setPriority(Thread.MIN_PRIORITY);
-        t.start();
+        GameFont.prepare(a, t::start);
     }
 
     void close() {
@@ -99,6 +99,9 @@ final class LevelHud {
 
     boolean loading(int width, int height) { return !ready(width, height) && (state & LOADING) != 0; }
 
+    /** More is on its way, which ready() takes. */
+    boolean working() { return page == 0 ? state == LOADING : (state & WORKING) != 0; }
+
     boolean away() { return (state & AWAY) != 0; }
 
     boolean whole() { return page != 0 && (state & DRAWN) != 0; }
@@ -129,9 +132,22 @@ final class LevelHud {
         place(settings, 4, k, x, y);
         place(free, 8, k, x, y);
         frame++;
-        for (int i = pictures.size() - 1; i >= 0; i--) if (frame - pictures.valueAt(i).drawn > UNUSED) pictures.removeAt(i);
+        if (frame % UNUSED == 0) tidy(UNUSED);
         long since = System.nanoTime() - bare;
         if (since < UNCOVER) c.drawColor((int) (255 * (UNCOVER - since) / UNCOVER) << 24 | PAPER & 0xFFFFFF);
+    }
+
+    /** Pictures that were not drawn lately go, but not one whose only copy is here. */
+    private void tidy(int unused) {
+        int[] size = new int[3];
+        for (int i = pictures.size() - 1; i >= 0; i--)
+            if (frame - pictures.valueAt(i).drawn > unused && !(Native.levelPageImage(page, pictures.keyAt(i), size, null) && size[2] != 0)) pictures.removeAt(i);
+    }
+
+    void spare() {
+        if (page == 0) return;
+        Native.levelPageSpare(page);
+        tidy(1);
     }
 
     private void place(RectF r, int at, float k, float x, float y) { r.set(x + spots[at] * k, y + spots[at + 1] * k, x + spots[at + 2] * k, y + spots[at + 3] * k); }
@@ -162,7 +178,7 @@ final class LevelHud {
     private Bitmap image(int id) {
         Picture p = pictures.get(id);
         if (p == null) {
-            int[] size = new int[2];
+            int[] size = new int[3];
             if (page == 0 || !Native.levelPageImage(page, id, size, null)) return null;
             p = new Picture();
             try {
@@ -170,6 +186,7 @@ final class LevelHud {
                 if (!Native.levelPageImage(page, id, null, b)) return null;
                 Bitmap gpu = b.copy(Bitmap.Config.HARDWARE, false);
                 p.image = gpu == null ? b : gpu;
+                if (gpu != null) b.recycle();
             } catch (OutOfMemoryError e) {  // the game goes on without the map
                 close();
                 return null;

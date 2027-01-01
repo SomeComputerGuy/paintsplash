@@ -42,15 +42,17 @@ struct Piece {
 };
 struct Join {
     const char *from, *to;
+    const char *out = "", *back = "";  // when Mario can leave by `from`, by `to`; nullptr = never. An end he cannot leave by now carries nothing
 };
-// every `when` as in level_map.cpp (rules), empty = always
+// every `when` as in level_map.cpp (rules), empty = always; " | all" at its end: also while everything is shown
+constexpr float kNoArrow = -1;
 struct Sign {
-    enum Arrow { Both, Out, In };
     const char* text;
     int piece;
     Points at;
     const char *exit, *when;
-    Arrow arrow;
+    int end;                // signs with the same letter and the same end are one door drawn twice; the partner has another end
+    float turn = kNoArrow;  // one way only: where Mario goes, 0 = down the page, 90 = right, 180 = up, 270 = left
 
     bool number() const { return text[0] <= '9'; }
 };
@@ -68,6 +70,7 @@ struct Text {
     Points at;
     const char *text, *when;
 };
+// with a place: the spots of other floors, always one number. Without: these spots are shown on this drawing too, one number only where they cover each other
 struct Count {
     int piece;
     Points at;
@@ -75,7 +78,7 @@ struct Count {
     const char* when;
 };
 struct Shape {
-    enum Style { Under, Over, Dashed, Bar };
+    enum Style { Under, Over, Dashed, Bar, Sea, Cut };  // Sea: the whole paper of its piece; Cut: the room has no ground there
     int piece;
     Style style;
     bool edge;

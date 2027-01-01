@@ -6,6 +6,7 @@
 namespace menu_bg {
 constexpr int W = 1920, H = 1080, MAX_W = 3840, MAX_H = 2160;
 bool build(const std::string& gameDir, const std::string& outDir, int w, int h);
+bool build_space(const std::string& gameDir, const std::string& outDir);
 bool build_art(const std::string& gameDir, const std::string& outDir);
 constexpr uint64_t LINEUP_PIXELS = 16u << 20;
 bool setup_file(const std::string& path);

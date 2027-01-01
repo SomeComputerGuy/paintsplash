@@ -112,36 +112,35 @@ bool read_lz(const std::string& path, Bytes& out) {
     return game_archive::read_file(path, packed) && unpack_lz(packed, out);
 }
 
-bool lzarc_file(const std::string& path, const std::string& name, Bytes& out) {
-    FILE* f = fopen(path.c_str(), "rb");
-    if (!f) return false;
+Lzarc::Lzarc(const std::string& path) : f_(fopen(path.c_str(), "rb")) {
     struct stat st;
     uint8_t hd[12];
-    Bytes table, data;
-    bool ok = fstat(fileno(f), &st) == 0 && fread(hd, 1, 12, f) == 12;
-    uint64_t fileSize = ok ? (uint64_t)st.st_size : 0;
-    uint32_t count = ok ? be32(&hd[8]) : 0;
-    ok = ok && count < 0x10000 && (uint64_t)count * 0x94 <= fileSize - 12;
-    if (ok) {
-        table.resize((size_t)count * 0x94);
-        ok = fread(table.data(), 1, table.size(), f) == table.size();
-    }
-    const uint8_t* e = nullptr;
-    for (uint32_t i = 0; ok && i < count && !e; i++)
-        if (std::string entry((const char*)&table[i * 0x94], strnlen((const char*)&table[i * 0x94], 0x80));
-            entry == name || (name[0] == '*' && entry.size() >= name.size() && !entry.compare(entry.size() - name.size() + 1, std::string::npos, name, 1)))
-            e = &table[i * 0x94];
-    if (e) {
-        uint64_t at = be32(e + 0x80), size = be32(e + 0x84);
-        ok = size >= 8 && at <= fileSize && size <= fileSize - at;
-        if (ok) {
-            data.resize(size);
-            ok = fseek(f, (long)at, SEEK_SET) == 0 && fread(data.data(), 1, data.size(), f) == data.size();
-        }
-    }
-    fclose(f);
-    return e && ok && data[0] == 0x13 && data[4] == 0x11 && lz11(data.data(), data.size(), 8, be32(e + 0x90), out);
+    if (!f_ || fstat(fileno(f_), &st) || fread(hd, 1, 12, f_) != 12) return;
+    size_ = (uint64_t)st.st_size;
+    const uint32_t count = be32(&hd[8]);
+    if (count >= 0x10000 || (uint64_t)count * 0x94 > size_ - 12) return;
+    table_.resize((size_t)count * 0x94);
+    if (fread(table_.data(), 1, table_.size(), f_) != table_.size()) table_.clear();
 }
+
+Lzarc::~Lzarc() {
+    if (f_) fclose(f_);
+}
+
+bool Lzarc::file(const std::string& name, Bytes& out) const {
+    for (size_t i = 0; i < table_.size(); i += 0x94) {
+        const uint8_t* e = &table_[i];
+        const std::string entry((const char*)e, strnlen((const char*)e, 0x80));
+        if (entry != name && (name[0] != '*' || entry.size() < name.size() || entry.compare(entry.size() - name.size() + 1, std::string::npos, name, 1))) continue;
+        const uint64_t at = be32(e + 0x80), size = be32(e + 0x84);
+        if (size < 8 || at > size_ || size > size_ - at) return false;
+        Bytes data(size);
+        return fseek(f_, (long)at, SEEK_SET) == 0 && fread(data.data(), 1, data.size(), f_) == data.size() && data[0] == 0x13 && data[4] == 0x11 && lz11(data.data(), data.size(), 8, be32(e + 0x90), out);
+    }
+    return false;
+}
+
+bool lzarc_file(const std::string& path, const std::string& name, Bytes& out) { return Lzarc(path).file(name, out); }
 
 FILE* open_rgba(const std::string& path, uint32_t w, uint32_t h) {
     FILE* o = fopen(path.c_str(), "wb");
