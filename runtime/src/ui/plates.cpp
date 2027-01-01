@@ -125,12 +125,14 @@ int Targets::neighbour(int from, int dx, int dy) const {
     }
     int best = from;
     const float aside = dx ? 4 : 2;
+    constexpr float kOtherRow = 1e6f;  // left and right stay in the row as long as it has something there
     float nearest = 1e9f;
     for (size_t i = 0; i < at_.size(); i++) {
         if (at_[i].w <= 0) continue;
         const float x = at_[i].cx() - at_[from].cx(), y = at_[i].cy() - at_[from].cy(), along = x * dx + y * dy, across = std::abs(x * dy) + std::abs(y * dx);
-        if (along > 1 && along + aside * across < nearest) {
-            nearest = along + aside * across;
+        const float way = along + aside * across + (dx && across > std::max(at_[i].h, at_[from].h) / 2 ? kOtherRow : 0);
+        if (along > 1 && way < nearest) {
+            nearest = way;
             best = (int)i;
         }
     }
