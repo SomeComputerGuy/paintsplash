@@ -36,6 +36,8 @@ std::vector<const char*> parts(Kind kind) {
     return {"user", "common", "mlc"};
 }
 
+bool away(const fs::path& path) { return g_away && g_away(path); }
+
 bool is_old(const std::string& key) { return key == kOld || key == kLeft; }
 
 size_t path_of(const std::string& key, const std::string& value) {
@@ -66,6 +68,7 @@ bool below(const fs::path& top, const fs::path& prefix, std::vector<fs::path>& o
 }
 
 bool list(Kind kind, const fs::path& at, std::vector<fs::path>& out) {
+    if (away(at)) return false;
     std::error_code e;
     bool ok = true;
     if (kind == Kind::Settings) {
@@ -237,6 +240,8 @@ void clear(Kind kind, const fs::path& at) {
 
 }  // namespace
 
+bool (*g_away)(const fs::path& path) = nullptr;
+
 const char* name(Kind kind) { return kNames[(int)kind]; }
 
 bool belongs(Kind kind, const fs::path& file) {
@@ -253,6 +258,7 @@ bool belongs(Kind kind, const fs::path& file) {
 }
 
 bool holds(Kind kind, const fs::path& at) {
+    if (away(at)) return false;
     std::error_code e;
     if (kind == Kind::Game) return fs::is_directory(at / "code", e) && fs::is_directory(at / "content", e) && fs::is_directory(at / "meta", e);
     if (kind == Kind::Save) return fs::is_directory(at / "user", e) && !fs::is_empty(at / "user", e) && !e;
@@ -262,6 +268,7 @@ bool holds(Kind kind, const fs::path& at) {
 }
 
 bool same(const fs::path& a, const fs::path& b) {
+    if (away(a) || away(b)) return a.lexically_normal() == b.lexically_normal();
     std::error_code e;
     if (fs::equivalent(a, b, e) && !e) return true;
     const fs::path x = fs::weakly_canonical(a, e), y = fs::weakly_canonical(b, e);
@@ -270,7 +277,7 @@ bool same(const fs::path& a, const fs::path& b) {
 
 bool inside(const fs::path& path, const fs::path& folder) {
     std::error_code e;
-    fs::path at = fs::weakly_canonical(path, e);
+    fs::path at = away(path) ? fs::path() : fs::weakly_canonical(path, e);
     if (e || at.empty()) at = path.lexically_normal();
     for (;;) {
         if (same(at, folder)) return true;
@@ -301,6 +308,7 @@ uint64_t size_of(Kind kind, const fs::path& at) {
 }
 
 bool writable(const fs::path& folder) {
+    if (away(folder)) return false;
     std::error_code e;
     const fs::path probe = folder / ".paintsplash-test";
     bool ok;
@@ -377,6 +385,7 @@ Result copy(Copy& job) {
 }
 
 bool remove(Kind kind, const fs::path& at) {
+    if (away(at)) return false;
     std::error_code e;
     if (!fs::exists(at, e)) return !e;
     if (kind == Kind::Settings) return fs::remove(at, e);
@@ -418,7 +427,7 @@ void sync(const fs::path& path) {
     if (f) fsync(f.fd());
 }
 
-void Places::load(const fs::path& file, const fs::path& standard, std::vector<fs::path> closed, bool relative) {
+void Places::read(const fs::path& file, const fs::path& standard, std::vector<fs::path> closed, bool relative) {
     relative_ = relative;
     file_ = file;
     standard_ = standard;
@@ -431,11 +440,14 @@ void Places::load(const fs::path& file, const fs::path& standard, std::vector<fs
             const size_t path = path_of(key, value);
             lines_.emplace_back(key, path == value.size() ? value : value.substr(0, path) + found(value.substr(path)).generic_string());
         }
-    in.close();
-    if (const std::string left = find(kPart); !left.empty()) {
+}
+
+void Places::mend() {
+    const std::string left = find(kPart);
+    const size_t bar = left.find('|');
+    const std::string kind = left.substr(0, bar), made = bar == left.npos ? "" : left.substr(bar + 1);
+    if (!left.empty() && !away(made)) {
         std::error_code e;
-        const size_t bar = left.find('|');
-        const std::string kind = left.substr(0, bar), made = bar == left.npos ? "" : left.substr(bar + 1);
         Lines now = lines_;
         std::erase_if(now, [](const auto& l) { return l.first == kPart; });
         if (fs::exists(unfinished(made), e)) forget_unfinished(made);
@@ -444,10 +456,17 @@ void Places::load(const fs::path& file, const fs::path& standard, std::vector<fs
     }
     for (const Kind kind : {Kind::Game, Kind::Save, Kind::States}) {
         std::error_code e;
-        if (!custom(kind) || (kind == Kind::Game && !ours(at(kind))) || !fs::exists(plus(at(kind), kRemoving), e)) continue;
+        if (!custom(kind) || away(at(kind)) || (kind == Kind::Game && !ours(at(kind))) || !fs::exists(plus(at(kind), kRemoving), e)) continue;
         finish_removing(kind, at(kind));
         if (kind != Kind::Game) make(kind, at(kind));
     }
+}
+
+std::vector<fs::path> Places::needed() const {
+    std::vector<fs::path> out;
+    for (const auto& [key, value] : lines_)
+        if (!is_old(key) && key != kMade && key != kPart) out.push_back(value.substr(path_of(key, value)));
+    return out;
 }
 
 void Places::note_copy(Lines& lines, const std::string& kind, const std::string& at, bool newer) const {
@@ -499,6 +518,7 @@ bool Places::missing(Kind kind) const {
     std::error_code e;
     if (!custom(kind)) return false;
     const fs::path here = at(kind);
+    if (away(here)) return true;
     if (kind == Kind::Game) return !holds(kind, here);
     if (kind == Kind::Settings) return !fs::is_regular_file(here, e) || !writable(here.parent_path());
     return !fs::is_directory(here, e) || !writable(here);
@@ -555,6 +575,7 @@ bool Places::empty(Kind kind) {
     const fs::path here = at(kind);
     std::error_code e;
     if (!custom(kind)) return folders::remove(kind, here);
+    if (away(here)) return false;
     return !fs::exists(here, e) || (folders::remove(kind, here) && make(kind, here));
 }
 

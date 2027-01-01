@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <future>
 
+#include "../on_thread.h"
 #include "backup.h"
 #include "chooser.h"
 #include "places.h"
@@ -23,6 +24,7 @@ std::future<std::function<void()>> g_job;
 Parts g_parts, g_has;
 Found g_found;
 std::atomic<bool> g_stop{false};
+bool g_looks = false;
 
 bool stopped() { return g_stop; }
 
@@ -228,10 +230,22 @@ void dropped(const std::vector<std::string>& files) {
 
 void work(const char* status, std::function<std::function<void()>()> job, bool can_stop) {
     if (g_job.valid()) return;
-    g_stop = false;
+    g_stop = g_looks = false;
     if (can_stop) ask(nullptr, text(status), {{text("opt_cancel"), ui::Button::Cancel}}, [](int) { g_stop = true; });
     else ask(nullptr, text(status), {}, nullptr);
     g_job = std::async(std::launch::async, std::move(job));
+}
+
+void look(std::function<std::function<void()>()> job) {
+    if (g_job.valid()) return;
+    g_stop = false;
+    g_looks = true;
+    g_job = on_thread(std::move(job));
+    if (g_job.wait_for(std::chrono::milliseconds(150)) == std::future_status::ready) {
+        if (const auto then = g_job.get()) then();
+        return;
+    }
+    ask(nullptr, text("pick_late"), {{text("opt_cancel"), ui::Button::Cancel}}, [](int) { g_job = {}; });
 }
 
 void tick() {
@@ -240,13 +254,13 @@ void tick() {
     const auto then = g_job.get();
     if (g_stop) return;
     g_view.dismiss();
-    then();
+    if (then) then();
 }
 
 void reset() {
     chooser::forget();
     g_stop = true;
-    if (g_job.valid()) g_job.wait();
+    if (g_job.valid() && !g_looks) g_job.wait();
     g_job = {};
 }
 

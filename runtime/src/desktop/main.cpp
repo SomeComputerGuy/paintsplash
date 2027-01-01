@@ -32,6 +32,7 @@
 #include "../gx2/gx2.h"
 #include "../packs.h"
 #include "../kept_saves.h"
+#include "../on_thread.h"
 #include "../platform.h"
 #include "../recomp/build_code.h"
 #include "../recomp/loader.h"
@@ -258,6 +259,24 @@ ui::SetupPage starting() {
     return page;
 }
 
+struct Known {
+    const gameid::Build* build = nullptr;
+    std::string release;
+};
+
+// false: the window was closed meanwhile
+bool look_at(Stage& stage, const windows::Options& options, const std::string& game, Known& found) {
+    found = {};
+    if (browse::away(game)) return true;
+    const auto answer = on_thread([game] {
+        const gameid::Build* build = build_of(game);
+        return build ? Known{build, release_of(*build, game)} : Known();
+    }).share();
+    const int end = stage.wait([&] { return ready(answer); }, [&] { return ui::text(browse::silent(game) ? "pick_late" : "check_running"); }, 0, &options);
+    if (end == 0) found = answer.get();
+    return end != Stage::kClosed;
+}
+
 int say(Stage& stage, const windows::Options& options, const std::string& problem) {
     fprintf(stderr, "paintsplash: %s\n", problem.c_str());
     if (stage.windowless() || !stage.open(options)) return 1;
@@ -314,7 +333,7 @@ int run(int argc, char** argv) {
                    state = folder("XDG_STATE_HOME", ".local/state", "state");
     if (!a.prepare && !getenv(kSafeMode) && platform::lock_file((data / "lock").string())) {
         places::load(data, {});
-        options::load(places::all().at(Kind::Settings).string());
+        if (const fs::path settings = places::all().at(Kind::Settings); !browse::away(settings)) options::load(settings.string());
         platform::unlock_file();
         wayland_startup::choose_driver(options::number("hdr", 0) != 0);
     }
@@ -347,6 +366,7 @@ int run(int argc, char** argv) {
     std::vector<fs::path> closed = {data / "packs", cache, state};
     for (const char* own : {"game-extracting", "game-before-extract", "game-looking", "restoring", "save-restored"}) closed.push_back(data / own);
     places::load(data, closed);
+    if (!places::wait(stage, a.windows, a.game)) leave();
     if (!places::lock()) return say(stage, a.windows, ui::text("pc_running"));
     updater::use(data.string());
     backup::use(data.string());
@@ -363,7 +383,7 @@ int run(int argc, char** argv) {
         }
         return true;
     };
-    backup::finish();  // a save folder of the player's own can be away because its exchange was cut off
+    if (!browse::away(places::all().at(Kind::States)) && !browse::away(places::all().at(Kind::Save))) backup::finish();  // a save folder of the player's own can be away because its exchange was cut off
     if (!places::reachable(stage, a.windows)) leave();
     if (!places::lock()) return say(stage, a.windows, ui::text("pc_running"));
     if (!restored() || !places::change(stage, a.windows) || !restored()) leave();
@@ -413,15 +433,19 @@ int run(int argc, char** argv) {
         return say(stage, a.windows, found == windows::Graphics::None ? ui::text("pc_no_vulkan") : ui::text("pc_slow_graphics", {software}));
 
     const fs::path copied = data / "game-copy";
-    const std::string copy = a.prepare && !a.game.empty() ? copy_of(a.game) : "";
-    if (!copy.empty() && whole(copied) == copy && of_game(places::all().at(Kind::Game).generic_string())) forget_argument();
+    const std::string copy = a.prepare && !a.game.empty() && !browse::away(a.game) ? copy_of(a.game) : "";
+    if (const std::string made = places::all().at(Kind::Game).generic_string(); !copy.empty() && whole(copied) == copy && !browse::away(made) && of_game(made)) forget_argument();
     std::string game = a.game.empty() ? places::all().at(Kind::Game).generic_string() : fs::absolute(a.game, e).lexically_normal().generic_string();
     std::string game_arg;
-    if (!of_game(game)) {
+    Known found;
+    if (!look_at(stage, a.windows, game, found)) leave();
+    if (!found.build) {
         if (!stage.open(a.windows)) return fail(std::string("cannot open a window: ") + SDL_GetError());
         const std::string lost = a.game.empty() && (a.prepare || game != (data / "game").generic_string()) ? ui::text("pc_not_found", {fs::path(game).make_preferred().string()}) : news;
         if (a.prepare) fs::remove(copied, e);
-        if (!setup(stage, data.string(), a.game.empty() ? "" : game, lost, game)) leave();
+        const std::string first = a.game.empty() ? "" : game;
+        game.clear();
+        if (!setup(stage, data.string(), first, lost, game) || !look_at(stage, a.windows, game, found)) leave();
         if (!copy.empty() && !folders::write_whole(copied, copy)) return say(stage, a.windows, ui::text("pc_cannot_write", {data.string()}));
         forget_argument();
         import_again = false;
@@ -439,11 +463,11 @@ int run(int argc, char** argv) {
         stage.use_look(game);
         if (!stage.is_open() && !stage.open(a.windows)) return fail(std::string("cannot open a window: ") + SDL_GetError());
         const std::string before = game;
-        if (!setup(stage, data.string(), "", ui::text("check_choose"), game)) leave();
+        if (!setup(stage, data.string(), "", ui::text("check_choose"), game) || !look_at(stage, a.windows, game, found)) leave();
         if (game != before) forget_argument();
     }
-    const gameid::Build* build = build_of(game);
-    const std::string release = release_of(*build, game);
+    if (!found.build) return say(stage, a.windows, ui::text("pc_not_found", {game}));
+    const std::string release = found.release;
     const char* now = getenv("PAINTSPLASH_RELEASE");
     const auto start_in_place = [&](const ui::SetupPage& page) {
         stage.hand_over(page);

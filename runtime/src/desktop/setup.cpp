@@ -10,10 +10,10 @@
 #include <functional>
 #include <memory>
 #include <optional>
-#include <thread>
 #include <vector>
 
 #include "../disc/wua.h"
+#include "../on_thread.h"
 #include "../release.h"
 #include "../runtime.h"
 #include "../setup_songs.h"
@@ -32,7 +32,6 @@ using ui::text;
 constexpr uint64_t kSetupSpace = 300ull << 20, kMegabyte = 1 << 20;
 constexpr int kSearchDepth = 4;  // Emulation/roms/wiiu/roms
 constexpr size_t kMostFound = 8;
-constexpr Uint64 kAtOnce = 150;  // ms: a choice looked at by then needs no page in between
 constexpr std::chrono::seconds kSearchTime{6};
 
 std::string read_line(const fs::path& file) {
@@ -54,9 +53,12 @@ bool is_wua(const fs::path& file) {
     return fs::path(end) == ".wua";
 }
 
-fs::path find(const fs::path& in, bool archive) {
+using Stop = std::function<bool()>;
+
+fs::path find(const fs::path& in, bool archive, const Stop& stop) {
     fs::path found;
     browse::search({{in, kSearchDepth}}, [&](const fs::path& at, bool folder) {
+        if (stop()) return browse::Go::Stop;
         if (archive ? folder || !is_wua(at) : !folder || !has_game_folders(at)) return browse::Go::On;
         const bool right = archive || of_game(at.string());
         if (found.empty() || right) found = at;
@@ -65,7 +67,13 @@ fs::path find(const fs::path& in, bool archive) {
     return found;
 }
 
-bool right_game(const disc::Archive& archive, const fs::path& look, const std::function<bool()>& stop) {
+// For each look a folder of its own: one that was left can still be writing when the next begins
+fs::path fresh(const fs::path& in) {
+    static std::atomic<int> count{0};
+    return in / std::to_string(++count);
+}
+
+bool right_game(const disc::Archive& archive, const fs::path& look, const Stop& stop) {
     std::error_code e;
     fs::remove_all(look, e);
     fs::create_directories(look, e);
@@ -85,8 +93,7 @@ public:
         stop();
         drives_ = browse::drives();
         now_ = std::make_shared<Now>();
-        // not joined: a worn-out card can hold a read for long
-        std::thread([now = now_, look = look_, drives = drives_] { run(*now, look, drives); }).detach();
+        on_thread([now = now_, look = fresh(look_), drives = drives_] { return run(*now, look, drives), true; });
     }
     void stop() {
         if (now_) now_->stop = true;
@@ -102,7 +109,7 @@ private:
         std::vector<fs::path> found;
     };
 
-    static bool is_game(const fs::path& file, const fs::path& look, const std::function<bool()>& stop) {
+    static bool is_game(const fs::path& file, const fs::path& look, const Stop& stop) {
         const struct File {
             int fd;
             ~File() { if (fd >= 0) ::close(fd); }
@@ -156,21 +163,31 @@ uint64_t size_of(const fs::path& folder) {
     return n;
 }
 
+// What the player chose. Shared with the thread that reads it
+struct Opened {
+    int fd = -1;
+    disc::Archive archive;
+    std::string error;
+    bool open = false, right = false, pictures = false;
+    std::atomic<bool> stop{false};
+    ~Opened() { close_later(fd); }
+};
+
 class Setup {
 public:
-    Setup(Stage& stage, const fs::path& data) : stage_(stage), data_(data), finder_(data / "game-searching") {}
+    Setup(Stage& stage, const fs::path& data) : stage_(stage), data_(data), finder_(data / "game-searching") { clean(); }
+    ~Setup() { clean(); }
 
     bool run(const std::string& first, const std::string& problem, std::string& game) {
         problem_ = problem;
-        if (of_game(game)) present_ = game;
+        present_ = game;
         Next next = Next::Ask;
+        if (places::all().custom(folders::Kind::Game)) again_ = places::all().at(folders::Kind::Game).make_preferred().string();
         if (!first.empty()) {
             next = take(first);
         } else if (const std::string left = read_line(pending()); !left.empty()) {
-            std::error_code e;
-            const std::string at = places::all().found(left).string();
-            if (fs::exists(at, e)) next = take(at);
-            else problem_ = text("pc_not_found", {at});
+            again_ = places::all().found(left).string();
+            next = take(again_, browse::kGiveUp);
         }
         if (next == Next::Ask && !stage_.windowless() && browse::only_ours()) finder_.start();
         while (next == Next::Ask) next = welcome();
@@ -184,6 +201,11 @@ private:
     fs::path work() const { return data_ / "game-extracting"; }
     fs::path pending() const { return data_ / "game-archive"; }
     fs::path checkpoint() const { return data_ / "game-extracting.state"; }
+
+    void clean() const {
+        std::error_code e;
+        for (const char* left : {"game-searching", "game-looking"}) fs::remove_all(data_ / left, e);
+    }
 
     void forget() const {
         std::error_code e;
@@ -203,8 +225,10 @@ private:
         p.problem = !problem_.empty() && problem_ != text("check_choose");
         p.info = text("setup_welcome") + "\n\n" + text("pc_folder") + (places::from_hidden_copy() ? "\n\n" + text("portable_hidden") : "");
         p.about = true;
-        p.buttons = {{text("setup_extract_files"), Button::Main}, {text("setup_extract_folder"), Button::Normal}};
-        if (!present_.empty()) p.buttons.push_back({text("crash_start_game")});
+        const bool again = problem_ == text("pc_not_found", {again_});
+        p.buttons = {{text("setup_extract_files"), again ? Button::Normal : Button::Main}, {text("setup_extract_folder"), Button::Normal}};
+        if (again) p.buttons.push_back({text("folder_try_again"), Button::Main});
+        else if (!present_.empty()) p.buttons.push_back({text("crash_start_game")});
         if (stage_.windowless() && problem_ != text("pc_cannot_write", {data_.string()}) && !problem_.starts_with(text("space_title"))) fputs("wrong-input game ", stdout);
         const std::vector<fs::path> found = finder_.done() ? finder_.found() : std::vector<fs::path>();
         if (!found.empty()) {
@@ -225,6 +249,7 @@ private:
         if (pressed == Stage::kClosed) return Next::Closed;
         if (pressed == Stage::kDropped) return drop(stage_.dropped());
         if (const int i = pressed - (int)p.buttons.size(); i >= 0) return take(found[(size_t)i].string());
+        if (pressed == 2 && again) return take(again_, browse::kGiveUp);
         if (pressed == 2) {
             game_ = present_;
             return Next::Ready;
@@ -240,46 +265,50 @@ private:
         }
     }
 
-    Next drop(const std::string& path) { return places::out_of_reach(path) ? refuse(text("pc_out_of_reach", {path})) : take(path); }
+    Next drop(const std::string& path) { return take(path, 0, places::in_flatpak() ? "pc_out_of_reach" : "pc_not_found"); }
 
     struct Seen {
-        bool folder = false, there = false;
+        bool folder = false, there = false, right = false;
         fs::path game, archive;
-        std::atomic<bool> done{false};
+        game_check::Result check;
     };
 
-    Next take(const std::string& path) {
-        problem_.clear();
-        const auto seen = std::make_shared<Seen>();
-        const auto see = [seen, path] {
-            std::error_code e;
-            seen->folder = fs::is_directory(path, e);
-            seen->there = seen->folder || fs::exists(path, e);
-            if (seen->folder) seen->game = find(path, false);
-            if (seen->folder && seen->game.empty()) seen->archive = find(path, true);
-            seen->done = true;
-        };
-        if (stage_.is_open()) {  // on a thread of its own: a network drive can take its time, or not answer at all
-            std::thread(see).detach();
-            for (const Uint64 start = SDL_GetTicks(); !seen->done && SDL_GetTicks() - start < kAtOnce;) SDL_Delay(1);
-            if (!seen->done) {
-                ui::SetupPage page;
-                page.words = text("pick_late");
-                page.back = 0;
-                page.buttons = {{text("opt_back"), ui::Button::Cancel}};
-                if (stage_.ask(page, [&] { return !seen->done; }) == Stage::kClosed) return Next::Closed;
-                if (!seen->done) return Next::Ask;
-            }
-        } else {
-            see();
-        }
-        if (!seen->folder) return seen->there ? unpack(path) : refuse(text("pc_not_found", {path}));
-        if (!seen->game.empty()) return use(seen->game);
-        return seen->archive.empty() ? refuse(text("pc_folder_bad")) : unpack(seen->archive.string());
+    static Seen see(const fs::path& path, const Stop& stop) {
+        std::error_code e;
+        Seen s;
+        s.folder = fs::is_directory(path, e);
+        s.there = s.folder || fs::exists(path, e);
+        if (s.folder) s.game = find(path, false, stop);
+        if (s.folder && s.game.empty()) s.archive = find(path, true, stop);
+        s.right = !s.game.empty() && !stop() && of_game(s.game.string());
+        if (s.right) s.check = game_check::check(s.game.string(), false, [&](uint64_t, uint64_t) { return !stop(); });
+        return s;
     }
 
-    bool complete(const fs::path& game, Next& next) {
-        const game_check::Result r = game_check::check(game.string(), false);
+    // true: the drive at path has answered
+    template <class Answer> bool wait(const Answer& answer, const fs::path& path, Uint64 limit, Next& next) {
+        browse::silent(path);  // asks the drive now, so that the page knows at once what to say
+        const int end = stage_.wait([&] { return ready(answer); }, [&] { return text(browse::silent(path) ? "pick_late" : "check_running"); }, limit);
+        next = end == Stage::kClosed ? Next::Closed : Next::Ask;
+        return end == 0;
+    }
+
+    Next take(const std::string& path, Uint64 limit = 0, const char* missing = "pc_not_found") {
+        problem_.clear();
+        if (stage_.windowless() && browse::away(path, std::chrono::milliseconds(browse::kGiveUp))) return refuse(text(missing, {path}));
+        const auto stop = std::make_shared<std::atomic<bool>>(false);
+        const auto answer = on_thread([path, stop] { return see(path, [&] { return stop->load(); }); }).share();
+        if (Next next; !wait(answer, path, limit, next)) {
+            *stop = true;
+            return limit && next == Next::Ask ? refuse(text(missing, {path})) : next;
+        }
+        const Seen& seen = answer.get();
+        if (!seen.folder) return seen.there ? unpack(path) : refuse(text(missing, {path}));
+        if (!seen.game.empty()) return use(seen);
+        return seen.archive.empty() ? refuse(text("pc_folder_bad")) : unpack(seen.archive.string());
+    }
+
+    bool complete(const game_check::Result& r, Next& next) {
         if (r.complete()) return true;
         if (stage_.windowless()) {
             next = refuse(text("check_incomplete") + ". " + faults(r));
@@ -294,13 +323,13 @@ private:
         return pressed == 1;
     }
 
-    Next use(const fs::path& game) {
-        if (!of_game(game.string())) return refuse(text("pc_wrong_game"));
+    Next use(const Seen& seen) {
+        if (!seen.right) return refuse(text("pc_wrong_game"));
         Next next;
-        if (!complete(game, next)) return next;
-        if (!places::all().set(folders::Kind::Game, game)) return refuse(text("pc_cannot_write", {data_.string()}));
+        if (!complete(seen.check, next)) return next;
+        if (!places::all().set(folders::Kind::Game, seen.game)) return refuse(text("pc_cannot_write", {data_.string()}));
         forget();
-        game_ = game.generic_string();
+        game_ = seen.game.generic_string();
         return Next::Ready;
     }
 
@@ -311,35 +340,45 @@ private:
         return text("pc_wua_bad");
     }
 
-    fs::path looking() const { return data_ / "game-looking"; }
-
     Next unpack(const std::string& path) {
-        const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
-        if (fd < 0) return refuse(text("pc_wua_bad"));
-        const Next next = unpack(path, fd);
-        ::close(fd);
-        return next;
-    }
-
-    Next unpack(const std::string& path, int fd) {
-        disc::Archive archive;
-        std::string error;
+        const auto in = std::make_shared<Opened>();
+        Next next;
         std::error_code e;
-        if (!archive.open(fd, error)) {
-            LOG("[setup] %s", error.c_str());
-            return refuse(said(error, path));
+        const auto open = [in, path] {
+            in->fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
+            return in->open = in->fd >= 0 && in->archive.open(in->fd, in->error);
+        };
+        if (!wait(on_thread(open), path, 0, next)) return next;
+        if (!in->open) {
+            LOG("[setup] %s", in->error.c_str());
+            return refuse(said(in->error, path));
         }
+        disc::Archive& archive = in->archive;
         const uint64_t have = size_of(work()), all = archive.space() + kSetupSpace, need = all - std::min(all, have), left = fs::space(data_, e).available;
         if (!e && left < need)
             return refuse(text("space_title") + ". " + text("space_text", {std::to_string(need / kMegabyte), std::to_string(left / kMegabyte), std::to_string((need - left) / kMegabyte + 1)}));
-        if (!right_game(archive, looking(), [] { return false; })) return refuse(text("pc_wrong_game"));
+        const fs::path looking = fresh(data_ / "game-looking");
+        const std::string look = looking.generic_string();
+        const auto look_in = [in, looking] {
+            const Stop stop = [&] { return in->stop.load(); };
+            std::error_code e;
+            in->right = right_game(in->archive, looking, stop);
+            if (!in->right) return false;
+            fs::create_directories(looking, e);
+            in->pictures = in->archive.extract_some(looking.string(), [](const std::string& f) { return ui::setup_file(f) || setup_songs::first(f); }, stop);
+            if (stop()) fs::remove_all(looking, e);
+            return true;
+        };
+        if (!wait(on_thread(look_in), path, 0, next)) {
+            in->stop = true;
+            return next;
+        }
+        if (!in->right) return refuse(text("pc_wrong_game"));
         if (!archive.matches(checkpoint().string())) forget();
         fs::create_directories(work(), e);
         std::ofstream(pending()) << places::all().written(fs::absolute(path, e)) << "\n";
 
-        const std::string look = looking().generic_string();
-        fs::create_directories(look, e);
-        const bool pictures = archive.extract_some(look, [](const std::string& f) { return ui::setup_file(f) || setup_songs::first(f); }, [] { return false; });
+        const bool pictures = in->pictures;
         if (pictures) stage_.use_look(look);
         const auto forget_looks = [&] {
             stage_.drop_look();
@@ -347,18 +386,18 @@ private:
         };
 
         std::atomic<float> done{0};
-        std::atomic<bool> cancel{false};
+        std::string error;
         bool ok = false;
         ui::SetupPage page;
         page.status = text("extract_running");
         const Stage::Work result = stage_.work(page, {text("pc_extract_info"), text("extract_stop_title"), text("extract_stop_text"), [&] { return done.load(); },
             [&] {
-                if (pictures) archive.extract_some(look, setup_songs::later, [&] { return cancel.load(); });
+                if (pictures) archive.extract_some(look, setup_songs::later, [&] { return in->stop.load(); });
                 ok = archive.extract(work().string(), [&](uint64_t at, uint64_t total) {
                     done = (float)((double)at / (double)std::max<uint64_t>(1, total));
-                    return !cancel;
+                    return !in->stop;
                 }, error, checkpoint().string());
-            }, [&] { cancel = true; }});
+            }, [&] { in->stop = true; }});
         if (!ok) {
             LOG("[setup] %s", error.c_str());
             forget_looks();
@@ -366,8 +405,7 @@ private:
             forget();
             return result == Stage::Work::Cancelled ? Next::Ask : refuse(said(error, path));
         }
-        Next next;
-        if (!complete(work(), next)) {
+        if (!complete(game_check::check(work().string(), false), next)) {
             forget_looks();
             if (next == Next::Ask) forget();
             return next;
@@ -395,6 +433,7 @@ private:
     Finder finder_;
     std::optional<browse::Walk> archive_, folder_;  // stay where the player was
     std::string problem_, game_, present_;
+    std::string again_;  // what is remembered, if it was not there
 };
 
 }  // namespace

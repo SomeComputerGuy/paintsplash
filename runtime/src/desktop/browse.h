@@ -1,6 +1,7 @@
 #pragma once
 #include <SDL3/SDL_stdinc.h>
 
+#include <chrono>
 #include <filesystem>
 #include <functional>
 #include <string>
@@ -11,7 +12,9 @@
 namespace desktop::browse {
 
 constexpr Uint64 kNobody = 500, kLate = 1000;  // ms: an empty answer sooner than this is no player's; a window of the system should be there by then
-constexpr Uint64 kAgain = 1000;              // ms: a card can come and go while the page with the places is open
+constexpr Uint64 kAgain = 1000;             // ms: a card can come and go while the page with the places is open
+
+constexpr Uint64 kGiveUp = 10000;           // ms: a remembered folder on a drive that has not answered by then counts as not there
 
 #ifdef __linux__
 constexpr bool kInstead = true;  // the list is offered beside a window of the system that does not answer
@@ -35,6 +38,7 @@ struct Page {
     std::string where, note;  // where: empty for the places to start at
     std::vector<Entry> entries;
     bool late = false;  // the folder is still being read
+    std::vector<std::filesystem::path> drives = {};  // with the places to start at
     bool same(const Page& other) const;
 };
 
@@ -44,6 +48,10 @@ std::filesystem::path backups();  // where a Flatpak may write: its folder in Do
 
 std::vector<std::filesystem::path> drives();                   // cards too
 bool is_remote(const std::filesystem::path& path);             // may hang when touched: its server can be away
+// Whether it does not answer now. The drive is asked on a thread, and asked again only when it has answered: one that is off is waited for once
+bool away(const std::filesystem::path& path, std::chrono::milliseconds patience = std::chrono::milliseconds(300));
+bool silent(const std::filesystem::path& path);  // the same for a page that is drawn: never waits, true after most of a second without an answer
+bool answered(const std::filesystem::path& path);
 std::filesystem::path downloads();
 std::filesystem::path real(const std::filesystem::path& path);  // without links: those of a card go with its slot
 std::filesystem::path chosen(const std::filesystem::path& path);  // the same, but one on a network drive as it is
@@ -64,7 +72,7 @@ public:
     const Question& question() const { return question_; }
     bool changed(const Page& shown) const;  // a card came or went
     void stay_at(const Entry& entry);
-    int line() const;
+    int line(const Page& shown) const;
     bool up();  // false: it was the first page
     bool choose(int line, const Entry& entry);  // false: the entry is a folder and is open now
 

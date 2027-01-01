@@ -29,6 +29,9 @@ public:
     int line() const;  // of the list on the page, the one chosen now
     int ask(ui::Dialog dialog, const std::function<bool(ui::Dialog&)>& goes_on = nullptr);
     int choose(const ui::SetupPage& page, const std::string& title, browse::Walk& walk, std::string& path);  // 0: path is chosen
+    // Goes on drawing until done(): what is done by then reads from a drive that can be slow or switched off. A page comes only when it takes long.
+    // 0: done. kBack: the player did not wait for it, or limit (ms) was over
+    int wait(const std::function<bool()>& done, const std::function<std::string()>& words, Uint64 limit = 0, const windows::Options* options = nullptr);
     const std::string& dropped() const { return dropped_; }
 
     enum class Work { Done, Cancelled, Closed };

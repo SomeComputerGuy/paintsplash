@@ -18,7 +18,8 @@ std::string shown(const std::filesystem::path& path);
 std::string label(folders::Kind kind);
 std::string day(int64_t time);
 
-void load(const std::filesystem::path& data, const std::vector<std::filesystem::path>& closed);
+void load(const std::filesystem::path& data, const std::vector<std::filesystem::path>& closed);  // touches none of the player's folders
+bool wait(Stage& stage, const windows::Options& options, const std::string& also = "");         // for the drives they are on, a while. false: the window was closed
 bool lock();
 bool reachable(Stage& stage, const windows::Options& options);
 bool change(Stage& stage, const windows::Options& options);

@@ -20,6 +20,7 @@
 
 #include "zstd.h"
 
+#include "../on_thread.h"
 #include "../sha256.h"
 
 namespace disc {
@@ -29,6 +30,7 @@ constexpr uint64_t kBlock = 0x10000;  // uncompressed bytes per data block
 constexpr uint32_t kBlocksPerRecord = 16, kRecordSize = 8 + 2 * kBlocksPerRecord;
 constexpr uint32_t kFooterSize = 0x90, kMagic = 0x169F52D6, kVersion = 0x61BF3A01;
 constexpr uint32_t kMostNames = 64u << 20;  // bytes, of all paths together
+constexpr uint64_t kChunk = 4u << 20;
 constexpr uint64_t kDropStride = 64u << 20;
 constexpr uint64_t kPage = 4096;
 constexpr uint64_t kSomeBytes = 128u << 20;
@@ -114,13 +116,11 @@ void settle([[maybe_unused]] const std::string& folder) {
     sync();
 }
 
-}  // namespace
-
-bool Archive::read(uint64_t offset, void* out, size_t n) const {
+bool read_at(int fd, uint64_t offset, void* out, size_t n) {
     pace(n);
     auto* o = (uint8_t*)out;
     while (n > 0) {
-        ssize_t r = pread(fd_, o, n, (off_t)offset);
+        ssize_t r = pread(fd, o, n, (off_t)offset);
         if (r < 0 && errno == EINTR) continue;
         if (r <= 0) return false;
         o += r;
@@ -129,6 +129,36 @@ bool Archive::read(uint64_t offset, void* out, size_t n) const {
     }
     return true;
 }
+
+using Bytes = std::vector<uint8_t>;
+
+// Reads that can be left: the drive of the archive may go away and never end one
+class Reader {
+public:
+    explicit Reader(int fd) : fd_(new int(dup(fd)), [](const int* own) {
+        close_later(*own);
+        delete own;
+    }) {}
+    std::future<Bytes> begin(uint64_t at, Bytes to) const {
+        return on_thread([fd = fd_, at, to = std::move(to)]() mutable {
+            if (!read_at(*fd, at, to.data(), to.size())) to.clear();
+            return std::move(to);
+        });
+    }
+    static bool end(std::future<Bytes>& read, Bytes& out, const std::function<bool()>& stop) {
+        while (read.wait_for(std::chrono::milliseconds(100)) != std::future_status::ready)
+            if (stop()) return false;
+        out = read.get();
+        return !out.empty();
+    }
+
+private:
+    std::shared_ptr<const int> fd_;
+};
+
+}  // namespace
+
+bool Archive::read(uint64_t offset, void* out, size_t n) const { return read_at(fd_, offset, out, n); }
 
 bool Archive::block_at(uint64_t i, uint64_t& pos, uint32_t& size) const {
     uint64_t rec = i / kBlocksPerRecord;
@@ -383,11 +413,13 @@ bool Archive::extract(const std::string& outDir, const std::function<bool(uint64
 
     std::unique_ptr<ZSTD_DCtx, size_t (*)(ZSTD_DCtx*)> dctx(ZSTD_createDCtx(), ZSTD_freeDCtx);
     shasum::Sha256 sha;
-    std::vector<uint8_t> cur(4u << 20), next(cur.size()), win, block(kBlock);
+    Bytes cur, next, win, block(kBlock);
+    const Reader reader(fd_);
     uint64_t hashAt = fileSize_ - kFooterSize + 96, winAt = 0;
-    auto chunk = [&](uint64_t pos) { return (size_t)std::min<uint64_t>(cur.size(), fileSize_ - pos); };
+    auto chunk = [&](uint64_t pos) { return (size_t)std::min<uint64_t>(kChunk, fileSize_ - pos); };
     auto read_ahead = [&](uint64_t pos) {
-        return std::async(std::launch::async, [this, p = next.data(), pos, n = chunk(pos)] { return read(pos, p, n); });
+        next.resize(chunk(pos));
+        return reader.begin(pos, std::move(next));
     };
     auto save = [&](uint64_t pos) {
         for (Out& o : active)
@@ -417,8 +449,10 @@ bool Archive::extract(const std::string& outDir, const std::function<bool(uint64
         nextFile = c.nextFile;
         nextBlock = c.nextBlock;
         winAt = nextBlock < blocks_.size() ? std::min(stored_at(nextBlock).first, c.pos) : c.pos;
-        win.resize(c.pos - winAt);
-        if (!read(winAt, win.data(), win.size())) return false;
+        if (winAt < c.pos) {
+            std::future<Bytes> before = reader.begin(winAt, Bytes(c.pos - winAt));
+            if (!Reader::end(before, win, [&] { return progress && !progress(c.pos, fileSize_); })) return false;
+        }
         sha.len = c.shaLen;
         memcpy(sha.h, c.shaState, sizeof sha.h);
         memcpy(sha.buf, c.shaBuffer, sizeof sha.buf);
@@ -437,11 +471,13 @@ bool Archive::extract(const std::string& outDir, const std::function<bool(uint64
         }
     }
     if (progress) progress(from, fileSize_);
-    std::future<bool> ahead = read_ahead(from);
+    std::future<Bytes> ahead = read_ahead(from);
     for (uint64_t pos = from; pos < fileSize_ && ferr.empty();) {
         size_t n = chunk(pos);
-        if (!ahead.get()) {
-            ferr = "the archive can't be read";
+        bool left = false;
+        if (!Reader::end(ahead, next, [&] { return left = progress && !progress(pos, fileSize_); })) {
+            ferr = left ? "cancelled" : "the archive can't be read";
+            if (left && pos > saved && !checkpoint.empty() && !damaged && nextBlock > 0) save(pos);
             break;
         }
         cur.swap(next);
@@ -505,7 +541,8 @@ bool Archive::extract(const std::string& outDir, const std::function<bool(uint64
 
 bool Archive::extract_some(const std::string& outDir, const std::function<bool(const std::string&)>& want, const std::function<bool()>& stop) const {
     std::unique_ptr<ZSTD_DCtx, size_t (*)(ZSTD_DCtx*)> dctx(ZSTD_createDCtx(), ZSTD_freeDCtx);
-    std::vector<uint8_t> in(kBlock), block(kBlock);
+    Bytes in, block(kBlock);
+    const Reader reader(fd_);
     std::vector<std::string> made;
     uint64_t left = kSomeBytes;
     for (const File& f : files_) {
@@ -519,7 +556,10 @@ bool Archive::extract_some(const std::string& outDir, const std::function<bool(c
         for (uint64_t pos = f.offset, end = f.offset + f.size; pos < end;) {
             uint64_t at;
             uint32_t stored;
-            if (stop() || !block_at(pos / kBlock, at, stored) || !read(dataOffset_ + at, in.data(), stored)) return false;
+            if (stop() || !block_at(pos / kBlock, at, stored)) return false;
+            in.resize(stored);
+            std::future<Bytes> read = reader.begin(dataOffset_ + at, std::move(in));
+            if (!Reader::end(read, in, stop)) return false;
             drop_cache(fd_, dataOffset_ + at, stored, false);
             size_t have = stored < kBlock ? ZSTD_decompressDCtx(dctx.get(), block.data(), kBlock, in.data(), stored) : kBlock;
             size_t from = pos % kBlock, n = (size_t)std::min<uint64_t>(kBlock - from, end - pos);

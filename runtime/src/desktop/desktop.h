@@ -101,7 +101,7 @@ void taught(SDL_JoystickID id);
 
 class Stage;
 bool of_game(const std::string& folder);
-bool setup(Stage& stage, const std::string& data, const std::string& first, const std::string& problem, std::string& game);
+bool setup(Stage& stage, const std::string& data, const std::string& first, const std::string& problem, std::string& game);  // game: the one there is, or empty
 enum class Prepared { Ready, Quit, Remove };
 Prepared prepare(Stage& stage, const windows::Options& options, const std::string& game_dir, const std::string& code_dir);
 bool prepared(const std::string& game_dir, const std::string& code_dir);

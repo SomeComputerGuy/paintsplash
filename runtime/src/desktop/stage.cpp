@@ -23,6 +23,7 @@ namespace desktop {
 namespace {
 
 constexpr int kCovers = 4, kFrame = 16, kIdle = 500, kStick = 20000, kRest = 8000, kTrigger = 16384, kFade = 400, kWheel = 3, kDrag = 10;
+constexpr Uint64 kUnseen = 1000, kSeen = 1000;  // ms: a wait shorter than the first shows no page, and one that came stays for the second
 constexpr Uint64 kRepeatAfter = 400, kRepeatEvery = 80;
 constexpr int kL = 4, kR = 5;  // their places among controls::kBits
 constexpr ui::Color kDim = 0x99203448;
@@ -436,6 +437,28 @@ int Stage::ask(ui::Dialog dialog, const std::function<bool(ui::Dialog&)>& goes_o
     return result;
 }
 
+int Stage::wait(const std::function<bool()>& done, const std::function<std::string()>& words, Uint64 limit, const windows::Options* options) {
+    const Uint64 start = SDL_GetTicks();
+    const auto over = [&] { return limit && SDL_GetTicks() - start >= limit; };
+    while (!done() && !over() && (windowless_ || SDL_GetTicks() - start < kUnseen)) {
+        if (!visible_) SDL_Delay(1);
+        else if (frame(page_, kFrame) == kClosed) return kClosed;
+    }
+    if (done() || windowless_) return done() ? 0 : kBack;
+    if (!window_ && (!options || !open(*options))) return kClosed;
+    ui::SetupPage page;
+    page.back = 0;
+    page.buttons = {{ui::text("opt_back"), ui::Button::Cancel}};
+    for (const Uint64 shown = SDL_GetTicks();;) {
+        page.words = words();
+        const auto ended = [&] { return done() ? SDL_GetTicks() - shown >= kSeen : over(); };
+        const int result = ask(page, [&] { return !ended() && words() == page.words; });
+        if (result == kClosed) return result;
+        if (result == 0) return kBack;
+        if (ended()) return done() ? 0 : kBack;
+    }
+}
+
 int Stage::choose(const ui::SetupPage& page, const std::string& title, browse::Walk& walk, std::string& path) {
     if (browse::only_ours()) return look_for(title, walk, path);
     struct Choice {
@@ -472,7 +495,7 @@ int Stage::choose(const ui::SetupPage& page, const std::string& title, browse::W
         std::lock_guard lock(choice->mutex);
         if (!choice->done) continue;
         path = choice->path;
-        if (choice->failed || (path.empty() && SDL_GetTicks() - start < browse::kNobody)) break;
+        if (browse::kInstead && (choice->failed || (path.empty() && SDL_GetTicks() - start < browse::kNobody))) break;
         return path.empty() ? kNothing : 0;
     }
     return look_for(title, walk, path);
@@ -499,7 +522,7 @@ int Stage::look_for(const std::string& title, browse::Walk& walk, std::string& p
         for (const std::string& more : {found.where, found.note, hint})
             if (!more.empty()) page.words += "\n" + more;
         page.back = 0;
-        page.line = walk.line();
+        page.line = walk.line(found);
         page.buttons = {{ui::text("opt_back"), ui::Button::Cancel}};
         for (const browse::Entry& e : found.entries) page.lines.push_back({e.name, found.where.empty() ? e.path.string() : "", e.folder});
         const int result = ask(page, [&, next = SDL_GetTicks() + browse::kAgain]() mutable {

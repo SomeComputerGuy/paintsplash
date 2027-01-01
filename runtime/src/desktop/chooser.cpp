@@ -58,7 +58,7 @@ void show(const Asked& asked, size_t depth, std::filesystem::path folder) {
     if (folder.empty()) g_places_at = depth + 1;
     g_view.open([=] {
         const browse::Page page = folder.empty() ? browse::places(asked.question) : browse::look(folder, asked.question);
-        if (folder.empty()) g_drives = browse::drives();
+        if (folder.empty()) g_drives = page.drives;
         g_late = page.late ? folder : std::filesystem::path();
         std::vector<Row> rows = {{.kind = Row::Title, .label = asked.title}};
         g_hint = controls::list_hint(pad::last());
@@ -151,7 +151,7 @@ void tick() {
     const bool nobody = choice->files.empty() && SDL_GetTicks() - g_start < browse::kNobody;
     if (g_told) g_view.dismiss();
     forget();
-    if (!choice->opened || nobody) show_ours(asked);
+    if (browse::kInstead && (!choice->opened || nobody)) show_ours(asked);
     else if (!choice->files.empty()) asked.then(choice->files);
 }
 

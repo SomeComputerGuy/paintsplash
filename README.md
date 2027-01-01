@@ -130,7 +130,7 @@ Have one of these, or another Android device? Tell us how it went!
   - If a blue warning pops up, choose **More info**, then **Run anyway**.
 - **Linux:** make the AppImage executable (in the file's properties, or with `chmod +x`) and start it.
   - **Flatpak:** open the .flatpak file with your software center and install it, or run `flatpak install --user` with the file name. Then start Paint Splash from the app menu. The first installation also downloads the runtime it needs from Flathub.
-  - The Flatpak may read your home folder, your cards and drives, and network drives under `/mnt` or `/media`, and write only to `Documents/PaintSplash` there. For anything else, choose the file with the button instead of dropping it on the window.
+  - The Flatpak may read your home folder, your cards and drives, and network drives that your system has connected in your home folder or under `/run/media`, `/media` or `/mnt`, and write only to `Documents/PaintSplash` there. For anything else, choose the file with the button instead of dropping it on the window.
 - **Steam Deck:** not yet tried on a real one.
   - Switch to **Desktop Mode** and download the .flatpak file.
   - Double-click it and choose **Install** in Discover.
