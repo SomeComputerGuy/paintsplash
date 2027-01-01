@@ -17,6 +17,11 @@ public:
         bool all = false;
         std::function<std::set<std::string>(const std::string&)> seen;
         std::function<void(const std::string&, const std::set<std::string>&)> remember;
+        bool buttons = true;
+    };
+    struct Spots {
+        Rect game, settings, free;
+        float unit;
     };
     enum class Hit { None, Map, Game, Settings };
 
@@ -24,10 +29,15 @@ public:
     ~LevelHud();
     bool ready(int w, int h);
     bool loading() const;
+    bool away() const;
+    bool drawn() const;
     void draw(Canvas& canvas, float seconds);
+    Spots spots() const;
+    void button(Canvas& canvas, const Rect& to, bool game, bool down) const;
     Hit press(float x, float y);
     Hit release(float x, float y);
     void drop();
+    bool held() const;
 
 private:
     struct Impl;

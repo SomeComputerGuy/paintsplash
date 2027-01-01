@@ -105,9 +105,12 @@ if(ANDROID)
     set(ADRENOTOOLS adrenotools)
   endif()
   include(cmake/archives.cmake NO_POLICY_SCOPE)
+  include(cmake/stb_truetype.cmake)
 
   file(GLOB VK_SOURCES CONFIGURE_DEPENDS runtime/src/vk/*.cpp)
   file(GLOB ANDROID_SOURCES CONFIGURE_DEPENDS runtime/src/android/*.cpp)
+  file(GLOB LEVEL_PAGE_SOURCES CONFIGURE_DEPENDS runtime/src/ui/level_*.cpp)
+  list(APPEND LEVEL_PAGE_SOURCES runtime/src/ui/canvas.cpp runtime/src/ui/raster.cpp runtime/src/ui/font.cpp runtime/src/ui/game_art.cpp)
   set_source_files_properties(${GX2_SOURCES} ${VK_SOURCES} ${ANDROID_SOURCES} PROPERTIES COMPILE_OPTIONS "-include;${CEMU_DIR}/cemu_shim.h")
 
   # the runtime's own shaders (runtime/shaders), compiled to SPIR-V here with the NDK's glslc: the
@@ -116,7 +119,7 @@ if(ANDROID)
   find_program(GLSLC glslc HINTS ${GLSLC_DIRS} NO_CMAKE_FIND_ROOT_PATH REQUIRED)
   include(cmake/own_shaders.cmake)
 
-  add_library(paintsplash SHARED ${RUNTIME_SOURCES} runtime/src/audio_out_aaudio.cpp runtime/src/audio_queue.cpp ${GX2_SOURCES} ${VK_SOURCES} ${ANDROID_SOURCES}
+  add_library(paintsplash SHARED ${RUNTIME_SOURCES} runtime/src/audio_out_aaudio.cpp runtime/src/audio_queue.cpp ${GX2_SOURCES} ${VK_SOURCES} ${ANDROID_SOURCES} ${LEVEL_PAGE_SOURCES}
                           ${volk_SOURCE_DIR}/volk.c ${SPV_INCS}
                           runtime/src/recomp/program.cpp runtime/src/recomp/decode.cpp)
   add_dependencies(paintsplash paintsplash_build_info)
@@ -132,7 +135,7 @@ if(ANDROID)
   target_link_options(paintsplash PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,-Bsymbolic")
   target_link_libraries(paintsplash PRIVATE cemu_latte glslang glslang-default-resource-limits SPIRV
                                      ${ADRENOTOOLS} archive_static android jnigraphics nativewindow log aaudio mediandk z dl)
-  target_include_directories(paintsplash PRIVATE ${libarchive_SOURCE_DIR}/libarchive)
+  target_include_directories(paintsplash PRIVATE ${libarchive_SOURCE_DIR}/libarchive ${stb_truetype_SOURCE_DIR})
   if(CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a")
     add_dependencies(paintsplash main_hook hook_impl)
     foreach(t main_hook hook_impl)

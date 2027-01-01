@@ -307,7 +307,7 @@ bool load(const std::string& game, const std::string& folder, const std::string&
     return (out.cards || out.get(kNote)) && out.book;
 }
 
-ImagePtr backdrop(const Art& art, const std::string& folder, const std::string& course, const GameArt* colours, const Layout& at, int w, int h, bool counts) {
+ImagePtr backdrop(const Art& art, const std::string& folder, const std::string& course, const GameArt* colours, const Layout& at, int w, int h) {
     const fs::path dir = place(folder, course);
     Raster out(w, h);
     const float u = at.unit;
@@ -321,11 +321,8 @@ ImagePtr backdrop(const Art& art, const std::string& folder, const std::string& 
     for (const char* l : kLayers)
         if (const ImagePtr b = load_rgba((dir / (course + "_" + l + ".rgba")).string())) out.image(*b, 0, 0, (float)b->w * h / b->h, (float)h);
     const Image& frame = *art.get("MapName." + std::to_string(area(course)));
-    const float right = at.right(), bottom = at.bottom(), side = at.side(counts);
-    nine(out, frame, kMargin * u, kMargin * u, at.title() * u, kTitleTall * u, .5f * u);
-    nine(out, frame, kMargin * u, kRoomY * u, (right - kMargin) * u, kRoomTall * u, .6f * u);
-    nine(out, frame, kMargin * u, kLevelY * u, (right - kMargin - side - 14) * u, (bottom - kLevelY) * u, .6f * u);
-    if (counts) nine(out, frame, (right - side) * u, kLevelY * u, side * u, (bottom - kLevelY - at.round()) * u, .45f * u);
+    nine(out, frame, kMargin * u, kMargin * u, kTitleWide * u, kTitleTall * u, .5f * u);
+    nine(out, frame, kMargin * u, kBoardY * u, (at.right() - kMargin) * u, (at.bottom() - kBoardY) * u, .6f * u);
     return out.take();
 }
 

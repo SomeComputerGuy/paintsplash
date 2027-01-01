@@ -6,10 +6,8 @@
 #include <array>
 #include <cmath>
 #include <cstring>
-#include <limits>
 #include <fstream>
 #include <map>
-#include <random>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -234,7 +232,7 @@ bool within(const Mesh& mesh, const std::string& way, bool fall, bool hanging) {
         top = std::max(top, y1);
     }
     if (nowhere) return true;
-    return ground ? !fall && (higher && !hanging || c.y - h.y - top < kAround) : higher;
+    return ground ? !fall && ((higher && !hanging) || c.y - h.y - top < kAround) : higher;
 }
 
 bool doorway(const Mesh& mesh, const std::string& way, Point& at) {
@@ -391,77 +389,7 @@ void upright(Ground& g) {
     g = std::move(side);
 }
 
-struct Link {
-    int a, b;
-    float x, y;
-};
-
-float side(std::pair<int, int> a, std::pair<int, int> b, std::pair<int, int> c) {
-    return (float)((b.first - a.first) * (c.second - a.second) - (b.second - a.second) * (c.first - a.first));
-}
-
-float tangle(const std::vector<Link>& links, const std::vector<std::pair<int, int>>& at) {
-    float cost = 0;
-    for (size_t i = 0; i < links.size(); i++) {
-        auto a = at[links[i].a], b = at[links[i].b];
-        float dx = (float)(b.first - a.first), dy = (float)(b.second - a.second), d2 = dx * dx + dy * dy;
-        cost += d2 * .6f + .8f * (1 - (dx * links[i].x + dy * links[i].y) / std::sqrt(d2));
-        for (auto c : at) {
-            float t = ((c.first - a.first) * dx + (c.second - a.second) * dy) / d2;
-            if (t > 0 && t < 1 && c != a && c != b && std::hypot(a.first + t * dx - c.first, a.second + t * dy - c.second) < .45f) cost += 9;
-        }
-        for (size_t j = 0; j < i; j++) {
-            auto p = at[links[j].a], q = at[links[j].b];
-            if (a != p && a != q && b != p && b != q && side(a, b, p) * side(a, b, q) < 0 && side(p, q, a) * side(p, q, b) < 0) cost += 3;
-        }
-    }
-    return cost;
-}
-
-void arrange(std::vector<Room>& rooms, const std::vector<int>& cell, int n, const std::vector<Link>& links, float aspect) {
-    aspect = aspect > .05f ? aspect : .05f;
-    float best = std::numeric_limits<float>::max();
-    std::vector<std::pair<int, int>> chosen;
-    std::mt19937 random(7);
-    for (int columns = 1; columns <= n; columns++)
-        for (int more = 0; more < 2; more++) {
-            int lines = (n + columns - 1) / columns + more, cells = columns * lines;
-            if (cells > 2 * n + 2) continue;
-            float size = std::min(aspect / columns / 1.5f, 1.f / lines);
-            for (int attempt = 0; attempt < 3; attempt++) {
-                std::vector<int> slot(cells, -1);
-                for (int i = 0; i < n; i++) slot[i] = i;
-                for (int i = cells - 1; i > 0; i--) std::swap(slot[i], slot[random() % (i + 1)]);
-                std::vector<std::pair<int, int>> at(n);
-                auto place = [&](int c) {
-                    if (slot[c] >= 0) at[slot[c]] = {c % columns, c / columns};
-                };
-                for (int c = 0; c < cells; c++) place(c);
-                float cost = tangle(links, at);
-                constexpr int kSteps = 800;
-                for (int step = 0; step < kSteps && cells > 1; step++) {
-                    int a = random() % cells, b = random() % cells;
-                    if (a == b || (slot[a] < 0 && slot[b] < 0)) continue;
-                    std::swap(slot[a], slot[b]);
-                    place(a), place(b);
-                    float now = tangle(links, at), heat = std::max(.02f, 1.5f * (1 - step / (kSteps * .8f)));
-                    if (now <= cost || (random() % 65536) / 65536.f < std::exp((cost - now) / heat)) {
-                        cost = now;
-                    } else {
-                        std::swap(slot[a], slot[b]);
-                        place(a), place(b);
-                    }
-                }
-                float score = cost / std::max<size_t>(1, links.size()) + .9f / size / std::sqrt((float)n);
-                if (score < best) best = score, chosen = at;
-            }
-        }
-    int x = std::numeric_limits<int>::max(), y = x;
-    for (auto p : chosen) x = std::min(x, p.first), y = std::min(y, p.second);
-    for (size_t i = 0; i < rooms.size(); i++) rooms[i].column = chosen[cell[i]].first - x, rooms[i].row = chosen[cell[i]].second - y;
-}
-
-std::string level_name(const std::string& path, const std::string& label) {
+std::string worded(const std::string& path, const std::string& label) {
     Bytes b;
     if (!ui_icons::read_lz(path, b)) return "";
     uint64_t labels = 0, texts = 0;
@@ -874,6 +802,7 @@ constexpr Changes kChanges[] = {
     {"Fld_O2_TogeEntrance", "gs_o2_fallpillar_flg=3-255 gs_o2_railrepair_flg=0-1", "-Carries_BrokenBridge.Sync_00 ^Ground02_Tomei"},
     {"Fld_O2_TogeEntrance", "", "^Ground02_Tomei"},
     {"Fld_O2_TogeReverse", "gf_o2_togezofloor_flg", "=TogeBase02 -TogeBase"},
+    {"Fld_R4_LateralRock", "", "-Carries_Lifter02 -Carries_Lifter03 -Carries_Lifter04 -Carries_Lifter05 -Carries_Lifter06 -Carries_Lifter07"},
     {"Fld_R4_WatchStand", "gs_r4_b_bbl_flg=0-2", "-Carries_Lifter"},
     {"Fld_R4_WatchStand", "gs_r4_b_bbl_flg=3-255", "-Tomei03"},
     {"Fld_R2_KinopioTunic", "!gf_r2_kinopiotunicwhitewater_flg", "+Evt_Ground14 +Evt_Ground15 +Evt_Ground16 +Evt_Ground17 +Evt_Bridge"},
@@ -1321,7 +1250,7 @@ constexpr Opens kOpens[] = {
     {"Fld_B3_ThirdFloor", "Door_01", "!cf_b3_301cleanknpinroom_flg"},
     {"Fld_B3_Room302", "Bero_S02", "cf_b3_movebed302_flg | gf_b3_ghostcollected_flg"},
     {"Fld_B4_BaseGate", "Bero_N01", "#8801"},
-    {"Fld_B4_BaseHall", "EntryPipe", "gf_b4_firstentrypipe_flg"},
+    {"Fld_B4_BaseHall", "EntryPipe", "cs_b4_makecardsetforquiz_flg=0-4 | cs_b4_makecardsetforquiz_flg=7 | cs_b4_makecardsetforquiz_flg=10-255"},
     {"Fld_BB_TrainingRoom", "Dokan01", "#9004"},
     {"Fld_GB_CircusTent", "Bero_N01", "gf_gb_circustent_isopened"},
     {"Fld_KP_EntranceHall", "Bero_S02", "gs_kp_stage_flg=4 | gs_kp_stage_flg=0-6 cf_kp_runpitfall_flg"},
@@ -1382,7 +1311,7 @@ constexpr char item(int n) { return n + 1; }
 constexpr Sign kSigns[] = {
     {"Fld_TN_BlueArea", "Door_N01", 'c', "gf_tn_clerkknp_flg"},
     {"Fld_TN_BlueArea", "Door_N02", 't', "gf_tn_enterpostoffice_flg"},
-    {"Fld_TN_BlueArea", "", 'x', "gf_ext_r2_paperyze_ok gf_tn_repairofficesignboard_flg gf_tn_checkbluestar !gf_tn_paperyzesuccessblue", {-54.1f, 0, -3}},
+    {"Fld_TN_BlueArea", "", 'x', "gf_ext_r2_paperyze_ok gf_tn_repairofficesignboard_flg gf_tn_checkbluestar", {-54.1f, 0, -3}},
     {"Fld_TN_YellowArea", "Door_N01", 'q', "gf_tn_firstguesthouse_flg !gf_ext_getr_penkistar"},
     {"Fld_TN_YellowArea", "Door_N01", 'h', "gf_tn_firstguesthouse_flg gf_ext_getr_penkistar"},
     {"Fld_TN_YellowArea", "Door_N02", 'i', "gs_tn_openingseq_flg=8-255"},
@@ -1432,7 +1361,7 @@ constexpr Sign kSigns[] = {
     {"Fld_R3_MagmaPond", "", 'x', "gf_ext_r2_paperyze_ok !gf_r3_useopener_flg", {103.5f, 1, -11}},
     {"Fld_R4_HotSpa", "", 'x', "gf_ext_r2_paperyze_ok !gf_ext_luigi_r", {53.6f, 0, -11.6f}},
     {"Fld_R4_MagmaFall", "", 'x', "gf_ext_r2_paperyze_ok", {54.5f, 1, 5.5f}},
-    {"Fld_RB_BridgeBreak", "", 'x', "gf_ext_r2_paperyze_ok", {14.6f, 32.7f, 38}},
+    {"Fld_RB_BridgeBreak", "", 'x', "gf_ext_r2_paperyze_ok gf_rb_mtn_bridgebreak_flg", {14.6f, 32.7f, 38}},
     {"Fld_RB_LongStairs", "", 'x', "gf_ext_r2_paperyze_ok !gf_paperyze_rb_longstairs_bigpillar", {12.5f, 43, 0}},
     {"Fld_V1_Theater", "", 'x', "gf_ext_r2_paperyze_ok !gf_v1_theaterbackgroundhammer_flg !gf_ext_luigi_v", {6.5f, 2.5f, 1.8f}},
     {"Fld_V1_Theater", "", 'x', "gf_ext_r2_paperyze_ok gf_v1_theaterbackgroundhammer_flg !gf_ext_luigi_v", {24.5f, 0, 1.2f}},
@@ -1477,6 +1406,24 @@ constexpr Sign kSigns[] = {
     {"Fld_VB_DokuroInside", "Fld_VB_Tenkai", 'j', "!gf_vb_tenkaibarrel_flg"},
     {"Fld_VB_DokuroInside", "Tenkai_Barrel", 'v', "!gf_vb_tenkaibarrel_flg"},
     {"Fld_B4_BaseGate", "", 'c', "", {123.5f, 0, -16.3f}},
+};
+struct Drained {
+    const char* room;
+    Point at;
+    int flag;
+    const char* when;
+};
+// the game's own tables have no place for these, or one the player never sees
+constexpr Drained kDrained[] = {
+    {"Fld_B1_SlopingRoad", {226.6f, 7.7f, 6}, 8239, ""},
+    {"Fld_RB_TowerGate", {31, 0, -6}, 11027, ""},
+    {"Fld_O3_CraneArea", {-7.5f, 17.3f, -21.11f}, 9608, "gf_ext_o2_locomotivedeparture !gf_o3_trainshimney_flg"},
+    {"Fld_Y1_MountainGate", {64.5f, 6.2f, -30.8f}, 11209, ""},
+    {"Fld_Y2_FallTree", {20.9f, 10.8f, -3.1f}, 11461, ""},
+    {"Fld_V2_VioletPort", {166.5f, 7.5f, -77.5f}, 13413, "!gf_v2_violetportrescuekinopio10_flg"},
+    {"Fld_V4_ToudaiTop", {-17, 0, 13}, 13838, ""},
+    {"Fld_TN_BlueArea", {-78.6f, 1.3f, -12.7f}, 8051, "gf_ext_rb_bridgekinopio_movetown"},
+    {"Fld_TN_BlueArea", {-71, 1.3f, -10.5f}, 8052, "gf_ext_rb_bridgekinopio_movetown"},
 };
 constexpr Sign kFinds[] = {
     {"Fld_B2_SeaFestival", "", item(52), "!gf_ext_luigi_b", {79, 0, -52.7f}},
@@ -1543,7 +1490,7 @@ constexpr std::pair<const char*, char> kPicked[] = {
     {"KEY_PERMIT", item(4)}, {"KEY_CHB_CHAIN", item(15)}, {"KEY_OB_TRUNK_KEY", item(18)}, {"KEY_VB_MUC_LETTER", item(29)},
 };
 
-constexpr const char *kEvent = "\u30A4", *kFall = "\u843D", *kHanging = "\u571F\u7BA1\uFF1A\u4E0A", *kUpright = "\u571F\u7BA1\uFF1A\u4E0B";
+constexpr const char *kFall = "\u843D", *kHanging = "\u571F\u7BA1\uFF1A\u4E0A", *kUpright = "\u571F\u7BA1\uFF1A\u4E0B";
 constexpr std::pair<const char*, const char*> kBeenThere[] = {
     {"Fld_TN_GalleryHall", "gf_gallery_art_open1"},
     {"Fld_R1_KinopioRoom", "gf_r1_knpdrawer_flg"},
@@ -1574,7 +1521,13 @@ std::vector<std::string> card_names(const std::string& id) {
 }
 }
 
-bool load(const std::string& gameDir, const std::string& language, const std::string& course, float aspect, Map& out) try {
+std::string words(const std::string& gameDir, const std::string& language, const std::string& file, const std::string& label) try {
+    return worded(gameDir + "/content/messages/" + language + "/" + file + ".msbt.lz", label);
+} catch (const std::exception&) {
+    return "";
+}
+
+bool load(const std::string& gameDir, const std::string& language, const std::string& course, const std::vector<std::string>& asked, Map& out) try {
     out = {};
     if (course.size() != 2) return false;
     const std::string content = gameDir + "/content", data = content + "/data/", level = "Fld_" + course;
@@ -1684,8 +1637,6 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                 return;
             }
     };
-    std::map<std::string, int> index;
-    std::set<std::string> placed;
     for (const auto& [id, exits] : ways) {
         for (const Placed& p : people[id])
             if (!person(p.id)) card(p.id);
@@ -1735,7 +1686,11 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         for (const char* end : kVersions)
             if (auto f = signs.find(id + end); f != signs.end()) room.signs.insert(room.signs.end(), f->second.begin(), f->second.end());
         auto mark = [&](Kind kind, Point p, int32_t flag, float angle = 0, char colour = 0, When when = When(1)) {
-            if (p.y > -500 || kind == Spot || kind == Site) room.marks.push_back({kind, colour, flag, {p.x, p.y, p.z}, angle, std::move(when)});
+            if (p.y > -500 || kind == Spot || kind == Site) room.marks.push_back({kind, colour, flag, {p.x, p.y, p.z}, angle, std::move(when), {}, {}});
+        };
+        auto leads = [&](const std::string& exit, const std::string& to) {
+            room.marks.back().exit = exit;
+            room.marks.back().to = base(to);
         };
         std::vector<std::pair<Point, int32_t>> uncounted;
         if (!(spots[id].empty() && extra[id].empty()) && ui_icons::lzarc_file(arc, file + ".wht", b)) {
@@ -1847,9 +1802,23 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                 if (when.empty()) continue;
                 left.push_back({to, a, outward(w)});
                 mark(Exit, a, -1, starts(id, "Fld_G3_") && w.kind == kUpright ? 0 : outward(w), 0, when);
+                leads(w.name, w.to);
             }
         }
-        for (const Place* k : others) mark(Exit, k->off, -1, k->angle, 0, rules(k->when, flag, score));
+        for (const Place* k : others) {
+            mark(Exit, k->off, -1, k->angle, 0, rules(k->when, flag, score));
+            for (const Way& w : exits)
+                if (w.name == k->exit) leads(w.name, w.to);
+        }
+        for (const auto& [from, all] : ways)
+            for (const Way& w : all) {
+                if (from == id || w.to.compare(0, id.size() + 1, id + ':')) continue;
+                const std::string name = w.to.substr(id.size() + 1);
+                if (auto p = at.find(name); p != at.end() && std::none_of(room.marks.begin(), room.marks.end(), [&](const Mark& m) { return m.exit == name; })) {
+                    mark(Landing, p->second, -1);
+                    if (p->second.y > -500) leads(name, from);
+                }
+            }
         for (const char* end : kVersions)
             for (const Placed& p : solids[id + end])
                 if (goal(p.name) && stars.insert(p.name).second) star(p.name, p.at, 0);
@@ -1861,8 +1830,6 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                 if (starts(p.id, "REAL_WASHER") && european != starts(language, "EU_")) continue;
                 if (const int32_t f = things[id + end][p.name]; f < 0 || found.insert(f).second) mark(Thing, p.at, f);
             }
-        for (const Way& w : exits)
-            if (at.count(w.name)) placed.insert(id + ':' + w.name);
         constexpr const char* kGroups[] = {"", "_A", "_B", "_PM", "_A_PM"};
         bool together = false;
         for (const char* end : kGroups)
@@ -2055,10 +2022,12 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         }
         for (auto [p, taken] : uncounted) mark(Spot, p, taken, 0, 'S');
         for (const auto& [name, taken] : extra[id])
-            if (starts(name, "WhiteKNP") && std::none_of(std::begin(kFinds), std::end(kFinds), [&](const Sign& k) { return id == k.room && k.kind >= item(53) && k.kind <= item(57) && "White" + std::string(k.exit) == name; }))
+            if (starts(name, "WhiteKNP"))
                 for (const char* end : kVersions)
                     for (const Placed& p : people[id + end])
-                        if ("White" + p.name == name && (p.at.x || p.at.z)) mark(Find, p.at, taken, 0, 'S');
+                        if (("White" + p.name == name || (starts(p.name, "KNP_w") && "WhiteKNP" + p.name.substr(5) == name)) && (p.at.x || p.at.z)) mark(Find, p.at, taken, 0, 'S');
+        for (const Drained& k : kDrained)
+            if (id == k.room) mark(Find, k.at, k.flag, 0, 'S', rules(k.when, flag, score));
         for (const Sign& k : kFinds)
             if (id == k.room) mark(Find, *k.exit ? place(k.exit) : k.at, -1, 0, k.kind, rules(k.when, here, score));
         for (const char* end : kVersions) {
@@ -2095,40 +2064,15 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
             for (const Mark& m : room.marks)
                 for (int k = 0; k < 3 && m.kind == Exit && m.at[1] > kNowhere; k += 2) room.lo[k] = std::min(room.lo[k], m.at[k] - 2), room.hi[k] = std::max(room.hi[k], m.at[k] + 2);
         }
-        index[id] = (int)out.rooms.size();
         out.rooms.push_back(std::move(room));
     }
     if (out.rooms.empty()) return false;
 
-    std::vector<int> cell(out.rooms.size());
-    int cells = 0;
-    for (const auto& [id, i] : index) {
-        auto front = id.back() == 'R' ? index.find(id.substr(0, id.size() - 1)) : index.end();
-        if (front != index.end()) out.rooms[i].front = front->second;
-        cell[i] = front == index.end() ? cells++ : cell[front->second];
-    }
-    std::vector<Link> links;
-    std::set<std::pair<int, int>> joined, near;
-    for (const auto& [id, exits] : ways) {
-        auto a = index.find(id);
-        if (a == index.end()) continue;
-        for (const Way& w : exits) {
-            auto b = index.find(base(w.to));
-            if (b == index.end() || b == a || (event(w.name) && !starts(w.name, "Evt")) || !(starts(w.kind, kEvent) || placed.count(id + ':' + w.name) || placed.count(w.to))) continue;
-            joined.insert(std::minmax(a->second, b->second));
-            const int from = cell[a->second], to = cell[b->second];
-            if (from == to || !near.insert(std::minmax(from, to)).second) continue;
-            float turn = w.angle * 3.14159265f / 180;
-            links.push_back({from, to, std::sin(turn), std::cos(turn)});
-        }
-    }
-    arrange(out.rooms, cell, cells, links, aspect);
-    out.links.assign(joined.begin(), joined.end());
-
     const std::string small = lower(course);
-    out.name = level_name(content + "/messages/" + language + "/WorldMap.msbt.lz", "Wld_Fld_" + course);
+    out.name = words(gameDir, language, "WorldMap", "Wld_Fld_" + course);
     out.visited = flag("gf_ext_visit_" + small);
     if (course[1] == 'B') out.bigStar = flag(std::string("gf_ext_get") + small[0] + "_penkistar");
+    for (const std::string& when : asked) out.asked.push_back(rules(when, flag, score));
     for (const Found& f : kFound)
         for (int n = f.first; course == f.course && n <= f.last; n++) {
             Toad toad{kTeamKind[f.team], heads(f.team, n), {{{kRescue + 64 * f.team + n, 1, 3}}}};
@@ -2140,90 +2084,5 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
 } catch (const std::exception&) {
     out = {};
     return false;
-}
-
-std::vector<uint8_t> pack(const Map& map) {
-    std::vector<uint8_t> out;
-    auto number = [&](uint32_t v) { out.insert(out.end(), {(uint8_t)(v >> 24), (uint8_t)(v >> 16), (uint8_t)(v >> 8), (uint8_t)v}); };
-    auto real = [&](float f) {
-        uint32_t v;
-        memcpy(&v, &f, 4);
-        number(v);
-    };
-    auto string = [&](const std::string& s) {
-        number((uint32_t)s.size());
-        out.insert(out.end(), s.begin(), s.end());
-    };
-    auto list = [&](const std::vector<int32_t>& v) {
-        number((uint32_t)v.size());
-        for (int32_t i : v) number((uint32_t)i);
-    };
-    auto rules = [&](const When& when) {
-        number((uint32_t)when.size());
-        for (const auto& all : when) {
-            number((uint32_t)all.size());
-            for (const Rule& w : all) number((uint32_t)w.what), number((uint32_t)w.least), number((uint32_t)w.most);
-        }
-    };
-    constexpr uint32_t kSame = 0xFFFFFFFF;
-    auto ground = [&](const Ground& g, const Ground* before) {
-        for (float f : g.lo) real(f);
-        for (float f : g.hi) real(f);
-        if (before && before->floor == g.floor) {
-            number(kSame);
-        } else {
-            number((uint32_t)g.floor.size());
-            for (float f : g.floor) real(f);
-        }
-        for (AreaKind k : g.kinds) number(k);
-    };
-    string(map.name);
-    number((uint32_t)map.visited), number((uint32_t)map.bigStar);
-    number((uint32_t)map.toads.size());
-    for (const Toad& t : map.toads) number((uint32_t)(uint8_t)t.kind), number((uint32_t)t.many), rules(t.when);
-    list(map.cards);
-    number((uint32_t)map.links.size());
-    for (auto [a, b] : map.links) number((uint32_t)a), number((uint32_t)b);
-    number((uint32_t)map.rooms.size());
-    for (const Room& r : map.rooms) {
-        string(r.id);
-        number((uint32_t)r.column), number((uint32_t)r.row), number((uint32_t)r.front);
-        number((uint32_t)r.marks.size());
-        for (const Mark& m : r.marks) {
-            number(m.kind), number((uint32_t)(uint8_t)m.colour), number((uint32_t)m.flag);
-            for (float f : m.at) real(f);
-            real(m.angle);
-            rules(m.when);
-        }
-        number((uint32_t)r.people.size());
-        for (const Person& p : r.people) string(p.name), number((uint32_t)(uint8_t)p.kind), rules(p.when);
-        number((uint32_t)r.healing.size());
-        for (const Healing& h : r.healing) {
-            string(h.person);
-            for (float f : h.at) real(f);
-            rules(h.when);
-        }
-        for (const auto* all : {&r.pipes, &r.bars}) {
-            number((uint32_t)all->size());
-            for (const Pipe& p : *all) {
-                for (float f : p.from) real(f);
-                for (float f : p.to) real(f);
-                rules(p.when);
-            }
-        }
-        number(r.side);
-        list(r.signs);
-        number((uint32_t)r.solids.size());
-        for (const Solid& s : r.solids) {
-            rules(s.when);
-            number((uint32_t)s.floor.size());
-            for (float f : s.floor) real(f);
-        }
-        ground(r, nullptr);
-        number((uint32_t)r.changes.size());
-        for (const auto& when : r.changes) rules(when);
-        for (const Ground& g : r.changed) ground(g, &r);
-    }
-    return out;
 }
 }

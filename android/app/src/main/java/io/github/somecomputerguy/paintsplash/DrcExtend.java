@@ -627,10 +627,6 @@ final class DrcExtend {
             else if (cover(Native.drcScreen()) && hud.ready(getWidth(), getHeight())) map = 1;
         }
 
-        void spare() {
-            if (hud != null) hud.spare();
-        }
-
         @Override
         protected void onDetachedFromWindow() {
             super.onDetachedFromWindow();

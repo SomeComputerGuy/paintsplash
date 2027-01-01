@@ -116,7 +116,6 @@ final class DrcDisplay implements DisplayManager.DisplayListener {
         memoryLow = low;
         if (low && screen == null) dropArt();
         if (!low || screen == null) return;
-        if (screen.extendView != null) screen.extendView.spare();
         if (!extended() && !screen.lineWanted()) MenuLineup.release();
     }
 

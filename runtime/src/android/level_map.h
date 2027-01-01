@@ -6,7 +6,7 @@
 #include "level_room.h"
 
 namespace level_map {
-enum Kind : uint8_t { Spot, Exit, Star, Thing, Save, Bonus, Hiding, Standing, Door, Site, Find };
+enum Kind : uint8_t { Spot, Exit, Star, Thing, Save, Bonus, Hiding, Standing, Door, Site, Find, Landing };
 struct Rule {
     int32_t what, least, most;
 };
@@ -17,6 +17,7 @@ struct Mark {
     int32_t flag;
     float at[3], angle;
     When when;
+    std::string exit, to;
 };
 struct Person {
     std::string name;
@@ -49,7 +50,6 @@ struct Solid {
 };
 struct Room : Ground {
     std::string id;
-    int column = 0, row = 0, front = -1;
     bool side = false;
     std::vector<Mark> marks;
     std::vector<Person> people;
@@ -63,11 +63,11 @@ struct Room : Ground {
 struct Map {
     std::string name;
     std::vector<Room> rooms;
-    std::vector<std::pair<int, int>> links;
     int32_t visited = -1, bigStar = -1;
     std::vector<Toad> toads;
     std::vector<int32_t> cards;
+    std::vector<When> asked;
 };
-bool load(const std::string& gameDir, const std::string& language, const std::string& course, float aspect, Map& out);
-std::vector<uint8_t> pack(const Map& map);
+bool load(const std::string& gameDir, const std::string& language, const std::string& course, const std::vector<std::string>& asked, Map& out);
+std::string words(const std::string& gameDir, const std::string& language, const std::string& file, const std::string& label);
 }

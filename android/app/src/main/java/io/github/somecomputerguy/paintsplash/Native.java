@@ -111,8 +111,14 @@ final class Native {
     static native boolean gameMenu();
     static native int easySelect();
     static native String menuSign();
-    static native boolean levelState(byte[] out);
-    static native byte[] levelMap(String gameDir, String language, String course, float aspect);
+    static native long levelPageOpen(LevelHud owner, String gameDir, String folder, String language, boolean all);
+    static native void levelPageClose(long page);
+    static native int levelPageStep(long page, int w, int h);
+    static native float[] levelPageDraw(long page, float seconds);
+    static native float[] levelPageButton(long page, boolean game, boolean down, float l, float t, float w, float h);
+    static native boolean levelPageImage(long page, int id, int[] size, android.graphics.Bitmap into);
+    static native void levelPageSpots(long page, float[] gameSettingsFreeUnitSize);
+    static native boolean levelPageTouch(long page, int action, float x, float y);
     static native void setDrcTouch(boolean down, float u, float v);
     static native void setPaused(boolean paused);
     static native void setMenuPause(boolean on);

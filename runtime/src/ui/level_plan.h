@@ -1,21 +1,20 @@
 #pragma once
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <limits>
-#include <map>
-#include <optional>
-#include <set>
 #include <string>
 #include <vector>
 
 #include "../android/level_map.h"
 #include "../level.h"
+#include "level_layout.h"
 #include "raster.h"
 
 namespace ui::level_plan {
 
 constexpr float kNowhere = -1000, kLeast = -std::numeric_limits<float>::max(), kMost = std::numeric_limits<float>::max();
-constexpr uint32_t kPaper = 0xE6D9B4, kPath = 0x826446;
+constexpr uint32_t kPaper = 0xE6D9B4, kCardPaper = 0xF8EED2, kPath = 0x826446;
 constexpr int kSteps = 9;
 using Tones = std::array<uint32_t, 3>;
 
@@ -24,7 +23,17 @@ uint32_t mix(uint32_t a, uint32_t b, float t);
 
 class State {
 public:
-    bool poll() { return level::state(raw_); }
+    bool poll() {
+        uint8_t was[level::kStateSize];
+        std::copy(std::begin(raw_), std::end(raw_), was);
+        const bool named = level::state(raw_);
+        const auto same = [&](size_t from, size_t to) { return std::equal(was + from, was + to, raw_ + from); };
+        bool still = same(0, level::kPlacedAt) && same(level::kCountAt, level::kPeopleAt) && same(level::kScoresAt, level::kStateSize);
+        for (size_t at = level::kPeopleAt; still && at < level::kScoresAt; at += level::kPerson) still = same(at, at + level::kPerson - 12);
+        changes_ += !still;
+        return named;
+    }
+    unsigned changes() const { return changes_; }
     std::string map() const { return text(0, level::kMapName); }
     bool placed() const { return raw_[level::kPlacedAt] != 0; }
     bool elsewhere() const { return raw_[level::kElsewhereAt] != 0; }
@@ -43,6 +52,7 @@ private:
     uint32_t number(size_t at) const;
     float real(size_t at) const;
     uint8_t raw_[level::kStateSize] = {};
+    unsigned changes_ = 0;
 };
 
 struct Room {
@@ -56,7 +66,6 @@ struct Room {
     void stand(int which);
     bool known() const;
     bool near(float x, float z) const;
-    bool behind() const { return map->front >= 0; }
 };
 
 struct Plan;
@@ -69,6 +78,7 @@ public:
     const std::vector<float>& cuts() const { return cuts_; }
     void top(double (&size)[level_map::DeepSand + 1]) const;
     int storey(float x, float y, float z, int was, float slack) const;
+    float height(float x, float y, float z) const;
     bool hides(const Plan& plan, float x, float y, float z) const;
     std::vector<uint8_t> fate(int storey) const;
 
@@ -91,8 +101,6 @@ struct Plan {
     std::vector<uint8_t> fate;
     int storey = 0;
     float scale = 1, x = 0, z = 0;
-    std::map<const Room*, std::array<float, 4>> corners;
-    std::optional<std::array<float, 2>> beyond;
 
     float px(float world_x) const { return (world_x - x) * scale; }
     float py(float world_z) const { return (world_z - z) * scale; }
@@ -103,14 +111,9 @@ level_map::AreaKind usual(const double (&size)[level_map::DeepSand + 1]);
 Plan room_plan(const Room& room, const Storeys& storeys, int storey, int area, level_map::AreaKind usual, float w, float h, float unit);
 std::array<ImagePtr, 4> edges(const Raster& back, float x, float y, float w, float h, float wide);
 
-struct Overview {
-    const std::vector<Room>& rooms;
-    const std::vector<std::pair<int, int>>& links;
-    int area;
-    level_map::AreaKind usual;
-    float w, h, unit;
-    Rect cell(const Room& room) const;
-};
-Plan overview(const Overview& of, const Room* current, const std::set<int>& known, bool all, const ImagePtr& question);
+void lay(Raster& to, const Room& room, const level_layout::Piece& piece, const level_layout::Place& place, int area, level_map::AreaKind usual, float unit, bool present);
+inline bool above(level_layout::Line l) { return l == level_layout::Dots || l == level_layout::Fall; }
+void polygon(Raster& to, const level_layout::Points& points, uint32_t fill, int area, float unit);
+void line(Raster& to, const level_layout::Points& way, level_layout::Line kind, float wide, int area, float unit);
 
 }  // namespace ui::level_plan
