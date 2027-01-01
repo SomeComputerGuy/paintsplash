@@ -389,6 +389,7 @@ private:
             now->gone = r != folders::Result::Done && !now->stop && !folders::holds(folders::Kind::Game, now->job.from);
             return std::optional(r);
         });
+        folders::Result result = folders::Result::Stopped;
         ui::SetupPage page;
         page.status = text("folder_copying");
         const std::string info = text("pc_extract_info");  // the rest of it is about going on with an archive
@@ -396,8 +397,10 @@ private:
             [&] {
                 while (!ready(running) && !now->stop) running.wait_for(kLook);
                 running.wait_for(kStuck);
+                if (ready(running)) result = running.get().value_or(folders::Result::NotWritten);
+                std::error_code e;
+                if (result != folders::Result::Done || now->stop) fs::remove_all(made.parent_path(), e);  // takes long late in the copy
             }, [&] { now->stop = true; }});
-        const auto result = ready(running) ? running.get().value_or(folders::Result::NotWritten) : folders::Result::Stopped;
         Next next = end == Stage::Work::Closed ? Next::Closed : Next::Ask;
         if (end == Stage::Work::Done) {
             if (result == folders::Result::Done && put_in_place(made)) next = Next::Ready;

@@ -147,7 +147,7 @@ Have one of these, or another Android device? Tell us how it went!
 <summary><b>4. Pick your game and play</b></summary>
 
 - **Pick the file:** choose your `.wua` file, or on a computer your decrypted game folder.
-  - **Network drive:** on a computer, a game folder that you choose in the app, or drop on its window, is copied to the computer once if it's on a network drive. After that, the drive isn't needed. The Flatpak only copies from drives it can see (see step 3); a game on any other drive is played from there. A folder that Paint Splash is started with (by a shortcut or a launcher, or dropped on the program's file) is played from where it is.
+  - **Network drive:** on a computer, a game folder that you choose when you set up the game, or drop on the setup page, is copied to the computer once if it's on a network drive. After that, the drive isn't needed. The Flatpak only copies from drives it can see (see step 3); a game on any other drive is played from there. A folder that you set under **Settings > Game > Folders**, or that Paint Splash is started with (by a shortcut or a launcher, or dropped on the program's file), is played from where it is.
   - **Computer:** you can also drop it on the window.
   - **TV:** you can also copy it into the folder the app shows you.
 - **First-time setup:** the app prepares the game for your device.
