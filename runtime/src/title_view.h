@@ -43,7 +43,6 @@ bool drawn(char scene);
 bool once();
 void set_once(bool on);
 float lift();
-float icon_up();
 int state();
 bool unseen();
 float taller();

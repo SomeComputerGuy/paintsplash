@@ -5,7 +5,7 @@
 #include <vector>
 
 namespace one_picture {
-// Only our own setting decides whether the game draws one picture (its Off-TV Play) or two. Its buttons for that do nothing, and
+// Only our own setting decides whether the game draws one picture (its Off-TV Play) or two. Its buttons for that do nothing, its sign for them at the title stays hidden, and
 // what the player chose on a console stays in the save file as it is.
 extern const char* const kPatch;
 

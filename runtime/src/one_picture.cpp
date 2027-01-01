@@ -129,11 +129,13 @@ const char* const kPatch = R"ASM([ColorSplashUSv0]
 moduleMatches = 0x7467d6cf
 0x0241DC80 = b 0x0241DCBC
 0x0241DD04 = b 0x0241DE40
+0x0243F900 = blr
 0x0243FE68 = b 0x0243FF88
 [ColorSplashEUv0]
 moduleMatches = 0xca6b9a52
 0x0241DD5C = b 0x0241DD98
 0x0241DDE0 = b 0x0241DF1C
+0x0243F9DC = blr
 0x0243FF44 = b 0x02440064
 )ASM";
 }
