@@ -28,6 +28,7 @@ namespace {
 constexpr uint64_t kBlock = 0x10000;  // uncompressed bytes per data block
 constexpr uint32_t kBlocksPerRecord = 16, kRecordSize = 8 + 2 * kBlocksPerRecord;
 constexpr uint32_t kFooterSize = 0x90, kMagic = 0x169F52D6, kVersion = 0x61BF3A01;
+constexpr uint32_t kMostNames = 64u << 20;  // bytes, of all paths together
 constexpr uint64_t kDropStride = 64u << 20;
 constexpr uint64_t kPage = 4096;
 constexpr uint64_t kSomeBytes = 128u << 20;
@@ -139,15 +140,19 @@ bool Archive::block_at(uint64_t i, uint64_t& pos, uint32_t& size) const {
     return pos <= dataSize_ && size <= dataSize_ - pos;
 }
 
-void Archive::collect(const std::vector<Node>& tree, uint32_t dir, const std::string& prefix, int depth) {
-    if (depth > 32) return;
+bool Archive::collect(const std::vector<Node>& tree, uint32_t dir, const std::string& prefix, int depth, Visited& visited) {
+    if (depth > 32) return true;
     const Node& d = tree[dir];
     for (uint64_t c = d.a; c < d.a + d.b && c < tree.size(); c++) {
         const Node& n = tree[c];
         std::string path = prefix + n.name;
+        if (visited.nodes[c] || path.size() > visited.left) return false;
+        visited.nodes[c] = true;
+        visited.left -= path.size();
         if (n.file) files_.push_back({path, n.a, n.b});
-        else collect(tree, (uint32_t)c, path + "/", depth + 1);
+        else if (!collect(tree, (uint32_t)c, path + "/", depth + 1, visited)) return false;
     }
+    return true;
 }
 
 bool Archive::open(int fd, std::string& err) {
@@ -192,12 +197,15 @@ bool Archive::open(int fd, std::string& err) {
                out.find('\0') == std::string::npos;
     };
     std::vector<Node> tree(raw.size() / 16);
+    Visited visited{std::vector<bool>(tree.size()), kMostNames};
+    size_t letters = 0;
     for (size_t i = 0; i < tree.size(); i++) {
         const uint8_t* e = raw.data() + i * 16;
         uint32_t tn = be32(e);
         Node& n = tree[i];
         n.file = tn >> 31;
         if (!name_at(tn & 0x7FFFFFFF, n.name) && i != 0) return err = "the archive's file names are damaged", false;
+        if ((letters += n.name.size()) > kMostNames) return err = "the archive is damaged", false;
         if (n.file) {
             n.a = be32(e + 4) | (uint64_t)be16(e + 14) << 32;  // offset
             n.b = be32(e + 8) | (uint64_t)be16(e + 12) << 32;  // size
@@ -230,6 +238,7 @@ bool Archive::open(int fd, std::string& err) {
         return n;
     };
     const Node& root = tree[0];
+    visited.nodes[0] = true;
     const Node* bestTitle = nullptr;
     std::vector<File> bestFiles;
     for (int pass = 0; pass < 2 && !bestTitle; pass++) {
@@ -243,7 +252,7 @@ bool Archive::open(int fd, std::string& err) {
             if (zeroTitle != (pass == 1)) continue;
             if (!zeroTitle && t.name.compare(0, 8, "00050000") != 0) continue;
             files_.clear();
-            collect(tree, (uint32_t)c, "", 0);
+            if (!collect(tree, (uint32_t)c, "", 0, visited)) return files_.clear(), err = "the archive is damaged", false;
             int rank = 3;
             for (auto& f : files_)
                 if (is_rpx_path(f.path)) rank = rank < rpx_rank(f.path) ? rank : rpx_rank(f.path);

@@ -28,10 +28,14 @@ private:
         std::string name;
         uint64_t a, b;  // file: offset, size; directory: first child, count
     };
+    struct Visited {
+        std::vector<bool> nodes;  // a second time only in a damaged tree, which may have no end
+        size_t left;              // for the paths
+    };
     bool read(uint64_t offset, void* out, size_t n) const;
     // the file position and stored size of data block `i`
     bool block_at(uint64_t i, uint64_t& pos, uint32_t& size) const;
-    void collect(const std::vector<Node>& tree, uint32_t dir, const std::string& prefix, int depth);
+    bool collect(const std::vector<Node>& tree, uint32_t dir, const std::string& prefix, int depth, Visited& visited);
 
     int fd_ = -1;
     uint64_t dataOffset_ = 0, dataSize_ = 0;

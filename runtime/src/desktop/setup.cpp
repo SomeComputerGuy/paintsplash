@@ -9,6 +9,7 @@
 #include <fstream>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <thread>
 #include <vector>
 
@@ -101,24 +102,35 @@ private:
     };
 
     static bool is_game(const fs::path& file, const fs::path& look, const std::function<bool()>& stop) {
-        const int fd = ::open(file.string().c_str(), O_RDONLY | O_CLOEXEC);
-        if (fd < 0) return false;
+        const struct File {
+            int fd;
+            ~File() { if (fd >= 0) ::close(fd); }
+        } opened{::open(file.string().c_str(), O_RDONLY | O_CLOEXEC)};
+        if (opened.fd < 0) return false;
         disc::Archive archive;
         std::string error;
         release::Id id;
-        bool ok = archive.open(fd, error);
+        bool ok = archive.open(opened.fd, error);
         if (ok && !archive.title_id().empty()) ok = release::of_title(strtoull(archive.title_id().c_str(), nullptr, 16), id);
-        ok = ok && right_game(archive, look, stop);
-        ::close(fd);
-        return ok;
+        return ok && right_game(archive, look, stop);
     }
 
     static void run(Now& now, const fs::path& look, const std::vector<fs::path>& drives) {
+        try {
+            look_for(now, look, drives);
+        } catch (const std::exception& e) {  // the files are not the player's choice: what was found until then counts
+            LOG("[setup] search: %s", e.what());
+        }
+        now.done = true;
+    }
+
+    static void look_for(Now& now, const fs::path& look, const std::vector<fs::path>& drives) {
         std::vector<std::pair<fs::path, int>> from = {{browse::downloads(), 2}};
         std::vector<fs::path> tops = drives;
         tops.insert(tops.begin(), browse::home());
         for (const fs::path& top : tops) from.push_back({top / "Emulation" / "roms" / "wiiu", 2});
         for (const fs::path& top : tops) from.push_back({top, kSearchDepth - 1});
+        std::erase_if(from, [](const auto& top) { return browse::is_remote(top.first); });
         const auto end = std::chrono::steady_clock::now() + kSearchTime;
         const auto stop = [&] { return now.stop || std::chrono::steady_clock::now() > end; };
         browse::search(from, [&](const fs::path& at, bool folder) {
@@ -126,7 +138,6 @@ private:
             if (folder ? has_game_folders(at) && of_game(at.string()) : is_wua(at) && is_game(at, look, stop)) now.found.push_back(at);
             return folder && (has_game_folders(at) || at.filename() == "steamapps") ? browse::Go::Past : browse::Go::On;
         });
-        now.done = true;
     }
 
     const fs::path look_;
@@ -160,7 +171,7 @@ public:
             if (fs::exists(at, e)) next = take(at);
             else problem_ = text("pc_not_found", {at});
         }
-        if (next == Next::Ask && browse::only_ours() && !stage_.windowless()) finder_.start();
+        if (next == Next::Ask && !stage_.windowless() && browse::only_ours()) finder_.start();
         while (next == Next::Ask) next = welcome();
         game = game_;
         return next == Next::Ready;
@@ -217,8 +228,10 @@ private:
             game_ = present_;
             return Next::Ready;
         }
+        std::optional<browse::Walk>& walk = pressed == 1 ? folder_ : archive_;
+        if (!walk) walk.emplace(pressed == 1 ? browse::Question{browse::Want::Folder} : browse::Question{browse::Want::File, {"wua"}});
         std::string path;
-        switch (stage_.choose(p, p.buttons[(size_t)pressed].text, pressed == 1 ? folder_ : archive_, path)) {
+        switch (stage_.choose(p, p.buttons[(size_t)pressed].text, *walk, path)) {
         case Stage::kClosed: return Next::Closed;
         case Stage::kDropped: return drop(path);
         case 0: return take(path);
@@ -353,7 +366,7 @@ private:
     Stage& stage_;
     fs::path data_;
     Finder finder_;
-    browse::Walk archive_{{browse::Want::File, {"wua"}}}, folder_{{browse::Want::Folder}};  // stay where the player was
+    std::optional<browse::Walk> archive_, folder_;  // stay where the player was
     std::string problem_, game_, present_;
 };
 

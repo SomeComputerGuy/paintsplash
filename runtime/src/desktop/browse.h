@@ -42,10 +42,11 @@ std::filesystem::path home();
 std::filesystem::path backups();  // where a Flatpak may write: its folder in Documents, or else its own
 
 std::vector<std::filesystem::path> drives();                   // cards too
+bool is_remote(const std::filesystem::path& path);             // may hang when touched: its server can be away
 std::filesystem::path downloads();
 std::filesystem::path real(const std::filesystem::path& path);  // without links: those of a card go with its slot
 
-// Goes through the folders without the hidden ones, all of one depth before the next
+// Goes through the folders without the hidden ones, all of one depth before the next. Not into a network drive, unless it starts there
 enum class Go { On, Past, Stop };  // Past: not into this folder
 using Visit = std::function<Go(const std::filesystem::path& path, bool folder)>;
 void search(const std::vector<std::pair<std::filesystem::path, int>>& from, const Visit& visit);  // int: how deep
