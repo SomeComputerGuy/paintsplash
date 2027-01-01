@@ -36,6 +36,7 @@ size_t g_places_at = 0;  // how deep the page with the places is
 size_t g_below = 0;      // how deep the page under the list is
 bool g_ours = false;
 std::string g_hint;
+std::filesystem::path g_late;  // the open folder, while it is still being read
 std::vector<std::filesystem::path> g_drives;
 
 void SDLCALL chosen(void* data, const char* const* files, int) {
@@ -49,7 +50,7 @@ void SDLCALL chosen(void* data, const char* const* files, int) {
 void take(const Asked& asked, size_t depth, const std::filesystem::path& path) {
     g_places_at = 0;
     g_view.back_to(depth);
-    const std::filesystem::path at = browse::real(path);
+    const std::filesystem::path at = browse::chosen(path);
     asked.then({(asked.name.empty() ? at : at / asked.name).string()});
 }
 
@@ -58,6 +59,7 @@ void show(const Asked& asked, size_t depth, std::filesystem::path folder) {
     g_view.open([=] {
         const browse::Page page = folder.empty() ? browse::places(asked.question) : browse::look(folder, asked.question);
         if (folder.empty()) g_drives = browse::drives();
+        g_late = page.late ? folder : std::filesystem::path();
         std::vector<Row> rows = {{.kind = Row::Title, .label = asked.title}};
         g_hint = controls::list_hint(pad::last());
         for (const std::string& words : {page.where, page.note, g_hint})
@@ -131,6 +133,10 @@ void tick() {
     static Uint64 next = 0;
     const bool list = g_view.depth() > g_below;
     if (g_ours && !g_view.asking() && !list) g_ours = false;
+    if (g_ours && !g_view.asking() && !g_late.empty() && browse::arrived(g_late)) {
+        g_late.clear();
+        g_view.refill();
+    }
     if (g_ours && !g_view.asking() && SDL_GetTicks() >= next) {
         next = SDL_GetTicks() + browse::kAgain;
         if ((g_view.depth() == g_places_at && browse::drives() != g_drives) || controls::list_hint(pad::last()) != g_hint) g_view.refill();

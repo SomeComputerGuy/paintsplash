@@ -503,6 +503,7 @@ int Stage::look_for(const std::string& title, browse::Walk& walk, std::string& p
         page.buttons = {{ui::text("opt_back"), ui::Button::Cancel}};
         for (const browse::Entry& e : found.entries) page.lines.push_back({e.name, found.where.empty() ? e.path.string() : "", e.folder});
         const int result = ask(page, [&, next = SDL_GetTicks() + browse::kAgain]() mutable {
+            if (found.late && walk.changed(found)) return false;
             if (SDL_GetTicks() < next) return true;
             next = SDL_GetTicks() + browse::kAgain;
             return !walk.changed(found) && list_hint() == hint;
@@ -518,7 +519,7 @@ int Stage::look_for(const std::string& title, browse::Walk& walk, std::string& p
             continue;
         }
         const browse::Entry& e = found.entries[(size_t)result - 1];
-        if (walk.choose(result - 1, e)) return path = browse::real(e.path).string(), 0;
+        if (walk.choose(result - 1, e)) return path = browse::chosen(e.path).string(), 0;
     }
 }
 

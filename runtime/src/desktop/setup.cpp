@@ -32,6 +32,7 @@ using ui::text;
 constexpr uint64_t kSetupSpace = 300ull << 20, kMegabyte = 1 << 20;
 constexpr int kSearchDepth = 4;  // Emulation/roms/wiiu/roms
 constexpr size_t kMostFound = 8;
+constexpr Uint64 kAtOnce = 150;  // ms: a choice looked at by then needs no page in between
 constexpr std::chrono::seconds kSearchTime{6};
 
 std::string read_line(const fs::path& file) {
@@ -241,14 +242,40 @@ private:
 
     Next drop(const std::string& path) { return places::out_of_reach(path) ? refuse(text("pc_out_of_reach", {path})) : take(path); }
 
+    struct Seen {
+        bool folder = false, there = false;
+        fs::path game, archive;
+        std::atomic<bool> done{false};
+    };
+
     Next take(const std::string& path) {
-        std::error_code e;
         problem_.clear();
-        if (!fs::is_directory(path, e)) return fs::exists(path, e) ? unpack(path) : refuse(text("pc_not_found", {path}));
-        const fs::path game = find(path, false);
-        if (!game.empty()) return use(game);
-        const fs::path archive = find(path, true);
-        return archive.empty() ? refuse(text("pc_folder_bad")) : unpack(archive.string());
+        const auto seen = std::make_shared<Seen>();
+        const auto see = [seen, path] {
+            std::error_code e;
+            seen->folder = fs::is_directory(path, e);
+            seen->there = seen->folder || fs::exists(path, e);
+            if (seen->folder) seen->game = find(path, false);
+            if (seen->folder && seen->game.empty()) seen->archive = find(path, true);
+            seen->done = true;
+        };
+        if (stage_.is_open()) {  // on a thread of its own: a network drive can take its time, or not answer at all
+            std::thread(see).detach();
+            for (const Uint64 start = SDL_GetTicks(); !seen->done && SDL_GetTicks() - start < kAtOnce;) SDL_Delay(1);
+            if (!seen->done) {
+                ui::SetupPage page;
+                page.words = text("pick_late");
+                page.back = 0;
+                page.buttons = {{text("opt_back"), ui::Button::Cancel}};
+                if (stage_.ask(page, [&] { return !seen->done; }) == Stage::kClosed) return Next::Closed;
+                if (!seen->done) return Next::Ask;
+            }
+        } else {
+            see();
+        }
+        if (!seen->folder) return seen->there ? unpack(path) : refuse(text("pc_not_found", {path}));
+        if (!seen->game.empty()) return use(seen->game);
+        return seen->archive.empty() ? refuse(text("pc_folder_bad")) : unpack(seen->archive.string());
     }
 
     bool complete(const fs::path& game, Next& next) {

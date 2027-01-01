@@ -17,6 +17,7 @@
     <string name="pick_save">Hier speichern</string>
     <string name="pick_empty">In diesem Ordner gibt es nichts zur Auswahl.</string>
     <string name="pick_gone">Dieser Ordner kann nicht gelesen werden. Ist die Karte oder das Laufwerk noch verbunden?</string>
+    <string name="pick_late">Warten auf das Laufwerk. Ein Netzlaufwerk startet vielleicht noch, oder es ist ausgeschaltet.</string>
     <string name="pc_folder_bad">In diesem Ordner ist kein Spiel. Nötig sind die Ordner code, content und meta oder ein Archiv (.wua).</string>
     <string name="pc_incomplete">Das ist wahrscheinlich eine unvollständige Kopie des Spiels. Du kannst fortfahren, aber das Spiel kann abstürzen. Eine vollständige Kopie behebt das.</string>
     <string name="pc_wrong_game">Das ist nicht Paper Mario: Color Splash für Wii U oder keine Version, die Paint Splash spielen kann.</string>

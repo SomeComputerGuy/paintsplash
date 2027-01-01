@@ -34,6 +34,7 @@ struct Entry {
 struct Page {
     std::string where, note;  // where: empty for the places to start at
     std::vector<Entry> entries;
+    bool late = false;  // the folder is still being read
     bool same(const Page& other) const;
 };
 
@@ -41,10 +42,11 @@ bool only_ours();
 std::filesystem::path home();
 std::filesystem::path backups();  // where a Flatpak may write: its folder in Documents, or else its own
 
-std::vector<std::filesystem::path> drives();                   // cards too, no network drives
-bool is_remote(const std::filesystem::path& path);             // on a network drive: hangs when touched while its server is away
+std::vector<std::filesystem::path> drives();                   // cards too
+bool is_remote(const std::filesystem::path& path);             // may hang when touched: its server can be away
 std::filesystem::path downloads();
 std::filesystem::path real(const std::filesystem::path& path);  // without links: those of a card go with its slot
+std::filesystem::path chosen(const std::filesystem::path& path);  // the same, but one on a network drive as it is
 
 // Goes through the folders without the hidden ones, all of one depth before the next. Not into a network drive, unless it starts there
 enum class Go { On, Past, Stop };  // Past: not into this folder
@@ -53,6 +55,7 @@ void search(const std::vector<std::pair<std::filesystem::path, int>>& from, cons
 
 Page places(const Question& question);
 Page look(const std::filesystem::path& folder, const Question& question);
+bool arrived(const std::filesystem::path& folder);  // a late page can be looked at again
 
 class Walk {
 public:

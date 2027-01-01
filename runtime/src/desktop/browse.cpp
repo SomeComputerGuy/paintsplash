@@ -7,11 +7,16 @@
 #endif
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <deque>
 #include <fstream>
+#include <map>
+#include <memory>
 #include <set>
 #include <sstream>
+#include <thread>
 
 #include "../folders.h"
 #include "../ui/texts.h"
@@ -23,6 +28,10 @@ namespace {
 
 namespace fs = std::filesystem;
 using ui::text;
+
+using Clock = std::chrono::steady_clock;
+constexpr std::chrono::milliseconds kAtOnce{150};  // a folder read by then shows without a page in between
+constexpr std::chrono::seconds kFresh{2};           // an answer older than this is read again
 
 std::string name_of(const fs::path& path) {
     const auto name = path.filename().u8string();
@@ -59,16 +68,19 @@ struct Remote {
 
     static Remote now();
 
-    // is the path on one of them, also through links; touches none of them
-    bool has(const fs::path& path) const {
-        if (mounts.empty()) return false;
+    // the path without links if it is on one of them, or else nothing; touches none of them
+    fs::path find(const fs::path& path) const {
+        if (mounts.empty()) return {};
         std::deque<fs::path> left(path.begin(), path.end());
         fs::path at;
         for (int links = 0; !left.empty() && links < 40;) {
             const fs::path part = left.front();
             left.pop_front();
             at = part == ".." ? at.parent_path() : part.empty() || part == "." ? at : at / part;
-            if (mounts.contains(at)) return true;
+            if (mounts.contains(at)) {
+                for (const fs::path& p : left) at /= p;
+                return at;
+            }
             std::error_code e;
             const fs::path to = fs::read_symlink(at, e);
             if (e) continue;
@@ -76,7 +88,7 @@ struct Remote {
             at = at.parent_path();
             left.insert(left.begin(), to.begin(), to.end());
         }
-        return false;
+        return {};
     }
 };
 
@@ -107,15 +119,14 @@ Remote Remote::now() { return {}; }
 #endif
 
 struct Listing {
-    bool whole = false;
-    std::vector<fs::path> folders, files;
+    bool whole = false, late = false;
+    std::vector<fs::path> folders = {}, files = {}, remote = {};  // remote: not looked at, so either
 };
 
 void sort(std::vector<fs::path>& all) {
     std::sort(all.begin(), all.end(), [](const fs::path& a, const fs::path& b) { return small(name_of(a)) < small(name_of(b)); });
 }
 
-// Without what is on a network drive
 Listing list(const fs::path& folder, const Remote& remote) {
     Listing out;
     const fs::path in = remote.mounts.empty() ? folder : real(folder);
@@ -124,13 +135,38 @@ Listing list(const fs::path& folder, const Remote& remote) {
     for (; !e && it != end; it.increment(e)) {
         std::error_code ignored;
         if (name_of(it->path()).starts_with('.')) continue;
-        if (!remote.mounts.empty() && (remote.mounts.contains(in / it->path().filename()) || (it->is_symlink(ignored) && remote.has(it->path())))) continue;
-        if (it->is_directory(ignored)) out.folders.push_back(it->path());
+        if (!remote.mounts.empty() && (remote.mounts.contains(in / it->path().filename()) || (it->is_symlink(ignored) && !remote.find(it->path()).empty()))) out.remote.push_back(it->path());
+        else if (it->is_directory(ignored)) out.folders.push_back(it->path());
         else if (it->is_regular_file(ignored)) out.files.push_back(it->path());
     }
-    sort(out.folders);
-    sort(out.files);
+    for (auto* all : {&out.folders, &out.files, &out.remote}) sort(*all);
     out.whole = !e;
+    return out;
+}
+
+struct Reading {
+    Listing listing;
+    Clock::time_point at;
+    std::atomic<bool> done{false};
+};
+std::map<fs::path, std::shared_ptr<Reading>> g_reading;
+
+// On a thread of its own, so that the page goes on and the player can go back while a network drive or a sleeping disk takes its time.
+// A folder that still has not answered is not asked twice
+Listing read(const fs::path& folder, const Remote& remote) {
+    std::shared_ptr<Reading>& now = g_reading[folder];
+    if (!now || (now->done && Clock::now() - now->at > kFresh)) {
+        now = std::make_shared<Reading>();
+        std::thread([folder, remote, to = now] {
+            to->listing = list(folder, remote);
+            to->at = Clock::now();
+            to->done = true;
+        }).detach();
+        for (const auto start = Clock::now(); !now->done && Clock::now() - start < kAtOnce;) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    if (!now->done) return {.late = true};
+    const Listing out = std::move(now->listing);
+    g_reading.erase(folder);
     return out;
 }
 
@@ -145,19 +181,26 @@ std::vector<fs::path> find_drives() {
     std::vector<fs::path> out;
     const Remote remote = Remote::now();
     const auto add = [&](const fs::path& link) {
-        const fs::path at = real(link);
+        fs::path at = remote.find(link);
+        if (at.empty()) at = real(link);
         if (std::find(out.begin(), out.end(), at) == out.end()) out.push_back(at);
     };
     for (const fs::path base : {"/run/media", "/media", "/mnt"}) {
-        if (remote.has(base)) continue;
+        if (!remote.find(base).empty()) {
+            add(base);
+            continue;
+        }
         const Listing names = list(base, remote);
         for (const fs::path& name : names.folders) {
             if (is_disk(name, base)) {
                 add(name);
                 continue;
             }
-            for (const fs::path& at : list(name, remote).folders) add(at);
+            const Listing inside = list(name, remote);
+            for (const auto* all : {&inside.folders, &inside.remote})
+                for (const fs::path& at : *all) add(at);
         }
+        for (const fs::path& at : names.remote) add(at);
     }
     return out;
 }
@@ -165,6 +208,7 @@ std::vector<fs::path> find_drives() {
 // "NAME, 512 GB card"; Steam's own formatting gives no name, and then the folder has a long number
 std::string name_of_drive(const fs::path& at) {
     std::string name = name_of(at);
+    if (is_remote(at)) return name;
     if (name.starts_with("mmcblk") || (name.size() >= 9 && name.find_first_not_of("0123456789abcdefABCDEF-") == std::string::npos)) name.clear();
     std::error_code e;
     const auto space = fs::space(at, e);
@@ -189,7 +233,7 @@ fs::path home() {
 
 fs::path downloads() { return user_folder(SDL_FOLDER_DOWNLOADS, "Downloads"); }
 std::vector<fs::path> drives() { return find_drives(); }
-bool is_remote(const fs::path& path) { return Remote::now().has(path); }
+bool is_remote(const fs::path& path) { return !Remote::now().find(path).empty(); }
 
 fs::path real(const fs::path& path) {
     std::error_code e;
@@ -197,11 +241,13 @@ fs::path real(const fs::path& path) {
     return e ? path : at;
 }
 
+fs::path chosen(const fs::path& path) { return is_remote(path) ? path : real(path); }
+
 void search(const std::vector<std::pair<fs::path, int>>& from, const Visit& visit) {
     std::set<fs::path> seen;
     const Remote remote = Remote::now();
     for (const auto& [top, deep] : from) {
-        const bool by_hand = remote.has(top);
+        const bool by_hand = !remote.find(top).empty();
         std::deque<std::pair<fs::path, int>> next = {{real(top), deep}};
         for (; !next.empty(); next.pop_front()) {
             const auto [folder, left] = next.front();
@@ -233,7 +279,7 @@ Page places(const Question& q) {
     Page page;
     const auto add = [&](const std::string& name, const fs::path& at) {
         std::error_code e;
-        if (!is_remote(at) && fs::is_directory(at, e) && (!writes(q) || folders::writable(at))) page.entries.push_back({at, name, true});
+        if (is_remote(at) || (fs::is_directory(at, e) && (!writes(q) || folders::writable(at)))) page.entries.push_back({at, name, true});
     };
     for (const auto& [name, at] : q.also) add(name, at);
     add(text("pick_downloads"), downloads());
@@ -246,10 +292,15 @@ Page places(const Question& q) {
 }
 
 Page look(const fs::path& folder, const Question& q) {
-    Page page{places::shown(folder), "", {}};
-    auto [whole, folders, files] = list(folder, Remote::now());
+    const Remote remote = Remote::now();
+    const bool near = remote.find(folder).empty();
+    Page page{near ? places::shown(folder) : folder.string(), "", {}};
+    auto [whole, late, folders, files, unknown] = read(folder, near ? remote : Remote());
+    for (const fs::path& at : unknown) (fits(at, q) ? files : folders).push_back(at);
+    if (!unknown.empty()) sort(folders), sort(files);
     if (!whole && folders.empty() && files.empty()) {
-        page.note = text("pick_gone");
+        page.late = late;
+        page.note = text(late ? "pick_late" : "pick_gone");
         return page;
     }
     std::erase_if(files, [&](const fs::path& f) { return !fits(f, q); });
@@ -263,6 +314,11 @@ Page look(const fs::path& folder, const Question& q) {
     return page;
 }
 
+bool arrived(const fs::path& folder) {
+    const auto at = g_reading.find(folder);
+    return at != g_reading.end() && at->second->done;
+}
+
 Walk::Walk(Question question) : question_(std::move(question)) {
     const Page first = places(question_);
     if (first.entries.size() != 1) return;
@@ -272,8 +328,9 @@ Walk::Walk(Question question) : question_(std::move(question)) {
 
 bool Walk::changed(const Page& shown) const {
     std::error_code e;
+    if (shown.late) return arrived(at_.back().first);
     if (at_.empty()) return question_.want != Want::Save && question_.want != Want::NewPlace && !page().same(shown);
-    return !shown.entries.empty() && !fs::is_directory(at_.back().first, e);
+    return !shown.entries.empty() && !is_remote(at_.back().first) && !fs::is_directory(at_.back().first, e);
 }
 
 int Walk::line() const {
