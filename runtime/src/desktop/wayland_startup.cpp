@@ -99,7 +99,7 @@ const char* syncobj_support() {
     WaylandClient c{};
     RegistryInfo info;
     if (!display || !load(c) || !read_registry(c, display, info)) return "unknown";
-    g_fifo = info.fifo && !info.gnome;  // GNOME can keep such a picture back for good: its issue 5250, seen with 51.0
+    g_fifo = info.fifo && !info.gnome;  // GNOME can keep such a picture back: its issue 5250, seen with 51.0 on a virtual display
     return info.syncobj ? "yes" : "no";
 }
 

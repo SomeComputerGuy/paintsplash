@@ -1668,11 +1668,11 @@ namespace {
 // mailbox presentation falls out of step with the display (issue #54: a slideshow). Off: mailbox where offered
 std::atomic<bool> g_vsync{false}, g_vsync_chosen{false}, g_vsync_by_rate{false}, g_refresh_too_slow{false}, g_has_mailbox{true}, g_has_immediate{false};
 bool vsync_by_rate() { return g_vsync_by_rate.load() && !g_refresh_too_slow.load(); }
-// On Wayland a driver without wp_fifo_v1 (Mesa before 24.3) waits in the present itself, for as long as the window is not seen.
+// On Wayland a driver without wp_fifo_v1 (Mesa before 24.3.2) waits in the present itself, for as long as the window is not seen.
 // NVIDIA's can ask for a time minutes ahead once the window was hidden
 bool vsync_possible() {
     return !native_window::mailbox_never_tears() ||
-           (native_window::hidden_takes_fifo() && g_present_wait && R.driverID != VK_DRIVER_ID_NVIDIA_PROPRIETARY && R.props.driverVersion >= VK_MAKE_VERSION(24, 3, 0));
+           (native_window::hidden_takes_fifo() && g_present_wait && R.driverID != VK_DRIVER_ID_NVIDIA_PROPRIETARY && R.props.driverVersion >= VK_MAKE_VERSION(24, 3, 2));
 }
 // runtime/shaders/present.vert and .frag, compiled to SPIR-V at build time
 const uint32_t kPresentVS[] = {
@@ -3871,7 +3871,7 @@ void forget_vsync() {
     g_vsync = false;
     g_present_failed = g_drc_present_failed = VK_ERROR_OUT_OF_DATE_KHR;
 }
-bool vsync_matters() { return g_has_mailbox.load() ? vsync_possible() : native_window::kCanTear && g_has_immediate.load(); }
+bool vsync_matters() { return g_has_mailbox.load() ? vsync_possible() && !(native_window::mailbox_never_tears() && gen_on()) : native_window::kCanTear && g_has_immediate.load(); }
 void set_vsync(bool v) {
     const bool chosen = g_vsync_chosen.exchange(true);
     if (g_vsync.exchange(v) == v && (chosen || v || !vsync_usual())) return;
