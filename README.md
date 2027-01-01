@@ -313,7 +313,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 | F10 (Mac: fn+F10) | Second window |
 | F11 or Alt+Enter (Mac: Option+Return) | Full screen |
 
-- Android uses the same keys. The last three rows are for computers.
+- Android uses the same keys. The last two rows are for computers.
 - You can change the keys, and give any button or action to the right, middle and side mouse buttons or the wheel.
 - The left mouse button is the touch pen.
 
