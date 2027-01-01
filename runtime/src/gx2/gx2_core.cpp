@@ -1427,7 +1427,7 @@ void gx2_ss_save(ss::Writer& w) {
     w.u32(g_swap_interval);
     { std::lock_guard<std::mutex> fl(g_flip_mutex); w.u64(g_swap_count + g_count_offset); }
     std::vector<uint32> pm4words;
-    gx2::pm4_ss_save_copies(pm4words);
+    gx2::pm4_ss_save(pm4words);
     w.u32((uint32)pm4words.size());
     if (!pm4words.empty()) w.bytes(pm4words.data(), pm4words.size() * 4);
 }
@@ -1491,9 +1491,9 @@ void gx2_ss_load(ss::Reader& r) {
         uint32 nw = r.u32();
         if (r.ok && nw && nw <= (uint32)((r.e - r.p) / 4)) {
             std::vector<uint32> buf(nw);
-            if (r.bytes(buf.data(), (size_t)nw * 4)) gx2::pm4_ss_load_copies(buf.data(), nw);
-            else gx2::pm4_ss_load_copies(nullptr, 0);
-        } else gx2::pm4_ss_load_copies(nullptr, 0);
+            if (r.bytes(buf.data(), (size_t)nw * 4)) gx2::pm4_ss_load(buf.data(), nw);
+            else gx2::pm4_ss_load(nullptr, 0);
+        } else gx2::pm4_ss_load(nullptr, 0);
     }
     gfx::occlusion_forget();
     gfx::ss_reset_surfaces();

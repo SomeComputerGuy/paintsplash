@@ -95,8 +95,8 @@ void execute(const uint32_t* words, uint32_t count);
 void apply_regs_exec(uint32_t first, const uint32_t* values, uint32_t count);
 bool display_list_recording();
 void pm4_execute_payload(const uint32_t* payload, uint32_t count);
-void pm4_ss_save_copies(std::vector<uint32_t>& out);
-void pm4_ss_load_copies(const uint32_t* p, uint32_t n);
+void pm4_ss_save(std::vector<uint32_t>& out);
+void pm4_ss_load(const uint32_t* p, uint32_t n);
 
 // float <-> bits helpers for command payloads
 inline uint32_t fbits(float f) { uint32_t u; __builtin_memcpy(&u, &f, 4); return u; }
