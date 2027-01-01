@@ -17,7 +17,6 @@
     <string name="pick_save">Save here</string>
     <string name="pick_empty">There is nothing to choose in this folder.</string>
     <string name="pick_gone">This folder can\'t be read. Is the card or drive still connected?</string>
-    <string name="pick_late">The network drive has not answered yet. It may still be starting, or it is switched off.</string>
     <string name="pc_folder_bad">There is no game in this folder. It needs the folders code, content and meta, or an archive (.wua).</string>
     <string name="pc_incomplete">This is probably an incomplete copy of the game. You can continue, but the game can crash. A complete copy fixes this.</string>
     <string name="pc_wrong_game">This is not Paper Mario: Color Splash for Wii U, or not a version that Paint Splash can play.</string>

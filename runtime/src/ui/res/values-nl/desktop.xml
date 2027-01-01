@@ -17,7 +17,6 @@
     <string name="pick_save">Hier opslaan</string>
     <string name="pick_empty">In deze map valt niets te kiezen.</string>
     <string name="pick_gone">Deze map kan niet worden gelezen. Is de kaart of schijf nog aangesloten?</string>
-    <string name="pick_late">De netwerkschijf heeft nog niet geantwoord. Misschien start hij nog op, of hij staat uit.</string>
     <string name="pc_folder_bad">In deze map staat geen spel. Nodig zijn de mappen code, content en meta, of een archief (.wua).</string>
     <string name="pc_incomplete">Dit is waarschijnlijk een onvolledige kopie van het spel. Je kunt doorgaan, maar het spel kan crashen. Een volledige kopie lost dit op.</string>
     <string name="pc_wrong_game">Dit is niet Paper Mario: Color Splash voor Wii U, of geen versie die Paint Splash kan spelen.</string>
