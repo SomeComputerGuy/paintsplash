@@ -1,7 +1,6 @@
 // GX2 resources: surfaces, render targets, textures, samplers, shaders,
 // uniforms and vertex attribute buffers.
 #include "../mem_writes.h"
-#include "../packs.h"
 #include "Cafe/HW/Latte/Core/FetchShader.h"
 #include "gx2.h"
 #include "gx2_cmd.h"

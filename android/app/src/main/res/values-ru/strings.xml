@@ -358,8 +358,6 @@
     <string name="menu_button_settings">Настройки</string>
     <string name="menu_button_back">Вернуться в игру</string>
     <string name="drc_open_menu">Меню игры</string>
-    <string name="opt_packs">Наборы модов</string>
-    <string name="opt_packs_hint">Графические паки Cemu и моды файлов игры, импортированные из .zip, .rar и .7z</string>
     <string name="opt_perf">Оверлей производительности</string>
     <string name="opt_perf_hint">Частота кадров, время кадра, нагрузка, температуры, батарея, текущие настройки, положение</string>
     <string name="opt_perf_hint_tv">Частота кадров, время кадра, нагрузка, температуры, текущие настройки</string>
@@ -398,39 +396,9 @@
     <string name="opt_slot">Слот %1$d</string>
     <string name="opt_slot_empty">Пусто</string>
     <string name="opt_slot_incompatible">%1$s · из другой версии приложения, загрузить нельзя</string>
-    <string name="opt_slot_packs">%1$s · сделано с другими пакетами модов или другой настройкой ожидания CPU, сейчас загрузить нельзя</string>
+    <string name="opt_slot_task_perf">%1$s · сделано с другой настройкой ожидания CPU, сейчас загрузить нельзя</string>
     <string name="opt_slot_load">Загрузить</string>
     <string name="opt_slot_save">Сохранить</string>
-    <string name="packs_about">Импортирует моды из файлов .zip, .rar и .7z: графические пакеты Cemu (например, с GameBanana или GitHub) и моды, заменяющие файлы игры. Большинство пакетов работает. Пакеты, которые заменяют вершинные шейдеры или меняют разрешение текстур, пока не работают. Пакет, меняющий код игры, работает только с той версией игры, для которой сделан. Изменения пакетов вступают в силу после перезапуска.</string>
-    <string name="packs_delete">Удалить пак</string>
-    <string name="packs_delete_confirm">Удалить этот пак с устройства?</string>
-    <string name="packs_details">Подробности</string>
-    <string name="packs_order">Порядок загрузки</string>
-    <string name="packs_order_note">Пакеты загружаются сверху вниз. Если два пакета меняют одно и то же, побеждает нижний. Чтобы переместить пакет, перетащите пятна краски в правом конце строки. С геймпадом: возьмите его кнопкой %1$s и двигайте вверх или вниз.</string>
-    <string name="packs_order_moving">Перемещение: вверх / вниз, нажмите снова, чтобы поставить</string>
-    <string name="packs_order_over">Над %1$s</string>
-    <plurals name="packs_order_files">
-        <item quantity="one">%1$s: %2$d файл</item>
-        <item quantity="few">%1$s: %2$d файла</item>
-        <item quantity="many">%1$s: %2$d файлов</item>
-        <item quantity="other">%1$s: %2$d файлов</item>
-    </plurals>
-    <string name="packs_folder">Папка: packs/%s</string>
-    <string name="packs_groups">Группы патчей: %1$d для этой версии игры, %2$d для других</string>
-    <string name="packs_import">Импорт паков</string>
-    <string name="packs_import_hint">Выберите один или несколько файлов .zip, .rar или .7z</string>
-    <string name="packs_none">Паки ещё не импортированы.</string>
-    <string name="packs_on_count">%d вкл.</string>
-    <string name="packs_preset">Настройка</string>
-    <string name="packs_restart">Перезапустить</string>
-    <string name="packs_restart_note">Изменения вступают в силу после перезапуска. Если пакет меняет код игры, первый такой перезапуск займёт немного больше времени. Несохранённый прогресс теряется.</string>
-    <string name="packs_states_note">Ваши слоты сохранений сделаны с другими пакетами кода и после перезапуска не загрузятся. Сохранение игры работает как раньше.</string>
-    <string name="packs_unsupported">Пока не поддерживается: %s</string>
-    <string name="packs_no_dlc">файлы DLC</string>
-    <string name="packs_no_geometry">геометрические шейдеры</string>
-    <string name="packs_no_opengl">шейдеры для OpenGL-рендера Cemu</string>
-    <string name="packs_no_texture_sizes">размеры и форматы текстур</string>
-    <string name="packs_versions">Сделано для: %s (не эта версия игры)</string>
     <string name="perf_show">Показывать оверлей</string>
     <string name="preset_custom">Свои</string>
     <string name="state_overwrite">Заменить слот %1$d?</string>
@@ -531,7 +499,6 @@
     <string name="res_group_top">Верхний экран</string>
     <string name="res_group_bottom">Нижний экран</string>
     <string name="res_restart_now">Перезапустить</string>
-    <string name="res_restart_later">Позже</string>
     <string name="backup_title">Резервная копия и восстановление</string>
     <string name="backup_settings">Настройки</string>
     <string name="backup_save">Сохранение игры (ваш прогресс)</string>
@@ -592,16 +559,6 @@
     <string name="start_last_unusable">Не удалось загрузить последний сеанс. Игра запустится как обычно.</string>
     <string name="quit_saving">Сохранение последнего сеанса...</string>
     <string name="opt_ok">ОК</string>
-    <string name="packs_importing">Импорт...</string>
-    <string name="packs_imported">Импортировано:</string>
-    <string name="packs_import_failed">Не импортировано:</string>
-    <string name="packs_unreadable">не удалось прочитать файл</string>
-    <string name="packs_no_mod">в нём нет мода для этой игры</string>
-    <string name="packs_applies">Патчит код игры этой версии</string>
-    <string name="packs_other_version">Сделано для другой версии игры: здесь ничего не делает</string>
-    <string name="packs_error">Не работает: %s</string>
-    <string name="packs_nothing">Ничего, что это приложение может использовать</string>
-    <string name="packs_restart_ask">Изменения пакетов модов вступают в силу после перезапуска. Перезапустить игру сейчас? Прогресс с последнего сохранения будет потерян.</string>
     <string name="language_restart">Игра и приложение перейдут на новый язык после перезапуска. Несохранённый прогресс теряется.</string>
     <string name="cache_loading">Загрузка кэша шейдеров...</string>
     <string name="cache_loading_detail">Загружено шейдеров: %1$,d</string>
@@ -628,7 +585,7 @@
     <string name="crash_title">Игра неожиданно закрылась</string>
     <string name="crash_text_report">Журнал сбоя сохранён: поделитесь им или сообщите о сбое на GitHub.</string>
     <string name="crash_text">«Безопасный режим» запускает обычную игру без наших дополнений; ваши настройки вернутся при следующем запуске.</string>
-    <string name="crash_info">Журнал сбоя сохранён. Если сообщаете о проблеме (например, в issue на GitHub), приложите его: по нему видно, где игра упала, версии приложения и игры, модель устройства и настройки. Личных данных в нём нет. «Безопасный режим» один раз запускает обычную игру без наших дополнений: генерации кадров, повышенного разрешения, карты уровня и наборов модов. Ваши настройки вернутся при следующем запуске. Если набор модов меняет код игры, запуск в режиме «Безопасный режим» и следующий обычный запуск займут немного больше времени.</string>
+    <string name="crash_info">Журнал сбоя сохранён. Если сообщаете о проблеме (например, в issue на GitHub), приложите его: по нему видно, где игра упала, версии приложения и игры, модель устройства и настройки. Личных данных в нём нет. «Безопасный режим» один раз запускает обычную игру без наших дополнений: генерации кадров, повышенного разрешения и карты уровня. Ваши настройки вернутся при следующем запуске.</string>
     <string name="crash_save">Сохранить журнал сбоя</string>
     <string name="crash_share">Отправить журнал</string>
     <string name="crash_github">Сообщить на GitHub</string>
@@ -681,7 +638,7 @@
     <string name="opt_remove_game">Удалить файлы игры</string>
     <string name="opt_remove_game_hint">Освобождает место, занятое файлами игры. Сохранение игры остаётся, игру можно настроить снова.</string>
     <string name="remove_game_title">Удалить файлы игры</string>
-    <string name="remove_game_text">Будут удалены файлы игры и всё, что из них сделано: распакованная игра, подготовленный код игры, сохранения в слотах и взятые из игры картинки, шрифт и звуки меню.\n\nОстаются: сохранение игры, резервные копии, настройки, журналы сбоев, драйверы GPU, пакеты модов и кэш шейдеров.\n\nИгра остановится и откроется экран настройки, где можно снова настроить игру.</string>
+    <string name="remove_game_text">Будут удалены файлы игры и всё, что из них сделано: распакованная игра, подготовленный код игры, сохранения в слотах и взятые из игры картинки, шрифт и звуки меню.\n\nОстаются: сохранение игры, резервные копии, настройки, журналы сбоев, драйверы GPU и кэш шейдеров.\n\nИгра остановится и откроется экран настройки, где можно снова настроить игру.</string>
     <string name="remove_game_go">Удалить</string>
     <string name="remove_game_done">Файлы игры удалены. Чтобы играть, настройте игру снова. Сохранение на месте.</string>
     <string name="remove_progress">%1$d из %2$d файлов</string>
@@ -818,7 +775,6 @@
     <string name="opt_cheat_attack_hint">Каждая атака отличная, нажимать ничего не нужно.</string>
     <string name="opt_cheat_block">Идеальные блоки</string>
     <string name="opt_cheat_block_hint">Каждая атака, которую можно блокировать, блокируется, нажимать ничего не нужно. Отключает «Атаки без блока».</string>
-    <string name="opt_group_third_party">Моды других авторов</string>
     <string name="opt_reset_settings">Сбросить все настройки</string>
     <string name="opt_reset_settings_hint">Возвращает все настройки к значениям по умолчанию и перезапускает приложение. Сохранения игры, слоты сохранений, файлы игры и моды остаются.</string>
     <string name="reset_settings_title">Сбросить все настройки?</string>
@@ -1003,5 +959,4 @@
     <string name="opt_cheat_flee_hint">Любая попытка сбежать из боя удаётся, кроме последнего боя с чёрным Боузером. Бой с боссом придётся начать заново.</string>
     <string name="opt_cheat_leave_level">Выход с уровня в любой момент</string>
     <string name="opt_cheat_leave_level_hint">Возвращайтесь на карту мира с непройденного уровня. Не работает в замке чёрного Боузера и там, где вас удерживает сюжет. Действует со следующей зоны.</string>
-    <string name="third_party_deprecated">Предупреждение: моды других авторов не тестировались и будут удалены в следующей версии.</string>
 </resources>

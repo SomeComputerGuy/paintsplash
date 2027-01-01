@@ -364,8 +364,6 @@
     <string name="menu_button_settings">Settings</string>
     <string name="menu_button_back">Back to Game</string>
     <string name="drc_open_menu">Game Menu</string>
-    <string name="opt_packs">Mod packs</string>
-    <string name="opt_packs_hint">Cemu graphic packs and game file mods, imported from .zip, .rar and .7z files</string>
     <string name="opt_perf">Performance overlay</string>
     <string name="opt_perf_hint">Frame rate, frame time, load, temperatures, battery, settings in use, position</string>
     <string name="opt_perf_hint_tv">Frame rate, frame time, load, temperatures, settings in use</string>
@@ -404,37 +402,9 @@
     <string name="opt_slot">Save state %1$d</string>
     <string name="opt_slot_empty">Empty</string>
     <string name="opt_slot_incompatible">%1$s · from another app version, can\'t be loaded</string>
-    <string name="opt_slot_packs">%1$s · made with other mod packs or another CPU wait fix setting, can\'t be loaded now</string>
+    <string name="opt_slot_task_perf">%1$s · made with another CPU wait fix setting, can\'t be loaded now</string>
     <string name="opt_slot_load">Load</string>
     <string name="opt_slot_save">Save</string>
-    <string name="packs_about">Imports mods from .zip, .rar and .7z files: Cemu graphic packs (for example from GameBanana or GitHub) and mods that replace game files. Most packs work. Packs that replace vertex shaders or change texture resolution don\'t work yet. A pack that changes game code only works with the game version it was made for. Changes to packs apply after a restart.</string>
-    <string name="packs_delete">Delete pack</string>
-    <string name="packs_delete_confirm">Delete this pack from the device?</string>
-    <string name="packs_details">Details</string>
-    <string name="packs_order">Loading order</string>
-    <string name="packs_order_note">Packs load from top to bottom. When two packs change the same thing, the lower one wins. Drag the paint blobs at the right end of a row to move that pack. With a controller, pick it up with %1$s and move it up or down.</string>
-    <string name="packs_order_moving">Moving: up / down, press again to put it down</string>
-    <string name="packs_order_over">Over %1$s</string>
-    <plurals name="packs_order_files">
-        <item quantity="one">%1$s: %2$d file</item>
-        <item quantity="other">%1$s: %2$d files</item>
-    </plurals>
-    <string name="packs_folder">Folder: packs/%s</string>
-    <string name="packs_groups">Patch groups: %1$d for this game version, %2$d for others</string>
-    <string name="packs_import">Import packs</string>
-    <string name="packs_import_hint">Pick one or more .zip, .rar or .7z files</string>
-    <string name="packs_none">No packs imported yet.</string>
-    <string name="packs_on_count">%d on</string>
-    <string name="packs_preset">Setting</string>
-    <string name="packs_restart">Restart now</string>
-    <string name="packs_restart_note">Changes apply after a restart. If a pack changes game code, that restart takes a little longer the first time. Unsaved progress is lost.</string>
-    <string name="packs_states_note">The save states you have were made with other code packs and won\'t load after that restart. Your game save works as before.</string>
-    <string name="packs_unsupported">Not supported yet: %s</string>
-    <string name="packs_no_dlc">DLC files</string>
-    <string name="packs_no_geometry">geometry shaders</string>
-    <string name="packs_no_opengl">shaders for Cemu\'s OpenGL renderer</string>
-    <string name="packs_no_texture_sizes">texture sizes and formats</string>
-    <string name="packs_versions">Made for: %s (not this game version)</string>
     <string name="perf_show">Show the overlay</string>
     <string name="preset_custom">Custom</string>
     <string name="state_overwrite">Replace save state %1$d?</string>
@@ -535,7 +505,6 @@
     <string name="res_group_top">Top screen</string>
     <string name="res_group_bottom">Bottom screen</string>
     <string name="res_restart_now">Restart now</string>
-    <string name="res_restart_later">Later</string>
     <string name="backup_title">Back up and restore</string>
     <string name="backup_settings">Settings</string>
     <string name="backup_save">Game save (your progress)</string>
@@ -596,16 +565,6 @@
     <string name="start_last_unusable">Your last session can\'t be loaded. The game starts as usual.</string>
     <string name="quit_saving">Saving the last session...</string>
     <string name="opt_ok">OK</string>
-    <string name="packs_importing">Importing...</string>
-    <string name="packs_imported">Imported:</string>
-    <string name="packs_import_failed">Not imported:</string>
-    <string name="packs_unreadable">the file could not be read</string>
-    <string name="packs_no_mod">no mod for this game in it</string>
-    <string name="packs_applies">Patches the game code of this game version</string>
-    <string name="packs_other_version">Made for another game version: does nothing here</string>
-    <string name="packs_error">Doesn\'t work: %s</string>
-    <string name="packs_nothing">Nothing this app can use</string>
-    <string name="packs_restart_ask">Mod pack changes apply after a restart. Restart the game now? Progress since your last save will be lost.</string>
     <string name="language_restart">The game and the app use the new language after a restart. Unsaved progress is lost.</string>
     <string name="cache_loading">Loading the shader cache...</string>
     <string name="cache_loading_detail">%1$,d shaders loaded</string>
@@ -632,7 +591,7 @@
     <string name="crash_title">The game closed unexpectedly</string>
     <string name="crash_text_report">A crash log was saved: share it or report it on GitHub.</string>
     <string name="crash_text">“Safe mode” starts the plain game without our additions; your own settings come back at the next start.</string>
-    <string name="crash_info">A crash log was saved. If you report the problem (for example as an issue on GitHub), please attach it. It shows where the game crashed, the app version, the game version, your device model and the settings in use. It contains no personal data. “Safe mode” starts the plain game this once, without our additions such as frame generation, a higher resolution, the level map and mod packs. Your own settings come back at the next start. If a mod pack changes game code, a start in “Safe mode” and the next normal start each take a little longer.</string>
+    <string name="crash_info">A crash log was saved. If you report the problem (for example as an issue on GitHub), please attach it. It shows where the game crashed, the app version, the game version, your device model and the settings in use. It contains no personal data. “Safe mode” starts the plain game this once, without our additions such as frame generation, a higher resolution and the level map. Your own settings come back at the next start.</string>
     <string name="crash_save">Save crash log</string>
     <string name="crash_share">Share crash log</string>
     <string name="crash_github">Report on GitHub</string>
@@ -685,7 +644,7 @@
     <string name="opt_remove_game">Remove game files</string>
     <string name="opt_remove_game_hint">Frees the storage the game files use. Your game save stays, and you can set up the game again.</string>
     <string name="remove_game_title">Remove game files</string>
-    <string name="remove_game_text">This deletes the game files and everything made from them: the extracted game, the prepared game code, your save states and the menu art, font and sounds taken from the game.\n\nKept: your game save, backups, settings, crash logs, GPU drivers, mod packs and the shader cache.\n\nThe game stops and the setup screen opens, where you can set up the game again.</string>
+    <string name="remove_game_text">This deletes the game files and everything made from them: the extracted game, the prepared game code, your save states and the menu art, font and sounds taken from the game.\n\nKept: your game save, backups, settings, crash logs, GPU drivers and the shader cache.\n\nThe game stops and the setup screen opens, where you can set up the game again.</string>
     <string name="remove_game_go">Remove</string>
     <string name="remove_game_done">The game files are removed. Set up the game again to play. Your game save is still there.</string>
     <string name="remove_progress">%1$d of %2$d files</string>
@@ -821,7 +780,6 @@
     <string name="opt_cheat_attack_hint">Every attack is Excellent. You press nothing.</string>
     <string name="opt_cheat_block">Perfect blocks</string>
     <string name="opt_cheat_block_hint">Every attack that can be blocked is blocked. You press nothing. Turns off “Unblockable attacks”.</string>
-    <string name="opt_group_third_party">Mods by others</string>
     <string name="opt_reset_settings">Reset all settings</string>
     <string name="opt_reset_settings_hint">Puts every setting back to its default and restarts the app. Your saves, save states, game files and mods stay.</string>
     <string name="reset_settings_title">Reset all settings?</string>
@@ -1006,5 +964,4 @@
     <string name="opt_cheat_flee_hint">Every attempt to flee from a battle succeeds, except in the final fight against Black Bowser. In a boss battle this means you have to start it again.</string>
     <string name="opt_cheat_leave_level">Leave a level at any time</string>
     <string name="opt_cheat_leave_level_hint">Go back to the world map from a level you haven\'t finished. Not in Black Bowser\'s Castle or where the story keeps you. Works from the next room on.</string>
-    <string name="third_party_deprecated">Warning: Mods by others are untested and will be removed in an upcoming version.</string>
 </resources>

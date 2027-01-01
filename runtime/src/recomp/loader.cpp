@@ -202,7 +202,7 @@ std::string code_mark() { return PAINTSPLASH_RECOMP_VERSION; }
 std::string code_cache_key(const std::string& rpxPath) {
     std::string key = code_base_key(rpxPath);
     if (key.empty()) return key;
-    if (const CodePatch* p = code_patch(); p && !p->key.empty()) key += p->key + "\n";  // mod packs (packs.h)
+    if (const CodePatch* p = code_patch(); p && !p->key.empty()) key += p->key + "\n";  // packs.h
     return key;
 }
 
@@ -496,7 +496,7 @@ bool load_game_code(const std::string& rpxPath, const std::string& dir, std::str
 
     std::vector<std::string> objectFiles;
     if (!manifest_objects(dir, key, objectFiles)) {
-        err = "no compiled code for this game and mod packs in " + dir;
+        err = "no compiled code for this game and its patches in " + dir;
         return false;
     }
     size_t objects = 0;

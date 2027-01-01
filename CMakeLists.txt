@@ -104,7 +104,6 @@ if(ANDROID)
     FetchContent_MakeAvailable(adrenotools)
     set(ADRENOTOOLS adrenotools)
   endif()
-  include(cmake/archives.cmake NO_POLICY_SCOPE)
   include(cmake/stb_truetype.cmake)
 
   file(GLOB VK_SOURCES CONFIGURE_DEPENDS runtime/src/vk/*.cpp)
@@ -134,8 +133,8 @@ if(ANDROID)
   # directly instead of through the PLT (their names stay exported for backtraces)
   target_link_options(paintsplash PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,-Bsymbolic")
   target_link_libraries(paintsplash PRIVATE cemu_latte glslang glslang-default-resource-limits SPIRV
-                                     ${ADRENOTOOLS} archive_static android jnigraphics nativewindow log aaudio mediandk z dl)
-  target_include_directories(paintsplash PRIVATE ${libarchive_SOURCE_DIR}/libarchive ${stb_truetype_SOURCE_DIR})
+                                     ${ADRENOTOOLS} android jnigraphics nativewindow log aaudio mediandk z dl)
+  target_include_directories(paintsplash PRIVATE ${stb_truetype_SOURCE_DIR})
   if(CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a")
     add_dependencies(paintsplash main_hook hook_impl)
     foreach(t main_hook hook_impl)
@@ -155,7 +154,7 @@ if(ANDROID)
   endif()
   set(LIC_PARTS
     "This project|MPL-2.0|${CMAKE_SOURCE_DIR}/LICENSE"
-    "Cemu (GPU address library, shader decompiler, PPC assembler and graphic pack patches, in runtime/third_party/cemu)|MPL-2.0 (same license text as this project)|"
+    "Cemu (GPU address library, shader decompiler, PPC assembler and patch format, in runtime/third_party/cemu)|MPL-2.0 (same license text as this project)|"
     "fast_float (number parsing in Cemu's expression parser)|MIT or Apache-2.0 (notice in runtime/third_party/cemu/Common/unix/fast_float.h)|"
     "{fmt}|MIT|${CMAKE_SOURCE_DIR}/runtime/third_party/fmt/LICENSE"
     "Zstandard (zstd: .wua archives, save states)|BSD-3-Clause|${CMAKE_SOURCE_DIR}/runtime/third_party/zstd/LICENSE"
@@ -166,8 +165,6 @@ if(ANDROID)
     "SMAA (edge smoothing)|MIT|${CMAKE_SOURCE_DIR}/runtime/third_party/smaa/LICENSE.txt"
     "AMD FidelityFX Super Resolution 1|MIT|${CMAKE_SOURCE_DIR}/runtime/third_party/fsr1/LICENSE.txt"
     ${ADRENOTOOLS_LICENSE}
-    "libarchive (mod pack archives: zip, RAR, 7z)|BSD-2-Clause|${libarchive_SOURCE_DIR}/COPYING"
-    "liblzma from XZ Utils (7z mod pack archives)|0BSD|${xz_SOURCE_DIR}/COPYING.0BSD"
     ${LINKERNSBYPASS_LICENSE}
     "Color Splash Improve Performance graphic pack (bundled in the app, Mods)|CC0-1.0|${CMAKE_SOURCE_DIR}/licenses/LICENSE-CC0.txt")
   if(PAINTSPLASH_BUNDLED_TURNIP)

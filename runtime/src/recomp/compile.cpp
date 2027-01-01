@@ -250,7 +250,7 @@ bool Plan::make(const CompileOptions& opt, std::string& err) {
     features = opt.cpu.empty() ? host_features() : "";
     tune = opt.cpu.empty() ? llvm::sys::getHostCPUName().str() : "";
 
-    // Modules are cut in the unpatched executable, so mod pack patches (CodePatch) change only the
+    // Modules are cut in the unpatched executable, so patches (CodePatch) change only the
     // modules that hold patched code; code caves get modules of their own.
     const size_t moduleSize = opt.moduleSize ? opt.moduleSize : kModuleSize;
     std::vector<uint32_t> cuts;

@@ -358,8 +358,6 @@
     <string name="menu_button_settings">Einstellungen</string>
     <string name="menu_button_back">Zurück zum Spiel</string>
     <string name="drc_open_menu">Spielmenü</string>
-    <string name="opt_packs">Mod-Pakete</string>
-    <string name="opt_packs_hint">Cemu-Grafikpakete und Mods für Spieldateien, importiert aus .zip-, .rar- und .7z-Dateien</string>
     <string name="opt_perf">Leistungs-Overlay</string>
     <string name="opt_perf_hint">Bildrate, Bildzeit, Last, Temperaturen, Akku, benutzte Einstellungen, Position</string>
     <string name="opt_perf_hint_tv">Bildrate, Bildzeit, Last, Temperaturen, benutzte Einstellungen</string>
@@ -398,53 +396,9 @@
     <string name="opt_slot">Speicherstand %1$d</string>
     <string name="opt_slot_empty">Leer</string>
     <string name="opt_slot_incompatible">%1$s · aus einer anderen App-Version, kann nicht geladen werden</string>
-    <string name="opt_slot_packs">%1$s · mit anderen Mod-Paketen oder anderem Fix für CPU-Warten gemacht, lässt sich jetzt nicht laden</string>
+    <string name="opt_slot_task_perf">%1$s · mit anderem Fix für CPU-Warten gemacht, lässt sich jetzt nicht laden</string>
     <string name="opt_slot_load">Laden</string>
     <string name="opt_slot_save">Speichern</string>
-    <string name="packs_about">Importiert Mods aus .zip-, .rar- und .7z-Dateien: Cemu-Grafikpakete (zum Beispiel von GameBanana oder GitHub) und Mods, die Spieldateien ersetzen. Die meisten Pakete funktionieren. Pakete, die Vertex-Shader ersetzen oder die Texturauflösung ändern, gehen noch nicht. Ein Paket, das Spielcode ändert, funktioniert nur mit der Spielversion, für die es gemacht wurde. Änderungen an Paketen wirken nach einem Neustart.</string>
-    <string name="packs_delete">Paket löschen</string>
-    <string name="packs_delete_confirm">Dieses Paket vom Gerät löschen?</string>
-    <string name="packs_details">Details</string>
-    <string name="packs_order">Ladereihenfolge</string>
-    <string name="packs_order_note">Pakete laden von oben nach unten. Ändern zwei Pakete dasselbe, gewinnt das untere. Ziehe die Farbkleckse am rechten Ende der Zeile, um ein Paket zu verschieben. Mit einem Controller: mit %1$s aufnehmen und nach oben oder unten bewegen.</string>
-    <string name="packs_order_moving">Verschieben: hoch / runter, nochmal drücken zum Ablegen</string>
-    <string name="packs_order_over">Über %1$s</string>
-    <plurals name="packs_order_files">
-        <item quantity="one">%1$s: %2$d Datei</item>
-        <item quantity="other">%1$s: %2$d Dateien</item>
-    </plurals>
-    <plurals name="packs_texture_rules">
-        <item quantity="one">Ändert die Texturfilterung (%d Regel)</item>
-        <item quantity="other">Ändert die Texturfilterung (%d Regeln)</item>
-    </plurals>
-    <plurals name="packs_shaders">
-        <item quantity="one">Ersetzt %d Shader</item>
-        <item quantity="other">Ersetzt %d Shader</item>
-    </plurals>
-    <plurals name="packs_content">
-        <item quantity="one">Ersetzt oder ergänzt %d Spieldatei</item>
-        <item quantity="other">Ersetzt oder ergänzt %d Spieldateien</item>
-    </plurals>
-    <plurals name="packs_added">
-        <item quantity="one">%d Datei gibt es in deinem Spiel nicht; eine Datei einer anderen Spielversion bewirkt hier nichts:</item>
-        <item quantity="other">%d Dateien gibt es in deinem Spiel nicht; Dateien einer anderen Spielversion bewirken hier nichts:</item>
-    </plurals>
-    <string name="packs_folder">Ordner: packs/%s</string>
-    <string name="packs_groups">Patch-Gruppen: %1$d für diese Spielversion, %2$d für andere</string>
-    <string name="packs_import">Pakete importieren</string>
-    <string name="packs_import_hint">Eine oder mehrere .zip-, .rar- oder .7z-Dateien wählen</string>
-    <string name="packs_none">Noch keine Pakete importiert.</string>
-    <string name="packs_on_count">%d an</string>
-    <string name="packs_preset">Einstellung</string>
-    <string name="packs_restart">Jetzt neu starten</string>
-    <string name="packs_restart_note">Änderungen wirken nach einem Neustart. Ändert ein Paket Spielcode, dauert dieser Neustart beim ersten Mal etwas länger. Ungespeicherter Fortschritt geht verloren.</string>
-    <string name="packs_states_note">Deine Speicherstände wurden mit anderen Code-Paketen gemacht und lassen sich nach diesem Neustart nicht laden. Dein Spielstand funktioniert wie bisher.</string>
-    <string name="packs_unsupported">Noch nicht unterstützt: %s</string>
-    <string name="packs_no_dlc">DLC-Dateien</string>
-    <string name="packs_no_geometry">Geometry-Shader</string>
-    <string name="packs_no_opengl">Shader für Cemus OpenGL-Renderer</string>
-    <string name="packs_no_texture_sizes">Texturgrößen und -formate</string>
-    <string name="packs_versions">Gemacht für: %s (nicht diese Spielversion)</string>
     <string name="perf_show">Overlay anzeigen</string>
     <string name="preset_custom">Eigene</string>
     <string name="state_overwrite">Speicherstand %1$d ersetzen?</string>
@@ -545,7 +499,6 @@
     <string name="res_group_top">Oberer Bildschirm</string>
     <string name="res_group_bottom">Unterer Bildschirm</string>
     <string name="res_restart_now">Jetzt neu starten</string>
-    <string name="res_restart_later">Später</string>
     <string name="backup_title">Sichern und wiederherstellen</string>
     <string name="backup_settings">Einstellungen</string>
     <string name="backup_save">Spielstand (dein Fortschritt)</string>
@@ -606,16 +559,6 @@
     <string name="start_last_unusable">Deine letzte Sitzung lässt sich nicht laden. Das Spiel startet wie gewohnt.</string>
     <string name="quit_saving">Letzte Sitzung wird gespeichert...</string>
     <string name="opt_ok">OK</string>
-    <string name="packs_importing">Wird importiert...</string>
-    <string name="packs_imported">Importiert:</string>
-    <string name="packs_import_failed">Nicht importiert:</string>
-    <string name="packs_unreadable">die Datei konnte nicht gelesen werden</string>
-    <string name="packs_no_mod">enthält keinen Mod für dieses Spiel</string>
-    <string name="packs_applies">Patcht den Spielcode dieser Spielversion</string>
-    <string name="packs_other_version">Für eine andere Spielversion gemacht: bewirkt hier nichts</string>
-    <string name="packs_error">Funktioniert nicht: %s</string>
-    <string name="packs_nothing">Nichts, was diese App nutzen kann</string>
-    <string name="packs_restart_ask">Änderungen an Mod-Paketen wirken nach einem Neustart. Spiel jetzt neu starten? Fortschritt seit dem letzten Speichern geht verloren.</string>
     <string name="language_restart">Das Spiel und die App verwenden die neue Sprache nach einem Neustart. Ungespeicherter Fortschritt geht verloren.</string>
     <string name="cache_loading">Shader-Cache wird geladen...</string>
     <string name="cache_loading_detail">%1$,d Shader geladen</string>
@@ -642,7 +585,7 @@
     <string name="crash_title">Das Spiel wurde unerwartet beendet</string>
     <string name="crash_text_report">Ein Absturzprotokoll wurde gespeichert: Teile es oder melde es auf GitHub.</string>
     <string name="crash_text">„Sicherer Modus“ startet das reine Spiel ohne unsere Zusätze; beim nächsten Start gelten wieder deine eigenen Einstellungen.</string>
-    <string name="crash_info">Ein Absturzprotokoll wurde gespeichert. Wenn du das Problem meldest (zum Beispiel als Issue auf GitHub), hänge es bitte an. Es zeigt, wo das Spiel abstürzte, die App-Version, die Spielversion, dein Gerätemodell und die genutzten Einstellungen. Es enthält keine persönlichen Daten. „Sicherer Modus“ startet dieses eine Mal das reine Spiel ohne unsere Zusätze wie Bildgenerierung, höhere Auflösung, Levelkarte und Mod-Pakete. Beim nächsten Start gelten wieder deine eigenen Einstellungen. Ändert ein Mod-Paket Spielcode, dauern ein Start im „Sicherer Modus“ und der nächste normale Start jeweils etwas länger.</string>
+    <string name="crash_info">Ein Absturzprotokoll wurde gespeichert. Wenn du das Problem meldest (zum Beispiel als Issue auf GitHub), hänge es bitte an. Es zeigt, wo das Spiel abstürzte, die App-Version, die Spielversion, dein Gerätemodell und die genutzten Einstellungen. Es enthält keine persönlichen Daten. „Sicherer Modus“ startet dieses eine Mal das reine Spiel ohne unsere Zusätze wie Bildgenerierung, höhere Auflösung und Levelkarte. Beim nächsten Start gelten wieder deine eigenen Einstellungen.</string>
     <string name="crash_save">Absturzprotokoll speichern</string>
     <string name="crash_share">Protokoll teilen</string>
     <string name="crash_github">Auf GitHub melden</string>
@@ -695,7 +638,7 @@
     <string name="opt_remove_game">Spieldateien entfernen</string>
     <string name="opt_remove_game_hint">Gibt den Speicher der Spieldateien frei. Dein Spielstand bleibt, und du kannst das Spiel wieder einrichten.</string>
     <string name="remove_game_title">Spieldateien entfernen</string>
-    <string name="remove_game_text">Das löscht die Spieldateien und alles, was daraus gemacht wurde: das entpackte Spiel, den vorbereiteten Spielcode, deine Speicherstände und die Menügrafiken, Schrift und Klänge aus dem Spiel.\n\nBleibt: dein Spielstand, Sicherungen, Einstellungen, Absturzprotokolle, GPU-Treiber, Mod-Pakete und der Shader-Cache.\n\nDas Spiel endet und die Einrichtung öffnet sich. Dort kannst du das Spiel wieder einrichten.</string>
+    <string name="remove_game_text">Das löscht die Spieldateien und alles, was daraus gemacht wurde: das entpackte Spiel, den vorbereiteten Spielcode, deine Speicherstände und die Menügrafiken, Schrift und Klänge aus dem Spiel.\n\nBleibt: dein Spielstand, Sicherungen, Einstellungen, Absturzprotokolle, GPU-Treiber und der Shader-Cache.\n\nDas Spiel endet und die Einrichtung öffnet sich. Dort kannst du das Spiel wieder einrichten.</string>
     <string name="remove_game_go">Entfernen</string>
     <string name="remove_game_done">Die Spieldateien sind entfernt. Richte das Spiel wieder ein, um zu spielen. Dein Spielstand ist noch da.</string>
     <string name="remove_progress">%1$d von %2$d Dateien</string>
@@ -831,7 +774,6 @@
     <string name="opt_cheat_attack_hint">Jeder Angriff ist „Exzellent“, ohne dass du etwas drückst.</string>
     <string name="opt_cheat_block">Perfektes Blocken</string>
     <string name="opt_cheat_block_hint">Jeder Angriff, den man blocken kann, wird geblockt, ohne dass du etwas drückst. Schaltet „Angriffe ohne Blocken“ aus.</string>
-    <string name="opt_group_third_party">Mods von anderen</string>
     <string name="opt_reset_settings">Alle Einstellungen zurücksetzen</string>
     <string name="opt_reset_settings_hint">Setzt alle Einstellungen auf den Standard zurück und startet die App neu. Spielstände, Speicherstände, Spieldateien und Mods bleiben.</string>
     <string name="reset_settings_title">Alle Einstellungen zurücksetzen?</string>
@@ -1016,5 +958,4 @@
     <string name="opt_cheat_flee_hint">Jeder Fluchtversuch gelingt, außer im letzten Kampf gegen den schwarzen Bowser. Einen Bosskampf musst du danach neu beginnen.</string>
     <string name="opt_cheat_leave_level">Level jederzeit verlassen</string>
     <string name="opt_cheat_leave_level_hint">Kehre auch aus einem nicht abgeschlossenen Level zur Weltkarte zurück. Nicht in der Festung des schwarzen Bowsers und nicht, wo dich die Geschichte festhält. Gilt ab dem nächsten Raum.</string>
-    <string name="third_party_deprecated">Warnung: Mods von anderen sind ungetestet und werden in einer kommenden Version entfernt.</string>
 </resources>

@@ -31,11 +31,6 @@ final class CrashLogs {
     // About > Share game log's zip (only the newest is kept)
     static boolean isGameLogName(String n) { return n.matches("paintsplash_game_[0-9A-Za-z.-]+_\\d{8}-\\d{6}\\.zip"); }
 
-    private static File filesBase(Context c) {
-        File f = c.getExternalFilesDir(null);
-        return f != null ? f : c.getFilesDir();
-    }
-
     static String appVersion(Context c) {
         try {
             return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName;
@@ -547,18 +542,14 @@ final class CrashLogs {
         s.append("controllers (USB vendor:product):").append(pads.length() > 0 ? pads : " none").append('\n');
         String commit = Native.buildCommit();
         s.append("app commit ").append(commit.isEmpty() ? "unknown" : commit).append(", game code recompiled\n");
-        StringBuilder packs = new StringBuilder();
-        for (String p : ModPacks.list(filesBase(a)))
-            packs.append(' ').append(p).append(ModPacks.isOn(prefs, p) ? " on;" : " off;");
-        s.append("mod packs:").append(packs.length() > 0 ? packs : " none").append('\n');
-        if (MainActivity.safeStart) s.append("safe mode: yes (this start ran as the plain game: no frame generation, mod packs, Extend, level map, performance display, save states by themselves, record thread, GPU driver tuning or low-latency audio; resolution 1x, picture settings and aspect as in the game; the settings below are the saved ones)\n");
+        if (MainActivity.safeStart) s.append("safe mode: yes (this start ran as the plain game: no frame generation, Extend, level map, performance display, save states by themselves, record thread, GPU driver tuning or low-latency audio; resolution 1x, picture settings and aspect as in the game; the settings below are the saved ones)\n");
         s.append("Lossless.dll: ").append(dllInfo(MainActivity.frameGenDll(a))).append('\n');
         s.append("GPU drivers installed:").append(drivers(a)).append('\n');
         s.append(graphics(a, prefs)).append('\n');
         java.util.TreeMap<String, ?> all = new java.util.TreeMap<>(prefs.getAll());
         StringBuilder set = new StringBuilder("settings:");
         for (java.util.Map.Entry<String, ?> e : all.entrySet()) {
-            String v = String.valueOf(e.getValue()).replace("\n", "; ");  // (a mod pack's chosen presets: lines)
+            String v = String.valueOf(e.getValue()).replace("\n", "; ");
             // also no per-controller keys (pad_map@<the device's id hash>)
             if (SKIP.contains(e.getKey()) || Backup.deviceOnly(e.getKey()) || e.getKey().contains("@") || v.contains("/") || v.contains(":")) continue;
             set.append(' ').append(e.getKey()).append('=').append(v);

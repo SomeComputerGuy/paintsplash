@@ -1,21 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The app's name and plural forms. The other texts are in strings.xml. -->
+<!-- The app's name. The other texts are in strings.xml. -->
 <resources>
     <string name="app_name">Paint Splash</string>
-    <plurals name="packs_texture_rules">
-        <item quantity="one">Changes texture filtering (%d rule)</item>
-        <item quantity="other">Changes texture filtering (%d rules)</item>
-    </plurals>
-    <plurals name="packs_shaders">
-        <item quantity="one">Replaces %d shader</item>
-        <item quantity="other">Replaces %d shaders</item>
-    </plurals>
-    <plurals name="packs_content">
-        <item quantity="one">Replaces or adds %d game file</item>
-        <item quantity="other">Replaces or adds %d game files</item>
-    </plurals>
-    <plurals name="packs_added">
-        <item quantity="one">%d file is new to your game; a file of another game version does nothing here:</item>
-        <item quantity="other">%d files are new to your game; files of another game version do nothing here:</item>
-    </plurals>
 </resources>

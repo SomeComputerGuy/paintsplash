@@ -39,7 +39,7 @@ bool compile_part(const std::string& gameDir, const std::string& outDir, const s
 std::string compile_code(const std::string& gameDir, const std::string& outDir, std::vector<std::string>& objects) {
     CompileOptions opt = options_for(gameDir, outDir);
 #ifdef _WIN32
-    opt.worker = {"--prepare-part", config::packs_dir, gameDir, outDir};
+    opt.worker = {"--prepare-part", gameDir, outDir};
 #endif
     const char* tv = getenv("PAINTSPLASH_TV");
     opt.tv = tv && atoi(tv) == 1;

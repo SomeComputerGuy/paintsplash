@@ -358,8 +358,6 @@
     <string name="menu_button_settings">設定</string>
     <string name="menu_button_back">ゲームに戻る</string>
     <string name="drc_open_menu">ゲームメニュー</string>
-    <string name="opt_packs">Modパック</string>
-    <string name="opt_packs_hint">CemuのグラフィックパックやModを.zip・.rar・.7zから読み込みます。</string>
     <string name="opt_perf">パフォーマンス表示</string>
     <string name="opt_perf_hint">フレームレート、フレーム時間、負荷、温度、バッテリー、使用中の設定、位置</string>
     <string name="opt_perf_hint_tv">フレームレート、フレーム時間、負荷、温度、使用中の設定</string>
@@ -398,48 +396,9 @@
     <string name="opt_slot">途中セーブ %1$d</string>
     <string name="opt_slot_empty">空き</string>
     <string name="opt_slot_incompatible">%1$s · 別バージョンのため読み込めません</string>
-    <string name="opt_slot_packs">%1$s · ModパックかCPU待機の修正の設定が違うため、今は読み込めません</string>
+    <string name="opt_slot_task_perf">%1$s · CPU待機の修正の設定が違うため、今は読み込めません</string>
     <string name="opt_slot_load">ロード</string>
     <string name="opt_slot_save">セーブ</string>
-    <string name="packs_about">.zip・.rar・.7zファイルからCemuグラフィックパック（GameBananaやGitHubなど）やファイル置き換えModを読み込みます。多くはそのまま動きますが、頂点シェーダーの置き換えやテクスチャ解像度を変えるものは未対応です。ゲームコードを変えるパックは対応バージョンのみ有効です。設定は再起動後に反映されます。</string>
-    <string name="packs_delete">パックを削除</string>
-    <string name="packs_delete_confirm">このパックを端末から削除しますか？</string>
-    <string name="packs_details">詳細</string>
-    <string name="packs_order">読み込み順</string>
-    <string name="packs_order_note">上から順に読み込み、同じ部分を変えるパックは下にある方が優先されます。右端のペンキ印をドラッグして並べ替えられます。コントローラーでは%1$sでつかみ、上下に動かしてください。</string>
-    <string name="packs_order_moving">移動中：上下で動かし、もう一度押して決定</string>
-    <string name="packs_order_over">%1$sより優先</string>
-    <plurals name="packs_order_files">
-        <item quantity="other">%1$s：%2$dファイル</item>
-    </plurals>
-    <plurals name="packs_texture_rules">
-        <item quantity="other">テクスチャのフィルターを変えます（%d件）</item>
-    </plurals>
-    <plurals name="packs_shaders">
-        <item quantity="other">シェーダー%d個を置き換え</item>
-    </plurals>
-    <plurals name="packs_content">
-        <item quantity="other">ゲームのファイル%d個を置き換えまたは追加</item>
-    </plurals>
-    <plurals name="packs_added">
-        <item quantity="other">今のゲームにないファイルが%d個あります。別バージョン用のファイルは効果がありません：</item>
-    </plurals>
-    <string name="packs_folder">フォルダ：packs/%s</string>
-    <string name="packs_groups">パッチグループ：このバージョン用 %1$d・ほか用 %2$d</string>
-    <string name="packs_import">パックを読み込む</string>
-    <string name="packs_import_hint">.zip・.rar・.7zファイルを1つ以上選びます。</string>
-    <string name="packs_none">まだパックがありません。</string>
-    <string name="packs_on_count">%d個オン</string>
-    <string name="packs_preset">設定</string>
-    <string name="packs_restart">今すぐ再起動</string>
-    <string name="packs_restart_note">変えた内容は再起動後に反映されます。ゲームコードを変えるパックがある場合、初回は再起動が少し長くなります。セーブしていない進行状況は失われます。</string>
-    <string name="packs_states_note">今ある途中セーブは、ゲームコードを変えるパックの組み合わせが違うため、再起動後は読み込めません。ゲーム内のセーブデータはそのまま使えます。</string>
-    <string name="packs_unsupported">未対応：%s</string>
-    <string name="packs_no_dlc">DLCのファイル</string>
-    <string name="packs_no_geometry">ジオメトリシェーダー</string>
-    <string name="packs_no_opengl">CemuのOpenGL用シェーダー</string>
-    <string name="packs_no_texture_sizes">テクスチャのサイズと形式</string>
-    <string name="packs_versions">対象バージョン：%s（このゲームとは異なります）</string>
     <string name="perf_show">表示する</string>
     <string name="preset_custom">カスタム</string>
     <string name="state_overwrite">途中セーブ %1$dを上書きしますか？</string>
@@ -540,7 +499,6 @@
     <string name="res_group_top">上画面</string>
     <string name="res_group_bottom">下画面</string>
     <string name="res_restart_now">今すぐ再起動</string>
-    <string name="res_restart_later">あとで</string>
     <string name="backup_title">バックアップと復元</string>
     <string name="backup_settings">設定</string>
     <string name="backup_save">セーブデータ（進行状況）</string>
@@ -601,16 +559,6 @@
     <string name="start_last_unusable">前回の続きを読み込めません。いつもどおり始めます。</string>
     <string name="quit_saving">前回の続きを保存中…</string>
     <string name="opt_ok">OK</string>
-    <string name="packs_importing">読み込み中…</string>
-    <string name="packs_imported">読み込み完了：</string>
-    <string name="packs_import_failed">読み込み失敗：</string>
-    <string name="packs_unreadable">ファイルを読み込めませんでした</string>
-    <string name="packs_no_mod">このゲーム用のModが見つかりません</string>
-    <string name="packs_applies">このバージョンのゲームコードにパッチを当てます。</string>
-    <string name="packs_other_version">別バージョン用のためここでは使われません。</string>
-    <string name="packs_error">動作しません：%s</string>
-    <string name="packs_nothing">このアプリで使えるものがありません。</string>
-    <string name="packs_restart_ask">Modパックの設定は再起動後に反映されます。今すぐ再起動しますか？セーブしていない進行状況は失われます。</string>
     <string name="language_restart">言語は再起動後に切り替わります。セーブしていない進行状況は失われます。</string>
     <string name="cache_loading">シェーダーキャッシュを読み込み中…</string>
     <string name="cache_loading_detail">シェーダーを%1$,d個読み込みました</string>
@@ -637,7 +585,7 @@
     <string name="crash_title">ゲームが予期せず終了しました</string>
     <string name="crash_text_report">クラッシュログを保存しました。ログを送るか、GitHubで報告できます。</string>
     <string name="crash_text">「セーフモード」では追加機能なしの元のゲームで起動します。次の起動からは、また自分の設定で遊べます。</string>
-    <string name="crash_info">クラッシュログを保存しました。GitHubのissueなどで報告する際は、このログもつけてください。終了した場所、アプリとゲームのバージョン、機種、使用中の設定が記録されます（個人情報は含まれません）。「セーフモード」では今回だけ、フレーム生成、高い解像度、コースマップ、Modパックなどの追加機能なしで、元のゲームのまま起動します。次の起動からは、また自分の設定で遊べます。ゲームコードを変えるModパックがある場合、セーフモードとその次の通常起動は少し長くなります。</string>
+    <string name="crash_info">クラッシュログを保存しました。GitHubのissueなどで報告する際は、このログもつけてください。終了した場所、アプリとゲームのバージョン、機種、使用中の設定が記録されます（個人情報は含まれません）。「セーフモード」では今回だけ、フレーム生成、高い解像度、コースマップなどの追加機能なしで、元のゲームのまま起動します。次の起動からは、また自分の設定で遊べます。</string>
     <string name="crash_save">クラッシュログを保存</string>
     <string name="crash_share">クラッシュログを送る</string>
     <string name="crash_github">GitHubで報告</string>
@@ -690,7 +638,7 @@
     <string name="opt_remove_game">ゲームファイルを削除</string>
     <string name="opt_remove_game_hint">ゲームファイルを消して空き容量を増やします。セーブデータは残り、いつでも再セットアップできます。</string>
     <string name="remove_game_title">ゲームファイルを削除</string>
-    <string name="remove_game_text">ゲームファイルと関連データ（展開済みファイル、準備したゲームコード、途中セーブ、ゲームから取り出したメニューの絵・フォント・音）を削除します。\n\n残るもの：セーブデータ、バックアップ、設定、クラッシュログ、GPUドライバー、Modパック、シェーダーキャッシュ。\n\nゲームを終了してセットアップ画面に戻ります。あとから再びセットアップできます。</string>
+    <string name="remove_game_text">ゲームファイルと関連データ（展開済みファイル、準備したゲームコード、途中セーブ、ゲームから取り出したメニューの絵・フォント・音）を削除します。\n\n残るもの：セーブデータ、バックアップ、設定、クラッシュログ、GPUドライバー、シェーダーキャッシュ。\n\nゲームを終了してセットアップ画面に戻ります。あとから再びセットアップできます。</string>
     <string name="remove_game_go">削除</string>
     <string name="remove_game_done">ゲームファイルを削除しました。遊ぶにはもう一度セットアップしてください。セーブデータは残っています。</string>
     <string name="remove_progress">%2$d個中 %1$d個</string>
@@ -825,7 +773,6 @@
     <string name="opt_cheat_attack_hint">何も押さなくても、こうげきがいつもエクセレントになります。</string>
     <string name="opt_cheat_block">ガードがいつも成功</string>
     <string name="opt_cheat_block_hint">何も押さなくても、ガードできるこうげきをすべてガードします。「ガードできないこうげき」がオフになります。</string>
-    <string name="opt_group_third_party">ほかの人が作ったMod</string>
     <string name="opt_reset_settings">すべての設定をリセット</string>
     <string name="opt_reset_settings_hint">すべての設定を初期値に戻してアプリを再起動します。セーブデータ、途中セーブ、ゲームファイル、Modは残ります。</string>
     <string name="reset_settings_title">すべての設定をリセットしますか？</string>
@@ -1010,5 +957,4 @@
     <string name="opt_cheat_flee_hint">バトルから逃げるとかならず成功します。黒いクッパとの最後の戦いは除きます。ボス戦から逃げると、最初からやり直しになります。</string>
     <string name="opt_cheat_leave_level">いつでもステージから出る</string>
     <string name="opt_cheat_leave_level_hint">クリアしていないステージからもワールドマップに戻れます。黒いクッパの城と、ストーリー上出られない場所は除きます。次の場所に移動してから使えます。</string>
-    <string name="third_party_deprecated">警告：ほかの人が作ったModは未検証であり、今後のバージョンで削除される予定です。</string>
 </resources>

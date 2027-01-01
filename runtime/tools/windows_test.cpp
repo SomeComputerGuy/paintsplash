@@ -28,10 +28,6 @@
 
 namespace fs = std::filesystem;
 
-namespace config {
-std::string packs_dir;
-}
-
 void log_msg(const char* format, ...) {
     va_list a;
     va_start(a, format);
@@ -394,7 +390,7 @@ void imp_coreinit_TestThrow(Cpu*) { throw std::runtime_error("thrown"); }
 }
 
 int main(int argc, char** argv) {
-    if (argc == 7 && !strcmp(argv[1], "--prepare-part")) return recomp::compile_part(argv[3], argv[4], argv[5], (size_t)atoll(argv[6])) ? 0 : 1;
+    if (argc == 6 && !strcmp(argv[1], "--prepare-part")) return recomp::compile_part(argv[2], argv[3], argv[4], (size_t)atoll(argv[5])) ? 0 : 1;
     if (argc == 3 && !strcmp(argv[1], "--fault")) {
         platform::on_fault(fault);
         if (start(argv[2])) call(2, false);

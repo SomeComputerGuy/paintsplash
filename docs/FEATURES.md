@@ -164,11 +164,6 @@
 - Fast Mario
 - Leave a level at any time
 
-## Mods by others (deprecated)
-
-- Cemu graphic packs
-- Mods that replace game files
-
 ## Saves
 
 - Save states, each can be deleted (Saves, Save states)

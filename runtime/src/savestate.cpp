@@ -129,7 +129,7 @@ std::vector<Region> regions() {
                              {mem::kFixedStart, mem::kFixedSize},
                              {mem::kFgBucket, mem::kFgBucketSize},
                              {mem::kMem1, mem::kMem1Size}};
-    // mod packs' code caves hold their variables (packs.h)
+    // the code caves hold the patches' variables (packs.h)
     uint32_t cave = (packs::cave_end() + kChunk - 1) & ~(kChunk - 1);
     if (cave > packs::kCodeCave) r.push_back({packs::kCodeCave, cave - packs::kCodeCave});
     return r;
@@ -582,7 +582,7 @@ std::shared_ptr<Snapshot> read_slot(int slot, std::string& why) {
     if (!ok && why.empty()) why = "file is corrupt";
     if (ok && (!s->sections.count(kSecFiles) || !s->sections.count(kSecPacks))) { ok = false; why = "incomplete state"; }
     if (ok && !check_file_section(s->section(kSecFiles), why)) ok = false;
-    if (ok && s->pack_key() != packs::state_key()) { ok = false; why = "saved with other mod packs or pack settings"; }
+    if (ok && s->pack_key() != packs::state_key()) { ok = false; why = "saved with another CPU wait fix setting"; }
     if (!ok) return nullptr;
     s->file->checked(s->h, br.block_starts());
     s->chunks.reserve(refs.size());
@@ -1088,13 +1088,13 @@ SlotInfo slot_info(int slot) {
         Seen& s = seen[slot];
         if (s.time != st.st_mtime || s.bytes != info.bytes || s.created != h.created || s.packs != packs::state_key())
             s = {st.st_mtime, info.bytes, h.created, packs::state_key(), same_packs(f, h), read_save_mark(f, h)};
-        info.other_packs = !s.same;
+        info.other_code = !s.same;
         info.compatible = s.same;
         info.save_key = s.mark.key;
         info.order = s.mark.order;
     }
     fclose(f);
-    if (info.compatible || info.other_packs || memcmp(h.magic, kPsMagic, 8) == 0) {
+    if (info.compatible || info.other_code || memcmp(h.magic, kPsMagic, 8) == 0) {
         time_t t = (time_t)h.created;
         struct tm tmv;
         localtime_r(&t, &tmv);

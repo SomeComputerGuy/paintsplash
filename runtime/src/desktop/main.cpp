@@ -49,7 +49,6 @@
 #include "lossless.h"
 #include "menu.h"
 #include "menu_audio.h"
-#include "mods.h"
 #include "options.h"
 #include "overlay.h"
 #include "places.h"
@@ -309,11 +308,10 @@ bool of_game(const std::string& folder) { return build_of(folder) != nullptr; }
 
 int run(int argc, char** argv) {
 #ifdef _WIN32
-    if (argc == 7 && !strcmp(argv[1], "--prepare-part")) {
+    if (argc == 6 && !strcmp(argv[1], "--prepare-part")) {
         (void)freopen("NUL", "w", stderr);
-        config::packs_dir = argv[2];
-        packs::init(argv[3]);
-        return recomp::compile_part(argv[3], argv[4], argv[5], (size_t)atoll(argv[6])) ? 0 : 1;
+        packs::init(argv[2]);
+        return recomp::compile_part(argv[2], argv[3], argv[4], (size_t)atoll(argv[5])) ? 0 : 1;
     }
 #endif
     Arguments a = read(argc, argv);
@@ -377,7 +375,7 @@ int run(int argc, char** argv) {
     }
     if (!platform::lock_file((data / "lock").string(), false)) return say(stage, a.windows, ui::text("pc_running"));
     if (!platform::lock_file((data / "lock").string())) return say(stage, a.windows, ui::text("pc_cannot_write", {data.string()}));
-    std::vector<fs::path> closed = {data / "packs", cache, state};
+    std::vector<fs::path> closed = {cache, state};
     for (const char* own : {"game-extracting", "game-before-extract", "game-looking", kLeft, "restoring", "save-restored"}) closed.push_back(data / own);
     places::load(data, closed);
     remove_left(data);
@@ -433,7 +431,6 @@ int run(int argc, char** argv) {
     for (const Kind kind : {Kind::Save, Kind::States})
         if (!places::all().custom(kind)) fs::create_directories(places::all().at(kind), e);
     fs::create_directories(code, e);
-    config::packs_dir = (data / (options::is_plain() ? "packs/.none" : "packs")).generic_string();
     setenv("PAINTSPLASH_CS_TASK_PERF", options::number("cs_task_perf", 1) ? "1" : "0", 1);
     setenv("PAINTSPLASH_EXTRA_THREAD", options::number("extra_thread", options::usual_extra_thread()) ? "1" : "0", 1);
     setenv("PAINTSPLASH_HDR", options::number("hdr", 0) ? "1" : "0", 1);
@@ -548,7 +545,6 @@ int run(int argc, char** argv) {
     }
     if (new_player && updated()) return start_in_place(starting());
     lossless::use(data.string());
-    mods::use((data / "packs").generic_string(), game);
     if (!windows::open(stage.place(a.windows))) return fail(std::string("cannot open a window: ") + SDL_GetError());
     stage.hand_over(starting());
     pad::init();

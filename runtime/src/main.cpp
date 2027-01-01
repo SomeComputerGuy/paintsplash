@@ -462,7 +462,7 @@ void boot_runtime() {
 
     LoadedModule& m = g_module;
     std::string rpx = gameid::game_rpx_path(config::game_dir);
-    packs::init(config::game_dir);  // mod packs: patched code (compiled with them) and data
+    packs::init(config::game_dir);  // our patches: changed code (compiled with them) and data
     if (!load_rpx(rpx, m)) fatal("cannot load %s", rpx.c_str());
     packs::apply_memory();
     std::string err;

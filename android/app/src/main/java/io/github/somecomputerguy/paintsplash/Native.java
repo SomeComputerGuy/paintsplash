@@ -127,10 +127,6 @@ final class Native {
 
     static native void setOption(String name, int value);
 
-    static native String packDescribe(String packDir, String selection, String gameDir);
-
-    static native String extractModArchive(int fd, String destDir);
-
     static native int getOption(String name);
 
 

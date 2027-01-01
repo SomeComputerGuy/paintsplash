@@ -466,7 +466,7 @@ JNI_FN(jboolean, needsCompile)(JNIEnv* env, jclass, jstring gameDir, jstring cod
         }
         return true;
     }
-    packs::init(game);  // mod packs change the code (packs.h)
+    packs::init(game);  // our patches change the code (packs.h)
     std::string key = recomp::code_cache_key(gameid::game_rpx_path(game));
     if (!recomp::code_cache_ready(dir, key)) {
         recomp::begin_code_cache(dir);
@@ -749,11 +749,6 @@ JNI_FN(void, surroundTaken)(JNIEnv*, jclass, jint frames) { audio::surround_take
 JNI_FN(jboolean, surroundPull)(JNIEnv* env, jclass, jobject to, jint frames) { return audio::surround_pull((int16_t*)env->GetDirectBufferAddress(to), frames); }
 JNI_FN(void, surroundDelay)(JNIEnv*, jclass, jint frames, jint buffer, jint underruns) { audio::surround_delay(frames, buffer, underruns); }
 
-// a mod pack for the menu (packs.h)
-JNI_FN(jstring, packDescribe)(JNIEnv* env, jclass, jstring packDir, jstring selection, jstring gameDir) {
-    return env->NewStringUTF(packs::describe(jstr(env, packDir), jstr(env, selection), jstr(env, gameDir)).c_str());
-}
-
 JNI_FN(jint, getOption)(JNIEnv* env, jclass, jstring name) {
     std::string n = jstr(env, name);
     if (n == "auto_state") return ss::auto_interval();
@@ -782,12 +777,12 @@ JNI_FN(jint, getOption)(JNIEnv* env, jclass, jstring name) {
 
 // ---- save states (runtime/src/savestate.cpp): 5 slots, 2 auto slots (6, 7) and the last session (8),
 // the last 3 loaded only; saved and loaded at the next frame boundary
-// {used, compatible (2 = saved with other mod packs), time, area, unused, seconds, path, bytes, save key, order} of slot 1..8
+// {used, compatible (2 = saved with another CPU wait fix setting), time, area, unused, seconds, path, bytes, save key, order} of slot 1..8
 JNI_FN(jobjectArray, saveSlotInfo)(JNIEnv* env, jclass, jint slot) {
     ss::SlotInfo i = ss::slot_info(slot);
     jobjectArray a = env->NewObjectArray(10, env->FindClass("java/lang/String"), nullptr);
     env->SetObjectArrayElement(a, 0, env->NewStringUTF(i.used ? "1" : "0"));
-    env->SetObjectArrayElement(a, 1, env->NewStringUTF(i.compatible ? "1" : i.other_packs ? "2" : "0"));
+    env->SetObjectArrayElement(a, 1, env->NewStringUTF(i.compatible ? "1" : i.other_code ? "2" : "0"));
     env->SetObjectArrayElement(a, 2, env->NewStringUTF(i.when.c_str()));
     env->SetObjectArrayElement(a, 3, env->NewStringUTF(i.area.c_str()));
     env->SetObjectArrayElement(a, 5, env->NewStringUTF(std::to_string(i.created).c_str()));

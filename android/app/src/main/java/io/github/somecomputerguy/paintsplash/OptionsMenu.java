@@ -36,7 +36,7 @@ final class OptionsMenu extends Dialog {
     private static final Random SIDES = new Random();
 
     private static final int SLATE = GameUi.SLATE, INK = GameUi.INK;
-    private static final int YELLOW = GameUi.YELLOW, GLOW = GameUi.GLOW;
+    private static final int YELLOW = GameUi.YELLOW;
 
     private final MainActivity a;
     private final float dp;
@@ -630,7 +630,6 @@ final class OptionsMenu extends Dialog {
     private static int padDx(int code) { return code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 0; }
 
     private Runnable page;
-    private boolean onPacksPage;
     private final java.util.ArrayDeque<Runnable> pageStack = new java.util.ArrayDeque<>();
     private final java.util.ArrayDeque<Integer> openers = new java.util.ArrayDeque<>();
     private Runnable filledPage;
@@ -797,8 +796,7 @@ final class OptionsMenu extends Dialog {
 
     @Override
     public void onBackPressed() {
-        if (onPacksPage && a.askRestartForPacks(this::onBackPressed)) {
-        } else if (page != null) {
+        if (page != null) {
             sound(MenuSounds.CANCEL);
             popPage();
         } else {
@@ -807,7 +805,7 @@ final class OptionsMenu extends Dialog {
     }
 
     void closeToGame() {
-        if (closing || a.askRestartForPacks(this::closeToGame)) return;
+        if (closing) return;
         if (loading != null || !a.inFront()) {
             closing = true;
             dismiss();
@@ -1230,7 +1228,6 @@ final class OptionsMenu extends Dialog {
     }
 
     private void selectTab(int t) {
-        if (onPacksPage && a.askRestartForPacks(() -> selectTab(t))) return;
         page = null;
         pageStack.clear();
         openers.clear();
@@ -1269,7 +1266,7 @@ final class OptionsMenu extends Dialog {
         rows.removeAllViews();
         opens.clear();
         values.clear();
-        onPacksPage = resets = false;
+        resets = false;
         if (page != null) page.run();
         else if (tab == 0) saves();
         else if (tab == 1) graphics();
@@ -1278,7 +1275,6 @@ final class OptionsMenu extends Dialog {
         else if (tab == 4) game();
         else mods();
         if (resets) resetRow();
-        if (!onPacksPage) orderHeld = null;
         frameRows();
         sizeValues();
         filledPage = page;
@@ -1420,7 +1416,7 @@ final class OptionsMenu extends Dialog {
         String[] info = Native.saveSlotInfo(slot);
         boolean used = info[0].equals("1"), compatible = info[1].equals("1");
         String desc = used ? slotText(info) : a.getString(R.string.opt_slot_empty);
-        if (used && !compatible) desc = a.getString(info[1].equals("2") ? R.string.opt_slot_packs : R.string.opt_slot_incompatible, desc);
+        if (used && !compatible) desc = a.getString(info[1].equals("2") ? R.string.opt_slot_task_perf : R.string.opt_slot_incompatible, desc);
         LinearLayout r = rowText(label, desc);
         ImageView pic = new ImageView(getContext());
         pic.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -1927,12 +1923,6 @@ final class OptionsMenu extends Dialog {
             usualNext = usual("cut_top", true) ? 1 : 0;
             toggle(a.padOnBottom() ? R.string.opt_cut_top : R.string.opt_cut_top_pad, a.padOnBottom() ? R.string.opt_cut_top_hint : R.string.opt_cut_top_hint_pad, a.cutTopSetting(), a::setCutTop);
         }
-
-        group(R.string.opt_group_third_party);
-        note(a.getString(R.string.third_party_deprecated));
-        int packsOn = ModPacks.countOn(a.baseDir(), a.prefs);
-        pageRow(R.string.opt_packs, R.string.opt_packs_hint, packsOn > 0 ? a.getString(R.string.packs_on_count, packsOn) : "",
-                this::packsPage);
     }
 
     private void challengesPage() {
@@ -2051,190 +2041,6 @@ final class OptionsMenu extends Dialog {
         toggle(R.string.opt_cheat_fast_mario, R.string.opt_cheat_fast_mario_hint, modBool("cheat_fast_mario", false), on -> setModBool("cheat_fast_mario", on));
         indentNext = true;
         toggle(R.string.opt_cheat_leave_level, R.string.opt_cheat_leave_level_hint, modBool("cheat_leave_level", false), on -> setModBool("cheat_leave_level", on));
-    }
-
-    private void packsPage() {
-        onPacksPage = true;
-        pageTitle(R.string.opt_packs);
-        note(a.getString(R.string.packs_about));
-        submenu(R.string.packs_import, R.string.packs_import_hint, "", () -> a.pickPacks(this::fill));
-        java.io.File base = a.baseDir();
-        java.util.List<String> folders = ModPacks.list(base);
-        if (folders.isEmpty()) note(a.getString(R.string.packs_none));
-        java.util.Map<String, String> names = new java.util.HashMap<>();
-        for (String f : folders) {
-            ModPacks.Info info = ModPacks.describe(a, base, a.gameDir(), a.prefs, f);
-            boolean on = ModPacks.isOn(a.prefs, f);
-            names.put(f, info.name);
-            toggle(rowText(info.name, info.summary(a)), on, v -> packsEdit(() -> ModPacks.setOn(base, a.prefs, f, v), false));
-            if (on)
-                for (String[] c : info.categories) {
-                    String[] presets = java.util.Arrays.copyOfRange(c, 2, c.length);
-                    int cur = java.util.Arrays.asList(presets).indexOf(c[1]);
-                    indentNext = true;
-                    choice(rowText(c[0].isEmpty() ? a.getString(R.string.packs_preset) : c[0], null), presets, cur, k -> packsEdit(() -> {
-                        ModPacks.select(a.prefs, f, c[0], presets[k]);
-                        ModPacks.writeEnabled(base, a.prefs);
-                    }, false));
-                }
-            indentNext = true;
-            pageRow(R.string.packs_details, 0, "", () -> packDetailPage(f));
-        }
-        java.util.List<String> order = ModPacks.order(base, a.prefs);
-        if (order.size() >= 2) packOrder(order, names);
-        else orderHeld = null;
-        if (a.packsChanged()) {
-            note(a.getString(R.string.packs_restart_note));
-            if (a.statesWontLoad()) note(a.getString(R.string.packs_states_note));
-            addAction(rows, R.string.packs_restart, a::restartForPacks);
-        }
-    }
-
-    private void packsEdit(Runnable change, boolean refill) {
-        change.run();
-        if (refill) fill();
-    }
-
-    private String orderHeld;
-
-    private void packOrder(java.util.List<String> order, java.util.Map<String, String> names) {
-        heading(a.getString(R.string.packs_order), false);
-        note(a.getString(R.string.packs_order_note, a.selectMark()));
-        if (!order.contains(orderHeld)) orderHeld = null;
-        java.io.File base = a.baseDir();
-        java.util.List<java.util.Set<String>> files = new java.util.ArrayList<>();
-        for (String f : order) files.add(ModPacks.contentFiles(base, f));
-        java.util.List<LinearLayout> list = new java.util.ArrayList<>();
-        for (int i = 0; i < order.size(); i++) {
-            String f = order.get(i);
-            String name = names.containsKey(f) ? names.get(f) : f;
-            StringBuilder over = new StringBuilder();
-            for (int j = 0; j < i; j++) {
-                int n = 0;
-                for (String x : files.get(i)) if (files.get(j).contains(x)) n++;
-                if (n == 0) continue;
-                String other = names.containsKey(order.get(j)) ? names.get(order.get(j)) : order.get(j);
-                over.append(over.length() > 0 ? ", " : "").append(a.getResources().getQuantityString(R.plurals.packs_order_files, n, other, n));
-            }
-            boolean held = f.equals(orderHeld);
-            String hint = held ? a.getString(R.string.packs_order_moving)
-                    : over.length() > 0 ? a.getString(R.string.packs_order_over, over.toString()) : null;
-            LinearLayout r = rowText((i + 1) + ".  " + name, hint);
-            if (held) r.setBackground(states(slot(GLOW, YELLOW), slot(GLOW, YELLOW)));
-            ImageView grip = new ImageView(getContext());
-            grip.setImageResource(R.drawable.opt_grip);
-            grip.setPadding(0, px(8), 0, px(8));
-            r.addView(grip, new LinearLayout.LayoutParams(px(64), px(52)));
-            list.add(r);
-        }
-        for (int i = 0; i < list.size(); i++) {
-            final int idx = i;
-            LinearLayout r = list.get(i);
-            String f = order.get(i);
-            r.setOnClickListener(v -> {
-                if (v.isInTouchMode()) return;
-                sound(MenuSounds.DECIDE);
-                orderHeld = f.equals(orderHeld) ? null : f;
-                int at = rows.indexOfChild(v);
-                fill();
-                if (at >= 0 && at < rows.getChildCount()) rows.getChildAt(at).requestFocus();
-            });
-            r.setOnKeyListener((v, code, e) -> {
-                if (!f.equals(orderHeld) || (code != KeyEvent.KEYCODE_DPAD_UP && code != KeyEvent.KEYCODE_DPAD_DOWN)) return false;
-                if (e.getAction() != KeyEvent.ACTION_DOWN) return true;
-                int to = idx + (code == KeyEvent.KEYCODE_DPAD_UP ? -1 : 1);
-                if (to < 0 || to >= order.size()) return true;
-                int at = rows.indexOfChild(v) + to - idx;
-                moveInOrder(order, idx, to);
-                if (at >= 0 && at < rows.getChildCount()) rows.getChildAt(at).requestFocus();
-                return true;
-            });
-            r.getChildAt(r.getChildCount() - 1).setOnTouchListener(new View.OnTouchListener() {
-                private float y0;
-                private int to = idx;
-
-                @Override
-                public boolean onTouch(View v, android.view.MotionEvent e) {
-                    switch (e.getActionMasked()) {
-                        case android.view.MotionEvent.ACTION_DOWN:
-                            v.getParent().requestDisallowInterceptTouchEvent(true);
-                            y0 = e.getRawY();
-                            to = idx;
-                            r.setElevation(px(8));
-                            r.animate().scaleX(1.03f).scaleY(1.03f).setDuration(80).start();
-                            return true;
-                        case android.view.MotionEvent.ACTION_MOVE: {
-                            float dy = e.getRawY() - y0;
-                            r.setTranslationY(dy);
-                            float mid = r.getTop() + dy + r.getHeight() / 2f;
-                            int t = idx;
-                            for (int j = 0; j < list.size(); j++) {
-                                View o = list.get(j);
-                                float c = o.getTop() + o.getHeight() / 2f;
-                                if (j < idx && mid < c) t = Math.min(t, j);
-                                if (j > idx && mid > c) t = Math.max(t, j);
-                            }
-                            to = t;
-                            int step = r.getHeight() + ((LinearLayout.LayoutParams) r.getLayoutParams()).bottomMargin;
-                            for (int j = 0; j < list.size(); j++) {
-                                if (j == idx) continue;
-                                float ty = j > idx && j <= to ? -step : j < idx && j >= to ? step : 0;
-                                if (list.get(j).getTranslationY() != ty) list.get(j).animate().translationY(ty).setDuration(120).start();
-                            }
-                            return true;
-                        }
-                        case android.view.MotionEvent.ACTION_UP:
-                            if (to != idx) moveInOrder(order, idx, to);
-                            else back();
-                            return true;
-                        case android.view.MotionEvent.ACTION_CANCEL:
-                            back();
-                            return true;
-                        default:
-                            return true;
-                    }
-                }
-
-                private void back() {
-                    for (View o : list) o.animate().translationY(0).setDuration(120).start();
-                    r.animate().scaleX(1f).scaleY(1f).setDuration(80).withEndAction(() -> r.setElevation(0)).start();
-                }
-            });
-        }
-    }
-
-    private void moveInOrder(java.util.List<String> order, int from, int to) {
-        java.util.List<String> o = new java.util.ArrayList<>(order);
-        o.add(to, o.remove(from));
-        packsEdit(() -> {
-            ModPacks.setOrder(a.prefs, o);
-            ModPacks.writeEnabled(a.baseDir(), a.prefs);
-        }, true);
-    }
-
-    private void packDetailPage(String folder) {
-        java.io.File base = a.baseDir();
-        ModPacks.Info info = ModPacks.describe(a, base, a.gameDir(), a.prefs, folder);
-        pageTitle(info.name);
-        if (!info.description.isEmpty()) note(info.description);
-        StringBuilder b = new StringBuilder(info.summary(a));
-        if (info.hasPatches) b.append("\n").append(a.getString(R.string.packs_groups, info.groups, info.groupsOther));
-        if (info.versions != null) b.append("\n").append(a.getString(R.string.packs_versions, info.versions));
-        if (info.contentAdded > 0) {
-            b.append("\n").append(a.getResources().getQuantityString(R.plurals.packs_added, info.contentAdded, info.contentAdded));
-            for (String f : info.added) b.append("\n   ").append(f);
-        }
-        for (String u : info.unsupported) b.append("\n").append(a.getString(R.string.packs_unsupported, u));
-        for (String n : info.notes) b.append("\n").append(n);
-        b.append("\n").append(a.getString(R.string.packs_folder, folder));
-        note(b.toString());
-        group(R.string.opt_group_delete);
-        deleteRow(R.string.packs_delete, 0, R.string.delete_save_go, () -> new GameDialog(getContext()).title(info.name).message(R.string.packs_delete_confirm)
-                .button(R.string.opt_cancel, null)
-                .button(R.string.packs_delete, () -> {
-                    packsEdit(() -> ModPacks.delete(base, a.prefs, folder), false);
-                    popPage();
-                }).destructive().show());
     }
 
     private void controls() {
@@ -2739,20 +2545,11 @@ final class OptionsMenu extends Dialog {
         });
     }
 
-    private void addAction(LinearLayout col, int label, Runnable run) {
-        TextView b = barButton(a.getString(label), v -> run.run());
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, valueH());
-        lp.bottomMargin = px(12);
-        col.addView(b, lp);
-    }
-
     private TextView barButton(String text, View.OnClickListener click) {
         GameUi.OutlinedText b = GameUi.barButton(getContext(), text, v -> { sound(MenuSounds.DECIDE); click.onClick(v); });
         GameUi.sizeValue(b, valueH());
         return b;
     }
-
-    private Drawable slot(int fill, int stroke) { return GameUi.slot(getContext(), fill, stroke); }
 
     private static StateListDrawable states(Drawable normal, Drawable lit) { return GameUi.states(normal, lit); }
 }

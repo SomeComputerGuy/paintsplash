@@ -34,7 +34,6 @@
 #include "manual.h"
 #include "menu_painter.h"
 #include "menu_audio.h"
-#include "mods.h"
 #include "mods_menu.h"
 #include "options.h"
 #include "overlay.h"
@@ -59,7 +58,7 @@ namespace fs = std::filesystem;
 constexpr int kFrame = 33, kStick = 20000, kRest = 8000, kPictureWidth = 336;
 constexpr Uint64 kRepeatAfter = 400, kRepeatEvery = 110, kPictureLater = 1500;
 constexpr int kMinutes[] = {0, 2, 5, 10}, kBloom[] = {0, 25, 50, 75, 100}, kAround[] = {70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120, 125, 130}, kSaturations[] = {0, 25, 50, 75, 90, 100, 110, 125, 150, 175, 200}, kShadows[] = {0, 1, 2}, kFsr[] = {0, 1}, kScales[] = {0, 50, 75, 100, 150, 200, 300, 400};
-constexpr int kBoosts = 15, kModsTab = 5;
+constexpr int kBoosts = 15;
 struct Language {
     const char *code, *name;
 };
@@ -120,7 +119,7 @@ Row slot(int n) {
     const ss::SlotInfo info = ss::slot_info(n);
     std::string about = !info.used ? text("opt_slot_empty") : info.area.empty() ? info.when : info.when + " · " + info.area;
     const bool loads = info.used && info.compatible;
-    if (info.used && !loads) about = text(info.other_packs ? "opt_slot_packs" : "opt_slot_incompatible", {about});
+    if (info.used && !loads) about = text(info.other_code ? "opt_slot_task_perf" : "opt_slot_incompatible", {about});
     return {.kind = Row::Slot, .label = slot_name(n), .hint = about, .values = {text("opt_slot_save"), text("opt_slot_load")},
             .act = [n, used = info.used](int load) {
                 if (load) {
@@ -308,11 +307,18 @@ std::vector<Row> looks() {
             choice("opt_gamma", "opt_gamma_hint", "gamma", kAround, percent(kAround), 100)};
 }
 
+bool states_load() {
+    for (int n = 1; n <= ss::kAllSlots; n++)
+        if (const ss::SlotInfo s = ss::slot_info(n); s.used && s.compatible) return true;
+    return false;
+}
+
 Row task_perf() {
     Row r = toggle("opt_cs_task_perf", "opt_cs_task_perf_hint", "cs_task_perf", true);
     r.act = [](int on) {
         options::set("cs_task_perf", on);
-        if (!mods::states_lost()) return;
+        const char* loaded = getenv("PAINTSPLASH_CS_TASK_PERF");
+        if (options::number("cs_task_perf", 1) == (loaded && atoi(loaded)) || !states_load()) return;
         ask("opt_cs_task_perf", text("cs_task_perf_ask"), {{text("opt_cancel"), Button::Cancel}, {text("opt_ok"), Button::Close}}, [on](int i) {
             if (i == 1) return;
             options::set("cs_task_perf", !on);
@@ -526,7 +532,6 @@ void leave_menu() {
             if (i == 1) g_wish = Wish::Restart;
             else g_leaving = true;
         });
-    if (mods_menu::ask_restart([] { g_leaving = true; })) return;
     g_leaving = true;
 }
 
@@ -708,7 +713,6 @@ Wish event(const SDL_Event& e) {
     case SDL_EVENT_DROP_COMPLETE:
         if (g_dropped.empty()) break;
         if (places::out_of_reach(g_dropped[0])) tell_now(text("pc_out_of_reach", {g_dropped[0]}));
-        else if (g_view.tab() == kModsTab) mods_menu::dropped(g_dropped);
         else if (!lossless::dropped(g_dropped)) files_menu::dropped(g_dropped);
         g_dropped.clear();
         break;

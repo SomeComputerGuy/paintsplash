@@ -40,7 +40,7 @@ file(GLOB VK_SOURCES CONFIGURE_DEPENDS runtime/src/vk/*.cpp)
 list(FILTER VK_SOURCES EXCLUDE REGEX "/vk_vsync\\.cpp$")
 file(GLOB DESKTOP_SOURCES CONFIGURE_DEPENDS runtime/src/desktop/*.cpp)
 list(APPEND DESKTOP_SOURCES runtime/src/android/input_android.cpp runtime/src/android/game_check.cpp runtime/src/android/game_archive.cpp runtime/src/android/menu_bg.cpp
-     runtime/src/android/ui_icons.cpp runtime/src/android/unpack.cpp runtime/src/android/level_map.cpp runtime/src/android/level_ground.cpp
+     runtime/src/android/ui_icons.cpp runtime/src/android/level_map.cpp runtime/src/android/level_ground.cpp
      runtime/src/android/level_walk.cpp runtime/src/android/level_scene.cpp)
 set_source_files_properties(${GX2_SOURCES} ${VK_SOURCES} ${DESKTOP_SOURCES} PROPERTIES COMPILE_OPTIONS "-include;${CEMU_DIR}/cemu_shim.h")
 add_executable(paintsplash ${RUNTIME_SOURCES} runtime/src/audio_out_sdl.cpp runtime/src/audio_queue.cpp ${GX2_SOURCES} ${VK_SOURCES}
@@ -96,7 +96,7 @@ if(WIN32)
 endif()
 set(LIC_PARTS
   "This project|MPL-2.0|${CMAKE_SOURCE_DIR}/LICENSE"
-  "Cemu (GPU address library, shader decompiler, PPC assembler and graphic pack patches, in runtime/third_party/cemu)|MPL-2.0 (same license text as this project)|"
+  "Cemu (GPU address library, shader decompiler, PPC assembler and patch format, in runtime/third_party/cemu)|MPL-2.0 (same license text as this project)|"
   "fast_float (number parsing in Cemu's expression parser)|MIT or Apache-2.0 (notice in runtime/third_party/cemu/Common/unix/fast_float.h)|"
   "FFmpeg (libavcodec and libavutil, the two library files next to the program, source: https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz)|LGPL-2.1-or-later|${CMAKE_SOURCE_DIR}/licenses/LICENSE-LGPL-2.1.txt"
   ${SDL_LICENSE}
@@ -110,9 +110,8 @@ set(LIC_PARTS
   "AMD FidelityFX Super Resolution 1|MIT|${CMAKE_SOURCE_DIR}/runtime/third_party/fsr1/LICENSE.txt"
   ${MOLTENVK_LICENSE}
   "stb_truetype|MIT or Public domain (notice in stb_truetype.h)|"
-  "libarchive (backups, mod pack archives)|BSD-2-Clause|${libarchive_SOURCE_DIR}/COPYING"
+  "libarchive (backups, updates, the game's manual)|BSD-2-Clause|${libarchive_SOURCE_DIR}/COPYING"
   ${ZLIB_LICENSE}
-  "liblzma from XZ Utils (7z mod pack archives)|0BSD|${xz_SOURCE_DIR}/COPYING.0BSD"
   "Color Splash Improve Performance graphic pack (built in)|CC0-1.0|${CMAKE_SOURCE_DIR}/licenses/LICENSE-CC0.txt")
 if(WIN32)
   set(PAINTSPLASH_LLVM_DIR ${CMAKE_SOURCE_DIR}/build/llvm-windows/install CACHE PATH "LLVM (tools/windows/build-llvm.sh)")

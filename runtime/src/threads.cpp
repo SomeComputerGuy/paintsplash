@@ -2754,7 +2754,7 @@ static bool saved_chain(const ThreadRec& s, PlanItem& p, std::string& why) {
                      (inner || (return_slot(ra).standard && return_slot(ras[i + 1]).standard));
         if (inner && callerLink < 32 && ras.size() > 2) known = known && direct_target(ras[2] - 4) == dispatch::containing(ras[1]);
         if (!known) {
-            snprintf(buf, sizeof buf, "the caller of the mod pack code at %08X is not known", ra);
+            snprintf(buf, sizeof buf, "the caller of the patch code at %08X is not known", ra);
             why = buf;
             return false;
         }

@@ -3,8 +3,6 @@
 //   /vol/code/...     -> <game>/code/...
 //   /vol/meta/...     -> <game>/meta/...
 //   /vol/save/...     -> <save dir>/...
-// Mod packs (packs.h) replace and add files below /vol/content: their files come first, and folder
-// listings include what the packs add.
 #include <dirent.h>
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -25,7 +23,6 @@
 #include "../kept_saves.h"
 #include "../mem_writes.h"
 #include "../one_picture.h"
-#include "../packs.h"
 #include "../platform.h"
 #include "../runtime.h"
 #include "../savestate.h"
@@ -86,9 +83,6 @@ struct OpenDir {
     std::string path;
     std::string gpath;
     uint32_t read = 0;
-    std::vector<packs::DirEntry> extra;
-    size_t extraPos = 0;
-    std::vector<std::string> seen;
     std::mutex io_mu;
     ~OpenDir() {
         if (d) closedir(d);
@@ -180,27 +174,10 @@ std::string case_insensitive(const std::string& root, const std::string& path) {
     return out;
 }
 
-// the path below /vol/content ("" for other volumes)
-std::string content_rel(const std::string& guest) {
-    if (guest.compare(0, 13, "/vol/content/") == 0) return guest.substr(13);
-    if (!guest.empty() && guest[0] != '/') return guest;  // relative to the cwd (/vol/content)
-    return "";
-}
-
 std::string host_path(const std::string& guest) {
-    std::string rel = content_rel(guest);
-    if (!rel.empty()) {
-        std::string f = packs::content_file(rel);
-        if (!f.empty()) return f;
-    }
     std::string r = host_path_exact(guest);
     const std::string& g = config::game_dir;
     if (r.compare(0, g.size(), g) == 0 && guest.compare(0, 9, "/vol/save") != 0) r = case_insensitive(g, r);
-    struct stat st;
-    if (!rel.empty() && stat(r.c_str(), &st) != 0) {  // a folder only mod packs have
-        std::string d = packs::content_dir(rel);
-        if (!d.empty()) return d;
-    }
     return r;
 }
 
@@ -339,20 +316,15 @@ int32_t stat_path(const std::string& gpath, uint32_t out) {
 
 int32_t open_dir(const std::string& gpath, uint32_t out_handle) {
     std::string hp;
-    std::vector<packs::DirEntry> extra;
     DIR* d = nullptr;
     int32_t err = FS_OK;
     {
         BlockingScope b;
         hp = host_path(gpath);
-        std::string rel = content_rel(gpath);
-        while (!rel.empty() && rel.back() == '/') rel.pop_back();
-        extra = gpath == "/vol/content" || gpath == "/vol/content/" ? packs::content_entries("")
-              : rel.empty() ? std::vector<packs::DirEntry>{} : packs::content_entries(rel);
         d = opendir(hp.c_str());
-        TRACE("[fs] opendir %s -> %s", gpath.c_str(), d ? "ok" : extra.empty() ? "not found" : "mod packs only");
+        TRACE("[fs] opendir %s -> %s", gpath.c_str(), d ? "ok" : "not found");
         struct stat st;
-        if (!d && extra.empty()) err = stat(hp.c_str(), &st) == 0 && !S_ISDIR(st.st_mode) ? FS_NOT_DIR : FS_NOT_FOUND;
+        if (!d) err = stat(hp.c_str(), &st) == 0 && !S_ISDIR(st.st_mode) ? FS_NOT_DIR : FS_NOT_FOUND;
     }
     if (err != FS_OK) return err;
     std::lock_guard<std::mutex> lk(g_fs_mutex);
@@ -361,7 +333,6 @@ int32_t open_dir(const std::string& gpath, uint32_t out_handle) {
     od->d = d;
     od->path = hp;
     od->gpath = gpath;
-    od->extra = std::move(extra);
     g_dirs[h] = std::move(od);
     st32(out_handle, h);
     return FS_OK;
@@ -468,8 +439,6 @@ int32_t do_rewind_dir(uint32_t, uint32_t handle) {
     std::lock_guard<std::mutex> lk(od->io_mu);
     if (od->d) rewinddir(od->d);
     od->read = 0;
-    od->extraPos = 0;
-    od->seen.clear();
     return FS_OK;
 }
 
@@ -768,29 +737,11 @@ HLE(coreinit, FSReadDir) {
     } else {
         BlockingScope b;
         std::lock_guard<std::mutex> dlk(od->io_mu);
-        auto lower = [](std::string s) {
-            for (char& ch : s) ch = (char)tolower((unsigned char)ch);
-            return s;
-        };
         struct dirent* de;
-        while (od->d && (de = readdir(od->d))) {
+        while ((de = readdir(od->d))) {
             if (hidden(de->d_name)) continue;
             if (stat((od->path + "/" + de->d_name).c_str(), &st) != 0) continue;
-            if (!od->extra.empty()) {
-                od->seen.push_back(lower(de->d_name));
-                for (auto& e : od->extra)
-                    if (lower(e.name) == od->seen.back()) stat(e.host.c_str(), &st);
-            }
             name = de->d_name;
-            od->read++;
-            status = FS_OK;
-            break;
-        }
-        while (status != FS_OK && od->extraPos < od->extra.size()) {
-            const packs::DirEntry& e = od->extra[od->extraPos++];
-            if (std::find(od->seen.begin(), od->seen.end(), lower(e.name)) != od->seen.end()) continue;
-            if (stat(e.host.c_str(), &st) != 0) continue;
-            name = e.name;
             od->read++;
             status = FS_OK;
             break;
@@ -1007,27 +958,14 @@ void fs_ss_load(ss::Reader& r) {
         uint32_t h = r.u32();
         std::string gp = r.str();
         uint32_t read = r.u32();
-        std::string hp = host_path(gp), rel = content_rel(gp);
-        while (!rel.empty() && rel.back() == '/') rel.pop_back();
-        std::vector<packs::DirEntry> extra = gp == "/vol/content" || gp == "/vol/content/" ? packs::content_entries("")
-                                           : rel.empty() ? std::vector<packs::DirEntry>{} : packs::content_entries(rel);
+        std::string hp = host_path(gp);
         DIR* d = opendir(hp.c_str());
-        if (!d && extra.empty()) continue;
+        if (!d) continue;
         auto od = std::make_shared<OpenDir>();
-        od->d = d; od->path = hp; od->gpath = gp; od->extra = std::move(extra);
-        auto lower = [](std::string s) {
-            for (char& ch : s) ch = (char)tolower((unsigned char)ch);
-            return s;
-        };
+        od->d = d; od->path = hp; od->gpath = gp;
         struct stat st;
-        for (struct dirent* de; d && od->read < read && (de = readdir(d));) {
+        for (struct dirent* de; od->read < read && (de = readdir(d));) {
             if (hidden(de->d_name) || stat((hp + "/" + de->d_name).c_str(), &st) != 0) continue;
-            if (!od->extra.empty()) od->seen.push_back(lower(de->d_name));
-            od->read++;
-        }
-        while (od->read < read && od->extraPos < od->extra.size()) {
-            const packs::DirEntry& e = od->extra[od->extraPos++];
-            if (std::find(od->seen.begin(), od->seen.end(), lower(e.name)) != od->seen.end() || stat(e.host.c_str(), &st) != 0) continue;
             od->read++;
         }
         g_dirs[h] = std::move(od);

@@ -33,7 +33,6 @@ std::string game_dir = "game";
 std::string save_dir = "save";
 std::string cache_dir;
 std::string code_dir;
-std::string packs_dir;
 }  // namespace config
 
 static std::mutex g_log_mutex;

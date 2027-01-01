@@ -1,8 +1,6 @@
-// Mod packs (see packs.h).
+// The patches of the game's code (see packs.h).
 #include "packs.h"
 
-#include <dirent.h>
-#include <sys/stat.h>
 
 #include <algorithm>
 #include <chrono>
@@ -10,14 +8,10 @@
 #include <cctype>
 #include <cstring>
 #include <fstream>
-#include <functional>
 #include <map>
 #include <set>
 #include <mutex>
 #include <sstream>
-#include <thread>
-#include <tuple>
-#include <unordered_map>
 
 #include "disc/crypto.h"
 #include "battle_marks.h"
@@ -59,87 +53,14 @@ namespace packs {
 namespace {
 
 std::mutex g_mu;
-std::string g_gameDir, g_cfg;
+std::string g_gameDir, g_switches;
 bool g_done = false;
 recomp::CodePatch g_patch;
-std::vector<Status> g_status;
 uint32_t g_caveEnd = kCodeCave;
 std::string g_stateKey;
-// content replacement: lower-case path below content/ -> host path (files; folders); per lower-case
-// folder its entries
-std::unordered_map<std::string, std::string> g_contentFiles, g_contentDirs;
-std::unordered_map<std::string, std::vector<DirEntry>> g_contentEntries;
-// shader replacements: (base hash, aux hash, type) -> GLSL
-struct ShaderKey {
-    uint64_t base, aux;
-    char type;
-    bool operator<(const ShaderKey& o) const { return std::tie(base, aux, type) < std::tie(o.base, o.aux, o.type); }
-};
-std::map<ShaderKey, std::string> g_customShaders;
-std::vector<gpack::TextureRule> g_textureRules;  // of all enabled packs, in list order
-
-// Cemu's ApplyShaderPresets: each $name becomes its value (integers for "$name:int" variables)
-std::string fill_variables(std::string src, const std::map<std::string, double>& vars, const std::vector<std::string>& ints) {
-    std::string out;
-    for (size_t i = 0; i < src.size();) {
-        if (src[i] != '$') {
-            out += src[i++];
-            continue;
-        }
-        size_t j = i + 1;
-        while (j < src.size() && (isalnum((unsigned char)src[j]) || src[j] == '_')) j++;
-        std::string name = src.substr(i, j - i);
-        auto it = vars.find(name);
-        if (it == vars.end()) {
-            out += name;  // unknown: left as it is (the compile reports it)
-        } else if (std::find(ints.begin(), ints.end(), name) != ints.end()) {
-            out += std::to_string((long long)it->second);
-        } else {
-            char b[64];
-            snprintf(b, sizeof b, "%f", it->second);
-            out += b;
-        }
-        i = j;
-    }
-    return out;
-}
-
-
 std::string lower(std::string s) {
     for (char& c : s) c = (char)tolower((unsigned char)c);
     return s;
-}
-
-// a pack's content/ folder into the index; returns the number of files
-size_t index_content(const std::string& root, const std::string& rel = "") {
-    size_t n = 0;
-    const std::string dir = rel.empty() ? root : root + "/" + rel;
-    if (DIR* h = opendir(dir.c_str())) {
-        std::vector<std::pair<std::string, bool>> items;
-        while (dirent* e = readdir(h)) {
-            std::string name = e->d_name;
-            if (name == "." || name == "..") continue;
-            struct stat st;
-            if (stat((dir + "/" + name).c_str(), &st) != 0) continue;
-            items.push_back({name, S_ISDIR(st.st_mode)});
-        }
-        closedir(h);
-        auto& entries = g_contentEntries[lower(rel)];
-        for (auto& [name, isDir] : items) {
-            std::string r = rel.empty() ? name : rel + "/" + name, host = dir + "/" + name;
-            auto same = std::find_if(entries.begin(), entries.end(), [&](const DirEntry& d) { return lower(d.name) == lower(name); });
-            if (same == entries.end()) entries.push_back({name, host});
-            else same->host = host;
-            if (isDir) {
-                g_contentDirs[lower(r)] = host;
-                n += index_content(root, r);
-            } else {
-                g_contentFiles[lower(r)] = host;
-                n++;
-            }
-        }
-    }
-    return n;
 }
 
 std::string read_file(const std::string& p) {
@@ -150,124 +71,13 @@ std::string read_file(const std::string& p) {
     return s.str();
 }
 
-std::vector<std::string> split(const std::string& s, char sep) {
-    std::vector<std::string> out;
-    size_t i = 0;
-    for (;;) {
-        size_t e = s.find(sep, i);
-        out.push_back(s.substr(i, e == std::string::npos ? std::string::npos : e - i));
-        if (e == std::string::npos) return out;
-        i = e + 1;
-    }
-}
-
-std::string parent(const std::string& dir) {
-    std::string d = dir;
-    while (d.size() > 1 && d.back() == '/') d.pop_back();
-    size_t s = d.find_last_of('/');
-    return s == std::string::npos ? "." : d.substr(0, s);
-}
-
-bool ends_with_i(const std::string& s, const char* suf) {
-    size_t n = strlen(suf);
-    return s.size() >= n && strcasecmp(s.c_str() + s.size() - n, suf) == 0;
-}
-bool starts_with_i(const std::string& s, const char* pre) { return strncasecmp(s.c_str(), pre, strlen(pre)) == 0; }
-
-struct FileEntry {
-    std::string name;
-    bool dir;
-};
-std::vector<FileEntry> list_dir(const std::string& d) {
-    std::vector<FileEntry> out;
-    if (DIR* h = opendir(d.c_str())) {
-        while (dirent* e = readdir(h)) {
-            std::string n = e->d_name;
-            if (n == "." || n == "..") continue;
-            struct stat st;
-            bool isDir = stat((d + "/" + n).c_str(), &st) == 0 && S_ISDIR(st.st_mode);
-            out.push_back({n, isDir});
-        }
-        closedir(h);
-    }
-    std::sort(out.begin(), out.end(), [](const FileEntry& a, const FileEntry& b) { return a.name < b.name; });
-    return out;
-}
-
-// the patch files (Cemu: patch_*.asm; a pack with none may have a Cemuhook patches.txt) and the parts
-// of the pack this port doesn't handle yet
-struct PackFiles {
-    std::vector<std::pair<std::string, std::string>> patches;
-    std::vector<std::string> unsupported;
-    size_t contentFiles = 0;  // game files in content/
-    size_t pixelShaders = 0;  // <hash>_<hash>_ps.txt and _vs.txt
-};
-size_t count_files(const std::string& dir) {
-    size_t n = 0;
-    for (auto& e : list_dir(dir)) n += e.dir ? count_files(dir + "/" + e.name) : 1;
-    return n;
-}
-PackFiles pack_files(const std::string& dir, const gpack::Rules& rules) {
-    PackFiles pf;
-    bool cemuhook = false;
-    int shaders = 0;
-    for (auto& e : list_dir(dir)) {
-        if (e.dir) {
-            if (!strcasecmp(e.name.c_str(), "content")) pf.contentFiles += count_files(dir + "/" + e.name);
-            else if (!strcasecmp(e.name.c_str(), "aoc")) pf.unsupported.push_back("aoc");
-            continue;
-        }
-        if (starts_with_i(e.name, "patch_") && ends_with_i(e.name, ".asm")) pf.patches.push_back({e.name, read_file(dir + "/" + e.name)});
-        else if (!strcasecmp(e.name.c_str(), "patches.txt")) cemuhook = true;
-        else if (ends_with_i(e.name, "_gs.txt")) shaders++;
-        else if (ends_with_i(e.name, "_ps.txt") || ends_with_i(e.name, "_vs.txt")) pf.pixelShaders++;
-    }
-    if (cemuhook && pf.patches.empty()) pf.patches.push_back({"patches.txt", read_file(dir + "/patches.txt")});  // Cemu: only without patch_*.asm
-    if (shaders) pf.unsupported.push_back("geometry shaders");
-    if (pf.pixelShaders && rules.version <= 3) pf.unsupported.push_back("OpenGL shaders");
-    std::map<std::string, int> secs;
-    for (auto& s : rules.sections) secs[s]++;
-    for (const char* s : {"Output", "Control", "RAM"})
-        for (auto& [n, c] : secs)
-            if (!strcasecmp(n.c_str(), s)) pf.unsupported.push_back(std::string("[") + s + "]");
-    // texture rules: sampling (anisotropy, LOD bias) works; resolution and format changes don't yet
-    // (evaluated with the default settings: their expressions use the preset variables)
-    for (auto& r : gpack::texture_rules(read_file(dir + "/rules.txt"), gpack::resolve(rules, {}).vars)) {
-        if (r.overwriteWidth != -1 || r.overwriteHeight != -1 || r.overwriteDepth != -1 || r.overwriteFormat != -1) {
-            pf.unsupported.push_back("texture sizes");
-            break;
-        }
-    }
-    return pf;
-}
-
-// the pack's shader files (Cemu: <hex>_<hex>_ps|vs|gs[...].txt; packs of rules version 3 and older have
-// pre-Vulkan GLSL, which Cemu's Vulkan renderer skips); how many
-size_t index_shaders(const std::string& dir, const gpack::Rules& rules, const std::map<std::string, double>& vars) {
-    if (rules.version <= 3) return 0;
-    size_t n = 0;
-    for (auto& e : list_dir(dir)) {
-        if (e.dir) continue;
-        unsigned long long base, aux;
-        char type[16] = {};
-        if (sscanf(e.name.c_str(), "%16llx_%16llx_%15[a-z_.]", &base, &aux, type) != 3) continue;
-        if (strncmp(type, "ps", 2) && strncmp(type, "vs", 2) && strncmp(type, "gs", 2)) continue;
-        if (strstr(type, "_msl")) continue;  // Metal sources
-        ShaderKey k{base, aux, type[0]};
-        // (a later pack in the list wins, as for content/ files and code patches: the app's loading order)
-        g_customShaders[k] = fill_variables(read_file(dir + "/" + e.name), vars, rules.intVars);
-        n++;
-    }
-    return n;
-}
-
 std::vector<uint8_t> read_bytes(const std::string& p) {
     std::string s = read_file(p);
     return std::vector<uint8_t>(s.begin(), s.end());
 }
 
-std::map<std::string, uint32_t> g_packImportAddrs;
-std::set<uint32_t> g_packImportTaken;
+std::map<std::string, uint32_t> g_importAddrs;
+std::set<uint32_t> g_importTaken;
 bool task_perf_on() {
     const char* tp = getenv("PAINTSPLASH_CS_TASK_PERF");
     return !(tp && atoi(tp) == 0);
@@ -600,24 +410,21 @@ moduleMatches = 0x7467d6cf
 0x025E29CC = bla _TaskManagerSubmitHook
 0x025E1E38 = bla _TaskManagerRunQueuedTask
 )ASM";
-void add_pack_imports(gpack::Module& m, const std::vector<std::pair<std::string, std::string>>& patches) {
+void add_imports(gpack::Module& m, const std::string& text) {
     static std::mutex mu;
     std::lock_guard<std::mutex> lk(mu);
     std::set<std::string> names;
-    for (auto& [fn, text] : patches) {
-        (void)fn;
-        for (size_t i = 0; i + 7 <= text.size(); i++) {
-            if (strncasecmp(text.c_str() + i, "import.", 7) != 0) continue;
-            size_t j = i + 7;
-            while (j < text.size() && (isalnum((unsigned char)text[j]) || text[j] == '_' || text[j] == '.')) j++;
-            while (j > i + 7 && text[j - 1] == '.') j--;
-            if (j > i + 7) names.insert(text.substr(i + 7, j - i - 7));
-        }
+    for (size_t i = 0; i + 7 <= text.size(); i++) {
+        if (strncasecmp(text.c_str() + i, "import.", 7) != 0) continue;
+        size_t j = i + 7;
+        while (j < text.size() && (isalnum((unsigned char)text[j]) || text[j] == '_' || text[j] == '.')) j++;
+        while (j > i + 7 && text[j - 1] == '.') j--;
+        if (j > i + 7) names.insert(text.substr(i + 7, j - i - 7));
     }
     for (auto& name : names) {
-        auto got = g_packImportAddrs.find(name);
+        auto got = g_importAddrs.find(name);
         uint32_t addr;
-        if (got != g_packImportAddrs.end()) {
+        if (got != g_importAddrs.end()) {
             addr = got->second;
         } else {
             size_t dot = name.find('.');
@@ -627,50 +434,28 @@ void add_pack_imports(gpack::Module& m, const std::vector<std::pair<std::string,
             uint32_t slot = 2166136261u;
             for (unsigned char ch : name) slot = (slot ^ ch) * 16777619u;
             do addr = kImports + 8 * (slot++ & 0xFFFF);
-            while (!g_packImportTaken.insert(addr).second);
-            g_packImportAddrs[name] = addr;
+            while (!g_importTaken.insert(addr).second);
+            g_importAddrs[name] = addr;
             dispatch::place_host(addr, f, name);
         }
         m.imports[name] = addr;
     }
 }
 
-uint64_t game_title(const std::string& gameDir, uint32_t crc) {
-    const uint64_t id = gameid::title_id(gameDir);
-    release::Id r;
-    if (release::of_title(id, r)) return id;
-    return crc == 0x7467d6cf ? release::title_of(release::Id::CS_USA) : crc == 0xca6b9a52 ? release::title_of(release::Id::CS_EUR) : 0;
-}
-
 }  // namespace
 
 void init(const std::string& gameDir) {
     std::lock_guard<std::mutex> lk(g_mu);
-    const std::string dir = config::packs_dir.empty() ? parent(gameDir) + "/packs" : config::packs_dir;
-    std::string cfg = read_file(dir + "/enabled.txt");
     const bool taskPerf = task_perf_on(), skipFade = skip_fade_on();
-    const std::string key = cfg + (taskPerf ? "\ncs-task-perf" : "") + (skipFade ? "\ncs-skip-fade" : "");
-    if (g_done && g_gameDir == gameDir && g_cfg == key) return;
+    const std::string switches = std::string(taskPerf ? "cs-task-perf\n" : "") + (skipFade ? "cs-skip-fade\n" : "");
+    if (g_done && g_gameDir == gameDir && g_switches == switches) return;
     g_done = true;
     g_gameDir = gameDir;
-    g_cfg = key;
+    g_switches = switches;
     g_patch = {};
-    g_status.clear();
     g_caveEnd = kCodeCave;
     g_stateKey.clear();
-    g_contentFiles.clear();
-    g_contentDirs.clear();
-    g_contentEntries.clear();
-    g_customShaders.clear();
-    g_textureRules.clear();
     recomp::set_code_patch(nullptr);
-    std::vector<std::string> folders;
-    std::map<std::string, std::map<std::string, std::string>> selection;
-    for (auto& line : split(cfg, '\n')) {
-        auto f = split(line, '\t');
-        if (f.size() >= 2 && f[0] == "pack") folders.push_back(f[1]);
-        else if (f.size() >= 4 && f[0] == "preset") selection[f[1]][f[2]] = f[3];
-    }
     std::vector<uint8_t> rpx = read_bytes(gameid::game_rpx_path(gameDir));
     gpack::Module m = gpack::module_info(rpx);
     uint32_t cave = kCodeCave;
@@ -679,10 +464,9 @@ void init(const std::string& gameDir) {
             release::select_id(gameid::dump_release(build->releaseId, gameid::title_id(gameDir)));
     auto builtin = [&](const char* file, const char* text, const char* what) {
         if (m.crc != 0x7467d6cf && m.crc != 0xca6b9a52) return false;
-        std::vector<std::pair<std::string, std::string>> patches{{file, text}};
-        add_pack_imports(m, patches);
+        add_imports(m, text);
         gpack::PatchResult pr;
-        if (!gpack::apply_patches(patches, {}, m, cave, pr)) {
+        if (!gpack::apply_patches(file, text, m, cave, pr)) {
             for (auto& e : pr.errors) LOG("[packs] built-in Color Splash %s patch: %s", what, e.c_str());
             return false;
         }
@@ -692,77 +476,7 @@ void init(const std::string& gameDir) {
         LOG("[packs] built-in Color Splash %s patch: %d groups applied, cave to %08X", what, pr.groups, cave);
         return true;
     };
-    const bool builtinDone = taskPerf && builtin("patch_taskmgr.asm", kCsTaskPerfAsm, "task performance");
-    if (builtinDone) g_stateKey += "cs-task-perf\n";
-    for (auto& folder : folders) {
-        Status st;
-        st.folder = folder;
-        std::string pdir = dir + "/" + folder;
-        gpack::Rules rules;
-        std::string err;
-        if (!gpack::parse_rules(read_file(pdir + "/rules.txt"), rules, err)) {
-            st.notes.push_back(err);
-            LOG("[packs] %s: %s", folder.c_str(), err.c_str());
-            g_status.push_back(st);
-            continue;
-        }
-        st.name = rules.name;
-        if (!rules.titleIds.empty()) {
-            uint64_t mine = game_title(gameDir, m.crc);
-            if (mine && std::find(rules.titleIds.begin(), rules.titleIds.end(), mine) == rules.titleIds.end()) {
-                g_status.push_back(st);
-                continue;
-            }
-        }
-        PackFiles pf = pack_files(pdir, rules);
-        for (auto& u : pf.unsupported) st.notes.push_back("not supported yet: " + u);
-        for (auto& e : list_dir(pdir))
-            if (e.dir && !strcasecmp(e.name.c_str(), "content")) {
-                size_t n = index_content(pdir + "/" + e.name);
-                LOG("[packs] %s: %zu game files from content/", folder.c_str(), n);
-            }
-        if (size_t n = index_shaders(pdir, rules, gpack::resolve(rules, selection[folder]).vars))
-            LOG("[packs] %s: %zu shader replacements", folder.c_str(), n);
-        {
-            auto tr = gpack::texture_rules(read_file(pdir + "/rules.txt"), gpack::resolve(rules, selection[folder]).vars);
-            size_t used = 0;
-            for (auto& r : tr)
-                if (r.anisotropy >= 0 || r.lodBias != -1 || r.relativeLodBias != -1) {
-                    g_textureRules.push_back(r);
-                    used++;
-                }
-            if (used) LOG("[packs] %s: %zu texture rules", folder.c_str(), used);
-        }
-        if (!pf.patches.empty() && !(builtinDone && folder == "ColorSplash_ImprovePerformance")) {
-            add_pack_imports(m, pf.patches);
-            gpack::Resolved res = gpack::resolve(rules, selection[folder]);
-            gpack::PatchResult pr;
-            if (gpack::apply_patches(pf.patches, res.vars, m, cave, pr)) {
-                if (pr.caveEnd > kCodeCaveEnd) {
-                    st.notes.push_back("not applied: the code caves of all packs exceed 4 MiB");
-                } else {
-                    st.groups = pr.groups;
-                    st.groupsOther = pr.groupsOther;
-                    for (auto& w : pr.writes) g_patch.writes.push_back({w.addr, w.bytes});
-                    for (uint32_t a : pr.codePointers) g_patch.entries.push_back(a);
-                    if (!pr.entryCallbacks.empty()) st.notes.push_back("not supported yet: .callback entry");
-                    if (!pr.writes.empty()) {
-                        g_stateKey += folder + "\n" + std::to_string(cave) + "\n";
-                        for (auto& [k, v] : res.vars) g_stateKey += k + "=" + std::to_string(v) + "\n";
-                    }
-                    cave = pr.caveEnd;
-                }
-            } else {
-                st.groupsOther = pr.groupsOther;
-                for (auto& e : pr.errors) st.notes.push_back(e);
-            }
-        } else if (builtinDone && folder == "ColorSplash_ImprovePerformance" && !pf.patches.empty())
-            st.notes.push_back("the built-in setting applies this pack");
-        LOG("[packs] %s (%s): %d patch groups applied, %d for other game versions%s", folder.c_str(), st.name.c_str(), st.groups,
-            st.groupsOther, st.notes.empty() ? "" : "; notes:");
-        for (auto& n : st.notes) LOG("[packs]   %s", n.c_str());
-        g_status.push_back(st);
-    }
+    if (taskPerf && builtin("patch_taskmgr.asm", kCsTaskPerfAsm, "task performance")) g_stateKey += "cs-task-perf\n";
     builtin("patch_card_views.asm", drc_cards::kGamePatch, "card views");
     builtin("patch_card_upgrades.asm", card_upgrades::patch().c_str(), "card upgrades");
     builtin("patch_bonus_cards.asm", bonus_cards::patch().c_str(), "won cards of the red bonus room side by side");
@@ -873,181 +587,8 @@ extern "C" void paintsplash_pack_trace(Cpu* c, uint32_t addr) {
     if (!line.empty()) LOG("[packs] trace%s", line.c_str());
 }
 
-const std::vector<Status>& status() { return g_status; }
-
-std::string content_file(const std::string& rel) {
-    if (g_contentFiles.empty()) return "";
-    std::string key = lower(rel);
-    auto it = g_contentFiles.find(key);
-    // A language pack (Common/Pack/permanent_2d_<Us|Eu><Language>.pack, the game's text) made for the
-    // other region counts for that language: most dialogue and translation mods ship only UsEnglish
-    // (issue #49), the European game reads EuEnglish. The exact name wins.
-    static const std::string kLang = "common/pack/permanent_2d_";
-    if (it == g_contentFiles.end() && key.compare(0, kLang.size(), kLang) == 0 && key.size() > kLang.size() + 2) {
-        std::string region = key.substr(kLang.size(), 2);
-        if (region == "us" || region == "eu") {
-            std::string other = key;
-            other.replace(kLang.size(), 2, region == "us" ? "eu" : "us");
-            it = g_contentFiles.find(other);
-        }
-    }
-    if (it == g_contentFiles.end()) return "";
-    static std::mutex mu;
-    static std::set<std::string> logged;
-    std::lock_guard<std::mutex> lk(mu);
-    if (logged.insert(it->first).second) LOG("[packs] game file %s from %s", rel.c_str(), it->second.c_str());
-    return it->second;
-}
-const TextureOverride* texture_override(uint32_t format, uint32_t tileMode, uint32_t width, uint32_t height, uint32_t depth,
-                                        uint32_t addr) {
-    if (g_textureRules.empty()) return nullptr;
-    const bool mem1 = addr >= 0xF4000000u && addr < 0xF6000000u;
-    const uint64_t key = (uint64_t)format | (uint64_t)tileMode << 12 | (uint64_t)width << 17 | (uint64_t)height << 31 |
-                         (uint64_t)std::min<uint32_t>(depth, 255) << 45 | (uint64_t)mem1 << 53;
-    thread_local std::unordered_map<uint64_t, std::pair<bool, TextureOverride>> cache;
-    auto it = cache.find(key);
-    if (it != cache.end()) return it->second.first ? &it->second.second : nullptr;
-    TextureOverride o;
-    bool any = false;
-    auto in = [](const std::vector<int>& v, uint32_t x) { return std::find(v.begin(), v.end(), (int)x) != v.end(); };
-    for (const gpack::TextureRule& r : g_textureRules) {
-        if (!r.formats.empty() && !in(r.formats, format)) continue;
-        if (in(r.formatsExcluded, format)) continue;
-        if (!r.tileModes.empty() && !in(r.tileModes, tileMode)) continue;
-        if (in(r.tileModesExcluded, tileMode)) continue;
-        if (r.width != -1 && (uint32_t)r.width != width) continue;
-        if (r.height != -1 && (uint32_t)r.height != height) continue;
-        if (r.depth != -1 && (uint32_t)r.depth != depth) continue;
-        if ((r.inMem1 == 1 && !mem1) || (r.inMem1 == 2 && mem1)) continue;
-        if (r.lodBias != -1) o.hasLodBias = true, o.lodBias = r.lodBias, any = true;
-        if (r.relativeLodBias != -1) o.hasRelativeLodBias = true, o.relativeLodBias = r.relativeLodBias, any = true;
-        if (r.anisotropy != -1) o.anisotropy = r.anisotropy, any = true;
-    }
-    auto& e = cache[key] = {any, o};
-    return any ? &e.second : nullptr;
-}
-
-const std::string* custom_shader(uint64_t baseHash, uint64_t auxHash, char type) {
-    if (g_customShaders.empty()) return nullptr;
-    auto it = g_customShaders.find(ShaderKey{baseHash, auxHash, type});
-    if (it == g_customShaders.end()) return nullptr;
-    static std::mutex mu;
-    static std::set<const std::string*> logged;  // once per replacement (the renderer translates a shader per state variant)
-    std::lock_guard<std::mutex> lk(mu);
-    if (logged.insert(&it->second).second)
-        LOG("[packs] shader %016llx_%016llx_%cs replaced", (unsigned long long)baseHash, (unsigned long long)auxHash, type);
-    return &it->second;
-}
-
-std::string content_dir(const std::string& rel) {
-    if (g_contentDirs.empty()) return "";
-    auto it = g_contentDirs.find(lower(rel));
-    return it == g_contentDirs.end() ? "" : it->second;
-}
-std::vector<DirEntry> content_entries(const std::string& relDir) {
-    if (g_contentEntries.empty()) return {};
-    auto it = g_contentEntries.find(lower(relDir));
-    return it == g_contentEntries.end() ? std::vector<DirEntry>{} : it->second;
-}
-
-}  // namespace packs
-
-namespace packs {
 uint32_t cave_end() { return g_caveEnd; }
 std::string state_key() { return g_stateKey; }
-
-std::string describe(const std::string& packDir, const std::string& selectionText, const std::string& gameDir) {
-    std::string out;
-    gpack::Rules rules;
-    std::string err;
-    if (!gpack::parse_rules(read_file(packDir + "/rules.txt"), rules, err)) return "note\t" + err + "\n";
-    auto clean = [](std::string s) {
-        for (char& c : s)
-            if (c == '\t' || c == '\n' || c == '\r') c = ' ';
-        return s;
-    };
-    out += "name\t" + clean(rules.name) + "\npath\t" + clean(rules.path) + "\ndescription\t" + clean(rules.description) + "\nversion\t" +
-           std::to_string(rules.version) + "\n";
-    std::map<std::string, std::string> sel;
-    for (auto& line : split(selectionText, '\n')) {
-        auto f = split(line, '\t');
-        if (f.size() >= 2) sel[f[0]] = f[1];
-    }
-    gpack::Resolved res = gpack::resolve(rules, sel);
-    for (auto& [cat, names] : res.visible) {
-        if (names.empty()) continue;
-        out += "category\t" + clean(cat) + "\t" + clean(res.active[cat]);
-        for (auto& n : names) out += "\t" + clean(n);
-        out += "\n";
-    }
-    PackFiles pf = pack_files(packDir, rules);
-    if (!pf.patches.empty()) {
-        std::vector<uint8_t> rpx = read_bytes(gameid::game_rpx_path(gameDir));
-        gpack::Module mm = gpack::module_info(rpx);
-        if (!rpx.empty()) add_pack_imports(mm, pf.patches);
-        gpack::PatchResult pr;
-        bool ok = !rpx.empty() && gpack::apply_patches(pf.patches, res.vars, mm, kCodeCave, pr);
-        out += "patches\t" + std::to_string(ok ? pr.groups : 0) + "\t" + std::to_string(pr.groupsOther) + "\n";
-        for (auto& e : pr.errors) out += "note\t" + clean(e) + "\n";
-    }
-    if (pf.pixelShaders && rules.version > 3) out += "shaders\t" + std::to_string(pf.pixelShaders) + "\n";
-    {
-        size_t n = 0;
-        for (auto& r : gpack::texture_rules(read_file(packDir + "/rules.txt"), res.vars))
-            if (r.anisotropy >= 0 || r.lodBias != -1 || r.relativeLodBias != -1) n++;
-        if (n) out += "texrules\t" + std::to_string(n) + "\n";
-    }
-    if (pf.contentFiles) {
-        // files the game doesn't have: added (a file another game version has does nothing here)
-        std::vector<std::string> mine;
-        std::function<void(const std::string&, const std::string&)> walk = [&](const std::string& d, const std::string& rel) {
-            for (auto& e : list_dir(d)) {
-                std::string r = rel.empty() ? e.name : rel + "/" + e.name;
-                if (e.dir) walk(d + "/" + e.name, r);
-                else mine.push_back(r);
-            }
-        };
-        for (auto& e : list_dir(packDir))
-            if (e.dir && !strcasecmp(e.name.c_str(), "content")) walk(packDir + "/" + e.name, "");
-        std::vector<std::string> added;
-        for (auto& r : mine) {
-            std::string p = gameDir + "/content/" + r;
-            struct stat st;
-            bool found = stat(p.c_str(), &st) == 0;
-            if (!found) {  // the game's names ignore case
-                std::string dir = gameDir + "/content", rest = r;
-                found = true;
-                while (found && !rest.empty()) {
-                    size_t s = rest.find('/');
-                    std::string part = rest.substr(0, s);
-                    rest = s == std::string::npos ? "" : rest.substr(s + 1);
-                    std::string hit;
-                    for (auto& e : list_dir(dir))
-                        if (!strcasecmp(e.name.c_str(), part.c_str())) hit = e.name;
-                    found = !hit.empty();
-                    dir += "/" + hit;
-                }
-            }
-            if (!found) added.push_back(r);
-        }
-        out += "content\t" + std::to_string(pf.contentFiles) + "\t" + std::to_string(added.size()) + "\n";
-        for (size_t i = 0; i < added.size() && i < 5; i++) out += "added\t" + clean(added[i]) + "\n";
-    }
-    if (!rules.titleIds.empty()) {
-        uint64_t mine = game_title(gameDir, gpack::module_crc(read_bytes(gameid::game_rpx_path(gameDir))));
-        if (mine && std::find(rules.titleIds.begin(), rules.titleIds.end(), mine) == rules.titleIds.end()) {
-            std::string v;
-            for (uint64_t t : rules.titleIds) {
-                release::Id r;
-                const char* n = release::of_title(t, r) ? release::name_of(r) : "?";
-                if (v.find(n) == std::string::npos) v += (v.empty() ? "" : ", ") + std::string(n);
-            }
-            out += "versions\t" + v + "\n";
-        }
-    }
-    for (auto& u : pf.unsupported) out += "unsupported\t" + clean(u) + "\n";
-    return out;
-}
 
 }  // namespace packs
 

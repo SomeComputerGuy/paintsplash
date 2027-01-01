@@ -354,8 +354,6 @@
     <string name="menu_button_settings">Instellingen</string>
     <string name="menu_button_back">Terug naar het spel</string>
     <string name="drc_open_menu">Spelmenu</string>
-    <string name="opt_packs">Modpakketten</string>
-    <string name="opt_packs_hint">Cemu-graphics packs en mods voor spelbestanden, geïmporteerd uit .zip-, .rar- en .7z-bestanden</string>
     <string name="opt_perf">Prestatieweergave</string>
     <string name="opt_perf_hint">Framerate, frametijd, belasting, temperaturen, batterij, gebruikte instellingen, positie</string>
     <string name="opt_perf_hint_tv">Framerate, frametijd, belasting, temperaturen, gebruikte instellingen</string>
@@ -394,53 +392,9 @@
     <string name="opt_slot">Save state %1$d</string>
     <string name="opt_slot_empty">Leeg</string>
     <string name="opt_slot_incompatible">%1$s · van een andere app-versie, kan niet worden geladen</string>
-    <string name="opt_slot_packs">%1$s · gemaakt met andere modpakketten of een andere instelling voor CPU-wachten, kan nu niet worden geladen</string>
+    <string name="opt_slot_task_perf">%1$s · gemaakt met een andere instelling voor CPU-wachten, kan nu niet worden geladen</string>
     <string name="opt_slot_load">Laden</string>
     <string name="opt_slot_save">Opslaan</string>
-    <string name="packs_about">Importeert mods uit .zip-, .rar- en .7z-bestanden: Cemu-grafische pakketten (bijvoorbeeld van GameBanana of GitHub) en mods die spelbestanden vervangen. De meeste pakketten werken. Pakketten die vertex shaders vervangen of de textuurresolutie veranderen werken nog niet. Een pakket dat spelcode verandert werkt alleen met de spelversie waarvoor het is gemaakt. Wijzigingen in pakketten werken na een herstart.</string>
-    <string name="packs_delete">Pack verwijderen</string>
-    <string name="packs_delete_confirm">Dit pack van het apparaat verwijderen?</string>
-    <string name="packs_details">Details</string>
-    <string name="packs_order">Laadvolgorde</string>
-    <string name="packs_order_note">Pakketten laden van boven naar beneden. Als twee pakketten hetzelfde veranderen, wint de onderste. Sleep de verfvlekken rechts in de rij om een pakket te verplaatsen. Met een controller: pak het op met %1$s en beweeg het omhoog of omlaag.</string>
-    <string name="packs_order_moving">Verplaatsen: omhoog / omlaag, druk nog eens om hem neer te zetten</string>
-    <string name="packs_order_over">Boven %1$s</string>
-    <plurals name="packs_order_files">
-        <item quantity="one">%1$s: %2$d bestand</item>
-        <item quantity="other">%1$s: %2$d bestanden</item>
-    </plurals>
-    <plurals name="packs_texture_rules">
-        <item quantity="one">Wijzigt de textuurfiltering (%d regel)</item>
-        <item quantity="other">Wijzigt de textuurfiltering (%d regels)</item>
-    </plurals>
-    <plurals name="packs_shaders">
-        <item quantity="one">Vervangt %d shader</item>
-        <item quantity="other">Vervangt %d shaders</item>
-    </plurals>
-    <plurals name="packs_content">
-        <item quantity="one">Vervangt of voegt %d spelbestand toe</item>
-        <item quantity="other">Vervangt of voegt %d spelbestanden toe</item>
-    </plurals>
-    <plurals name="packs_added">
-        <item quantity="one">%d bestand is nieuw voor je spel; een bestand van een andere spelversie doet hier niets:</item>
-        <item quantity="other">%d bestanden zijn nieuw voor je spel; bestanden van een andere spelversie doen hier niets:</item>
-    </plurals>
-    <string name="packs_folder">Map: packs/%s</string>
-    <string name="packs_groups">Patchgroepen: %1$d voor deze spelversie, %2$d voor andere</string>
-    <string name="packs_import">Packs importeren</string>
-    <string name="packs_import_hint">Kies één of meer .zip-, .rar- of .7z-bestanden</string>
-    <string name="packs_none">Nog geen packs geïmporteerd.</string>
-    <string name="packs_on_count">%d aan</string>
-    <string name="packs_preset">Instelling</string>
-    <string name="packs_restart">Nu herstarten</string>
-    <string name="packs_restart_note">Wijzigingen werken na een herstart. Als een pakket spelcode verandert, duurt die herstart de eerste keer iets langer. Niet-opgeslagen voortgang gaat verloren.</string>
-    <string name="packs_states_note">Je save states zijn gemaakt met andere codepakketten en laden niet meer na die herstart. Je spel-save werkt zoals altijd.</string>
-    <string name="packs_unsupported">Nog niet ondersteund: %s</string>
-    <string name="packs_no_dlc">DLC-bestanden</string>
-    <string name="packs_no_geometry">geometry-shaders</string>
-    <string name="packs_no_opengl">shaders voor Cemu\'s OpenGL-renderer</string>
-    <string name="packs_no_texture_sizes">textuurformaten</string>
-    <string name="packs_versions">Gemaakt voor: %s (niet deze spelversie)</string>
     <string name="perf_show">Weergave tonen</string>
     <string name="preset_custom">Aangepast</string>
     <string name="state_overwrite">Save state %1$d vervangen?</string>
@@ -540,7 +494,6 @@
     <string name="res_group_top">Bovenste scherm</string>
     <string name="res_group_bottom">Onderste scherm</string>
     <string name="res_restart_now">Nu herstarten</string>
-    <string name="res_restart_later">Later</string>
     <string name="backup_title">Back-up en herstel</string>
     <string name="backup_settings">Instellingen</string>
     <string name="backup_save">Spel-save (je voortgang)</string>
@@ -601,16 +554,6 @@
     <string name="start_last_unusable">Je laatste sessie kan niet worden geladen. Het spel start zoals altijd.</string>
     <string name="quit_saving">Laatste sessie opslaan...</string>
     <string name="opt_ok">OK</string>
-    <string name="packs_importing">Importeren...</string>
-    <string name="packs_imported">Geïmporteerd:</string>
-    <string name="packs_import_failed">Niet geïmporteerd:</string>
-    <string name="packs_unreadable">het bestand kon niet worden gelezen</string>
-    <string name="packs_no_mod">bevat geen mod voor dit spel</string>
-    <string name="packs_applies">Patcht de spelcode van deze spelversie</string>
-    <string name="packs_other_version">Gemaakt voor een andere spelversie: doet hier niets</string>
-    <string name="packs_error">Werkt niet: %s</string>
-    <string name="packs_nothing">Niets dat deze app kan gebruiken</string>
-    <string name="packs_restart_ask">Wijzigingen in modpakketten werken na een herstart. Het spel nu herstarten? Voortgang sinds je laatste save gaat verloren.</string>
     <string name="language_restart">Het spel en de app gebruiken de nieuwe taal na een herstart. Niet-opgeslagen voortgang gaat verloren.</string>
     <string name="cache_loading">Shadercache laden...</string>
     <string name="cache_loading_detail">%1$,d shaders geladen</string>
@@ -637,7 +580,7 @@
     <string name="crash_title">Het spel sloot onverwacht</string>
     <string name="crash_text_report">Een crashlog is opgeslagen: deel het of meld de crash op GitHub.</string>
     <string name="crash_text">“Veilige modus” start het gewone spel zonder onze toevoegingen; bij de volgende start gelden je eigen instellingen weer.</string>
-    <string name="crash_info">Een crashlog is opgeslagen. Als je het probleem meldt (bijvoorbeeld als issue op GitHub), voeg het dan bij. Het toont waar het spel crashte, de appversie, de spelversie, je apparaatmodel en de gebruikte instellingen. Het bevat geen persoonlijke gegevens. “Veilige modus” start deze ene keer het gewone spel, zonder onze toevoegingen zoals framegeneratie, een hogere resolutie, de levelkaart en modpakketten. Bij de volgende start gelden je eigen instellingen weer. Als een modpakket spelcode verandert, duren een start in “Veilige modus” en de volgende normale start elk iets langer.</string>
+    <string name="crash_info">Een crashlog is opgeslagen. Als je het probleem meldt (bijvoorbeeld als issue op GitHub), voeg het dan bij. Het toont waar het spel crashte, de appversie, de spelversie, je apparaatmodel en de gebruikte instellingen. Het bevat geen persoonlijke gegevens. “Veilige modus” start deze ene keer het gewone spel, zonder onze toevoegingen zoals framegeneratie, een hogere resolutie en de levelkaart. Bij de volgende start gelden je eigen instellingen weer.</string>
     <string name="crash_save">Crashlog opslaan</string>
     <string name="crash_share">Crashlog delen</string>
     <string name="crash_github">Melden op GitHub</string>
@@ -687,7 +630,7 @@
     <string name="opt_remove_game">Spelbestanden verwijderen</string>
     <string name="opt_remove_game_hint">Maakt de opslag van de spelbestanden vrij. Je spel-save blijft en je kunt het spel opnieuw instellen.</string>
     <string name="remove_game_title">Spelbestanden verwijderen</string>
-    <string name="remove_game_text">Dit verwijdert de spelbestanden en alles wat ervan is gemaakt: het uitgepakte spel, de voorbereide spelcode, je save states en de menuplaatjes, het lettertype en de geluiden uit het spel.\n\nBlijft: je spel-save, back-ups, instellingen, crashlogs, GPU-drivers, modpakketten en de shadercache.\n\nHet spel stopt en het instelscherm opent; daar kun je het spel opnieuw instellen.</string>
+    <string name="remove_game_text">Dit verwijdert de spelbestanden en alles wat ervan is gemaakt: het uitgepakte spel, de voorbereide spelcode, je save states en de menuplaatjes, het lettertype en de geluiden uit het spel.\n\nBlijft: je spel-save, back-ups, instellingen, crashlogs, GPU-drivers en de shadercache.\n\nHet spel stopt en het instelscherm opent; daar kun je het spel opnieuw instellen.</string>
     <string name="remove_game_go">Verwijderen</string>
     <string name="remove_game_done">De spelbestanden zijn verwijderd. Stel het spel opnieuw in om te spelen. Je spel-save is er nog.</string>
     <string name="remove_progress">%1$d van %2$d bestanden</string>
@@ -822,7 +765,6 @@
     <string name="opt_cheat_attack_hint">Elke aanval is perfect, zonder dat je iets indrukt.</string>
     <string name="opt_cheat_block">Perfect afweren</string>
     <string name="opt_cheat_block_hint">Elke aanval die je kunt afweren wordt afgeweerd, zonder dat je iets indrukt. Schakelt “Aanvallen die je niet kunt afweren” uit.</string>
-    <string name="opt_group_third_party">Mods van anderen</string>
     <string name="opt_reset_settings">Alle instellingen herstellen</string>
     <string name="opt_reset_settings_hint">Zet alle instellingen terug naar de standaard en start de app opnieuw. Je opgeslagen spel, save states, gamebestanden en mods blijven.</string>
     <string name="reset_settings_title">Alle instellingen herstellen?</string>
@@ -1007,5 +949,4 @@
     <string name="opt_cheat_flee_hint">Elke vluchtpoging lukt, behalve in het laatste gevecht tegen zwarte Bowser. Een baasgevecht moet je daarna opnieuw beginnen.</string>
     <string name="opt_cheat_leave_level">Een level altijd verlaten</string>
     <string name="opt_cheat_leave_level_hint">Ga terug naar de wereldkaart vanuit een level dat nog niet af is. Niet in het kasteel van zwarte Bowser of waar het verhaal je vasthoudt. Werkt vanaf het volgende gebied.</string>
-    <string name="third_party_deprecated">Waarschuwing: Mods van anderen zijn ongetest en worden in een komende versie verwijderd.</string>
 </resources>

@@ -159,7 +159,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (isTv(this)) setenv("PAINTSPLASH_TV", "1");
             applyEnvironment();
             CrashLogs.deleteShared(this, prefs);  // shared in an earlier run
-            ModPacks.writeEnabled(baseDir(), prefs);
             if (Os.getenv("PAINTSPLASH_DUMP_SHADERS") == null) Backup.deleteTree(new File(baseDir(), "shaders"));
             // the game's release (meta.xml) before the library loads: its address constants are worked out then
             setenv("PAINTSPLASH_RELEASE", GameCheck.release(new File(gameDir())));
@@ -392,7 +391,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         switch (request) {
             case PICK_ARCHIVE_FILES: return new String[] {".wua"};
             case PICK_DLL: return new String[] {".dll"};
-            case PICK_PACKS: return new String[] {".zip", ".rar", ".7z"};
             case PICK_IMPORT_FILES: return new String[] {".zip", ".bin", ".png"};
             default: return new String[] {".zip"};
         }
@@ -631,8 +629,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             } catch (ErrnoException ignored) {
             }
         }
-        packsAsked = ModPacks.loading(base, prefs);
-        if (!safeStart) packsLoaded = packsAsked;
         if (!resumed) Native.setPaused(true);
         Native.start(gameDir(), Folders.save(play).getAbsolutePath(),
                 new File(getNoBackupFilesDir(), "shadercache").getAbsolutePath(), base.getAbsolutePath());
@@ -757,7 +753,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         SafeStart.option("res_scale", 0);
         SafeStart.option("res_scale_drc", 0);
         CrashLogs.updateInfo(this, prefs);
-        ModPacks.writeNone(baseDir());
         checkAndStart();
     }
 
@@ -2505,12 +2500,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private String shown(String button) { return button == null ? "—" : GameFont.sign(InputMapper.word(this, button)); }
 
     String leaveMark() { return shown(button(9, controls.controlsVisible())); }
-
-    /** the controller button that selects in the menus */
-    String selectMark() {
-        InputDevice d = padInUse();
-        return d == null ? "A" : shown(mapper.name(InputMapper.menuSelect(d)));
-    }
 
     String talkMark() { return shown(button(0, controls.controlsVisible())); }
 
@@ -4264,17 +4253,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     // the backup's files picked themselves (some devices' folder picker shows no folders)
     private static final int PICK_IMPORT_FILES = 8;
 
-    // ---- mod packs (ModPacks): zip files with Cemu graphic packs; changes apply after a restart
-    private static final int PICK_PACKS = 9;
-    private static List<String> packsLoaded = new ArrayList<>(), packsAsked;
-
-    boolean packsChanged() { return !ModPacks.loading(baseDir(), prefs).equals(packsLoaded); }
-
-    boolean statesWontLoad() {
-        return statesLoad() && !ModPacks.codePacks(this, baseDir(), gameDir(), prefs, packsLoaded)
-                .equals(ModPacks.codePacks(this, baseDir(), gameDir(), prefs, ModPacks.loading(baseDir(), prefs)));
-    }
-
     private static boolean statesLoad() {
         for (int slot = 1; slot <= ALL_SLOTS; slot++) if (Native.saveSlotInfo(slot)[1].equals("1")) return true;
         return false;
@@ -4291,57 +4269,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         else new GameDialog(this).title(R.string.opt_cs_task_perf).message(R.string.cs_task_perf_ask)
                 .button(R.string.opt_cancel, null).button(R.string.opt_ok, set).show();
     }
-
-    // leaving the mod packs or the menu with changes that need a restart: offer it once per change;
-    // returns false (and runs nothing) when there is nothing to ask, else `later` runs on "Later"
-    boolean askRestartForPacks(Runnable later) {
-        List<String> now = ModPacks.loading(baseDir(), prefs);
-        if (now.equals(packsLoaded) || now.equals(packsAsked) || isFinishing() || isDestroyed()) return false;
-        packsAsked = now;
-        new GameDialog(this).title(R.string.opt_packs).message(getString(R.string.packs_restart_ask) + (statesWontLoad() ? "\n\n" + getString(R.string.packs_states_note) : "")).cancelable(false)
-                .button(R.string.res_restart_later, later)
-                .button(R.string.packs_restart, this::restartForPacks).show();
-        return true;
-    }
-    private Runnable afterPackImport;
-
-    void pickPacks(Runnable after) {
-        afterPackImport = after;
-        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        i.addCategory(Intent.CATEGORY_OPENABLE);
-        i.setType("*/*");
-        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-        startPicker(i, PICK_PACKS);
-    }
-
-    private void importPacks(List<android.net.Uri> uris) {
-        withProgressLines(getString(R.string.packs_importing), progress -> {
-            StringBuilder ok = new StringBuilder(), bad = new StringBuilder();
-            for (android.net.Uri u : uris) {
-                String name = u.getLastPathSegment();
-                try (android.database.Cursor c = getContentResolver().query(u, new String[] {android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
-                    if (c != null && c.moveToFirst() && c.getString(0) != null) name = c.getString(0);
-                }
-                try {
-                    progress.at(name);
-                    for (String f : ModPacks.importArchive(this, baseDir(), gameDir(), getContentResolver(), u, name, progress))
-                        ok.append("\n• ").append(f);
-                } catch (IOException | RuntimeException e) {
-                    bad.append("\n• ").append(name).append(": ").append(e.getMessage());
-                }
-            }
-            ModPacks.writeEnabled(baseDir(), prefs);
-            String msg = "";
-            if (ok.length() > 0) msg += getString(R.string.packs_imported) + ok;
-            if (bad.length() > 0) msg += (msg.isEmpty() ? "" : "\n\n") + getString(R.string.packs_import_failed) + bad;
-            return msg;
-        }, res -> {
-            new GameDialog(this).title(R.string.opt_packs).message(res.startsWith("!") ? res.substring(1) : res).button(R.string.opt_ok, null).show();
-            if (afterPackImport != null) afterPackImport.run();
-        });
-    }
-
-    void restartForPacks() { restartFresh(); }
 
     void restore() {
         new GameDialog(this).title(R.string.opt_import).message(getString(R.string.backup_import_how) + (hasPicker() ? " " + getString(R.string.backup_import_more) : ""))
@@ -4439,13 +4366,13 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     /** runs `work` off the UI thread behind a progress dialog; `done` gets null or an error */
     /** work on a thread of its own with a dialog showing `message`; work's progress lines replace it while it runs */
-    void withProgressLines(String message, java.util.function.Function<ModPacks.Progress, String> work, java.util.function.Consumer<String> done) {
+    void withProgressLines(String message, java.util.function.Function<java.util.function.Consumer<String>, String> work, java.util.function.Consumer<String> done) {
         GameDialog progress = new GameDialog(this).message(message).cancelable(false);
         progress.show();
         // (lines come quickly: the newest one is shown)
         final String[] latest = {null};
         final boolean[] posted = {false};
-        ModPacks.Progress p = text -> {
+        java.util.function.Consumer<String> p = text -> {
             synchronized (latest) {
                 latest[0] = text;
                 if (posted[0]) return;
@@ -4659,17 +4586,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             }
             return;
         }
-        if (request == PICK_PACKS) {
-            if (result == RESULT_OK && data != null) {
-                List<android.net.Uri> uris = new ArrayList<>();
-                if (data.getClipData() != null)
-                    for (int i = 0; i < data.getClipData().getItemCount(); i++) uris.add(data.getClipData().getItemAt(i).getUri());
-                else if (data.getData() != null)
-                    uris.add(data.getData());
-                if (!uris.isEmpty()) importPacks(uris);
-            }
-            return;
-        }
         if (request == PICK_EXPORT && result == RESULT_OK && data != null && data.getData() != null) {
             doExport(data.getData());
             return;
@@ -4751,10 +4667,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     static final String[] KEPT_ON_RESET = {Profiles.NEW_LOOK, "game_release", "device_id", "crash_seen_ms", "exit_seen_ms",
-            "fg_risk_ok", "start_trying", "start_skip", "pack_order"};
+            "fg_risk_ok", "start_trying", "start_skip"};
 
     static boolean keptOnReset(String key) {
-        if (key.startsWith("pack_on_") || key.startsWith("pack_sel_")) return true;
         for (String k : KEPT_ON_RESET) if (k.equals(key)) return true;
         return false;
     }
@@ -4823,7 +4738,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private void removeNow(boolean save) {
         String title = getString(save ? R.string.delete_save_title : R.string.remove_game_title);
         withProgressLines(title, p -> {
-            Backup.Counter c = (done, total) -> p.at(getString(R.string.remove_progress, done, total));
+            Backup.Counter c = (done, total) -> p.accept(getString(R.string.remove_progress, done, total));
             List<String> failed;
             try {
                 failed = Backup.runRemoval(this, baseDir(), getFilesDir(), getNoBackupFilesDir(), c);

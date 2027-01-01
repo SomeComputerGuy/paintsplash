@@ -2,28 +2,4 @@
 <!-- Russian translation of the texts in values/strings_more.xml. -->
 <resources>
     <string name="app_name">Paint Splash</string>
-    <plurals name="packs_texture_rules">
-        <item quantity="one">Меняет фильтрацию текстур (%d правило)</item>
-        <item quantity="few">Меняет фильтрацию текстур (%d правила)</item>
-        <item quantity="many">Меняет фильтрацию текстур (%d правил)</item>
-        <item quantity="other">Меняет фильтрацию текстур (%d правил)</item>
-    </plurals>
-    <plurals name="packs_shaders">
-        <item quantity="one">Заменяет %d шейдер</item>
-        <item quantity="few">Заменяет %d шейдера</item>
-        <item quantity="many">Заменяет %d шейдеров</item>
-        <item quantity="other">Заменяет %d шейдеров</item>
-    </plurals>
-    <plurals name="packs_content">
-        <item quantity="one">Заменяет или добавляет %d файл игры</item>
-        <item quantity="few">Заменяет или добавляет %d файла игры</item>
-        <item quantity="many">Заменяет или добавляет %d файлов игры</item>
-        <item quantity="other">Заменяет или добавляет %d файлов игры</item>
-    </plurals>
-    <plurals name="packs_added">
-        <item quantity="one">%d файл новый для вашей игры; файл другой версии игры здесь ничего не делает:</item>
-        <item quantity="few">%d файла новых для вашей игры; файлы другой версии игры здесь ничего не делают:</item>
-        <item quantity="many">%d файлов новых для вашей игры; файлы другой версии игры здесь ничего не делают:</item>
-        <item quantity="other">%d файлов новых для вашей игры; файлы другой версии игры здесь ничего не делают:</item>
-    </plurals>
 </resources>

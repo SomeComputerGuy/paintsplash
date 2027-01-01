@@ -358,8 +358,6 @@
     <string name="menu_button_settings">Réglages</string>
     <string name="menu_button_back">Retour au jeu</string>
     <string name="drc_open_menu">Menu du jeu</string>
-    <string name="opt_packs">Packs de mods</string>
-    <string name="opt_packs_hint">Packs graphiques Cemu et mods de fichiers du jeu, importés depuis des fichiers .zip, .rar et .7z</string>
     <string name="opt_perf">Superposition des performances</string>
     <string name="opt_perf_hint">Fréquence d\'images, temps par image, charge, températures, batterie, réglages utilisés, position</string>
     <string name="opt_perf_hint_tv">Fréquence d\'images, temps par image, charge, températures, réglages utilisés</string>
@@ -398,53 +396,9 @@
     <string name="opt_slot">État %1$d</string>
     <string name="opt_slot_empty">Vide</string>
     <string name="opt_slot_incompatible">%1$s · d\'une autre version de l\'application, ne peut pas être chargé</string>
-    <string name="opt_slot_packs">%1$s · fait avec d\'autres packs de mods ou un autre réglage d\'attente CPU, ne peut pas être chargé maintenant</string>
+    <string name="opt_slot_task_perf">%1$s · fait avec un autre réglage d\'attente CPU, ne peut pas être chargé maintenant</string>
     <string name="opt_slot_load">Charger</string>
     <string name="opt_slot_save">Enregistrer</string>
-    <string name="packs_about">Importe des mods depuis des fichiers .zip, .rar et .7z : packs graphiques Cemu (par exemple de GameBanana ou GitHub) et mods qui remplacent des fichiers du jeu. La plupart des packs fonctionnent. Les packs qui remplacent des vertex shaders ou changent la résolution des textures ne marchent pas encore. Un pack qui change le code du jeu ne marche qu\'avec la version du jeu pour laquelle il a été fait. Les changements de packs s\'appliquent après un redémarrage.</string>
-    <string name="packs_delete">Supprimer le pack</string>
-    <string name="packs_delete_confirm">Supprimer ce pack de l\'appareil ?</string>
-    <string name="packs_details">Détails</string>
-    <string name="packs_order">Ordre de chargement</string>
-    <string name="packs_order_note">Les packs se chargent de haut en bas. Quand deux packs changent la même chose, celui du bas l\'emporte. Faites glisser les taches de peinture au bout de la ligne, à droite, pour déplacer un pack. À la manette, prenez-le avec %1$s et déplacez-le vers le haut ou le bas.</string>
-    <string name="packs_order_moving">Déplacement : haut / bas, appuyez à nouveau pour le poser</string>
-    <string name="packs_order_over">Par-dessus %1$s</string>
-    <plurals name="packs_order_files">
-        <item quantity="one">%1$s : %2$d fichier</item>
-        <item quantity="other">%1$s : %2$d fichiers</item>
-    </plurals>
-    <plurals name="packs_texture_rules">
-        <item quantity="one">Change le filtrage des textures (%d règle)</item>
-        <item quantity="other">Change le filtrage des textures (%d règles)</item>
-    </plurals>
-    <plurals name="packs_shaders">
-        <item quantity="one">Remplace %d shader</item>
-        <item quantity="other">Remplace %d shaders</item>
-    </plurals>
-    <plurals name="packs_content">
-        <item quantity="one">Remplace ou ajoute %d fichier du jeu</item>
-        <item quantity="other">Remplace ou ajoute %d fichiers du jeu</item>
-    </plurals>
-    <plurals name="packs_added">
-        <item quantity="one">%d fichier est nouveau pour votre jeu ; un fichier d\'une autre version du jeu ne fait rien ici :</item>
-        <item quantity="other">%d fichiers sont nouveaux pour votre jeu ; ceux d\'une autre version du jeu ne font rien ici :</item>
-    </plurals>
-    <string name="packs_folder">Dossier : packs/%s</string>
-    <string name="packs_groups">Groupes de patchs : %1$d pour cette version du jeu, %2$d pour d\'autres</string>
-    <string name="packs_import">Importer des packs</string>
-    <string name="packs_import_hint">Choisir un ou plusieurs fichiers .zip, .rar ou .7z</string>
-    <string name="packs_none">Aucun pack importé.</string>
-    <string name="packs_on_count">%d activés</string>
-    <string name="packs_preset">Réglage</string>
-    <string name="packs_restart">Redémarrer maintenant</string>
-    <string name="packs_restart_note">Les changements s\'appliquent après un redémarrage. Si un pack change le code du jeu, ce redémarrage prend un peu plus de temps la première fois. La progression non sauvegardée est perdue.</string>
-    <string name="packs_states_note">Vos états ont été faits avec d\'autres packs de code et ne pourront plus être chargés après ce redémarrage. Votre sauvegarde fonctionne comme avant.</string>
-    <string name="packs_unsupported">Pas encore pris en charge : %s</string>
-    <string name="packs_no_dlc">fichiers de DLC</string>
-    <string name="packs_no_geometry">shaders de géométrie</string>
-    <string name="packs_no_opengl">shaders pour le moteur OpenGL de Cemu</string>
-    <string name="packs_no_texture_sizes">tailles et formats de textures</string>
-    <string name="packs_versions">Fait pour : %s (pas cette version du jeu)</string>
     <string name="perf_show">Afficher la superposition</string>
     <string name="preset_custom">Personnalisé</string>
     <string name="state_overwrite">Remplacer l\'état %1$d ?</string>
@@ -545,7 +499,6 @@
     <string name="res_group_top">Écran du haut</string>
     <string name="res_group_bottom">Écran du bas</string>
     <string name="res_restart_now">Redémarrer maintenant</string>
-    <string name="res_restart_later">Plus tard</string>
     <string name="backup_title">Sauvegarder et restaurer</string>
     <string name="backup_settings">Réglages</string>
     <string name="backup_save">Sauvegarde du jeu (votre progression)</string>
@@ -606,16 +559,6 @@
     <string name="start_last_unusable">Impossible de charger votre dernière session. Le jeu démarre comme d\'habitude.</string>
     <string name="quit_saving">Enregistrement de la dernière session...</string>
     <string name="opt_ok">OK</string>
-    <string name="packs_importing">Importation...</string>
-    <string name="packs_imported">Importés :</string>
-    <string name="packs_import_failed">Non importés :</string>
-    <string name="packs_unreadable">le fichier n\'a pas pu être lu</string>
-    <string name="packs_no_mod">ne contient aucun mod pour ce jeu</string>
-    <string name="packs_applies">Modifie le code de cette version du jeu</string>
-    <string name="packs_other_version">Fait pour une autre version du jeu : sans effet ici</string>
-    <string name="packs_error">Ne fonctionne pas : %s</string>
-    <string name="packs_nothing">Rien que cette app puisse utiliser</string>
-    <string name="packs_restart_ask">Les changements de packs de mods s\'appliquent après un redémarrage. Redémarrer le jeu maintenant ? La progression depuis la dernière sauvegarde sera perdue.</string>
     <string name="language_restart">Le jeu et l\'application utilisent la nouvelle langue après un redémarrage. La progression non sauvegardée est perdue.</string>
     <string name="cache_loading">Chargement du cache des shaders...</string>
     <string name="cache_loading_detail">%1$,d shaders chargés</string>
@@ -642,7 +585,7 @@
     <string name="crash_title">Le jeu s\'est fermé de manière inattendue</string>
     <string name="crash_text_report">Un journal de plantage a été enregistré : partagez-le ou signalez le plantage sur GitHub.</string>
     <string name="crash_text">« Mode sans échec » lance le jeu d\'origine sans nos ajouts ; vos réglages reviennent au prochain lancement.</string>
-    <string name="crash_info">Un journal de plantage a été enregistré. Si vous signalez le problème (par exemple dans une issue sur GitHub), joignez-le. Il indique où le jeu a planté, la version de l\'application, la version du jeu, le modèle de votre appareil et les réglages utilisés. Il ne contient aucune donnée personnelle. « Mode sans échec » lance cette fois le jeu d\'origine, sans nos ajouts comme la génération d\'images, une résolution plus élevée, la carte du niveau et les packs de mods. Vos réglages reviennent au prochain lancement. Si un pack de mods change le code du jeu, un lancement en « Mode sans échec » et le lancement normal suivant prennent chacun un peu plus de temps.</string>
+    <string name="crash_info">Un journal de plantage a été enregistré. Si vous signalez le problème (par exemple dans une issue sur GitHub), joignez-le. Il indique où le jeu a planté, la version de l\'application, la version du jeu, le modèle de votre appareil et les réglages utilisés. Il ne contient aucune donnée personnelle. « Mode sans échec » lance cette fois le jeu d\'origine, sans nos ajouts comme la génération d\'images, une résolution plus élevée et la carte du niveau. Vos réglages reviennent au prochain lancement.</string>
     <string name="crash_save">Enregistrer le journal</string>
     <string name="crash_share">Partager le journal</string>
     <string name="crash_github">Signaler sur GitHub</string>
@@ -695,7 +638,7 @@
     <string name="opt_remove_game">Retirer les fichiers du jeu</string>
     <string name="opt_remove_game_hint">Libère le stockage utilisé par les fichiers du jeu. Votre sauvegarde reste, et vous pouvez configurer le jeu de nouveau.</string>
     <string name="remove_game_title">Retirer les fichiers du jeu</string>
-    <string name="remove_game_text">Cela supprime les fichiers du jeu et tout ce qui en a été tiré : le jeu extrait, le code du jeu préparé, vos états et les images, la police et les sons de menu pris dans le jeu.\n\nRestent : votre sauvegarde, les sauvegardes exportées, les réglages, les journaux de plantage, les pilotes GPU, les packs de mods et le cache de shaders.\n\nLe jeu s\'arrête et l\'écran de configuration s\'ouvre ; vous pouvez y configurer le jeu de nouveau.</string>
+    <string name="remove_game_text">Cela supprime les fichiers du jeu et tout ce qui en a été tiré : le jeu extrait, le code du jeu préparé, vos états et les images, la police et les sons de menu pris dans le jeu.\n\nRestent : votre sauvegarde, les sauvegardes exportées, les réglages, les journaux de plantage, les pilotes GPU et le cache de shaders.\n\nLe jeu s\'arrête et l\'écran de configuration s\'ouvre ; vous pouvez y configurer le jeu de nouveau.</string>
     <string name="remove_game_go">Retirer</string>
     <string name="remove_game_done">Les fichiers du jeu sont retirés. Configurez le jeu de nouveau pour jouer. Votre sauvegarde est toujours là.</string>
     <string name="remove_progress">%1$d fichiers sur %2$d</string>
@@ -831,7 +774,6 @@
     <string name="opt_cheat_attack_hint">Chaque attaque est « Excellent », sans appuyer sur rien.</string>
     <string name="opt_cheat_block">Parades parfaites</string>
     <string name="opt_cheat_block_hint">Chaque attaque qui peut être parée est parée, sans appuyer sur rien. Désactive « Attaques imparables ».</string>
-    <string name="opt_group_third_party">Mods créés par d\'autres</string>
     <string name="opt_reset_settings">Réinitialiser tous les réglages</string>
     <string name="opt_reset_settings_hint">Remet tous les réglages par défaut et redémarre l\'application. Vos sauvegardes, états de sauvegarde, fichiers du jeu et mods sont conservés.</string>
     <string name="reset_settings_title">Réinitialiser tous les réglages ?</string>
@@ -1016,5 +958,4 @@
     <string name="opt_cheat_flee_hint">Chaque tentative de fuite réussit, sauf lors du combat final contre Bowser noir. Un combat de boss devra alors être recommencé.</string>
     <string name="opt_cheat_leave_level">Quitter un niveau à tout moment</string>
     <string name="opt_cheat_leave_level_hint">Revenez à la carte du monde depuis un niveau non terminé. Pas dans le château de Bowser noir ni là où l\'histoire vous retient. Prend effet dans la zone suivante.</string>
-    <string name="third_party_deprecated">Avertissement : Les mods créés par d\'autres ne sont pas testés et seront supprimés dans une prochaine version.</string>
 </resources>

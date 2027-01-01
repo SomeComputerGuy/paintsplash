@@ -35,7 +35,7 @@ appstreamcli compose --prefix=/ --origin=$ID --components=$ID --result-root="$AP
 # all devices: controllers need /dev/input and /dev/hidraw*, and Flatpak before 1.16 has no smaller permission for them
 # gamescope-0: gamescope's Vulkan layer reaches the gamescope of the Steam Deck's Game Mode through it
 # Game Mode has no file chooser of the system, so the app shows its own and needs the rights itself:
-#   home, /run/media, /media and /mnt, read only: the player's game, backups and packs, on the internal disk, on cards and drives and on network drives
+#   home, /run/media, /media and /mnt, read only: the player's game and backups, on the internal disk, on cards and drives and on network drives
 #   Documents/PaintSplash: the one place outside its own folder it writes to, for backups
 #   the Flatpak of Cemu, read only: its saves, which the right for home leaves out
 flatpak build-finish "$APP" --command=paintsplash --share=ipc --share=network --socket=wayland --socket=fallback-x11 --socket=pulseaudio --device=all --filesystem=xdg-run/gamescope-0:ro --filesystem=home:ro --filesystem=/run/media:ro --filesystem=/media:ro --filesystem=/mnt:ro --filesystem=xdg-documents/PaintSplash:create --filesystem=~/.var/app/info.cemu.Cemu/data/Cemu:ro
