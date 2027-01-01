@@ -51,15 +51,15 @@ struct Pad {
 };
 Pad describe(SDL_Gamepad* pad);
 
-ButtonMap usual_buttons();
-ButtonMap by_letters(const Pad& pad);
+ButtonMap by_position();  // as on the Wii U: A on the right, B at the bottom
+ButtonMap usual_buttons(const Pad& pad);  // by letters: A on the button marked A; without letters A at the bottom
 bool letters_differ(const Pad& pad);
-ButtonMap with_face(const Pad& pad, bool letters);  // the usual buttons or those by letters; shortcuts and stick directions stay
+ButtonMap with_face(const Pad& pad, bool letters);  // by letters or by position; shortcuts and stick directions stay
 bool set_by_letters(const Pad& pad);
 bool is_sony(const Pad& pad);
 ButtonMap buttons(const Pad& pad);
 void keep(const Pad& pad, const ButtonMap& map);
-bool known(const Pad& pad);
+void reset_buttons(const Pad& pad);
 bool asked(const Pad& pad);
 void set_asked(const Pad& pad);
 
@@ -81,11 +81,7 @@ void keep(const Pad& pad, const Sticks& sticks);
 
 bool selects(const ButtonMap& map, int code);
 bool goes_back(const ButtonMap& map, int code);
-struct ListButtons {
-    int choose, back;
-};
-ListButtons list_buttons(const Pad& pad);  // in the list of files: the bottom and the right one until the player has set the controller up
-std::string list_hint(const Pad& pad);
+std::string list_hint(const Pad& pad);  // which button chooses, which goes back
 
 KeyMap usual_keys();
 KeyMap keys();

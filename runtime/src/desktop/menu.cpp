@@ -734,10 +734,8 @@ Wish event(const SDL_Event& e) {
         case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: press(ui::Input::NextTab, false); break;
         default: {
             const controls::ButtonMap map = pad::map_of(e.gbutton.which);
-            const bool ours = chooser::ours();
-            const controls::ListButtons on = controls::list_buttons(pad::about(e.gbutton.which));
-            if (ours ? e.gbutton.button == on.choose : controls::selects(map, e.gbutton.button)) press(ui::Input::Ok, false);
-            else if (ours ? e.gbutton.button == on.back : controls::goes_back(map, e.gbutton.button)) press(ui::Input::Back, false);
+            if (controls::selects(map, e.gbutton.button)) press(ui::Input::Ok, false);
+            else if (controls::goes_back(map, e.gbutton.button)) press(ui::Input::Back, false);
             else if ((e.gbutton.button == map.code[controls::kPlus] || e.gbutton.button == SDL_GAMEPAD_BUTTON_GUIDE) && !g_view.asking()) leave_menu();
             break;
         }

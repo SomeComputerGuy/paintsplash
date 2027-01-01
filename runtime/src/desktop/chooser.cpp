@@ -149,8 +149,6 @@ void tick() {
     else if (!choice->files.empty()) asked.then(choice->files);
 }
 
-bool ours() { return g_ours; }
-
 void forget() {
     g_ours = false;
     if (g_choice) windows::keep_shown(false);

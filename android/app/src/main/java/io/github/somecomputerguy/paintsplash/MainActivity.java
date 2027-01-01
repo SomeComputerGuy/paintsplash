@@ -3073,8 +3073,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         String key = d != null ? d.getDescriptor() : null;
         if (java.util.Objects.equals(key, padKey)) return;
         padKey = key;
-        mapper.thorLetters = InputMapper.odinThor(d);
-        mapper.gameCube = InputMapper.isGameCube(d);
+        mapper.setDevice(d);
         loadButtonMap();
         if (key != null && !java.util.Objects.equals(d.getName(), prefs.getString("pad_name@" + key, null))) prefs.edit().putString("pad_name@" + key, d.getName()).apply();
         pushInput();
@@ -3094,6 +3093,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     void resetButtons() {
+        prefs.edit().remove(padKey == null ? "pad_map" : "pad_map@" + padKey).apply();
+        loadButtonMap();
+        if (mapper.isDefaultMap()) return;
         mapper.loadMap("");
         savePadMap();
     }

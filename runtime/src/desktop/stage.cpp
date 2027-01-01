@@ -287,13 +287,9 @@ int Stage::event(const SDL_Event& e) {
         case SDL_GAMEPAD_BUTTON_DPAD_DOWN: hold(0, 1); break;
         case SDL_GAMEPAD_BUTTON_START: return press();
         default: {
-            const controls::Pad pad = controls::describe(SDL_GetGamepadFromID(e.gbutton.which));
-            const controls::ButtonMap map = controls::buttons(pad);
-            const bool list = page_.list && !dialog_;
-            const controls::ListButtons on = controls::list_buttons(pad);
-            const bool back = list ? e.gbutton.button == on.back : controls::goes_back(map, e.gbutton.button);
-            if (list ? e.gbutton.button == on.choose : controls::selects(map, e.gbutton.button) || (back && !controls::known(pad))) return press();
-            if (back) return kBack;
+            const controls::ButtonMap map = controls::buttons(controls::describe(SDL_GetGamepadFromID(e.gbutton.which)));
+            if (controls::selects(map, e.gbutton.button)) return press();
+            if (controls::goes_back(map, e.gbutton.button)) return kBack;
             turn_music(map, e.gbutton.button);
             break;
         }

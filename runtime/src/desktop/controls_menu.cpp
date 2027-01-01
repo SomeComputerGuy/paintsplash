@@ -90,7 +90,7 @@ void change(const controls::ButtonMap& after, int code, int loser, const std::ve
 
 void choose_button(const controls::Pad& pad, int code) {
     controls::ButtonMap map = controls::buttons(pad);
-    const controls::ButtonMap usual = controls::usual_buttons();
+    const controls::ButtonMap usual = controls::usual_buttons(pad);
     const int loser = map.loses(g_slot, code, usual);
     map.assign(g_slot, code, usual);
     change(map, code, loser, controls::names(controls::easy()), [&](int c) { return controls::mark(pad, c); }, true, [pad, map] { controls::keep(pad, map); });
@@ -127,7 +127,7 @@ std::vector<Row> buttons_page() {
                         }});
     }
     rows.push_back({.kind = Row::Open, .label = text("opt_buttons_reset"), .act = [](int) {
-                        controls::keep(pad::last(), controls::usual_buttons());
+                        controls::reset_buttons(pad::last());
                         pad::maps_changed();
                         g_view.refill();
                     }});
@@ -333,7 +333,7 @@ Row wii_controllers() {
 
 std::vector<Row> controller_page() {
     const controls::Pad& pad = page_for_last(false);
-    const bool usual = controls::buttons(pad) == controls::usual_buttons();
+    const bool usual = controls::buttons(pad) == controls::usual_buttons(pad);
     Row buttons = page("opt_buttons", text("opt_buttons_hint"), buttons_page);
     buttons.values = {text(usual ? "opt_buttons_default" : "opt_buttons_custom")};
     Row sticks = page("opt_sticks", text("opt_sticks_hint"), sticks_page);

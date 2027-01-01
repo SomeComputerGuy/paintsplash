@@ -146,26 +146,28 @@ static ButtonMap only(std::initializer_list<int> codes) {
     return m;
 }
 
-ButtonMap usual_buttons() {
+ButtonMap by_position() {
     return only({SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER,
                  SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, kLeftTrigger, kRightTrigger, SDL_GAMEPAD_BUTTON_BACK, SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_LEFT_STICK,
                  SDL_GAMEPAD_BUTTON_RIGHT_STICK, SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_DPAD_DOWN, SDL_GAMEPAD_BUTTON_DPAD_LEFT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT});
 }
 
-ButtonMap by_letters(const Pad& pad) {
-    ButtonMap m = usual_buttons();
+ButtonMap usual_buttons(const Pad& pad) {
+    ButtonMap m = by_position();
+    if (pad.type == SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT) return m;  // arrows, and on a Switch the right one is A
     constexpr SDL_GamepadButtonLabel wanted[] = {SDL_GAMEPAD_BUTTON_LABEL_A, SDL_GAMEPAD_BUTTON_LABEL_B, SDL_GAMEPAD_BUTTON_LABEL_X, SDL_GAMEPAD_BUTTON_LABEL_Y};
+    const bool letters = std::find(std::begin(pad.face), std::end(pad.face), wanted[0]) != std::end(pad.face);
     for (int i = 0; i < 4; i++)
         for (int f = 0; f < 4; f++)
-            if (pad.face[f] == wanted[i]) m.code[i] = kFace[f];
+            if (letters ? pad.face[f] == wanted[i] : f == i) m.code[i] = kFace[f];
     return m;
 }
 
-bool letters_differ(const Pad& pad) { return by_letters(pad) != usual_buttons(); }
+bool letters_differ(const Pad& pad) { return !is_sony(pad) && usual_buttons(pad) != by_position(); }
 
 ButtonMap with_face(const Pad& pad, bool letters) {
-    ButtonMap m = letters ? by_letters(pad) : usual_buttons();
-    m.borrow_as(buttons(pad), usual_buttons());
+    ButtonMap m = letters ? usual_buttons(pad) : by_position();
+    m.borrow_as(buttons(pad), by_position());
     return m;
 }
 
@@ -173,14 +175,19 @@ bool set_by_letters(const Pad& pad) { return buttons(pad) == with_face(pad, true
 
 bool is_sony(const Pad& pad) { return pad.face[0] == SDL_GAMEPAD_BUTTON_LABEL_CROSS; }
 
+static std::string stored_at(const Pad& pad) { return pad.key.empty() ? kAnyPad : kAnyPad + ("@" + pad.key); }
+
 ButtonMap buttons(const Pad& pad) {
-    const ButtonMap usual = usual_buttons(), any = read(kAnyPad, usual, usual);
-    return pad.key.empty() ? any : read(kAnyPad + ("@" + pad.key), any, usual);
+    const ButtonMap usual = usual_buttons(pad), any = read(kAnyPad, usual, usual);
+    return pad.key.empty() ? any : read(stored_at(pad), any, usual);
 }
 
-void keep(const Pad& pad, const ButtonMap& map) { write(pad.key.empty() ? kAnyPad : kAnyPad + ("@" + pad.key), map); }
+void keep(const Pad& pad, const ButtonMap& map) { write(stored_at(pad), map); }
 
-bool known(const Pad& pad) { return pad.face[1] == SDL_GAMEPAD_BUTTON_LABEL_A || !options::word(kAnyPad + ("@" + pad.key)).empty(); }
+void reset_buttons(const Pad& pad) {
+    options::set(stored_at(pad), "");
+    if (const ButtonMap usual = usual_buttons(pad); buttons(pad) != usual) keep(pad, usual);
+}
 
 bool asked(const Pad& pad) { return options::number("pad_asked@" + pad.key, 0) != 0; }
 void set_asked(const Pad& pad) { options::set("pad_asked@" + pad.key, 1); }
@@ -211,20 +218,11 @@ bool goes_back(const ButtonMap& map, int code) {
     return code == (face && b != select ? b : select == SDL_GAMEPAD_BUTTON_SOUTH ? SDL_GAMEPAD_BUTTON_EAST : SDL_GAMEPAD_BUTTON_SOUTH);
 }
 
-ListButtons list_buttons(const Pad& pad) {
-    ListButtons b{SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST};
-    if (!known(pad)) return b;
-    const ButtonMap map = buttons(pad);
-    b.choose = selecting(map);
-    for (const int code : kFace)
-        if (goes_back(map, code)) b.back = code;
-    return b;
-}
-
 std::string list_hint(const Pad& pad) {
     if (pad.key.empty()) return "";
-    const ListButtons b = list_buttons(pad);
-    return text("pick_buttons", {mark(pad, b.choose), mark(pad, b.back)});
+    const ButtonMap map = buttons(pad);
+    const auto back = std::find_if(std::begin(kFace), std::end(kFace), [&](int code) { return goes_back(map, code); });
+    return text("pick_buttons", {mark(pad, selecting(map)), mark(pad, *back)});
 }
 
 KeyMap usual_keys() {

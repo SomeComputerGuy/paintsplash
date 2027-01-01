@@ -24,7 +24,7 @@ import java.util.List;
 /**
  * A dialog in the style of the in-game menu (GameUi): a parchment card over the dimmed screen,
  * the title on a cyan plate, a message (scrolling when long), optional ON/OFF rows and bar buttons.
- * Controller buttons as in the menu and the game: the bottom button cancels, the right one presses
+ * Controller buttons as in the menu and the game: B cancels, A presses
  * the button selected with the D-pad. With a controller connected one is selected from the start (the first
  * row of the content / toggles, else the last, green button; a press held from before the dialog doesn't count),
  * and the right stick scrolls a long message.
@@ -157,10 +157,6 @@ final class GameDialog extends Dialog {
         scroll.smoothScrollBy(0, dir * scroll.getHeight() / 3);
         return true;
     }
-
-    private boolean eitherSelects;
-
-    GameDialog eitherSelects(boolean on) { eitherSelects = on; return this; }
 
     private boolean centred;
 
@@ -337,7 +333,7 @@ final class GameDialog extends Dialog {
         if (target == null) return;
         View t = target;
         t.post(() -> {
-            t.requestFocusFromTouch();  // (leaves touch mode, so it shows selected and the right button presses it)
+            t.requestFocusFromTouch();  // (leaves touch mode, so it shows selected and A presses it)
             if (scroll != null && isInside(t, scroll)) {
                 // the message's start stays in view when the row fits on the first screenful as well
                 android.graphics.Rect r = new android.graphics.Rect();
@@ -812,7 +808,7 @@ final class GameDialog extends Dialog {
         return r;
     }
 
-    // the bottom / right buttons pressed here: a release whose press came before the dialog (one shown by a press)
+    // A and B pressed here: a release whose press came before the dialog (one shown by a press)
     // does nothing
     private final java.util.Set<Integer> downHere = new java.util.HashSet<>();
 
@@ -829,15 +825,14 @@ final class GameDialog extends Dialog {
     public boolean onKeyUp(int code, KeyEvent e) {
         boolean here = downHere.remove(code);
         if (acts(code, e) && !here) return true;
-        boolean either = eitherSelects && ab(code);
-        if (code == InputMapper.menuBack(e.getDevice()) && !either) {  // the Wii U's B (by position the bottom button): cancel
+        if (code == InputMapper.menuBack(e.getDevice())) {  // the Wii U's B: cancel
             if (cancelable) {
                 sound(MenuSounds.CANCEL);
                 cancel();
             }
             return true;
         }
-        if (code == InputMapper.menuSelect(e.getDevice()) || either) {  // the Wii U's A (by position the right button): the selected button or row
+        if (code == InputMapper.menuSelect(e.getDevice())) {  // the Wii U's A: the selected button or row
             View f = getCurrentFocus();
             if (f != null) f.performClick();
             return true;

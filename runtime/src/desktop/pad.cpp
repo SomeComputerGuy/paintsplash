@@ -448,7 +448,7 @@ controls::Push stick_of(SDL_JoystickID id, bool right) {
 
 controls::ButtonMap map_of(SDL_JoystickID id) {
     const Open* p = find(id);
-    return p ? p->map : controls::usual_buttons();
+    return p ? p->map : controls::usual_buttons({});
 }
 
 void tell_marks() {
@@ -456,9 +456,9 @@ void tell_marks() {
     const Open* p = find(g_last);
     const int chosen = options::number("button_pictures", 0);
     Style style = chosen > 0 && chosen <= (int)Style::Keyboard + 1 ? (Style)(chosen - 1) : g_keys_used || !p ? Style::Keyboard : controls::style(p->about);
-    const controls::ButtonMap map = p ? p->map : controls::buttons({});
+    const controls::ButtonMap map = p ? p->map : controls::buttons(controls::pad_like(style));
     const std::string marks = style == Style::Keyboard ? controls::key_marks(g_keys)
-                              : style == Style::WiiU   ? controls::short_marks(controls::pad_like(style), controls::usual_buttons(), false)
+                              : style == Style::WiiU   ? controls::short_marks(controls::pad_like(style), controls::by_position(), false)
                                                        : controls::short_marks(chosen ? controls::pad_like(style) : p->about, map, controls::easy());
     button_pictures::set(style, marks);
 }

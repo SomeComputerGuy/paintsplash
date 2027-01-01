@@ -10,6 +10,7 @@ final class InputMapper {
 
     static final int[] WIIU = {Native.A, Native.B, Native.X, Native.Y, Native.L, Native.R, Native.ZL, Native.ZR,
             Native.MINUS, Native.PLUS, Native.STICK_L, Native.STICK_R, Native.UP, Native.DOWN, Native.LEFT, Native.RIGHT};
+    // by position, as on the Wii U
     static final int[] DEFAULT_MAP = {KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_Y,
             KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_L2,
             KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_START,
@@ -134,7 +135,7 @@ final class InputMapper {
     private int pulse;  // Wii U buttons held for a moment by the activity (a short press of Select)
 
     void loadMap(String s) {
-        preset(thorLetters);
+        preset(letters);
         String[] f = s == null ? new String[0] : s.split(",");
         int n = f.length == map.length ? map.length : WIIU.length;  // 16 or 17: stored before the others could be chosen
         if (f.length == n || f.length == WIIU.length + 1) {
@@ -143,14 +144,24 @@ final class InputMapper {
                 for (int i = 0; i < n && f.length > n; i++)
                     if (map[i] == 0) { map[i] = Integer.parseInt(f[n].trim()); break; }
             } catch (NumberFormatException e) {
-                preset(thorLetters);
+                preset(letters);
             }
         }
         split(map, lent);
         mapChanged();  // (buttons held meanwhile: by the new map)
     }
 
-    boolean thorLetters, gameCube;
+    boolean thorLetters;
+    private boolean gameCube, letters = true;
+
+    /** whose letters count: by letters is the usual assignment, for PlayStation's signs and unknown ones too (A at the bottom);
+     *  Nintendo's are the Wii U's by position */
+    void setDevice(InputDevice d) {
+        thorLetters = odinThor(d);
+        gameCube = isGameCube(d);
+        letters = !isNintendo(d);
+    }
+
     private static final int[] GAMECUBE_LETTERS = {KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_Y};
 
     static boolean odinThor(InputDevice d) { return d != null && d.getVendorId() == 0x2020 && d.getProductId() == 0x0111; }
@@ -159,7 +170,8 @@ final class InputMapper {
 
     boolean isDefaultMap() {
         InputMapper m = new InputMapper();
-        m.preset(thorLetters);
+        m.gameCube = gameCube;
+        m.preset(letters);
         return java.util.Arrays.equals(map, m.map);
     }
 
@@ -185,8 +197,8 @@ final class InputMapper {
         mapChanged();
     }
 
-    /** the app's menus and dialogs: the controller button that selects (the Wii U's A: the right face button, or
-     *  the A button with the Wii U's A on it, by letters; issue #61), and the one that goes back */
+    /** the app's menus and dialogs: the controller button that selects (the one with the Wii U's A; issue #61),
+     *  and the one that goes back (B) */
     static int menuSelect(InputDevice d) { return of(d).selecting(); }
 
     static int menuBack(InputDevice d) { return of(d).goingBack(); }
@@ -208,15 +220,14 @@ final class InputMapper {
 
     private static InputMapper saved(android.content.SharedPreferences p, InputDevice d) {
         InputMapper m = new InputMapper();
-        m.thorLetters = odinThor(d);
-        m.gameCube = isGameCube(d);
+        m.setDevice(d);
         m.loadMap(d != null ? p.getString("pad_map@" + d.getDescriptor(), m.thorLetters ? "" : p.getString("pad_map", "")) : p.getString("pad_map", ""));
         return m;
     }
 
     /** A controller's A / B on a plain Android page (the start page, the screen / GamePad search) as the app's menus
-     *  take them: Android clicks with A and goes back with B, the menus go by the controller's map (by position the
-     *  right button selects; a Wii U player pressed B to choose and left the app). The select button becomes the
+     *  take them: Android clicks with A and goes back with B, the menus go by the controller's map (by position B
+     *  selects, and must not leave the app). The select button becomes the
      *  d-pad's centre (clicks the focused view), the back one Back if `back`, else nothing (null); other keys: e */
     static KeyEvent pageKey(android.content.SharedPreferences p, KeyEvent e, boolean back) {
         int code = e.getKeyCode();
@@ -224,7 +235,7 @@ final class InputMapper {
         InputMapper m = saved(p, e.getDevice());
         boolean ab = code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_B, goes = code == m.goingBack();
         if (!ab && !goes) return e;
-        boolean selects = code == m.selecting() || ab && !MainActivity.instance.gameStarted() && unknown(p, e.getDevice());
+        boolean selects = code == m.selecting();
         if (!selects && !(back && goes)) return null;
         return new KeyEvent(e.getDownTime(), e.getEventTime(), e.getAction(), selects ? KeyEvent.KEYCODE_DPAD_CENTER : KeyEvent.KEYCODE_BACK,
                 e.getRepeatCount(), e.getMetaState(), e.getDeviceId(), e.getScanCode(), e.getFlags(), e.getSource());
@@ -257,11 +268,6 @@ final class InputMapper {
 
     static boolean keyboard(InputDevice d) {
         return d != null && !d.isVirtual() && !isController(d) && d.supportsSource(InputDevice.SOURCE_KEYBOARD) && d.getKeyboardType() == InputDevice.KEYBOARD_TYPE_ALPHABETIC;
-    }
-
-    /** a controller nobody has set up yet, whose letters may not be the Wii U's: its player may press either button to select */
-    static boolean unknown(android.content.SharedPreferences p, InputDevice d) {
-        return isController(d) && !isNintendo(d) && !odinThor(d) && !p.contains("pad_map@" + d.getDescriptor());
     }
 
     /** a PlayStation controller (Sony's vendor id, or its name): its face buttons have symbols, not letters */
@@ -342,6 +348,7 @@ final class InputMapper {
     String[] marks(InputDevice d, boolean easy) { return marks(maker(d), easy, map); }
 
     String[] marks(int style, boolean easy) {
+        if (style == NINTENDO && mapUser == -1 && isDefaultMap()) return marks(NINTENDO_PAD, easy, DEFAULT_MAP);
         return style == WII_U ? marks(NINTENDO_PAD, false, DEFAULT_MAP) : marks(style == PLAYSTATION ? SONY : style == NINTENDO ? NINTENDO_PAD : style == XBOX ? XBOX_PAD : OTHER, easy, map);
     }
 
