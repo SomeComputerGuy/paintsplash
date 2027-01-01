@@ -81,6 +81,11 @@ void keep(const Pad& pad, const Sticks& sticks);
 
 bool selects(const ButtonMap& map, int code);
 bool goes_back(const ButtonMap& map, int code);
+struct ListButtons {
+    int choose, back;
+};
+ListButtons list_buttons(const Pad& pad);  // in the list of files: the bottom and the right one until the player has set the controller up
+std::string list_hint(const Pad& pad);
 
 KeyMap usual_keys();
 KeyMap keys();

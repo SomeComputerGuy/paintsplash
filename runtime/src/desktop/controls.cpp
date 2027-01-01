@@ -211,6 +211,22 @@ bool goes_back(const ButtonMap& map, int code) {
     return code == (face && b != select ? b : select == SDL_GAMEPAD_BUTTON_SOUTH ? SDL_GAMEPAD_BUTTON_EAST : SDL_GAMEPAD_BUTTON_SOUTH);
 }
 
+ListButtons list_buttons(const Pad& pad) {
+    ListButtons b{SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST};
+    if (!known(pad)) return b;
+    const ButtonMap map = buttons(pad);
+    b.choose = selecting(map);
+    for (const int code : kFace)
+        if (goes_back(map, code)) b.back = code;
+    return b;
+}
+
+std::string list_hint(const Pad& pad) {
+    if (pad.key.empty()) return "";
+    const ListButtons b = list_buttons(pad);
+    return text("pick_buttons", {mark(pad, b.choose), mark(pad, b.back)});
+}
+
 KeyMap usual_keys() {
     return only({SDL_SCANCODE_K, SDL_SCANCODE_J, SDL_SCANCODE_L, SDL_SCANCODE_I, SDL_SCANCODE_Q, SDL_SCANCODE_E, SDL_SCANCODE_LSHIFT, SDL_SCANCODE_C,
                  SDL_SCANCODE_TAB, SDL_SCANCODE_RETURN, SDL_SCANCODE_X, SDL_SCANCODE_V, SDL_SCANCODE_1, SDL_SCANCODE_2, SDL_SCANCODE_3, SDL_SCANCODE_4,

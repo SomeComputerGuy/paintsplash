@@ -224,7 +224,7 @@ bool open() { return g_open.load(std::memory_order_relaxed); }
 
 bool game_mode() {
     static const bool found = [] {
-        if (named_gamescope() || std::getenv("SteamGamepadUI")) return true;
+        if (named_gamescope()) return true;
 #ifdef PAINTSPLASH_STEAM_OVERLAY_XCB
         // the variables can be lost on the way here, but this is on the display itself
         static Xcb x;

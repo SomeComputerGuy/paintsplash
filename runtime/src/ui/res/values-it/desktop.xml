@@ -4,6 +4,8 @@
     <string name="pc_not_found">Non trovato: %1$s</string>
     <string name="pc_out_of_reach">Paint Splash non può aprirlo, perché un Flatpak non ha accesso a quella posizione:\n%1$s\n\nSceglilo con il pulsante invece di trascinarlo sulla finestra.</string>
     <string name="pick_waiting">Scegli nella finestra del tuo sistema. Se non c\'è, scegli qui.</string>
+    <string name="pick_waiting_only">Scegli nella finestra del tuo sistema.</string>
+    <string name="pick_buttons">%1$s: Scegli · %2$s: Indietro</string>
     <string name="pick_here">Scegli qui</string>
     <string name="pick_downloads">Download</string>
     <string name="pick_home">Cartella personale</string>

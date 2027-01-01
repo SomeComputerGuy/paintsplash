@@ -4,6 +4,8 @@
     <string name="pc_not_found">Nicht gefunden: %1$s</string>
     <string name="pc_out_of_reach">Paint Splash kann das nicht öffnen, denn ein Flatpak darf dort nicht nachsehen:\n%1$s\n\nWähle es mit dem Knopf aus, statt es auf das Fenster zu ziehen.</string>
     <string name="pick_waiting">Wähle im Fenster deines Systems. Wenn keines da ist, wähle hier.</string>
+    <string name="pick_waiting_only">Wähle im Fenster deines Systems.</string>
+    <string name="pick_buttons">%1$s: Auswählen · %2$s: Zurück</string>
     <string name="pick_here">Hier wählen</string>
     <string name="pick_downloads">Downloads</string>
     <string name="pick_home">Persönlicher Ordner</string>

@@ -279,6 +279,7 @@ int Stage::event(const SDL_Event& e) {
         break;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
         keys_ = false;
+        pad_ = e.gbutton.which;
         switch (e.gbutton.button) {
         case SDL_GAMEPAD_BUTTON_DPAD_LEFT: hold(-1, 0); break;
         case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: hold(1, 0); break;
@@ -288,9 +289,10 @@ int Stage::event(const SDL_Event& e) {
         default: {
             const controls::Pad pad = controls::describe(SDL_GetGamepadFromID(e.gbutton.which));
             const controls::ButtonMap map = controls::buttons(pad);
-            const bool set = controls::known(pad), by_place = !set && page_.list && !dialog_;  // in a list back must go back: the bottom button chooses, the right one goes back
-            const bool back = by_place ? e.gbutton.button == SDL_GAMEPAD_BUTTON_EAST : controls::goes_back(map, e.gbutton.button);
-            if (by_place ? e.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH : controls::selects(map, e.gbutton.button) || (back && !set)) return press();
+            const bool list = page_.list && !dialog_;
+            const controls::ListButtons on = controls::list_buttons(pad);
+            const bool back = list ? e.gbutton.button == on.back : controls::goes_back(map, e.gbutton.button);
+            if (list ? e.gbutton.button == on.choose : controls::selects(map, e.gbutton.button) || (back && !controls::known(pad))) return press();
             if (back) return kBack;
             turn_music(map, e.gbutton.button);
             break;
@@ -462,8 +464,9 @@ int Stage::choose(const ui::SetupPage& page, const std::string& title, browse::W
     if (walk.question().want == browse::Want::Folder) SDL_ShowOpenFolderDialog(chosen, shared, window_, SDL_GetUserFolder(SDL_FOLDER_DOWNLOADS), false);
     else SDL_ShowOpenFileDialog(chosen, shared, window_, kinds, 2, SDL_GetUserFolder(SDL_FOLDER_DOWNLOADS), false);
     ui::SetupPage waiting;
-    waiting.words = ui::text("pick_waiting");
-    waiting.buttons = {{ui::text("opt_cancel"), ui::Button::Cancel}, {ui::text("pick_here")}};
+    waiting.words = ui::text(browse::kInstead ? "pick_waiting" : "pick_waiting_only");
+    waiting.buttons = {{ui::text("opt_cancel"), ui::Button::Cancel}};
+    if (browse::kInstead) waiting.buttons.push_back({ui::text("pick_here")});
     waiting.back = 0;
     for (;;) {
         const bool late = SDL_GetTicks() - start >= browse::kLate;
@@ -481,13 +484,23 @@ int Stage::choose(const ui::SetupPage& page, const std::string& title, browse::W
 
 int Stage::line() const { return view_.focus - (int)page_.buttons.size(); }
 
+std::string Stage::list_hint() const {
+    SDL_Gamepad* pad = SDL_GetGamepadFromID(pad_);
+    int count = 0;
+    SDL_JoystickID* all = pad ? nullptr : SDL_GetGamepads(&count);
+    if (count > 0) pad = SDL_GetGamepadFromID(all[0]);
+    SDL_free(all);
+    return controls::list_hint(controls::describe(pad));
+}
+
 int Stage::look_for(const std::string& title, browse::Walk& walk, std::string& path) {
     for (;;) {
         const browse::Page found = walk.page();
+        const std::string hint = list_hint();
         ui::SetupPage page;
         page.list = true;
         page.words = title;
-        for (const std::string& more : {found.where, found.note})
+        for (const std::string& more : {found.where, found.note, hint})
             if (!more.empty()) page.words += "\n" + more;
         page.back = 0;
         page.line = walk.line();
@@ -496,7 +509,7 @@ int Stage::look_for(const std::string& title, browse::Walk& walk, std::string& p
         const int result = ask(page, [&, next = SDL_GetTicks() + browse::kAgain]() mutable {
             if (SDL_GetTicks() < next) return true;
             next = SDL_GetTicks() + browse::kAgain;
-            return !walk.changed(found);
+            return !walk.changed(found) && list_hint() == hint;
         });
         if (result == kClosed) return result;
         if (result == kDropped) return path = dropped_, result;

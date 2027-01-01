@@ -61,6 +61,7 @@ private:
     void tell(ui::Dialog dialog);
     void draw();
     int settle();
+    std::string list_hint() const;
     int look_for(const std::string& title, browse::Walk& walk, std::string& path);
     void turn_to(const ui::SetupPage& page);
     void wait_for_look();
@@ -81,6 +82,7 @@ private:
     const bool windowless_;
     std::shared_ptr<const ui::SetupLook> look_;
     std::future<std::shared_ptr<const ui::SetupLook>> loading_;
+    SDL_JoystickID pad_ = 0;  // used last
     Uint64 fades_ = 0, repeat_at_ = 0;
     long long started_ = 0;
     int axis_ = -1, held_x_ = 0, held_y_ = 0;

@@ -4,6 +4,8 @@
     <string name="pc_not_found">見つかりません：%1$s</string>
     <string name="pc_out_of_reach">これは開けません。Flatpakはこの場所を見られません:\n%1$s\n\nウィンドウにドロップするのではなく、ボタンで選んでください。</string>
     <string name="pick_waiting">システムの画面で選んでください。画面が出ないときは、ここで選べます。</string>
+    <string name="pick_waiting_only">システムの画面で選んでください。</string>
+    <string name="pick_buttons">%1$s: 選ぶ · %2$s: 戻る</string>
     <string name="pick_here">ここで選ぶ</string>
     <string name="pick_downloads">ダウンロード</string>
     <string name="pick_home">ホームフォルダ</string>

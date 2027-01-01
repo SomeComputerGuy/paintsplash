@@ -4,6 +4,8 @@
     <string name="pc_not_found">Не найдено: %1$s</string>
     <string name="pc_out_of_reach">Paint Splash не может это открыть: у Flatpak нет доступа к этому месту:\n%1$s\n\nВыберите это кнопкой, а не перетаскивайте на окно.</string>
     <string name="pick_waiting">Выберите в окне системы. Если его нет, выберите здесь.</string>
+    <string name="pick_waiting_only">Выберите в окне системы.</string>
+    <string name="pick_buttons">%1$s: Выбрать · %2$s: Назад</string>
     <string name="pick_here">Выбрать здесь</string>
     <string name="pick_downloads">Загрузки</string>
     <string name="pick_home">Домашняя папка</string>

@@ -4,6 +4,8 @@
     <string name="pc_not_found">Introuvable : %1$s</string>
     <string name="pc_out_of_reach">Paint Splash ne peut pas ouvrir ceci, car un Flatpak n\'a pas accès à cet endroit :\n%1$s\n\nChoisissez-le avec le bouton au lieu de le déposer sur la fenêtre.</string>
     <string name="pick_waiting">Choisissez dans la fenêtre de votre système. S\'il n\'y en a pas, choisissez ici.</string>
+    <string name="pick_waiting_only">Choisissez dans la fenêtre de votre système.</string>
+    <string name="pick_buttons">%1$s: Choisir · %2$s: Retour</string>
     <string name="pick_here">Choisir ici</string>
     <string name="pick_downloads">Téléchargements</string>
     <string name="pick_home">Dossier personnel</string>

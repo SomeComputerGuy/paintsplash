@@ -94,7 +94,7 @@ std::vector<fs::path> find_drives() {
     return out;
 }
 
-// "NAME, microSD card (512 GB)"; Steam's own formatting gives no name, and then the folder has a long number
+// "NAME, 512 GB card"; Steam's own formatting gives no name, and then the folder has a long number
 std::string name_of_drive(const fs::path& at) {
     std::string name = name_of(at);
     if (name.starts_with("mmcblk") || (name.size() >= 9 && name.find_first_not_of("0123456789abcdefABCDEF-") == std::string::npos)) name.clear();

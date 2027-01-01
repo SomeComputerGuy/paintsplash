@@ -33,6 +33,9 @@ Asked g_asked;
 Uint64 g_start = 0;
 bool g_told = false;
 size_t g_places_at = 0;  // how deep the page with the places is
+size_t g_below = 0;      // how deep the page under the list is
+bool g_ours = false;
+std::string g_hint;
 std::vector<std::filesystem::path> g_drives;
 
 void SDLCALL chosen(void* data, const char* const* files, int) {
@@ -56,7 +59,8 @@ void show(const Asked& asked, size_t depth, std::filesystem::path folder) {
         const browse::Page page = folder.empty() ? browse::places(asked.question) : browse::look(folder, asked.question);
         if (folder.empty()) g_drives = browse::drives();
         std::vector<Row> rows = {{.kind = Row::Title, .label = asked.title}};
-        for (const std::string& words : {page.where, page.note})
+        g_hint = controls::list_hint(pad::last());
+        for (const std::string& words : {page.where, page.note, g_hint})
             if (!words.empty()) rows.push_back({.kind = Row::Note, .label = words});
         for (const browse::Entry& e : page.entries)
             rows.push_back({.kind = Row::Open, .label = e.name + (e.folder && !folder.empty() ? "/" : ""), .hint = folder.empty() ? e.path.string() : "", .act = [=](int) {
@@ -69,6 +73,8 @@ void show(const Asked& asked, size_t depth, std::filesystem::path folder) {
 
 void show_ours(const Asked& asked) {
     const browse::Page first = browse::places(asked.question);
+    g_ours = true;
+    g_below = g_view.depth();
     show(asked, g_view.depth(), first.entries.size() == 1 ? first.entries[0].path : std::filesystem::path());
 }
 
@@ -96,7 +102,9 @@ std::vector<std::string> endings(const std::vector<SDL_DialogFileFilter>& kinds)
 void wait() {
     if (g_told || g_view.asking() || SDL_GetTicks() - g_start < browse::kLate) return;
     g_told = true;
-    ask(nullptr, text("pick_waiting"), {{text("opt_cancel"), ui::Button::Cancel}, {text("pick_here")}}, [](int i) {
+    std::vector<ui::Button> buttons = {{text("opt_cancel"), ui::Button::Cancel}};
+    if (browse::kInstead) buttons.push_back({text("pick_here")});
+    ask(nullptr, text(browse::kInstead ? "pick_waiting" : "pick_waiting_only"), std::move(buttons), [](int i) {
         const Asked asked = g_asked;
         forget();
         if (i == 1) show_ours(asked);
@@ -121,9 +129,11 @@ void save(SDL_Window* window, const std::string& title, const std::vector<SDL_Di
 
 void tick() {
     static Uint64 next = 0;
-    if (g_places_at && g_view.depth() == g_places_at && !g_view.asking() && SDL_GetTicks() >= next) {
+    const bool list = g_view.depth() > g_below;
+    if (g_ours && !g_view.asking() && !list) g_ours = false;
+    if (g_ours && !g_view.asking() && SDL_GetTicks() >= next) {
         next = SDL_GetTicks() + browse::kAgain;
-        if (browse::drives() != g_drives) g_view.refill();
+        if ((g_view.depth() == g_places_at && browse::drives() != g_drives) || controls::list_hint(pad::last()) != g_hint) g_view.refill();
     }
     if (!g_choice) return;
     {
@@ -139,7 +149,10 @@ void tick() {
     else if (!choice->files.empty()) asked.then(choice->files);
 }
 
+bool ours() { return g_ours; }
+
 void forget() {
+    g_ours = false;
     if (g_choice) windows::keep_shown(false);
     g_choice = nullptr;
     g_asked = {};

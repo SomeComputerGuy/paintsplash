@@ -13,6 +13,12 @@ namespace desktop::browse {
 constexpr Uint64 kNobody = 500, kLate = 1000;  // ms: an empty answer sooner than this is no player's; a window of the system should be there by then
 constexpr Uint64 kAgain = 1000;              // ms: a card can come and go while the page with the places is open
 
+#ifdef __linux__
+constexpr bool kInstead = true;  // the list is offered beside a window of the system that does not answer
+#else
+constexpr bool kInstead = false;  // no drives in it
+#endif
+
 enum class Want { File, FileOrFolder, Folder, NewPlace, Save };  // the last two: a folder that can be written to
 struct Question {
     Want want = Want::File;

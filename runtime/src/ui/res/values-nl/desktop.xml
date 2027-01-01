@@ -4,6 +4,8 @@
     <string name="pc_not_found">Niet gevonden: %1$s</string>
     <string name="pc_out_of_reach">Paint Splash kan dit niet openen, want een Flatpak mag daar niet kijken:\n%1$s\n\nKies het met de knop in plaats van het op het venster te slepen.</string>
     <string name="pick_waiting">Kies in het venster van je systeem. Is dat er niet, kies dan hier.</string>
+    <string name="pick_waiting_only">Kies in het venster van je systeem.</string>
+    <string name="pick_buttons">%1$s: Kiezen · %2$s: Terug</string>
     <string name="pick_here">Hier kiezen</string>
     <string name="pick_downloads">Downloads</string>
     <string name="pick_home">Persoonlijke map</string>
