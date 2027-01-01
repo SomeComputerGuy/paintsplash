@@ -11,9 +11,9 @@
 #include <utility>
 #include <vector>
 
-#include "../android/jni_bridge.h"
 #include "../button_pictures.h"
 #include "../game_menu.h"
+#include "../host_ui.h"
 #include "../input.h"
 #include "../platform.h"
 #include "../runtime.h"
@@ -505,7 +505,7 @@ void close() {
 
 }  // namespace desktop::pad
 
-namespace jni {
+namespace host {
 
 void rumble(const uint8_t* pattern, int bits) {
     using namespace desktop::pad;
@@ -523,4 +523,4 @@ void rumble(const uint8_t* pattern, int bits) {
     g_wake.notify_all();
 }
 
-}  // namespace jni
+}  // namespace host

@@ -9,8 +9,8 @@ set(MOLTENVK_LICENSE
   "cereal (part of MoltenVK)|BSD-3-Clause|${CMAKE_SOURCE_DIR}/licenses/LICENSE-cereal.txt")
 
 function(paintsplash_macos target)
-  target_sources(${target} PRIVATE runtime/src/android/selftest.cpp)
-  set_source_files_properties(runtime/src/android/selftest.cpp PROPERTIES COMPILE_OPTIONS "-include;${CEMU_DIR}/cemu_shim.h")
+  target_sources(${target} PRIVATE runtime/src/selftest.cpp)
+  set_source_files_properties(runtime/src/selftest.cpp PROPERTIES COMPILE_OPTIONS "-include;${CEMU_DIR}/cemu_shim.h")
   target_compile_definitions(${target} PRIVATE VK_USE_PLATFORM_METAL_EXT PAINTSPLASH_TARGET_MACOS="${CMAKE_OSX_DEPLOYMENT_TARGET}")
   target_link_options(${target} PRIVATE "-Wl,-exported_symbols_list,${CMAKE_SOURCE_DIR}/cmake/macos_exports.txt")
   set_target_properties(${target} PROPERTIES LINK_DEPENDS ${CMAKE_SOURCE_DIR}/cmake/macos_exports.txt

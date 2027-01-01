@@ -54,8 +54,10 @@ std::string messages(const std::string& game, const std::string& language) {
     std::error_code e;
     for (const auto& [code, name] : kNames)
         if (code == language)
-            for (const auto& f : std::filesystem::directory_iterator(game + "/content/messages", e))
-                if (("_" + f.path().filename().string()).ends_with("_" + std::string(name))) return f.path().filename().string();
+            for (const auto& f : std::filesystem::directory_iterator(game + "/content/messages", e)) {
+                const std::string fname = f.path().filename().string();
+                if (fname == name || (fname.size() > name.size() && fname.ends_with(name) && fname[fname.size() - name.size() - 1] == '_')) return fname;
+            }
     return "";
 }
 
@@ -673,8 +675,9 @@ std::shared_ptr<Scene> Page::read() const {
     std::sort(kinds.begin(), kinds.end());
     kinds.erase(std::unique(kinds.begin(), kinds.end()), kinds.end());
     if (!s->settle()) return nullptr;
+    const std::string msg_dir = messages(from.game, from.language);
     for (const level_layout::Name& n : s->layout->names) {
-        const std::string text = lm::words(from.game, messages(from.game, from.language), n.file, n.label);
+        const std::string text = lm::words(from.game, msg_dir, n.file, n.label);
         if (n.line >= level_layout::kNumber) s->names.push_back({number_in(text, n.line - level_layout::kNumber)});
         else s->names.push_back(lines(text, n.line));
     }

@@ -6,9 +6,9 @@
 #include <string>
 #include <vector>
 
-#include "../android/level_map.h"
 #include "../level.h"
 #include "level_layout.h"
+#include "level_map.h"
 #include "raster.h"
 
 namespace ui::level_plan {

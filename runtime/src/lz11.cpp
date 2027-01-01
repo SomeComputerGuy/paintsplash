@@ -95,6 +95,18 @@ bool decode_lz11(const uint8_t* in, uint32_t packed, uint8_t* out, uint32_t size
 
 }  // namespace
 
+bool decode(const uint8_t* in, size_t in_size, size_t out_size, std::vector<uint8_t>& out) {
+    out.clear();
+    if (in_size < 8 || in_size > UINT32_MAX || in[0] != 0x13 || in[4] != 0x11) return false;
+    if (out_size > (256u << 20) || out_size > (in_size - 8) * 0x4000) return false;
+    out.resize(out_size);
+    if (out_size && !decode_lz11(in, (uint32_t)in_size, out.data(), (uint32_t)out_size)) {
+        out.clear();
+        return false;
+    }
+    return true;
+}
+
 HLE(paintsplash, FastLz11) {
     const uint32_t src = c->r[4], packed = c->r[7], dst = c->r[29], size = c->r[31];
     if (packed < 8 || !in_mem2(src, packed) || !in_mem2(dst, size)) return ret(c, 0);

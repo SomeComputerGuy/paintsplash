@@ -1,5 +1,5 @@
-#include "../android/jni_bridge.h"
 #include "../cheats.h"
+#include "../host_ui.h"
 #include "../input.h"
 #include "../runtime.h"
 #include "../savestate.h"
@@ -21,7 +21,7 @@ struct Mic {
 int32_t check(uint32_t handle) { return handle != 0 ? kMicBadParam : g_mic.ready ? 0 : kMicNotInitialized; }
 
 void stop() {
-    if (g_mic.ring.open) jni::mic_listening(false);
+    if (g_mic.ring.open) host::mic_listening(false);
     g_mic.ring.stop();
 }
 }
@@ -32,7 +32,7 @@ void mic_ss_load(ss::Reader r) {
     const bool was = g_mic.ring.open;
     g_mic = r.pod<Mic>();
     const bool show = g_mic.ring.open && !cheats::attacks_are_perfect();
-    if (show || was) jni::mic_listening(show);
+    if (show || was) host::mic_listening(show);
 }
 
 HLE(mic, MICInit) {
@@ -50,7 +50,7 @@ HLE(mic, MICOpen) {
     int32_t e = check(arg(c, 0));
     if (e == 0 && !g_mic.ring.open) {
         g_mic.ring.start(timebase::guest_now());
-        jni::mic_listening(!cheats::attacks_are_perfect());
+        host::mic_listening(!cheats::attacks_are_perfect());
     }
     ret(c, (uint32_t)e);
 }

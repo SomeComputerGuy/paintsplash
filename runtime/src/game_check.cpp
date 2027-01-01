@@ -9,6 +9,7 @@
 #include <cerrno>
 #include <cstring>
 #include <mutex>
+#include <string_view>
 #include <thread>
 
 #define XXH_STATIC_LINKING_ONLY
@@ -137,17 +138,12 @@ bool program_whole(const std::vector<uint8_t>& d) {
     return true;
 }
 
-bool ends(const std::string& s, const char* end) {
-    size_t n = strlen(end);
-    return s.size() >= n && s.compare(s.size() - n, n, end) == 0;
-}
-
 bool whole(const Item& it, const std::vector<uint8_t>& d) {
     if (!d.empty() && !d[0] && !memcmp(d.data(), d.data() + 1, d.size() - 1)) return false;
     if (it.packed) return packed_whole(d);
-    if (ends(it.path, ".lzarc")) return archive_whole(d);
-    if (ends(it.path, ".rpx")) return program_whole(d);
-    if (ends(it.path, ".xml")) return std::string(d.begin(), d.end()).find("</") != std::string::npos;
+    if (it.path.ends_with(".lzarc")) return archive_whole(d);
+    if (it.path.ends_with(".rpx")) return program_whole(d);
+    if (it.path.ends_with(".xml")) return std::string_view((const char*)d.data(), d.size()).find("</") != std::string_view::npos;
     if (d.size() >= 16 && d[0] == 'F' && d[4] == 0xFE && d[5] == 0xFF) return be32(&d[12]) <= d.size();
     return d.size() >= it.size;
 }

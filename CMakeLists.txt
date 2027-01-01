@@ -23,8 +23,7 @@ endif()
 # no paths of the build machine in the binaries (__FILE__ in checks, debug info, the ops.c bitcode):
 # file names are relative to the repository
 add_compile_options("-ffile-prefix-map=${CMAKE_SOURCE_DIR}/=" "-ffile-prefix-map=${CMAKE_BINARY_DIR}/=build/")
-# Linux and Android on arm64: plain char is unsigned in that ABI, but signed on x86-64 and Apple
-# arm64, where the runtime was written and tested (original project 2a54901)
+# Linux and Android on arm64: plain char is unsigned in that ABI, but signed on x86-64 and Apple arm64
 if(CMAKE_SYSTEM_NAME MATCHES "^(Linux|Android)$" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$")
   add_compile_options(-fsigned-char)
 elseif(ANDROID_ABI STREQUAL "x86_64" OR CMAKE_SYSTEM_NAME MATCHES "^(Linux|Windows)$" OR (APPLE AND MACOS_ARCH STREQUAL "x86_64"))
@@ -75,7 +74,7 @@ add_custom_target(paintsplash_build_info
 # GX2 and HLE sources are compiled into the final binary (not a static library) so their strong
 # definitions replace the generated weak import stubs.
 file(GLOB RUNTIME_SOURCES CONFIGURE_DEPENDS runtime/src/*.cpp runtime/src/*.c runtime/src/hle/*.cpp runtime/src/disc/*.cpp)
-list(FILTER RUNTIME_SOURCES EXCLUDE REGEX "audio_(out_(aaudio|sdl)|queue)\\.cpp$")
+list(FILTER RUNTIME_SOURCES EXCLUDE REGEX "(audio_(out_(aaudio|sdl)|queue)|selftest)\\.cpp$")
 set(SYMBOL_PREFIX)
 if(WIN32)
   list(FILTER RUNTIME_SOURCES EXCLUDE REGEX "/platform\\.cpp$")
@@ -109,8 +108,8 @@ if(ANDROID)
   file(GLOB VK_SOURCES CONFIGURE_DEPENDS runtime/src/vk/*.cpp)
   file(GLOB ANDROID_SOURCES CONFIGURE_DEPENDS runtime/src/android/*.cpp)
   file(GLOB LEVEL_PAGE_SOURCES CONFIGURE_DEPENDS runtime/src/ui/level_*.cpp)
-  list(APPEND LEVEL_PAGE_SOURCES runtime/src/ui/canvas.cpp runtime/src/ui/raster.cpp runtime/src/ui/font.cpp runtime/src/ui/game_art.cpp)
-  set_source_files_properties(${GX2_SOURCES} ${VK_SOURCES} ${ANDROID_SOURCES} PROPERTIES COMPILE_OPTIONS "-include;${CEMU_DIR}/cemu_shim.h")
+  list(APPEND LEVEL_PAGE_SOURCES runtime/src/ui/canvas.cpp runtime/src/ui/raster.cpp runtime/src/ui/font.cpp runtime/src/ui/game_art.cpp runtime/src/ui/menu_bg.cpp runtime/src/ui/ui_icons.cpp)
+  set_source_files_properties(${GX2_SOURCES} ${VK_SOURCES} ${ANDROID_SOURCES} runtime/src/selftest.cpp runtime/src/ui/ui_icons.cpp PROPERTIES COMPILE_OPTIONS "-include;${CEMU_DIR}/cemu_shim.h")
 
   # the runtime's own shaders (runtime/shaders), compiled to SPIR-V here with the NDK's glslc: the
   # sources include the words as numbers ("<name>.inc"), so no shader is compiled at start
@@ -118,7 +117,7 @@ if(ANDROID)
   find_program(GLSLC glslc HINTS ${GLSLC_DIRS} NO_CMAKE_FIND_ROOT_PATH REQUIRED)
   include(cmake/own_shaders.cmake)
 
-  add_library(paintsplash SHARED ${RUNTIME_SOURCES} runtime/src/audio_out_aaudio.cpp runtime/src/audio_queue.cpp ${GX2_SOURCES} ${VK_SOURCES} ${ANDROID_SOURCES} ${LEVEL_PAGE_SOURCES}
+  add_library(paintsplash SHARED ${RUNTIME_SOURCES} runtime/src/selftest.cpp runtime/src/audio_out_aaudio.cpp runtime/src/audio_queue.cpp ${GX2_SOURCES} ${VK_SOURCES} ${ANDROID_SOURCES} ${LEVEL_PAGE_SOURCES}
                           ${volk_SOURCE_DIR}/volk.c ${SPV_INCS}
                           runtime/src/recomp/program.cpp runtime/src/recomp/decode.cpp)
   add_dependencies(paintsplash paintsplash_build_info)

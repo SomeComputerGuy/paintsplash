@@ -14,7 +14,6 @@ constexpr uint32_t kSgPsTex = 1u << 1, kSgVsTex = 1u << 2, kSgScissor = 1u << 3;
 // binding and primitive submission. Binding conventions are those of
 // the Vulkan GLSL the decompiler emits (one descriptor set per stage, as in Cemu's Vulkan renderer).
 #include "../on_cores.h"
-#include "../packs.h"
 #include "../title_texts.h"
 #include "area_sample.h"
 #include "game_effects.h"
@@ -46,7 +45,6 @@ constexpr uint32_t kSgPsTex = 1u << 1, kSgVsTex = 1u << 2, kSgScissor = 1u << 3;
 #include "vk_record.h"
 #include "vk_compile_journal.h"
 #include "vk_compile_workers.h"
-#include "vk_pipeline_failure.h"
 #include "vk_slow_pipelines.h"
 #include "vk_spirv_cache.h"
 #include "vk_spirv_precision.h"
@@ -307,8 +305,7 @@ static Upload copy_tracked(SubmissionCopies& c, uint32_t addr, uint32_t size, Vk
     uint64_t key = (uint64_t)addr << 32 | size;
     SubmissionCopies::Copy* it = c.map.find(key);
     if (it && memw::unchanged_since(addr, size, it->gen)) {
-        // the check reads the copy back: only from cached upload memory (uncached reads are ~100x
-        // slower; original project 3563e7f)
+        // the check reads the copy back: only from cached upload memory (uncached reads are ~100x slower)
         bool verify = R.uploadCached && !it->verified && ((addr >> 6) + R.frame) % 16 == 0;
         const uint64_t gen = memw::now();
         if (!verify || memcmp(it->u.ptr, src, size) == 0) {
@@ -397,7 +394,7 @@ static uint64_t program_hash(uint32_t addr, uint32_t size) {
 
 // ---------------------------------------------------------------- compile completion
 // Compiles publish their result and signal this; wait_compiled sleeps on it instead of polling
-// (from the original project): it wakes as soon as the compile finishes.
+// and wakes as soon as the compile finishes.
 static std::mutex g_compile_m;
 static std::condition_variable g_compile_cv;
 enum CompileState { CS_PENDING, CS_READY, CS_FAILED, CS_DEFERRED };  // deferred: translated from the cache, not compiled yet
@@ -1085,7 +1082,6 @@ struct Shader {
     bool spareBones = false;
     bool discards = true;
     bool writesDepth = true;
-    bool fromPack = false;
     Shader* anyInputs = nullptr;
     bool takesAnyInputs = false;
     bool positionTraced = false;
@@ -1270,7 +1266,7 @@ static void compile_shader(Shader* sh, bool defer = false) {
     // Depth-only and shaded variants of the same geometry must rasterize identical positions:
     // later passes depth-test EQUAL/LEQUAL against the first, and without invariance the driver
     // may compute gl_Position differently per shader (camera-dependent z-fighting: shadow flicker,
-    // moire on the ground). As the original project's Vulkan renderer (and Metal's [[invariant]]).
+    // moire on the ground).
     if (sh->vertex) {
         if (size_t main = src.find("void main("); main != std::string::npos) src.insert(main, "invariant gl_Position;\n");
     }
@@ -1872,7 +1868,7 @@ uint64_t stage_digest(bool vertex) {
 // exports (its output parameters through SPI_VS_OUT_ID) and the PS inputs none of them feeds. Those
 // inputs are constants in the translation, the GPU's default value for them (SPI_PS_INPUT_CNTL
 // DEFAULT_VAL; LatteDecompilerOptions::linkPSInputsToVS) instead of inputs no output writes, whose
-// values are undefined and which some drivers refuse (original project 73c5a3d).
+// values are undefined and which some drivers refuse.
 struct PsLink {
     bool linked = false;
     std::bitset<256> exports;
@@ -1968,8 +1964,8 @@ static bool texture_sizes_hold(const uint32_t* regs, const Shader* ps) {
     return true;
 }
 
-static bool inputs_hold(const uint32_t* regs, const Shader* vs, const Shader* ps) {
-    return !(vs && vs->fromPack) && fixed_point_textures_hold(regs, ps) && texture_sizes_hold(regs, ps) &&
+static bool inputs_hold(const uint32_t* regs, const Shader* ps) {
+    return fixed_point_textures_hold(regs, ps) && texture_sizes_hold(regs, ps) &&
            checked_uniforms_hold(ps->dec, regs);
 }
 
@@ -2068,22 +2064,6 @@ static inline void mark_used(Shader* s) {
     g_used_keys.push_back(s->key);
 }
 
-// Mod packs' shader replacements (packs.h): Cemu names a pixel shader by a hash of its program plus
-// the PS input table's key (LatteShader.cpp, LatteSHRC_UpdatePSBaseHash) and an aux hash of the state
-// it was translated for (LatteSHRC_CalcPSAuxHash: CB_SHADER_MASK, alpha test, texture dimensions). A
-// pack's GLSL for those hashes stands in for the translation.
-static void use_pack_shader(Shader* s, uint64_t base, uint64_t aux, char type, uint32_t addr) {
-    static const bool log = getenv("PAINTSPLASH_SHADER_HASH_LOG") != nullptr;
-    if (log) LOG("[gfx] %s shader %08X: %016llx_%016llx_%cs", type == 'v' ? "vertex" : "pixel", addr, (unsigned long long)base,
-                 (unsigned long long)aux, type);
-    const std::string* src = packs::custom_shader(base, aux, type);
-    if (!src) return;
-    s->fromPack = true;
-    delete s->dec->strBuf_shaderSource;
-    s->dec->strBuf_shaderSource = new StringBuf((uint32)src->size() + 16);
-    s->dec->strBuf_shaderSource->add(*src);
-}
-
 // Cemu's program hash (_calcShaderHashGeneric): the words as Cemu reads them (host order)
 static uint64_t cemu_program_hash(uint32_t addr, uint32_t size) {
     uint64_t h1 = 0, h2 = 0;
@@ -2142,61 +2122,6 @@ static bool spare_bones(StringBuf*& source, const LatteFetchShader* fs) {
     source = new StringBuf((uint32)src.size() + 16);
     source->add(src);
     return true;
-}
-
-// a vertex shader (LatteSHRC_UpdateVSBaseHash, LatteSHRC_CalcVSAuxHash): the program, the fetch shader,
-// the PS input table, PA_CL_VTE_CNTL, rects / points, stream out, the clip space; aux: stream-out
-// strides and integer-format textures
-static void pack_vertex_shader(Shader* s, const uint32_t* regs, uint32_t addr, uint32_t size, LatteFetchShader* fs) {
-    if (!fs) return;
-    uint64_t base = cemu_program_hash(addr, size) + fs->key + LatteSHRC_GetPSInputTable()->key;  // (no geometry shaders)
-    base += regs[REGADDR::PA_CL_VTE_CNTL] ^ 0x43F;
-    const uint32_t prim = regs[REGADDR::VGT_PRIMITIVE_TYPE];
-    if (prim == 0x11) base += 13;       // rects
-    else if (prim == 0x01) base += 71;  // points
-    base += regs[mmVGT_STRMOUT_EN] ? 21 : 0;
-    if ((regs[REGADDR::PA_CL_CLIP_CNTL] >> 19) & 1) base += 0x1537;  // DX_CLIP_SPACE_DEF (halfZ)
-    uint64_t aux = 0, auxTex = 0;
-    if (s->dec->hasStreamoutBufferWrite)
-        for (uint32_t i = 0; i < LATTE_NUM_STREAMOUT_BUFFER; i++) {
-            if (!s->dec->streamoutBufferWriteMask[i]) continue;
-            aux = (aux << 7) | (aux >> 57);
-            aux += regs[mmVGT_STRMOUT_VTX_STRIDE_0 + i * 4];
-        }
-    for (uint8_t i = 0; i < s->dec->textureUnitListCount; i++) {
-        const uint32_t word4 = regs[REGADDR::SQ_TEX_RESOURCE_WORD0_N_VS + s->dec->textureUnitList[i] * 7 + 4];
-        if ((word4 & 0x300) == 0x100) {  // integer format
-            auxTex = (auxTex << 7) | (auxTex >> 57);
-            auxTex += 0x333;
-        }
-    }
-    static const bool log = getenv("PAINTSPLASH_SHADER_HASH_LOG") != nullptr;
-    if (log)
-        LOG("[gfx] vertex shader %08X parts: prog %016llx fs %016llx psin %016llx vte %08X prim %X strmout %X clip %08X",
-            addr, (unsigned long long)cemu_program_hash(addr, size), (unsigned long long)fs->key,
-            (unsigned long long)LatteSHRC_GetPSInputTable()->key, regs[REGADDR::PA_CL_VTE_CNTL], prim, regs[mmVGT_STRMOUT_EN],
-            regs[REGADDR::PA_CL_CLIP_CNTL]);
-    s->splitAttrs = split_attrs_for(fs, s->dec);
-    s->spareBones = spare_bones(s->dec->strBuf_shaderSource, fs);
-    use_pack_shader(s, base, aux + auxTex, 'v', addr);
-}
-
-static void pack_pixel_shader(Shader* s, const uint32_t* regs, uint32_t addr, uint32_t size) {
-    const uint64_t base = cemu_program_hash(addr, size) + LatteSHRC_GetPSInputTable()->key;  // (no geometry shaders in this game)
-    uint64_t aux = 0;
-    aux += regs[mmCB_SHADER_MASK];
-    const uint32_t alpha = regs[REGADDR::SX_ALPHA_TEST_CONTROL];
-    if ((alpha >> 3) & 1) {
-        aux += alpha & 7;
-        aux = (aux >> 3) | (aux << 61);
-        aux += 1;
-    }
-    for (uint8_t i = 0; i < s->dec->textureUnitListCount; i++) {
-        const uint32_t word0 = regs[REGADDR::SQ_TEX_RESOURCE_WORD0_N_PS + s->dec->textureUnitList[i] * 7];
-        aux = (aux << 3) | (aux >> 61);
-        aux += word0 & 7;
-    }
-    use_pack_shader(s, base, aux, 'p', addr);
 }
 
 static const int g_narrow_mode = getenv("PAINTSPLASH_NARROW_KEYS") ? atoi(getenv("PAINTSPLASH_NARROW_KEYS")) : 1;
@@ -2403,7 +2328,6 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
             a->gatherUnits = twin->gatherUnits;
             a->discards = twin->discards;
             a->writesDepth = twin->writesDepth;
-            a->fromPack = twin->fromPack;
             a->takesAnyInputs = twin->takesAnyInputs;
             a->effect = twin->effect;
             a->splitAttrs = twin->splitAttrs;
@@ -2463,8 +2387,10 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
         memcpy(&clip, &raw, 4);
         s->clampWanted = clip.get_ZCLIP_FAR_DISABLE() && !R.features.depthClamp;
     }
-    if (vertex) pack_vertex_shader(s, regs, addr, size, fs);
-    else pack_pixel_shader(s, regs, addr, size);
+    if (vertex && fs) {
+        s->splitAttrs = split_attrs_for(fs, s->dec);
+        s->spareBones = spare_bones(s->dec->strBuf_shaderSource, fs);
+    }
     g_translations++;
     if (g_narrow_mode) {
         auto pu = g_program_units.find(base);
@@ -3286,7 +3212,8 @@ static Pipeline* get_pipeline(const uint32_t* regs, Shader* vs, Shader* ps, Latt
             LOG("[gfx] this driver takes %.0f ms for a new pipeline: draws no longer wait for theirs one by one", g_slow_pipelines.average());
         }
         if (r != VK_SUCCESS) LOG("[gfx] pipeline creation failed: VkResult %d", (int)r);
-        if (r != VK_SUCCESS && !recoverable_pipeline_failure(r)) VK_CHECK(r);
+        if (r == VK_ERROR_OUT_OF_HOST_MEMORY || r == VK_ERROR_OUT_OF_DEVICE_MEMORY || r == VK_ERROR_DEVICE_LOST)
+            VK_CHECK(r);
         if (r == VK_SUCCESS) {
             g_pipelines_created++;
             if (known) note_cached_pipeline(known);
@@ -3342,22 +3269,17 @@ void set_aniso(bool v) { g_aniso = v; LOG("[gfx] anisotropic filtering %s", v ? 
 // allowAniso: the bound texture is a real mipmapped asset (not a buffer the GPU rendered); the game also
 // reads its screen-sized lighting/occlusion buffers through mip-filtering samplers, and anisotropy there
 // blurs the screen-space effects
-// pack: the mod packs' texture rules for the bound texture (packs.h; anisotropy, LOD bias), or null
 static VkSampler get_sampler(const uint32_t* w, bool allowAniso = false, bool integer = false, bool linearSupported = true,
-                             const packs::TextureOverride* pack = nullptr, bool letters = false) {
+                             bool letters = false) {
     LATTE_SQ_TEX_SAMPLER_WORD0_0 w0;
     LATTE_SQ_TEX_SAMPLER_WORD1_0 w1;
     memcpy(&w0, &w[0], 4);
     memcpy(&w1, &w[1], 4);
     const bool compare = (uint32_t)w0.get_DEPTH_COMPARE_FUNCTION() != 0;
     const bool nearestOnly = sampler_nearest_only(integer, compare, linearSupported);
-    const bool anisoForce = allowAniso && aniso_enabled() && !nearestOnly && !(pack && pack->anisotropy >= 0);
+    const bool anisoForce = allowAniso && aniso_enabled() && !nearestOnly;
     uint64_t h = hash_bytes(w, 12) ^ (anisoForce ? 0x5A5A5A5A5A5A5A5Aull : 0) ^ (nearestOnly ? 0x4E4E4E4E00000000ull : 0) ^
                  (integer ? 0x494E544F00000000ull : 0) ^ (letters ? 0x4C45545445525300ull : 0);
-    if (pack) {
-        const int32_t f[5] = {pack->anisotropy, pack->hasLodBias, pack->hasRelativeLodBias, pack->lodBias, pack->relativeLodBias};
-        h = hash_bytes(f, sizeof f, h);
-    }
     if (VkSampler* hot = g_samplers_hot.find(h)) return *hot;
     if (auto it = g_samplers.find(h); it != g_samplers.end()) {
         g_samplers_hot.put(h, it->second);
@@ -3374,8 +3296,7 @@ static VkSampler get_sampler(const uint32_t* w, bool allowAniso = false, bool in
     uint32_t mip = (uint32_t)w0.get_MIP_FILTER();
     d.mipmapMode = mip >= 2 ? VK_SAMPLER_MIPMAP_MODE_LINEAR : VK_SAMPLER_MIPMAP_MODE_NEAREST;
     float maxAniso = 1.0f;
-    uint32_t anisoRatio = (uint32_t)w0.get_MAX_ANISO_RATIO();
-    if (pack && pack->anisotropy >= 0) anisoRatio = (uint32_t)pack->anisotropy;  // a pack's level instead of the game's
+    const uint32_t anisoRatio = (uint32_t)w0.get_MAX_ANISO_RATIO();
     if (anisoRatio) maxAniso = (float)std::min(1u << anisoRatio, 16u);
     if (anisoForce && mip != 0 && d.minFilter == VK_FILTER_LINEAR && (uint32_t)w0.get_DEPTH_COMPARE_FUNCTION() == 0) maxAniso = 16;
     if (maxAniso > 1.0f && R.features.samplerAnisotropy) {
@@ -3395,20 +3316,9 @@ static VkSampler get_sampler(const uint32_t* w, bool allowAniso = false, bool in
         d.minLod = w1.get_MIN_LOD() / 64.0f;
         d.maxLod = std::max(d.minLod, w1.get_MAX_LOD() / 64.0f);
     }
-    int bias = (int)w1.get_LOD_BIAS();
-    if (pack && (pack->hasLodBias || pack->hasRelativeLodBias)) {
-        if (pack->hasRelativeLodBias) bias += pack->relativeLodBias;
-        if (pack->hasLodBias) bias = pack->lodBias;
-    }
+    const int bias = (int)w1.get_LOD_BIAS();
     const float lim = R.props.limits.maxSamplerLodBias;
     d.mipLodBias = std::clamp(bias / 64.0f, -lim, lim);
-    if (pack) {  // shows the rules reach the GPU (the first few samplers they change)
-        static std::atomic<int> changed{0};
-        int n = ++changed;
-        if (n <= 3 || n == 100)
-            LOG("[gfx] mod pack texture rule: sampler %d at %gx anisotropy, LOD bias %+.2f", n, d.anisotropyEnable ? d.maxAnisotropy : 1.0f,
-                d.mipLodBias);
-    }
     uint32_t border = (uint32_t)w0.get_BORDER_COLOR_TYPE();
     d.borderColor = border == 1 ? VK_BORDER_COLOR_FLOAT_OPAQUE_BLACK
                   : border == 2 ? VK_BORDER_COLOR_FLOAT_OPAQUE_WHITE
@@ -3991,8 +3901,7 @@ static void resolve_textures(const uint32_t* regs, Shader* sh, bool vertex, Surf
         // compare samplers (shadow maps) filter depth by the compare feature, not this one
         const bool integer = s && s->fmt.kind != FormatInfo::FLOAT;
         const bool linearSupported = !s || filters_linear(s->img.format);
-        const packs::TextureOverride* pack = s ? packs::texture_override(s->format, s->tileMode, s->width, s->height, s->slices, s->addr) : nullptr;
-        out.sampler[i] = get_sampler(sw, s && !s->gpuWritten && s->mips > 1, integer, linearSupported, pack, sharp != nullptr);
+        out.sampler[i] = get_sampler(sw, s && !s->gpuWritten && s->mips > 1, integer, linearSupported, sharp != nullptr);
         const bool linearGpu = s && s->gpuWritten && (s->tileMode == (uint32_t)Latte::E_HWTILEMODE::TM_LINEAR_GENERAL ||
                                                       s->tileMode == (uint32_t)Latte::E_HWTILEMODE::TM_LINEAR_ALIGNED);
         if (toCheck) {
@@ -5582,9 +5491,9 @@ static void cache_load() {
 // build queued pipelines whose shaders have finished compiling, at most `budget` of them and only
 // while fewer than `maxInFlight` compiles are running; recipes that can't be resolved are dropped
 static size_t g_recipes_built, g_recipes_dropped;
-// Each call checks at most kChecksPerCall recipes and resumes from a
-// cursor on the next: the queue holds hundreds of thousands at startup, and walking all of it every
-// frame (three lookups each) was most of the render thread's time (from the original project).
+// Each call checks at most kChecksPerCall recipes and resumes from a cursor on the next:
+// the queue holds hundreds of thousands at startup, and walking all of it every frame
+// (three lookups each) was most of the render thread's time.
 static void build_pending_pipelines(int budget, int maxInFlight) {
     if (g_pending_pipelines.empty()) return;
     static std::vector<uint32_t> regs(0x10000);
@@ -7765,12 +7674,12 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     }
     Shader* vs = get_shader(regs, true, fs, fsKey);
     Shader* ps = get_shader(regs, false, fs, fsKey, vs && shader_state(vs) != CS_FAILED ? vs : nullptr);
-    if (ps && ps->dec && vs && shader_state(vs) != CS_FAILED && !inputs_hold(regs, vs, ps)) {
+    if (ps && ps->dec && vs && shader_state(vs) != CS_FAILED && !inputs_hold(regs, ps)) {
         if (!ps->anyInputs) {
             ps->anyInputs = get_shader_uncached(regs, false, fs, fsKey, ps_link(regs, vs), true);
             if (platform::detailed_log())
                 LOG("[gfx] pixel shader %016llx is drawn without assumptions: %s", (unsigned long long)ps->key,
-                    vs && vs->fromPack ? "vertex shader from a pack" : !fixed_point_textures_hold(regs, ps) ? "texture format" : !texture_sizes_hold(regs, ps) ? "texture size" : "uniform value");
+                    !fixed_point_textures_hold(regs, ps) ? "texture format" : !texture_sizes_hold(regs, ps) ? "texture size" : "uniform value");
         }
         ps = ps->anyInputs;
     }
@@ -8192,8 +8101,8 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         mark_gpu_written(colors[0]);
         return;
     }
-    // a pipeline still being made may fail, and its draw is then left out; a pack's program may cover less
-    const bool whole = pipe->status.load(std::memory_order_acquire) == CS_READY && !vs->fromPack && !ps->fromPack;
+    // a pipeline still being made may fail, and its draw is then left out
+    const bool whole = pipe->status.load(std::memory_order_acquire) == CS_READY;
     if (whole)
         for (int i = 0; i < 8; i++)
             if ((replaced >> (8 + i)) & 1) before_write(colors[i]->img, true), first_use(colors[i]->img, true);
@@ -8233,7 +8142,7 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
     if (regs == gx2::regs() && R.pass != VK_NULL_HANDLE &&
         !rp::enabled() && !g_cov_valid && !pass_copy_hazard(colors, depth) &&
         (!untested || count > 4) && !hudCov && !twinSlot && !replaced && ps->effect == game_effects::NONE && !vtex.ownTarget && !ptex.ownTarget &&
-        !vs->fromPack && !ps->fromPack && pipe->status.load(std::memory_order_acquire) == CS_READY) {
+        pipe->status.load(std::memory_order_acquire) == CS_READY) {
         if (g_post_sh_cache.epoch != g_post_sh_epoch || g_post_sh_cache.surfaces != R.surfaces.size() ||
             g_post_sh_cache.setEpoch != g_set_cache_epoch || g_post_sh_cache.fast != fast_shaders()) {
             g_post_sh_epoch++;

@@ -7,20 +7,16 @@
 #include "../folders.h"
 #include "../kept_saves.h"
 #include "../runtime.h"
+#include "jni_util.h"
 
 namespace {
 
 using folders::Kind;
+using text_fn = std::string (&)(JNIEnv*, jstring);
+constexpr text_fn text = jni::jstr;
 
 std::atomic<long long> g_done{0}, g_total{0};
 std::atomic<bool> g_stop{false};
-
-std::string text(JNIEnv* env, jstring s) {
-    const char* c = env->GetStringUTFChars(s, nullptr);
-    std::string r = c ? c : "";
-    env->ReleaseStringUTFChars(s, c);
-    return r;
-}
 
 folders::Places places(JNIEnv* env, jstring file, jstring base) {
     folders::Places p;

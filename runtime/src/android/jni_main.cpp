@@ -21,7 +21,7 @@
 #include "../audio_out.h"
 #include "../speaker_test.h"
 #include "../disc/wua.h"
-#include "game_check.h"
+#include "../game_check.h"
 #include "../gameid.h"
 #include "../state_id.h"
 #include "../state_save_mark.h"
@@ -59,13 +59,14 @@
 #include "../setup_songs.h"
 #include "../sound_volume.h"
 #include "../unused_cards.h"
+#include "../host_ui.h"
+#include "../ui/level_scene.h"
+#include "../ui/menu_bg.h"
+#include "../ui/ui_icons.h"
 #include "../vk/lsfg.h"
 #include "../vk/vk_window.h"
-#include "jni_bridge.h"
-#include "level_scene.h"
-#include "menu_bg.h"
+#include "jni_util.h"
 #include "recomp_table.h"
-#include "ui_icons.h"
 
 bool fs_save_busy(std::chrono::steady_clock::time_point now);
 int fs_save_failures();
@@ -93,13 +94,7 @@ jclass g_native_class = nullptr;
 jmethodID g_rumble = nullptr, g_open_manual = nullptr, g_mic_listening = nullptr, g_game_state = nullptr, g_menu_choice = nullptr, g_surround_sound = nullptr;
 std::atomic<bool> g_started{false};
 
-std::string jstr(JNIEnv* env, jstring s) {
-    if (!s) return {};
-    const char* c = env->GetStringUTFChars(s, nullptr);
-    std::string r = c;
-    env->ReleaseStringUTFChars(s, c);
-    return r;
-}
+using jni::jstr;
 
 // a JNIEnv for the calling thread (attached for the thread's lifetime)
 JNIEnv* env_for_thread() {
@@ -113,7 +108,7 @@ JNIEnv* env_for_thread() {
 }
 }  // namespace
 
-namespace jni {
+namespace host {
 void rumble(const uint8_t* pattern, int bits) {
     JNIEnv* env = env_for_thread();
     if (!env || !g_rumble) return;
@@ -140,7 +135,9 @@ void mic_listening(bool on) {
     env->CallStaticVoidMethod(g_native_class, g_mic_listening, (jboolean)on);
     if (env->ExceptionCheck()) env->ExceptionClear();
 }
+}  // namespace host
 
+namespace jni {
 void surround_sound(bool on) {
     JNIEnv* env = env_for_thread();
     if (!env || !g_surround_sound) return;

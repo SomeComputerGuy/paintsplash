@@ -687,7 +687,7 @@ Surface* find_or_create_surface(const SurfaceDesc& desc, bool forRendering) {
         if (s->isDepth != d.isDepth) continue;
         // a render target is one level: don't adopt a texture made first by sampling the address with
         // a mip chain (rendering would define level 0 only and mip-filtered reads would see the
-        // never-rendered levels: black shadows for the session; original project efc9f66)
+        // never-rendered levels: black shadows for the session)
         if (forRendering && s->mips > 1) continue;
         if (s->width == d.width && s->height == d.height && s->format == d.format && s->slices == d.slices &&
             (forRendering || s->mips >= d.mips || s->gpuWritten)) {
@@ -2179,10 +2179,9 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
         dd.pitch = d->pitch;
         dd.format = (uint32_t)d->format.value();
         dd.tileMode = (uint32_t)d->tileMode.value();
-        // As the original project's renderer: the destination keeps the source's kind (a depth copy
-        // goes into a depth surface, e.g. a shadow cascade, instead of a colour one whose format never
-        // matched and dropped the copy) and its own array shape, and the copy honours the slices
-        // (every cascade landed in slice 0 before).
+        // The destination keeps the source's kind (a depth copy goes into a depth surface, e.g. a
+        // shadow cascade, instead of a colour one whose format never matched and dropped the copy)
+        // and its own array shape, and the copy honours the slices.
         dd.swizzle = (uint32_t)d->swizzle;
         dd.isDepth = src->isDepth;
         dd.dim = (uint32_t)d->dim.value();
@@ -2216,9 +2215,8 @@ void copy_surface_impl(uint32_t srcAddr, uint32_t srcMip, uint32_t srcSlice, uin
             vkCmdCopyImage(command_buffer(), src->img.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, dst->img.image,
                            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &c);
         } else {  // different resolution scales: scale while copying
-            // Adreno reports no BLIT_SRC/DST for D32_SFLOAT and D16_UNORM: a blit there is invalid
-            // (original project ac81cff/81e57e0 draws such copies instead). The copy is left out; the
-            // game clears depth before it renders into it again.
+            // Adreno reports no BLIT_SRC/DST for D32_SFLOAT and D16_UNORM: a blit there is invalid.
+            // The copy is left out; the game clears depth before it renders into it again.
             static std::unordered_map<VkFormat, VkFormatFeatureFlags> features;
             const VkFormatFeatureFlags need = VK_FORMAT_FEATURE_BLIT_SRC_BIT | VK_FORMAT_FEATURE_BLIT_DST_BIT;
             auto bl = features.find(src->img.format);

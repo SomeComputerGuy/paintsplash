@@ -1,5 +1,4 @@
 #include "ui_icons.h"
-#include "game_archive.h"
 
 #include <algorithm>
 #include <array>
@@ -13,7 +12,9 @@
 
 #include "Cafe/HW/Latte/ISA/LatteReg.h"
 #include "Cafe/HW/Latte/LatteAddrLib/LatteAddrLib.h"
+#include "../game_archive.h"
 #include "../letters.h"
+#include "../lz11.h"
 #include "../vk/vk_formats.h"
 
 namespace ui_icons {
@@ -65,46 +66,11 @@ bool decode_surface(const uint8_t* b, uint32_t dataSize, uint32_t w, uint32_t h,
 }
 
 namespace {
-bool lz11(const uint8_t* in, size_t size, size_t p, size_t n, Bytes& out) {
-    out.clear();
-    if (p > size || n > (256u << 20) || n > (size - p) * 0x4000) return false;
-    out.reserve(n);
-    while (out.size() < n && p < size) {
-        uint8_t flags = in[p++];
-        for (int i = 0; i < 8 && out.size() < n; i++) {
-            if (!(flags & (0x80 >> i))) {
-                if (p >= size) return false;
-                out.push_back(in[p++]);
-                continue;
-            }
-            uint32_t a = p < size ? in[p] : 0, len, dist;
-            if (p + (a >> 4 == 1 ? 4 : a >> 4 == 0 ? 3 : 2) > size) return false;
-            if (a >> 4 == 0) {
-                len = ((a & 15) << 4 | in[p + 1] >> 4) + 0x11;
-                dist = ((in[p + 1] & 15) << 8 | in[p + 2]) + 1;
-                p += 3;
-            } else if (a >> 4 == 1) {
-                len = ((a & 15) << 12 | in[p + 1] << 4 | in[p + 2] >> 4) + 0x111;
-                dist = ((in[p + 2] & 15) << 8 | in[p + 3]) + 1;
-                p += 4;
-            } else {
-                len = (a >> 4) + 1;
-                dist = ((a & 15) << 8 | in[p + 1]) + 1;
-                p += 2;
-            }
-            if (dist > out.size()) return false;
-            for (uint32_t k = 0; k < len && out.size() < n; k++) out.push_back(out[out.size() - dist]);
-        }
-    }
-    return out.size() == n;
-}
-
 uint32_t le32(const uint8_t* p) { return (uint32_t)p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
 }
 
 bool unpack_lz(const Bytes& in, Bytes& out) {
-    if (in.size() < 16 || in[8] != 0x13 || in[12] != 0x11) return false;
-    return lz11(in.data(), in.size(), 16, le32(&in[4]), out);
+    return in.size() >= 16 && lz11::decode(in.data() + 8, in.size() - 8, le32(&in[4]), out);
 }
 
 bool read_lz(const std::string& path, Bytes& out) {
@@ -135,7 +101,7 @@ bool Lzarc::file(const std::string& name, Bytes& out) const {
         const uint64_t at = be32(e + 0x80), size = be32(e + 0x84);
         if (size < 8 || at > size_ || size > size_ - at) return false;
         Bytes data(size);
-        return fseek(f_, (long)at, SEEK_SET) == 0 && fread(data.data(), 1, data.size(), f_) == data.size() && data[0] == 0x13 && data[4] == 0x11 && lz11(data.data(), data.size(), 8, be32(e + 0x90), out);
+        return fseek(f_, (long)at, SEEK_SET) == 0 && fread(data.data(), 1, data.size(), f_) == data.size() && lz11::decode(data.data(), data.size(), be32(e + 0x90), out);
     }
     return false;
 }

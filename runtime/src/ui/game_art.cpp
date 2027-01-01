@@ -9,8 +9,8 @@
 #include <fstream>
 #include <sstream>
 
-#include "../android/menu_bg.h"
-#include "../android/ui_icons.h"
+#include "menu_bg.h"
+#include "ui_icons.h"
 
 namespace ui {
 namespace {

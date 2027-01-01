@@ -1,7 +1,5 @@
 #include "savestate.h"
 #include "full_state_stream.h"
-#include "state_file_section.h"
-#include "state_load_result.h"
 #include "state_save_mark.h"
 
 #ifdef __APPLE__
@@ -28,13 +26,17 @@
 #include <cstdlib>
 #include <ctime>
 #include <deque>
+#include <filesystem>
+#include <functional>
+#include <limits>
 #include <map>
 #include <memory>
-#include <filesystem>
 #include <mutex>
 #include <system_error>
 #include <thread>
 #include <unordered_map>
+#include <unordered_set>
+#include <utility>
 
 #include "audio_out.h"
 #include "fast_scene.h"
@@ -138,6 +140,81 @@ std::vector<Region> regions() {
 struct ChunkRef {
     uint64_t at = 0;
 };
+
+class LoadResult {
+    struct State {
+        std::mutex mutex;
+        std::function<void(bool, const std::string&)> callback;
+        bool completed = false;
+        explicit State(std::function<void(bool, const std::string&)> cb) : callback(std::move(cb)) {}
+    };
+    std::shared_ptr<State> state_;
+
+public:
+    LoadResult() = default;
+    explicit LoadResult(std::function<void(bool, const std::string&)> cb) {
+        if (cb) state_ = std::make_shared<State>(std::move(cb));
+    }
+    bool complete(bool ok, const std::string& why) const noexcept {
+        if (!state_) return false;
+        std::function<void(bool, const std::string&)> cb;
+        {
+            std::lock_guard<std::mutex> lock(state_->mutex);
+            if (state_->completed) return false;
+            state_->completed = true;
+            cb = std::move(state_->callback);
+        }
+        try {
+            if (cb) cb(ok, why);
+        } catch (...) {
+        }
+        return true;
+    }
+};
+
+bool check_file_section(Reader r, std::string& why) {
+    auto fail = [&] {
+        why = "corrupt file section";
+        return false;
+    };
+    const uint32_t next = r.u32();
+    if (!r.ok || !next) return fail();
+    std::unordered_set<uint32_t> handles;
+    auto handle = [&] {
+        const uint32_t h = r.u32();
+        return r.ok && h && h < next && handles.insert(h).second;
+    };
+    auto str = [&](uint32_t limit, bool required = false) {
+        const uint32_t n = r.u32();
+        if (!r.ok || (required && !n) || n > limit || size_t(r.e - r.p) < n || memchr(r.p, 0, n)) return false;
+        return r.bytes(nullptr, n);
+    };
+
+    uint32_t count = r.u32();
+    if (!r.ok || count > 65536 || uint64_t(count) * 21 > uint64_t(r.e - r.p)) return fail();
+    for (uint32_t i = 0; i < count; ++i) {
+        if (!handle() || !str(1u << 20) || !str(16, true) ||
+            r.u64() > uint64_t(std::numeric_limits<int64_t>::max()) || !r.ok)
+            return fail();
+    }
+
+    count = r.u32();
+    if (!r.ok || count > 65536 || uint64_t(count) * 12 > uint64_t(r.e - r.p)) return fail();
+    for (uint32_t i = 0; i < count; ++i) {
+        if (!handle() || !str(1u << 20) || r.u32() > 1000000 || !r.ok) return fail();
+    }
+
+    count = r.u32();
+    if (!r.ok || count > 65536 || uint64_t(count) * 12 > uint64_t(r.e - r.p)) return fail();
+    std::unordered_set<uint32_t> clients;
+    for (uint32_t i = 0; i < count; ++i) {
+        const uint32_t cl = r.u32();
+        if (!r.ok || !cl || !clients.insert(cl).second || r.u32() > 1 || !str(1u << 20) || !r.ok) return fail();
+    }
+
+    if (r.ok && !r.at_end() && r.u32() > 1) return fail();
+    return r.ok && r.at_end() ? true : fail();
+}
 
 struct Snapshot {
     LoadResult load_result;

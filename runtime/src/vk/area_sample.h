@@ -1,16 +1,16 @@
-// Grid of the half-size light buffer (the original project's 15035dcc). Scenes with point lights
-// (torches) are lit into a 640x360 buffer next to a 640x360 copy of the depth, and every lit material
-// reads the light back with a depth-aware upsample: from a uniform (2w, 2h, 1/2w, 1/2h), the screen's
-// size for a w x h buffer, it puts the pixel on the buffer's grid, gathers the four depths around it
-// and nudges one bilinear read of the light towards the texels whose depth matches its own. On upscaled
-// buffers the gather returns texels a fraction of a grid cell apart while the grid stays the console's,
-// so the light along silhouettes (a torch against the wall it lights) came out in console-sized blocks.
-// For the units a shader gathers from, the renderer scales that uniform to the buffer's real size, so
-// the grid is the upscaled buffer's texels (scale_gather_grid).
+// Grid of the half-size light buffer. Scenes with point lights (torches) are lit into a 640x360
+// buffer next to a 640x360 copy of the depth, and every lit material reads the light back with a
+// depth-aware upsample: from a uniform (2w, 2h, 1/2w, 1/2h), the screen's size for a w x h buffer,
+// it puts the pixel on the buffer's grid, gathers the four depths around it and nudges one bilinear
+// read of the light towards the texels whose depth matches its own. On upscaled buffers the gather
+// returns texels a fraction of a grid cell apart while the grid stays the console's, so the light
+// along silhouettes (a torch against the wall it lights) came out in console-sized blocks. For the
+// units a shader gathers from, the renderer scales that uniform to the buffer's real size, so the
+// grid is the upscaled buffer's texels (scale_gather_grid).
 #pragma once
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
-#include <string>
 
 namespace vk_area_sample {
 
@@ -18,9 +18,10 @@ namespace vk_area_sample {
 inline uint32_t gathered_units(const char* src) {
     if (!src || !strstr(src, "textureGather(")) return 0;
     uint32_t units = 0;
+    char tag[40];
     for (uint32_t unit = 0; unit < 32; unit++) {
-        const std::string n = "textureGather(textureUnitPS" + std::to_string(unit) + ",";
-        if (strstr(src, n.c_str())) units |= 1u << unit;
+        snprintf(tag, sizeof tag, "textureGather(textureUnitPS%u,", unit);
+        if (strstr(src, tag)) units |= 1u << unit;
     }
     return units;
 }

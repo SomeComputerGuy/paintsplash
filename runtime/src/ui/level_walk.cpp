@@ -20,15 +20,16 @@ struct Kept {
     bool wall = false, floor = false, seen = false, deadly = false;
 };
 
-bool starts(const std::string& s, const char* with) { return s.rfind(with, 0) == 0; }
-bool has(const std::string& s, const char* part) { return s.find(part) != std::string::npos; }
+bool has(std::string_view s, std::string_view part) { return s.find(part) != std::string_view::npos; }
 
 Kept use(const Node& n) {
     constexpr uint32_t kNotForMario = 0x111010d, kSinking = 0xC0000000, kInvisible = 0x2 | 0x40, kGuard = 0x8000, kSlide = 0x2000, kSteep = 0x800000;
     Kept k;
     if (n.flags & (kNotForMario | kGuard) && !(n.flags & kSinking)) return k;
-    if ((starts(n.name, "Evt") && !wet(n)) || starts(n.name, "Event") || starts(n.name, "Item") || starts(n.name, "BB") || starts(n.name, "Btl_") || starts(n.name, "Collision_Bridge")) return k;
-    bool deadly = n.flags & kInvisible && (starts(n.name, "Lava") || starts(n.name, "Magma") || starts(n.name, "Toge"));
+    if ((n.name.starts_with("Evt") && !wet(n)) || n.name.starts_with("Event") || n.name.starts_with("Item") || n.name.starts_with("BB") ||
+        n.name.starts_with("Btl_") || n.name.starts_with("Collision_Bridge"))
+        return k;
+    bool deadly = n.flags & kInvisible && (n.name.starts_with("Lava") || n.name.starts_with("Magma") || n.name.starts_with("Toge"));
     if (deadly) {
         k.deadly = k.floor = k.wall = true;
         return k;
@@ -271,25 +272,6 @@ float size_of(const std::vector<Flat>& p) {
     float sum = 0;
     for (size_t i = 0, j = p.size() - 1; i < p.size(); j = i++) sum += p[j].x * p[i].z - p[i].x * p[j].z;
     return std::fabs(sum) / 2;
-}
-
-std::vector<Flat> hull(std::vector<Flat> p) {
-    std::sort(p.begin(), p.end(), [](Flat a, Flat b) { return a.x != b.x ? a.x < b.x : a.z < b.z; });
-    std::vector<Flat> out;
-    for (int turn = 0; turn < 2; turn++) {
-        size_t base = out.size();
-        for (Flat q : p) {
-            while (out.size() >= base + 2) {
-                Flat a = out[out.size() - 2], b = out.back();
-                if ((b.x - a.x) * (q.z - a.z) - (b.z - a.z) * (q.x - a.x) > 0) break;
-                out.pop_back();
-            }
-            out.push_back(q);
-        }
-        out.pop_back();
-        std::reverse(p.begin(), p.end());
-    }
-    return out;
 }
 
 void wall_spans(const Grid& g, const Point* p, std::vector<Span>& out) {
@@ -864,7 +846,7 @@ bool walk(const Mesh& mesh, const std::vector<Kept>& kept, const std::vector<Poi
         std::vector<Flat> corners;
         for (int c : list)
             for (int k = 0; k < 4; k++) corners.push_back({c % g.w + (k & 1) - .5f, c / g.w + (k >> 1) - .5f});
-        return hull(std::move(corners));
+        return convex_hull(std::move(corners));
     };
     auto thing = [&](const std::vector<int>& list, bool low) {
         Thing t{list, around(list), 0, list.size() * cellArea, low};

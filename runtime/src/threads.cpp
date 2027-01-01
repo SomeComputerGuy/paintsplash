@@ -25,7 +25,6 @@
 #include "game_clock.h"
 #include "scheduler_tick.h"
 #include "short_wait.h"
-#include "native_quiescence_audit.h"
 #include "savestate.h"
 #include "state_metadata_validation.h"
 #include "no_destroy.h"
@@ -599,7 +598,8 @@ static void sched_tick_thread() {
 
 static const bool g_log_longwait = getenv("PAINTSPLASH_LOG_LONGWAIT") != nullptr;
 static thread_local std::chrono::steady_clock::time_point t_block_start;
-static thread_local std::vector<threads::detail::FreezeClaim> legacy_freeze_attempts;
+static thread_local unsigned t_freeze_depth = 0;
+static thread_local unsigned t_freeze_failed = 0;
 
 namespace threads {
 // share of wall time each thread held / waited for its core since the last report
@@ -640,7 +640,7 @@ void block_end() {
             LOG("[longwait] \"%s\" blocked %.1f s (lr %08X)", mem::read_cstr(ld32(t_self->guest + osthread::kName)).c_str(), sec,
                 t_self->cpu.lr);
     }
-    if (t_self && !t_self->retire.load() && !(legacy_freeze_attempts.size() && legacy_freeze_attempts.front().epoch)) core_acquire(t_self);  // (not while leaving its stack: no core needed)
+    if (t_self && !t_self->retire.load() && !t_freeze_depth) core_acquire(t_self);  // (not while leaving its stack: no core needed)
 }
 bool ensure_core() {
     if (!t_self || t_self->holds_core) return false;
@@ -683,8 +683,7 @@ static NoDestroy<std::condition_variable> g_frz_cv_store;
 static std::condition_variable& g_frz_cv = g_frz_cv_store.value;
 static std::atomic<bool> g_frozen{false};
 static HostThread* g_frz_owner = nullptr;
-static threads::detail::FreezeOwnership g_freeze_ownership;
-static const void* freeze_owner_tag() { return t_self ? static_cast<const void*>(t_self) : static_cast<const void*>(&t_cpu); }
+static std::thread::id g_frz_host;
 
 static void park_gate(HostThread* t) {
     if (!g_frozen.load(std::memory_order_acquire) && !t->retire.load(std::memory_order_acquire)) {
@@ -2343,17 +2342,22 @@ static std::string thread_name(HostThread* t) {
 
 bool quiesce(int timeout_ms, std::string& busy, int entry_mode, int entry_after_ms) {
     HostThread* me = t_self;
-    legacy_freeze_attempts.emplace_back();
+    const auto self_id = std::this_thread::get_id();
     {
         std::lock_guard<std::mutex> l(g_frz_m);
-        auto& claim = legacy_freeze_attempts.back();
-        if (g_frozen.load(std::memory_order_acquire) && me && g_frz_owner == me) return true;
-        if (g_frozen.load(std::memory_order_acquire) || !g_freeze_ownership.claim(detail::FreezeKind::Legacy, freeze_owner_tag(), claim)) {
-            busy = "another freeze already owns the requester";
+        if (g_frozen.load(std::memory_order_acquire)) {
+            if (g_frz_host == self_id) {
+                ++t_freeze_depth;
+                return true;
+            }
+            ++t_freeze_failed;
+            busy = "another freeze is active";
             return false;
         }
         g_frozen.store(true, std::memory_order_seq_cst);
         g_frz_owner = me;
+        g_frz_host = self_id;
+        t_freeze_depth = 1;
     }
     if (me) me->wst.store(kRequester);
     block_begin();  // the other threads on our core can run to their waits
@@ -2384,8 +2388,8 @@ bool quiesce(int timeout_ms, std::string& busy, int entry_mode, int entry_after_
         if (all_parked) {
             busy.clear();
             g_entry_parks = 0;
-            std::lock_guard lock(g_frz_m);
-            return g_freeze_ownership.current(legacy_freeze_attempts.back());
+            std::lock_guard<std::mutex> lock(g_frz_m);
+            return g_frozen.load(std::memory_order_acquire) && g_frz_host == self_id;
         }
         if (std::chrono::steady_clock::now() > end) {
             busy.clear();
@@ -2424,17 +2428,19 @@ static void queue_by_core() {
 }
 
 void thaw() {
-    if (legacy_freeze_attempts.empty()) return;
-    const auto claim = legacy_freeze_attempts.back();
-    legacy_freeze_attempts.pop_back();
-    if (!claim.epoch) return;
+    if (t_freeze_failed) {
+        --t_freeze_failed;
+        return;
+    }
+    if (!t_freeze_depth || --t_freeze_depth) return;
     {
         std::lock_guard<std::mutex> l(g_frz_m);
-        if (!g_freeze_ownership.release(claim)) return;
+        if (!g_frozen.load(std::memory_order_acquire) || g_frz_host != std::this_thread::get_id()) return;
         g_entry_parks = 0;
         queue_by_core();
         g_frozen.store(false, std::memory_order_release);
         g_frz_owner = nullptr;
+        g_frz_host = {};
     }
     g_frz_cv.notify_all();
     HostThread* me = t_self;

@@ -1,6 +1,5 @@
 #pragma once
-// Where each level of a sampled texture lives in guest memory (from the original project's
-// gfx/texture_levels.h, its 5a860d73, issue #297).
+// Where each level of a sampled texture lives in guest memory.
 #include <cstdint>
 #include "Cafe/HW/Latte/LatteAddrLib/LatteAddrLib.h"
 

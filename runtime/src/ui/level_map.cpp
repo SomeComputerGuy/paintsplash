@@ -46,7 +46,7 @@ std::string text(const Bytes& b, uint64_t at) {
 constexpr float kNowhere = -1000, kBeside = 20;
 constexpr int32_t kKeptFlags = 20000, kPassingScores = 0xE18;
 
-bool starts(const std::string& s, const char* with) { return s.compare(0, strlen(with), with) == 0; }
+bool starts(std::string_view s, std::string_view with) { return s.starts_with(with); }
 std::string lower(std::string s) {
     for (char& c : s)
         if (c >= 'A' && c <= 'Z') c += 32;
@@ -242,7 +242,7 @@ bool doorway(const Mesh& mesh, const std::string& way, Point& at) {
     std::string wanted = starts(way, "Dokan") ? "Dokan_Up" + way.substr(5) : way;
     Point lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f};
     std::vector<bool> named;
-    for (const Node& n : mesh.nodes) named.push_back(n.name == wanted || starts(n.name, (wanted + "_").c_str()));
+    for (const Node& n : mesh.nodes) named.push_back(n.name == wanted || starts_prefix(n.name, wanted));
     if (std::none_of(mesh.faces.begin(), mesh.faces.end(), [&](const Face& f) { return named[f.node]; }))
         for (size_t i = std::find(named.begin(), named.end(), true) - named.begin(), at = i; i < named.size(); i++)
             if (std::any_of(mesh.faces.begin(), mesh.faces.end(), [&](const Face& f) { return f.node == i; })) {
@@ -392,9 +392,27 @@ void upright(Ground& g) {
     g = std::move(side);
 }
 
-std::string worded(const std::string& path, const std::string& label) {
+const Bytes* cached_msbt(const std::string& path) {
+    struct Cached {
+        std::string path;
+        off_t size = -1;
+        time_t mtime = 0;
+        Bytes data;
+    };
+    static thread_local Cached cache;
+    struct stat st{};
+    if (stat(path.c_str(), &st) != 0) return nullptr;
+    if (cache.path == path && cache.size == st.st_size && cache.mtime == st.st_mtime) return &cache.data;
     Bytes b;
-    if (!ui_icons::read_lz(path, b)) return "";
+    if (!ui_icons::read_lz(path, b)) return nullptr;
+    cache = {path, st.st_size, st.st_mtime, std::move(b)};
+    return &cache.data;
+}
+
+std::string worded(const std::string& path, const std::string& label) {
+    const Bytes* cached = cached_msbt(path);
+    if (!cached) return "";
+    const Bytes& b = *cached;
     uint64_t labels = 0, texts = 0;
     for (uint64_t at = 0x20; at + 16 <= b.size();) {
         uint32_t tag = u32(b, at);
@@ -408,7 +426,7 @@ std::string worded(const std::string& path, const std::string& label) {
         for (uint32_t k = u32(b, labels + 4 + 8 * i); k > 0 && p < b.size(); k--) {
             uint32_t length = b[p];
             uint32_t index = u32(b, p + 1 + length);
-            if (std::string(b.begin() + p + 1, b.begin() + p + 1 + length) != label) {
+            if (std::string_view((const char*)b.data() + p + 1, length) != label) {
                 p += 5 + length;
                 continue;
             }
@@ -911,9 +929,11 @@ void change(Mesh& mesh, const Changes& to) {
     mesh.nodes.push_back((" " + std::string(to.nodes) + " ").find(" . ") != std::string::npos ? Node{"Ground", 0, 0} : Node{"Now_Bridge", 0, kWood});
     in = std::istringstream(to.nodes);
     for (std::string w; in >> w;)
-        if (w[0] == '^')
+        if (w[0] == '^') {
+            const std::string_view target = std::string_view(w).substr(1);
             for (Face& f : mesh.faces)
-                if (f.normal.y > .7f && mesh.nodes[f.node].name == w.substr(1)) f.node = node;
+                if (f.normal.y > .7f && mesh.nodes[f.node].name == target) f.node = node;
+        }
     if (to.x0 == to.x1) return;
     if (to.z0 == to.z1) {
         constexpr float kTall = 40, kDeep = 12;
@@ -973,25 +993,6 @@ constexpr const char* kStands[][3] = {
     {"Fld_OB_PassingTrain", "Dossun", "gs_ob_forceevent_flg=0-3"},
 };
 constexpr const char* kGone[] = {"BLOCK", "Box", "Break", "Cage", "Fence", "Gate", "HideRoom", "Wall"};
-
-std::vector<Point> hull(std::vector<Point> p) {
-    std::sort(p.begin(), p.end(), [](Point a, Point b) { return a.x != b.x ? a.x < b.x : a.z < b.z; });
-    std::vector<Point> out;
-    for (int side = 0; side < 2; side++) {
-        const size_t first = out.size();
-        for (const Point& q : p) {
-            while (out.size() > first + 1) {
-                const Point a = out[out.size() - 2], b = out.back();
-                if ((b.x - a.x) * (q.z - a.z) - (b.z - a.z) * (q.x - a.x) > 1e-4f) break;
-                out.pop_back();
-            }
-            out.push_back(q);
-        }
-        out.pop_back();
-        std::reverse(p.begin(), p.end());
-    }
-    return out;
-}
 
 float beside(Point p, Point a, Point b) {
     const float x = b.x - a.x, z = b.z - a.z, all = x * x + z * z, t = all > 0 ? std::clamp(((p.x - a.x) * x + (p.z - a.z) * z) / all, 0.f, 1.f) : 0;
@@ -1089,7 +1090,7 @@ std::vector<float> footprint(const Ground& room, const Mesh& object, const std::
             sides.push_back({*from, *to});
         }
         if (at.size() < 3) continue;
-        at = hull(at);
+        at = convex_hull(std::move(at), 1e-4f);
         float wide = 0;
         for (const Point& a : at)
             for (const Point& b : at) wide = std::max(wide, std::hypot(a.x - b.x, a.z - b.z));
@@ -1538,7 +1539,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
         for (uint32_t i = 0; i + 12 <= s.size; i += 12) {
             std::string room = e.string(s.at + i);
             struct stat st;
-            if (!starts(room, (level + "_").c_str()) || stat((content + "/arc/" + room + "_map.lzarc").c_str(), &st)) continue;
+            if (!starts_prefix(room, level) || stat((content + "/arc/" + room + "_map.lzarc").c_str(), &st)) continue;
             auto& w = ways[room];
             if (!e.follow(s.at + i + 4, list)) continue;
             for (uint32_t k = 0, n = e.word(s.at + i + 8); k < n; k++) w.push_back({e.string(list + 60 * k), e.string(list + 60 * k + 4), e.number(list + 60 * k + 16), e.string(list + 60 * k + 8)});

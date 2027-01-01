@@ -21,7 +21,8 @@ struct PadState {
     float tx = 0, ty = 0;                  // touch position on the GamePad screen, 0..1 from top left
 };
 
-void set_touch(bool down, float x, float y);  // mouse on the GamePad window
+void set_touch(bool down, float x, float y);
+void set_pad(uint32_t buttons, float lx, float ly, float rx, float ry);
 
 // GamePad rumble: a VPADControlMotor pattern (bit i = motor on during the i-th 1/120 s, least
 // significant bit first; bits == 0 stops)

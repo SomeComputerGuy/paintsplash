@@ -10,6 +10,7 @@
 
 #include "../ui/font.h"
 #include "../ui/level_hud.h"
+#include "jni_util.h"
 
 namespace {
 
@@ -17,18 +18,11 @@ constexpr int kReady = 1, kLoading = 2, kAway = 4, kDrawn = 8, kWorking = 16;
 constexpr int kPress = 0, kRelease = 1;
 constexpr int kValues = 15;
 
-std::string text(JNIEnv* env, jstring s) {
-    const char* c = env->GetStringUTFChars(s, nullptr);
-    std::string out = c ? c : "";
-    if (c) env->ReleaseStringUTFChars(s, c);
-    return out;
-}
-
 std::vector<std::string> texts(JNIEnv* env, jobjectArray all) {
     std::vector<std::string> out;
     for (jsize i = 0; all && i < env->GetArrayLength(all); i++) {
         const auto one = (jstring)env->GetObjectArrayElement(all, i);
-        out.push_back(text(env, one));
+        out.push_back(jni::jstr(env, one));
         env->DeleteLocalRef(one);
     }
     return out;
@@ -118,8 +112,8 @@ jfloatArray pictures(JNIEnv* env, Page& p, const ui::Canvas& canvas) {
 #define JNI_FN(ret, name) extern "C" JNIEXPORT ret JNICALL Java_io_github_somecomputerguy_paintsplash_Native_##name
 
 JNI_FN(jlong, levelPageOpen)(JNIEnv* env, jclass, jobject owner, jstring game, jstring folder, jstring fonts, jstring language, jboolean all, jobjectArray signs) {
-    const std::string from = text(env, game), to = text(env, folder), spoken = text(env, language);
-    ui::use_game_fonts(text(env, fonts));
+    const std::string from = jni::jstr(env, game), to = jni::jstr(env, folder), spoken = jni::jstr(env, language);
+    ui::use_game_fonts(jni::jstr(env, fonts));
     ui::find_system_font([spoken](const std::u32string& s) { return system_font(s, spoken); });
     auto p = std::make_unique<Page>();
     Page& own = *p;

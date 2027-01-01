@@ -10,11 +10,11 @@
 #include <memory>
 #include <mutex>
 
-#include "../android/jni_bridge.h"
-#include "../platform.h"
-#include "../native_rate.h"
 #include "../game_state.h"
+#include "../host_ui.h"
 #include "../input.h"
+#include "../native_rate.h"
+#include "../platform.h"
 #include "../runtime.h"
 #include "../savestate.h"
 #include "../ui/assets.h"
@@ -847,7 +847,7 @@ void close(bool back_to_game) {
 
 }  // namespace desktop::menu
 
-void jni::open_manual(const std::string& link) {
+void host::open_manual(const std::string& link) {
     constexpr std::string_view kLink = ":manual:";
     if (!link.starts_with(kLink)) return;
     auto* page = new std::string(link.substr(kLink.size()));

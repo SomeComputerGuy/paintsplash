@@ -4,6 +4,7 @@
 
 #include "../recomp/loader.h"
 #include "../update.h"
+#include "jni_util.h"
 
 namespace {
 
@@ -13,12 +14,7 @@ constexpr const char* kName = "paintsplash-arm64-v8a";
 constexpr const char* kName = "paintsplash-x86_64";
 #endif
 
-std::string text(JNIEnv* env, jstring s) {
-    const char* c = env->GetStringUTFChars(s, nullptr);
-    std::string r = c ? c : "";
-    env->ReleaseStringUTFChars(s, c);
-    return r;
-}
+std::string text(JNIEnv* env, jstring s) { return jni::jstr(env, s); }
 
 }
 

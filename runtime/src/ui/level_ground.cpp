@@ -330,19 +330,8 @@ void add_slabs(const Mesh& mesh, std::vector<Area>& areas) {
         for (const Point& q : a.p) p.box.add(q), p.points.push_back(q);
     }
     for (auto& [name, frame] : frames) {
-        std::vector<Point> hull;
-        auto& all = frame.points;
-        std::sort(all.begin(), all.end(), [](Point a, Point b) { return a.x != b.x ? a.x < b.x : a.z < b.z; });
         auto cross = [](Point a, Point b, Point c) { return (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x); };
-        for (int side = 0; side < 2; side++) {
-            size_t from = hull.size();
-            for (Point p : all) {
-                while (hull.size() >= from + 2 && cross(hull[hull.size() - 2], hull.back(), p) <= 0) hull.pop_back();
-                hull.push_back(p);
-            }
-            hull.pop_back();
-            std::reverse(all.begin(), all.end());
-        }
+        std::vector<Point> hull = convex_hull(std::move(frame.points));
         float around = Shape{hull, {}}.size();
         if (frame.size > .6f * around) continue;
         for (auto& [node, slab] : slabs) {

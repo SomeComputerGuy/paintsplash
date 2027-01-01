@@ -9,8 +9,8 @@
 #include <sstream>
 #include <utility>
 
-#include "../android/menu_bg.h"
 #include "font.h"
+#include "menu_bg.h"
 #include "plates.h"
 
 namespace ui {

@@ -1,6 +1,6 @@
 #include <string>
 
-#include "../android/jni_bridge.h"
+#include "../host_ui.h"
 #include "../runtime.h"
 
 HLE(sysapp, SYSSwitchToBrowserForViewer) {
@@ -12,6 +12,6 @@ HLE(sysapp, SYSSwitchToBrowserForViewer) {
         link += ch;
     }
     LOG("[sysapp] manual %s", link.c_str());
-    jni::open_manual(link);
+    host::open_manual(link);
     ret(c, 0);
 }

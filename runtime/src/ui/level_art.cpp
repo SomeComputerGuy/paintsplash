@@ -11,8 +11,8 @@
 #include <set>
 #include <sstream>
 
-#include "../android/ui_icons.h"
 #include "raster.h"
+#include "ui_icons.h"
 
 namespace ui::level_art {
 namespace {

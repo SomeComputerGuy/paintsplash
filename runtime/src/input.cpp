@@ -1,13 +1,13 @@
-// Android input: the Java side merges the on-screen controls, game controllers and a hardware
-// keyboard into one Wii U GamePad state (MainActivity / InputMapper) and hands it over here.
-#include <atomic>
+// Shared Wii U GamePad input latch fed by the desktop and Android host frontends.
+#include "input.h"
+
+#include <cstdio>
 #include <cstdlib>
 #include <mutex>
 #include <vector>
 
-#include "../input.h"
-#include "../runtime.h"
-#include "jni_bridge.h"
+#include "host_ui.h"
+#include "runtime.h"
 
 namespace gfx { extern uint64_t current_frame(); }
 
@@ -17,8 +17,8 @@ static std::mutex g_mu;
 static PadState g_pad;
 static bool g_touch;
 static float g_tx, g_ty;
-// presses (and touches) that started since the game last read the pad: a tap shorter than the
-// game's 33 ms polling interval is still seen once
+// Latches presses and touches that started since the game last polled the pad so a tap shorter
+// than the game's 33 ms polling interval is still seen once.
 static uint32_t g_latched;
 static bool g_touch_latched;
 
@@ -42,7 +42,7 @@ void set_pad(uint32_t buttons, float lx, float ly, float rx, float ry) {
     g_pad.ry = ry;
 }
 
-void rumble(const uint8_t* pattern, int bits) { jni::rumble(pattern, bits); }
+void rumble(const uint8_t* pattern, int bits) { host::rumble(pattern, bits); }
 
 struct Press { uint64_t from, to; uint32_t bits; };
 static std::vector<Press> scripted() {
@@ -67,7 +67,7 @@ PadState read() {
     g_latched = 0;
     if (!script.empty()) {
         uint64_t frame = gfx::current_frame();
-        for (auto& p : script)
+        for (const auto& p : script)
             if (frame >= p.from && frame <= p.to) s.buttons |= p.bits;
     }
     s.touch = g_touch || g_touch_latched;
@@ -80,8 +80,7 @@ PadState read() {
 
 bool held(uint32_t bits) {
     std::lock_guard<std::mutex> lk(g_mu);
-    return g_pad.buttons & bits;
+    return (g_pad.buttons & bits) != 0;
 }
 
 }  // namespace input
-

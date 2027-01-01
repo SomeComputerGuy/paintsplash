@@ -21,13 +21,4 @@ void apply_memory();
 std::string state_key();
 uint32_t cave_end();  // end of the code caves in use (kCodeCave if none): save states keep [kCodeCave, end)
 
-// only for vk_draw.cpp, until it no longer asks
-struct TextureOverride {
-    int anisotropy = -1;
-    bool hasLodBias = false, hasRelativeLodBias = false;
-    int lodBias = 0, relativeLodBias = 0;
-};
-inline const TextureOverride* texture_override(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) { return nullptr; }
-inline const std::string* custom_shader(uint64_t, uint64_t, char) { return nullptr; }
-
 }  // namespace packs

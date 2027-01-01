@@ -16,9 +16,9 @@
 #include <sstream>
 #include <thread>
 
-#include "../android/jni_bridge.h"
 #include "../button_pictures.h"
 #include "../game_state.h"
+#include "../host_ui.h"
 #include "../ui/font.h"
 #include "../vk/vk_window.h"
 #include "desktop.h"
@@ -313,4 +313,4 @@ bool listening() { return g_listening; }
 
 }  // namespace desktop::overlay
 
-void jni::mic_listening(bool on) { desktop::overlay::g_listening = on; }
+void host::mic_listening(bool on) { desktop::overlay::g_listening = on; }

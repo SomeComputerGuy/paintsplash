@@ -4,7 +4,7 @@
 #include <string>
 #include <thread>
 
-#include "../android/game_check.h"
+#include "../game_check.h"
 #include "../ui/dialog.h"
 
 namespace desktop {
