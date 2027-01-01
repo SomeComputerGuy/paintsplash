@@ -508,7 +508,7 @@ Paint Splash builds on ZeldaWWHDRecomp, its Android port, WindWakerHD-Android-Pl
 - [GreenNaugahyde/ZeldaWWHDRecompAndroid](https://github.com/GreenNaugahyde/ZeldaWWHDRecompAndroid) (MPL-2.0): the Android port this app started from.
 - [Nycolazs/WindWakerHD-Android-Plus](https://github.com/Nycolazs/WindWakerHD-Android-Plus) (MPL-2.0): the interpolation started from this project, and several renderer and GPU driver fixes.
 - [Cemu](https://github.com/cemu-project/Cemu) (MPL-2.0, `runtime/third_party/cemu/LICENSE.txt`): the GPU address library and the shader decompiler are vendored; `runtime/src/espresso_fp.c` and parts of the OS layer follow Cemu.
-- [Mesa](https://www.mesa3d.org/) (MIT): the bundled Turnip driver (notices in `runtime/third_party/mesa-turnip/LICENSE`), built from commit `995ba81455` by `tools/android/build-turnip.sh` with the three patches in `tools/android/turnip/patches` (all MIT):
+- [Mesa](https://www.mesa3d.org/) (MIT): the bundled Turnip driver (notices in `runtime/third_party/mesa-turnip/LICENSE`), built from commit `ccbecb45f3` by `tools/android/build-turnip.sh` with the three patches in `tools/android/turnip/patches` (all MIT):
   - Two tell it how newer Qualcomm chips store images: one by Hugo223, with a part by [Benau](https://github.com/Benau/mesa), and one of our own, with an idea of JunHao Yin
   - One by mleo2003 stops an error the graphics chip reports for every frame on Adreno 7xx
 - [Color-Splash-Reshuffled](https://github.com/L5050/Color-Splash-Reshuffled) (GPL-3.0; `cs-headers` MIT): inspiration and reference for the built-in challenge, quality-of-life and cheat options.
