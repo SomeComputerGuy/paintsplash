@@ -316,7 +316,7 @@ private:
         }
         const Seen& seen = answer.get();
         if (!seen.folder) return seen.there ? unpack(path) : refuse(text(missing, {path}));
-        if (!seen.game.empty()) return use(seen);
+        if (!seen.game.empty()) return use(seen, path);
         return seen.archive.empty() ? refuse(text("pc_folder_bad")) : unpack(seen.archive.string());
     }
 
@@ -335,12 +335,12 @@ private:
         return pressed == 1;
     }
 
-    Next use(const Seen& seen) {
+    Next use(const Seen& seen, const std::string& path) {
         if (!seen.right) return refuse(text("pc_wrong_game"));
         Next next;
         if (!complete(seen.check, next)) return next;
-        if (seen.copy) return copy(seen);
-        if (!places::all().set(folders::Kind::Game, seen.game)) return refuse(text("pc_cannot_write", {data_.string()}));
+        if (seen.copy) return copy(seen, path);
+        if (!forget_source() || !places::all().set(folders::Kind::Game, seen.game)) return refuse(text("pc_cannot_write", {data_.string()}));
         forget();
         game_ = seen.game.generic_string();
         return Next::Ready;
@@ -354,10 +354,18 @@ private:
         return false;
     }
 
+    // before another game is set: a start with the old path would get that one
+    bool forget_source() const {
+        std::error_code e;
+        fs::remove(data_ / places::kCopiedFrom, e);
+        return !e;
+    }
+
     // what is in made takes the place of the game that was there
     bool put_in_place(const fs::path& made) {
         std::error_code e;
         const fs::path game = data_ / "game", before = data_ / "game-before-extract";
+        if (!forget_source()) return false;
         fs::remove_all(before, e);
         fs::rename(game, before, e);
         fs::rename(made, game, e);
@@ -372,7 +380,7 @@ private:
         return true;
     }
 
-    Next copy(const Seen& seen) {
+    Next copy(const Seen& seen, const std::string& path) {
         forget();
         if (!room(seen.size + kSetupSpace)) return Next::Ask;
         std::error_code e;
@@ -399,8 +407,10 @@ private:
         const auto result = ready(running) ? running.get().value_or(folders::Result::NotWritten) : folders::Result::Stopped;
         Next next = end == Stage::Work::Closed ? Next::Closed : Next::Ask;
         if (end == Stage::Work::Done) {
-            if (result == folders::Result::Done && put_in_place(made)) next = Next::Ready;
-            else if (now->gone) problem_ = text("pc_not_found", {places::shown(seen.game)});
+            if (result == folders::Result::Done && put_in_place(made)) {
+                folders::write_whole(data_ / places::kCopiedFrom, fs::path(path).lexically_normal().generic_string() + "\n");
+                next = Next::Ready;
+            } else if (now->gone) problem_ = text("pc_not_found", {places::shown(seen.game)});
             else if (result == folders::Result::Different) problem_ = text("folder_different");
             else if (result == folders::Result::NotWritten) problem_ = text("folder_not_written");
             else problem_ = text("pc_cannot_write", {data_.string()});

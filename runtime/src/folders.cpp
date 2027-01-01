@@ -10,6 +10,8 @@
 #include <ctime>
 #include <fstream>
 
+#define XXH_STATIC_LINKING_ONLY
+#include "common/xxhash.h"
 #include "runtime.h"
 
 #ifdef _WIN32
@@ -136,14 +138,33 @@ struct Counter {
     }
 };
 
-Result copy_file(const fs::path& from, const fs::path& to, std::vector<char>& part, Counter& count) {
+// of a file before it is copied; sum is added then
+struct Source {
+    uint64_t size = 0, sum = 0;
+    fs::file_time_type time;
+};
+
+bool look(const fs::path& file, Source& out) {
+    std::error_code e, f;
+    out.size = fs::file_size(file, e);
+    out.time = fs::last_write_time(file, f);
+    return !e && !f;
+}
+
+Result copy_file(const fs::path& from, const fs::path& to, Source& source, std::vector<char>& part, Counter& count) {
     const File a(from, O_RDONLY);
     File b(to, O_WRONLY | O_CREAT | O_TRUNC);
     if (!a || !b) return errno == ENOSPC ? Result::NoSpace : Result::NotWritten;
+#ifdef __APPLE__
+    fcntl(b.fd(), F_NOCACHE, 1);  // so that the check reads from the disk
+#endif
+    XXH64_state_t sum;
+    XXH64_reset(&sum, 0);
     for (;;) {
         const ssize_t n = a.read(part.data(), part.size());
         if (n < 0) return Result::NotWritten;
         if (!n) break;
+        XXH64_update(&sum, part.data(), (size_t)n);
         if (!b.write(part.data(), (size_t)n)) return errno == ENOSPC ? Result::NoSpace : Result::NotWritten;
         if (!count.add((uint64_t)n)) return Result::Stopped;
     }
@@ -152,18 +173,24 @@ Result copy_file(const fs::path& from, const fs::path& to, std::vector<char>& pa
     posix_fadvise(b.fd(), 0, 0, POSIX_FADV_DONTNEED);
 #endif
     if (!b.close()) return errno == ENOSPC ? Result::NoSpace : Result::NotWritten;
+    source.sum = XXH64_digest(&sum);
     std::error_code e;
-    if (const auto time = fs::last_write_time(from, e); !e) fs::last_write_time(to, time, e);
+    fs::last_write_time(to, source.time, e);
     return Result::Done;
 }
 
-Result compare(const fs::path& from, const fs::path& to, std::vector<char>& part, std::vector<char>& other, Counter& count) {
-    const File a(from, O_RDONLY), b(to, O_RDONLY);
-    if (!a || !b) return Result::Different;
+Result check(const fs::path& file, const Source& source, std::vector<char>& part, Counter& count) {
+    const File a(file, O_RDONLY);
+    if (!a) return Result::Different;
+    XXH64_state_t sum;
+    XXH64_reset(&sum, 0);
+    uint64_t size = 0;
     for (;;) {
-        const ssize_t n = a.read(part.data(), part.size()), m = b.read(other.data(), other.size());
-        if (n < 0 || n != m || memcmp(part.data(), other.data(), (size_t)n) != 0) return Result::Different;
-        if (!n) return Result::Done;
+        const ssize_t n = a.read(part.data(), part.size());
+        if (n < 0) return Result::Different;
+        if (!n) return size == source.size && XXH64_digest(&sum) == source.sum ? Result::Done : Result::Different;
+        XXH64_update(&sum, part.data(), (size_t)n);
+        size += (uint64_t)n;
         if (!count.add((uint64_t)n)) return Result::Stopped;
     }
 }
@@ -192,10 +219,10 @@ Result fill(Copy& job, const fs::path& made) {
     if (!list(job.kind, job.from, files)) return Result::NotWritten;
     std::error_code e;
     Counter count{job};
-    for (const fs::path& f : files) {
-        const uint64_t size = fs::file_size(in(job.from, f), e);
-        if (e) return Result::NotWritten;
-        count.total += size;
+    std::vector<Source> sources(files.size());
+    for (size_t i = 0; i < files.size(); i++) {
+        if (!look(in(job.from, files[i]), sources[i])) return Result::NotWritten;
+        count.total += sources[i].size;
     }
     const fs::path base = job.to.parent_path();
     job.need = count.total + kSpare;
@@ -205,11 +232,11 @@ Result fill(Copy& job, const fs::path& made) {
     if (job.free < job.need) return Result::NoSpace;
     count.total *= 2;
     if (job.kind != Kind::Settings && !fs::create_directory(made, e)) return Result::NotWritten;
-    std::vector<char> part(kBuffer), other(kBuffer);
-    for (const fs::path& f : files) {
-        const fs::path to = in(made, f);
+    std::vector<char> part(kBuffer);
+    for (size_t i = 0; i < files.size(); i++) {
+        const fs::path to = in(made, files[i]);
         fs::create_directories(to.parent_path(), e);
-        if (const Result r = copy_file(in(job.from, f), to, part, count); r != Result::Done) return r;
+        if (const Result r = copy_file(in(job.from, files[i]), to, sources[i], part, count); r != Result::Done) return r;
     }
     if (job.kind != Kind::Settings) {
         for (fs::recursive_directory_iterator it(made, e), end; !e && it != end; it.increment(e))
@@ -218,8 +245,10 @@ Result fill(Copy& job, const fs::path& made) {
     }
     std::vector<fs::path> now, copied;
     if (!list(job.kind, job.from, now) || !list(job.kind, made, copied) || now != files || copied != files) return Result::Different;
-    for (const fs::path& f : files)
-        if (const Result r = compare(in(job.from, f), in(made, f), part, other, count); r != Result::Done) return r;
+    for (size_t i = 0; i < files.size(); i++)
+        if (const Result r = check(in(made, files[i]), sources[i], part, count); r != Result::Done) return r;
+    for (size_t i = 0; i < files.size(); i++)  // last: one that was changed meanwhile is not what was copied
+        if (Source now; !look(in(job.from, files[i]), now) || now.size != sources[i].size || now.time != sources[i].time) return Result::Different;
     return Result::Done;
 }
 
@@ -380,7 +409,7 @@ Result copy(Copy& job) {
     }
     if (r != Result::Done) forget_unfinished(job.to);
     LOG("[folders] %s to %s: %s", name(job.kind), job.to.string().c_str(),
-        r == Result::Done ? "copied and compared" : r == Result::Stopped ? "stopped" : r == Result::NoSpace ? "no space" : r == Result::Different ? "the copy is not the same" : "not written");
+        r == Result::Done ? "copied and checked" : r == Result::Stopped ? "stopped" : r == Result::NoSpace ? "no space" : r == Result::Different ? "the copy is not the same" : "not written");
     return r;
 }
 

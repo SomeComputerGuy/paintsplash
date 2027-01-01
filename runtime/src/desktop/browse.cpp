@@ -4,6 +4,11 @@
 #include <sys/stat.h>
 #ifdef __linux__
 #include <sys/sysmacros.h>
+#elif defined(__APPLE__)
+#include <sys/mount.h>
+#elif defined(_WIN32)
+#include <windows.h>
+#undef near
 #endif
 
 #include <algorithm>
@@ -65,13 +70,24 @@ fs::path user_folder(SDL_Folder which, const char* usual) {
 
 // Mounts of the network, and those that are only made when touched: with their server away, whoever looks at one hangs for minutes
 struct Remote {
-    std::map<fs::path, bool> mounts;  // true: made when touched
+    struct Mount {
+        bool touched = false;  // made when touched
+        bool network = false;  // false: may hang too, but its files can be on this computer
+    };
+    std::map<fs::path, Mount> mounts;
 
     static Remote read();
     static std::shared_ptr<const Remote> now();
 
+    // \\SERVER\SHARE, which only Windows has. Not \\?\C:
+    static bool names_server(const fs::path& path) {
+        const std::string root = path.root_name().generic_string();
+        return root.starts_with("//") && root.size() > 2 && root[2] != '?' && root[2] != '.';
+    }
+
     // the path without links if it is on one of them, or else nothing; touches none of them
     fs::path find(const fs::path& path) const {
+        if (names_server(path)) return path;
         if (mounts.empty()) return {};
         std::deque<fs::path> left(path.begin(), path.end());
         fs::path at;
@@ -96,37 +112,74 @@ struct Remote {
     // what answers or does not answer as one
     fs::path drive(const fs::path& path) const {
         const fs::path at = find(path);
+        if (names_server(at)) return at.relative_path().empty() ? at : at.root_path() / *at.relative_path().begin() / "";
         fs::path out = at;
         while (!out.empty() && !mounts.contains(out)) out = out.parent_path();
-        if (out.empty() || out == at || !mounts.at(out)) return out;
+        if (out.empty() || out == at || !mounts.at(out).touched) return out;
         return out / *at.lexically_relative(out).begin();
+    }
+
+    bool network(const fs::path& path) const {
+        fs::path at = find(path);
+        if (names_server(at)) return true;
+        while (!at.empty() && !mounts.contains(at)) at = at.parent_path();
+        return !at.empty() && mounts.at(at).network;
+    }
+
+private:
+    // a later one lies on top
+    void add(const fs::path& mount, bool remote, Mount how) {
+        static const fs::path home = real(browse::home());
+        const bool under_home = std::mismatch(mount.begin(), mount.end(), home.begin(), home.end()).first == mount.end();  // the app runs from there
+        if (remote && !under_home) mounts[mount] = how;
+        else mounts.erase(mount);
     }
 };
 
 #ifdef __linux__
 Remote Remote::read() {
     Remote out;
-    const fs::path home = real(browse::home());
     std::ifstream in("/proc/self/mountinfo");
     for (std::string line; std::getline(in, line);) {
-        std::string skipped, written, type, at;
+        std::string skipped, written, type, source, at;
         std::istringstream(line) >> skipped >> skipped >> skipped >> skipped >> written;
-        if (const size_t end = line.find(" - "); end != std::string::npos) std::istringstream(line.substr(end + 3)) >> type;
+        if (const size_t end = line.find(" - "); end != std::string::npos) std::istringstream(line.substr(end + 3)) >> type >> source;
         for (size_t i = 0; i < written.size(); i++) {
             const bool code = written[i] == '\\' && i + 3 < written.size();  // \040 is a space
             at += code ? (char)std::stoi(written.substr(i + 1, 3), nullptr, 8) : written[i];
             if (code) i += 3;
         }
-        static const std::set<std::string> kTypes = {"nfs", "nfs4", "cifs", "smb3", "smbfs", "ceph", "afs", "9p", "fuse", "autofs"};
-        const fs::path mount = at;
-        const bool under_home = std::mismatch(mount.begin(), mount.end(), home.begin(), home.end()).first == mount.end();  // the app runs from there
-        if (!under_home && (kTypes.contains(type) || type.starts_with("fuse."))) out.mounts[mount] = type == "autofs";
-        else out.mounts.erase(mount);  // a later one lies on top
+        static const std::set<std::string> kNetwork = {"nfs", "nfs4", "cifs", "smb3", "smbfs", "ceph", "afs", "9p", "fuse.sshfs", "fuse.rclone", "fuse.gvfsd-fuse", "fuse.kio-fuse",
+                                                       "fuse.davfs", "fuse.davfs2", "fuse.curlftpfs", "fuse.smbnetfs", "fuse.glusterfs", "fuse.ceph-fuse", "fuse.s3fs"};
+        const bool network = kNetwork.contains(type) || (type == "fuse" && source.find("://") != source.npos);  // davfs2 gives its address only
+        out.add(at, network || type == "autofs" || type == "fuse" || type.starts_with("fuse."), {type == "autofs", network});
+    }
+    return out;
+}
+#elif defined(__APPLE__)
+Remote Remote::read() {
+    Remote out;
+    std::vector<struct statfs> all((size_t)std::max(0, getfsstat(nullptr, 0, MNT_NOWAIT)) + 8);
+    all.resize((size_t)std::max(0, getfsstat(all.data(), (int)(all.size() * sizeof all[0]), MNT_NOWAIT)));
+    for (const struct statfs& s : all) {
+        const std::string type = s.f_fstypename, source = s.f_mntfromname;
+        const bool made = type == "autofs", fuse = type.find("fuse") != type.npos;  // FUSE calls everything remote; HOST:FOLDER is
+        out.add(s.f_mntonname, !(s.f_flags & MNT_LOCAL), {made, !made && (!fuse || source.find(':') != source.npos)});
     }
     return out;
 }
 #else
-Remote Remote::read() { return {}; }
+Remote Remote::read() {
+    Remote out;
+    const DWORD letters = GetLogicalDrives();
+    for (int i = 0; i < 26; i++) {
+        const std::string drive = std::string(1, (char)('A' + i)) + ":";
+        if (!(letters >> i & 1) || GetDriveTypeA((drive + "\\").c_str()) != DRIVE_REMOTE) continue;
+        for (const std::string& name : {drive, small(drive)})
+            for (const char* end : {"", "\\"}) out.mounts[name + end] = {false, true};
+    }
+    return out;
+}
 #endif
 
 std::shared_ptr<const Remote> Remote::now() {
@@ -272,6 +325,7 @@ fs::path home() {
 fs::path downloads() { return user_folder(SDL_FOLDER_DOWNLOADS, "Downloads"); }
 std::vector<fs::path> drives() { return find_drives(); }
 bool is_remote(const fs::path& path) { return !Remote::now()->find(path).empty(); }
+bool on_network(const fs::path& path) { return Remote::read().network(path); }
 
 bool away(const fs::path& path, std::chrono::milliseconds patience) {
     const fs::path drive = Remote::now()->drive(path);

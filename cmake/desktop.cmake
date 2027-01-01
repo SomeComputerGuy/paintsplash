@@ -70,7 +70,7 @@ target_link_libraries(shader_test PRIVATE glslang glslang-default-resource-limit
 add_executable(update_test EXCLUDE_FROM_ALL runtime/tools/update_test.cpp runtime/src/desktop/update_install.cpp runtime/src/folders.cpp runtime/src/crash_info.cpp
                $<IF:$<BOOL:${WIN32}>,runtime/src/platform_windows.cpp,runtime/src/platform.cpp>)
 target_include_directories(update_test PRIVATE runtime/include runtime/src ${libarchive_SOURCE_DIR}/libarchive)
-target_link_libraries(update_test PRIVATE archive_static ZLIB::ZLIB ${CMAKE_DL_LIBS})
+target_link_libraries(update_test PRIVATE zstd_dec archive_static ZLIB::ZLIB ${CMAKE_DL_LIBS})
 if(WIN32)
   windows_program(update_test)
   file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/update_test.rc CONTENT "1 24 \"${CMAKE_SOURCE_DIR}/runtime/src/windows/paintsplash.manifest\"\n" @ONLY)

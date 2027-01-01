@@ -48,6 +48,7 @@ std::filesystem::path backups();  // where a Flatpak may write: its folder in Do
 
 std::vector<std::filesystem::path> drives();                   // cards too
 bool is_remote(const std::filesystem::path& path);             // may hang when touched: its server can be away
+bool on_network(const std::filesystem::path& path);            // really on another computer. Asked after the drive has answered: some are only there then
 // Whether it does not answer now. The drive is asked on a thread, and asked again only when it has answered: one that is off is waited for once
 bool away(const std::filesystem::path& path, std::chrono::milliseconds patience = std::chrono::milliseconds(300));
 bool silent(const std::filesystem::path& path);  // the same for a page that is drawn: never waits, true after most of a second without an answer

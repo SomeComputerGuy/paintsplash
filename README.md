@@ -147,7 +147,7 @@ Have one of these, or another Android device? Tell us how it went!
 <summary><b>4. Pick your game and play</b></summary>
 
 - **Pick the file:** choose your `.wua` file, or on a computer your decrypted game folder.
-  - **Network drive:** on a computer, a game folder on a network drive is copied to the computer once. After that, the drive isn't needed.
+  - **Network drive:** on a computer, a game folder on a network drive is copied to the computer once. After that, the drive isn't needed. The Flatpak only copies from drives it can see (see step 3); a game on any other drive is played from there.
   - **Computer:** you can also drop it on the window.
   - **TV:** you can also copy it into the folder the app shows you.
 - **First-time setup:** the app prepares the game for your device.

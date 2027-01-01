@@ -224,20 +224,45 @@ bool has_desktop_files() {
 
 std::string copy_of(const std::string& archive) {
     std::error_code e;
+    if (!fs::is_regular_file(archive, e)) return "";
     const auto size = fs::file_size(archive, e);
     const auto time = fs::last_write_time(archive, e);
     return e ? "" : std::to_string(size) + " " + std::to_string((long long)time.time_since_epoch().count()) + "\n";
 }
 
-// The same for a game folder on a network drive. Its path comes first: with the drive gone, that is enough to know the copy by
-std::string copy_of_folder(const std::string& game) {
-    std::error_code e;
-    return fs::is_directory(game, e) && places::to_copy(game) ? game + "\n" + copy_of(game + "/meta/meta.xml") : "";
-}
-
 std::string whole(const fs::path& file) {
     std::ifstream in(file, std::ios::binary);
     return {std::istreambuf_iterator<char>(in), {}};
+}
+
+std::string full(const std::string& game) {
+    if (game.empty()) return "";
+    std::error_code e;
+    const fs::path at = fs::absolute(game, e).lexically_normal();
+    return (at.has_filename() ? at : at.parent_path()).generic_string();
+}
+
+// The game in use is a copy of this folder on a network drive, which is not asked then
+bool is_copied(const fs::path& data, const std::string& folder) {
+    if (folder.empty() || !whole(data / places::kCopiedFrom).starts_with(folder + "\n")) return false;
+    const fs::path game = places::all().at(Kind::Game);
+    return !browse::away(game) && of_game(game.string());
+}
+
+constexpr const char* kLeft = "game-left";
+
+// What a copy that was cut off has left. Out of the way first, because the next one can begin while this is deleted
+void remove_left(const fs::path& data) {
+    std::error_code e;
+    const fs::path looking = data / "game-looking", left = data / kLeft;
+    if (fs::exists(looking, e)) {
+        fs::create_directory(left, e);
+        fs::rename(looking, folders::free_name(left / "game"), e);
+    }
+    if (fs::exists(left, e)) on_thread([left] {
+        std::error_code e;
+        return fs::remove_all(left, e);
+    });
 }
 
 bool has_game_code(const fs::path& folder) {
@@ -328,9 +353,9 @@ int run(int argc, char** argv) {
     setenv("MVK_CONFIG_USE_MTLHEAP", "0", 0);  // draws from a new buffer in a shared heap went missing for good (seen on Apple's virtual GPU)
     if (!getenv("PAINTSPLASH_RELEASE") && platform::lock_file((data / "lock").string())) {
         places::load(data, {});
-        options::load(places::all().at(Kind::Settings).string());
-        const std::string game = a.game.empty() ? places::all().at(Kind::Game).generic_string() : a.game;
-        const gameid::Build* build = build_of(game);
+        if (const fs::path settings = places::all().at(Kind::Settings); !browse::away(settings)) options::load(settings.string());
+        const std::string named = full(a.game), game = named.empty() || is_copied(data, named) ? places::all().at(Kind::Game).generic_string() : named;
+        const gameid::Build* build = browse::away(game) ? nullptr : build_of(game);
         if (build) environment(release_of(*build, game));
         platform::unlock_file();
         if (build) return platform::start_again(argv, nullptr);
@@ -371,12 +396,12 @@ int run(int argc, char** argv) {
     if (!platform::lock_file((data / "lock").string(), false)) return say(stage, a.windows, ui::text("pc_running"));
     if (!platform::lock_file((data / "lock").string())) return say(stage, a.windows, ui::text("pc_cannot_write", {data.string()}));
     std::vector<fs::path> closed = {data / "packs", cache, state};
-    for (const char* own : {"game-extracting", "game-before-extract", "game-looking", "restoring", "save-restored"}) closed.push_back(data / own);
+    for (const char* own : {"game-extracting", "game-before-extract", "game-looking", kLeft, "restoring", "save-restored"}) closed.push_back(data / own);
     places::load(data, closed);
-    const fs::path copied = data / "game-copy";
-    const std::string held = whole(copied), named = a.game.empty() ? "" : fs::absolute(a.game, e).lexically_normal().generic_string();
-    const bool known = !named.empty() && held.starts_with(named + "\n");
-    if (!places::wait(stage, a.windows, known ? "" : a.game)) leave();
+    remove_left(data);
+    const fs::path copied = data / places::kCopiedFrom;
+    const std::string held = whole(copied), named = full(a.game);
+    if (!places::wait(stage, a.windows, is_copied(data, named) ? "" : named)) leave();
     if (!places::lock()) return say(stage, a.windows, ui::text("pc_running"));
     updater::use(data.string());
     backup::use(data.string());
@@ -442,11 +467,10 @@ int run(int argc, char** argv) {
     } else if (const auto found = windows::graphics(software); found != windows::Graphics::Card)
         return say(stage, a.windows, found == windows::Graphics::None ? ui::text("pc_no_vulkan") : ui::text("pc_slow_graphics", {software}));
 
-    const bool off = browse::away(named);
-    std::string copy = named.empty() || off ? "" : copy_of_folder(named);
-    if (copy.empty() && a.prepare && !named.empty() && !off) copy = copy_of(named);
     const std::string made = places::all().at(Kind::Game).generic_string();
-    if ((copy.empty() ? known && (off || !of_game(named)) : held == copy) && !browse::away(made) && of_game(made)) forget_argument();
+    const bool known = is_copied(data, named);
+    const std::string copy = known || !a.prepare || named.empty() || browse::away(named) ? "" : copy_of(named);
+    if (known || (!copy.empty() && held == copy && !browse::away(made) && of_game(made))) forget_argument();
     std::string game = a.game.empty() ? made : named;
     std::string game_arg;
     Known found;
@@ -454,7 +478,6 @@ int run(int argc, char** argv) {
     if (!found.build || (!a.game.empty() && found.copy && !folders::same(game, made))) {
         if (!stage.open(a.windows)) return fail(std::string("cannot open a window: ") + SDL_GetError());
         const std::string lost = a.game.empty() && (a.prepare || game != (data / "game").generic_string()) ? ui::text("pc_not_found", {fs::path(game).make_preferred().string()}) : news;
-        if (a.prepare) fs::remove(copied, e);
         const std::string first = a.game.empty() ? "" : game;
         game.clear();
         if (!setup(stage, data.string(), first, lost, game) || !look_at(stage, a.windows, game, found)) leave();
