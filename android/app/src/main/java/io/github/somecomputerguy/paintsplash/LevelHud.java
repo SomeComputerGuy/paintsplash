@@ -162,12 +162,17 @@ final class LevelHud {
         Picture p = pictures.get(id);
         if (p == null) {
             int[] size = new int[2];
-            if (!Native.levelPageImage(page, id, size, null)) return null;
-            Bitmap b = Bitmap.createBitmap(size[0], size[1], Bitmap.Config.ARGB_8888);
-            if (!Native.levelPageImage(page, id, null, b)) return null;
-            Bitmap gpu = b.copy(Bitmap.Config.HARDWARE, false);
+            if (page == 0 || !Native.levelPageImage(page, id, size, null)) return null;
             p = new Picture();
-            p.image = gpu == null ? b : gpu;
+            try {
+                Bitmap b = Bitmap.createBitmap(size[0], size[1], Bitmap.Config.ARGB_8888);
+                if (!Native.levelPageImage(page, id, null, b)) return null;
+                Bitmap gpu = b.copy(Bitmap.Config.HARDWARE, false);
+                p.image = gpu == null ? b : gpu;
+            } catch (OutOfMemoryError e) {  // the game goes on without the map
+                close();
+                return null;
+            }
             pictures.put(id, p);
         }
         p.drawn = frame;

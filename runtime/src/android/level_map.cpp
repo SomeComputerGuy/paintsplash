@@ -600,6 +600,7 @@ constexpr Heals kHeals[] = {
     {"Fld_V1_TrainingSpaceA", "", "gf_v1_purifiywater_flg", {20, -2.5f, 0}},
 };
 constexpr const char* kLater[][3] = {
+    {"Fld_OB_StartingStation", "BLS01", "#10000"},
     {"Fld_Y4_DesertPrison", "BonusInSand_01", "sandhole_03"},
     {"Fld_V2_Cabin", "Heart", "gs_v2_pirateshipstate_flg=2-255"},
     {"Fld_GB_CircusStage", "BLS_01", "gs_gb_circusstage_battle=2"},
@@ -721,7 +722,7 @@ struct Carried {
     const char* when;
 };
 constexpr Carried kCarried[] = {
-    {"Fld_TN_YellowArea", "WhiteKNP", {28, 0, 0}, "gs_tn_openingseq_flg=6-7"},
+    {"Fld_TN_YellowArea", "WhiteKNP", {28.1f, .1f, -3.9f}, "gs_tn_openingseq_flg=6-7"},
     {"Fld_O3_CraneArea", "WhiteKNPWhole", {-67.4f, 29.5f, -24.5f}, "gf_ext_o2_locomotivedeparture gs_o3_craneknp_flg=0"},
     {"Fld_B3_Room302", "White51", {-2.95f, 1.25f, -10.5f}, "!gf_b3_ghostcollected_flg"},
     {"Fld_RB_WhiteBackGround", "White01", {0, kNowhere, 0}, ""},
@@ -1227,7 +1228,7 @@ When rules(const std::string& when, Flag flag, Score score) {
                 }
         } else if (size_t is = w.find('='); is != std::string::npos) {
             size_t to = w.find('-', is);
-            r = {score(w.substr(0, is)), std::stoi(w.substr(is + 1)), std::stoi(w.substr((to == std::string::npos ? is : to) + 1))};
+            r = {w[0] == '#' ? kScore + kPassingScores + std::stoi(w.substr(1)) - kKeptFlags : score(w.substr(0, is)), std::stoi(w.substr(is + 1)), std::stoi(w.substr((to == std::string::npos ? is : to) + 1))};
         } else {
             bool off = w[0] == '!';
             r = {w[off] == '#' ? std::stoi(w.substr(off + 1)) : flag(w.substr(off)), !off, !off};
@@ -1309,9 +1310,9 @@ struct Sign {
 };
 constexpr char item(int n) { return n + 1; }
 constexpr Sign kSigns[] = {
-    {"Fld_TN_BlueArea", "Door_N01", 'c', "gf_tn_clerkknp_flg"},
-    {"Fld_TN_BlueArea", "Door_N02", 't', "gf_tn_enterpostoffice_flg"},
-    {"Fld_TN_BlueArea", "", 'x', "gf_ext_r2_paperyze_ok gf_tn_repairofficesignboard_flg gf_tn_checkbluestar", {-54.1f, 0, -3}},
+    {"Fld_TN_BlueArea", "Door_N01", 'c', ""},
+    {"Fld_TN_BlueArea", "Door_N02", 't', ""},
+    {"Fld_TN_BlueArea", "", 'x', "gf_ext_rb_bridgekinopio_movetown gf_ext_r2_paperyze_ok gf_tn_repairofficesignboard_flg gf_tn_checkbluestar", {-54.1f, 0, -3}},
     {"Fld_TN_YellowArea", "Door_N01", 'q', "gf_tn_firstguesthouse_flg !gf_ext_getr_penkistar"},
     {"Fld_TN_YellowArea", "Door_N01", 'h', "gf_tn_firstguesthouse_flg gf_ext_getr_penkistar"},
     {"Fld_TN_YellowArea", "Door_N02", 'i', "gs_tn_openingseq_flg=8-255"},
@@ -1324,7 +1325,7 @@ constexpr Sign kSigns[] = {
     {"Fld_TN_GalleryHall", "Door_E01", 'u', ""},
     {"Fld_TN_PortArea", "", 'w', "gs_tn_twistknp_flg=2-255"},
     {"Fld_TN_Shop", "", 'c', "gf_tn_clerkknp_flg"},
-    {"Fld_TN_PostOffice", "", 't', "gf_tn_enterpostoffice_flg"},
+    {"Fld_TN_PostOffice", "", 't', "gf_tn_enterpostoffice_flg !gf_tn_repairofficesignboard_flg | gf_tn_postofficeknp_flg"},
     {"Fld_TN_StoreRoom", "", 'i', "gs_tn_openingseq_flg=8-255"},
     {"Fld_TN_GalleryHall", "", 'd', "gf_tn_galleryopen_flg"},
     {"Fld_TN_GuestHouse", "", 'q', "gf_tn_firstguesthouse_flg !gf_ext_getr_penkistar"},
@@ -1873,7 +1874,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                     if (id == room && p.name == item) when = rules(shown, here, score);
                 for (auto& w : when)
                     if (p.flag >= 0) w.push_back({p.flag, 0, 0});
-                room.healing.push_back({"", {0, kNowhere, 0}, when});
+                room.healing.push_back({"IC_HEART", {p.at.x, p.at.y < -500 ? kNowhere : p.at.y, p.at.z}, when});
             }
         if (room.marks.empty() && !colourless.count(id) && std::none_of(exits.begin(), exits.end(), [&](const Way& w) { return w.name.find("_PenkiStar") != std::string::npos || (!event(w.name) && ways.count(base(w.to))); })) continue;
         doors.insert(doors.end(), carried.begin(), carried.end());

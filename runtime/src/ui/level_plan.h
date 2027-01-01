@@ -68,8 +68,6 @@ struct Room {
     bool near(float x, float z) const;
 };
 
-struct Plan;
-
 class Storeys {
 public:
     enum Fate : uint8_t { Own, High, Over, Other };
@@ -79,7 +77,6 @@ public:
     void top(double (&size)[level_map::DeepSand + 1]) const;
     int storey(float x, float y, float z, int was, float slack) const;
     float height(float x, float y, float z) const;
-    bool hides(const Plan& plan, float x, float y, float z) const;
     std::vector<uint8_t> fate(int storey) const;
 
 private:
@@ -94,26 +91,15 @@ private:
     std::vector<float> high_, base_, cuts_;
 };
 
-struct Plan {
-    const Room* of = nullptr;
-    ImagePtr image;
-    std::array<ImagePtr, 4> edges;
-    std::vector<uint8_t> fate;
-    int storey = 0;
-    float scale = 1, x = 0, z = 0;
-
-    float px(float world_x) const { return (world_x - x) * scale; }
-    float py(float world_z) const { return (world_z - z) * scale; }
-};
-
-Rect extent(const Room& room);
+Rect extent(const Room& room, const level_layout::Piece& piece);
 level_map::AreaKind usual(const double (&size)[level_map::DeepSand + 1]);
-Plan room_plan(const Room& room, const Storeys& storeys, int storey, int area, level_map::AreaKind usual, float w, float h, float unit);
 std::array<ImagePtr, 4> edges(const Raster& back, float x, float y, float w, float h, float wide);
 
-void lay(Raster& to, const Room& room, const level_layout::Piece& piece, const level_layout::Place& place, int area, level_map::AreaKind usual, float unit, bool present);
+void lay(Raster& to, const Room& room, const level_layout::Piece& piece, const level_layout::Place& place, int area, level_map::AreaKind usual, float unit, bool present, const Storeys* storeys = nullptr, int storey = 0);
 inline bool above(level_layout::Line l) { return l == level_layout::Dots || l == level_layout::Fall; }
 void polygon(Raster& to, const level_layout::Points& points, uint32_t fill, int area, float unit);
+void bar(Raster& to, const level_layout::Points& points, float unit);
+void dashes(Raster& to, const level_layout::Points& points, float unit);
 void line(Raster& to, const level_layout::Points& way, level_layout::Line kind, float wide, int area, float unit);
 
 }  // namespace ui::level_plan

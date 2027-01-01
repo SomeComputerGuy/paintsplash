@@ -11,8 +11,8 @@ namespace {
 
 using level_map::AreaKind;
 
-constexpr float kReach = 6, kNarrow = 17, kBand = 110, kNearest = 3, kLargestScale = 14.3f, kScrolls = 1.6f, kFlat = .05f, kSteep = 3, kSoft = 3, kInAir = 12;
-constexpr int kSlots = 10, kLargest = 4096, kPixels = 3000000;
+constexpr float kReach = 6, kFlat = .05f, kSteep = 3, kSoft = 3, kInAir = 12;
+constexpr int kSlots = 10;
 constexpr float kPi = 3.14159265f;
 constexpr Tones kAreas[] = {{0xCE5C60, 0xFACEC8, 0x8C282E}, {0x4A7AD6, 0xBED4FA, 0x1E3C8C}, {0xE2823E, 0xFCD6B0, 0x964614},
                             {0xCEAC42, 0xFAECAA, 0x826414}, {0x68A448, 0xCEF0B4, 0x32641E}, {0x8E70D4, 0xDED0FA, 0x503296}};
@@ -104,6 +104,13 @@ std::vector<float> heights(const Room& r, float lo, float high, int steps) {
     }
     return from;
 }
+
+struct Plan {
+    float scale = 1, x = 0, z = 0;
+
+    float px(float world_x) const { return (world_x - x) * scale; }
+    float py(float world_z) const { return (world_z - z) * scale; }
+};
 
 class Drawing {
 public:
@@ -304,48 +311,27 @@ void Drawing::floor(const std::vector<uint8_t>* fate, uint32_t which) {
     }
 }
 
-Plan plan_of(const Room& r, Rect e, const Tones& tones, float w, float h, float pad, float top, float least, float most, int steps, float unit, AreaKind usual,
-             const Storeys* storeys, int storey) {
-    Plan p;
-    p.of = &r;
-    const float dx = std::max(1.0f, e.w), dz = std::max(1.0f, e.h);
-    const float fit = std::min({(w - 2 * pad) / dx, (h - pad - top) / dz, most});
-    const float limit = std::min({(kLargest - 2 * pad) / dx, (kLargest - pad - top) / dz, std::sqrt(kPixels / dx / dz)});
-    if (least > 0 && std::min(dx, dz) < kNarrow) least = std::max(least, std::min(most, kBand * unit / std::min(dx, dz)));
-    p.scale = least > fit * kScrolls ? std::max(fit, std::min(least, limit)) : fit;
-    const float bw = std::max(w, dx * p.scale + 2 * pad), bh = std::max(h, dz * p.scale + pad + top);
-    p.x = e.x - (bw / p.scale - dx) / 2;
-    p.z = e.y - (top + (bh - pad - top - dz * p.scale) / 2) / p.scale;
-    p.storey = storey;
-    Raster to((int)bw, (int)bh);
-    Drawing d(to, r, p, tones, steps, unit, usual);
-    if (!storeys || storey == (int)storeys->cuts().size()) {
-        d.floor(nullptr, 0);
-        p.image = to.take();
-        return p;
-    }
-    p.fate = storeys->fate(storey);
-    d.floor(&p.fate, 1u << Storeys::Own | 1u << Storeys::High | 1u << Storeys::Over);
+bool inside(const level_layout::Piece& piece, const float* f, AreaKind kind) { return top_of(f) >= piece.low && top_of(f) <= piece.high + (kind == level_map::Obstacle ? kReach : 0); }
+
+void storeyed(Raster& to, Drawing& d, const Room& r, const std::vector<uint8_t>& fate) {
+    d.floor(&fate, 1u << Storeys::Own | 1u << Storeys::High | 1u << Storeys::Over);
     Shape over, below, here;
-    for (size_t i = 0; i < p.fate.size(); i++) {
-        if (p.fate[i] == Storeys::Over) d.add(over, i);
-        if (p.fate[i] == Storeys::Own && ground(r.kinds[i])) d.add(below, i);
-        if (p.fate[i] != Storeys::Other && !liquid(r.kinds[i])) d.add(here, i);
+    for (size_t i = 0; i < fate.size(); i++) {
+        if (fate[i] == Storeys::Over) d.add(over, i);
+        if (fate[i] == Storeys::Own && ground(r.kinds[i])) d.add(below, i);
+        if (fate[i] != Storeys::Other && !liquid(r.kinds[i])) d.add(here, i);
     }
     to.clip(to.mask(here, 2), true);
-    d.floor(&p.fate, 1u << Storeys::Other);
+    d.floor(&fate, 1u << Storeys::Other);
     to.unclip();
-    if (!over.empty()) {
-        const Mask lower = to.mask(below);
-        to.clip(to.mask(over));
-        to.clip(lower);
-        d.floor(&p.fate, 1u << Storeys::Own);
-        to.fill(lower, kPaper, 0x40 / 255.0f);
-        to.unclip();
-        to.unclip();
-    }
-    p.image = to.take();
-    return p;
+    if (over.empty()) return;
+    const Mask lower = to.mask(below);
+    to.clip(to.mask(over));
+    to.clip(lower);
+    d.floor(&fate, 1u << Storeys::Own);
+    to.fill(lower, kPaper, 0x40 / 255.0f);
+    to.unclip();
+    to.unclip();
 }
 
 }  // namespace
@@ -578,18 +564,6 @@ float Storeys::height(float x, float y, float z) const {
     return e < 0 || y - high_[e] > kInAir ? y : high_[e];
 }
 
-bool Storeys::hides(const Plan& p, float x, float y, float z) const {
-    if (cuts_.empty()) return false;
-    const int e = under(x, y, z);
-    if (e < 0) return false;
-    const auto fate = [&](int i) { return p.fate.empty() ? (uint8_t)Own : p.fate[face_[i]]; };
-    if (fate(e) != Own) return fate(e) != High;
-    const int c = (int)(std::upper_bound(first_.begin(), first_.end(), e) - first_.begin()) - 1;
-    for (int o = next(c, e + 1); o < first_[c + 1]; o = next(c, o + 1))
-        if (high_[o] - high_[e] > kGap && fate(o) == Own) return true;
-    return false;
-}
-
 std::vector<uint8_t> Storeys::fate(int k) const {
     constexpr float kStep = 2.6f, kShare = .3f;
     const size_t n = base_.size();
@@ -637,25 +611,20 @@ std::vector<uint8_t> Storeys::fate(int k) const {
     return fate;
 }
 
-Rect extent(const Room& r) {
+Rect extent(const Room& r, const level_layout::Piece& piece) {
     Extent e;
-    for (size_t i = 0; i + 2 < r.floor.size(); i += 3)
-        if (const AreaKind k = r.kinds[i / 9]; !liquid(k) && k != level_map::Obstacle) e.reach(r.floor[i], r.floor[i + 2], 0);
-    for (const level_map::Mark& m : r.map->marks)
-        if (const float more = m.kind == level_map::Spot || m.kind == level_map::Star ? 40 : 0;
-            m.at[1] > kNowhere && m.at[0] > r.lo[0] - more && m.at[0] < r.hi[0] + more && m.at[2] > r.lo[2] - more && m.at[2] < r.hi[2] + more) e.reach(m.at[0], m.at[2], 2);
-    if (e.left > e.right) e = {r.lo[0], r.lo[2], r.hi[0], r.hi[2]};
-    return {e.left, e.top, e.right - e.left, e.bottom - e.top};
+    for (size_t i = 0; i < r.kinds.size(); i++) {
+        const float* f = &r.floor[9 * i];
+        if (liquid(r.kinds[i]) || r.kinds[i] == level_map::Obstacle || !inside(piece, f, r.kinds[i])) continue;
+        for (int k = 0; k < 9; k += 3) e.reach(f[k], f[k + 2], 0);
+    }
+    return e.left > e.right ? Rect{} : Rect{e.left, e.top, e.right - e.left, e.bottom - e.top};
 }
 
 AreaKind usual(const double (&size)[level_map::DeepSand + 1]) {
     double all = 0;
     for (double v : size) all += v;
     return size[level_map::Path] > all / 2 ? level_map::Path : size[level_map::Grass] > all / 2 ? level_map::Grass : level_map::Floor;
-}
-
-Plan room_plan(const Room& r, const Storeys& storeys, int storey, int area, AreaKind usual, float w, float h, float u) {
-    return plan_of(r, extent(r), kAreas[area], w, h, 15 * u, 60 * u, kNearest * u, kLargestScale * u + 1, kSteps, u, usual, &storeys, storey);
 }
 
 std::array<ImagePtr, 4> edges(const Raster& back, float x, float y, float w, float h, float wide) {
@@ -675,14 +644,14 @@ std::array<ImagePtr, 4> edges(const Raster& back, float x, float y, float w, flo
     return out;
 }
 
-void lay(Raster& to, const Room& whole, const level_layout::Piece& piece, const level_layout::Place& place, int area, AreaKind usual, float unit, bool present) {
+void lay(Raster& to, const Room& whole, const level_layout::Piece& piece, const level_layout::Place& place, int area, AreaKind usual, float unit, bool present, const Storeys* storeys, int storey) {
     constexpr float kAround = 14;
     Room part;
     part.map = whole.map;
     Extent e;
     for (size_t i = 0; i < whole.kinds.size(); i++) {
         const float* f = &whole.floor[9 * i];
-        if (top_of(f) < piece.low || top_of(f) > piece.high + (whole.kinds[i] == level_map::Obstacle ? kReach : 0)) continue;
+        if (!inside(piece, f, whole.kinds[i])) continue;
         part.floor.insert(part.floor.end(), f, f + 9);
         part.kinds.push_back(whole.kinds[i]);
         for (int k = 0; k < 9; k += 3) e.reach(f[k], f[k + 2], 0);
@@ -697,7 +666,13 @@ void lay(Raster& to, const Room& whole, const level_layout::Piece& piece, const 
     p.x = ((float)left - x) / k;
     p.z = ((float)top - y) / k;
     Raster own(right - left, bottom - top);
-    Drawing(own, part, p, kAreas[area], kSteps, unit, usual).floor(nullptr, 0);
+    if (const Rect in = piece.in; in.w) {
+        const float a = x + in.x * k - (float)left, b = y + in.y * k - (float)top, c = a + in.w * k, e = b + in.h * k;
+        own.clip(own.mask({{{a, c, c}, {b, b, e}}, {{a, c, a}, {b, e, e}}}));
+    }
+    Drawing d(own, part, p, kAreas[area], kSteps, unit, usual);
+    if (storeys && piece.whole() && storey < (int)storeys->cuts().size()) storeyed(own, d, part, storeys->fate(storey));
+    else d.floor(nullptr, 0);
     const ImagePtr b = own.take();
     const uint32_t halo = 0xFFFAEB;
     for (int i = 0; i < 12 && present; i++) to.image(*b, left + 4 * unit * std::cos(i * kPi / 6), top + 4 * unit * std::sin(i * kPi / 6), (float)b->w, (float)b->h, 1, &halo);
@@ -713,6 +688,32 @@ void polygon(Raster& to, const level_layout::Points& points, uint32_t fill, int 
     for (const auto& h : pieces(points)) shape.push_back({{h[0][0], h[1][0], h[2][0]}, {h[0][1], h[1][1], h[2][1]}});
     if (unit > 0) to.fill(to.mask(shape, kEdge * unit), 0x46301C);
     to.fill(to.mask(shape, unit > 0 ? 0 : kEdge), colour);
+}
+
+void bar(Raster& to, const level_layout::Points& points, float unit) {
+    Shape shape;
+    for (const auto& h : pieces(points)) shape.push_back({{h[0][0], h[1][0], h[2][0]}, {h[0][1], h[1][1], h[2][1]}});
+    to.fill(to.mask(shape, 4.4f * unit), 0xFFF6E6);
+    to.fill(to.mask(shape, 2 * unit), 0x9C1C1C);
+}
+
+void dashes(Raster& to, const level_layout::Points& points, float unit) {
+    constexpr float kOn = 11, kOff = 8;
+    Shape shape;
+    float left = kOn * unit;
+    bool on = true;
+    for (size_t i = 0; i < points.size(); i++) {
+        const auto &a = points[i], &b = points[(i + 1) % points.size()];
+        const float dx = b[0] - a[0], dy = b[1] - a[1], far = std::hypot(dx, dy);
+        for (float at = 0; at < far;) {
+            const float to_end = std::min(far, at + left), x = a[0] + dx * at / far, y = a[1] + dy * at / far, u = a[0] + dx * to_end / far, v = a[1] + dy * to_end / far;
+            if (on) shape.push_back({{x, u, u}, {y, v, v}});
+            left -= to_end - at;
+            at = to_end;
+            if (left < .01f) on = !on, left = (on ? kOn : kOff) * unit;
+        }
+    }
+    to.fill(to.mask(shape, 1.3f * unit), kPath);
 }
 
 void line(Raster& to, const level_layout::Points& way, level_layout::Line kind, float wide, int area, float unit) {
