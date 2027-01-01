@@ -30,9 +30,8 @@ using level_plan::State;
 using level_plan::Storeys;
 namespace lm = level_map;
 
-constexpr float kLook = .25f, kSure = 2, kSettle = .3f, kLost = -1000, kPin = 34, kMarioTall = 76, kHeadUp = 46, kHead = 25, kPeopleEvery = .1f, kHeartTall = 54, kSignTall = 54,
-                kSmallSign = 36, kSignGap = 4, kCounters = 158, kStoreyFade = .35f, kStoreyWait = .25f, kStoreyAgain = 5, kFaint = .35f, kCrowded = .15f, kFadeEdge = 60;
-constexpr int kGroups = 6, kCrowd = 20;
+constexpr float kLook = .25f, kSure = 2, kSettle = .3f, kLost = -1000, kPin = 34, kMarioTall = 76, kHeartTall = 54, kSignTall = 54, kSmallSign = 36, kSignGap = 4,
+                kCounters = 158, kStoreyFade = .35f, kStoreyWait = .25f, kStoreyAgain = 5, kFaint = .35f, kFadeEdge = 60, kHidden = .35f, kSettled = .5f;
 constexpr uint32_t kBrown = 0x46301C, kNight = 0x323C5A;
 constexpr std::string_view kStars = "ROYGBV";
 
@@ -153,22 +152,23 @@ bool counted(const lm::Map& m, const State& now, bool all) {
 
 bool always(const State& now, const lm::When& when) { return now.holds(when); }
 
+enum class Foot { Middle, Pin };
+
 struct Marker {
-    ImagePtr icon, count;
-    bool spot = false, exit = false, rimmed = false, lit = false, faint = false;
-    float x = 0, y = 0, tall = 0, reach = 0, turn = 0, shown_x = kLost, shown_y = 0, strength = 1;
+    ImagePtr icon;
+    bool spot = false, exit = false, rimmed = false, lit = false, faint = false, faint_before = false, alone = false;
+    float x = 0, y = 0, tall = 0, turn = 0, first_x = 0, first_y = 0;
     int n = 1, storey = 0;
-    const Mark* door = nullptr;
 
     float wide() const { return tall * icon->w / icon->h; }
-    float now_x() const { return exit && shown_x != kLost ? shown_x : x; }
-    float now_y() const { return exit && shown_x != kLost ? shown_y : y; }
-    float out_x() const { return std::cos((turn - 45) * 3.14159265f / 180); }
-    float out_y() const { return std::sin((turn - 45) * 3.14159265f / 180); }
-    float back(float px, float py, float gap) const {
-        const float dx = px - now_x(), dy = py - now_y(), far = dx * dx + dy * dy, along = dx * out_x() + dy * out_y();
-        return far >= gap * gap ? 0 : along + std::sqrt(along * along - far + gap * gap);
-    }
+    int rank() const { return exit ? 4 : (spot ? 2 : 0) + !faint; }
+    bool operator<(const Marker& o) const { return rank() != o.rank() ? rank() < o.rank() : y < o.y; }
+};
+
+struct Person {
+    ImagePtr icon;
+    float x, z;
+    double since;
 };
 
 struct Stamp {
@@ -179,11 +179,6 @@ struct Stamp {
 };
 
 enum class Look { Plain, Grey, Dark };
-
-float covered(const Marker& o, float x, float y, float wide, float tall) {
-    const float w = std::min(o.x + o.wide() / 2, x + wide / 2) - std::max(o.x - o.wide() / 2, x - wide / 2), h = std::min(o.y + o.tall / 2, y + tall / 2) - std::max(o.y - o.tall / 2, y - tall / 2);
-    return w <= 0 || h <= 0 ? 0 : 100 * w * h / std::min(wide * tall, o.wide() * o.tall);
-}
 
 float slide(float at, float room) { return room <= 0 ? room / 2 : std::clamp(at, 0.0f, room); }
 
@@ -250,12 +245,9 @@ private:
     bool heals(const Room& r) const;
 
     void mark();
-    int spots(const Plan& p, const Storeys& g, float reach);
-    void signs(const Plan& p);
-    bool again(const Marker& k);
+    void signs(const float (&door)[3], const Marker& exit);
     void crowd();
-    void stand_there(const Plan& p, const Storeys& g, const ImagePtr& icon, float wx, float wy, float wz, float tall, float left, float up, int was);
-    void place(const Plan& p, float dt);
+    Marker* put(std::vector<Marker>& all, const ImagePtr& icon, const float (&at)[3], float tall, Foot foot, bool there = true, bool alone = false) const;
     void draw_room(Canvas& c, float dt);
     void draw_name(Canvas& c) const;
     void draw_round(Canvas& c, const Rect& to, bool down, bool cards) const;
@@ -285,19 +277,21 @@ private:
     float mario_z() const { return here->map->side ? -hud.state.y() : hud.state.z(); }
 
     PlanPtr room, level, stamped_room, stamped_level, before, other;
-    const Room *here = nullptr, *marked = nullptr;
+    const Room *here = nullptr;
     bool known = false, off_map = false, healing = false;
     std::string map, room_key, level_key;
     int storey = 0, building = -1;
-    size_t stamped = 0, people_shown = 0;
+    size_t stamped = 0;
     double looked = 0, turned = 0;
-    float gather = 1, mx = kLost, mz = 0, people_in = 0, fade = 1, waited = 0;
+    float mx = kLost, mz = 0, fade = 1, waited = 0;
     bool offered[3] = {};
     std::vector<Marker> markers, people;
+    std::vector<Person> stood;
     std::vector<Stamp> stamps;
     std::vector<std::array<float, 4>> gates;
     std::vector<std::array<float, 2>> ends, dots;
     mutable std::unordered_map<uint64_t, ImagePtr> dark, grey, lit;
+    mutable std::map<std::pair<bool, int>, ImagePtr> numbers;
     std::vector<Stamp> name;
 };
 
@@ -403,7 +397,6 @@ void Page::follow(const std::string& m) {
     here = now;
     known = now && now->known();
     off_map = false;
-    gather = 1;
     looked = 0;
     turned = seconds();
     mx = kLost;
@@ -518,8 +511,7 @@ void Page::stand(PlanPtr p) {
     before = other = nullptr;
     fade = 1;
     mx = kLost;
-    people_in = 0;
-    people_shown = 0;
+    stood.clear();
 }
 
 void Page::climb(float dt) {
@@ -618,81 +610,74 @@ ImagePtr Page::looking(const ImagePtr& b, Look look) const {
     return made;
 }
 
-float count_tall(const Marker& k, float unit) { return k.spot ? k.tall * .85f : 34 * unit; }
-
-Marker marker(const ImagePtr& icon, float x, float y, float tall, float ax = .5f, float ay = .5f) {
-    Marker k;
-    k.icon = icon;
-    k.tall = tall;
-    k.x = x + (.5f - ax) * tall * icon->w / icon->h;
-    k.y = y + (.5f - ay) * tall;
-    return k;
-}
-
-Marker* joined(std::vector<Marker>& all, size_t count, const ImagePtr& icon, float x, float y, float reach, int storey) {
-    for (size_t i = 0; i < count; i++) {
-        Marker& k = all[i];
-        if (k.icon != icon || k.storey != storey || std::hypot(k.x - x, k.y - y) >= reach) continue;
-        k.n++;
-        k.x += (x - k.x) / k.n;
-        k.y += (y - k.y) / k.n;
-        return &k;
+Marker* Page::put(std::vector<Marker>& all, const ImagePtr& icon, const float (&at)[3], float tall, Foot foot, bool there, bool alone) const {
+    if (!icon || at[1] <= kLost) return nullptr;
+    const Plan& p = *room;
+    const Storeys& g = scene->of(*p.of);
+    const float w = (float)p.image->w, h = (float)p.image->h, px = p.px(at[0]), py = p.py(at[2]);
+    const bool off = px < 0 || px > w || py < 0 || py > h, faint = off || g.hides(p, at[0], at[1], at[2]), faint_before = before ? off || g.hides(*before, at[0], at[1], at[2]) : faint;
+    float x = px, y = py;
+    if (foot == Foot::Pin) {
+        x -= .1f * tall * icon->w / icon->h;
+        y -= .45f * tall;
     }
-    return nullptr;
-}
-
-int Page::spots(const Plan& p, const Storeys& g, float reach) {
-    for (const Mark& m : p.of->map->marks) {
-        if (m.kind != lm::Spot || m.at[1] <= kLost || hud.state.flag(m.flag) || !always(hud.state, m.when) || !hud.shown[1]) continue;
-        const float x = p.px(m.at[0]), y = p.py(m.at[2]);
-        const int s = g.storey(m.at[0], m.at[1], m.at[2], 0, 0);
-        const bool faint = g.hides(p, m.at[0], m.at[1], m.at[2]);
-        Marker* k = joined(markers, markers.size(), icon(kSpot), x, y, reach, s);
-        if (!k) {
-            k = &markers.emplace_back(marker(icon(kSpot), x, y, kPin * unit));
-            k->spot = k->faint = true;
-            k->storey = s;
-        }
+    if (off) {
+        x = within(x, tall / 2, w);
+        y = within(y, tall / 2, h);
+    }
+    const int storey = g.storey(at[0], at[1], at[2], 0, 0);
+    auto k = std::find_if(all.begin(), all.end(), [&](const Marker& o) {
+        return !alone && !o.alone && o.icon == icon && o.storey == storey && std::hypot(o.first_x - x, o.first_y - y) < kHidden * tall;
+    });
+    if (k == all.end()) {
+        k = all.emplace(k);
+        k->icon = icon;
+        k->tall = tall;
+        k->first_x = x;
+        k->first_y = y;
+        k->storey = storey;
+        k->faint = k->faint_before = true;
+        k->alone = alone;
+        k->n = 0;
+    }
+    if (there) {
+        k->n++;
+        k->x += (x - k->x) / k->n;
+        k->y += (y - k->y) / k->n;
         k->faint &= faint;
+        k->faint_before &= faint_before;
     }
-    return (int)markers.size();
+    return &*k;
 }
 
 void Page::mark() {
     const Plan& p = *room;
-    const Storeys& g = scene->of(*p.of);
     const float u = unit;
     const State& now = hud.state;
     const bool all = hud.source.all;
-    std::vector<Marker> old;
-    if (p.of == marked) old.swap(markers);
-    marked = p.of;
-    const float floor = g.floors() * p.scale * p.scale;
-    for (float reach = kPin * u; reach < 3 * kPin * u; reach *= 1.2f) {
-        markers.clear();
-        const int n = spots(p, g, reach);
-        if (n <= kCrowd || n * .785f * kPin * kPin * u * u <= kCrowded * floor) break;
-    }
+    markers.clear();
     for (const Mark& m : p.of->map->marks) {
-        if (m.at[1] <= kLost || !always(now, m.when)) continue;
-        const float x = p.px(m.at[0]), y = p.py(m.at[2]);
-        const bool got = now.flag(m.flag);
-        const size_t n = markers.size();
-        const auto put = [&](const ImagePtr& b, float tall, float ax = .5f, float ay = .5f) -> Marker* { return b ? &markers.emplace_back(marker(b, x, y, tall, ax, ay)) : nullptr; };
-        if (m.kind == lm::Exit) {
-            if (Marker* k = put(icon(kExit), 26 * u)) {
-                k->turn = 135 - std::floor(m.angle / 45 + .5f) * 45;
-                k->exit = true;
-                k->door = &m;
-            }
-        } else if (m.kind == lm::Thing && hud.shown[2] && all && !got) put(icon(kUnknown), 54 * u, .6f, .95f);
-        else if (m.kind == lm::Star && (all || got)) put(star(m, got), 44 * u);
+        const bool there = always(now, m.when), got = now.flag(m.flag), left = there && !got;
+        const auto add = [&](const ImagePtr& b, float tall, Foot foot, bool is) { return put(markers, b, m.at, tall * u, foot, is); };
+        if (m.kind == lm::Spot || (m.kind == lm::Find && m.colour == 'S')) {
+            if (Marker* k = add(icon(kSpot), kPin, Foot::Middle, left && hud.shown[1] && (m.kind == lm::Spot || all))) k->spot = true;
+        } else if (m.kind == lm::Exit && there) {
+            Marker* k = put(markers, icon(kExit), m.at, 26 * u, Foot::Middle, true, true);
+            if (!k) continue;
+            k->turn = 135 - std::floor(m.angle / 45 + .5f) * 45;
+            k->exit = true;
+            signs(m.at, Marker(*k));
+        } else if (m.kind == lm::Thing) add(icon(kUnknown), 54, Foot::Pin, left && hud.shown[2] && all);
+        else if (m.kind == lm::Star) add(star(m, got), 44, Foot::Middle, there && (all || got));
         else if (m.kind == lm::Save) {
-            if (Marker* k = put(icon(kSave), 32 * u)) k->rimmed = k->lit = true;
-        } else if (m.kind == lm::Bonus && !got) put(icon(kBonus), 54 * u, .6f, .95f);
-        else if (m.kind == lm::Hiding && hud.shown[0] && all) put(icon(level_art::icon(m.colour)), 60 * u, .6f, .95f);
-        if (markers.size() > n) markers[n].faint = g.hides(p, m.at[0], m.at[1], m.at[2]);
+            if (Marker* k = add(icon(kSave), 32, Foot::Middle, there)) k->rimmed = k->lit = true;
+        } else if (m.kind == lm::Bonus) add(icon(kBonus), 54, Foot::Pin, left);
+        else if (m.kind == lm::Hiding) add(icon(level_art::icon(m.colour)), 60, Foot::Pin, there && hud.shown[0] && all);
+        else if (m.kind == lm::Site) add(icon(sign(m.colour)), kSignTall, Foot::Middle, there);
+        else if (m.kind == lm::Find) add(icon(sign(m.colour)), kSignTall, Foot::Middle, left && all && hud.shown[2]);
     }
+    std::erase_if(markers, [](const Marker& k) { return !k.n; });
+    std::stable_sort(markers.begin(), markers.end());
     gates.clear();
     ends.clear();
     dots.clear();
@@ -705,133 +690,53 @@ void Page::mark() {
         const int n = (int)(std::hypot(dx, dy) / (11 * u));
         for (int j = 1; j < n; j++) dots.push_back({x + dx * j / n, y + dy * j / n});
     }
-    const float w = (float)p.image->w, h = (float)p.image->h;
-    for (Marker& k : markers) {
-        const float x = within(k.x, kPin * u, w), y = within(k.y, kPin * u, h);
-        if (std::hypot(x - k.x, y - k.y) > kPin * u) {
-            k.x = x;
-            k.y = y;
-            k.faint = true;
-        }
-        for (size_t i = 0; i < markers.size() && k.exit; i++) {
-            Marker& o = markers[i];
-            const float gap = (k.tall + o.tall) / 2, edge = k.tall / 2;
-            if (!o.spot || std::hypot(o.x - k.x, o.y - k.y) >= gap) continue;
-            const float ahead = (k.x - o.x) * k.out_x() + (k.y - o.y) * k.out_y(), beside_x = k.x - o.x - ahead * k.out_x(), beside_y = k.y - o.y - ahead * k.out_y();
-            const float out = std::sqrt(std::max(0.0f, gap * gap - beside_x * beside_x - beside_y * beside_y));
-            k.x = within(o.x + beside_x + k.out_x() * out, edge, w);
-            k.y = within(o.y + beside_y + k.out_y() * out, edge, h);
-            const float back = k.back(o.x, o.y, gap);
-            o.x -= k.out_x() * back;
-            o.y -= k.out_y() * back;
-        }
-        if (k.spot && k.n > 1) {
-            k.tall *= 1.25f;
-            k.count = label(std::to_string(k.n), count_tall(k, unit), kNight, 0xFFFFFF).image;
-        }
-    }
-    signs(p);
-    for (Marker& k : markers) {
-        k.reach = k.tall / 2;
-        k.strength = k.faint ? kFaint : 1;
-        for (const Marker& o : old)
-            if (o.icon == k.icon && std::hypot(o.x - k.x, o.y - k.y) < kPin * u) {
-                k.shown_x = o.shown_x;
-                k.shown_y = o.shown_y;
-                k.strength = o.strength;
-            }
-    }
 }
 
-void Page::signs(const Plan& p) {
-    const float u = unit, tall = kSignTall * u, apart = kSignGap * u, w = (float)p.image->w, h = (float)p.image->h;
-    const State& now = hud.state;
-    const size_t first = markers.size();
-    for (size_t d = 0; d < first; d++) {
-        if (!markers[d].exit) continue;
-        std::vector<Marker> row;
-        float wide = -apart;
-        for (const Mark& m : p.of->map->marks) {
-            if (m.kind != lm::Door || !std::equal(m.at, m.at + 3, markers[d].door->at) || !always(now, m.when)) continue;
-            const std::string s = sign(m.colour);
-            if (s.empty()) continue;
-            Marker& o = row.emplace_back(marker(icon(s), 0, 0, tall));
-            o.faint = markers[d].faint;
-            wide += o.wide() + apart;
-        }
-        if (row.empty()) continue;
-        Marker& k = markers[d];
-        float least = level_plan::kMost, best_x = 0, best_y = 0;
-        for (int turn = 0; turn < 3; turn++) {
-            const float dx = turn == 0 ? k.out_x() : turn == 1 ? k.out_y() : -k.out_y(), dy = turn == 0 ? k.out_y() : turn == 1 ? -k.out_x() : k.out_x();
-            const float away = std::min(((k.tall + wide) / 2 + apart) / std::max(.01f, std::fabs(dx)), ((k.tall + tall) / 2 + apart) / std::max(.01f, std::fabs(dy)));
-            const float x = within(k.x + dx * away, wide / 2, w), y = within(k.y + dy * away, tall / 2, h);
-            float cost = (float)turn;
-            if (turn > 0) cost += covered(k, x, y, wide, tall);
-            for (const Marker& o : markers)
-                if (&o != &k) cost += covered(o, x, y, wide, tall);
-            if (cost >= least) continue;
-            least = cost;
-            best_x = x;
-            best_y = y;
-        }
-        const float back = std::max(0.0f, k.tall / 2 + apart / 2 - std::max(std::fabs(best_x - k.x) - wide / 2, std::fabs(best_y - k.y) - tall / 2));
-        k.x -= k.out_x() * back;
-        k.y -= k.out_y() * back;
-        float x = best_x - wide / 2;
-        for (Marker& o : row) {
-            o.x = x + o.wide() / 2;
-            o.y = best_y;
-            x += o.wide() + apart;
-        }
-        markers.insert(markers.end(), row.begin(), row.end());
+void Page::signs(const float (&door)[3], const Marker& exit) {
+    const float tall = kSignTall * unit, gap = kSignGap * unit, up = (exit.tall + tall) / 2 + gap;
+    std::vector<Marker> row;
+    float wide = -gap;
+    for (const Mark& m : room->of->map->marks) {
+        const ImagePtr b = m.kind == lm::Door && std::equal(m.at, m.at + 3, door) && always(hud.state, m.when) ? icon(sign(m.colour)) : nullptr;
+        if (!b) continue;
+        Marker& k = row.emplace_back();
+        k.icon = b;
+        k.tall = tall;
+        k.faint = exit.faint;
+        k.faint_before = exit.faint_before;
+        k.alone = true;
+        k.y = exit.y + (exit.y < up + tall / 2 ? up : -up);
+        wide += k.wide() + gap;
     }
-    for (const Mark& m : p.of->map->marks) {
-        const bool find = m.kind == lm::Find && hud.source.all && hud.shown[m.colour == 'S' ? 1 : 2] && !now.flag(m.flag);
-        if ((!find && m.kind != lm::Site) || m.at[1] <= kLost || !always(now, m.when)) continue;
-        const std::string s = sign(m.colour);
-        if (s.empty()) continue;
-        Marker k = marker(icon(s), p.px(m.at[0]), p.py(m.at[2]), m.colour == 'S' ? kPin * u : tall);
-        if (find && again(k)) continue;
-        const float x = within(k.x, tall / 2, w), y = within(k.y, tall / 2, h);
-        float least = level_plan::kMost;
-        for (int turn = 0; turn < 5; turn++) {
-            const float try_x = x + (turn == 3 ? -tall : turn == 4 ? tall : 0), try_y = y + (turn == 1 ? -tall : turn == 2 ? tall : 0);
-            float cost = (float)turn;
-            if (try_x < tall / 2 || try_y < tall / 2 || try_x > w - tall / 2 || try_y > h - tall / 2) continue;
-            for (const Marker& o : markers) cost += covered(o, try_x, try_y, k.wide(), tall);
-            if (cost >= least) continue;
-            least = cost;
-            k.x = try_x;
-            k.y = try_y;
-        }
-        k.faint = scene->of(*p.of).hides(p, m.at[0], m.at[1], m.at[2]);
-        markers.push_back(k);
+    float x = std::max(0.0f, std::min(room->image->w - wide, exit.x - wide / 2));
+    for (Marker& k : row) {
+        k.x = x + k.wide() / 2;
+        x += k.wide() + gap;
     }
-}
-
-bool Page::again(const Marker& k) {
-    for (Marker& o : markers)
-        if (o.icon == k.icon && std::hypot(o.x - k.x, o.y - k.y) < k.tall) {
-            o.count = label(std::to_string(++o.n), count_tall(o, unit), 0xFFFFFF, 0).image;
-            return true;
-        }
-    return false;
+    markers.insert(markers.end(), row.begin(), row.end());
 }
 
 void Page::crowd() {
-    const int was = (int)people_shown;
-    people_shown = 0;
+    people.clear();
     healing = false;
-    const Plan& p = *room;
-    if (p.of != here) return;
-    const Storeys& g = scene->of(*here);
-    const float u = unit;
+    if (room->of != here) return;
     const State& now = hud.state;
-    const ImagePtr heart = icon(kHeart);
+    const double time = seconds();
+    std::vector<Person> was;
+    was.swap(stood);
+    const auto stand = [&](const ImagePtr& b, float x, float y, float z, float tall, Foot foot) {
+        Person who{b, x, z, was.empty() ? 0 : time};
+        const auto same = std::find_if(was.begin(), was.end(), [&](const Person& o) { return o.icon == b && std::hypot(o.x - x, o.z - z) * room->scale < 2 * unit; });
+        if (same != was.end()) {
+            who = *same;
+            same->icon = nullptr;
+        }
+        stood.push_back(who);
+        return put(people, b, {who.x, y, who.z}, tall * unit, foot, true, time - who.since < kSettled);
+    };
     const auto heal = [&](float x, float y, float z) {
         healing = true;
-        if (heart) stand_there(p, g, heart, x, y, z, kHeartTall * u, 0, 0, was);
+        if (Marker* k = stand(icon(kHeart), x, y, z, kHeartTall, Foot::Middle)) k->rimmed = true;
     };
     for (int i = 0; i < now.people(); i++) {
         const std::string who = now.person(i);
@@ -840,101 +745,24 @@ void Page::crowd() {
             z = -y;
             y = 0;
         }
-        const std::string s = hud.shown[0] ? sign(*here, who) : "";
-        if (!s.empty() && y > kLost) stand_there(p, g, icon(s), x, y, z, 60 * u, .1f, .45f, was);
+        if (hud.shown[0]) stand(icon(sign(*here, who)), x, y, z, 60, Foot::Pin);
         if (healer(who)) heal(x, y, z);
     }
-    for (const Mark& m : here->map->marks) {
-        const std::string s = hud.shown[0] && m.kind == lm::Standing && always(now, m.when) ? sign(m.colour) : "";
-        if (!s.empty()) stand_there(p, g, icon(s), m.at[0], m.at[1], m.at[2], 60 * u, .1f, .45f, was);
-    }
+    for (const Mark& m : here->map->marks)
+        if (hud.shown[0] && m.kind == lm::Standing && always(now, m.when)) stand(icon(sign(m.colour)), m.at[0], m.at[1], m.at[2], 60, Foot::Pin);
     for (const lm::Healing& h : here->map->healing)
         if (h.at[1] > kNowhere && always(now, h.when)) heal(h.at[0], h.at[1], h.at[2]);
-    for (size_t i = 0; i < people_shown; i++) people[i].count = people[i].n > 1 ? label(std::to_string(people[i].n), count_tall(people[i], unit), 0xFFFFFF, 0).image : nullptr;
-}
-
-void Page::stand_there(const Plan& p, const Storeys& g, const ImagePtr& b, float wx, float wy, float wz, float tall, float left, float up, int was) {
-    const float px = p.px(wx), py = p.py(wz), w = (float)p.image->w, h = (float)p.image->h, edge = .6f * tall;
-    const float x = within(px - left * tall, edge, w), y = within(py - up * tall, edge, h);
-    const int s = g.storey(wx, wy, wz, 0, 0);
-    const bool faint = px < 0 || px > w || py < 0 || py > h || g.hides(p, wx, wy, wz);
-    if (Marker* same = joined(people, people_shown, b, x, y, 50 * unit * gather, s)) {
-        same->faint &= faint;
-        return;
-    }
-    if (people_shown == people.size()) people.emplace_back();
-    Marker& k = people[people_shown++];
-    if ((int)people_shown > was || std::hypot(k.x - x, k.y - y) > 80 * unit) {
-        k.shown_x = kLost;
-        k.strength = faint ? kFaint : 1;
-    }
-    k.storey = s;
-    k.faint = faint;
-    k.icon = b;
-    k.rimmed = b == icon(kHeart);
-    k.tall = tall;
-    k.reach = tall * .45f;
-    k.x = x;
-    k.y = y;
-    k.n = 1;
-}
-
-void Page::place(const Plan& p, float dt) {
-    const float u = unit, hx = mx, hy = mz - kHeadUp * u, w = (float)p.image->w, h = (float)p.image->h;
-    std::vector<Marker*> all;
-    for (Marker& k : markers) all.push_back(&k);
-    for (size_t i = 0; i < people_shown; i++) all.push_back(&people[i]);
-    for (size_t i = 0; i < all.size(); i++) {
-        Marker& k = *all[i];
-        const bool fixed = i < markers.size();
-        k.strength = lerp(k.strength, k.faint ? kFaint : 1, std::min(1.0f, dt / kStoreyFade * 2));
-        float x = k.x, y = k.y;
-        const float space = kHead * u + k.reach;
-        if (!fixed || (mx != kLost && std::hypot(x - hx, y - hy) < space)) {
-            const float edge = fixed ? k.reach : .6f * k.tall;
-            for (int turn = 0; turn < 6; turn++) {
-                const float far = std::hypot(x - hx, y - hy);
-                if (mx != kLost && far < space) {
-                    x = far < 1 ? hx : hx + (x - hx) * space / far;
-                    y = far < 1 ? hy + space : hy + (y - hy) * space / far;
-                }
-                for (const Marker* o : all) {
-                    if (o == &k || (k.exit ? o->exit : turn > 3 && !o->exit)) continue;
-                    if (o->exit && turn < 2) {
-                        const float back = o->back(x, y, (k.tall + o->tall) / 2);
-                        x -= o->out_x() * back;
-                        y -= o->out_y() * back;
-                        continue;
-                    }
-                    const float gap = o->exit ? (k.tall + o->tall) / 2 : .85f * (k.reach + o->reach), d = std::hypot(x - o->now_x(), y - o->now_y());
-                    if (d >= gap || d < 1) continue;
-                    x += (x - o->now_x()) * (gap - d) / d;
-                    y += (y - o->now_y()) * (gap - d) / d;
-                }
-                x = within(x, edge, w);
-                y = within(y, edge, h);
-            }
-        }
-        if (k.shown_x == kLost) {
-            k.shown_x = x;
-            k.shown_y = y;
-            continue;
-        }
-        const float dx = x - k.shown_x, dy = y - k.shown_y, far = std::hypot(dx, dy);
-        const float share = far < .1f ? 1 : std::min(std::min(1.0f, dt * 10), 360 * u * dt / far);
-        k.shown_x += dx * share;
-        k.shown_y += dy * share;
-    }
+    std::stable_sort(people.begin(), people.end());
 }
 
 void Page::show(Canvas& c, const Marker& k, float ox, float oy) const {
-    const float x = ox + k.shown_x, y = oy + k.shown_y;
+    const float x = ox + k.x, y = oy + k.y, strength = lerp(k.faint_before ? kFaint : 1, k.faint ? kFaint : 1, fade);
     const auto put = [&](const ImagePtr& b, float px, float py, float tall, float strength) {
         const float wide = tall * b->w / b->h;
         if (k.turn != 0) c.turned(b, px, py, wide, tall, k.turn, false, faded(strength));
         else c.image(b, {px - wide / 2, py - tall / 2, wide, tall}, faded(strength));
     };
-    if (k.spot || k.rimmed) put(looking(k.icon, Look::Dark), x, y, k.tall + kPin * .22f * unit, k.strength * k.strength);
+    if (k.spot || k.rimmed) put(looking(k.icon, Look::Dark), x, y, k.tall + kPin * .22f * unit, strength * strength);
     ImagePtr b = k.icon;
     if (k.lit) {
         static constexpr float kLit[12] = {1.6f, 0, 0, 0, 0, 1.6f, 0, 0, 0, 0, 1.6f, 0};
@@ -942,10 +770,12 @@ void Page::show(Canvas& c, const Marker& k, float ox, float oy) const {
         if (!made) made = shaded(b, kLit);
         b = made;
     }
-    put(b, x, y, k.tall, k.strength);
-    if (!k.count) return;
-    const float tall = count_tall(k, unit), wide = tall * k.count->w / k.count->h, cx = k.spot ? x : x + 20 * unit, cy = k.spot ? y : y + 17 * unit;
-    c.image(k.count, {cx - wide / 2, cy - tall / 2, wide, tall}, faded(k.strength));
+    put(b, x, y, k.tall, strength);
+    if (k.n < 2) return;
+    const float tall = (k.spot ? .85f * kPin : 34) * unit;
+    ImagePtr& number = numbers[{k.spot, k.n}];
+    if (!number) number = k.spot ? label(std::to_string(k.n), tall, kNight, 0xFFFFFF).image : label(std::to_string(k.n), tall, 0xFFFFFF, 0).image;
+    if (number) put(number, k.spot ? x : x + 20 * unit, k.spot ? y : y + 17 * unit, tall, strength);
 }
 
 void Page::draw_room(Canvas& c, float dt) {
@@ -953,7 +783,7 @@ void Page::draw_room(Canvas& c, float dt) {
     const float u = unit, w = (float)p.image->w, h = (float)p.image->h;
     const Rect panel = room_panel();
     if (hud.state.placed() && p.of == here) {
-        const float x = within(p.px(hud.state.x()), 20 * u, w), y = std::max(60 * u, std::min(h - 10 * u, p.py(mario_z()))), k = mx == kLost ? 1 : std::min(1.0f, dt * 12);
+        const float x = within(p.px(hud.state.x()), 0, w), y = within(p.py(mario_z()), 0, h), k = mx == kLost ? 1 : std::min(1.0f, dt * 12);
         mx = mx == kLost ? x : lerp(mx, x, k);
         mz = k == 1 ? y : lerp(mz, y, k);
     }
@@ -968,17 +798,8 @@ void Page::draw_room(Canvas& c, float dt) {
             const float dx = g[2] - g[0], dy = g[3] - g[1], far = std::max(.01f, std::hypot(dx, dy)), ax = dx / far * wide / 2, ay = dy / far * wide / 2;
             c.polygon({{ox + g[0] - ax - ay, oy + g[1] - ay + ax}, {ox + g[2] + ax - ay, oy + g[3] + ay + ax}, {ox + g[2] + ax + ay, oy + g[3] + ay - ax}, {ox + g[0] - ax + ay, oy + g[1] - ay - ax}}, colour);
         }
-    if (mx != kLost) {
-        const ImagePtr b = icon(kMario);
-        const float tall = kMarioTall * u, wide = tall * b->w / b->h;
-        c.image(b, {ox + mx - wide / 2, oy + mz - tall * .9f, wide, tall});
-    }
-    if ((people_in -= dt) <= 0) {
-        people_in = kPeopleEvery;
-        for (crowd(); people_shown > kGroups && gather < 10; crowd()) gather *= 1.3f;
-    }
+    crowd();
     c.push_clip(panel);
-    place(p, dt);
     const auto points = [&](const std::vector<std::array<float, 2>>& all, float wide, Color colour) {
         for (const auto& a : all) c.round({ox + a[0] - wide / 2, oy + a[1] - wide / 2, wide, wide}, wide / 2, colour);
     };
@@ -986,8 +807,10 @@ void Page::draw_room(Canvas& c, float dt) {
     points(ends, 14 * u, 0xFF000000 | level_plan::kPath);
     points(dots, 9 * u, kWhite);
     points(dots, 5.2f * u, 0xFF000000 | level_plan::kPath);
-    for (const Marker& k : markers) show(c, k, ox, oy);
-    for (size_t i = 0; i < people_shown; i++) show(c, people[i], ox, oy);
+    const auto over = std::find_if(markers.begin(), markers.end(), [](const Marker& k) { return k.spot || k.exit; });
+    for (auto k = markers.begin(); k != over; ++k) show(c, *k, ox, oy);
+    for (const Marker& k : people) show(c, k, ox, oy);
+    for (auto k = over; k != markers.end(); ++k) show(c, *k, ox, oy);
     if (p.edges[0]) {
         const float pad = 15 * u;
         const auto edge = [&](const ImagePtr& b, float x, float y, float hidden) {
@@ -999,6 +822,10 @@ void Page::draw_room(Canvas& c, float dt) {
         edge(p.edges[3], 0, panel.h - p.edges[3]->h, h + top - panel.h - pad);
     }
     c.pop_clip();
+    if (mx == kLost) return;
+    const ImagePtr b = icon(kMario);
+    const float tall = kMarioTall * u, wide = tall * b->w / b->h;
+    c.image(b, {ox + mx - wide / 2, oy + mz - tall * .9f, wide, tall});
 }
 
 void Page::draw_round(Canvas& c, const Rect& to, bool down, bool cards) const {

@@ -27,7 +27,7 @@ import java.util.concurrent.Executors;
 final class LevelHud {
     private static final int VERSION = 1, STEPS = 9, KEPT = 3;
     private static final String UI = "Graphics/UI/", AREAS = "RBOYGV", STARS = "ROYGBV";
-    private static final long LOOK = 250_000_000, SURE = 2_000_000_000, REST = 3_000_000_000L, UNCOVER = 200_000_000;
+    private static final long LOOK = 250_000_000, SURE = 2_000_000_000, SETTLED = 500_000_000, REST = 3_000_000_000L, UNCOVER = 200_000_000;
     private static final String SPOT = "Bln", FRAME = "IconFrm", MARIO = "Player", EXIT = "Cur_RT", CARD = "PnlBack_Default", NEW = "lg_UI_Fld_Item_Check.00", UNKNOWN = "Bln.30", NOTE = "ItemIcon.25", BOOK = "ItemIcon.03", HEART = "Sheet", CARDS = "Cards", CUTTER = "CutTool", MUSHROOM = "PnlImgC_Knk2", SAVE = "SavePin_Head", BONUS = "Bln.19";
     private static final String FIGURE_KINDS = "gyspwmlridoxbtqhaukefjvznSP";
     private static final String[][] FIGURES = {{"Character/Enemy/HEI.Green", "Pera_Albedo.0019"}, {"Character/Enemy/HEI.Yellow", "Pera_Albedo.0019"}, {"Character/Enemy/MUC.Blue", "Pera_Albedo.0062"}, {"Character/Npc/PKY.Default", "Pera_Albedo.0004"}, {"Character/Npc/SQKNP.Default", "Pera_Albedo.0001"}, {"Character/Npc/KNP_Town.Default", "Pera_Albedo.0013"},
@@ -42,12 +42,12 @@ final class LevelHud {
             {0xCEAC42, 0xFAECAA, 0x826414}, {0x68A448, 0xCEF0B4, 0x32641E}, {0x8E70D4, 0xDED0FA, 0x503296}};
     private static final int PAPER = 0xE6D9B4, BROWN = 0x46301C, PATH = 0xFF826446, NIGHT = 0x323C5A;
     private static final float MARGIN = 26, TITLE_H = 150, ROOM_Y = 184, ROOM_H = 560, LEVEL_Y = 752, COUNTERS = 158;
-    private static final float NEAREST = 3, SCROLLS = 1.6f, NARROW = 17, BAND = 110, LARGEST_SCALE = 14.3f, FADE_EDGE = 60, PIN = 34, LOST = -1000, MARIO_TALL = 76, HEAD_UP = 46, HEAD = 25, FLAT = .05f, STEEP = 3, PEOPLE_EVERY = .1f, HEART_TALL = 54, CLEAR = 8, SIGN_TALL = 54, SMALL_SIGN = 36, SIGN_GAP = 4;
-    private static final int GROUPS = 6, PAPER_GREEN = 135;
+    private static final float NEAREST = 3, SCROLLS = 1.6f, NARROW = 17, BAND = 110, LARGEST_SCALE = 14.3f, FADE_EDGE = 60, PIN = 34, LOST = -1000, MARIO_TALL = 76, FLAT = .05f, STEEP = 3, HEART_TALL = 54, CLEAR = 8, SIGN_TALL = 54, SMALL_SIGN = 36, SIGN_GAP = 4;
+    private static final int PAPER_GREEN = 135;
     private static final int SLOTS = 10, LARGEST = 4096, PIXELS = 3_000_000;
-    private static final float STOREY_FADE = .35f, STOREY_WAIT = .25f, STOREY_AGAIN = 5, FAINT = .35f, CROWDED = .15f, IN_AIR = 12;
+    private static final float STOREY_FADE = .35f, STOREY_WAIT = .25f, STOREY_AGAIN = 5, FAINT = .35f, HIDDEN = .35f, IN_AIR = 12;
     private static final float SOFT = 3, CONTRAST = .5f, LIGHT = .12f;
-    private static final int CROWD = 20, MARIO_Y = 56, PEOPLE_AT = 68 + 0xBDC, PERSON = 44;
+    private static final int MARIO_Y = 56, PEOPLE_AT = 68 + 0xBDC, PERSON = 44;
 
     static final String MAP = "level_map", ALL = "level_map_all";
 
@@ -113,28 +113,24 @@ final class LevelHud {
     }
 
     private static final class Marker {
-        Bitmap icon, count;
+        final Bitmap icon;
+        final float tall;
         Paint paint;
-        boolean spot, exit, heart, faint;
-        float x, y, tall, reach, turn, shownX = LOST, shownY, strength;
-        int n, storey;
-        LevelMap.Mark door;
+        boolean spot, exit, heart, faint, faintBefore, alone;
+        float x, y, turn, firstX, firstY;
+        int n = 1, storey;
+
+        Marker(Bitmap icon, float tall) {
+            this.icon = icon;
+            this.tall = tall;
+        }
 
         float wide() { return tall * icon.getWidth() / icon.getHeight(); }
 
-        float nowX() { return exit && shownX != LOST ? shownX : x; }
-
-        float nowY() { return exit && shownX != LOST ? shownY : y; }
-
-        float outX() { return (float) Math.cos(Math.toRadians(turn - 45)); }
-
-        float outY() { return (float) Math.sin(Math.toRadians(turn - 45)); }
-
-        float back(float px, float py, float gap) {
-            float dx = px - nowX(), dy = py - nowY(), far = dx * dx + dy * dy, along = dx * outX() + dy * outY();
-            return far >= gap * gap ? 0 : along + (float) Math.sqrt(along * along - far + gap * gap);
-        }
+        int rank() { return exit ? 4 : (spot ? 2 : 0) + (faint ? 0 : 1); }
     }
+
+    private record Person(Bitmap icon, float x, float z, long since) {}
 
     private final MainActivity activity;
     private final Runnable changed;
@@ -158,18 +154,18 @@ final class LevelHud {
     private final Paint dotted = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float[] ends = {}, dots = {}, bars = {};
     private final List<Marker> markers = new ArrayList<>(), people = new ArrayList<>();
+    private List<Person> stood = new ArrayList<>();
     private Page page, aside;
     private Scene scene;
     private Plan room, level, stampedRoom, stampedLevel, before, other;
-    private LevelMap.Room here, marked;
+    private LevelMap.Room here;
     private boolean known, astray, bridged, away = true, healing;
-    private float gather = 1;
     private long looked, turned;
     private String map = "", place = "", roomKey = "", levelKey = "";
     private int wanted;
-    private int pressed = -1, crowd, storey, building = -1;
+    private int pressed = -1, storey, building = -1;
     private long stamped;
-    private float unit, mx = LOST, mz, peopleIn, fade = 1, waited;
+    private float unit, mx = LOST, mz, fade = 1, waited;
     private volatile boolean closed;
     private Bitmap still;
     private final RectF stillGame = new RectF(), stillSettings = new RectF();
@@ -213,14 +209,13 @@ final class LevelHud {
 
     private void forget() {
         room = level = stampedRoom = stampedLevel = before = other = null;
-        here = marked = null;
+        here = null;
         building = -1;
         fade = 1;
         map = roomKey = levelKey = "";
         stamps.clear();
         markers.clear();
         people.clear();
-        crowd = 0;
         mx = LOST;
         game.setEmpty();
         settings.setEmpty();
@@ -419,7 +414,6 @@ final class LevelHud {
         here = now;
         known = now != null && now.known();
         astray = false;
-        gather = 1;
         looked = 0;
         turned = System.nanoTime();
         mx = LOST;
@@ -642,15 +636,14 @@ final class LevelHud {
         before = other = null;
         fade = 1;
         mx = LOST;
-        peopleIn = 0;
-        crowd = 0;
+        stood.clear();
     }
 
     private void picture(Page of, Scene s, LevelMap.Room r, int storey, java.util.function.Consumer<Plan> take, Runnable failed) {
         String key = r.id;
         float u = unit(s), w = (right(s) - MARGIN - 44) * u, h = (ROOM_H - 64) * u;
         run(of, () -> {
-            Plan p = plan(r, s.extent.get(r), FLOOR[s.area], w, h, 15 * u, 36 * u, NEAREST * u, LARGEST_SCALE * u + 1, STEPS, u, s.usual, s.storeys.get(r), storey);
+            Plan p = plan(r, s.extent.get(r), FLOOR[s.area], w, h, 15 * u, 60 * u, NEAREST * u, LARGEST_SCALE * u + 1, STEPS, u, s.usual, s.storeys.get(r), storey);
             if (p.image.getWidth() > w + 1 || p.image.getHeight() > h + 1) p.edges = edges(s.back, (MARGIN + 22) * u, (ROOM_Y + 20) * u, w, h, FADE_EDGE * u);
             p.image.prepareToDraw();
             done(() -> { if (key.equals(scene == s ? roomKey : s.roomKey)) take.accept(p); });
@@ -1419,7 +1412,6 @@ final class LevelHud {
         private final int[] first, face;
         private final float[] high, base;
         float[] cuts = {};
-        int floors;
 
         Storeys(LevelMap.Room room) {
             r = room;
@@ -1483,7 +1475,6 @@ final class LevelHud {
                 high[at] = y[i];
                 face[at] = by[i];
             }
-            for (int c = 0; c < w * d; c++) if (next(c, first[c]) < first[c + 1]) floors++;
             divide();
         }
 
@@ -1891,7 +1882,7 @@ final class LevelHud {
         open(c, MARGIN, ROOM_Y, right() - MARGIN, ROOM_H);
         float w = panel.width(), h = panel.height();
         if (state.placed() && p.of == here) {
-            float x = Math.max(20 * u, Math.min(p.image.getWidth() - 20 * u, p.px(state.x()))), y = Math.max(60 * u, Math.min(p.image.getHeight() - 10 * u, p.py(marioZ(p.of)))), k = mx == LOST ? 1 : Math.min(1, dt * 12);
+            float x = Math.max(0, Math.min(p.image.getWidth(), p.px(state.x()))), y = Math.max(0, Math.min(p.image.getHeight(), p.py(marioZ(p.of)))), k = mx == LOST ? 1 : Math.min(1, dt * 12);
             mx = mx == LOST ? x : DrcExtend.lerp(mx, x, k);
             mz = k == 1 ? y : DrcExtend.lerp(mz, y, k);
         }
@@ -1908,25 +1899,17 @@ final class LevelHud {
         bars(c, 11 * u, 0xFFFFFFFF);
         bars(c, 6 * u, PATH);
         c.restore();
-        if (mx != LOST) {
-            c.save();
-            c.translate(panel.left + left, panel.top + top);
-            image(c, s.art.get(MARIO), mx, mz, MARIO_TALL * u, .5f, .9f, paint, at);
-            c.restore();
-        }
-        if ((peopleIn -= dt) <= 0) {
-            peopleIn = PEOPLE_EVERY;
-            for (crowd(s, p, u); crowd > GROUPS && gather < 10; crowd(s, p, u)) gather *= 1.3f;
-        }
+        crowd(s, u);
         open(c, MARGIN, ROOM_Y, right() - MARGIN, ROOM_H);
         c.translate(left, top);
-        place(p, u, dt);
         points(c, ends, 20 * u, 0xFFFFFFFF);
         points(c, ends, 14 * u, PATH);
         points(c, dots, 9 * u, 0xFFFFFFFF);
         points(c, dots, 5.2f * u, PATH);
-        for (int i = 0; i < markers.size(); i++) show(c, markers.get(i), u);
-        for (int i = 0; i < crowd; i++) show(c, people.get(i), u);
+        int over = 0;
+        while (over < markers.size() && !markers.get(over).spot && !markers.get(over).exit) show(c, markers.get(over++), u);
+        for (int i = 0; i < people.size(); i++) show(c, people.get(i), u);
+        for (int i = over; i < markers.size(); i++) show(c, markers.get(i), u);
         if (p.edges != null) {
             c.translate(-left, -top);
             float pad = 15 * u;
@@ -1936,6 +1919,7 @@ final class LevelHud {
             edge(c, p.edges[3], 0, h - p.edges[3].getHeight(), p.image.getHeight() + top - h - pad, u);
         }
         c.restore();
+        if (mx != LOST) image(c, s.art.get(MARIO), panel.left + left + mx, panel.top + top + mz, MARIO_TALL * u, .5f, .9f, paint, at);
     }
 
     private void bars(Canvas c, float wide, int colour) {
@@ -1963,42 +1947,78 @@ final class LevelHud {
 
     private static float slide(float at, float room) { return room <= 0 ? room / 2 : Math.max(0, Math.min(room, at)); }
 
+    private Marker put(List<Marker> all, Bitmap icon, float wx, float wy, float wz, float tall, boolean foot, boolean there, boolean alone) {
+        if (icon == null || wy <= LOST) return null;
+        Plan p = room;
+        Storeys g = scene.storeys.get(p.of);
+        float w = p.image.getWidth(), h = p.image.getHeight(), x = p.px(wx), y = p.py(wz);
+        boolean off = x < 0 || x > w || y < 0 || y > h, faint = off || g.hides(p, wx, wy, wz), faintBefore = before == null ? faint : off || g.hides(before, wx, wy, wz);
+        if (foot) {
+            x -= .1f * tall * icon.getWidth() / icon.getHeight();
+            y -= .45f * tall;
+        }
+        if (off) {
+            x = Math.max(tall / 2, Math.min(w - tall / 2, x));
+            y = Math.max(tall / 2, Math.min(h - tall / 2, y));
+        }
+        int storey = g.storey(wx, wy, wz, 0, 0);
+        Marker k = null;
+        for (int i = 0; i < all.size() && k == null && !alone; i++) {
+            Marker o = all.get(i);
+            if (!o.alone && o.icon == icon && o.storey == storey && Math.hypot(o.firstX - x, o.firstY - y) < HIDDEN * tall) k = o;
+        }
+        if (k == null) {
+            all.add(k = new Marker(icon, tall));
+            k.paint = paint;
+            k.firstX = x;
+            k.firstY = y;
+            k.storey = storey;
+            k.faint = k.faintBefore = true;
+            k.alone = alone;
+            k.n = 0;
+        }
+        if (there) {
+            k.n++;
+            k.x += (x - k.x) / k.n;
+            k.y += (y - k.y) / k.n;
+            k.faint &= faint;
+            k.faintBefore &= faintBefore;
+        }
+        return k;
+    }
+
+    private Marker put(Bitmap icon, LevelMap.Mark m, float tall, boolean foot, boolean there) { return put(markers, icon, m.x, m.y, m.z, tall * unit, foot, there, m.kind == LevelMap.EXIT); }
+
+    private static final java.util.Comparator<Marker> ORDER = (a, b) -> a.rank() != b.rank() ? a.rank() - b.rank() : Float.compare(a.y, b.y);
+
     private void mark(Scene s, float u) {
         Plan p = room;
-        Storeys g = s.storeys.get(p.of);
-        List<Marker> old = p.of == marked ? new ArrayList<>(markers) : new ArrayList<>();
-        marked = p.of;
-        float reach = PIN * u, floor = g.floors * p.scale * p.scale;
-        while (reach < 3 * PIN * u) {
-            markers.clear();
-            int n = spots(s, p, g, reach, u);
-            if (n <= CROWD || n * .785f * PIN * PIN * u * u <= CROWDED * floor) break;
-            reach *= 1.2f;
-        }
+        markers.clear();
         for (LevelMap.Mark m : p.of.marks) {
-            if (m.y <= LOST || !m.matters(state)) continue;
-            float x = p.px(m.x), y = p.py(m.z);
-            boolean got = state.flag(m.flag);
-            int n = markers.size();
-            if (m.kind == LevelMap.EXIT) {
-                Marker k = marker(s.art.get(EXIT), x, y, 26 * u, .5f, .5f);
+            boolean there = m.matters(state), got = state.flag(m.flag), left = there && !got;
+            if (m.kind == LevelMap.SPOT || m.kind == LevelMap.FIND && m.colour == 'S') {
+                Marker k = put(s.art.get(SPOT), m, PIN, false, left && shown[1] && (m.kind == LevelMap.SPOT || spoilers));
+                if (k != null) k.spot = true;
+            } else if (m.kind == LevelMap.EXIT && there) {
+                Marker k = put(s.art.get(EXIT), m, 26, false, true);
+                if (k == null) continue;
                 k.turn = 135 - Math.round(m.angle / 45) * 45;
                 k.exit = true;
-                k.door = m;
-                markers.add(k);
-            }
-            if (m.kind == LevelMap.THING && shown[2] && spoilers && !got) markers.add(marker(s.art.get(UNKNOWN), x, y, 54 * u, .6f, .95f));
-            if (m.kind == LevelMap.STAR && (spoilers || got)) markers.add(marker(star(s, m, got), x, y, 44 * u, .5f, .5f));
-            if (m.kind == LevelMap.SAVE && s.art.containsKey(SAVE)) {
-                Marker k = marker(s.art.get(SAVE), x, y, 32 * u, .5f, .5f);
+                signs(m, k, u);
+            } else if (m.kind == LevelMap.THING) put(s.art.get(UNKNOWN), m, 54, true, left && shown[2] && spoilers);
+            else if (m.kind == LevelMap.STAR) put(star(s, m, got), m, 44, false, there && (spoilers || got));
+            else if (m.kind == LevelMap.SAVE) {
+                Marker k = put(s.art.get(SAVE), m, 32, false, there);
+                if (k == null) continue;
                 k.heart = true;
                 k.paint = lit;
-                markers.add(k);
-            }
-            if (m.kind == LevelMap.BONUS && !got && s.art.containsKey(BONUS)) markers.add(marker(s.art.get(BONUS), x, y, 54 * u, .6f, .95f));
-            if (m.kind == LevelMap.HIDING && shown[0] && spoilers) markers.add(marker(s.art.get(toad(m.colour)), x, y, 60 * u, .6f, .95f));
-            if (markers.size() > n) markers.get(n).faint = g.hides(p, m.x, m.y, m.z);
+            } else if (m.kind == LevelMap.BONUS) put(s.art.get(BONUS), m, 54, true, left);
+            else if (m.kind == LevelMap.HIDING) put(s.art.get(toad(m.colour)), m, 60, true, there && shown[0] && spoilers);
+            else if (m.kind == LevelMap.SITE) put(sign(m.colour), m, SIGN_TALL, false, there);
+            else if (m.kind == LevelMap.FIND) put(sign(m.colour), m, SIGN_TALL, false, left && spoilers && shown[2]);
         }
+        markers.removeIf(k -> k.n == 0);
+        markers.sort(ORDER);
         int gates = 0;
         for (LevelMap.Pipe k : p.of.bars) if (k.matters(state)) gates++;
         bars = new float[4 * gates];
@@ -2026,167 +2046,40 @@ final class LevelHud {
         }
         dots = new float[way.size()];
         for (int i = 0; i < dots.length; i++) dots[i] = way.get(i);
-        for (Marker k : markers) {
-            float x = Math.max(PIN * u, Math.min(p.image.getWidth() - PIN * u, k.x)), y = Math.max(PIN * u, Math.min(p.image.getHeight() - PIN * u, k.y));
-            if (Math.hypot(x - k.x, y - k.y) > PIN * u) {
-                k.x = x;
-                k.y = y;
-                k.faint = true;
-            }
-            for (int i = 0; i < markers.size() && k.exit; i++) {
-                Marker o = markers.get(i);
-                float gap = (k.tall + o.tall) / 2, edge = k.tall / 2;
-                if (!o.spot || Math.hypot(o.x - k.x, o.y - k.y) >= gap) continue;
-                float ahead = (k.x - o.x) * k.outX() + (k.y - o.y) * k.outY(), besideX = k.x - o.x - ahead * k.outX(), besideY = k.y - o.y - ahead * k.outY();
-                float out = (float) Math.sqrt(Math.max(0, gap * gap - besideX * besideX - besideY * besideY));
-                k.x = Math.max(edge, Math.min(p.image.getWidth() - edge, o.x + besideX + k.outX() * out));
-                k.y = Math.max(edge, Math.min(p.image.getHeight() - edge, o.y + besideY + k.outY() * out));
-                float back = k.back(o.x, o.y, gap);
-                o.x -= k.outX() * back;
-                o.y -= k.outY() * back;
-            }
-            if (k.spot && k.n > 1) {
-                k.tall *= 1.25f;
-                k.count = text(Integer.toString(k.n), k.tall * .85f, NIGHT, 0xFFFFFF);
-            }
+    }
+
+    private void signs(LevelMap.Mark door, Marker exit, float u) {
+        float tall = SIGN_TALL * u, gap = SIGN_GAP * u, up = (exit.tall + tall) / 2 + gap, wide = -gap;
+        List<Marker> row = new ArrayList<>();
+        for (LevelMap.Mark m : room.of.marks) {
+            Bitmap b = m.kind == LevelMap.DOOR && m.x == door.x && m.y == door.y && m.z == door.z && m.matters(state) ? sign(m.colour) : null;
+            if (b == null) continue;
+            Marker k = new Marker(b, tall);
+            k.paint = paint;
+            k.faint = exit.faint;
+            k.faintBefore = exit.faintBefore;
+            k.alone = true;
+            k.y = exit.y + (exit.y < up + tall / 2 ? up : -up);
+            row.add(k);
+            wide += k.wide() + gap;
         }
-        signs(s, p, u);
-        for (Marker k : markers) {
-            k.reach = k.tall / 2;
-            k.strength = k.faint ? FAINT : 1;
-            for (Marker o : old)
-                if (o.icon == k.icon && Math.hypot(o.x - k.x, o.y - k.y) < PIN * u) {
-                    k.shownX = o.shownX;
-                    k.shownY = o.shownY;
-                    k.strength = o.strength;
-                }
+        float x = Math.max(0, Math.min(room.image.getWidth() - wide, exit.x - wide / 2));
+        for (Marker k : row) {
+            k.x = x + k.wide() / 2;
+            x += k.wide() + gap;
         }
+        markers.addAll(row);
     }
 
-    private void signs(Scene s, Plan p, float u) {
-        float tall = SIGN_TALL * u, apart = SIGN_GAP * u;
-        List<Marker> doors = new ArrayList<>(), row = new ArrayList<>();
-        for (Marker k : markers) if (k.exit) doors.add(k);
-        for (Marker k : doors) {
-            row.clear();
-            float wide = -apart;
-            for (LevelMap.Mark m : p.of.marks) {
-                if (m.kind != LevelMap.DOOR || m.x != k.door.x || m.y != k.door.y || m.z != k.door.z || !m.matters(state) || sign(m.colour) == null) continue;
-                Marker o = marker(s.art.get(sign(m.colour)), 0, 0, tall, .5f, .5f);
-                o.faint = k.faint;
-                row.add(o);
-                wide += o.wide() + apart;
-            }
-            if (row.isEmpty()) continue;
-            float w = p.image.getWidth(), h = p.image.getHeight(), least = Float.MAX_VALUE, bestX = 0, bestY = 0;
-            for (int turn = 0; turn < 3; turn++) {
-                float dx = turn == 0 ? k.outX() : turn == 1 ? k.outY() : -k.outY(), dy = turn == 0 ? k.outY() : turn == 1 ? -k.outX() : k.outX();
-                float away = Math.min(((k.tall + wide) / 2 + apart) / Math.max(.01f, Math.abs(dx)), ((k.tall + tall) / 2 + apart) / Math.max(.01f, Math.abs(dy)));
-                float x = Math.max(wide / 2, Math.min(w - wide / 2, k.x + dx * away)), y = Math.max(tall / 2, Math.min(h - tall / 2, k.y + dy * away));
-                float cost = turn;
-                if (turn > 0) cost += covered(k, x, y, wide, tall);
-                for (Marker o : markers) if (o != k) cost += covered(o, x, y, wide, tall);
-                if (cost >= least) continue;
-                least = cost;
-                bestX = x;
-                bestY = y;
-            }
-            float back = Math.max(0, k.tall / 2 + apart / 2 - Math.max(Math.abs(bestX - k.x) - wide / 2, Math.abs(bestY - k.y) - tall / 2));
-            k.x -= k.outX() * back;
-            k.y -= k.outY() * back;
-            float x = bestX - wide / 2;
-            for (Marker o : row) {
-                o.x = x + o.wide() / 2;
-                o.y = bestY;
-                x += o.wide() + apart;
-            }
-            markers.addAll(row);
-        }
-        for (LevelMap.Mark m : p.of.marks) {
-            boolean find = m.kind == LevelMap.FIND && spoilers && shown[m.colour == 'S' ? 1 : 2] && !state.flag(m.flag);
-            if (!find && m.kind != LevelMap.SITE || m.y <= LOST || !m.matters(state) || sign(m.colour) == null) continue;
-            Marker k = marker(s.art.get(sign(m.colour)), p.px(m.x), p.py(m.z), m.colour == 'S' ? PIN * u : tall, .5f, .5f);
-            if (find && again(k, u)) continue;
-            float least = Float.MAX_VALUE, x = Math.max(tall / 2, Math.min(p.image.getWidth() - tall / 2, k.x)), y = Math.max(tall / 2, Math.min(p.image.getHeight() - tall / 2, k.y));
-            for (int turn = 0; turn < 5; turn++) {
-                float tryX = x + (turn == 3 ? -tall : turn == 4 ? tall : 0), tryY = y + (turn == 1 ? -tall : turn == 2 ? tall : 0), cost = turn;
-                if (tryX < tall / 2 || tryY < tall / 2 || tryX > p.image.getWidth() - tall / 2 || tryY > p.image.getHeight() - tall / 2) continue;
-                for (Marker o : markers) cost += covered(o, tryX, tryY, k.wide(), tall);
-                if (cost >= least) continue;
-                least = cost;
-                k.x = tryX;
-                k.y = tryY;
-            }
-            k.faint = s.storeys.get(p.of).hides(p, m.x, m.y, m.z);
-            markers.add(k);
-        }
-    }
-
-    private boolean again(Marker k, float u) {
-        for (Marker o : markers)
-            if (o.icon == k.icon && Math.hypot(o.x - k.x, o.y - k.y) < k.tall) {
-                o.count = text(Integer.toString(++o.n), 34 * u, 0xFFFFFF, 0);
-                return true;
-            }
-        return false;
-    }
-
-    private static float covered(Marker o, float x, float y, float wide, float tall) {
-        float w = Math.min(o.x + o.wide() / 2, x + wide / 2) - Math.max(o.x - o.wide() / 2, x - wide / 2), h = Math.min(o.y + o.tall / 2, y + tall / 2) - Math.max(o.y - o.tall / 2, y - tall / 2);
-        return w <= 0 || h <= 0 ? 0 : 100 * w * h / Math.min(wide * tall, o.wide() * o.tall);
-    }
-
-    private int spots(Scene s, Plan p, Storeys g, float reach, float u) {
-        int n = 0;
-        for (LevelMap.Mark m : p.of.marks) {
-            if (m.kind != LevelMap.SPOT || m.y <= LOST || state.flag(m.flag) || !m.matters(state) || !shown[1]) continue;
-            float x = p.px(m.x), y = p.py(m.z);
-            int storey = g.storey(m.x, m.y, m.z, 0, 0);
-            boolean faint = g.hides(p, m.x, m.y, m.z);
-            Marker k = joined(markers, n, s.art.get(SPOT), x, y, reach, storey);
-            if (k == null) {
-                k = marker(s.art.get(SPOT), x, y, PIN * u, .5f, .5f);
-                k.spot = k.faint = true;
-                k.storey = storey;
-                markers.add(n++, k);
-            }
-            k.faint &= faint;
-        }
-        return n;
-    }
-
-    private Marker marker(Bitmap icon, float x, float y, float tall, float ax, float ay) {
-        Marker k = new Marker();
-        k.n = 1;
-        k.icon = icon;
-        k.paint = paint;
-        k.tall = tall;
-        k.x = x + (.5f - ax) * tall * icon.getWidth() / icon.getHeight();
-        k.y = y + (.5f - ay) * tall;
-        return k;
-    }
-
-    private static Marker joined(List<Marker> all, int count, Bitmap icon, float x, float y, float reach, int storey) {
-        for (int i = 0; i < count; i++) {
-            Marker k = all.get(i);
-            if (k.icon != icon || k.storey != storey || Math.hypot(k.x - x, k.y - y) >= reach) continue;
-            k.n++;
-            k.x += (x - k.x) / k.n;
-            k.y += (y - k.y) / k.n;
-            return k;
-        }
-        return null;
-    }
-
-    private String sign(LevelMap.Person who) {
+    private Bitmap sign(LevelMap.Person who) {
         while (who != null && !who.matters(state)) who = who.next;
         return who == null ? null : sign(who.kind);
     }
 
-    private String sign(char kind) {
+    private Bitmap sign(char kind) {
         String[] figure = figure(kind);
         String icon = kind == 'c' ? CARDS : figure == null ? toad(kind) : figure[0].startsWith("DisposObject/") ? "" + kind : named(figure);
-        return scene.art.containsKey(icon) ? icon : null;
+        return scene.art.get(icon);
     }
 
     private boolean sought(LevelMap.Room r) {
@@ -2198,31 +2091,24 @@ final class LevelHud {
         return false;
     }
 
-    private void crowd(Scene s, Plan p, float u) {
-        int was = crowd;
-        crowd = 0;
+    private void crowd(Scene s, float u) {
+        people.clear();
         healing = false;
-        if (p.of != here) return;
-        Storeys g = s.storeys.get(here);
+        if (room.of != here) return;
+        List<Person> was = stood;
+        stood = new ArrayList<>();
         for (int i = 0; i < state.people(); i++) {
             float x = state.personX(i), y = personY(i), z = state.personZ(i);
             if (here.side && y > LOST) {
                 z = -y;
                 y = 0;
             }
-            String icon = shown[0] ? sign(here.people.get(state.person(i))) : null;
-            if (icon != null && y > LOST) stand(p, g, s.art.get(icon), x, y, z, 60 * u, .1f, .45f, was, u);
-            if (healer(i)) heal(s, p, g, x, y, z, was, u);
+            if (shown[0]) stand(was, sign(here.people.get(state.person(i))), x, y, z, 60 * u, true);
+            if (healer(i)) heal(s, was, x, y, z, u);
         }
-        for (LevelMap.Mark m : here.marks) {
-            String icon = shown[0] && m.kind == LevelMap.STANDING && m.matters(state) ? sign(m.colour) : null;
-            if (icon != null) stand(p, g, s.art.get(icon), m.x, m.y, m.z, 60 * u, .1f, .45f, was, u);
-        }
-        for (LevelMap.Healing h : here.healing) if (h.fixed() && h.matters(state)) heal(s, p, g, h.x, h.y, h.z, was, u);
-        for (int i = 0; i < crowd; i++) {
-            Marker k = people.get(i);
-            k.count = k.n > 1 ? text(Integer.toString(k.n), 34 * u, 0xFFFFFF, 0) : null;
-        }
+        for (LevelMap.Mark m : here.marks) if (shown[0] && m.kind == LevelMap.STANDING && m.matters(state)) stand(was, sign(m.colour), m.x, m.y, m.z, 60 * u, true);
+        for (LevelMap.Healing h : here.healing) if (h.fixed() && h.matters(state)) heal(s, was, h.x, h.y, h.z, u);
+        people.sort(ORDER);
     }
 
     private boolean healer(int i) {
@@ -2237,99 +2123,38 @@ final class LevelHud {
         return false;
     }
 
-    private void heal(Scene s, Plan p, Storeys g, float x, float y, float z, int was, float u) {
+    private void heal(Scene s, List<Person> was, float x, float y, float z, float u) {
         healing = true;
-        if (s.art.containsKey(HEART)) stand(p, g, s.art.get(HEART), x, y, z, HEART_TALL * u, 0, 0, was, u);
+        Marker k = stand(was, s.art.get(HEART), x, y, z, HEART_TALL * u, false);
+        if (k != null) k.heart = true;
     }
 
-    private void stand(Plan p, Storeys g, Bitmap icon, float wx, float wy, float wz, float tall, float left, float up, int was, float u) {
-        float px = p.px(wx), py = p.py(wz), w = p.image.getWidth(), h = p.image.getHeight(), edge = .6f * tall;
-        float x = Math.max(edge, Math.min(w - edge, px - left * tall)), y = Math.max(edge, Math.min(h - edge, py - up * tall));
-        int storey = g.storey(wx, wy, wz, 0, 0);
-        boolean faint = px < 0 || px > w || py < 0 || py > h || g.hides(p, wx, wy, wz);
-        Marker same = joined(people, crowd, icon, x, y, 50 * u * gather, storey);
-        if (same != null) {
-            same.faint &= faint;
-            return;
+    private Marker stand(List<Person> was, Bitmap icon, float x, float y, float z, float tall, boolean foot) {
+        long now = System.nanoTime();
+        Person who = new Person(icon, x, z, was.isEmpty() ? now - SETTLED : now);
+        for (Person o : was) if (o.icon == icon && Math.hypot(o.x - x, o.z - z) * room.scale < 2 * unit && !stood.contains(o)) {
+            who = o;
+            break;
         }
-        if (crowd == people.size()) people.add(new Marker());
-        Marker k = people.get(crowd++);
-        if (crowd > was || Math.hypot(k.x - x, k.y - y) > 80 * u) {
-            k.shownX = LOST;
-            k.strength = faint ? FAINT : 1;
-        }
-        k.storey = storey;
-        k.faint = faint;
-        k.icon = icon;
-        k.heart = icon == scene.art.get(HEART);
-        k.paint = paint;
-        k.tall = tall;
-        k.reach = tall * .45f;
-        k.x = x;
-        k.y = y;
-        k.n = 1;
-    }
-
-    private Marker any(int i) { return i < markers.size() ? markers.get(i) : people.get(i - markers.size()); }
-
-    private void place(Plan p, float u, float dt) {
-        int all = markers.size() + crowd;
-        float hx = mx, hy = mz - HEAD_UP * u;
-        for (int i = 0; i < all; i++) {
-            Marker k = any(i);
-            k.strength = DrcExtend.lerp(k.strength, k.faint ? FAINT : 1, Math.min(1, dt / STOREY_FADE * 2));
-            float x = k.x, y = k.y, room = HEAD * u + k.reach;
-            boolean near = mx != LOST && Math.hypot(x - hx, y - hy) < room;
-            if (near || i >= markers.size()) {
-                float edge = i < markers.size() ? k.reach : .6f * k.tall;
-                for (int turn = 0; turn < 6; turn++) {
-                    float far = (float) Math.hypot(x - hx, y - hy);
-                    if (mx != LOST && far < room) {
-                        x = far < 1 ? hx : hx + (x - hx) * room / far;
-                        y = far < 1 ? hy + room : hy + (y - hy) * room / far;
-                    }
-                    for (int j = 0; j < all; j++) {
-                        Marker o = any(j);
-                        if (o == k || (k.exit ? o.exit : turn > 3 && !o.exit)) continue;
-                        if (o.exit && turn < 2) {
-                            float back = o.back(x, y, (k.tall + o.tall) / 2);
-                            x -= o.outX() * back;
-                            y -= o.outY() * back;
-                            continue;
-                        }
-                        float gap = o.exit ? (k.tall + o.tall) / 2 : .85f * (k.reach + o.reach), d = (float) Math.hypot(x - o.nowX(), y - o.nowY());
-                        if (d >= gap || d < 1) continue;
-                        x += (x - o.nowX()) * (gap - d) / d;
-                        y += (y - o.nowY()) * (gap - d) / d;
-                    }
-                    x = Math.max(edge, Math.min(p.image.getWidth() - edge, x));
-                    y = Math.max(edge, Math.min(p.image.getHeight() - edge, y));
-                }
-            }
-            if (k.shownX == LOST) {
-                k.shownX = x;
-                k.shownY = y;
-                continue;
-            }
-            float dx = x - k.shownX, dy = y - k.shownY, far = (float) Math.hypot(dx, dy);
-            float share = far < .1f ? 1 : Math.min(Math.min(1, dt * 10), 360 * u * dt / far);
-            k.shownX += dx * share;
-            k.shownY += dy * share;
-        }
+        stood.add(who);
+        return put(people, icon, who.x, y, who.z, tall, foot, true, now - who.since < SETTLED);
     }
 
     private void show(Canvas c, Marker k, float u) {
-        paint.setAlpha(Math.round(255 * k.strength));
-        dark.setAlpha(Math.round(255 * k.strength * k.strength));
+        float strength = DrcExtend.lerp(k.faintBefore ? FAINT : 1, k.faint ? FAINT : 1, fade);
+        paint.setAlpha(Math.round(255 * strength));
+        lit.setAlpha(Math.round(255 * strength));
+        dark.setAlpha(Math.round(255 * strength * strength));
         if (k.turn != 0) {
             c.save();
-            c.rotate(k.turn, k.shownX, k.shownY);
+            c.rotate(k.turn, k.x, k.y);
         }
-        if (k.spot || k.heart) image(c, k.icon, k.shownX, k.shownY, k.tall + PIN * .22f * u, .5f, .5f, dark, at);
-        image(c, k.icon, k.shownX, k.shownY, k.tall, .5f, .5f, k.paint, at);
+        if (k.spot || k.heart) image(c, k.icon, k.x, k.y, k.tall + PIN * .22f * u, .5f, .5f, dark, at);
+        image(c, k.icon, k.x, k.y, k.tall, .5f, .5f, k.paint, at);
         if (k.turn != 0) c.restore();
-        if (k.count != null && k.spot) image(c, k.count, k.shownX, k.shownY, k.tall * .85f, .5f, .5f, paint, at);
-        else if (k.count != null) image(c, k.count, k.shownX + 20 * u, k.shownY + 17 * u, 34 * u, .5f, .5f, paint, at);
+        float tall = (k.spot ? .85f * PIN : 34) * u;
+        Bitmap number = k.n < 2 ? null : k.spot ? text(Integer.toString(k.n), tall, NIGHT, 0xFFFFFF) : text(Integer.toString(k.n), tall, 0xFFFFFF, 0);
+        if (number != null) image(c, number, k.spot ? k.x : k.x + 20 * u, k.spot ? k.y : k.y + 17 * u, tall, .5f, .5f, paint, at);
         paint.setAlpha(255);
         dark.setAlpha(255);
     }
@@ -2405,11 +2230,10 @@ final class LevelHud {
         List<Bitmap> row = new ArrayList<>();
         float tall = SMALL_SIGN * u, wide = -SIGN_GAP * u;
         for (LevelMap.Mark m : r.marks) {
-            String icon = m.kind == LevelMap.SITE && m.matters(state) ? sign(m.colour) : null;
-            if (icon == null) continue;
-            if (row.contains(s.art.get(icon))) continue;
-            row.add(s.art.get(icon));
-            wide += tall * s.art.get(icon).getWidth() / s.art.get(icon).getHeight() + SIGN_GAP * u;
+            Bitmap icon = m.kind == LevelMap.SITE && m.matters(state) ? sign(m.colour) : null;
+            if (icon == null || row.contains(icon)) continue;
+            row.add(icon);
+            wide += tall * icon.getWidth() / icon.getHeight() + SIGN_GAP * u;
         }
         x -= wide / 2;
         for (Bitmap b : row) {
@@ -2493,7 +2317,6 @@ final class LevelHud {
 
     void up(float x, float y) {
         if (filters[pressed].contains(x, y)) shown[pressed] = !shown[pressed];
-        peopleIn = 0;
         drop();
     }
 

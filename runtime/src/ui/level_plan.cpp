@@ -523,7 +523,6 @@ Storeys::Storeys(const Room& r) : kinds_(r.kinds) {
         high_.push_back(h.y);
     }
     for (int c = 0; c < w_ * d_; c++) first_[c + 1] += first_[c];
-    for (int c = 0; c < w_ * d_; c++) floors_ += next(c, first_[c]) < first_[c + 1];
     divide();
 }
 
@@ -683,7 +682,7 @@ AreaKind usual(const double (&size)[level_map::DeepSand + 1]) {
 }
 
 Plan room_plan(const Room& r, const Storeys& storeys, int storey, int area, AreaKind usual, float w, float h, float u) {
-    return plan_of(r, extent(r), kAreas[area], w, h, 15 * u, 36 * u, kNearest * u, kLargestScale * u + 1, kSteps, u, usual, &storeys, storey);
+    return plan_of(r, extent(r), kAreas[area], w, h, 15 * u, 60 * u, kNearest * u, kLargestScale * u + 1, kSteps, u, usual, &storeys, storey);
 }
 
 std::array<ImagePtr, 4> edges(const Raster& back, float x, float y, float w, float h, float wide) {

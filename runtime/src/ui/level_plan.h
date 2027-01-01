@@ -67,7 +67,6 @@ public:
     static constexpr float kSlack = 1;
     explicit Storeys(const Room& room);
     const std::vector<float>& cuts() const { return cuts_; }
-    int floors() const { return floors_; }
     void top(double (&size)[level_map::DeepSand + 1]) const;
     int storey(float x, float y, float z, int was, float slack) const;
     bool hides(const Plan& plan, float x, float y, float z) const;
@@ -80,7 +79,7 @@ private:
 
     std::vector<level_map::AreaKind> kinds_;
     float x0_ = 0, z0_ = 0;
-    int w_ = 0, d_ = 0, floors_ = 0;
+    int w_ = 0, d_ = 0;
     std::vector<int> first_, face_;
     std::vector<float> high_, base_, cuts_;
 };
