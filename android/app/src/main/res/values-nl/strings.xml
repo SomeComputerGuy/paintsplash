@@ -170,17 +170,17 @@
     <string name="opt_level_map_all">Alles op de kaart tonen</string>
     <string name="opt_level_map_all_hint">Toont ook plekken en voorwerpen die je nog niet hebt gevonden. Uit: ze blijven verborgen.</string>
     <string-array name="level_map_signs">
-        <item>Wat de tekens betekenen</item>
-        <item>Twee keer dezelfde letter: de twee uiteinden van één weg</item>
-        <item>Cijfer: het nummer van de kamer</item>
-        <item>Donkerrode balk: nu nog dicht. Verdwijnt als de weg open is.</item>
-        <item>Streepjeslijn eromheen: een brug of trede die er nog niet is</item>
-        <item>Stippellijn: hier wordt Mario meegenomen</item>
-        <item>Pijl: maar één kant op</item>
-        <item>Oranje pijl: de weg uit het level</item>
-        <item>Donker “?”: leidt naar een kamer die je nog niet hebt gevonden</item>
-        <item>Witte stip met een cijfer: zoveel witte vlekken dicht bij elkaar</item>
-        <item>Schaar: hier kun je iets uitknippen</item>
+        <item>Kaartuitleg</item>
+        <item>Gelijke letters zijn verbonden</item>
+        <item>Kamernummer</item>
+        <item>Nog geblokkeerd</item>
+        <item>Brug of trede ontbreekt</item>
+        <item>Hier kun je meerijden</item>
+        <item>Eenrichtingsweg</item>
+        <item>Uitgang</item>
+        <item>Onverkende kamer</item>
+        <item>Meerdere kleurloze plekken</item>
+        <item>Hier kun je knippen</item>
     </string-array>
     <string name="opt_map_fps">Framerate van de kaart</string>
     <string name="opt_map_fps_hint">60 beweegt vloeiender. 30 bespaart stroom.</string>

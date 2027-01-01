@@ -174,17 +174,17 @@
     <string name="opt_level_map_all">Mostra tutto sulla mappa</string>
     <string name="opt_level_map_all_hint">Mostra anche zone e oggetti che non hai ancora trovato. No: restano nascosti.</string>
     <string-array name="level_map_signs">
-        <item>Cosa significano i segni</item>
-        <item>La stessa lettera due volte: le due estremità di un passaggio</item>
-        <item>Numero: il numero della stanza</item>
-        <item>Barra rosso scuro: chiuso per ora. Sparisce quando il passaggio è aperto.</item>
-        <item>Contorno tratteggiato: un ponte o un gradino che non c\'è ancora</item>
-        <item>Linea a puntini: qui Mario viene trasportato</item>
-        <item>Freccia: solo in un senso</item>
-        <item>Freccia arancione: l\'uscita dal livello</item>
-        <item>«?» scuro: porta a una stanza che non hai ancora trovato</item>
-        <item>Punto bianco con un numero: altrettante macchie bianche vicine tra loro</item>
-        <item>Forbici: qui puoi fare un ritaglio</item>
+        <item>Guida alla mappa</item>
+        <item>Le lettere uguali sono collegate</item>
+        <item>Numero della stanza</item>
+        <item>Bloccato per ora</item>
+        <item>Manca un ponte o un gradino</item>
+        <item>Sali e fatti portare!</item>
+        <item>Senso unico</item>
+        <item>Uscita dal livello</item>
+        <item>Stanza inesplorata</item>
+        <item>Più zone incolori</item>
+        <item>Qui puoi ritagliare</item>
     </string-array>
     <string name="opt_map_fps">Frequenza dei fotogrammi della mappa</string>
     <string name="opt_map_fps_hint">60 è più fluido. 30 risparmia energia.</string>

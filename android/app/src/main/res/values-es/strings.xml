@@ -174,17 +174,17 @@
     <string name="opt_level_map_all">Mostrar todo en el mapa</string>
     <string name="opt_level_map_all_hint">Muestra también zonas y objetos que aún no has encontrado. No: siguen ocultos.</string>
     <string-array name="level_map_signs">
-        <item>Qué significan los signos</item>
-        <item>La misma letra dos veces: los dos extremos de un camino</item>
-        <item>Número: el número de la sala</item>
-        <item>Barra rojo oscuro: cerrado por ahora. Desaparece cuando el camino está abierto.</item>
-        <item>Contorno discontinuo: un puente o escalón que aún no está</item>
-        <item>Línea de puntos: Mario es transportado por aquí</item>
-        <item>Flecha: solo en un sentido</item>
-        <item>Flecha naranja: la salida del nivel</item>
-        <item>«?» oscuro: lleva a una sala que aún no has encontrado</item>
-        <item>Punto blanco con un número: esa cantidad de manchas blancas muy juntas</item>
-        <item>Tijeras: aquí puedes hacer un recorte</item>
+        <item>Guía del mapa</item>
+        <item>Las letras iguales se conectan</item>
+        <item>Número de sala</item>
+        <item>Bloqueado por ahora</item>
+        <item>Falta un puente o escalón</item>
+        <item>¡Sube y déjate llevar!</item>
+        <item>Sentido único</item>
+        <item>Salida del nivel</item>
+        <item>Sala sin explorar</item>
+        <item>Varias zonas incoloras</item>
+        <item>Aquí puedes recortar</item>
     </string-array>
     <string name="opt_map_fps">Tasa de fotogramas del mapa</string>
     <string name="opt_map_fps_hint">60 se mueve con más fluidez. 30 ahorra batería.</string>

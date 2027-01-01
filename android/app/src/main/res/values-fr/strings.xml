@@ -174,17 +174,17 @@
     <string name="opt_level_map_all">Tout afficher sur la carte</string>
     <string name="opt_level_map_all_hint">Affiche aussi les zones et les objets pas encore trouvés. Non : ils restent cachés.</string>
     <string-array name="level_map_signs">
-        <item>Signification des signes</item>
-        <item>Deux fois la même lettre : les deux bouts d\'un passage</item>
-        <item>Chiffre : le numéro de la salle</item>
-        <item>Barre rouge foncé : fermé pour l\'instant. Elle disparaît quand le passage est ouvert.</item>
-        <item>Contour en tirets : un pont ou une marche qui n\'est pas encore là</item>
-        <item>Ligne de points : Mario est transporté ici</item>
-        <item>Flèche : sens unique</item>
-        <item>Flèche orange : la sortie du niveau</item>
-        <item>« ? » sombre : mène à une salle que vous n\'avez pas encore trouvée</item>
-        <item>Point blanc avec un chiffre : autant de taches blanches proches les unes des autres</item>
-        <item>Ciseaux : vous pouvez faire un découpage ici</item>
+        <item>Guide de la carte</item>
+        <item>Lettres identiques reliées</item>
+        <item>Numéro de la salle</item>
+        <item>Bloqué pour l\'instant</item>
+        <item>Il manque un pont ou une marche</item>
+        <item>Montez à bord !</item>
+        <item>Sens unique</item>
+        <item>Sortie du niveau</item>
+        <item>Salle inexplorée</item>
+        <item>Plusieurs taches blanches</item>
+        <item>Découpage possible</item>
     </string-array>
     <string name="opt_map_fps">Fréquence d\'images de la carte</string>
     <string name="opt_map_fps_hint">60 est plus fluide. 30 économise la batterie.</string>

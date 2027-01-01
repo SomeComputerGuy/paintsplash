@@ -174,17 +174,17 @@
     <string name="opt_level_map_all">Alles auf der Karte zeigen</string>
     <string name="opt_level_map_all_hint">Zeigt auch Orte und Gegenstände, die du noch nicht gefunden hast. Aus: Sie bleiben verborgen.</string>
     <string-array name="level_map_signs">
-        <item>Was die Zeichen bedeuten</item>
-        <item>Zweimal derselbe Buchstabe: die beiden Enden eines Weges</item>
-        <item>Zahl: die Nummer des Raums</item>
-        <item>Dunkelroter Balken: noch zu. Er verschwindet, wenn der Weg offen ist.</item>
-        <item>Gestrichelter Umriss: eine Brücke oder Stufe, die noch nicht da ist</item>
-        <item>Gepunktete Linie: Hier wird Mario getragen</item>
-        <item>Pfeil: nur in eine Richtung</item>
-        <item>Oranger Pfeil: der Weg aus dem Level</item>
-        <item>Dunkles „?“: führt in einen Raum, den du noch nicht gefunden hast</item>
-        <item>Weißer Punkt mit Zahl: so viele weiße Flecken dicht beieinander</item>
-        <item>Schere: Hier kannst du etwas ausschneiden</item>
+        <item>Kartenhilfe</item>
+        <item>A führt zu A</item>
+        <item>Raumnummer</item>
+        <item>Noch versperrt</item>
+        <item>Brücke oder Stufe fehlt</item>
+        <item>Hier kannst du mitfahren</item>
+        <item>Nur in eine Richtung</item>
+        <item>Ausgang</item>
+        <item>Unerforschter Raum</item>
+        <item>Mehrere Farblos-Flecken</item>
+        <item>Hier ausschneiden</item>
     </string-array>
     <string name="opt_map_fps">Bildrate der Karte</string>
     <string name="opt_map_fps_hint">60 bewegt sich flüssiger. 30 spart Strom.</string>
