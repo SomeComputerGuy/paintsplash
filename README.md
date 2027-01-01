@@ -104,6 +104,7 @@ Every computer also needs a graphics driver with Vulkan.
 **Played on:**
 - **AYN Thor** (the device we develop on)
 - **NVIDIA Shield TV Pro** (2019)
+- **Orange Pi 5** with Linux
 - **Google Pixel 10 and 11**
 - **A Windows PC** with Intel graphics
 - **Linux** with Intel and NVIDIA graphics (run by us)
@@ -498,7 +499,7 @@ Stuck, or found a bug? [Open an issue](https://github.com/SomeComputerGuy/paints
 
 ## Thanks
 
-Paint Splash builds on ZeldaWWHDRecomp, its Android port, WindWakerHD-Android-Plus, Cemu, Mesa and Color-Splash-Reshuffled. Thank you!
+Paint Splash builds on ZeldaWWHDRecomp, its Android port, WindWakerHD-Android-Plus, Cemu, Mesa, Recolored and Color-Splash-Reshuffled. Thank you!
 
 <details>
 <summary>Everything it builds on</summary>
@@ -508,16 +509,19 @@ Paint Splash builds on ZeldaWWHDRecomp, its Android port, WindWakerHD-Android-Pl
 - [Nycolazs/WindWakerHD-Android-Plus](https://github.com/Nycolazs/WindWakerHD-Android-Plus) (MPL-2.0): the interpolation started from this project, and several renderer and GPU driver fixes.
 - [Cemu](https://github.com/cemu-project/Cemu) (MPL-2.0, `runtime/third_party/cemu/LICENSE.txt`): the GPU address library and the shader decompiler are vendored; `runtime/src/espresso_fp.c` and parts of the OS layer follow Cemu.
 - [Mesa](https://www.mesa3d.org/) (MIT): the bundled Turnip driver (notices in `runtime/third_party/mesa-turnip/LICENSE`), built from commit `995ba81455` by `tools/android/build-turnip.sh` with the three patches in `tools/android/turnip/patches` (all MIT):
-  - Two tell it how newer Qualcomm chips store images
-  - One stops an error the graphics chip reports for every frame on Adreno 7xx
+  - Two tell it how newer Qualcomm chips store images: one by Hugo223, with a part by [Benau](https://github.com/Benau/mesa), and one of our own
+  - One by mleo2003 stops an error the graphics chip reports for every frame on Adreno 7xx
 - [Color-Splash-Reshuffled](https://github.com/L5050/Color-Splash-Reshuffled) (GPL-3.0; `cs-headers` MIT): inspiration and reference for the built-in challenge, quality-of-life and cheat options.
-- [Recolored](https://github.com/Flunnk/Recolored) (MPL-2.0): the drawing of the controller buttons in `runtime/src/button_art.cpp`, and how Windows is asked about HDR in `runtime/src/desktop/windows_hdr.cpp`.
+- [Recolored](https://github.com/Flunnk/Recolored) (MPL-2.0): the drawing of the controller buttons in `runtime/src/button_art.cpp`, and how Windows is asked about HDR in `runtime/src/desktop/windows_hdr.cpp`. Also the way to find the sun's shadow maps, and ideas for the title screen and the battle card menu.
+- [Color-Splash-NX](https://github.com/BlackDes1/Color-Splash-NX) (MPL-2.0): ideas for the battle card menu.
+- [Project-Lumen-Etherion](https://github.com/Kaito-Shirakumo/Project-Lumen-Etherion) (MPL-2.0): where several won cards are placed.
+- [Color_Splash_AP](https://github.com/SgtKalamari/Color_Splash_AP) (MIT), the Archipelago randomizer: the places in the game that decide whether you can leave a level.
 - The Color Splash "Improve Performance" Cemu graphic pack (CC0-1.0, `licenses/LICENSE-CC0.txt`): the built-in performance fix.
 
 **Libraries:**
 - **In `runtime/third_party/`:** [{fmt}](https://github.com/fmtlib/fmt) (MIT), [Zstandard](https://github.com/facebook/zstd) (BSD-3-Clause), [SMAA](https://github.com/iryoku/smaa) (MIT), [FidelityFX Super Resolution 1](https://github.com/GPUOpen-Effects/FidelityFX-FSR) (MIT) and LZMA SDK (public domain)
 - **Downloaded by the build:** glslang, Vulkan Memory Allocator, volk, libadrenotools, libarchive, XZ Utils and LLVM
-- **Also for computers:** SDL (Zlib), FFmpeg (LGPL-2.1-or-later) and stb_truetype
+- **Also for computers:** SDL (Zlib), FFmpeg (LGPL-2.1-or-later), stb_truetype, zlib (Windows) and the [AppImage runtime](https://github.com/AppImage/type2-runtime) (MIT, Linux)
 - **Also in the Flatpak:** the Vulkan layer of [gamescope](https://github.com/ValveSoftware/gamescope) (BSD-2-Clause), for HDR in the Steam Deck's Game Mode; its license texts are in the Flatpak's `licenses.txt`
 - **Also for the Mac:** MoltenVK (Apache-2.0)
 
