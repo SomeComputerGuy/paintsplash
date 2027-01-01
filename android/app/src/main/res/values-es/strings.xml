@@ -196,7 +196,7 @@
     <string name="opt_import_hint">Los recupera de un archivo de copia. Tú eliges qué sustituir.</string>
     <string name="opt_import_aside">Tu partida de antes de una restauración o de una partida nueva</string>
     <string name="opt_kept_saves">Partidas anteriores</string>
-    <string name="opt_kept_saves_hint">Cada vez que guardas en el juego se conserva la partida anterior: las cinco últimas. Aquí puedes recuperar una.</string>
+    <string name="opt_kept_saves_hint">Cada vez que guardas en el juego se conserva la partida anterior. Quedan cinco, desde recientes hasta mucho más antiguas. Aquí puedes recuperar una.</string>
     <string name="opt_new_game">Empezar una partida nueva</string>
     <string name="opt_new_game_hint">Tu partida pasa a «Partidas anteriores» y se queda siempre allí. El juego se reinicia desde el principio.</string>
     <string name="new_game_title">¿Empezar una partida nueva?</string>

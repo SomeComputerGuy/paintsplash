@@ -192,7 +192,7 @@
     <string name="opt_import_hint">Recupera-os de um ficheiro de cópia. Escolhes o que é substituído.</string>
     <string name="opt_import_aside">O teu jogo guardado de antes de uma reposição ou de um novo jogo</string>
     <string name="opt_kept_saves">Jogos guardados anteriores</string>
-    <string name="opt_kept_saves_hint">Sempre que guardas no jogo, o jogo guardado anterior é mantido: os últimos cinco. Aqui podes recuperar um.</string>
+    <string name="opt_kept_saves_hint">Sempre que guardas no jogo, o jogo guardado anterior é mantido. Ficam cinco, dos recentes aos muito mais antigos. Aqui podes recuperar um.</string>
     <string name="opt_new_game">Começar um novo jogo</string>
     <string name="opt_new_game_hint">O teu jogo guardado passa para «Jogos guardados anteriores» e fica sempre lá. O jogo reinicia do princípio.</string>
     <string name="new_game_title">Começar um novo jogo?</string>

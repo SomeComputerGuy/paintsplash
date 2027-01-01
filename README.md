@@ -263,7 +263,7 @@ The first time you open Paint Splash, it asks whether to check for updates each 
 - **TV game mode (ALLM):** on Android, the app asks the TV to switch to its game mode, so your button presses show up sooner. This works if your TV and your device support it
 - **Frame rate:** smoother if your device can keep up, up to 240 fps
 - **Cutouts on the top screen**
-- **Saves:** save states, picking up right where you left off, your last five game saves to go back to, and a new game at any time with your present save kept
+- **Saves:** save states, picking up right where you left off, five earlier game saves to go back to, from minutes to days old, and a new game at any time with your present save kept
 - **Backups and safety:** backups of your save and settings in one file, a game save brought in from the Cemu emulator, a restart button, and a safe mode if something goes wrong
 - **Volumes:** music, effects, background sounds and the GamePad speaker, each on its own
 - **Menus:** the game's own art, music and sounds

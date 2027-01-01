@@ -200,7 +200,7 @@
     <string name="opt_import_hint">Brings them back from a backup file. You choose what to replace.</string>
     <string name="opt_import_aside">Your save from before a restore or a new game</string>
     <string name="opt_kept_saves">Earlier saves</string>
-    <string name="opt_kept_saves_hint">Each time you save in the game, the save before it is kept. The last five stay. Here you can bring one back.</string>
+    <string name="opt_kept_saves_hint">Each time you save in the game, the save before it is kept. Five of them stay, from recent to much older ones. Here you can bring one back.</string>
     <string name="opt_new_game">Start a new game</string>
     <string name="opt_new_game_hint">Your save goes to Earlier saves and always stays there. The game restarts from the beginning.</string>
     <string name="new_game_title">Start a new game?</string>

@@ -196,7 +196,7 @@
     <string name="opt_import_hint">バックアップファイルから戻します。何を置き換えるかを選べます</string>
     <string name="opt_import_aside">復元または新しいゲームの前のセーブデータ</string>
     <string name="opt_kept_saves">以前のセーブデータ</string>
-    <string name="opt_kept_saves_hint">ゲーム内でセーブするたびに、その前のセーブデータを残します（最新の5つ）。ここから戻せます。</string>
+    <string name="opt_kept_saves_hint">ゲーム内でセーブするたびに、その前のセーブデータを残します。新しいものからずっと前のものまで、5つが残ります。ここから戻せます。</string>
     <string name="opt_new_game">はじめから遊ぶ</string>
     <string name="opt_new_game_hint">今のセーブデータは「以前のセーブデータ」に移り、ずっと残ります。ゲームは再起動して最初から始まります。</string>
     <string name="new_game_title">はじめから遊びますか？</string>

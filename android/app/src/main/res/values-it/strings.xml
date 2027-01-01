@@ -196,7 +196,7 @@
     <string name="opt_import_hint">Li recupera da un file di backup. Scegli tu cosa sostituire.</string>
     <string name="opt_import_aside">Il tuo salvataggio di prima di un ripristino o di una nuova partita</string>
     <string name="opt_kept_saves">Salvataggi precedenti</string>
-    <string name="opt_kept_saves_hint">A ogni salvataggio nel gioco viene conservato quello precedente: gli ultimi cinque. Qui puoi riprenderne uno.</string>
+    <string name="opt_kept_saves_hint">A ogni salvataggio nel gioco viene conservato quello precedente. Ne restano cinque, da recenti a molto più vecchi. Qui puoi riprenderne uno.</string>
     <string name="opt_new_game">Inizia una nuova partita</string>
     <string name="opt_new_game_hint">Il tuo salvataggio passa in «Salvataggi precedenti» e ci resta sempre. Il gioco si riavvia dall\'inizio.</string>
     <string name="new_game_title">Iniziare una nuova partita?</string>

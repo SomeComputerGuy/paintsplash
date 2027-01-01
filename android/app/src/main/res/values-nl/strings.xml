@@ -192,7 +192,7 @@
     <string name="opt_import_hint">Haalt ze terug uit een back-upbestand. Je kiest wat er wordt vervangen.</string>
     <string name="opt_import_aside">Je spel-save van voor een herstel of een nieuw spel</string>
     <string name="opt_kept_saves">Eerdere saves</string>
-    <string name="opt_kept_saves_hint">Telkens als je in het spel opslaat, blijft de vorige save bewaard: de laatste vijf. Hier kun je er een terughalen.</string>
+    <string name="opt_kept_saves_hint">Telkens als je in het spel opslaat, blijft de vorige save bewaard. Er blijven er vijf, van recente tot veel oudere. Hier kun je er een terughalen.</string>
     <string name="opt_new_game">Nieuw spel beginnen</string>
     <string name="opt_new_game_hint">Je save gaat naar \'Eerdere saves\' en blijft daar altijd. Het spel herstart vanaf het begin.</string>
     <string name="new_game_title">Nieuw spel beginnen?</string>

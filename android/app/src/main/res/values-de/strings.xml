@@ -196,7 +196,7 @@
     <string name="opt_import_hint">Holt sie aus einer Sicherungsdatei zurück. Du wählst, was ersetzt wird.</string>
     <string name="opt_import_aside">Dein Spielstand von vor einer Wiederherstellung oder einem neuen Spiel</string>
     <string name="opt_kept_saves">Frühere Spielstände</string>
-    <string name="opt_kept_saves_hint">Bei jedem Speichern im Spiel wird der vorherige Spielstand aufbewahrt: die letzten fünf. Hier kannst du einen zurückholen.</string>
+    <string name="opt_kept_saves_hint">Bei jedem Speichern im Spiel wird der vorherige Spielstand aufbewahrt. Fünf bleiben, von neuen bis zu viel älteren. Hier kannst du einen zurückholen.</string>
     <string name="opt_new_game">Neues Spiel beginnen</string>
     <string name="opt_new_game_hint">Dein Spielstand kommt zu „Frühere Spielstände“ und bleibt immer dort. Das Spiel startet neu und beginnt von vorn.</string>
     <string name="new_game_title">Neues Spiel beginnen?</string>

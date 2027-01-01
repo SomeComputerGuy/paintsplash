@@ -11,6 +11,7 @@
 #include <fstream>
 #include <iterator>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <system_error>
 #include <thread>
@@ -80,13 +81,19 @@ bool same_progress(const fs::path& a, const fs::path& b) {
     return same_files(a, b, [](const fs::path& f) { return f.filename().string().starts_with("data"); });
 }
 
+// When it was replaced, by its name
+std::optional<std::chrono::sys_seconds> time_of(const fs::path& kept) {
+    using namespace std::chrono;
+    int y, mo, d, h, mi, s;
+    if (sscanf(kept.filename().string().c_str() + strlen(kKept), "%4d%2d%2d-%2d%2d%2d", &y, &mo, &d, &h, &mi, &s) != 6) return {};
+    return sys_days{year{y} / mo / d} + hours{h} + minutes{mi} + seconds{s};
+}
+
 // UTC, and later than every name there is: also when the clock was set back
 std::string stamp(const std::vector<fs::path>& before) {
     using namespace std::chrono;
     auto at = floor<seconds>(system_clock::now());
-    int y, mo, d, h, mi, s;
-    if (!before.empty() && sscanf(before[0].filename().string().c_str() + strlen(kKept), "%4d%2d%2d-%2d%2d%2d", &y, &mo, &d, &h, &mi, &s) == 6)
-        at = std::max(at, sys_days{year{y} / mo / d} + hours{h} + minutes{mi} + seconds{s + 1});
+    if (const auto last = before.empty() ? std::nullopt : time_of(before[0])) at = std::max(at, *last + seconds{1});
     const auto day = floor<days>(at);
     const year_month_day date{day};
     const hh_mm_ss time{at - day};
@@ -174,10 +181,21 @@ bool keep_latest(const fs::path& save, const fs::path& home, bool for_good) {
     return true;
 }
 
+// Too many: the one goes that leaves the smallest gap, measured against how far back it is. So some are minutes old, others hours
+// or days. The newest and the oldest stay.
 void tidy(const fs::path& save, const fs::path& home) {
-    int n = 0;
+    std::vector<std::pair<fs::path, std::chrono::sys_seconds>> left;
     for (const fs::path& f : named(home, kKept))
-        if (same(f, save) || ++n > kMost) folders::remove(Kind::Save, f);
+        if (same(f, save)) folders::remove(Kind::Save, f);
+        else if (const auto at = time_of(f)) left.emplace_back(f, *at);
+    while (left.size() > kMost) {
+        const auto gap = [&](size_t i) { return (double)(left[i - 1].second - left[i + 1].second).count() / (double)((left[0].second - left[i + 1].second).count() + 1); };
+        size_t least = 1;
+        for (size_t i = 2; i + 1 < left.size(); i++)
+            if (gap(i) < gap(least)) least = i;
+        folders::remove(Kind::Save, left[least].first);
+        left.erase(left.begin() + (std::ptrdiff_t)least);
+    }
 }
 
 std::vector<fs::path> cut_off(const fs::path& home, const char* ending) {

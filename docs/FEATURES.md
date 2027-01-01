@@ -173,7 +173,7 @@
 
 - Save states, each can be deleted (Saves, Save states)
 - Continue where I left off
-- The last five game saves are kept automatically: each time you save in the game, the save before it is put aside. A save with over an hour more play time than the new one always stays. Bring one back under Settings > Saves > Earlier saves; your present save then goes into the list
+- Five earlier game saves are kept automatically: each time you save in the game, the save before it is put aside. The five are spread out, from the save just before to much older ones. A save with over an hour more play time than the new one always stays. Bring one back under Settings > Saves > Earlier saves; your present save then goes into the list
 - Start a new game at any time (Saves): your save goes to the earlier saves and always stays there
 - Backup and restore
 - A game save from the Cemu emulator: choose Cemu's folder under Settings > Saves > Restore. With several accounts you choose which one. A save from another region works too, after a question; a damaged one is refused

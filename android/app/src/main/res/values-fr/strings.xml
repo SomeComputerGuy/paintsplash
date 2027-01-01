@@ -196,7 +196,7 @@
     <string name="opt_import_hint">Les récupère depuis un fichier de sauvegarde. Vous choisissez ce qui est remplacé.</string>
     <string name="opt_import_aside">Votre sauvegarde d\'avant une restauration ou une nouvelle partie</string>
     <string name="opt_kept_saves">Sauvegardes précédentes</string>
-    <string name="opt_kept_saves_hint">À chaque sauvegarde dans le jeu, la précédente est gardée : les cinq dernières. Vous pouvez en reprendre une ici.</string>
+    <string name="opt_kept_saves_hint">À chaque sauvegarde dans le jeu, la précédente est gardée. Il en reste cinq, des plus récentes à de bien plus anciennes. Vous pouvez en reprendre une ici.</string>
     <string name="opt_new_game">Commencer une nouvelle partie</string>
     <string name="opt_new_game_hint">Votre sauvegarde passe dans « Sauvegardes précédentes » et y reste toujours. Le jeu redémarre depuis le début.</string>
     <string name="new_game_title">Commencer une nouvelle partie ?</string>
