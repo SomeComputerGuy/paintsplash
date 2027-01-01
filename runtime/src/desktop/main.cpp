@@ -44,7 +44,6 @@
 #include "backup.h"
 #include "crash_page.h"
 #include "desktop.h"
-#include "display_keeper.h"
 #include "last_session.h"
 #include "level_page.h"
 #include "lossless.h"
@@ -309,7 +308,6 @@ int say(Stage& stage, const windows::Options& options, const std::string& proble
 bool of_game(const std::string& folder) { return build_of(folder) != nullptr; }
 
 int run(int argc, char** argv) {
-    if (const int result = display_keeper::run(argc, argv); result >= 0) return result;
 #ifdef _WIN32
     if (argc == 7 && !strcmp(argv[1], "--prepare-part")) {
         (void)freopen("NUL", "w", stderr);

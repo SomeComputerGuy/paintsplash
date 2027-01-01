@@ -28,7 +28,6 @@
 #include "../vk/native_window.h"
 #include "../vk/vk_window.h"
 #include "desktop.h"
-#include "display_keeper.h"
 #include "display_mode.h"
 #include "level_page.h"
 #include "lossless.h"
@@ -216,9 +215,6 @@ bool on_a_display(const SDL_Rect& window) {
 }
 
 bool on_x11() { return !strcmp(SDL_GetCurrentVideoDriver(), "x11"); }
-void keep_display(const SDL_DisplayMode& mode) {
-    if (on_x11()) display_keeper::start(mode.w, mode.h);
-}
 
 void match_display() {
     g_match_at = 0;
@@ -227,21 +223,17 @@ void match_display() {
     if (display_mode::same(SDL_GetWindowFullscreenMode(g_game.sdl), mode ? &*mode : nullptr)) return;
     if (mode) LOG("[window] full screen: %dx%d at %.2f Hz", mode->w, mode->h, mode->refresh_rate);
     else LOG("[window] full screen: the desktop's resolution");
-    if (mode && fullscreen()) keep_display(*mode);
     if (!SDL_SetWindowFullscreenMode(g_game.sdl, mode ? &*mode : nullptr)) LOG("[window] not possible: %s", SDL_GetError());
-    if (!mode) display_keeper::stop();
 }
 
 bool matched() { return g_game.sdl && fullscreen() && SDL_GetWindowFullscreenMode(g_game.sdl); }
 
 void full_screen(ANativeWindow& w, bool on) {
     if (on && &w == &g_game) match_display();
-    if (const SDL_DisplayMode* const mode = on ? SDL_GetWindowFullscreenMode(w.sdl) : nullptr) keep_display(*mode);
     const bool switches_back = !on && &w == &g_game && matched() && on_x11();
     const bool done = SDL_SetWindowFullscreen(w.sdl, on);
     if (switches_back) {
         SDL_SyncWindow(w.sdl);
-        display_keeper::stop();
         // window managers push the window into the smaller screen
         if (const Frame& f = g_options.game; f.placed() && !f.maximised) {
             SDL_SetWindowSize(w.sdl, f.width, f.height);
@@ -288,7 +280,6 @@ bool create(ANativeWindow& w, const char* title, const Frame& frame, SDL_Window*
 #endif
     // Wayland tells on which of several displays a window is once it is shown
     if (&w == &g_game && ((flags() & SDL_WINDOW_HIDDEN) || !several_displays())) match_display();
-    if (const SDL_DisplayMode* const mode = frame.fullscreen ? SDL_GetWindowFullscreenMode(w.sdl) : nullptr) keep_display(*mode);
     frame.apply(w.sdl);
     read_size(w);
     return true;
