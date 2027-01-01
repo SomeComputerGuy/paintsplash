@@ -13,6 +13,7 @@
 #include "../platform.h"
 #include "../runtime.h"
 #include "../ui/texts.h"
+#include "browse.h"
 #include "menu_audio.h"
 #include "options.h"
 
@@ -21,7 +22,8 @@ extern "C" const char paintsplash_licenses[], paintsplash_licenses_end[];
 namespace desktop {
 namespace {
 
-constexpr int kCovers = 4, kFrame = 16, kIdle = 500, kStick = 20000, kRest = 8000, kTrigger = 16384, kFade = 400, kWheel = 3;
+constexpr int kCovers = 4, kFrame = 16, kIdle = 500, kStick = 20000, kRest = 8000, kTrigger = 16384, kFade = 400, kWheel = 3, kDrag = 10;
+constexpr Uint64 kRepeatAfter = 400, kRepeatEvery = 80;
 constexpr int kL = 4, kR = 5;  // their places among controls::kBits
 constexpr ui::Color kDim = 0x99203448;
 constexpr const char *kStarted = "PAINTSPLASH_SETUP_START", *kMusic = "PAINTSPLASH_SETUP_MUSIC";
@@ -181,30 +183,49 @@ int Stage::event(const SDL_Event& e) {
     ui::Targets& on = dialog_ ? static_cast<ui::Targets&>(over_) : view_;
     const auto point = [&](float x, float y) {
         const float density = SDL_GetWindowPixelDensity(window_);
-        return on.at(x * density, y * density);
+        const int i = on.at(x * density, y * density);
+        return !dialog_ && i >= 0 && !view_.shows(x * density, y * density, i) ? -1 : i;
     };
     const auto move = [&](int dx, int dy) {
         const int was = std::exchange(on.focus, on.neighbour(on.focus, dx, dy));
         if (dialog_ && dy && on.focus == was) over_.scroll(kWheel * (float)dy);
+        view_.reveal();
+    };
+    const auto hold = [&](int dx, int dy) {
+        move(dx, dy);
+        held_x_ = dx;
+        held_y_ = dy;
+        repeat_at_ = page_.list ? SDL_GetTicks() + kRepeatAfter : 0;
     };
     const auto press = [&] { return on.focus >= 0 ? on.focus : kNothing; };
     switch (e.type) {
     case SDL_EVENT_QUIT:
     case SDL_EVENT_WINDOW_CLOSE_REQUESTED: return kClosed;
     case SDL_EVENT_MOUSE_MOTION:
+        if (!dialog_ && page_.list && on.pressed >= 0) {
+            const float moved = drag_ - e.motion.y;
+            if (!dragged_ && std::abs(moved) < kDrag) break;
+            dragged_ = true;
+            drag_ = e.motion.y;
+            view_.drag(moved * SDL_GetWindowPixelDensity(window_));
+            break;
+        }
         if (const int i = point(e.motion.x, e.motion.y); i >= 0 && on.pressed < 0) on.focus = i;
         break;
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        drag_ = e.button.y;
+        dragged_ = false;
         if (e.button.button == SDL_BUTTON_LEFT && (on.pressed = point(e.button.x, e.button.y)) >= 0) on.focus = on.pressed;
         break;
     case SDL_EVENT_MOUSE_BUTTON_UP: {
         const int was = on.pressed;
         if (e.button.button == SDL_BUTTON_LEFT) on.pressed = -1;
-        if (e.button.button == SDL_BUTTON_LEFT && was >= 0 && point(e.button.x, e.button.y) == was) return was;
+        if (e.button.button == SDL_BUTTON_LEFT && was >= 0 && !dragged_ && point(e.button.x, e.button.y) == was) return was;
         break;
     }
     case SDL_EVENT_MOUSE_WHEEL:
         if (dialog_) over_.scroll(-kWheel * e.wheel.y);
+        else view_.scroll(-e.wheel.y);
         break;
     case SDL_EVENT_KEY_DOWN:
         if (!e.key.repeat) carried_ = false;
@@ -217,6 +238,7 @@ int Stage::event(const SDL_Event& e) {
         case SDLK_DOWN: move(0, 1); break;
         case SDLK_TAB:
             on.focus = on.next(on.focus, e.key.mod & SDL_KMOD_SHIFT ? -1 : 1);
+            view_.reveal();
             break;
         case SDLK_ESCAPE:
             if (!e.key.repeat) return kBack;
@@ -246,32 +268,37 @@ int Stage::event(const SDL_Event& e) {
             break;
         }
         if (e.gaxis.axis != SDL_GAMEPAD_AXIS_LEFTX && e.gaxis.axis != SDL_GAMEPAD_AXIS_LEFTY) break;
-        if (abs(e.gaxis.value) < kRest) axis_ = false;
-        else if (abs(e.gaxis.value) > kStick && !axis_) {
+        if (abs(e.gaxis.value) < kRest) {
+            if (axis_ == e.gaxis.axis) axis_ = -1, repeat_at_ = 0;
+        }
+        else if (abs(e.gaxis.value) > kStick && axis_ < 0) {
             const int way = e.gaxis.value > 0 ? 1 : -1;
-            axis_ = true;
-            e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTX ? move(way, 0) : move(0, way);
+            axis_ = e.gaxis.axis;
+            axis_ == SDL_GAMEPAD_AXIS_LEFTX ? hold(way, 0) : hold(0, way);
         }
         break;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
         keys_ = false;
         switch (e.gbutton.button) {
-        case SDL_GAMEPAD_BUTTON_DPAD_LEFT: move(-1, 0); break;
-        case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: move(1, 0); break;
-        case SDL_GAMEPAD_BUTTON_DPAD_UP: move(0, -1); break;
-        case SDL_GAMEPAD_BUTTON_DPAD_DOWN: move(0, 1); break;
+        case SDL_GAMEPAD_BUTTON_DPAD_LEFT: hold(-1, 0); break;
+        case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: hold(1, 0); break;
+        case SDL_GAMEPAD_BUTTON_DPAD_UP: hold(0, -1); break;
+        case SDL_GAMEPAD_BUTTON_DPAD_DOWN: hold(0, 1); break;
         case SDL_GAMEPAD_BUTTON_START: return press();
         default: {
             const controls::Pad pad = controls::describe(SDL_GetGamepadFromID(e.gbutton.which));
             const controls::ButtonMap map = controls::buttons(pad);
-            const bool back = controls::goes_back(map, e.gbutton.button);
-            if (controls::selects(map, e.gbutton.button) || back && !controls::known(pad)) return press();
+            const bool set = controls::known(pad), by_place = !set && page_.list && !dialog_;  // in a list back must go back: the bottom button chooses, the right one goes back
+            const bool back = by_place ? e.gbutton.button == SDL_GAMEPAD_BUTTON_EAST : controls::goes_back(map, e.gbutton.button);
+            if (by_place ? e.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH : controls::selects(map, e.gbutton.button) || (back && !set)) return press();
             if (back) return kBack;
             turn_music(map, e.gbutton.button);
             break;
         }
         }
         break;
+    case SDL_EVENT_GAMEPAD_BUTTON_UP:
+    case SDL_EVENT_GAMEPAD_REMOVED: repeat_at_ = 0; break;
     case SDL_EVENT_DROP_FILE:
         dropped_ = e.drop.data ? e.drop.data : "";
         return kDropped;
@@ -284,6 +311,7 @@ void Stage::turn_to(const ui::SetupPage& page) {
     page_ = page;
     std::string now = page.words;
     for (const ui::Button& b : page.buttons) now += "\n" + b.text;
+    for (const ui::SetupPage::Line& l : page.lines) now += "\n" + l.text + l.place;
     if (now == shown_) return;
     shown_ = now;
     fresh_ = true;
@@ -291,6 +319,11 @@ void Stage::turn_to(const ui::SetupPage& page) {
     view_.focus = page.buttons.empty() || page.buttons[0].look == ui::Button::Red ? -1 : 0;
     for (size_t i = 0; i < page.buttons.size(); i++)
         if (page.buttons[i].look == ui::Button::Main) view_.focus = (int)i;
+    if (!page.list) return;
+    repeat_at_ = 0;
+    if (!page.lines.empty()) view_.focus = (int)page.buttons.size() + std::clamp(page.line, 0, (int)page.lines.size() - 1);
+    view_.top();
+    view_.reveal();
 }
 
 void Stage::tell(ui::Dialog dialog) {
@@ -356,6 +389,12 @@ int Stage::frame(const ui::SetupPage& page, int wait) {
     turn_to(page);
     int result = fresh_ ? settle() : kNothing;
     if (result != kNothing) return result;
+    if (const Uint64 at = SDL_GetTicks(); repeat_at_ && at >= repeat_at_) {
+        ui::Targets& on = dialog_ ? static_cast<ui::Targets&>(over_) : view_;
+        on.focus = on.neighbour(on.focus, held_x_, held_y_);
+        view_.reveal();
+        repeat_at_ = at + kRepeatEvery;
+    }
     SDL_Event e;
     while (result == kNothing && !fresh_ && SDL_PollEvent(&e)) {
         result = event(e);
@@ -367,22 +406,23 @@ int Stage::frame(const ui::SetupPage& page, int wait) {
             fresh_ = true;
             if (result >= 0) result = kNothing;
         } else if (result == kBack) result = page.back >= 0 ? page.back : kNothing;
-        else if (result >= (int)page.buttons.size()) result = icon(view_.icon(result));
+        else if (result >= (int)(page.buttons.size() + page.lines.size())) result = icon(view_.icon(result));
     }
     if (result == kNothing && fresh_) return settle();
     draw();
     if (result != kNothing) return result;
-    if (!(SDL_GetWindowFlags(window_) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN))) SDL_WaitEventTimeout(nullptr, look_ || fades_ ? kFrame : wait);
+    if (!(SDL_GetWindowFlags(window_) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN))) SDL_WaitEventTimeout(nullptr, look_ || fades_ || repeat_at_ ? kFrame : wait);
     else SDL_Delay(100);
     return kNothing;
 }
 
-int Stage::ask(const ui::SetupPage& page) {
+int Stage::ask(const ui::SetupPage& page, const std::function<bool()>& goes_on) {
     if (windowless_) return say(page.words), kClosed;
     menu_audio::setup_music("");
     fresh_ = true;
-    for (;;)
-        if (const int result = frame(page, kIdle); result != kNothing) return result;
+    int result = kNothing;
+    while (result == kNothing && (!goes_on || goes_on())) result = frame(page, kIdle);
+    return result;
 }
 
 int Stage::ask(ui::Dialog dialog, const std::function<bool(ui::Dialog&)>& goes_on) {
@@ -398,7 +438,8 @@ int Stage::ask(ui::Dialog dialog, const std::function<bool(ui::Dialog&)>& goes_o
     return result;
 }
 
-std::string Stage::choose(const ui::SetupPage& page, bool folder, bool& failed) {
+int Stage::choose(const ui::SetupPage& page, const std::string& title, browse::Walk& walk, std::string& path) {
+    if (browse::only_ours()) return look_for(title, walk, path);
     struct Choice {
         std::mutex mutex;
         bool done = false, failed = false;
@@ -417,15 +458,58 @@ std::string Stage::choose(const ui::SetupPage& page, bool folder, bool& failed) 
         delete held;
     };
     static const SDL_DialogFileFilter kinds[] = {{"Cemu .wua", "wua"}, {"*", "*"}};
-    if (folder) SDL_ShowOpenFolderDialog(chosen, shared, window_, SDL_GetUserFolder(SDL_FOLDER_DOWNLOADS), false);
+    const Uint64 start = SDL_GetTicks();
+    if (walk.question().want == browse::Want::Folder) SDL_ShowOpenFolderDialog(chosen, shared, window_, SDL_GetUserFolder(SDL_FOLDER_DOWNLOADS), false);
     else SDL_ShowOpenFileDialog(chosen, shared, window_, kinds, 2, SDL_GetUserFolder(SDL_FOLDER_DOWNLOADS), false);
+    ui::SetupPage waiting;
+    waiting.words = ui::text("pick_waiting");
+    waiting.buttons = {{ui::text("opt_cancel"), ui::Button::Cancel}, {ui::text("pick_here")}};
+    waiting.back = 0;
     for (;;) {
-        const int result = frame(page, kFrame);
+        const bool late = SDL_GetTicks() - start >= browse::kLate;
+        const int result = frame(late ? waiting : page, kFrame);
+        if (result == kClosed || result == kDropped || (late && result == 0)) return path = result == kDropped ? dropped_ : "", result == 0 ? kNothing : result;
+        if (late && result == 1) return look_for(title, walk, path);
         std::lock_guard lock(choice->mutex);
-        if (result == kClosed || choice->done) {
-            failed = choice->failed;
-            return choice->path;
+        if (!choice->done) continue;
+        path = choice->path;
+        if (choice->failed || (path.empty() && SDL_GetTicks() - start < browse::kNobody)) break;
+        return path.empty() ? kNothing : 0;
+    }
+    return look_for(title, walk, path);
+}
+
+int Stage::line() const { return view_.focus - (int)page_.buttons.size(); }
+
+int Stage::look_for(const std::string& title, browse::Walk& walk, std::string& path) {
+    for (;;) {
+        const browse::Page found = walk.page();
+        ui::SetupPage page;
+        page.list = true;
+        page.words = title;
+        for (const std::string& more : {found.where, found.note})
+            if (!more.empty()) page.words += "\n" + more;
+        page.back = 0;
+        page.line = walk.line();
+        page.buttons = {{ui::text("opt_back"), ui::Button::Cancel}};
+        for (const browse::Entry& e : found.entries) page.lines.push_back({e.name, found.where.empty() ? e.path.string() : "", e.folder});
+        const int result = ask(page, [&, next = SDL_GetTicks() + browse::kAgain]() mutable {
+            if (SDL_GetTicks() < next) return true;
+            next = SDL_GetTicks() + browse::kAgain;
+            return !walk.changed(found);
+        });
+        if (result == kClosed) return result;
+        if (result == kDropped) return path = dropped_, result;
+        if (result == kNothing) {
+            if (const int i = line(); i >= 0 && i < (int)found.entries.size()) walk.stay_at(found.entries[(size_t)i]);
+            continue;
         }
+        if (result == 0) {
+            if (!walk.up()) return kNothing;
+            continue;
+        }
+        const browse::Entry& e = found.entries[(size_t)result - 1];
+        if (walk.choose(result - 1, e)) return path = browse::real(e.path).string(), 0;
     }
 }
 

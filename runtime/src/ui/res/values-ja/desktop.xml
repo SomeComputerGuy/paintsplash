@@ -2,8 +2,19 @@
 <resources>
     <string name="pc_folder">または、code、content、metaのフォルダが入ったゲームのフォルダを選んでください。その場所のまま遊べます。</string>
     <string name="pc_not_found">見つかりません：%1$s</string>
-    <string name="pc_out_of_reach">これは開けません。Flatpakからは、ボタンで選んだものしか見えません:\n%1$s\n\nウィンドウにドロップするのではなく、ボタンで選んでください。</string>
-    <string name="pc_no_chooser">ファイルの選択画面を開けませんでした。アーカイブかフォルダをこのウィンドウにドロップしてください。</string>
+    <string name="pc_out_of_reach">これは開けません。Flatpakはこの場所を見られません:\n%1$s\n\nウィンドウにドロップするのではなく、ボタンで選んでください。</string>
+    <string name="pick_waiting">システムの画面で選んでください。画面が出ないときは、ここで選べます。</string>
+    <string name="pick_here">ここで選ぶ</string>
+    <string name="pick_downloads">ダウンロード</string>
+    <string name="pick_home">ホームフォルダ</string>
+    <string name="pick_drive">ドライブ（%1$s GB）</string>
+    <string name="pick_card">カード（%1$s GB）</string>
+    <string name="pick_no_card">microSDカードが見つかりません。Steam Deckに表示されるのは、Steam Deckでフォーマットしたカードだけです。</string>
+    <string name="pick_found">このゲームですか？ 選ぶか、別のものを探してください。</string>
+    <string name="pick_folder">このフォルダを使う</string>
+    <string name="pick_save">ここに保存</string>
+    <string name="pick_empty">このフォルダには選べるものがありません。</string>
+    <string name="pick_gone">このフォルダを読み込めません。カードやドライブがつながっているか確認してください。</string>
     <string name="pc_folder_bad">このフォルダにゲームはありません。code、content、metaのフォルダか、アーカイブ（.wua）が必要です。</string>
     <string name="pc_incomplete">ゲームに足りないファイルがあるようです。続けられますが、ゲームが止まることがあります。すべてそろったものを使えば直ります。</string>
     <string name="pc_wrong_game">Wii U用「ペーパーマリオ カラースプラッシュ」ではないか、Paint Splashで遊べないバージョンです。</string>
@@ -59,7 +70,6 @@
     <string name="teach_step_text">ない場合は、すでに使ったボタンを押してください。</string>
     <string name="teach_skip">スキップ</string>
     <string name="teach_too_few">右側の4つのボタンのうち、少なくとも下と右のボタンが必要です。何も変更されていません。</string>
-    <string name="pc_drop_file">ファイル選択画面を開けませんでした。代わりに、ファイルをこのウィンドウにドロップしてください。</string>
     <string name="pc_not_deleted">削除できないファイルがありました。もう一度お試しください。</string>
     <string name="backup_import_how">ここやAndroidのPaint Splashで作ったバックアップ（PaintSplash-で始まる.zip）を選ぶか、このウィンドウにドロップしてください。セーブデータ（data00.bin、pr.bin、cf.bin。Cemuのものも可）や途中セーブ（slot1–5.binと.png）のファイルも使えます。まとめて選んでください。</string>
     <string name="opt_remove_game_hint">Paint Splashがゲームから作ったファイルを消して空き容量を増やします。セーブデータは残り、いつでも再セットアップできます。</string>
@@ -74,7 +84,6 @@
     <string name="portable_read_only">ポータブルフォルダに書き込めません：\n%1$s\n\nフォルダを書き込み可能にするか、名前を変えると標準のフォルダを使います。</string>
     <string name="portable_hidden">PaintSplashのとなりの「portable」フォルダが使われていませんか？終了し、FinderでPaintSplashだけを別のフォルダに移動して、そのとなりに「portable」を置き、もう一度起動してください。</string>
     <string name="folder_open">フォルダを開く</string>
-    <string name="folder_no_chooser">システムのフォルダ選択を開けませんでした。</string>
     <string name="folder_not_opened">フォルダを開けませんでした。ファイルマネージャーで開いてください。</string>
     <string name="update_no_file">Paint Splash %1$sが公開されていますが、このパソコン用のダウンロードはまだ準備中です。あとでもう一度試してください。</string>
     <string name="update_info">新しいバージョンはGitHubのプロジェクトのページから届きます。インストールの前に、ファイルが完全で、公開されているものと同じかを確認します。</string>

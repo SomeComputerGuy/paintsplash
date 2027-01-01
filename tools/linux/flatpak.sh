@@ -34,6 +34,10 @@ appstreamcli validate --no-net "$SHARE/metainfo/$ID.metainfo.xml"
 appstreamcli compose --prefix=/ --origin=$ID --components=$ID --result-root="$APP/files" --data-dir="$SHARE/app-info/xmls" --icons-dir="$SHARE/app-info/icons/flatpak" "$APP/files"
 # all devices: controllers need /dev/input and /dev/hidraw*, and Flatpak before 1.16 has no smaller permission for them
 # gamescope-0: gamescope's Vulkan layer reaches the gamescope of the Steam Deck's Game Mode through it
-flatpak build-finish "$APP" --command=paintsplash --share=ipc --share=network --socket=wayland --socket=fallback-x11 --socket=pulseaudio --device=all --filesystem=xdg-run/gamescope-0:ro --persist=.local/state
+# Game Mode has no file chooser of the system, so the app shows its own and needs the rights itself:
+#   home and /run/media, read only: the player's game, backups and packs, on the internal disk and on cards and drives
+#   Documents/PaintSplash: the one place outside its own folder it writes to, for backups
+#   the Flatpak of Cemu, read only: its saves, which the right for home leaves out
+flatpak build-finish "$APP" --command=paintsplash --share=ipc --share=network --socket=wayland --socket=fallback-x11 --socket=pulseaudio --device=all --filesystem=xdg-run/gamescope-0:ro --filesystem=home:ro --filesystem=/run/media:ro --filesystem=xdg-documents/PaintSplash:create --filesystem=~/.var/app/info.cemu.Cemu/data/Cemu:ro
 flatpak build-export --arch="$CPU" --disable-sandbox --timestamp="$(date -u -d "@$DATE" +%FT%TZ)" "$WORK/repo" "$APP" stable
 flatpak build-bundle --arch="$CPU" --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo "$WORK/repo" "$OUT/$NAME.flatpak" $ID stable

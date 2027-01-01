@@ -28,7 +28,7 @@ namespace {
 constexpr uint32_t kSteamAppId = 769;
 std::atomic<bool> g_open{false};
 
-bool gamescope_active() {
+bool named_gamescope() {
 #if defined(__linux__) && !defined(__ANDROID__)
     auto contains = [](const char* v) {
         return v && std::string_view(v).find("gamescope") != std::string_view::npos;
@@ -43,7 +43,7 @@ bool gamescope_active() {
 }
 
 bool wanted() {
-    if (!gamescope_active()) return false;
+    if (!named_gamescope()) return false;
     const char* env = std::getenv("PAINTSPLASH_STEAM_OVERLAY");
     if (!env) return true;
     return std::strcmp(env, "0") != 0 && std::strcmp(env, "off") != 0 && std::strcmp(env, "false") != 0;
@@ -221,6 +221,21 @@ void watch() {
 }  // namespace
 
 bool open() { return g_open.load(std::memory_order_relaxed); }
+
+bool game_mode() {
+    static const bool found = [] {
+        if (named_gamescope() || std::getenv("SteamGamepadUI")) return true;
+#ifdef PAINTSPLASH_STEAM_OVERLAY_XCB
+        // the variables can be lost on the way here, but this is on the display itself
+        static Xcb x;
+        Root root(x);
+        return std::getenv("DISPLAY") && x.load() && root.connect(std::getenv("DISPLAY")) && root.property("GAMESCOPE_XWAYLAND_SERVER_ID").has_value();
+#else
+        return false;
+#endif
+    }();
+    return found;
+}
 
 void start() {
     static std::once_flag once;

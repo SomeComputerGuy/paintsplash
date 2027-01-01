@@ -69,13 +69,12 @@ void change_game(const fs::path& chosen) {
 }
 
 void choose(Kind kind) {
-    chooser::folder(window(), [kind](bool opened, const std::vector<std::string>& chosen) {
-        if (!opened) return tell_now(text("folder_no_chooser"));
-        if (chosen.empty()) return;
+    const bool game = kind == Kind::Game;
+    chooser::folder(window(), text("folder_choose"), game ? browse::Want::Folder : browse::Want::NewPlace, [kind](const std::vector<std::string>& chosen) {
         const fs::path base = folders::base_of(kind, chosen[0]);
         if (kind == Kind::Game) change_game(base);
         else change(kind, places::all().in(kind, base));
-    });
+    }, game && places::in_flatpak() ? chooser::Also{{"PaintSplash", browse::backups()}} : chooser::Also{});
 }
 
 void open_folder(Kind kind) {

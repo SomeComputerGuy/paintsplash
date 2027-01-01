@@ -74,7 +74,28 @@ void bar(Canvas& c, Rect to, float done) {
     c.image(picture("progress_head.png"), rect(edge - kHead / 2, middle - kHead / 2, edge + kHead / 2, middle + kHead / 2));
 }
 
+std::u32string shortened(const Font& f, std::u32string t, float size, float room) {
+    if (f.width(t, size) <= room) return t;
+    const size_t half = t.size() / 2;
+    std::u32string left = t.substr(0, half), right = t.substr(half);
+    while (!left.empty() && !right.empty() && f.width(left + U"\u2026" + right, size) > room) {
+        if (left.size() > right.size()) left.pop_back();
+        else right.erase(0, 1);
+    }
+    return left + U"\u2026" + right;
+}
+
+void folder(Canvas& c, Rect to) {
+    constexpr Color kBack = 0xFFC98A1E, kFront = 0xFFF2B632;
+    const float r = to.h * 0.12f;
+    c.round({to.x, to.y, to.w * 0.46f, to.h * 0.5f}, r, kBack);
+    c.round({to.x, to.y + to.h * 0.14f, to.w, to.h * 0.8f}, r, kBack);
+    c.round({to.x, to.y + to.h * 0.28f, to.w, to.h * 0.72f}, r, kFront);
+}
+
 }  // namespace
+
+void SetupView::scroll(float lines) { scroll_ += lines * row_; }
 
 SetupView::Icon SetupView::icon(int target) const { return target < (int)buttons_ || target - buttons_ >= icons_.size() ? None : icons_[target - buttons_]; }
 
@@ -100,6 +121,11 @@ void SetupView::draw(Canvas& c, const SetupPage& p, const SetupLook* look, float
     at_.assign(p.buttons.size(), {});
     buttons_ = at_.size();
     icons_.clear();
+    view_ = {};
+    if (p.list) {
+        background(c, d);
+        return list(c, p, d);
+    }
     const Rect left{m, m, size, size}, right{c.width() - m - size, m, size, size};
     if (look) {
         const bool music = !p.music.empty() && look->art->get("Manual.02") && look->art->get("ThmbSnd.02") && look->art->get("ThmbSnd.07"), info = !p.info.empty();
@@ -120,15 +146,79 @@ void SetupView::draw(Canvas& c, const SetupPage& p, const SetupLook* look, float
     high_ = c.height();
 }
 
-void SetupView::banner(Canvas& c, const SetupPage& p, float d) {
+float SetupView::background(Canvas& c, float d) {
     const float w = c.width(), h = c.height();
     const Banner b = place(w, h);
     c.fill({0, 0, w, h}, 0xFFC9A57C);
     c.image(picture("setup_background.webp"), {b.x, b.y, kImageW * b.scale, kImageH * b.scale});
-    const float m = kEdge * d, l = std::max(m, kFreeL * b.scale + b.x), r = std::min(w - m, kFreeR * b.scale + b.x), top = std::max(m, kTitleB * b.scale + b.y);
+    const float m = kEdge * d, l = std::max(m, kFreeL * b.scale + b.x), r = std::min(w - m, kFreeR * b.scale + b.x);
     const float slot = std::min(r - l, kCard * d);
     box_ = {(l + r - slot) / 2, m, slot, h - 2 * m};
-    if (!p.empty()) banner_card(c, p, {box_.x, top, slot, h - m - top}, d);
+    return std::max(m, kTitleB * b.scale + b.y);
+}
+
+void SetupView::banner(Canvas& c, const SetupPage& p, float d) {
+    const float top = background(c, d);
+    if (!p.empty()) banner_card(c, p, {box_.x, top, box_.w, box_.bottom() - top}, d);
+}
+
+void SetupView::list(Canvas& c, const SetupPage& p, float d) {
+    constexpr Color kPlate = 0x1F000000, kChosen = 0xFFFFD84A, kDown = 0xFFE0B93A;
+    const NinePatch box = nine_patch("setup_box.9.png");
+    if (!box.image) return;
+    const float art = kCardArt * d, sp = d * kSp, text = 15 * sp, gap = kGap * d;
+    c.nine(box, box_, art);
+    const float il = box.content.x * art, it = box.content.y * art, ir = (box.image->w - box.content.right()) * art, ib = (box.image->h - box.content.bottom()) * art;
+    const Rect in{box_.x + il, box_.y + it, box_.w - il - ir, box_.h - it - ib};
+    float y = in.y, size = text;
+    const std::vector<std::u32string> words = fit(p.words, kPlain, size, in.w, in.h / 3);
+    const float line_tall = font(kPlain, words[0]).height(size);
+    for (const std::u32string& l : words) {
+        line(c, l, kPlain, {in.x, y, in.w, line_tall}, size, p.problem ? kProblem : kInk, 0.5f);
+        y += line_tall;
+    }
+    y += gap;
+    std::vector<float> texts, pads;
+    for (const Button& b : p.buttons) {
+        texts.push_back(width_of(b.text, kPlain, 17 * sp));
+        pads.push_back(28 * d);
+    }
+    const ButtonGrid grid = button_grid(texts, pads, std::clamp((int)p.buttons.size(), 1, 2), in.w, kCancel * d, gap);
+    const float buttons = in.bottom() - grid.height;
+    for (size_t i = 0; i < p.buttons.size(); i++) {
+        at_[i] = {in.x + grid.at[i].x, buttons + grid.at[i].y, grid.at[i].w, grid.at[i].h};
+        art_button(c, p.buttons[i], at_[i], 17 * sp * grid.scale, d, focus == (int)i, focus == (int)i && pressed == (int)i);
+    }
+    view_ = {in.x, y, in.w, buttons - gap - y};
+    const bool places = std::any_of(p.lines.begin(), p.lines.end(), [](const SetupPage::Line& l) { return !l.place.empty(); });
+    const float tall = (places ? 48 : 36) * d, step = tall + 4 * d, content = step * (float)p.lines.size(), most = std::max(0.0f, content - view_.h);
+    const float wide = view_.w - (most > 0 ? 12 * d : 0);
+    row_ = step;
+    const int chosen = focus - (int)buttons_;
+    if (reveal_ && chosen >= 0) scroll_ = std::min(std::max(scroll_, step * (float)(chosen + 2) - view_.h), step * (float)std::max(0, chosen - 1));
+    reveal_ = false;
+    scroll_ = std::clamp(scroll_, 0.0f, most);
+    c.push_clip(view_);
+    for (size_t i = 0; i < p.lines.size(); i++) {
+        const Rect to{view_.x, view_.y + step * (float)i - scroll_, wide, tall};
+        const bool on = chosen == (int)i;
+        at_.push_back(to);
+        if (to.bottom() < view_.y || to.y > view_.bottom()) continue;
+        c.round(to, 10 * d, !on ? kPlate : pressed == focus ? kDown : kChosen);
+        const float icon = 20 * d, left = 12 * d + (p.lines[i].folder ? icon * 1.25f + 10 * d : 0);
+        if (p.lines[i].folder) folder(c, {to.x + 12 * d, to.cy() - icon / 2, icon * 1.25f, icon});
+        const auto write = [&](const std::string& words, float size, float middle) {
+            const std::u32string t = ui::wide(words);
+            const Font& f = font(kPlain, t);
+            f.draw(c, shortened(f, t, size, to.w - left - 12 * d), to.x + left, middle - f.height(size) / 2, size, kInk, kInk, 0);
+        };
+        write(p.lines[i].text, text, p.lines[i].place.empty() ? to.cy() : to.y + to.h * 0.34f);
+        write(p.lines[i].place, text * 0.78f, to.y + to.h * 0.73f);
+    }
+    c.pop_clip();
+    scroll_bar(c, view_, content, scroll_, d);
+    wide_ = c.width();
+    high_ = c.height();
 }
 
 void SetupView::banner_card(Canvas& c, const SetupPage& p, Rect area, float d) {

@@ -2,8 +2,19 @@
 <resources>
     <string name="pc_folder">Of kies de map van je spel, met de mappen code, content en meta. Het spel wordt vanaf die plek gespeeld.</string>
     <string name="pc_not_found">Niet gevonden: %1$s</string>
-    <string name="pc_out_of_reach">Paint Splash kan dit niet openen, want een Flatpak ziet alleen wat je met zijn knoppen kiest:\n%1$s\n\nKies het met de knop in plaats van het op het venster te slepen.</string>
-    <string name="pc_no_chooser">De bestandskiezer kon niet worden geopend. Sleep in plaats daarvan het archief of de map op dit venster.</string>
+    <string name="pc_out_of_reach">Paint Splash kan dit niet openen, want een Flatpak mag daar niet kijken:\n%1$s\n\nKies het met de knop in plaats van het op het venster te slepen.</string>
+    <string name="pick_waiting">Kies in het venster van je systeem. Is dat er niet, kies dan hier.</string>
+    <string name="pick_here">Hier kiezen</string>
+    <string name="pick_downloads">Downloads</string>
+    <string name="pick_home">Persoonlijke map</string>
+    <string name="pick_drive">Schijf van %1$s GB</string>
+    <string name="pick_card">Kaart van %1$s GB</string>
+    <string name="pick_no_card">Geen microSD-kaart gevonden. De Steam Deck toont alleen kaarten die hij zelf heeft geformatteerd.</string>
+    <string name="pick_found">Is dit je spel? Kies het of zoek een ander.</string>
+    <string name="pick_folder">Deze map gebruiken</string>
+    <string name="pick_save">Hier opslaan</string>
+    <string name="pick_empty">In deze map valt niets te kiezen.</string>
+    <string name="pick_gone">Deze map kan niet worden gelezen. Is de kaart of schijf nog aangesloten?</string>
     <string name="pc_folder_bad">In deze map staat geen spel. Nodig zijn de mappen code, content en meta, of een archief (.wua).</string>
     <string name="pc_incomplete">Dit is waarschijnlijk een onvolledige kopie van het spel. Je kunt doorgaan, maar het spel kan crashen. Een volledige kopie lost dit op.</string>
     <string name="pc_wrong_game">Dit is niet Paper Mario: Color Splash voor Wii U, of geen versie die Paint Splash kan spelen.</string>
@@ -59,7 +70,6 @@
     <string name="teach_step_text">Zit die er niet op? Druk op een al gebruikte knop.</string>
     <string name="teach_skip">Overslaan</string>
     <string name="teach_too_few">Minstens de onderste en de rechter van de vier knoppen rechts zijn nodig. Er is niets veranderd.</string>
-    <string name="pc_drop_file">De bestandskiezer kon niet worden geopend. Sleep het bestand in plaats daarvan naar dit venster.</string>
     <string name="pc_not_deleted">Sommige bestanden konden niet worden verwijderd. Probeer het opnieuw.</string>
     <string name="backup_import_how">Kies een back-up (PaintSplash-...zip) die hier of met Paint Splash op Android is gemaakt, of sleep hem naar dit venster. Losse bestanden kan ook: die van een spel-save (data00.bin, pr.bin, cf.bin), ook uit Cemu, of slot1–5.bin en .png van save states. Kies ze samen.</string>
     <string name="opt_remove_game_hint">Verwijdert wat Paint Splash van je spel heeft gemaakt en maakt die ruimte vrij. Je spel-save blijft en je kunt het spel opnieuw instellen.</string>
@@ -74,7 +84,6 @@
     <string name="portable_read_only">Paint Splash kan niet naar zijn draagbare map schrijven:\n%1$s\n\nMaak de map beschrijfbaar, of hernoem hem om de standaardmappen te gebruiken.</string>
     <string name="portable_hidden">Wordt een map “portable” naast PaintSplash niet gebruikt? Stop, verplaats alleen PaintSplash in de Finder naar een andere map, zet “portable” daar ernaast en start het opnieuw.</string>
     <string name="folder_open">Map openen</string>
-    <string name="folder_no_chooser">De mapkiezer van je systeem kon niet worden geopend.</string>
     <string name="folder_not_opened">De map kon niet worden geopend. Open hem in je bestandsbeheer.</string>
     <string name="update_no_file">Paint Splash %1$s is uit, maar de download voor deze computer is nog niet klaar. Probeer het later opnieuw.</string>
     <string name="update_info">De nieuwe versie komt van de GitHub-pagina van het project. Voor het installeren controleert Paint Splash of het bestand compleet is en hetzelfde is als het bestand dat daar staat.</string>

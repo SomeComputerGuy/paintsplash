@@ -2,8 +2,19 @@
 <resources>
     <string name="pc_folder">Or choose the folder of your game, with the folders code, content and meta. It is played from where it is.</string>
     <string name="pc_not_found">This was not found: %1$s</string>
-    <string name="pc_out_of_reach">Paint Splash can\'t open this, because a Flatpak only sees what you choose with its buttons:\n%1$s\n\nChoose it with the button instead of dropping it on the window.</string>
-    <string name="pc_no_chooser">The file chooser could not be opened. Drop the archive or the folder on this window instead.</string>
+    <string name="pc_out_of_reach">Paint Splash can\'t open this, because a Flatpak may not look there:\n%1$s\n\nChoose it with the button instead of dropping it on the window.</string>
+    <string name="pick_waiting">Choose in the window of your system. If there is none, choose here.</string>
+    <string name="pick_here">Choose here</string>
+    <string name="pick_downloads">Downloads</string>
+    <string name="pick_home">Home folder</string>
+    <string name="pick_drive">%1$s GB drive</string>
+    <string name="pick_card">%1$s GB card</string>
+    <string name="pick_no_card">No microSD card found. The Steam Deck only shows cards that it has formatted itself.</string>
+    <string name="pick_found">Is this your game? Choose it, or look for another one.</string>
+    <string name="pick_folder">Use this folder</string>
+    <string name="pick_save">Save here</string>
+    <string name="pick_empty">There is nothing to choose in this folder.</string>
+    <string name="pick_gone">This folder can\'t be read. Is the card or drive still connected?</string>
     <string name="pc_folder_bad">There is no game in this folder. It needs the folders code, content and meta, or an archive (.wua).</string>
     <string name="pc_incomplete">This is probably an incomplete copy of the game. You can continue, but the game can crash. A complete copy fixes this.</string>
     <string name="pc_wrong_game">This is not Paper Mario: Color Splash for Wii U, or not a version that Paint Splash can play.</string>
@@ -59,7 +70,6 @@
     <string name="teach_step_text">Not on yours? Press a button you already used.</string>
     <string name="teach_skip">Skip</string>
     <string name="teach_too_few">The bottom and the right face button are needed at least. Nothing was changed.</string>
-    <string name="pc_drop_file">The file chooser could not be opened. Drop the file on this window instead.</string>
     <string name="pc_not_deleted">Some files could not be deleted. Try it again.</string>
     <string name="backup_import_how">Choose a backup (PaintSplash-...zip) made here or by Paint Splash on Android, or drop it on this window. Single files work too: those of a game save (data00.bin, pr.bin, cf.bin), also from Cemu, or slot1–5.bin and .png of save states. Choose them together.</string>
     <string name="opt_remove_game_hint">Deletes what Paint Splash made from your game and frees that space. Your game save stays, and you can set up the game again.</string>
@@ -74,7 +84,6 @@
     <string name="portable_read_only">Paint Splash can\'t write to its portable folder:\n%1$s\n\nMake the folder writable, or rename it to use the standard folders.</string>
     <string name="portable_hidden">Is a folder “portable” beside PaintSplash not used? Quit, move PaintSplash by itself to another folder in Finder, put “portable” beside it there and start it again.</string>
     <string name="folder_open">Open folder</string>
-    <string name="folder_no_chooser">The folder chooser of your system could not be opened.</string>
     <string name="folder_not_opened">The folder could not be opened. Open it in your file manager.</string>
     <string name="update_no_file">Paint Splash %1$s is out, but the download for this computer is not ready yet. Try again later.</string>
     <string name="update_info">The new version comes from the project\'s page on GitHub. Before it is installed, Paint Splash checks that the file is complete and is the one published there.</string>

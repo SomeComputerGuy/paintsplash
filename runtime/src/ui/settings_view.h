@@ -54,6 +54,7 @@ public:
         reveal_ = true;
     }
     void open(Rows page);
+    void back_to(size_t depth);
     size_t depth() const { return pages_.size(); }
     void ask(Dialog question, std::function<void(int)> answer);
     void say(Dialog message);
@@ -80,6 +81,7 @@ private:
     void handle(Input key);
     void choose_tab(int tab);
     void go_back();
+    void leave_page();
     bool can(int row) const;
     void move(int way);
     void press(const Row& row, int sub, int way);

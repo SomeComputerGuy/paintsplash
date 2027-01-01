@@ -137,13 +137,23 @@ void SettingsView::go_back() {
         return;
     }
     play(Sound::Cancel);
+    leave_page();
+    refill();
+}
+
+void SettingsView::back_to(size_t depth) {
+    if (pages_.size() <= depth) return;
+    while (pages_.size() > depth) leave_page();
+    refill();
+}
+
+void SettingsView::leave_page() {
     const Page last = pages_.back();
     pages_.pop_back();
     row_ = last.focus;
     scroll_ = last.scroll;
     zone_ = kRows;
     rows_.clear();
-    refill();
 }
 
 void SettingsView::choose_tab(int t) {

@@ -3,12 +3,17 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <functional>
+#include <memory>
+#include <thread>
 #include <vector>
 
 #include "../disc/wua.h"
+#include "../release.h"
 #include "../runtime.h"
 #include "../setup_songs.h"
 #include "../ui/texts.h"
@@ -24,7 +29,9 @@ using ui::Button;
 using ui::text;
 
 constexpr uint64_t kSetupSpace = 300ull << 20, kMegabyte = 1 << 20;
-constexpr int kSearchDepth = 3;
+constexpr int kSearchDepth = 4;  // Emulation/roms/wiiu/roms
+constexpr size_t kMostFound = 8;
+constexpr std::chrono::seconds kSearchTime{6};
 
 std::string read_line(const fs::path& file) {
     std::ifstream in(file);
@@ -46,21 +53,86 @@ bool is_wua(const fs::path& file) {
 }
 
 fs::path find(const fs::path& in, bool archive) {
-    std::error_code e;
-    if (!archive && has_game_folders(in)) return in;
-    std::vector<fs::path> found;
-    for (auto it = fs::recursive_directory_iterator(in, fs::directory_options::skip_permission_denied, e); !e && it != fs::recursive_directory_iterator(); it.increment(e)) {
-        std::error_code ignored;
-        if (it->is_directory(ignored)) {
-            if (!archive && has_game_folders(it->path())) found.push_back(it->path());
-            if (it.depth() >= kSearchDepth) it.disable_recursion_pending();
-        } else if (archive && is_wua(it->path())) found.push_back(it->path());
-    }
-    std::sort(found.begin(), found.end());
-    for (const fs::path& p : found)
-        if (archive || of_game(p.string())) return p;
-    return found.empty() ? fs::path() : found[0];
+    fs::path found;
+    browse::search({{in, kSearchDepth}}, [&](const fs::path& at, bool folder) {
+        if (archive ? folder || !is_wua(at) : !folder || !has_game_folders(at)) return browse::Go::On;
+        const bool right = archive || of_game(at.string());
+        if (found.empty() || right) found = at;
+        return right ? browse::Go::Stop : browse::Go::Past;
+    });
+    return found;
 }
+
+bool right_game(const disc::Archive& archive, const fs::path& look, const std::function<bool()>& stop) {
+    std::error_code e;
+    fs::remove_all(look, e);
+    fs::create_directories(look, e);
+    const bool ok = archive.extract_some(look.string(), [](const std::string& f) { return (f.starts_with("code/") && f.ends_with(".rpx")) || f == "meta/meta.xml"; }, stop) &&
+                    of_game(look.string());
+    fs::remove_all(look, e);
+    return ok;
+}
+
+// Looks for the game by itself, so that a player with only a controller need not walk through folders
+class Finder {
+public:
+    explicit Finder(fs::path look) : look_(std::move(look)) {}
+    ~Finder() { stop(); }
+
+    void start() {
+        stop();
+        drives_ = browse::drives();
+        now_ = std::make_shared<Now>();
+        // not joined: a worn-out card can hold a read for long
+        std::thread([now = now_, look = look_, drives = drives_] { run(*now, look, drives); }).detach();
+    }
+    void stop() {
+        if (now_) now_->stop = true;
+        now_ = nullptr;
+    }
+    bool drives_changed() const { return browse::drives() != drives_; }
+    bool done() const { return now_ && now_->done; }
+    const std::vector<fs::path>& found() const { return now_->found; }  // only after done()
+
+private:
+    struct Now {
+        std::atomic<bool> stop{false}, done{false};
+        std::vector<fs::path> found;
+    };
+
+    static bool is_game(const fs::path& file, const fs::path& look, const std::function<bool()>& stop) {
+        const int fd = ::open(file.string().c_str(), O_RDONLY | O_CLOEXEC);
+        if (fd < 0) return false;
+        disc::Archive archive;
+        std::string error;
+        release::Id id;
+        bool ok = archive.open(fd, error);
+        if (ok && !archive.title_id().empty()) ok = release::of_title(strtoull(archive.title_id().c_str(), nullptr, 16), id);
+        ok = ok && right_game(archive, look, stop);
+        ::close(fd);
+        return ok;
+    }
+
+    static void run(Now& now, const fs::path& look, const std::vector<fs::path>& drives) {
+        std::vector<std::pair<fs::path, int>> from = {{browse::downloads(), 2}};
+        std::vector<fs::path> tops = drives;
+        tops.insert(tops.begin(), browse::home());
+        for (const fs::path& top : tops) from.push_back({top / "Emulation" / "roms" / "wiiu", 2});
+        for (const fs::path& top : tops) from.push_back({top, kSearchDepth - 1});
+        const auto end = std::chrono::steady_clock::now() + kSearchTime;
+        const auto stop = [&] { return now.stop || std::chrono::steady_clock::now() > end; };
+        browse::search(from, [&](const fs::path& at, bool folder) {
+            if (stop() || now.found.size() == kMostFound) return browse::Go::Stop;
+            if (folder ? has_game_folders(at) && of_game(at.string()) : is_wua(at) && is_game(at, look, stop)) now.found.push_back(at);
+            return folder && (has_game_folders(at) || at.filename() == "steamapps") ? browse::Go::Past : browse::Go::On;
+        });
+        now.done = true;
+    }
+
+    const fs::path look_;
+    std::vector<fs::path> drives_;
+    std::shared_ptr<Now> now_;
+};
 
 uint64_t size_of(const fs::path& folder) {
     std::error_code e;
@@ -74,7 +146,7 @@ uint64_t size_of(const fs::path& folder) {
 
 class Setup {
 public:
-    Setup(Stage& stage, const fs::path& data) : stage_(stage), data_(data) {}
+    Setup(Stage& stage, const fs::path& data) : stage_(stage), data_(data), finder_(data / "game-searching") {}
 
     bool run(const std::string& first, const std::string& problem, std::string& game) {
         problem_ = problem;
@@ -88,6 +160,7 @@ public:
             if (fs::exists(at, e)) next = take(at);
             else problem_ = text("pc_not_found", {at});
         }
+        if (next == Next::Ask && browse::only_ours() && !stage_.windowless()) finder_.start();
         while (next == Next::Ask) next = welcome();
         game = game_;
         return next == Next::Ready;
@@ -115,29 +188,50 @@ private:
     Next welcome() {
         ui::SetupPage p;
         p.words = problem_;
-        p.problem = problem_ != text("check_choose");
+        p.problem = !problem_.empty() && problem_ != text("check_choose");
         p.info = text("setup_welcome") + "\n\n" + text("pc_folder") + (places::from_hidden_copy() ? "\n\n" + text("portable_hidden") : "");
         p.about = true;
         p.buttons = {{text("setup_extract_files"), Button::Main}, {text("setup_extract_folder"), Button::Normal}};
         if (!present_.empty()) p.buttons.push_back({text("crash_start_game")});
         if (stage_.windowless() && problem_ != text("pc_cannot_write", {data_.string()}) && !problem_.starts_with(text("space_title"))) fputs("wrong-input game ", stdout);
-        const int pressed = stage_.ask(p);
+        const std::vector<fs::path> found = finder_.done() ? finder_.found() : std::vector<fs::path>();
+        if (!found.empty()) {
+            std::error_code e;
+            p.list = true;
+            p.words = text("pick_found") + (p.problem ? "\n" + problem_ : "");
+            for (const fs::path& at : found) p.lines.push_back({places::shown(at.filename()), places::shown(at.parent_path()), fs::is_directory(at, e)});
+        }
+        const int pressed = stage_.ask(p, [&, looking = !finder_.done(), next = SDL_GetTicks() + browse::kAgain]() mutable {
+            if (!browse::only_ours()) return true;
+            if (looking && finder_.done()) return looking = false, finder_.found() == found;
+            if (SDL_GetTicks() < next) return true;
+            next = SDL_GetTicks() + browse::kAgain;
+            if (finder_.drives_changed()) finder_.start(), looking = true;
+            return true;
+        });
+        if (pressed == Stage::kNothing) return Next::Ask;
         if (pressed == Stage::kClosed) return Next::Closed;
-        if (pressed == Stage::kDropped) return take(stage_.dropped());
+        if (pressed == Stage::kDropped) return drop(stage_.dropped());
+        if (const int i = pressed - (int)p.buttons.size(); i >= 0) return take(found[(size_t)i].string());
         if (pressed == 2) {
             game_ = present_;
             return Next::Ready;
         }
-        bool failed = false;
-        const std::string path = stage_.choose(p, pressed == 1, failed);
-        if (failed) return refuse(text("pc_no_chooser"));
-        return path.empty() ? Next::Ask : take(path);
+        std::string path;
+        switch (stage_.choose(p, p.buttons[(size_t)pressed].text, pressed == 1 ? folder_ : archive_, path)) {
+        case Stage::kClosed: return Next::Closed;
+        case Stage::kDropped: return drop(path);
+        case 0: return take(path);
+        default: return Next::Ask;
+        }
     }
+
+    Next drop(const std::string& path) { return places::out_of_reach(path) ? refuse(text("pc_out_of_reach", {path})) : take(path); }
 
     Next take(const std::string& path) {
         std::error_code e;
         problem_.clear();
-        if (!fs::is_directory(path, e)) return fs::exists(path, e) ? unpack(path) : refuse(text(places::in_flatpak() ? "pc_out_of_reach" : "pc_not_found", {path}));
+        if (!fs::is_directory(path, e)) return fs::exists(path, e) ? unpack(path) : refuse(text("pc_not_found", {path}));
         const fs::path game = find(path, false);
         if (!game.empty()) return use(game);
         const fs::path archive = find(path, true);
@@ -179,17 +273,6 @@ private:
 
     fs::path looking() const { return data_ / "game-looking"; }
 
-    bool right_game(const disc::Archive& archive) const {
-        const fs::path look = looking();
-        std::error_code e;
-        fs::remove_all(look, e);
-        fs::create_directories(look, e);
-        const bool ok = archive.extract_some(look.string(), [](const std::string& f) { return (f.starts_with("code/") && f.ends_with(".rpx")) || f == "meta/meta.xml"; },
-                                             [] { return false; }) && of_game(look.string());
-        fs::remove_all(look, e);
-        return ok;
-    }
-
     Next unpack(const std::string& path) {
         const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
         if (fd < 0) return refuse(text("pc_wua_bad"));
@@ -209,7 +292,7 @@ private:
         const uint64_t have = size_of(work()), all = archive.space() + kSetupSpace, need = all - std::min(all, have), left = fs::space(data_, e).available;
         if (!e && left < need)
             return refuse(text("space_title") + ". " + text("space_text", {std::to_string(need / kMegabyte), std::to_string(left / kMegabyte), std::to_string((need - left) / kMegabyte + 1)}));
-        if (!right_game(archive)) return refuse(text("pc_wrong_game"));
+        if (!right_game(archive, looking(), [] { return false; })) return refuse(text("pc_wrong_game"));
         if (!archive.matches(checkpoint().string())) forget();
         fs::create_directories(work(), e);
         std::ofstream(pending()) << places::all().written(fs::absolute(path, e)) << "\n";
@@ -269,6 +352,8 @@ private:
 
     Stage& stage_;
     fs::path data_;
+    Finder finder_;
+    browse::Walk archive_{{browse::Want::File, {"wua"}}}, folder_{{browse::Want::Folder}};  // stay where the player was
     std::string problem_, game_, present_;
 };
 

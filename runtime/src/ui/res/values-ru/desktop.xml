@@ -2,8 +2,19 @@
 <resources>
     <string name="pc_folder">Или выберите папку игры с папками code, content и meta. Игра запускается прямо оттуда.</string>
     <string name="pc_not_found">Не найдено: %1$s</string>
-    <string name="pc_out_of_reach">Paint Splash не может это открыть: Flatpak видит только то, что вы выбрали его кнопками:\n%1$s\n\nВыберите это кнопкой, а не перетаскивайте на окно.</string>
-    <string name="pc_no_chooser">Не удалось открыть выбор файлов. Перетащите архив или папку в это окно.</string>
+    <string name="pc_out_of_reach">Paint Splash не может это открыть: у Flatpak нет доступа к этому месту:\n%1$s\n\nВыберите это кнопкой, а не перетаскивайте на окно.</string>
+    <string name="pick_waiting">Выберите в окне системы. Если его нет, выберите здесь.</string>
+    <string name="pick_here">Выбрать здесь</string>
+    <string name="pick_downloads">Загрузки</string>
+    <string name="pick_home">Домашняя папка</string>
+    <string name="pick_drive">Диск на %1$s ГБ</string>
+    <string name="pick_card">Карта на %1$s ГБ</string>
+    <string name="pick_no_card">Карта microSD не найдена. Steam Deck показывает только карты, которые отформатировал сам.</string>
+    <string name="pick_found">Это ваша игра? Выберите её или найдите другую.</string>
+    <string name="pick_folder">Использовать эту папку</string>
+    <string name="pick_save">Сохранить здесь</string>
+    <string name="pick_empty">В этой папке нечего выбрать.</string>
+    <string name="pick_gone">Не удалось прочитать эту папку. Карта или диск всё ещё подключены?</string>
     <string name="pc_folder_bad">В этой папке нет игры. Нужны папки code, content и meta или архив (.wua).</string>
     <string name="pc_incomplete">Вероятно, это неполная копия игры. Можно продолжить, но игра может закрываться со сбоем. Полная копия это исправит.</string>
     <string name="pc_wrong_game">Это не Paper Mario: Color Splash для Wii U или версия, которую Paint Splash не поддерживает.</string>
@@ -59,7 +70,6 @@
     <string name="teach_step_text">Такой нет? Нажмите уже использованную.</string>
     <string name="teach_skip">Пропустить</string>
     <string name="teach_too_few">Нужны как минимум нижняя и правая из четырёх кнопок справа. Ничего не изменено.</string>
-    <string name="pc_drop_file">Не удалось открыть окно выбора файлов. Перетащите файл в это окно.</string>
     <string name="pc_not_deleted">Некоторые файлы не удалось удалить. Попробуйте ещё раз.</string>
     <string name="backup_import_how">Выберите резервную копию (PaintSplash-...zip), сделанную здесь или в Paint Splash на Android, или перетащите её в это окно. Подойдут и отдельные файлы: файлы сохранения игры (data00.bin, pr.bin, cf.bin), в том числе из Cemu, или slot1–5.bin и .png слотов. Выбирайте их вместе.</string>
     <string name="opt_remove_game_hint">Удаляет то, что Paint Splash сделал из вашей игры, и освобождает место. Сохранение игры остаётся, игру можно настроить снова.</string>
@@ -74,7 +84,6 @@
     <string name="portable_read_only">Paint Splash не может писать в свою портативную папку:\n%1$s\n\nРазрешите запись в папку или переименуйте её, чтобы использовать стандартные папки.</string>
     <string name="portable_hidden">Папка «portable» рядом с PaintSplash не используется? Выйдите, переместите в Finder только PaintSplash в другую папку, положите рядом «portable» и запустите снова.</string>
     <string name="folder_open">Открыть папку</string>
-    <string name="folder_no_chooser">Не удалось открыть системный выбор папки.</string>
     <string name="folder_not_opened">Не удалось открыть папку. Откройте её в файловом менеджере.</string>
     <string name="update_no_file">Вышла версия Paint Splash %1$s, но загрузка для этого компьютера ещё не готова. Попробуйте позже.</string>
     <string name="update_info">Новая версия загружается со страницы проекта на GitHub. Перед установкой Paint Splash проверяет, что файл полный и совпадает с опубликованным на этой странице.</string>

@@ -49,13 +49,10 @@ void write(const std::string& file) {
 
 void choose_file() {
     const std::string name = backup::name(g_parts);
-    chooser::save(window(), kZip, name, [name](bool opened, const std::vector<std::string>& files) {
+    chooser::save(window(), text("backup_save_file"), kZip, name, [](const std::vector<std::string>& files) {
         namespace fs = std::filesystem;
-        if (opened && files.empty()) return;
-        const char* home = SDL_GetUserFolder(SDL_FOLDER_HOME);
-        const bool flatpak = places::in_flatpak();  // there the home folder is empty and gone at the end, and a chosen file must keep its name
-        fs::path to = opened ? fs::path(files[0]) : (flatpak ? places::all().at(folders::Kind::Save).parent_path() : home ? fs::path(home) : places::all().at(folders::Kind::Save)) / name;
-        if (to.extension() != ".zip" && !(opened && flatpak)) to += ".zip";
+        fs::path to = files[0];
+        if (to.extension() != ".zip" && !places::in_flatpak()) to += ".zip";  // in a Flatpak a chosen file must keep its name
         write(to.string());
     });
 }
@@ -127,23 +124,19 @@ void look_at(const std::vector<std::string>& files) {
 }
 
 void ask_cemu() {
-    chooser::folder(window(), [](bool opened, const std::vector<std::string>& chosen) {
-        if (!opened) return tell_now(text("pc_drop_file"));
-        if (chosen.empty()) return;
+    const auto home = browse::home();
+    chooser::folder(window(), text("backup_cemu"), browse::Want::Folder, [](const std::vector<std::string>& chosen) {
         work("backup_scanning", [folder = chosen[0]]() -> std::function<void()> {
             const Found found = backup::read_cemu(folder, stopped);
             return [found] { show_found(found); };
         }, true);
-    });
+    }, {{"Cemu", home / ".local/share/Cemu"}, {"Cemu (Flatpak)", home / ".var/app/info.cemu.Cemu/data/Cemu"}});
 }
 
 void ask_files() {
     ask("opt_import", text("backup_import_how"), {{text("opt_cancel"), ui::Button::Cancel}, {text("backup_choose_files")}}, [](int i) {
         if (i != 1) return;
-        chooser::open(window(), kBackup, true, [](bool opened, const std::vector<std::string>& files) {
-            if (!opened) tell_now(text("pc_drop_file"));
-            else if (!files.empty()) look_at(files);
-        });
+        chooser::open(window(), text("backup_choose_files"), kBackup, browse::Want::FileOrFolder, look_at);
     });
 }
 

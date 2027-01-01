@@ -53,10 +53,8 @@ void take(const std::string& file) {
 
 Row choose() {
     return {.kind = Row::Open, .label = text("opt_fg_choose_dll"), .hint = text(!there() ? "fg_not_installed" : g_tested ? "fg_dll_tested_hint" : "fg_dll_untested_hint"), .act = [](int) {
-                chooser::open(window(), kDll, false, [](bool opened, const std::vector<std::string>& files) {
-                    if (!opened) tell_now(text("pc_drop_file"));
-                    else if (!files.empty()) take(files[0]);
-                });
+                chooser::open(window(), text("opt_fg_choose_dll"), kDll, browse::Want::File, [](const std::vector<std::string>& files) { take(files[0]); },
+                              {{"Steam", browse::home() / ".local/share/Steam/steamapps/common"}});
             }};
 }
 

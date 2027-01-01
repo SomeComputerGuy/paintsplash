@@ -9,6 +9,7 @@
 
 #include "../ui/dialog.h"
 #include "../ui/setup_page.h"
+#include "browse.h"
 #include "desktop.h"
 #include "sdl_painter.h"
 
@@ -24,9 +25,10 @@ public:
     bool windowless() const { return windowless_; }
     bool is_open() const { return window_ != nullptr; }
     void close();
-    int ask(const ui::SetupPage& page);
+    int ask(const ui::SetupPage& page, const std::function<bool()>& goes_on = nullptr);  // kNothing: goes_on ended it
+    int line() const;  // of the list on the page, the one chosen now
     int ask(ui::Dialog dialog, const std::function<bool(ui::Dialog&)>& goes_on = nullptr);
-    std::string choose(const ui::SetupPage& page, bool folder, bool& failed);
+    int choose(const ui::SetupPage& page, const std::string& title, browse::Walk& walk, std::string& path);  // 0: path is chosen
     const std::string& dropped() const { return dropped_; }
 
     enum class Work { Done, Cancelled, Closed };
@@ -59,6 +61,7 @@ private:
     void tell(ui::Dialog dialog);
     void draw();
     int settle();
+    int look_for(const std::string& title, browse::Walk& walk, std::string& path);
     void turn_to(const ui::SetupPage& page);
     void wait_for_look();
     void take_look(std::shared_ptr<const ui::SetupLook> look);
@@ -78,9 +81,12 @@ private:
     const bool windowless_;
     std::shared_ptr<const ui::SetupLook> look_;
     std::future<std::shared_ptr<const ui::SetupLook>> loading_;
-    Uint64 fades_ = 0;
+    Uint64 fades_ = 0, repeat_at_ = 0;
     long long started_ = 0;
-    bool visible_ = false, axis_ = false, told_ = false, quiet_ = false, fresh_ = false, carried_ = false, triggers_[2] = {}, keys_ = false;
+    int axis_ = -1, held_x_ = 0, held_y_ = 0;
+    float drag_ = 0;
+    bool dragged_ = false;
+    bool visible_ = false, told_ = false, quiet_ = false, fresh_ = false, carried_ = false, triggers_[2] = {}, keys_ = false;
 };
 
 void use_texts(const std::string& offered, const std::string& wanted);

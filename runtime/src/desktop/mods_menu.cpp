@@ -89,10 +89,7 @@ void order(std::vector<Row>& rows, const std::vector<mods::Pack>& packs, const s
 std::vector<Row> packs_page() {
     std::vector<Row> rows = {title("opt_packs"), {.kind = Row::Note, .label = text("packs_about")},
                              {.kind = Row::Open, .label = text("packs_import"), .hint = text("packs_import_hint"), .act = [](int) {
-                                  chooser::open(window(), kArchives, true, [](bool opened, const std::vector<std::string>& files) {
-                                      if (!opened) tell_now(text("pc_drop_file"));
-                                      else if (!files.empty()) bring_in(files);
-                                  });
+                                  chooser::open(window(), text("packs_import"), kArchives, browse::Want::FileOrFolder, bring_in);
                               }}};
     std::vector<mods::Pack> packs = mods::all();
     std::vector<mods::Pack> listed = packs;

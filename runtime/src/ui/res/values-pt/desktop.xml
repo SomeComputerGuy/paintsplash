@@ -2,8 +2,19 @@
 <resources>
     <string name="pc_folder">Ou escolhe a pasta do teu jogo, com as pastas code, content e meta. É jogado a partir do sítio onde está.</string>
     <string name="pc_not_found">Não encontrado: %1$s</string>
-    <string name="pc_out_of_reach">O Paint Splash não consegue abrir isto, porque um Flatpak só vê o que escolhes com os seus botões:\n%1$s\n\nEscolhe-o com o botão em vez de o largares na janela.</string>
-    <string name="pc_no_chooser">Não foi possível abrir o seletor de ficheiros. Larga antes o arquivo ou a pasta nesta janela.</string>
+    <string name="pc_out_of_reach">O Paint Splash não consegue abrir isto, porque um Flatpak não tem acesso a esse local:\n%1$s\n\nEscolhe-o com o botão em vez de o largares na janela.</string>
+    <string name="pick_waiting">Escolhe na janela do teu sistema. Se não houver nenhuma, escolhe aqui.</string>
+    <string name="pick_here">Escolher aqui</string>
+    <string name="pick_downloads">Transferências</string>
+    <string name="pick_home">Pasta pessoal</string>
+    <string name="pick_drive">Unidade de %1$s GB</string>
+    <string name="pick_card">Cartão de %1$s GB</string>
+    <string name="pick_no_card">Nenhum cartão microSD encontrado. A Steam Deck só mostra cartões que ela própria formatou.</string>
+    <string name="pick_found">É este o teu jogo? Escolhe-o ou procura outro.</string>
+    <string name="pick_folder">Usar esta pasta</string>
+    <string name="pick_save">Guardar aqui</string>
+    <string name="pick_empty">Não há nada para escolher nesta pasta.</string>
+    <string name="pick_gone">Não é possível ler esta pasta. O cartão ou a unidade ainda está ligado?</string>
     <string name="pc_folder_bad">Não há nenhum jogo nesta pasta. São precisas as pastas code, content e meta, ou um arquivo (.wua).</string>
     <string name="pc_incomplete">É provavelmente uma cópia incompleta do jogo. Podes continuar, mas o jogo pode fechar. Uma cópia completa resolve isto.</string>
     <string name="pc_wrong_game">Isto não é Paper Mario: Color Splash para Wii U, ou não é uma versão que o Paint Splash consiga executar.</string>
@@ -59,7 +70,6 @@
     <string name="teach_step_text">Não o tem? Prime um botão já usado.</string>
     <string name="teach_skip">Saltar</string>
     <string name="teach_too_few">São precisos pelo menos o botão de baixo e o da direita dos quatro à direita. Nada foi alterado.</string>
-    <string name="pc_drop_file">Não foi possível abrir o seletor de ficheiros. Larga antes o ficheiro nesta janela.</string>
     <string name="pc_not_deleted">Não foi possível apagar alguns ficheiros. Tenta de novo.</string>
     <string name="backup_import_how">Escolhe uma cópia de segurança (PaintSplash-...zip) feita aqui ou com o Paint Splash no Android, ou larga-a nesta janela. Também servem ficheiros soltos: os de um jogo guardado (data00.bin, pr.bin, cf.bin), também do Cemu, ou slot1–5.bin e .png de estados guardados. Escolhe-os juntos.</string>
     <string name="opt_remove_game_hint">Apaga o que o Paint Splash fez a partir do teu jogo e liberta esse espaço. O teu jogo guardado fica e podes configurar o jogo de novo.</string>
@@ -74,7 +84,6 @@
     <string name="portable_read_only">O Paint Splash não consegue escrever na sua pasta portátil:\n%1$s\n\nPermite a escrita na pasta ou muda-lhe o nome para usar as pastas padrão.</string>
     <string name="portable_hidden">Uma pasta “portable” ao lado do PaintSplash não é usada? Sai, move só o PaintSplash para outra pasta no Finder, põe “portable” ao lado dele e volta a abri-lo.</string>
     <string name="folder_open">Abrir pasta</string>
-    <string name="folder_no_chooser">Não foi possível abrir o seletor de pastas do sistema.</string>
     <string name="folder_not_opened">Não foi possível abrir a pasta. Abre-a no teu gestor de ficheiros.</string>
     <string name="update_no_file">O Paint Splash %1$s já saiu, mas a transferência para este computador ainda não está pronta. Tenta mais tarde.</string>
     <string name="update_info">A nova versão vem da página do projeto no GitHub. Antes de a instalar, o Paint Splash verifica se o ficheiro está completo e é igual ao que lá foi publicado.</string>

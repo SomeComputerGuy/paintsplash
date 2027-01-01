@@ -2,8 +2,19 @@
 <resources>
     <string name="pc_folder">Oder wähle den Ordner deines Spiels mit den Ordnern code, content und meta. Es wird von dort gespielt.</string>
     <string name="pc_not_found">Nicht gefunden: %1$s</string>
-    <string name="pc_out_of_reach">Paint Splash kann das nicht öffnen, denn ein Flatpak sieht nur, was du mit seinen Knöpfen auswählst:\n%1$s\n\nWähle es mit dem Knopf aus, statt es auf das Fenster zu ziehen.</string>
-    <string name="pc_no_chooser">Die Dateiauswahl konnte nicht geöffnet werden. Zieh stattdessen das Archiv oder den Ordner auf dieses Fenster.</string>
+    <string name="pc_out_of_reach">Paint Splash kann das nicht öffnen, denn ein Flatpak darf dort nicht nachsehen:\n%1$s\n\nWähle es mit dem Knopf aus, statt es auf das Fenster zu ziehen.</string>
+    <string name="pick_waiting">Wähle im Fenster deines Systems. Wenn keines da ist, wähle hier.</string>
+    <string name="pick_here">Hier wählen</string>
+    <string name="pick_downloads">Downloads</string>
+    <string name="pick_home">Persönlicher Ordner</string>
+    <string name="pick_drive">Laufwerk mit %1$s GB</string>
+    <string name="pick_card">Karte mit %1$s GB</string>
+    <string name="pick_no_card">Keine microSD-Karte gefunden. Das Steam Deck zeigt nur Karten, die es selbst formatiert hat.</string>
+    <string name="pick_found">Ist das dein Spiel? Wähle es aus oder suche ein anderes.</string>
+    <string name="pick_folder">Diesen Ordner verwenden</string>
+    <string name="pick_save">Hier speichern</string>
+    <string name="pick_empty">In diesem Ordner gibt es nichts zur Auswahl.</string>
+    <string name="pick_gone">Dieser Ordner kann nicht gelesen werden. Ist die Karte oder das Laufwerk noch verbunden?</string>
     <string name="pc_folder_bad">In diesem Ordner ist kein Spiel. Nötig sind die Ordner code, content und meta oder ein Archiv (.wua).</string>
     <string name="pc_incomplete">Das ist wahrscheinlich eine unvollständige Kopie des Spiels. Du kannst fortfahren, aber das Spiel kann abstürzen. Eine vollständige Kopie behebt das.</string>
     <string name="pc_wrong_game">Das ist nicht Paper Mario: Color Splash für Wii U oder keine Version, die Paint Splash spielen kann.</string>
@@ -59,7 +70,6 @@
     <string name="teach_step_text">Gibt es sie nicht? Drücke eine schon benutzte Taste.</string>
     <string name="teach_skip">Überspringen</string>
     <string name="teach_too_few">Mindestens die untere und die rechte der vier Tasten rechts werden gebraucht. Es wurde nichts geändert.</string>
-    <string name="pc_drop_file">Die Dateiauswahl konnte nicht geöffnet werden. Ziehe die Datei stattdessen auf dieses Fenster.</string>
     <string name="pc_not_deleted">Einige Dateien konnten nicht gelöscht werden. Versuche es noch einmal.</string>
     <string name="backup_import_how">Wähle eine Sicherung (PaintSplash-...zip), die hier oder mit Paint Splash auf Android erstellt wurde, oder ziehe sie auf dieses Fenster. Einzelne Dateien gehen auch: die eines Spielstands (data00.bin, pr.bin, cf.bin), auch aus Cemu, oder slot1–5.bin und .png von Speicherständen. Wähle sie zusammen.</string>
     <string name="opt_remove_game_hint">Löscht, was Paint Splash aus deinem Spiel erstellt hat, und gibt den Platz frei. Dein Spielstand bleibt, und du kannst das Spiel wieder einrichten.</string>
@@ -74,7 +84,6 @@
     <string name="portable_read_only">Paint Splash kann nicht in seinen portablen Ordner schreiben:\n%1$s\n\nMach den Ordner beschreibbar oder benenne ihn um, um die Standardordner zu benutzen.</string>
     <string name="portable_hidden">Wird ein Ordner „portable“ neben PaintSplash nicht benutzt? Beende das Spiel, bewege PaintSplash allein im Finder in einen anderen Ordner, lege „portable“ dort daneben und starte es neu.</string>
     <string name="folder_open">Ordner öffnen</string>
-    <string name="folder_no_chooser">Die Ordnerauswahl deines Systems konnte nicht geöffnet werden.</string>
     <string name="folder_not_opened">Der Ordner konnte nicht geöffnet werden. Öffne ihn in deinem Dateimanager.</string>
     <string name="update_no_file">Paint Splash %1$s ist erschienen, aber der Download für diesen Computer ist noch nicht bereit. Versuche es später noch einmal.</string>
     <string name="update_info">Die neue Version kommt von der GitHub-Seite des Projekts. Vor dem Installieren prüft Paint Splash, ob die Datei vollständig ist und mit der dort veröffentlichten übereinstimmt.</string>
