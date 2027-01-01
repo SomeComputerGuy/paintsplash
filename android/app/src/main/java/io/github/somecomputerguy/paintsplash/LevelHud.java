@@ -53,8 +53,9 @@ final class LevelHud {
         activity = a;
         String game = a.gameDir(), folder = a.getFilesDir().getPath(), language = a.gameLanguage();
         boolean all = all(a.prefs);
+        String[] signs = a.getResources().getStringArray(R.array.level_map_signs);
         Thread t = new Thread(() -> {
-            long opened = Native.levelPageOpen(this, game, folder, language, all);
+            long opened = Native.levelPageOpen(this, game, folder, language, all, signs);
             new Handler(Looper.getMainLooper()).post(() -> {
                 page = opened;
                 if (closed) close();

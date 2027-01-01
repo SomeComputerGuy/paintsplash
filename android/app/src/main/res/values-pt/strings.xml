@@ -169,6 +169,19 @@
     <string name="opt_level_map_hint_pad">Mostra um mapa do nível na imagem do GamePad enquanto jogas. Desligado: o logótipo do jogo.</string>
     <string name="opt_level_map_all">Mostrar tudo no mapa</string>
     <string name="opt_level_map_all_hint">Mostra também zonas e objetos que ainda não encontraste. Desligado: ficam escondidos.</string>
+    <string-array name="level_map_signs">
+        <item>O que significam os sinais</item>
+        <item>A mesma letra duas vezes: as duas pontas de um caminho</item>
+        <item>Número: o número da sala</item>
+        <item>Barra vermelho-escura: fechado por agora. Desaparece quando o caminho está aberto.</item>
+        <item>Contorno tracejado: uma ponte ou um degrau que ainda não existe</item>
+        <item>Linha de pontos: o Mario é transportado por aqui</item>
+        <item>Seta: só num sentido</item>
+        <item>Seta laranja: a saída do nível</item>
+        <item>«?» escuro: leva a uma sala que ainda não encontraste</item>
+        <item>Ponto branco com um número: essa quantidade de manchas brancas muito juntas</item>
+        <item>Tesoura: podes fazer um recorte aqui</item>
+    </string-array>
     <string name="opt_map_fps">Taxa de fotogramas do mapa</string>
     <string name="opt_map_fps_hint">60 é mais fluido. 30 poupa bateria.</string>
     <string name="opt_dyn_res">Resolução dinâmica</string>

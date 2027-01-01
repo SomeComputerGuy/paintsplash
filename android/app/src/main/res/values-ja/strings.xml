@@ -173,6 +173,19 @@
     <string name="opt_level_map_hint_pad">プレイ中のコースのマップをGamePad画面に表示します。オフにするとゲームのロゴを表示します。</string>
     <string name="opt_level_map_all">マップにすべて表示</string>
     <string name="opt_level_map_all_hint">まだ見つけていない場所やアイテムも表示します。オフにすると表示しません。</string>
+    <string-array name="level_map_signs">
+        <item>マークの意味</item>
+        <item>同じ文字が2つ：1つの道の両はし</item>
+        <item>数字：部屋の番号</item>
+        <item>赤黒い棒：今は通れません。通れるようになると消えます。</item>
+        <item>点線のわく：まだない橋や足場</item>
+        <item>点の線：マリオが運ばれる所</item>
+        <item>矢印：一方通行</item>
+        <item>オレンジの矢印：コースの出口</item>
+        <item>暗い「？」：まだ見つけていない部屋に続く道</item>
+        <item>数字のある白い丸：近くに集まっている色ヌケの数</item>
+        <item>ハサミ：ここでキリトリができます</item>
+    </string-array>
     <string name="opt_map_fps">マップのフレームレート</string>
     <string name="opt_map_fps_hint">60はなめらかに動き、30はバッテリーを節約します。</string>
     <string name="opt_dyn_res">動的解像度</string>

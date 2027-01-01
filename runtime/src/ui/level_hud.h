@@ -3,6 +3,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <vector>
 
 #include "canvas.h"
 #include "game_art.h"
@@ -18,6 +19,7 @@ public:
         std::function<std::set<std::string>(const std::string&)> seen;
         std::function<void(const std::string&, const std::set<std::string>&)> remember;
         bool buttons = true;
+        std::vector<std::string> help;  // the page that explains the signs: its title, then a line for each sign
     };
     struct Spots {
         Rect game, settings, free;

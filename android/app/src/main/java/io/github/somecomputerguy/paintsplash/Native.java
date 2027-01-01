@@ -111,7 +111,7 @@ final class Native {
     static native boolean gameMenu();
     static native int easySelect();
     static native String menuSign();
-    static native long levelPageOpen(LevelHud owner, String gameDir, String folder, String language, boolean all);
+    static native long levelPageOpen(LevelHud owner, String gameDir, String folder, String language, boolean all, String[] signs);
     static native void levelPageClose(long page);
     static native int levelPageStep(long page, int w, int h);
     static native float[] levelPageDraw(long page, float seconds);

@@ -22,6 +22,16 @@ std::string text(JNIEnv* env, jstring s) {
     return out;
 }
 
+std::vector<std::string> texts(JNIEnv* env, jobjectArray all) {
+    std::vector<std::string> out;
+    for (jsize i = 0; all && i < env->GetArrayLength(all); i++) {
+        const auto one = (jstring)env->GetObjectArrayElement(all, i);
+        out.push_back(text(env, one));
+        env->DeleteLocalRef(one);
+    }
+    return out;
+}
+
 std::shared_ptr<const ui::GameArt> colours(const std::string& game, const std::string& folder) {
     static std::mutex mutex;
     static std::shared_ptr<const ui::GameArt> kept;
@@ -48,15 +58,10 @@ struct Page {
 
 std::set<std::string> seen(Page& p, const std::string& course) {
     JNIEnv* env = p.env;
-    std::set<std::string> rooms;
     const jstring name = env->NewStringUTF(course.c_str());
     const auto all = (jobjectArray)env->CallObjectMethod(p.owner, env->GetMethodID(env->GetObjectClass(p.owner), "seen", "(Ljava/lang/String;)[Ljava/lang/String;"), name);
-    for (jsize i = 0; all && i < env->GetArrayLength(all); i++) {
-        const auto room = (jstring)env->GetObjectArrayElement(all, i);
-        rooms.insert(text(env, room));
-        env->DeleteLocalRef(room);
-    }
-    return rooms;
+    const std::vector<std::string> rooms = texts(env, all);
+    return {rooms.begin(), rooms.end()};
 }
 
 void remember(Page& p, const std::string& course, const std::set<std::string>& rooms) {
@@ -96,14 +101,14 @@ jfloatArray pictures(JNIEnv* env, Page& p, const ui::Canvas& canvas) {
 
 #define JNI_FN(ret, name) extern "C" JNIEXPORT ret JNICALL Java_io_github_somecomputerguy_paintsplash_Native_##name
 
-JNI_FN(jlong, levelPageOpen)(JNIEnv* env, jclass, jobject owner, jstring game, jstring folder, jstring language, jboolean all) {
+JNI_FN(jlong, levelPageOpen)(JNIEnv* env, jclass, jobject owner, jstring game, jstring folder, jstring language, jboolean all, jobjectArray signs) {
     const std::string from = text(env, game), to = text(env, folder);
     auto p = std::make_unique<Page>();
     Page& own = *p;
     own.owner = env->NewGlobalRef(owner);
     own.hud = std::make_unique<ui::LevelHud>(ui::LevelHud::Source{from, to + "/level_map", text(env, language), colours(from, to + "/level_art"), (bool)all,
                                                                   [&own](const std::string& course) { return seen(own, course); },
-                                                                  [&own](const std::string& course, const std::set<std::string>& rooms) { remember(own, course, rooms); }, false});
+                                                                  [&own](const std::string& course, const std::set<std::string>& rooms) { remember(own, course, rooms); }, false, texts(env, signs)});
     return (jlong)p.release();
 }
 

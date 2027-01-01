@@ -177,6 +177,19 @@
     <string name="opt_level_map_hint_pad">Shows a map of the level in the GamePad picture while you play. Off: the game logo.</string>
     <string name="opt_level_map_all">Show everything on the map</string>
     <string name="opt_level_map_all_hint">Also shows areas and items you have not found yet. Off: they stay hidden.</string>
+    <string-array name="level_map_signs">
+        <item>What the signs mean</item>
+        <item>Same letter twice: the two ends of one way</item>
+        <item>Number: the number of the room</item>
+        <item>Dark red bar: shut for now. It goes away when the way is open.</item>
+        <item>Dashed outline: a bridge or step that is not there yet</item>
+        <item>Dotted line: Mario is carried along here</item>
+        <item>Arrow: one way only</item>
+        <item>Orange arrow: the way out of the level</item>
+        <item>Dark “?”: leads to a room you have not found yet</item>
+        <item>White dot with a number: that many white spots close together</item>
+        <item>Scissors: you can make a cutout here</item>
+    </string-array>
     <string name="opt_map_fps">Map frame rate</string>
     <string name="opt_map_fps_hint">60 moves more smoothly. 30 saves power.</string>
     <string name="opt_dyn_res">Dynamic resolution</string>

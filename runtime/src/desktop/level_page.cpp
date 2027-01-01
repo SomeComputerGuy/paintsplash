@@ -7,6 +7,7 @@
 
 #include "../game_menu.h"
 #include "../ui/level_hud.h"
+#include "../ui/texts.h"
 #include "desktop.h"
 #include "menu.h"
 #include "menu_audio.h"
@@ -79,7 +80,7 @@ void tick() {
     if (!on) return;
     if (!g_hud) {
         g_all = all;
-        g_hud = std::make_unique<ui::LevelHud>(ui::LevelHud::Source{g_game, g_folder, g_language, g_art, all, seen, remember});
+        g_hud = std::make_unique<ui::LevelHud>(ui::LevelHud::Source{g_game, g_folder, g_language, g_art, all, seen, remember, true, ui::text_list("level_map_signs")});
         gfx::set_drc_page(&g_painter);
     }
     const Uint64 now = SDL_GetTicks();
