@@ -9,6 +9,7 @@
 #include <cstring>
 #include <ctime>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <mutex>
 #include <optional>
@@ -33,6 +34,7 @@ constexpr const char *kKept = "save-kept-", *kLatest = "save-latest", *kImported
 constexpr uint64_t kUnknown = ~0ull;
 constexpr auto kQuiet = std::chrono::seconds(2);
 constexpr auto kNoRoom = std::chrono::minutes(1);
+constexpr int64_t kLongAgo = 7 * 24 * 3600;
 constexpr int kTries = 10;
 
 struct Shared {
@@ -184,20 +186,26 @@ bool keep_latest(const fs::path& save, const fs::path& home, bool for_good) {
     return true;
 }
 
-// Too many: the one goes that leaves the smallest gap, measured against how far back it is. So some are minutes old, others hours
-// or days. The newest and the oldest stay.
+// Too many: the oldest goes once the next one is a week old. Otherwise the one that leaves the smallest gap, measured against how
+// far back it is. So some are minutes old, others hours, days or weeks.
 void tidy(const fs::path& save, const fs::path& home) {
-    std::vector<std::pair<fs::path, std::chrono::sys_seconds>> left;
+    std::vector<std::pair<int64_t, fs::path>> left;
     for (const fs::path& f : named(home, kKept))
         if (same(f, save)) folders::remove(Kind::Save, f);
-        else if (const auto at = time_of(f)) left.emplace_back(f, *at);
+        else if (time_of(f)) left.emplace_back(folders::changed(Kind::Save, f), f);
+    if (left.size() <= kMost) return;
+    std::ranges::stable_sort(left, std::greater{}, [](const auto& l) { return l.first; });
+    const int64_t now = std::max(left[0].first, folders::changed(Kind::Save, save));
     while (left.size() > kMost) {
-        const auto gap = [&](size_t i) { return (double)(left[i - 1].second - left[i + 1].second).count() / (double)((left[0].second - left[i + 1].second).count() + 1); };
-        size_t least = 1;
-        for (size_t i = 2; i + 1 < left.size(); i++)
-            if (gap(i) < gap(least)) least = i;
-        folders::remove(Kind::Save, left[least].first);
-        left.erase(left.begin() + (std::ptrdiff_t)least);
+        const auto gap = [&](size_t i) { return (double)(left[i - 1].first - left[i + 1].first) / (double)(now - left[i + 1].first + 1); };
+        size_t gone = left.size() - 1;
+        if (now - left[gone - 1].first < kLongAgo) {
+            gone = 1;
+            for (size_t i = 2; i + 1 < left.size(); i++)
+                if (gap(i) < gap(gone)) gone = i;
+        }
+        folders::remove(Kind::Save, left[gone].second);
+        left.erase(left.begin() + (std::ptrdiff_t)gone);
     }
 }
 
