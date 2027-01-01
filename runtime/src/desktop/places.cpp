@@ -3,6 +3,13 @@
 #include <SDL3/SDL.h>
 #ifdef __linux__
 #include <sys/xattr.h>
+#elif defined(__APPLE__)
+#include <sys/mount.h>
+#include <sys/param.h>
+#elif defined(_WIN32)
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
 #endif
 
 #include <algorithm>
@@ -58,6 +65,23 @@ int ask(Stage& stage, const char* title, const std::string& words, std::vector<B
     q.first = first;
     q.cancel = -1;
     return stage.ask(std::move(q));
+}
+
+bool on_network(const fs::path& path) {
+#ifdef _WIN32
+    wchar_t drive[MAX_PATH];
+    return GetVolumePathNameW(fs::path(path).make_preferred().c_str(), drive, MAX_PATH) && GetDriveTypeW(drive) == DRIVE_REMOTE;
+#elif defined(__APPLE__)
+    struct statfs s{};
+    return statfs(path.c_str(), &s) == 0 && !(s.f_flags & MNT_LOCAL);
+#else
+    // What the portal passes on to a Flatpak looks like a network drive, so the place it has on the system counts.
+    // There, the desktop's own connections to network drives are below /run/user, which the Flatpak does not see
+    const fs::path at = shown(path);
+    const std::string where = at.string();
+    if (!in_flatpak() || !where.starts_with("/run/user/")) return browse::is_remote(at);
+    return where.find("/doc/") == where.npos;  // still the portal's: it did not tell
+#endif
 }
 
 std::string megabytes(uint64_t bytes) { return std::to_string((bytes + kMegabyte - 1) / kMegabyte); }
@@ -126,6 +150,8 @@ std::string shown(const fs::path& path) {
 #endif
     return fs::path(path).make_preferred().string();
 }
+
+bool to_copy(const fs::path& game) { return on_network(game) && !on_network(g_data); }
 
 std::string label(Kind kind) {
     static const char* const names[] = {"opt_group_files", "folder_save", "opt_page_states", "backup_import_settings"};

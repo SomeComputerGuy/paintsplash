@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pc_folder">Of kies de map van je spel, met de mappen code, content en meta. Het spel wordt vanaf die plek gespeeld.</string>
+    <string name="pc_folder">Of kies de map van je spel, met de mappen code, content en meta. Het spel wordt vanaf die plek gespeeld; vanaf een netwerkschijf wordt het één keer naar deze computer gekopieerd.</string>
     <string name="pc_not_found">Niet gevonden: %1$s</string>
     <string name="pc_out_of_reach">Paint Splash kan dit niet openen, want een Flatpak mag daar niet kijken:\n%1$s\n\nKies het met de knop in plaats van het op het venster te slepen.</string>
     <string name="pick_waiting">Kies in het venster van je systeem. Is dat er niet, kies dan hier.</string>

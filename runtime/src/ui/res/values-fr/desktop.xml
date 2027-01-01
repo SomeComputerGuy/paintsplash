@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pc_folder">Ou choisissez le dossier de votre jeu, avec les dossiers code, content et meta. Le jeu est lancé depuis cet endroit.</string>
+    <string name="pc_folder">Ou choisissez le dossier de votre jeu, avec les dossiers code, content et meta. Le jeu est lancé depuis cet endroit ; depuis un lecteur réseau, il est copié une fois sur cet ordinateur.</string>
     <string name="pc_not_found">Introuvable : %1$s</string>
     <string name="pc_out_of_reach">Paint Splash ne peut pas ouvrir ceci, car un Flatpak n\'a pas accès à cet endroit :\n%1$s\n\nChoisissez-le avec le bouton au lieu de le déposer sur la fenêtre.</string>
     <string name="pick_waiting">Choisissez dans la fenêtre de votre système. S\'il n\'y en a pas, choisissez ici.</string>

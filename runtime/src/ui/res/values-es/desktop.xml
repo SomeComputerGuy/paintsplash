@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pc_folder">O elige la carpeta de tu juego, con las carpetas code, content y meta. Se juega desde donde está.</string>
+    <string name="pc_folder">O elige la carpeta de tu juego, con las carpetas code, content y meta. Se juega desde donde está; si está en una unidad de red, se copia una vez en este ordenador.</string>
     <string name="pc_not_found">No se ha encontrado: %1$s</string>
     <string name="pc_out_of_reach">Paint Splash no puede abrirlo, porque un Flatpak no tiene acceso a ese lugar:\n%1$s\n\nElígelo con el botón en vez de soltarlo en la ventana.</string>
     <string name="pick_waiting">Elige en la ventana de tu sistema. Si no hay ninguna, elige aquí.</string>

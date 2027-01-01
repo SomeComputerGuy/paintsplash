@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pc_folder">または、code、content、metaのフォルダが入ったゲームのフォルダを選んでください。その場所のまま遊べます。</string>
+    <string name="pc_folder">または、code、content、metaのフォルダが入ったゲームのフォルダを選んでください。その場所のまま遊べます。ネットワークドライブにある場合は、最初に一度だけこのパソコンへコピーします。</string>
     <string name="pc_not_found">見つかりません：%1$s</string>
     <string name="pc_out_of_reach">これは開けません。Flatpakはこの場所を見られません:\n%1$s\n\nウィンドウにドロップするのではなく、ボタンで選んでください。</string>
     <string name="pick_waiting">システムの画面で選んでください。画面が出ないときは、ここで選べます。</string>

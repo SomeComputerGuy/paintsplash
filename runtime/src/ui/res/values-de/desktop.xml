@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pc_folder">Oder wähle den Ordner deines Spiels mit den Ordnern code, content und meta. Es wird von dort gespielt.</string>
+    <string name="pc_folder">Oder wähle den Ordner deines Spiels mit den Ordnern code, content und meta. Es wird von dort gespielt; von einem Netzlaufwerk wird es einmal auf diesen Computer kopiert.</string>
     <string name="pc_not_found">Nicht gefunden: %1$s</string>
     <string name="pc_out_of_reach">Paint Splash kann das nicht öffnen, denn ein Flatpak darf dort nicht nachsehen:\n%1$s\n\nWähle es mit dem Knopf aus, statt es auf das Fenster zu ziehen.</string>
     <string name="pick_waiting">Wähle im Fenster deines Systems. Wenn keines da ist, wähle hier.</string>

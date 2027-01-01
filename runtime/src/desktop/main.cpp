@@ -229,6 +229,12 @@ std::string copy_of(const std::string& archive) {
     return e ? "" : std::to_string(size) + " " + std::to_string((long long)time.time_since_epoch().count()) + "\n";
 }
 
+// The same for a game folder on a network drive. Its path comes first: with the drive gone, that is enough to know the copy by
+std::string copy_of_folder(const std::string& game) {
+    std::error_code e;
+    return fs::is_directory(game, e) && places::to_copy(game) ? game + "\n" + copy_of(game + "/meta/meta.xml") : "";
+}
+
 std::string whole(const fs::path& file) {
     std::ifstream in(file, std::ios::binary);
     return {std::istreambuf_iterator<char>(in), {}};
@@ -262,6 +268,7 @@ ui::SetupPage starting() {
 struct Known {
     const gameid::Build* build = nullptr;
     std::string release;
+    bool copy = false;  // on a network drive
 };
 
 // false: the window was closed meanwhile
@@ -270,7 +277,7 @@ bool look_at(Stage& stage, const windows::Options& options, const std::string& g
     if (browse::away(game)) return true;
     const auto answer = on_thread([game] {
         const gameid::Build* build = build_of(game);
-        return build ? Known{build, release_of(*build, game)} : Known();
+        return build ? Known{build, release_of(*build, game), places::to_copy(game)} : Known();
     }).share();
     const int end = stage.wait([&] { return ready(answer); }, [&] { return ui::text(browse::silent(game) ? "pick_late" : "check_running"); }, 0, &options);
     if (end == 0) found = answer.get();
@@ -366,7 +373,10 @@ int run(int argc, char** argv) {
     std::vector<fs::path> closed = {data / "packs", cache, state};
     for (const char* own : {"game-extracting", "game-before-extract", "game-looking", "restoring", "save-restored"}) closed.push_back(data / own);
     places::load(data, closed);
-    if (!places::wait(stage, a.windows, a.game)) leave();
+    const fs::path copied = data / "game-copy";
+    const std::string held = whole(copied), named = a.game.empty() ? "" : fs::absolute(a.game, e).lexically_normal().generic_string();
+    const bool known = !named.empty() && held.starts_with(named + "\n");
+    if (!places::wait(stage, a.windows, known ? "" : a.game)) leave();
     if (!places::lock()) return say(stage, a.windows, ui::text("pc_running"));
     updater::use(data.string());
     backup::use(data.string());
@@ -432,14 +442,16 @@ int run(int argc, char** argv) {
     } else if (const auto found = windows::graphics(software); found != windows::Graphics::Card)
         return say(stage, a.windows, found == windows::Graphics::None ? ui::text("pc_no_vulkan") : ui::text("pc_slow_graphics", {software}));
 
-    const fs::path copied = data / "game-copy";
-    const std::string copy = a.prepare && !a.game.empty() && !browse::away(a.game) ? copy_of(a.game) : "";
-    if (const std::string made = places::all().at(Kind::Game).generic_string(); !copy.empty() && whole(copied) == copy && !browse::away(made) && of_game(made)) forget_argument();
-    std::string game = a.game.empty() ? places::all().at(Kind::Game).generic_string() : fs::absolute(a.game, e).lexically_normal().generic_string();
+    const bool off = browse::away(named);
+    std::string copy = named.empty() || off ? "" : copy_of_folder(named);
+    if (copy.empty() && a.prepare && !named.empty() && !off) copy = copy_of(named);
+    const std::string made = places::all().at(Kind::Game).generic_string();
+    if ((copy.empty() ? known && (off || !of_game(named)) : held == copy) && !browse::away(made) && of_game(made)) forget_argument();
+    std::string game = a.game.empty() ? made : named;
     std::string game_arg;
     Known found;
     if (!look_at(stage, a.windows, game, found)) leave();
-    if (!found.build) {
+    if (!found.build || (!a.game.empty() && found.copy && !folders::same(game, made))) {
         if (!stage.open(a.windows)) return fail(std::string("cannot open a window: ") + SDL_GetError());
         const std::string lost = a.game.empty() && (a.prepare || game != (data / "game").generic_string()) ? ui::text("pc_not_found", {fs::path(game).make_preferred().string()}) : news;
         if (a.prepare) fs::remove(copied, e);

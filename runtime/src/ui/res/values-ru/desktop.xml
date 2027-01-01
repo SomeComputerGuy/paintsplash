@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pc_folder">Или выберите папку игры с папками code, content и meta. Игра запускается прямо оттуда.</string>
+    <string name="pc_folder">Или выберите папку игры с папками code, content и meta. Игра запускается прямо оттуда; с сетевого диска она один раз копируется на этот компьютер.</string>
     <string name="pc_not_found">Не найдено: %1$s</string>
     <string name="pc_out_of_reach">Paint Splash не может это открыть: у Flatpak нет доступа к этому месту:\n%1$s\n\nВыберите это кнопкой, а не перетаскивайте на окно.</string>
     <string name="pick_waiting">Выберите в окне системы. Если его нет, выберите здесь.</string>

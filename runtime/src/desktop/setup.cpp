@@ -33,6 +33,7 @@ constexpr uint64_t kSetupSpace = 300ull << 20, kMegabyte = 1 << 20;
 constexpr int kSearchDepth = 4;  // Emulation/roms/wiiu/roms
 constexpr size_t kMostFound = 8;
 constexpr std::chrono::seconds kSearchTime{6};
+constexpr std::chrono::milliseconds kLook{100}, kStuck{1000};
 
 std::string read_line(const fs::path& file) {
     std::ifstream in(file);
@@ -163,6 +164,13 @@ uint64_t size_of(const fs::path& folder) {
     return n;
 }
 
+// Shared with the thread that copies: a drive that is gone can hold it for long, and it is left behind then
+struct Copying {
+    folders::Copy job;
+    std::atomic<float> done{0};
+    std::atomic<bool> stop{false}, gone{false};
+};
+
 // What the player chose. Shared with the thread that reads it
 struct Opened {
     int fd = -1;
@@ -271,6 +279,8 @@ private:
         bool folder = false, there = false, right = false;
         fs::path game, archive;
         game_check::Result check;
+        bool copy = false;
+        uint64_t size = 0;  // if it is to be copied
     };
 
     static Seen see(const fs::path& path, const Stop& stop) {
@@ -282,6 +292,8 @@ private:
         if (s.folder && s.game.empty()) s.archive = find(path, true, stop);
         s.right = !s.game.empty() && !stop() && of_game(s.game.string());
         if (s.right) s.check = game_check::check(s.game.string(), false, [&](uint64_t, uint64_t) { return !stop(); });
+        s.copy = s.right && !stop() && places::to_copy(s.game);
+        if (s.copy) s.size = folders::size_of(folders::Kind::Game, s.game);
         return s;
     }
 
@@ -327,10 +339,74 @@ private:
         if (!seen.right) return refuse(text("pc_wrong_game"));
         Next next;
         if (!complete(seen.check, next)) return next;
+        if (seen.copy) return copy(seen);
         if (!places::all().set(folders::Kind::Game, seen.game)) return refuse(text("pc_cannot_write", {data_.string()}));
         forget();
         game_ = seen.game.generic_string();
         return Next::Ready;
+    }
+
+    bool room(uint64_t need) {
+        std::error_code e;
+        const uint64_t left = fs::space(data_, e).available;
+        if (e || left >= need) return true;
+        problem_ = text("space_title") + ". " + text("space_text", {std::to_string(need / kMegabyte), std::to_string(left / kMegabyte), std::to_string((need - left) / kMegabyte + 1)});
+        return false;
+    }
+
+    // what is in made takes the place of the game that was there
+    bool put_in_place(const fs::path& made) {
+        std::error_code e;
+        const fs::path game = data_ / "game", before = data_ / "game-before-extract";
+        fs::remove_all(before, e);
+        fs::rename(game, before, e);
+        fs::rename(made, game, e);
+        if (e) {
+            fs::rename(before, game, e);
+            return false;
+        }
+        fs::remove_all(before, e);
+        places::all().set(folders::Kind::Game, game);
+        forget();
+        game_ = game.generic_string();
+        return true;
+    }
+
+    Next copy(const Seen& seen) {
+        forget();
+        if (!room(seen.size + kSetupSpace)) return Next::Ask;
+        std::error_code e;
+        const auto now = std::make_shared<Copying>();
+        const fs::path made = fresh(data_ / "game-looking");
+        fs::create_directories(made.parent_path(), e);
+        now->job = {folders::Kind::Game, seen.game, made, [now = now.get()](uint64_t at, uint64_t total) {
+            now->done = (float)((double)at / (double)std::max<uint64_t>(1, total));
+            return !now->stop;
+        }};
+        auto running = on_thread([now] {
+            const folders::Result r = folders::copy(now->job);
+            now->gone = r != folders::Result::Done && !now->stop && !folders::holds(folders::Kind::Game, now->job.from);
+            return std::optional(r);
+        });
+        ui::SetupPage page;
+        page.status = text("folder_copying");
+        const std::string info = text("pc_extract_info");  // the rest of it is about going on with an archive
+        const Stage::Work end = stage_.work(page, {info.substr(0, info.find("\n\n")), text("folder_stop_title"), "", [&] { return now->done.load(); },
+            [&] {
+                while (!ready(running) && !now->stop) running.wait_for(kLook);
+                running.wait_for(kStuck);
+            }, [&] { now->stop = true; }});
+        const auto result = ready(running) ? running.get().value_or(folders::Result::NotWritten) : folders::Result::Stopped;
+        Next next = end == Stage::Work::Closed ? Next::Closed : Next::Ask;
+        if (end == Stage::Work::Done) {
+            if (result == folders::Result::Done && put_in_place(made)) next = Next::Ready;
+            else if (now->gone) problem_ = text("pc_not_found", {places::shown(seen.game)});
+            else if (result == folders::Result::Different) problem_ = text("folder_different");
+            else if (result == folders::Result::NotWritten) problem_ = text("folder_not_written");
+            else problem_ = text("pc_cannot_write", {data_.string()});
+        }
+        fs::remove_all(made.parent_path(), e);
+        return next;
     }
 
     std::string said(const std::string& error, const fs::path& archive) const {
@@ -354,9 +430,8 @@ private:
             return refuse(said(in->error, path));
         }
         disc::Archive& archive = in->archive;
-        const uint64_t have = size_of(work()), all = archive.space() + kSetupSpace, need = all - std::min(all, have), left = fs::space(data_, e).available;
-        if (!e && left < need)
-            return refuse(text("space_title") + ". " + text("space_text", {std::to_string(need / kMegabyte), std::to_string(left / kMegabyte), std::to_string((need - left) / kMegabyte + 1)}));
+        const uint64_t have = size_of(work()), all = archive.space() + kSetupSpace, need = all - std::min(all, have);
+        if (!room(need)) return Next::Ask;
         const fs::path looking = fresh(data_ / "game-looking");
         const std::string look = looking.generic_string();
         const auto look_in = [in, looking] {
@@ -410,19 +485,10 @@ private:
             if (next == Next::Ask) forget();
             return next;
         }
-        const fs::path game = data_ / "game", before = data_ / "game-before-extract";
-        fs::remove_all(before, e);
-        fs::rename(game, before, e);
-        fs::rename(work(), game, e);
-        if (e) {
-            fs::rename(before, game, e);
+        if (!put_in_place(work())) {
             forget_looks();
             return refuse(text("pc_cannot_write", {data_.string()}));
         }
-        fs::remove_all(before, e);
-        places::all().set(folders::Kind::Game, game);
-        forget();
-        game_ = game.generic_string();
         if (pictures) stage_.keep_look(game_);
         fs::remove_all(look, e);
         return Next::Ready;

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pc_folder">Or choose the folder of your game, with the folders code, content and meta. It is played from where it is.</string>
+    <string name="pc_folder">Or choose the folder of your game, with the folders code, content and meta. It is played from where it is; from a network drive it is copied to this computer once.</string>
     <string name="pc_not_found">This was not found: %1$s</string>
     <string name="pc_out_of_reach">Paint Splash can\'t open this, because a Flatpak may not look there:\n%1$s\n\nChoose it with the button instead of dropping it on the window.</string>
     <string name="pick_waiting">Choose in the window of your system. If there is none, choose here.</string>

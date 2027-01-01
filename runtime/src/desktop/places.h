@@ -15,6 +15,7 @@ std::filesystem::path app_image();
 bool in_flatpak();
 bool out_of_reach(const std::filesystem::path& file);  // a file dropped on the window of a Flatpak can be one it may not see
 std::string shown(const std::filesystem::path& path);
+bool to_copy(const std::filesystem::path& game);  // a game folder on a network drive, which is not to be needed at every start. Asks the drive
 std::string label(folders::Kind kind);
 std::string day(int64_t time);
 
