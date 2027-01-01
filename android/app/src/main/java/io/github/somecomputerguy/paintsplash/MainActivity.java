@@ -4360,7 +4360,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     void pickCemuFolder() { startPicker(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PICK_CEMU); }
 
-    private void importCemu(android.net.Uri tree) {
+    void importCemu(android.net.Uri tree) {
         final CemuSave.Found[] found = {null};
         String title = GameCheck.title(new File(gameDir()));
         java.util.concurrent.atomic.AtomicBoolean stop = new java.util.concurrent.atomic.AtomicBoolean();

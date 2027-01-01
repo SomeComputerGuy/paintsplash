@@ -126,6 +126,10 @@ final class FolderPage {
             tell(R.string.folder_not_local);
             return;
         }
+        if (kind == Folders.SAVE && Backup.isEarlier(f)) {
+            a.importCemu(tree);
+            return;
+        }
         File base = new File(Native.folderBase(kind, f.getPath()));
         if (kind == Folders.GAME) changeGame(base);
         else if (kind == Folders.SETTINGS) changeSettings(new File(base, Folders.in(kind, base).getName()));

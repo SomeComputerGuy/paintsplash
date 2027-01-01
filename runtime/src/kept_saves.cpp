@@ -49,13 +49,16 @@ Shared& shared() {
     return s;
 }
 
+bool is_named(const fs::path& save, const char* start) {
+    const std::string name = save.filename().string();
+    return name.starts_with(start) && !name.ends_with(kRemoving) && !name.ends_with(kCopying) && folders::holds(Kind::Save, save);
+}
+
 std::vector<fs::path> named(const fs::path& home, const char* start) {
     std::vector<fs::path> out;
     std::error_code e;
-    for (fs::directory_iterator it(home, e), end; !e && it != end; it.increment(e)) {
-        const std::string name = it->path().filename().string();
-        if (name.starts_with(start) && !name.ends_with(kRemoving) && !name.ends_with(kCopying) && folders::holds(Kind::Save, it->path())) out.push_back(it->path());
-    }
+    for (fs::directory_iterator it(home, e), end; !e && it != end; it.increment(e))
+        if (is_named(it->path(), start)) out.push_back(it->path());
     std::sort(out.begin(), out.end(), [](const fs::path& a, const fs::path& b) { return a.filename() > b.filename(); });
     return out;
 }
@@ -275,6 +278,8 @@ std::vector<fs::path> all(const fs::path& home) {
     for (const fs::path& f : cut_off(home, kCopying)) out.push_back(folders::unfinished(f));
     return out;
 }
+
+bool is_earlier(const fs::path& folder) { return is_named(folder, kKept) || is_named(folder, kImported) || is_named(folder, kLatest); }
 
 bool same(const fs::path& a, const fs::path& b) {
     return same_files(a, b, [](const fs::path& f) { return *f.begin() != "mlc"; });

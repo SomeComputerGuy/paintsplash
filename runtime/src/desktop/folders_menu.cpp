@@ -5,6 +5,7 @@
 #include <cstring>
 #include <filesystem>
 
+#include "../kept_saves.h"
 #include "../runtime.h"
 #include "chooser.h"
 #include "desktop.h"
@@ -82,6 +83,7 @@ void choose(Kind kind) {
     chooser::folder(window(), text("folder_choose"), game ? browse::Want::Folder : browse::Want::NewPlace, [kind](const std::vector<std::string>& chosen) {
         files_menu::look([kind, at = fs::path(chosen[0])] {
             const fs::path base = folders::base_of(kind, at);
+            if (kind == Kind::Save && kept_saves::is_earlier(base)) return Then([base] { files_menu::dropped({base.string()}); });
             return kind == Kind::Game ? change_game(base) : change(kind, places::all().in(kind, base));
         });
     }, game && places::in_flatpak() ? chooser::Also{{"PaintSplash", browse::backups()}} : chooser::Also{});

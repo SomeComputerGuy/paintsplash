@@ -587,6 +587,12 @@ final class Backup {
     // what kept_saves.cpp keeps beside the program's own files
     private static final Pattern KEPT_NAME = Pattern.compile("save-kept-\\d{8}-\\d{6}(-\\d+)?"), KEPT_FILES = Pattern.compile("(" + KEPT_NAME + "|save-latest)(-copying)?");
 
+    /** one of those, wherever it lies: to be copied from, never the save folder itself */
+    static boolean isEarlier(File f) {
+        String n = f.getName();
+        return (ASIDE_NAME.matcher(n).matches() || KEPT_FILES.matcher(n).matches() && !n.endsWith("-copying")) && holdsSave(f);
+    }
+
     static final class Kept {
         final File folder;
         final long at;

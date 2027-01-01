@@ -25,6 +25,7 @@ struct About {
 About about(const std::filesystem::path& save);
 std::vector<Kept> list(const std::filesystem::path& home);
 std::vector<std::filesystem::path> all(const std::filesystem::path& home);
+bool is_earlier(const std::filesystem::path& folder);  // one of the above, wherever it lies: to be copied from, never the save folder itself
 
 bool settle(const std::filesystem::path& save, const std::filesystem::path& home, const std::function<bool()>& unchanged = nullptr);
 // The present save goes to those that always stay, and its place is empty. false: it could not be put away and is still there
