@@ -14,6 +14,7 @@ using card_layout::Scale;
 
 constexpr uint32_t kMostNodes = 1024;
 constexpr char kSpeechScene[] = "btl_scene_drc_slot_2d";
+const release::Code kMove{0x023778F4};
 
 Scale g_part;
 Point g_speaker;
@@ -53,14 +54,32 @@ void fit_tutorial(uint32_t model) {
     if (!ok(file) || memcmp(ppc_ptr(file), "FMDL", 4) || strncmp(text(file + 4 + ld32(file + 4)), "Tutorial", 8)) return;
     drc_shapes::fit(model, g_part, {});
 }
+
+bool in_speech(uint32_t model) {
+    const uint32_t scene = ld32(model + 8);
+    return ok(scene) && !strcmp(text(scene + 0x14), kSpeechScene);
+}
 }
 
 void undo_camera(uint32_t model, Scale& size, Point& at) {
-    const uint32_t scene = ld32(model + 8);
-    if (!ok(scene) || strcmp(text(scene + 0x14), kSpeechScene)) return;
+    if (!in_speech(model)) return;
     const auto& [part, speaker] = g_camera;
     size = {size.x / part.x, size.y / part.y};
     at = {(at.x - speaker.x * (1 - part.x)) / part.x, (at.y - speaker.y * (1 - part.y)) / part.y};
+}
+
+// The game tests a touch without the camera, by a shape of the button that is never drawn.
+void fit_touch(uint32_t model) {
+    if (strcmp(drc_shapes::name(model), "BtnTvMonitor")) return;
+    const uint32_t place = ld32(model + 0x70), turn = ld32(model + 0x74);
+    if (!ok(place) || !ok(turn)) return;
+    constexpr Point kShape{2, -6};
+    const Scale size{(float)ldf32(turn + 0x20), (float)ldf32(turn + 0x34)};
+    if (!(size.x > 0 && size.y > 0)) return;
+    const auto& [part, speaker] = g_camera;
+    const Point move{(speaker.x - (float)ldf32(place + 0x20)) / size.x - kShape.x, (speaker.y - (float)ldf32(place + 0x24)) / size.y - kShape.y};
+    const drc_shapes::Pose touch[] = {{"a_", {move.x * (1 - part.x), move.y * (1 - part.y)}, part}};
+    drc_shapes::pose(model, touch, in_speech(model) ? 1 : 0);
 }
 
 void on_swap(Scale part) {
@@ -101,7 +120,6 @@ uint32_t card_scene() {
 }
 
 void place_bubble(Cpu* c) {
-    static const release::Code kMove{0x023778F4};
     const uint32_t window = c->r[3], model = c->r[12], home = ld32(window + kBubbleScene), tail = ld32(window + kBubbleTail), matrix = c->r[1] + 8;
     if (!ok(home) || strncmp(drc_shapes::name(model), "WdwBln", 6) || strcmp(text(home + 0x14), "btl_scene_tv_2d")) return;
     const uint32_t state = game_state::now();
@@ -118,6 +136,28 @@ void place_bubble(Cpu* c) {
     stf32(matrix + 0xC, card_layout::across(g_part.x, kBubbleRight, false) - g_bubble_width / 2 * g_part.x);
     stf32(matrix + 0x1C, kBubbleY * g_part.y);
     stf32(matrix + 0x2C, kBubbleNear);
+}
+
+// The button under the picture of the enemies goes to the scene of the speech and back after its shape for this picture is set.
+HLE(drc_talk, PartScene) {
+    const uint32_t model = c->r[3], place = ld32(model + 0x70), turn = ld32(model + 0x74);
+    const bool before = in_speech(model);
+    guest_call(c, kMove, {model, c->r[4]});
+    if (in_speech(model) == before || !ok(place) || !ok(turn)) return;
+    Scale size;
+    Point at{(float)ldf32(place + 0x20), (float)ldf32(place + 0x24)};
+    if (before) {
+        const auto& [part, speaker] = g_camera;
+        size = part;
+        at = {at.x * part.x + speaker.x * (1 - part.x), at.y * part.y + speaker.y * (1 - part.y)};
+    } else undo_camera(model, size, at);
+    set(place + 0x20, at.x);
+    set(place + 0x24, at.y);
+    for (uint32_t i = 0; i < 3; i++) {
+        set(turn + 0x20 + 4 * i, ldf32(turn + 0x20 + 4 * i) * size.x);
+        set(turn + 0x30 + 4 * i, ldf32(turn + 0x30 + 4 * i) * size.y);
+    }
+    for (uint32_t node : {place, turn}) st8(ld32(node + 0x10), 1);
 }
 
 // the game leaves a tail alone whose bubble is in another scene than the one who speaks

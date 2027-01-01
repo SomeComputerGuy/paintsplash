@@ -358,6 +358,7 @@ HLE(drc_cards, Part) {
     if (monitor) return place_monitor(matrix, ld32(c->r[30] + 0x10), to, scale);
     if (!strcmp(name, "l_PnlSpace")) scale = card_layout::table(scale, to);
     if (std::hypot(ldf32(matrix + 0x10), ldf32(matrix + 0x14), ldf32(matrix + 0x18)) < kFoldedAway) scale.y = 0;
+    drc_talk::undo_camera(ld32(c->r[30] + 0x10), scale, to);
     scale_rows(matrix, scale);
     stf32(matrix + 0xC, to.x);
     stf32(matrix + 0x1C, to.y);
@@ -380,6 +381,7 @@ HLE(drc_cards, Pose) {
     c->r[3] = ld32(c->r[31] + 0x7C);
     drc_lists::pose(c->r[31]);
     place_coins(c->r[31]);
+    drc_talk::fit_touch(c->r[31]);
 }
 
 HLE(drc_cards, TvPicture) {

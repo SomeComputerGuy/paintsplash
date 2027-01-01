@@ -115,6 +115,7 @@ moduleMatches = 0x7467d6cf
 0x02184824 = b 0x0218489C
 0x0242B5D4 = bla _CardViewsMoveFrame
 0x0242B860 = bla _CardViewsPutFrameBack
+0x02635110 = bla import.drc_talk.PartScene
 [ColorSplashEUv0]
 moduleMatches = 0xca6b9a52
 0x02630EE4 = bla _CardViewsLayout
@@ -152,6 +153,7 @@ moduleMatches = 0xca6b9a52
 0x02184838 = b 0x021848B0
 0x0242B6B0 = bla _CardViewsMoveFrame
 0x0242B93C = bla _CardViewsPutFrameBack
+0x026351EC = bla import.drc_talk.PartScene
 )ASM";
 
 float on_swap(bool on, float width, float height);
