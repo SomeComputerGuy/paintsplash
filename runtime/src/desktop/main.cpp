@@ -467,15 +467,15 @@ int run(int argc, char** argv) {
     } else if (const auto found = windows::graphics(software); found != windows::Graphics::Card)
         return say(stage, a.windows, found == windows::Graphics::None ? ui::text("pc_no_vulkan") : ui::text("pc_slow_graphics", {software}));
 
-    const std::string made = places::all().at(Kind::Game).generic_string();
+    const std::string installed = places::all().at(Kind::Game).generic_string();
     const bool known = is_copied(data, named);
     const std::string copy = known || !a.prepare || named.empty() || browse::away(named) ? "" : copy_of(named);
-    if (known || (!copy.empty() && held == copy && !browse::away(made) && of_game(made))) forget_argument();
-    std::string game = a.game.empty() ? made : named;
+    if (known || (!copy.empty() && held == copy && !browse::away(installed) && of_game(installed))) forget_argument();
+    std::string game = a.game.empty() ? installed : named;
     std::string game_arg;
     Known found;
     if (!look_at(stage, a.windows, game, found)) leave();
-    if (!found.build || (!a.game.empty() && found.copy && !folders::same(game, made))) {
+    if (!found.build || (!a.game.empty() && found.copy && !folders::same(game, installed))) {
         if (!stage.open(a.windows)) return fail(std::string("cannot open a window: ") + SDL_GetError());
         const std::string lost = a.game.empty() && (a.prepare || game != (data / "game").generic_string()) ? ui::text("pc_not_found", {fs::path(game).make_preferred().string()}) : news;
         const std::string first = a.game.empty() ? "" : game;
