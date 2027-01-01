@@ -17,6 +17,7 @@
     <string name="pick_save">Enregistrer ici</string>
     <string name="pick_empty">Il n\'y a rien à choisir dans ce dossier.</string>
     <string name="pick_gone">Ce dossier est illisible. La carte ou le disque est-il toujours connecté ?</string>
+    <string name="pick_late">Le lecteur réseau n\'a pas encore répondu. Il est peut-être en train de démarrer, ou il est éteint.</string>
     <string name="pc_folder_bad">Ce dossier ne contient aucun jeu. Il faut les dossiers code, content et meta, ou une archive (.wua).</string>
     <string name="pc_incomplete">C\'est sans doute une copie incomplète du jeu. Vous pouvez continuer, mais le jeu peut planter. Une copie complète règle le problème.</string>
     <string name="pc_wrong_game">Ce n\'est pas Paper Mario: Color Splash pour Wii U, ou pas une version que Paint Splash peut lancer.</string>

@@ -17,6 +17,7 @@
     <string name="pick_save">Guardar aquí</string>
     <string name="pick_empty">No hay nada que elegir en esta carpeta.</string>
     <string name="pick_gone">No se puede leer esta carpeta. ¿Sigue conectada la tarjeta o la unidad?</string>
+    <string name="pick_late">La unidad de red todavía no ha respondido. Puede que aún se esté iniciando o que esté apagada.</string>
     <string name="pc_folder_bad">En esta carpeta no hay ningún juego. Necesita las carpetas code, content y meta, o un archivo .wua.</string>
     <string name="pc_incomplete">Probablemente es una copia incompleta del juego. Puedes continuar, pero el juego puede cerrarse. Una copia completa lo soluciona.</string>
     <string name="pc_wrong_game">Esto no es Paper Mario: Color Splash para Wii U, o no es una versión que Paint Splash pueda ejecutar.</string>

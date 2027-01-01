@@ -34,6 +34,7 @@ struct Entry {
 struct Page {
     std::string where, note;  // where: empty for the places to start at
     std::vector<Entry> entries;
+    bool late = false;  // its network drive has not answered yet
     bool same(const Page& other) const;
 };
 
@@ -53,6 +54,7 @@ void search(const std::vector<std::pair<std::filesystem::path, int>>& from, cons
 
 Page places(const Question& question);
 Page look(const std::filesystem::path& folder, const Question& question);
+bool arrived(const std::filesystem::path& folder);  // a late page can be looked at again
 
 class Walk {
 public:

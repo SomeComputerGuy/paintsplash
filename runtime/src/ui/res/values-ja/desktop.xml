@@ -17,6 +17,7 @@
     <string name="pick_save">ここに保存</string>
     <string name="pick_empty">このフォルダには選べるものがありません。</string>
     <string name="pick_gone">このフォルダを読み込めません。カードやドライブがつながっているか確認してください。</string>
+    <string name="pick_late">ネットワークドライブからまだ応答がありません。起動中か、電源が切れている可能性があります。</string>
     <string name="pc_folder_bad">このフォルダにゲームはありません。code、content、metaのフォルダか、アーカイブ（.wua）が必要です。</string>
     <string name="pc_incomplete">ゲームに足りないファイルがあるようです。続けられますが、ゲームが止まることがあります。すべてそろったものを使えば直ります。</string>
     <string name="pc_wrong_game">Wii U用「ペーパーマリオ カラースプラッシュ」ではないか、Paint Splashで遊べないバージョンです。</string>

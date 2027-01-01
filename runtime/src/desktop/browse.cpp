@@ -116,8 +116,8 @@ Remote Remote::now() { return {}; }
 #endif
 
 struct Listing {
-    bool whole = false;
-    std::vector<fs::path> folders, files, remote;  // remote: not looked at, so either
+    bool whole = false, late = false;
+    std::vector<fs::path> folders = {}, files = {}, remote = {};  // remote: not looked at, so either
 };
 
 void sort(std::vector<fs::path>& all) {
@@ -141,18 +141,19 @@ Listing list(const fs::path& folder, const Remote& remote) {
     return out;
 }
 
-// On a thread of its own, which is left behind when the server does not answer: the player can go back then
+std::map<fs::path, std::future<Listing>> g_reading;
+
+// On a thread of its own: the player can go back while the server does not answer, and a late answer is for the next call
 Listing list_remote(const fs::path& folder) {
-    static std::map<fs::path, std::future<Listing>> reading;
-    std::future<Listing>& now = reading[folder];
+    std::future<Listing>& now = g_reading[folder];
     auto patience = std::chrono::seconds(0);
-    if (!now.valid() || now.wait_for(patience) == std::future_status::ready) {
+    if (!now.valid()) {
         std::packaged_task<Listing()> task([folder] { return list(folder, {}); });
         now = task.get_future();
         std::thread(std::move(task)).detach();
         patience = kPatience;
     }
-    return now.wait_for(patience) == std::future_status::ready ? now.get() : Listing();
+    return now.wait_for(patience) == std::future_status::ready ? now.get() : Listing{.late = true};
 }
 
 #ifdef __linux__
@@ -278,7 +279,7 @@ Page look(const fs::path& folder, const Question& q) {
     const Remote remote = Remote::now();
     const bool near = remote.find(folder).empty();
     Page page{near ? places::shown(folder) : folder.string(), "", {}};
-    auto [whole, folders, files, unknown] = near ? list(folder, remote) : list_remote(folder);
+    auto [whole, late, folders, files, unknown] = near ? list(folder, remote) : list_remote(folder);
     for (const fs::path& at : unknown) {
         if (!fits(at, q)) {
             folders.push_back(at);
@@ -289,7 +290,8 @@ Page look(const fs::path& folder, const Question& q) {
     }
     if (!unknown.empty()) sort(folders), sort(files);
     if (!whole && folders.empty() && files.empty()) {
-        page.note = text("pick_gone");
+        page.late = late;
+        page.note = text(late ? "pick_late" : "pick_gone");
         return page;
     }
     std::erase_if(files, [&](const fs::path& f) { return !fits(f, q); });
@@ -303,6 +305,11 @@ Page look(const fs::path& folder, const Question& q) {
     return page;
 }
 
+bool arrived(const fs::path& folder) {
+    const auto at = g_reading.find(folder);
+    return at != g_reading.end() && at->second.valid() && at->second.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+}
+
 Walk::Walk(Question question) : question_(std::move(question)) {
     const Page first = places(question_);
     if (first.entries.size() != 1) return;
@@ -313,6 +320,7 @@ Walk::Walk(Question question) : question_(std::move(question)) {
 bool Walk::changed(const Page& shown) const {
     std::error_code e;
     if (at_.empty()) return question_.want != Want::Save && question_.want != Want::NewPlace && !page().same(shown);
+    if (shown.late) return arrived(at_.back().first);
     return !shown.entries.empty() && !is_remote(at_.back().first) && !fs::is_directory(at_.back().first, e);
 }
 
