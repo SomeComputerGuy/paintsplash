@@ -34,6 +34,8 @@ python3 "$SRC/tools/release/guard.py" --abi "linux-$CPU" "$APP"
 DATE=${SOURCE_DATE_EPOCH:-$(git -C "$SRC" log -1 --format=%ct 2>/dev/null || date +%s)}
 tar -C "$WORK" --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$DATE" -cf - "$NAME" | gzip -9n > "$OUT/$NAME.tar.gz"
 install -m 644 "$SRC/tools/linux/appimage-runtime.txt" "$APP/"
+mkdir -p "$APP/usr/share/metainfo"
+sed "s/@VERSION@/${VERSION#v}/; s/@DATE@/$(date -u -d "@$DATE" +%F)/" "$SRC/tools/linux/$ID.metainfo.xml" > "$APP/usr/share/metainfo/$ID.metainfo.xml"
 ln -s paintsplash "$APP/AppRun"
 ln -s "$ID.png" "$APP/.DirIcon"
 if [ -n "$APPIMAGE_RUNTIME" ]; then cp "$APPIMAGE_RUNTIME" "$WORK/runtime"; else curl -sSfL --retry 3 -o "$WORK/runtime" "$RUNTIME_URL"; fi
