@@ -550,7 +550,7 @@ final class GameDialog extends Dialog {
                     head.addView(m, mlp);
                 } else head.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1));
                 if (info != null) {
-                    android.widget.ImageView i = new android.widget.ImageView(c);
+                    android.widget.ImageView i = new android.widget.ImageView(c, null);  // (c alone: it would not read the theme, see OwnSounds)
                     infoView = i;
                     i.setImageResource(R.drawable.setup_info);
                     i.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
@@ -558,7 +558,7 @@ final class GameDialog extends Dialog {
                     i.setContentDescription(c.getString(R.string.setup_details));
                     i.setImageTintMode(android.graphics.PorterDuff.Mode.MULTIPLY);
                     i.setImageTintList(GameUi.pressTint());
-                    i.setOnClickListener(v -> info.run());
+                    i.setOnClickListener(v -> { sound(MenuSounds.DECIDE); info.run(); });
                     LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(px(52), px(52));
                     ilp.leftMargin = px(16);
                     head.addView(i, ilp);
@@ -795,6 +795,7 @@ final class GameDialog extends Dialog {
         TextView[] pill = {GameUi.pill(c, on[0])};  // (the one shown: each tap replaces it)
         r.addView(pill[0], new LinearLayout.LayoutParams(px(92), px(38)));
         r.setOnClickListener(v -> {
+            sound(MenuSounds.DECIDE);
             on[0] = !on[0];
             ((Toggle) t[2]).set(on[0]);
             toggled();
@@ -818,7 +819,10 @@ final class GameDialog extends Dialog {
             if (e.getRepeatCount() == 0) downHere.add(code);
             return true;
         }
-        return super.onKeyDown(code, e);
+        if (super.onKeyDown(code, e)) return true;
+        if (!GameUi.moveFocus(getWindow(), e)) return false;
+        sound(MenuSounds.CURSOR);
+        return true;
     }
 
     @Override

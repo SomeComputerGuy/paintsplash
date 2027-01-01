@@ -190,7 +190,10 @@ final class FilePage {
             lp.leftMargin = GameUi.px(a, 12);
             r.addView(text(end), lp);
         }
-        r.setOnClickListener(v -> run.run());
+        r.setOnClickListener(v -> {
+            MenuSounds.play(a, MenuSounds.DECIDE);
+            run.run();
+        });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = GameUi.px(a, 6);
         list.addView(r, lp);

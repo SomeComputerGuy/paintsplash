@@ -144,6 +144,32 @@ final class GameUi {
         });
     }
 
+    /**
+     * For a key nothing else took: moves the focus as Android would do next. Its ViewRootImpl plays a sound for that whatever soundEffectsEnabled says,
+     * in stereo beside our 5.1. False: nothing moved, or Android's sounds are on here.
+     */
+    static boolean moveFocus(android.view.Window w, android.view.KeyEvent e) {
+        int to;
+        switch (e.getKeyCode()) {
+            case android.view.KeyEvent.KEYCODE_DPAD_LEFT: to = View.FOCUS_LEFT; break;
+            case android.view.KeyEvent.KEYCODE_DPAD_RIGHT: to = View.FOCUS_RIGHT; break;
+            case android.view.KeyEvent.KEYCODE_DPAD_UP: to = View.FOCUS_UP; break;
+            case android.view.KeyEvent.KEYCODE_DPAD_DOWN: to = View.FOCUS_DOWN; break;
+            case android.view.KeyEvent.KEYCODE_TAB: to = e.isShiftPressed() ? View.FOCUS_BACKWARD : View.FOCUS_FORWARD; break;
+            default: return false;
+        }
+        android.view.ViewGroup all = (android.view.ViewGroup) w.getDecorView();
+        View from = all.findFocus();
+        if (from == null || from.isSoundEffectsEnabled() || !(to == View.FOCUS_BACKWARD ? e.hasModifiers(android.view.KeyEvent.META_SHIFT_ON) : e.hasNoModifiers())) return false;
+        View next = from.focusSearch(to);
+        if (next == null || next == from) return false;
+        Rect r = new Rect();
+        from.getFocusedRect(r);
+        all.offsetDescendantRectToMyCoords(from, r);
+        all.offsetRectIntoDescendantCoords(next, r);
+        return next.requestFocus(to, r);
+    }
+
     static OutlinedText barButton(Context c, String text, View.OnClickListener click) {
         OutlinedText b = new OutlinedText(c);
         b.setText(text);

@@ -93,6 +93,7 @@ final class MenuSounds {
         pool = null;
         started = false;
         generation++;
+        forget();
     }
 
     static float gain(int volume, int db) { return volume / 127f * (float) Math.pow(10, db / 20.0); }
@@ -106,24 +107,45 @@ final class MenuSounds {
         if (MainActivity.muted) return;
         float v = MenuRules.volumeGain(a.prefs.getInt("effects_volume", 100));
         PLAY.execute(() -> {
+            File[] from;
+            float gain;
             synchronized (MenuSounds.class) {
                 if (pool == null) return;
-                if (MenuMix.isOn()) mix(wavs[sound], volumes[sound] * v);
-                else pool.play(ids[sound], volumes[sound] * v, volumes[sound] * v, 1, 0, 1);
+                from = wavs.clone();
+                gain = volumes[sound] * v;
+            }
+            if (MenuMix.isOn()) {
+                if (mixed == null) mixed = decode(from);
+                if (mixed[sound] != null) {
+                    MenuMix.sound(mixed[sound], gain);
+                    return;
+                }
+            }
+            synchronized (MenuSounds.class) {
+                if (pool != null) pool.play(ids[sound], gain, gain, 1, 0, 1);
             }
         });
     }
 
-    private static void mix(File wav, float gain) {
-        try {
-            ByteBuffer b = ByteBuffer.wrap(java.nio.file.Files.readAllBytes(wav.toPath())).order(ByteOrder.LITTLE_ENDIAN);
-            int channels = b.getShort(22), frames = (b.capacity() - 44) / 2 / channels;
-            short[] stereo = new short[2 * frames];
-            for (int i = 0; i < stereo.length; i++) stereo[i] = b.getShort(44 + 2 * (i / 2 * channels + i % 2 * (channels - 1)));
-            MenuMix.sound(stereo, b.getInt(24), gain);
-        } catch (IOException | RuntimeException e) {
-            android.util.Log.w("paintsplash", "no menu sound", e);
+    private static short[][] mixed;  // for MenuMix, in stereo; only the thread of PLAY uses it
+
+    static void forget() { PLAY.execute(() -> mixed = null); }
+
+    private static short[][] decode(File[] from) {
+        short[][] all = new short[from.length][];
+        for (int s = 0; s < from.length; s++) {
+            try {
+                ByteBuffer b = ByteBuffer.wrap(java.nio.file.Files.readAllBytes(from[s].toPath())).order(ByteOrder.LITTLE_ENDIAN);
+                if (b.getInt(24) != MenuMix.RATE) continue;
+                int channels = b.getShort(22), frames = (b.capacity() - 44) / 2 / channels;
+                short[] stereo = new short[2 * frames];
+                for (int i = 0; i < stereo.length; i++) stereo[i] = b.getShort(44 + 2 * (i / 2 * channels + i % 2 * (channels - 1)));
+                all[s] = stereo;
+            } catch (IOException | RuntimeException e) {
+                android.util.Log.w("paintsplash", "menu sound not in 5.1", e);
+            }
         }
+        return all;
     }
 
     private static final java.util.concurrent.Executor PLAY = java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "menu-sound"));

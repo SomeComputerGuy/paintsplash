@@ -96,7 +96,12 @@ final class ManualView {
             web.getLayoutParams().width = w;
             v.post(web::requestLayout);
         });
-        GameUi.OutlinedText close = GameUi.barButton(c, a.getString(R.string.receiver_close), v -> close());
+        GameUi.OutlinedText close = GameUi.barButton(c, a.getString(R.string.receiver_close), v -> {
+            MenuSounds.play(a, MenuSounds.CANCEL);
+            close();
+        });
+        close.setSoundEffectsEnabled(false);
+        web.setSoundEffectsEnabled(false);
         close.setTextSize(15);
         FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(GameUi.px(c, 88), GameUi.px(c, 36), Gravity.RIGHT | Gravity.TOP);
         at.setMargins(0, GameUi.px(c, 8), GameUi.px(c, 8), 0);

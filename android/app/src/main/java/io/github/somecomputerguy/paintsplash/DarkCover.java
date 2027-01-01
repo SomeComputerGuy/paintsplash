@@ -32,7 +32,10 @@ final class DarkCover extends FrameLayout {
         g.setColor(0xFF303030);
         g.setCornerRadius(p);
         back.setBackground(g);
-        back.setOnClickListener(v -> activity.setTvRole(Displays.IN_HAND));
+        back.setOnClickListener(v -> {
+            MenuSounds.play(activity, MenuSounds.DECIDE);
+            activity.setTvRole(Displays.IN_HAND);
+        });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.topMargin = p;
         way.addView(back, lp);

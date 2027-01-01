@@ -372,7 +372,7 @@ final class OptionsMenu extends Dialog {
         tabScroll.addView(strip, new FrameLayout.LayoutParams(-2, -2));
         top.addView(musicRoom = new android.widget.Space(getContext()), new LinearLayout.LayoutParams(0, 0));
         top.addView(tabScroll, new LinearLayout.LayoutParams(0, -2, 1));
-        ImageView info = new ImageView(getContext());
+        ImageView info = new ImageView(getContext(), null);  // (getContext() alone: it would not read the theme, see OwnSounds)
         info.setImageDrawable(new GameUi.InfoIcon(getContext()));
         info.setScaleType(ImageView.ScaleType.FIT_CENTER);
         info.setFocusable(true);
@@ -392,7 +392,7 @@ final class OptionsMenu extends Dialog {
         });
         FrameLayout.LayoutParams mlp = null;
         if (MenuMusic.track(a.gameDir()) != null) {
-            music = new ImageView(getContext());
+            music = new ImageView(getContext(), null);
             music.setImageDrawable(new GameUi.MusicIcon(() -> MenuMusic.enabled(a)));
             music.setScaleType(ImageView.ScaleType.FIT_CENTER);
             music.setFocusable(true);
@@ -543,7 +543,7 @@ final class OptionsMenu extends Dialog {
                 if (e.getRepeatCount() == 0 && !a.easyButtons()) rows.postDelayed(selectHeld, 600);
                 return true;
             default:
-                if ((InputMapper.of(e.getDevice()).bitFor(code) & Native.PLUS) == 0) return super.onKeyDown(code, e);
+                if ((InputMapper.of(e.getDevice()).bitFor(code) & Native.PLUS) == 0) return super.onKeyDown(code, e) || GameUi.moveFocus(getWindow(), e);
                 if (e.getRepeatCount() == 0) closeToGame();
                 return true;
         }
@@ -599,7 +599,7 @@ final class OptionsMenu extends Dialog {
         if (e.getAction() == KeyEvent.ACTION_DOWN && late(e.getEventTime(), e.getDownTime())) return true;
         int code = e.getKeyCode();
         boolean dpad = e.getAction() == KeyEvent.ACTION_DOWN && (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
-                || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT);
+                || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_TAB);
         View before = dpad ? getCurrentFocus() : null;
         if (closing) return true;
         if (dpad && before != null && e.getRepeatCount() == 0) {
@@ -617,7 +617,6 @@ final class OptionsMenu extends Dialog {
         }
         boolean r = super.dispatchKeyEvent(e);
         if (before != null && getCurrentFocus() != before) sound(MenuSounds.CURSOR);
-        else if (before != null && !r) before.post(() -> { if (!closing && getCurrentFocus() != before) sound(MenuSounds.CURSOR); });
         return r;
     }
 
@@ -1151,7 +1150,7 @@ final class OptionsMenu extends Dialog {
 
     private void driverRow(String label, String hint, boolean active, Runnable click, Runnable remove) {
         LinearLayout r = rowText(label, hint == null || hint.isEmpty() ? null : hint);
-        r.setOnClickListener(x -> click.run());
+        r.setOnClickListener(x -> { sound(MenuSounds.DECIDE); click.run(); });
         if (remove != null) addTrash(r, a.getString(R.string.gpu_driver_remove_named, label), remove);
         GameUi.OutlinedText b = active ? checkButton() : valueButton("", false, true);
         values.put(b, new String[0]);
@@ -2134,6 +2133,7 @@ final class OptionsMenu extends Dialog {
             String f = order.get(i);
             r.setOnClickListener(v -> {
                 if (v.isInTouchMode()) return;
+                sound(MenuSounds.DECIDE);
                 orderHeld = f.equals(orderHeld) ? null : f;
                 int at = rows.indexOfChild(v);
                 fill();
@@ -2470,7 +2470,7 @@ final class OptionsMenu extends Dialog {
             slotHead(i);
             LinearLayout r = rowText(names[i], null);
             buttonValue(r, m.map[i]);
-            r.setOnClickListener(x -> pickButton(n, names[n]));
+            r.setOnClickListener(x -> { sound(MenuSounds.DECIDE); pickButton(n, names[n]); });
         }
         submenu(R.string.opt_buttons_reset, 0, "", () -> { a.resetButtons(); fill(); });
     }
@@ -2486,14 +2486,14 @@ final class OptionsMenu extends Dialog {
             LinearLayout r = rowText(names[i], null);
             String name = InputMapper.keyName(a, m.keys[i]) + (i == 0 && m.spaceToo() ? ", " + InputMapper.keyName(a, KeyEvent.KEYCODE_SPACE) : "");
             value(r, name);
-            r.setOnClickListener(x -> new GameDialog(getContext()).title(names[n])
+            r.setOnClickListener(x -> { sound(MenuSounds.DECIDE); new GameDialog(getContext()).title(names[n])
                     .message(a.getString(R.string.opt_keys_press, names[n], InputMapper.keyName(a, m.keys[n])))
                     .button(R.string.opt_cancel, null)
                     .captureKey((code, from) -> {
                         int loser = m.losesKey(n, code);
                         take(names, n, loser, loser < 0 ? null : m.waitsKey(loser, n, code), c -> InputMapper.keyName(a, c), code, () -> a.assignKey(n, code));
                     })
-                    .show());
+                    .show(); });
         }
         submenu(R.string.opt_buttons_reset, 0, "", () -> { a.resetKeys(); fill(); });
     }
@@ -2747,7 +2747,7 @@ final class OptionsMenu extends Dialog {
     }
 
     private TextView barButton(String text, View.OnClickListener click) {
-        GameUi.OutlinedText b = GameUi.barButton(getContext(), text, click);
+        GameUi.OutlinedText b = GameUi.barButton(getContext(), text, v -> { sound(MenuSounds.DECIDE); click.onClick(v); });
         GameUi.sizeValue(b, valueH());
         return b;
     }

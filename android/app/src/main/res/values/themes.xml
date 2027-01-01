@@ -7,4 +7,7 @@
     <style name="GameTheme" parent="AppTheme">
         <item name="android:windowBackground">#FFEDEAD7</item>
     </style>
+    <style name="OwnSounds">
+        <item name="android:soundEffectsEnabled">false</item>
+    </style>
 </resources>

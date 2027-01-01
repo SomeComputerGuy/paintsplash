@@ -1339,6 +1339,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         pageBefore = screenRoot instanceof SetupPage p ? p : null;
         screenRoot = null;
         SetupArt.drop();
+        getTheme().applyStyle(R.style.OwnSounds, true);
         FrameLayout root = gameRoot = new GameRoot(this);
         surface = new SurfaceView(this);
         surface.getHolder().addCallback(this);
