@@ -1,6 +1,7 @@
 // The decisions of "Find the best settings" (best_settings.h), apart from the renderer: what is measured comes from a Bench.
 #pragma once
 #include <algorithm>
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <string>
@@ -23,6 +24,7 @@ struct Played {
     double steady = 0;     // pictures a second
     double game = 0;       // the game's own thread at work, without its waits; 0 when not known
     double between_fixed = 0, between_sized = 0;  // pictures in between: the part that does not follow the resolution, the other at 100 %
+    uint64_t place = 0;
 };
 
 struct Memory {
@@ -37,6 +39,14 @@ struct World {
     double tv_display = 100, pad_display = 100;  // the displays' own resolutions in percent
     bool two = false;
     Played played;
+};
+
+// A whole search and what it began with
+struct Answer {
+    Values now;
+    World world;
+    double ms = 0;  // a picture with `now`
+    Report report;
 };
 
 struct Bench {
@@ -60,9 +70,11 @@ inline const std::vector<Look> kLooks = {{kShadows, {0, 1, 2}, 2}, {"depth_of_fi
 
 // Play that held the rate can only lead to equal or higher values, any other only to equal or lower ones. Play held, was at the edge, or missed; one or
 // two late pictures more or less must never turn the advice round, so near the lines a lower resolution is only one step lower.
+// The same picture can take a tenth longer in one search than in the next, at the same clock of the graphics chip. So an answer stays for its
+// place and settings until the picture takes clearly more or less time, or play begins or stops missing the rate.
 class Search {
 public:
-    Search(const Values& now, const World& w, Bench& b) : old_(now), w_(w), b_(b) {}
+    Search(const Values& now, const World& w, Bench& b, std::optional<Answer>& last) : old_(now), w_(w), b_(b), last_(last) {}
 
     static bool played(const World& w) {
         const Played& p = w.played;
@@ -70,14 +82,23 @@ public:
     }
 
     Report run() {
+        const Report r = search();
+        const bool whole = !missing_ && !r.memory && r.state != State::Later && r.state != State::Failed && r.state != State::Other;
+        if (!again_ && whole) last_ = {old_, w_, first_, r};
+        return r;
+    }
+
+private:
+    Report search() {
         if (!played(w_)) return with(State::Later);
         const Load before = measure(old_, 0, 20, true);
         if (!before.whole) return with(State::Failed);
-        now_ = all(before, old_);
+        first_ = now_ = all(before, old_);
+        if ((again_ = still_true())) return last_->report;
         chip_ = before.gpu > 0 ? before.gpu + between(old_) : now_;
         const double rate = w_.played.steady / w_.target;
         const bool held = rate >= kHeld;  // also when dynamic resolution did it: a lower one would only take the sharp moments away
-        missed_ = rate < dynres::Controller::kMissed;
+        missed_ = missed(w_);
         const bool easy = now_ <= share(kEasy);
         limit_ = share(missed_ ? kEasy : kMost);
         up_ = held && easy;
@@ -117,9 +138,16 @@ public:
         }
     }
 
-private:
     // One step takes at least 40 % of the pixels away; play that had kNear of its rate needs no more
-    static constexpr double kHeld = 0.98, kNear = 0.80, kStep = 1.3, kMost = dynres::kMostOfPicture, kEasy = dynres::Controller::kUpShare, kHardly = 1.05;
+    static constexpr double kHeld = 0.98, kNear = 0.80, kStep = 1.3, kMost = dynres::kMostOfPicture, kEasy = dynres::Controller::kUpShare, kHardly = 1.05, kSwing = 1.15;
+
+    static bool missed(const World& w) { return w.played.steady / w.target < dynres::Controller::kMissed; }
+    bool still_true() const {
+        if (!last_ || last_->now != old_) return false;
+        const World& w = last_->world;
+        return w.played.place == w_.played.place && w.target == w_.target && w.between == w_.between && w.two == w_.two && same(w.tv_display, w_.tv_display) &&
+               same(w.pad_display, w_.pad_display) && missed(w) == missed(w_) && first_ < last_->ms * kSwing && last_->ms < first_ * kSwing;
+    }
 
     double share(double of) const { return of * 1000 / w_.target; }
     State kept() const { return now_ > share(1 / kHeld) ? State::Heavier : State::Edge; }
@@ -229,9 +257,10 @@ private:
     const Values old_;
     const World w_;
     Bench& b_;
+    std::optional<Answer>& last_;
     Values low_, high_;
-    bool missed_ = false, up_ = false, missing_ = false;
-    double now_ = 0, chip_ = 0, limit_ = 0;  // ms
+    bool missed_ = false, up_ = false, missing_ = false, again_ = false;
+    double first_ = 0, now_ = 0, chip_ = 0, limit_ = 0;  // ms
     std::map<Values, Load> done_;
     Report out_;
 };

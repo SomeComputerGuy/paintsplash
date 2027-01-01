@@ -4837,6 +4837,7 @@ Play last_play() {
         std::lock_guard<std::mutex> lk(g_perf_mu);
         if (g_played_with != now || !g_played.enough()) return p;
         p = {true, p.between, g_played.steady(), g_played.game(), g_played.scale()};
+        p.place = g_place.load(std::memory_order_relaxed);
     }
     if (rp::enabled()) p.between_fixed_ms = rp::cost().fixed, p.between_sized_ms = rp::cost().sized;
     else if (fg::loaded()) p.between_fixed_ms = fg::gpu_ms();  // works on the window's picture

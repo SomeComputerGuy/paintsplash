@@ -42,6 +42,7 @@ struct Play {
     double steady = 0;     // pictures a second
     double game_ms = 0, scale = 0;       // the lowest resolution scale
     float between_fixed_ms = 0, between_sized_ms = 0;  // the graphics chip's work for them: whatever the resolution, and at scale 1
+    uint64_t place = 0;
 };
 Play last_play();
 void note_game_time(uint64_t us);  // the game's own thread at work so far
