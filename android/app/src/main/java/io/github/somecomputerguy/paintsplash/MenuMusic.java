@@ -23,6 +23,7 @@ final class MenuMusic {
     static final String TRACK = "content/sound/stream/BGM_SYS_Title_aac.aac";
     private static final int FADE_MS = 400;
     static final int CUT_MS = 40;
+    private static final int HALT_MS = 5;
     static final float CEILING = 31000f, RELEASE = 2.1e-4f;
 
     static final AudioAttributes SOUND = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
@@ -70,6 +71,7 @@ final class MenuMusic {
         private volatile boolean done;
         private volatile long fadeOutMs = -1;
         private volatile AudioTrack track;
+        private volatile MenuMix.Voice voice;
         private VolumeShaper shaper;
 
         Player(MainActivity a, File file, long from) {
@@ -84,6 +86,12 @@ final class MenuMusic {
 
         /** ends within a moment, also what already waits to be heard */
         void cut() {
+            MenuMix.Voice v = voice;
+            if (v != null) {
+                done = true;
+                v.end(CUT_MS);
+                return;
+            }
             AudioTrack t = track;
             if (t == null) {
                 halt();
@@ -98,6 +106,8 @@ final class MenuMusic {
 
         void halt() {
             done = true;
+            MenuMix.Voice v = voice;
+            if (v != null) v.end(HALT_MS);
             AudioTrack t = track;
             if (t != null && t.getState() == AudioTrack.STATE_INITIALIZED) {
                 try {
@@ -107,11 +117,50 @@ final class MenuMusic {
             }
         }
 
+        /** Into the 5.1 output while it runs, else to a stereo track; changes over when the output does. */
+        private void sound(short[] pcm, int n, int rate, int ch) {
+            int sent = 0;
+            MenuMix.Voice v = voice;
+            if (v != null) sent = v.write(pcm, 0, n, ch);
+            if (sent == n || done) return;
+            voice = v = track == null || MenuMix.isOn() ? MenuMix.music(rate) : null;
+            if (v != null) {
+                release();
+                sent = v.write(pcm, sent, n, ch);
+                if (sent == n || done) return;
+                voice = null;
+            }
+            AudioTrack out = track;
+            if (out == null) {
+                int mask = ch == 1 ? AudioFormat.CHANNEL_OUT_MONO : AudioFormat.CHANNEL_OUT_STEREO;
+                out = new AudioTrack.Builder()
+                        .setAudioAttributes(SOUND)
+                        .setAudioFormat(new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate).setChannelMask(mask).build())
+                        .setBufferSizeInBytes(Math.max(AudioTrack.getMinBufferSize(rate, mask, AudioFormat.ENCODING_PCM_16BIT), rate * ch / 5))
+                        .setTransferMode(AudioTrack.MODE_STREAM).build();
+                track = out;
+                if (!done) out.play();
+            }
+            out.write(pcm, sent, n - sent);
+        }
+
+        private void release() {
+            AudioTrack out = track;
+            track = null;
+            if (out == null) return;
+            try {
+                if (out.getState() == AudioTrack.STATE_INITIALIZED) {
+                    out.pause();
+                    out.flush();
+                }
+            } catch (IllegalStateException ignored) {}
+            try { out.release(); } catch (RuntimeException ignored) {}
+        }
+
         @Override
         public void run() {
             MediaExtractor ex = new MediaExtractor();
             MediaCodec codec = null;
-            AudioTrack out = null;
             try {
                 ex.setDataSource(file.getAbsolutePath());
                 MediaFormat f = ex.getTrackFormat(0);
@@ -121,15 +170,7 @@ final class MenuMusic {
                 codec = MediaCodec.createDecoderByType(f.getString(MediaFormat.KEY_MIME));
                 codec.configure(f, null, null, 0);
                 codec.start();
-                int mask = ch == 1 ? AudioFormat.CHANNEL_OUT_MONO : AudioFormat.CHANNEL_OUT_STEREO;
-                out = new AudioTrack.Builder()
-                        .setAudioAttributes(SOUND)
-                        .setAudioFormat(new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate).setChannelMask(mask).build())
-                        .setBufferSizeInBytes(Math.max(AudioTrack.getMinBufferSize(rate, mask, AudioFormat.ENCODING_PCM_16BIT), rate * ch / 5))
-                        .setTransferMode(AudioTrack.MODE_STREAM).build();
-                track = out;
                 level.fade(1, fadeIn, rate);
-                if (!done) out.play();
                 MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
                 short[] pcm = new short[0];
                 while (!done) {
@@ -171,22 +212,15 @@ final class MenuMusic {
                     codec.releaseOutputBuffer(o, false);
                     if (n > 0 && !done) {
                         level.process(pcm, n, ch);
-                        out.write(pcm, 0, n);
+                        sound(pcm, n, rate, ch);
                     }
                 }
             } catch (java.io.IOException | RuntimeException e) {
                 android.util.Log.w("paintsplash", "menu music stopped", e);
             } finally {
-                track = null;
-                if (out != null) {
-                    try {
-                        if (out.getState() == AudioTrack.STATE_INITIALIZED) {
-                            out.pause();
-                            out.flush();
-                        }
-                    } catch (IllegalStateException ignored) {}
-                    try { out.release(); } catch (RuntimeException ignored) {}
-                }
+                release();
+                MenuMix.Voice v = voice;
+                if (v != null) v.end(HALT_MS);
                 if (codec != null) try { codec.release(); } catch (RuntimeException ignored) {}
                 try { ex.release(); } catch (RuntimeException ignored) {}
                 synchronized (MenuMusic.class) {

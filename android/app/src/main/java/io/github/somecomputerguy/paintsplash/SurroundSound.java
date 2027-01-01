@@ -16,10 +16,11 @@ import android.os.Process;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.ShortBuffer;
 
-/** Plays the game's sound as 5.1 while an output that takes it is connected. AAudio knows speaker positions only from Android 12L on. */
+/** Plays the game's sound and the menu's (MenuMix) as 5.1 while an output that takes it is connected. AAudio knows speaker positions only from Android 12L on. */
 final class SurroundSound extends AudioDeviceCallback implements Runnable {
-    private static final int RATE = 48000, CHANNELS = 6, STEP = 240, STEP_BYTES = STEP * CHANNELS * 2;
+    private static final int RATE = MenuMix.RATE, CHANNELS = MenuMix.CHANNELS, STEP = 240, STEP_BYTES = STEP * CHANNELS * 2;
     private static final int MOST = RATE / 10, GROWS = 2 * STEP, LATE = RATE / 200, SETTLED = 5 * RATE;
     private static final long MILLISECOND = 1_000_000L, NOT_STARTED = 60 * MILLISECOND, GONE = 5000 * MILLISECOND;
     private static final AudioAttributes USE = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build();
@@ -40,6 +41,7 @@ final class SurroundSound extends AudioDeviceCallback implements Runnable {
 
     static synchronized void want(boolean on) {
         MainActivity a = MainActivity.instance;
+        if (current != null && on) MenuMix.coming();
         if (current != null) current.wake(!on);
         if (!on) current = null;
         else if (current == null && a != null) {
@@ -84,7 +86,11 @@ final class SurroundSound extends AudioDeviceCallback implements Runnable {
             if (before != null) before.join();
             audio.registerAudioDeviceCallback(this, new Handler(Looper.getMainLooper()));
             while (!stopped()) {
-                if (Native.surroundRuns() && !play()) Native.surroundTaken(0);
+                if (Native.surroundRuns()) {
+                    MenuMix.coming();
+                    if (!play()) Native.surroundTaken(0);
+                }
+                MenuMix.off();
                 rest();
             }
         } catch (InterruptedException e) {
@@ -92,6 +98,7 @@ final class SurroundSound extends AudioDeviceCallback implements Runnable {
         } finally {
             audio.unregisterAudioDeviceCallback(this);
             Native.surroundTaken(0);
+            MenuMix.off();
         }
     }
 
@@ -159,6 +166,7 @@ final class SurroundSound extends AudioDeviceCallback implements Runnable {
         try {
             t.setBufferSizeInFrames(filled);
             Native.surroundTaken(t.getBufferSizeInFrames());
+            MenuMix.on();
             t.play();
             boolean six = feed(t);
             t.pause();
@@ -179,16 +187,18 @@ final class SurroundSound extends AudioDeviceCallback implements Runnable {
     }
 
     /**
-     * Until the sound is paused (true) or the output is gone (false). Starts with little sound in the track and keeps more whenever the
+     * Until the app leaves the front (true) or the output is gone (false). Starts with little sound in the track and keeps more whenever the
      * output ran dry. An output of its own for 5.1 does not count that as an underrun: it shows as sound taken later than it plays.
      */
     private boolean feed(AudioTrack t) throws InterruptedException {
         ByteBuffer sound = ByteBuffer.allocateDirect(STEP_BYTES).order(ByteOrder.nativeOrder());
+        ShortBuffer samples = sound.asShortBuffer();
         long start = System.nanoTime(), taken = 0, report = SETTLED, least = Long.MAX_VALUE, before = Long.MAX_VALUE;
         int underruns = 0;
         AudioTimestamp at = new AudioTimestamp();
         for (long steps = 1; !stopped() && Native.surroundPull(sound, STEP); steps++) {
             sound.clear();
+            MenuMix.add(samples, STEP);
             for (long since = System.nanoTime(); sound.hasRemaining(); ) {
                 int bytes = t.write(sound, sound.remaining(), AudioTrack.WRITE_NON_BLOCKING);
                 if (bytes < 0) return false;

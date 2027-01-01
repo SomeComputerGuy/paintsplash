@@ -2979,9 +2979,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         menuPace();
         updateDrcDisplay();
         keepScreenOn();
-        menuMusic();
         setupMusicGoesOn();
         if (started && !switching) Native.setPaused(false);
+        menuMusic();
         hideSystemBars();
         Runnable waiting = onceInFront;
         onceInFront = null;

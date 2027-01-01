@@ -37,6 +37,9 @@ bool g_wanted_pause = false;       // by the game; with g_stream_mutex
 std::atomic<bool> g_testing{false};
 bool g_surround = false;          // with g_stream_mutex
 std::atomic<bool> g_track{false};  // it plays
+std::atomic<bool> g_background{false};
+bool g_pulls = false;             // with g_stream_mutex; not while the app is in the background
+bool g_heard = false;             // the game, in the last step pulled
 constexpr int kSettled = kRate * 5;  // frames played before the delay is worth a line
 int g_until_report = 0;           // of the stereo stream; with g_stream_mutex
 
@@ -155,11 +158,13 @@ int channels() { return g_track ? 6 : 2; }
 
 bool surround_runs() {
     std::lock_guard<std::mutex> lk(g_stream_mutex);
-    return g_started && !g_paused && !getenv("PAINTSPLASH_NO_AUDIO");
+    return g_started && !g_background && !getenv("PAINTSPLASH_NO_AUDIO");
 }
 
 void surround_taken(int frames) {
     std::lock_guard<std::mutex> lk(g_stream_mutex);
+    g_pulls = frames > 0;
+    g_heard = false;
     if (frames <= 0) {
         if (g_track.exchange(false)) {
             g_active = false;
@@ -171,14 +176,30 @@ void surround_taken(int frames) {
     if (g_stream) AAudioStream_close(g_stream);
     g_stream = nullptr;
     g_track = true;
-    flush();
+    queue::clear();
     g_active = !g_paused;
     LOG("[audio] 5.1 output started (AudioTrack, buffer %d frames)", frames);
 }
 
 bool surround_pull(int16_t* out, int frames) {
-    if (!g_track || !g_active) return false;
+    if (!g_track) return false;
+    if (g_background) {
+        std::lock_guard<std::mutex> lk(g_stream_mutex);
+        if (g_background) {
+            g_pulls = g_active = false;
+            return false;
+        }
+    }
+    const bool plays = g_active;
+    if (!g_heard && (!plays || queue::size() < frames)) {
+        if (!plays) queue::clear();
+        memset(out, 0, sizeof(int16_t) * 6 * frames);
+        return true;
+    }
     queue::pull(out, frames, 6);
+    if (plays != g_heard)
+        for (int i = 0; i < frames * 6; i++) out[i] = (int16_t)(out[i] * (plays ? i / 6 : frames - 1 - i / 6) / frames);
+    g_heard = plays;
     return true;
 }
 
@@ -218,10 +239,13 @@ int target_frames() { return kTarget; }
 
 static void pause(bool paused) {  // g_stream_mutex held
     g_paused = paused;
-    if (g_surround && (g_track || !paused)) {
+    if (g_track) {
+        g_active = g_pulls && !paused;
+        return;
+    }
+    if (g_surround && !paused) {
         flush();
         g_active = false;
-        if (paused) return;
         if (g_stream) AAudioStream_close(g_stream);
         g_stream = nullptr;
         jni::surround_sound(true);
@@ -246,10 +270,12 @@ static void pause(bool paused) {  // g_stream_mutex held
     }
 }
 
-void set_paused(bool paused) {
+void set_paused(bool paused, bool background) {
     std::lock_guard<std::mutex> lk(g_stream_mutex);
+    const bool back = g_background.exchange(background) && !background;
     g_wanted_pause = paused;
-    pause(paused && !g_testing);
+    if (const bool now = paused && !g_testing; now != g_paused) pause(now);
+    if (back && g_surround) jni::surround_sound(true);
 }
 
 void set_test(bool on) {

@@ -1197,7 +1197,7 @@ void set_pause(int reason, bool on) {
     g_pause = now;
     if (on) fast_scene::stop();
     if (!(now & kPauseBackground)) g_left = false;
-    if (!was != !now) audio::set_paused(now != 0);
+    if (!was != !now || ((was ^ now) & kPauseBackground)) audio::set_paused(now != 0, (now & kPauseBackground) != 0);
     g_hold_cv.notify_all();
 }
 void look_again() {

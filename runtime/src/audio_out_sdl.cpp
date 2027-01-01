@@ -160,10 +160,10 @@ static void pause(bool paused) {  // g_stream_mutex held
     }
 }
 
-void set_paused(bool paused) {
+void set_paused(bool paused, bool) {
     std::lock_guard<std::mutex> lk(g_stream_mutex);
     g_wanted_pause = paused;
-    pause(paused && !g_testing);
+    if (const bool now = paused && !g_testing; now != g_paused) pause(now);
 }
 
 void set_test(bool on) {

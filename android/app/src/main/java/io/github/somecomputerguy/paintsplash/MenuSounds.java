@@ -23,6 +23,7 @@ final class MenuSounds {
     private static SoundPool pool;
     private static final int[] ids = new int[NAMES.length];
     private static final float[] volumes = new float[NAMES.length];
+    private static final File[] wavs = new File[NAMES.length];
     private static boolean started;
     private static int builtDb = -1;
     private static volatile int generation;
@@ -54,6 +55,7 @@ final class MenuSounds {
                         .setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build();
                 int[] newIds = new int[NAMES.length];
                 float[] newVolumes = new float[NAMES.length];
+                File[] newWavs = new File[NAMES.length];
                 for (int i = 0; i < NAMES.length; i++) {
                     if (gen != generation) throw new IOException("released while loading");
                     File wav = new File(dir, NAMES[i] + ".wav");
@@ -68,11 +70,13 @@ final class MenuSounds {
                     }
                     newIds[i] = p.load(wav.getAbsolutePath(), 1);
                     newVolumes[i] = g;
+                    newWavs[i] = wav;
                 }
                 synchronized (MenuSounds.class) {
                     if (gen != generation) throw new IOException("released while loading");
                     System.arraycopy(newIds, 0, ids, 0, NAMES.length);
                     System.arraycopy(newVolumes, 0, volumes, 0, NAMES.length);
+                    System.arraycopy(newWavs, 0, wavs, 0, NAMES.length);
                     pool = p;
                 }
             } catch (Throwable e) {
@@ -103,9 +107,23 @@ final class MenuSounds {
         float v = MenuRules.volumeGain(a.prefs.getInt("effects_volume", 100));
         PLAY.execute(() -> {
             synchronized (MenuSounds.class) {
-                if (pool != null) pool.play(ids[sound], volumes[sound] * v, volumes[sound] * v, 1, 0, 1);
+                if (pool == null) return;
+                if (MenuMix.isOn()) mix(wavs[sound], volumes[sound] * v);
+                else pool.play(ids[sound], volumes[sound] * v, volumes[sound] * v, 1, 0, 1);
             }
         });
+    }
+
+    private static void mix(File wav, float gain) {
+        try {
+            ByteBuffer b = ByteBuffer.wrap(java.nio.file.Files.readAllBytes(wav.toPath())).order(ByteOrder.LITTLE_ENDIAN);
+            int channels = b.getShort(22), frames = (b.capacity() - 44) / 2 / channels;
+            short[] stereo = new short[2 * frames];
+            for (int i = 0; i < stereo.length; i++) stereo[i] = b.getShort(44 + 2 * (i / 2 * channels + i % 2 * (channels - 1)));
+            MenuMix.sound(stereo, b.getInt(24), gain);
+        } catch (IOException | RuntimeException e) {
+            android.util.Log.w("paintsplash", "no menu sound", e);
+        }
     }
 
     private static final java.util.concurrent.Executor PLAY = java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "menu-sound"));

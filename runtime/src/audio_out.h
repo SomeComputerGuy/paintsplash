@@ -18,7 +18,7 @@ bool running();                                 // the device takes sound now
 int buffered_frames();                          // frames queued for the device
 int target_frames();                            // latency the producer should aim for
 void stats(uint64_t& underrun, uint64_t& dropped);  // frames of silence inserted / frames discarded
-void set_paused(bool paused);                   // app in the background: stop the device (the mix keeps running)
+void set_paused(bool paused, bool background);  // stops the device (the mix keeps running); 5.1 on Android goes on with silence and the menu's sound until the app is in the background
 void flush();                                   // drop what is queued (a save state was loaded)
 void set_boost_db(int db);
 void set_muted(bool on);
@@ -28,9 +28,9 @@ void set_gamepad_volume(float gain);
 
 #if defined(__ANDROID__)
 // SurroundSound.java
-bool surround_runs();                           // sound is wanted now
+bool surround_runs();                           // sound is wanted now, if only the menu's
 void surround_taken(int frames);                // it plays 5.1 with a buffer of this size; 0: stereo is played here
-bool surround_pull(int16_t* out, int frames);   // false: stop, the sound is paused
+bool surround_pull(int16_t* out, int frames);   // silence while paused; false: stop, the app is in the background
 void surround_delay(int frames, int buffer, int underruns);  // frames between here and the loudspeaker output, its buffer now
 #endif
 

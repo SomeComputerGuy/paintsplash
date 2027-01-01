@@ -118,6 +118,11 @@ void pull(int16_t* out, int frames, int channels) {
     g_read.store(r + n, std::memory_order_release);
 }
 
+void clear() {
+    g_flush = false;
+    g_read.store(g_write.load(std::memory_order_acquire), std::memory_order_release);
+}
+
 void dump(const int16_t* pcm, int frames, int channels) {
     if (!g_dump) return;
     if (!g_dump_channels) {
