@@ -33,7 +33,6 @@
 #include "native_window.h"
 #include "first_picture.h"
 #include "game_state.h"
-#include "../last_pictures.h"
 #include "gx2/gx2.h"
 #include "hdr.h"
 #include "looks.h"
@@ -4687,7 +4686,6 @@ uint64_t compile_ms();
 extern uint64_t g_draws_left_out;
 
 void descriptor_cache_trim();
-void drop_still_window();
 
 // TV image dumps requested ahead of time (save state thumbnails and checks)
 static std::mutex g_tv_dump_mu;
@@ -4732,56 +4730,6 @@ void take_tv_dumps() {
 // performance overlay: game frame times over one-second windows, and running totals for the average
 static std::mutex g_perf_mu;
 static float g_perf[kPerfStats];
-// The frame rate and every setting that decides how long a picture takes
-struct PlayedWith {
-    bool between = false;
-    std::array<float, 22> all{};
-    bool operator==(const PlayedWith&) const = default;
-};
-static PlayedWith played_with() {
-    float kind = 0, flow = 0, fine = 0;  // of the pictures in between; kind 0: none, 100 and more: the network's
-    {
-        std::lock_guard<std::mutex> lk(g_fg_req_mutex);
-        const FgRequest& r = g_fg_req;
-        if (g_fg_req_pending ? r.on : gen_on()) {
-            kind = (float)(r.builtin ? r.builtinMultiplier : 100 + r.cfg.multiplier);
-            if (!r.builtin) flow = r.cfg.flowScale, fine = !r.cfg.performance;
-        }
-    }
-    float scales[2];
-    resolution_wanted(scales);
-    const looks::Colours c = looks::colours();
-    const auto list = [](auto... x) { return std::array{(float)x...}; };
-    return {kind != 0, list(native_rate::parts(), kind, flow, fine, scales[0], scales[1], shadows(), sharp_shadows(), depth_of_field(), edge_smoothing(), smaa(), fsr(), aniso_enabled(), fast_shaders(),
-                            tv_aspect(), hdr::live(hdr::kGame), hdr::live(hdr::kSecond), c.sharp, c.saturation, c.brightness, c.contrast, c.gamma)};
-}
-static LastPictures g_played;  // all with g_played_with and at one place
-static PlayedWith g_played_with;
-static std::atomic<uint64_t> g_game_us{0}, g_place{0};
-static std::atomic<bool> g_pausing{false}, g_stood{false};
-void note_game_time(uint64_t us) { g_game_us.store(us, std::memory_order_relaxed); }
-void note_place(uint64_t place) { g_place.store(place, std::memory_order_relaxed); }
-void note_pause(bool on) {
-    g_stood = true;
-    g_pausing = on;
-}
-static void note_played(double ms) {
-    static uint64_t before = 0, shaders = 0;
-    static double game_before = 0;
-    const double game = (double)g_game_us.load(std::memory_order_relaxed) / 1000, worked = game - std::exchange(game_before, game);
-    const bool waited = waited_for_shaders(shaders);  // happens once, says nothing about the settings
-    const PlayedWith with = played_with();
-    const uint64_t place = g_place.load(std::memory_order_relaxed);
-    const bool stood = g_pausing || g_stood.exchange(false), moved = std::exchange(before, place) != place;
-    std::lock_guard<std::mutex> lk(g_perf_mu);
-    if (g_played_with != with || moved || !place) {
-        g_played.clear();
-        rp::forget_cost();
-        g_played_with = with;
-    } else if (!stood && !waited && ms <= 1000) {
-        g_played.add(ms, worked, resolution_scale());
-    }
-}
 static void perf_frame() {
     using clk = std::chrono::steady_clock;
     static clk::time_point last{}, windowStart{};
@@ -4796,7 +4744,6 @@ static void perf_frame() {
         maxMs = std::max(maxMs, ms);
         if (ms > 40) late++;
         frames++;
-        note_played(ms);
         // gaps over a second are the app paused or in the background, not game frames
         if (ms <= 1000) {
             std::lock_guard<std::mutex> lk(g_perf_mu);
@@ -4825,20 +4772,6 @@ static void perf_frame() {
         sumMs = maxMs = 0;
         frames = 0;
     }
-}
-Play last_play() {
-    const PlayedWith now = played_with();
-    Play p{.between = now.between};
-    {
-        std::lock_guard<std::mutex> lk(g_perf_mu);
-        if (g_played_with != now || !g_played.enough()) return p;
-        p = {true, p.between, g_played.steady(), g_played.game(), g_played.scale()};
-        p.place = g_place.load(std::memory_order_relaxed);
-        p.with.assign(now.all.begin(), now.all.end());
-    }
-    if (rp::enabled()) p.between_fixed_ms = rp::cost().fixed, p.between_sized_ms = rp::cost().sized;
-    else if (fg::loaded()) p.between_fixed_ms = fg::gpu_ms();  // works on the window's picture
-    return p;
 }
 const char* driver_info() { return R.driverInfo.c_str(); }
 const char* gpu_name() { return R.device ? R.props.deviceName : ""; }
@@ -4902,89 +4835,6 @@ void show_again() {
         g_showing_again = false;
     }
     if (g_unshown & kDrcWindow) present_drc_window();
-}
-
-namespace {
-struct StillWindow {
-    Image img;
-    VkImageView view = VK_NULL_HANDLE;
-    VkFramebuffer fb = VK_NULL_HANDLE;
-    uint64_t life = 0;
-} g_still;
-
-// the work the display's picture is, without a display
-void draw_still_window() {
-    const std::unique_lock<std::mutex> wl = window_for_drawing();
-    if (!g_sc.sc || !g_sc.pass || !g_sc.pipeline) return;
-    if (!g_still.fb || g_still.life != g_sc.life) {
-        drop_still_window();
-        if (!create_image(g_still.img, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, g_sc.format, g_sc.extent.width, g_sc.extent.height, 1, 1, 1, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, false, false, false)) return;
-        g_still.view = make_view(g_still.img, VK_IMAGE_VIEW_TYPE_2D, 0, 1, {}, VK_IMAGE_ASPECT_COLOR_BIT);
-        VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
-        fi.renderPass = g_sc.pass;
-        fi.attachmentCount = 1;
-        fi.pAttachments = &g_still.view;
-        fi.width = g_sc.extent.width;
-        fi.height = g_sc.extent.height;
-        fi.layers = 1;
-        VK_CHECK(vkCreateFramebuffer(R.device, &fi, nullptr, &g_still.fb));
-        g_still.life = g_sc.life;
-    }
-    if (R.tv.img.image) prepare(R.tv.img, Use::SAMPLED);
-    if (R.drc.img.image) prepare(R.drc.img, Use::SAMPLED);
-    Screen& tv = g_tv_rect.w >= 0 ? enlarged(R.tv, g_tv_rect, g_sc.extent, tv_fit_mode(), hdr::live(), kTvPlace) : R.tv;
-    Screen& pad = g_drc_visible ? enlarged(R.drc, g_drc_rect, g_sc.extent, only_picture_mode(), hdr::live(), kPadPlace) : R.drc;
-    end_pass();
-    VkCommandBuffer cmd = command_buffer();
-    VkClearValue clear{};
-    VkRenderPassBeginInfo bi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
-    bi.renderPass = g_sc.pass;
-    bi.framebuffer = g_still.fb;
-    bi.renderArea = {{0, 0}, g_sc.extent};
-    bi.clearValueCount = 1;
-    bi.pClearValues = &clear;
-    vkCmdBeginRenderPass(cmd, &bi, VK_SUBPASS_CONTENTS_INLINE);
-    const VkViewport vp{0, 0, (float)g_sc.extent.width, (float)g_sc.extent.height, 0, 1};
-    vkCmdSetViewport(cmd, 0, 1, &vp);
-    vkCmdSetScissor(cmd, 0, 1, &bi.renderArea);
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_sc.pipeline);
-    if (g_tv_rect.w >= 0) draw_screen(cmd, tv, g_tv_rect, g_sc.extent, tv_fit_mode(), 0, false, {}, 0, false, g_sc.pipeline, g_sc.pipelineFast);
-    if (g_drc_visible) draw_screen(cmd, pad, g_drc_rect, g_sc.extent, only_picture_mode(), 0, false, {}, 0, false, g_sc.pipeline, g_sc.pipelineFast);
-    vkCmdEndRenderPass(cmd);
-}
-}  // namespace
-
-void drop_still_window() {
-    if (g_still.fb || g_still.view)
-        on_complete([fb = g_still.fb, view = g_still.view] {
-            vkDestroyFramebuffer(R.device, fb, nullptr);
-            vkDestroyImageView(R.device, view, nullptr);
-        });
-    if (g_still.img.image) retire_image(g_still.img);
-    g_still = {};
-}
-
-// swap() for a picture of still_picture.h: nothing is shown or counted, the game's flips do not see it
-void close_still_picture() {
-    static uint64_t before = 0;
-    end_pass();
-    R.frame++;
-    take_shown_tv();
-    draw_still_window();
-    const uint64_t id = submit();
-    if (rec::enabled()) {
-        // as in play, the next picture is recorded while the graphics chip draws this one
-        const uint64_t done = std::exchange(before, id);
-        std::unique_lock<std::mutex> lk(g_record_mutex);
-        g_record_cv.wait(lk, [done] { return g_record_finished_id >= done; });
-    } else {
-        wait_idle();
-    }
-    latch_resolution_scale();
-    evict_unused_textures(false);
-    trim_upload_chunks();
-    descriptor_cache_trim();
-    R.picture++;
 }
 
 void leave() {

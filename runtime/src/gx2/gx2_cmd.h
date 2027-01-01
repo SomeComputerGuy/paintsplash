@@ -56,7 +56,6 @@ enum Op : uint32_t {
     OP_LEAVE,
     OP_COME_BACK,
     OP_SHADOW_BLOCKS,
-    OP_STILL_PICTURE,   // still_picture.h: 0 begin, 1 draw for payload[1] ms, 2 end
     OP_COUNT
 };
 
@@ -76,8 +75,6 @@ void set_regs(uint32_t first, const uint32_t* values, uint32_t count);
 void warm_while_held();
 void show_again();
 void show_page();
-void still_picture(uint32_t what, uint32_t ms);
-bool picture_kept();
 void leave();
 void come_back();
 void drain_render();
@@ -95,8 +92,8 @@ void execute(const uint32_t* words, uint32_t count);
 void apply_regs_exec(uint32_t first, const uint32_t* values, uint32_t count);
 bool display_list_recording();
 void pm4_execute_payload(const uint32_t* payload, uint32_t count);
-void pm4_ss_save(std::vector<uint32_t>& out);
-void pm4_ss_load(const uint32_t* p, uint32_t n);
+void pm4_ss_save_copies(std::vector<uint32_t>& out);
+void pm4_ss_load_copies(const uint32_t* p, uint32_t n);
 
 // float <-> bits helpers for command payloads
 inline uint32_t fbits(float f) { uint32_t u; __builtin_memcpy(&u, &f, 4); return u; }

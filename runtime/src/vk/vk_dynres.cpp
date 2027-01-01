@@ -5,7 +5,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
-#include <utility>
 
 #include "dynres_core.h"
 #include "platform.h"
@@ -19,7 +18,6 @@ namespace {
 using clk = std::chrono::steady_clock;
 
 std::atomic<float> g_min{0};
-std::atomic<bool> g_held{false};
 
 dynres::Controller g_ctl;
 dynres::MemoryGuard g_mem;
@@ -39,8 +37,7 @@ double since(clk::time_point now, clk::time_point t) {
 
 void set_dynamic_resolution_min(float m) { g_min = m >= 0.25f && m <= 4.0f ? m : 0.0f; }
 float dynamic_resolution_min() { return g_min; }
-bool dynamic_resolution_on() { return g_min > 0 && !g_held; }
-void hold_dynamic_resolution(bool on) { g_held = on; }
+bool dynamic_resolution_on() { return g_min > 0; }
 float dynamic_resolution_busy() { return g_share; }
 
 // a command buffer's GPU time (vk_profile.cpp, render thread)
@@ -83,17 +80,10 @@ bool low_ram() {
     }();
     return v;
 }
-}  // namespace
-int memory_line() {
+int mem_line() {
     static const int v = getenv("PAINTSPLASH_DYN_RES_MEM_MB") ? atoi(getenv("PAINTSPLASH_DYN_RES_MEM_MB")) : low_ram() ? 64 : 384;
     return v;
 }
-// what is free above the low-memory line, read now; -1 when not known
-int memory_room() {
-    const int thr = g_mem_threshold.load(std::memory_order_relaxed), avail = thr < 0 ? -1 : meminfo_mb("MemAvailable");
-    return avail < 0 ? memory_headroom() : std::max(0, avail - thr);
-}
-namespace {
 // the room above the low-memory line: Java's reading (every 2 s) or, fresher, MemAvailable read here every
 // 250 ms against Java's line, the lower of both (a load can eat 300 MB in 4 s: Tegra X1, 2026-11-02)
 int g_fast_h = -1;
@@ -113,18 +103,6 @@ int headroom(clk::time_point now) {
 }  // namespace
 
 float dynres_scale(float setting) {
-    static bool held = false;
-    if (g_held) {
-        held = true;
-        return setting;
-    }
-    if (std::exchange(held, false)) {
-        g_window = g_mem_at = clk::now();
-        g_frames = 0;
-        g_ctl.settle = true;
-        std::lock_guard<std::mutex> lk(g_busy_mu);
-        g_busy = {};
-    }
     const float minAbs = g_min;
     if (minAbs <= 0 || !gpu_timestamps()) {
         if (g_started) {
@@ -168,7 +146,7 @@ float dynres_scale(float setting) {
     {
         const double dt = std::chrono::duration<double>(now - g_mem_at).count();
         g_mem_at = now;
-        const int h = headroom(now), line = memory_line();
+        const int h = headroom(now), line = mem_line();
         const int was = g_ctl.level;
         const int to = g_mem.step(dt, h, line, was, g_ctl.lowest);
         if (to != was) {
@@ -195,7 +173,7 @@ float dynres_scale(float setting) {
         w.busyMs = busyNs / 1e6;
         w.frames = g_frames;
         w.targetFps = 30.0 * native_rate::pictures(1);
-        if (native_rate::on()) w.budgetMs = dynres::kMostOfPicture * 1000 / native_rate::pictures(30);
+        if (native_rate::on()) w.budgetMs = 0.9 * 1000 / native_rate::pictures(30);
         g_window = now;
         g_frames = 0;
         const dynres::Decision d = g_ctl.decide(w);

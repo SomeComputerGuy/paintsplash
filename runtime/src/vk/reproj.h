@@ -9,11 +9,6 @@ namespace gfx::rp {
 bool enabled();
 void set_enabled(bool on, int multiplier = 2);
 int multiplier();
-// the graphics chip's time for the pictures in between, per picture of the game; 0 when not measured yet
-struct Cost { float fixed, sized; };  // whatever the resolution, and at scale 1
-Cost cost();
-void forget_cost();
-uint64_t scaled_bytes();
 int real_slot(int steps);
 void note_camera(const scene_camera::View& v);
 void lit(Surface* picture, Surface* light, Surface* normals);

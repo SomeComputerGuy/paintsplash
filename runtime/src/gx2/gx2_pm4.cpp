@@ -8,7 +8,9 @@
 #include <atomic>
 #include <cstdlib>
 #include <cstring>
+#include <mutex>
 #include <thread>
+#include <unordered_map>
 #include <vector>
 
 #include "gx2.h"
@@ -406,27 +408,68 @@ struct Pm4Decoder {
     }
 };
 static Pm4Decoder& pm4_decoder() { static Pm4Decoder dec; return dec; }
+static std::mutex g_pm4_copy_mutex;
+static std::unordered_map<uint32, std::vector<uint32>> g_pm4_copies;
+static uint32 g_pm4_copy_next = 1;
 
 void pm4_execute_payload(const uint32_t* p, uint32_t n) {
-    if (n < 3) return;
-    if (p[2] == 3) { pm4_decoder().decode(p + 3, n - 3); return; }
-    uint32 count = p[1] / 4;
-    if (count > kPm4MaxWords) { LOG("[gx2] PM4 display list too large (%u words), truncated", count); count = kPm4MaxWords; }
-    pm4_decoder().decode_guest(p[0], count);
+    if (!n) return;
+    if (n > 2 && p[2] == 3) { pm4_decoder().decode(p + 3, n - 3); return; }
+    if (n > 2 && p[2] == 1) {
+        uint32 count = p[1] / 4;
+        if (count > kPm4MaxWords) { LOG("[gx2] PM4 display list too large (%u words), truncated", count); count = kPm4MaxWords; }
+        pm4_decoder().decode_guest(p[0], count);
+        return;
+    }
+    std::vector<uint32_t> words;
+    {
+        std::lock_guard<std::mutex> lk(g_pm4_copy_mutex);
+        auto it = g_pm4_copies.find(p[0]);
+        if (it == g_pm4_copies.end()) { static bool logged = false; if (!logged) { logged = true; LOG("[gx2] PM4 copied display list %u no longer available", p[0]); } return; }
+        words = std::move(it->second);
+        g_pm4_copies.erase(it);
+    }
+    pm4_decoder().decode(words.data(), (uint32_t)words.size());
 }
-void pm4_ss_save(std::vector<uint32_t>& out) {
-    const Pm4Decoder& dec = pm4_decoder();
+void pm4_ss_save_copies(std::vector<uint32_t>& out) {
+    std::lock_guard<std::mutex> lk(g_pm4_copy_mutex);
+    out.push_back(g_pm4_copy_next);
+    out.push_back((uint32)g_pm4_copies.size());
+    for (auto& [id, words] : g_pm4_copies) {
+        out.push_back(id);
+        out.push_back((uint32)words.size());
+        out.insert(out.end(), words.begin(), words.end());
+    }
+    Pm4Decoder& dec = pm4_decoder();
     out.push_back(dec.ctx_control0);
     out.insert(out.end(), dec.shadow.begin(), dec.shadow.end());
 }
-void pm4_ss_load(const uint32_t* p, uint32_t n) {
+void pm4_ss_load_copies(const uint32_t* p, uint32_t n) {
+    std::lock_guard<std::mutex> lk(g_pm4_copy_mutex);
+    g_pm4_copies.clear();
+    g_pm4_copy_next = 1;
     Pm4Decoder& dec = pm4_decoder();
     dec.ctx_control0 = 0;
     dec.shadow.assign(kNumRegs, 0);
     dec.clear_list_cache();
-    if (n != 1 + kNumRegs) return;
-    dec.ctx_control0 = p[0];
-    dec.shadow.assign(p + 1, p + n);
+    if (!p || n < 2) return;
+    uint32 next = p[0], entries = p[1], max_id = 0;
+    size_t i = 2;
+    std::unordered_map<uint32, std::vector<uint32>> copies;
+    for (uint32 e = 0; e < entries; e++) {
+        if (i + 2 > n) return;
+        uint32 id = p[i], nw = p[i + 1];
+        i += 2;
+        if (nw > n - i) return;
+        copies.emplace(id, std::vector<uint32>(p + i, p + i + nw));
+        if (id > max_id) max_id = id;
+        i += nw;
+    }
+    if (n - i != 0 && n - i != 1 + kNumRegs) return;
+    g_pm4_copies = std::move(copies);
+    if (n - i == 1 + kNumRegs) { dec.ctx_control0 = p[i]; dec.shadow.assign(p + i + 1, p + i + 1 + kNumRegs); }
+    g_pm4_copy_next = next > max_id ? next : max_id + 1;
+    if (!g_pm4_copy_next) g_pm4_copy_next = 1;
 }
 static bool looks_like_host_dl(uint32 addr, uint32 size) {
     uint32 count = size / 4;
@@ -456,10 +499,27 @@ HLE(gx2, GX2CopyDisplayList) {
     if (count > gx2::kPm4MaxWords) { LOG("[gx2] GX2CopyDisplayList of %u words truncated", count); count = gx2::kPm4MaxWords; size = count * 4; }
     if ((uint64_t)addr + size > 0x100000000ull) return;
     if (!gx2::looks_like_host_dl(addr, size)) {
-        std::vector<uint32_t> words(3 + count);
-        words[2] = 3;
-        gx2::pm4_load_be32(words.data() + 3, mem::ptr(addr), count);
-        gx2::emit(gx2::OP_CALL_PM4, words.data(), (uint32)words.size());
+        bool inline_copy = gx2::display_list_recording();
+        uint32 at = inline_copy ? 3 : 0;
+        std::vector<uint32_t> words(at + count);
+        gx2::pm4_load_be32(words.data() + at, mem::ptr(addr), count);
+        if (inline_copy) {
+            words[2] = 3;
+            gx2::emit(gx2::OP_CALL_PM4, words.data(), (uint32)words.size());
+            return;
+        }
+        uint32 id;
+        {
+            std::lock_guard<std::mutex> lk(gx2::g_pm4_copy_mutex);
+            id = gx2::g_pm4_copy_next++;
+            if (!gx2::g_pm4_copy_next) {
+                gx2::g_pm4_copies.clear();
+                gx2::g_pm4_copy_next = 1;
+                id = gx2::g_pm4_copy_next++;
+            }
+            gx2::g_pm4_copies.emplace(id, std::move(words));
+        }
+        gx2::emit(gx2::OP_CALL_PM4, {id, 0, 0});
         return;
     }
     std::vector<uint32_t> words(count);

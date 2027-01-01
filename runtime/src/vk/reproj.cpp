@@ -92,7 +92,6 @@ struct State {
     VkQueryPool queries = VK_NULL_HANDLE;
     uint64_t timeMask = ~0ull;
     bool timed[3] = {};
-    float timedScale[3] = {};
     uint64_t asked = 0;
     double gpuMs = 0;
     int gpuSamples = 0;
@@ -472,26 +471,10 @@ bool copy_into(Image& kept, Image& from, VkImageAspectFlags aspect) {
 }
 int multiplier() { return S.multiplier; }
 int real_slot(int steps) { return steps > 2 ? 1 : 0; }
-void forget_cost();
 void set_enabled(bool on, int multiplier) {
     S.enabled = on;
     S.multiplier = std::clamp(multiplier, 2, 4);
-    forget_cost();
     LOG("[framegen] built-in %d fps generation %s", native_rate::pictures(30) * S.multiplier, on ? "on" : "off");
-}
-
-static std::atomic<float> g_fixed_ms{0}, g_sized_ms{0};
-Cost cost() { return {g_fixed_ms, g_sized_ms}; }
-void forget_cost() {
-    g_fixed_ms = g_sized_ms = 0;
-    std::fill_n(S.timed, 3, false);
-}
-uint64_t scaled_bytes() {
-    uint64_t all = 0;
-    for (const Target* t : {&S.hudMask, &S.nearer, &S.tiles, &S.tilesAround, &S.ids, &S.free, &S.again, &S.then}) all += image_bytes(t->img);
-    for (const Pair* p : {&S.lit, &S.deep}) all += image_bytes(p->img[0]) + image_bytes(p->img[1]);
-    for (const KeptImage* k : {&S.scene, &S.depth, &S.light, &S.normals, &S.bare}) all += image_bytes(k->own);
-    return all;
 }
 
 void note_camera(const scene_camera::View& v) {
@@ -611,7 +594,7 @@ bool make_queries() {
     S.timeMask = bits >= 64 ? ~0ull : (1ull << bits) - 1;
     VkQueryPoolCreateInfo qi{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
     qi.queryType = VK_QUERY_TYPE_TIMESTAMP;
-    qi.queryCount = 9;
+    qi.queryCount = 6;
     if (vkCreateQueryPool(R.device, &qi, nullptr, &S.queries) != VK_SUCCESS) S.queries = VK_NULL_HANDLE;
     return S.queries;
 }
@@ -619,15 +602,9 @@ bool make_queries() {
 int time_begin(VkCommandBuffer cmd, int made) {
     if (!make_queries()) return -1;
     const int slot = (int)(S.asked++ % 3);
-    uint64_t t[3];
-    if (S.timed[slot] && vkGetQueryPoolResults(R.device, S.queries, 3 * slot, 3, sizeof t, t, sizeof t[0], VK_QUERY_RESULT_64_BIT) == VK_SUCCESS) {
-        const auto ms = [&](int from, int to) { return (float)(((t[to] - t[from]) & S.timeMask) * R.props.limits.timestampPeriod * 1e-6); };
-        const float took = ms(0, 2), area = S.timedScale[slot] * S.timedScale[slot], usual = g_fixed_ms + g_sized_ms * area;
-        // a still scene costs next to nothing: stays near the moving ones
-        const float share = usual <= 0 ? 1.0f : took > usual ? 0.1f : 0.002f;
-        g_fixed_ms = g_fixed_ms + (ms(1, 2) - g_fixed_ms) * share;
-        g_sized_ms = g_sized_ms + (ms(0, 1) / area - g_sized_ms) * share;
-        S.gpuMs += took;
+    uint64_t t[2];
+    if (S.timed[slot] && vkGetQueryPoolResults(R.device, S.queries, 2 * slot, 2, sizeof t, t, sizeof t[0], VK_QUERY_RESULT_64_BIT) == VK_SUCCESS) {
+        S.gpuMs += ((t[1] - t[0]) & S.timeMask) * R.props.limits.timestampPeriod * 1e-6;
         if (++S.gpuSamples == 300) {
             LOG("[framegen] built-in GPU time %.2f ms per game frame (%d generated)", S.gpuMs / S.gpuSamples, made);
             S.gpuMs = 0;
@@ -635,15 +612,13 @@ int time_begin(VkCommandBuffer cmd, int made) {
         }
     }
     S.timed[slot] = true;
-    S.timedScale[slot] = resolution_scale();
-    vkCmdResetQueryPool(cmd, S.queries, 3 * slot, 3);
-    vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, S.queries, 3 * slot);
+    vkCmdResetQueryPool(cmd, S.queries, 2 * slot, 2);
+    vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, S.queries, 2 * slot);
     return slot;
 }
 
-// `part` 1: what follows has the window's size, 2: over
-void time_part(VkCommandBuffer cmd, int slot, uint32_t part) {
-    if (slot >= 0) vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, S.queries, 3 * (uint32_t)slot + part);
+void time_end(VkCommandBuffer cmd, int slot) {
+    if (slot >= 0) vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, S.queries, 2 * slot + 1);
 }
 
 bool ensure_between(uint32_t w, uint32_t h) {
@@ -932,7 +907,6 @@ void record(VkCommandBuffer cmd, const Shown& to) {
                          found.count ? inputs({picIn, covIn, from, nearIn, depthIn, idIn, from, from, sceneIn}) : VK_NULL_HANDLE};
     };
     const auto real = sets(sceneIn);
-    time_part(cmd, timer, 1);
     for (int k = 0; k < made; k++) {
         if (!wanted[k]) continue;
         const float time = time_of(k);
@@ -986,7 +960,7 @@ void record(VkCommandBuffer cmd, const Shown& to) {
         S.generated++;
         if (cov) S.withCoverage++;
     }
-    time_part(cmd, timer, 2);
+    time_end(cmd, timer);
 }
 
 void forget_image(VkImage img) {

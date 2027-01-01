@@ -330,7 +330,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     static void dialogShown(android.app.Dialog d) {
         openDialogs.remove(d);
         openDialogs.add(d);
-        if (instance != null) instance.slowHint.hide();
         if (d.getWindow() != null && focusWatched.add(d))
             d.getWindow().getDecorView().getViewTreeObserver().addOnWindowFocusChangeListener(has -> {
                 MainActivity a = instance;
@@ -1909,7 +1908,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             boolean lost = padThere && !controllerConnected();
             padThere = controllerConnected();
             if (!lost || !started || !resumed || padLost != null || !putDown() && !tvOutput.elsewhere()) return;
-            slowHint.hide();
             if (menusOpen == 0 && topDialog() == null) onMenu();
             GameDialog d = new GameDialog(MainActivity.this).title(R.string.pad_lost_title).message(R.string.pad_lost_text).button(R.string.opt_ok, null);
             d.setOnDismissListener(x -> padLost = null);
@@ -2032,7 +2030,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         updateDrcDisplay();
         updateLayout();
         showFastScene();
-        showSlowHint();
         if (controls != null) {
             boolean line = (Native.gameState & Native.STATE_CUT_LINE) != 0;
             controls.cutting = padShown && (line || cutOnTop());
@@ -2209,7 +2206,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         controls.perfChanged = () -> { if (drcDisplay != null) drcDisplay.perfChanged(); };
         controls.setPerfPosition(prefs.getFloat("perf_line_x", -1), prefs.getFloat("perf_line_y", -1));
         showMenuChoice();
-        if (slowHint.shown()) controls.post(this::renewSlowHint);
     }
 
     private boolean plusHeld, minusHeld, touchMinus;
@@ -2914,7 +2910,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void leaveGame() {
         resumed = false;
-        slowHint.hide();
         keyHandler.removeCallbacks(awayCheck);
         setAway(false);
         if (started && Native.startHoldState() == 0) continued();
@@ -3166,11 +3161,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             openMenu.closeToGame();
             return;
         }
-        if (slowHint.shown() && slowNamed) {
-            followSlowHint();
-            return;
-        }
-        slowHint.hide();
         if (menuWaiting) return;
         menuWaiting = true;
         menuWait = afterGameSave(() -> {
@@ -4953,7 +4943,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (controls == null) return;
         showFastScene();
         if (micHint.shown()) micListening(true);
-        controls.post(this::renewSlowHint);
     }
 
     private final MicHint fastHint = new MicHint(android.view.Gravity.BOTTOM);  // speech bubbles are at the top
@@ -4970,51 +4959,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         fastButton = button;
         if (now == Native.STATE_FAST) prefs.edit().putBoolean("fast_scene_used", true).apply();
         fastHint.show(pictureFrame(), now == Native.STATE_FAST ? getString(R.string.fast_scene_on) : button == null ? null : getString((Native.gameState & Native.STATE_FILM) != 0 ? R.string.film_hint : R.string.fast_scene_hint, shown(button)));
-    }
-
-    private final MicHint slowHint = new MicHint(android.view.Gravity.BOTTOM);
-    private boolean slow, slowNamed;  // its line names what opens the settings
-
-    /** "Find the best settings" for a few seconds while the game is too slow: what opens the settings, or a tap, starts it */
-    private void showSlowHint() {
-        boolean now = (Native.gameState & Native.STATE_SLOW) != 0;
-        if (now == slow) return;
-        slow = now;
-        if (!now) slowHint.hide();
-        else if (resumed && topDialog() == null && !controls.editing() && surface != null && surface.getParent() instanceof FrameLayout && SafeStart.used("slow_hint", prefs.getBoolean("slow_hint", true)))
-            placeSlowHint();
-    }
-
-    private void placeSlowHint() {
-        FrameLayout over = pictureFrame();
-        boolean here = over == surface.getParent();
-        String button = settingsButton();
-        slowNamed = button != null;
-        slowHint.show(over, getString(R.string.slow_hint, slowNamed ? button : getString(R.string.slow_hint_tap), getString(R.string.opt_best)),
-                here ? surface.getWidth() : over.getWidth(), here ? surface.getHeight() : over.getHeight(),
-                here && controls.getVisibility() == View.VISIBLE ? controls.taken() : java.util.List.of(), this::followSlowHint);
-    }
-
-    /** another button in use, or the touch buttons came, went or moved; not under a finger */
-    private void renewSlowHint() {
-        if (!slowHint.shown()) return;
-        if (slowHint.pressed()) keyHandler.postDelayed(this::renewSlowHint, 100);
-        else placeSlowHint();
-    }
-
-    /** null: nothing to name, the screen is touched */
-    private String settingsButton() {
-        if (lastInput == KEYS) return "Esc";
-        if ((lastInput == PAD ? padInUse() : onTv() && !tv ? mapController() : null) != null) {
-            String plus = GameFont.sign(InputMapper.word(this, mapper.name(mapper.map[InputMapper.SETTINGS])));
-            return easyButtons() ? plus : getString(R.string.slow_hint_hold, plus);
-        }
-        return onTv() ? getString(R.string.opt_back) : null;
-    }
-
-    private void followSlowHint() {
-        slowHint.hide();
-        BestSettings.offer(this);
     }
 
     private FrameLayout pictureFrame() {

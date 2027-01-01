@@ -37,7 +37,6 @@
 #include <unordered_map>
 
 #include "audio_out.h"
-#include "best_settings.h"
 #include "fast_scene.h"
 #include "kept_saves.h"
 #include "packs.h"
@@ -87,7 +86,6 @@ void mic_ss_save(ss::Writer& w);
 void mic_ss_load(ss::Reader r);
 namespace gfx {
 bool picture_wanted();
-void note_pause(bool on);
 uint64_t frame_count();
 void cache_progress(uint64_t out[4]);
 void request_tv_dump(const std::string& path, int frames_ahead);
@@ -1199,7 +1197,7 @@ void set_pause(int reason, bool on) {
     g_pause = now;
     if (on) fast_scene::stop();
     if (!(now & kPauseBackground)) g_left = false;
-    if (!was != !now) audio::set_paused(now != 0), gfx::note_pause(now != 0);
+    if (!was != !now) audio::set_paused(now != 0);
     g_hold_cv.notify_all();
 }
 void look_again() {
@@ -1325,11 +1323,6 @@ static void stand_still() {
     while (g_pause.load()) {
         if (retry) g_hold_cv.wait_for(lk, std::chrono::milliseconds(20), [] { return !g_pause.load(); });
         else g_hold_cv.wait(lk, [&] { return !g_pause.load() || g_save_req.load() || g_load_ready || gfx::picture_wanted() || leaves() || (left && !g_left.load()); });
-        if (!g_pause.load() || g_save_req.load() || g_load_ready || leaves()) {
-            lk.unlock();
-            best_settings::stop();
-            lk.lock();
-        }
         if (leaves()) {
             lk.unlock();
             gx2::leave();

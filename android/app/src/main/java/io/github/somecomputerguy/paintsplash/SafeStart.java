@@ -20,7 +20,7 @@ final class SafeStart {
             Map.entry("bloom_strength", 100), Map.entry("sharpening", 0), Map.entry("saturation", 100), Map.entry("brightness", 100), Map.entry("contrast", 100), Map.entry("gamma", 100), Map.entry("edge_smoothing", 1), Map.entry("smaa", 0), Map.entry("fsr", 0), Map.entry("depth_of_field", 1),
             Map.entry("shadows", 2), Map.entry("sharp_shadows", 0), Map.entry("hdr_white", 0), Map.entry("aniso", 0),
             Map.entry(FrameRate.KEY_60, false), Map.entry("fps_generated", false), Map.entry("fg_enabled", false), Map.entry("frame_rate", FrameRate.OFF),
-            Map.entry("auto_state", 0), Map.entry("surround_sound", 0), Map.entry("leave_state", false), Map.entry("perf_hud", false), Map.entry("slow_hint", false),
+            Map.entry("auto_state", 0), Map.entry("surround_sound", 0), Map.entry("leave_state", false), Map.entry("perf_hud", false),
             Map.entry("challenges", 0), Map.entry("challenge_enemy_dmg", 0), Map.entry("challenge_enemy_hp", 0),
             Map.entry("challenge_boss_paint", 0), Map.entry("challenge_battle_sets", 0), Map.entry("challenge_unpainted", 0),
             Map.entry("challenge_thing_paint", 0), Map.entry("challenge_sleep_hammer", 0), Map.entry("challenge_kamek_hide", 0),

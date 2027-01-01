@@ -6,8 +6,6 @@
 namespace dynres {
 
 constexpr float kLevels[] = {1.0f, 0.875f, 0.75f, 0.625f, 0.5f};
-// Of the time a picture has, as much as the graphics may take: more is too much, for dynamic resolution and for "Find the best settings"
-constexpr double kMostOfPicture = 0.90;
 constexpr int kLevelCount = int(sizeof kLevels / sizeof kLevels[0]);
 
 inline int lowest_level(float minFactor) {
@@ -34,7 +32,7 @@ struct Decision {
 };
 
 struct Controller {
-    static constexpr double kDownShare = kMostOfPicture, kUpShare = 0.80, kMissed = 0.95;
+    static constexpr double kDownShare = 0.90, kUpShare = 0.80, kMissed = 0.95;
     static constexpr double kHoldBase = 2.0, kHoldMax = 32.0, kUndoneWithin = 4.0, kHoldReset = 30.0;
     static constexpr double kLongWindow = 2.0;
     int level = 0, lowest = 0;

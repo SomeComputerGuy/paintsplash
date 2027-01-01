@@ -354,7 +354,6 @@ See the [full list](docs/FEATURES.md) for every feature.
 
 **Too slow?**
 
-- Let the game measure what your device can hold: stand in a busy place, then **Settings > Graphics > Find the best settings** (about a minute)
 - Go back to **Native 30**
 - Lower the rendering resolution
 - Set the shadows to **Near only** or **Off**

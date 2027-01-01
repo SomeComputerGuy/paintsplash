@@ -34,7 +34,6 @@ constexpr int kPlaces = 3;
 bool can_enlarge(uint32_t width, uint32_t height, bool bright, int place, bool between);
 Enlarged enlarge(const Source& from, uint32_t width, uint32_t height, bool bright, int place, bool between = false);
 
-uint64_t scaled_bytes();  // of the pictures that follow the resolution
 void next_frame();        // gives back what is not used any more
 
 }  // namespace gfx::looks

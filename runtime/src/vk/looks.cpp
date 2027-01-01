@@ -337,7 +337,6 @@ Enlarged enlarge(const Source& from, uint32_t width, uint32_t height, bool brigh
     return {&last.img, last.view};
 }
 
-uint64_t scaled_bytes() { return image_bytes(g_edges.img) + image_bytes(g_weights.img); }
 
 void next_frame() {
     constexpr uint64_t kUnused = 120;

@@ -44,7 +44,6 @@
 - Bloom strength
 - Colors and sharpness: sharpening, saturation, brightness, contrast and gamma of the 3D picture; counters, text and menus stay as they are (nothing changed by default)
 - Performance overlay: frame rate, load, temperatures; on request battery charge and power use in watts
-- Find the best settings: measures for about a minute what the device can hold, then asks before it changes anything; offered once per start when the game drops many frames for several seconds (can be switched off)
 - Profiles for the AYN Thor, Shield TV Pro, Pixel 10/11, Pixel 10/11 Pro and Orange Pi 5
 - Turnip driver for Adreno, or your own driver package
 - CPU wait fix

@@ -39,11 +39,6 @@ final class Native {
     static native int[] checkFiles(String gameDir, boolean read);
     static native long[] checkProgress();
     static native void checkCancel();
-    static native String[] bestOptions();
-    static native boolean bestStart(int[] now, boolean two);  // false: the game does not stand still (yet)
-    static native void bestStop();  // returns at once; RUNNING until the picture is as it was
-    /** BestSettings: state, percent, seconds left, 1 when too little memory left something out, then a value for each option or KEEP. */
-    static native int[] bestReport();
     static native boolean needsCompile(String gameDir, String codeDir);
     static native String compileGame(String gameDir, String codeDir);
     static String installedFor(android.content.Context c) { return new java.io.File(c.getApplicationInfo().nativeLibraryDir).getName(); }
@@ -165,7 +160,7 @@ final class Native {
         if (a != null) a.rumbler().pattern(pattern, bits);
     }
 
-    static final int STATE_OFF_TV = 128, STATE_GAME_MENU = 4, STATE_CHOOSING = 32, STATE_SETTINGS = 1024, STATE_FADING = 2048, STATE_WORLD_MAP = 4096, STATE_LOOKING = 8192, STATE_CUT_LINE = 32768, STATE_CARDS_LEAVING = 65536, STATE_CUT_TOP = 131072, STATE_FAST = 262144, STATE_FAST_HINT = 524288, STATE_FILM = 1048576, STATE_SLOW = 2097152;
+    static final int STATE_OFF_TV = 128, STATE_GAME_MENU = 4, STATE_CHOOSING = 32, STATE_SETTINGS = 1024, STATE_FADING = 2048, STATE_WORLD_MAP = 4096, STATE_LOOKING = 8192, STATE_CUT_LINE = 32768, STATE_CARDS_LEAVING = 65536, STATE_CUT_TOP = 131072, STATE_FAST = 262144, STATE_FAST_HINT = 524288, STATE_FILM = 1048576;
     static volatile int gameState;
 
     @SuppressWarnings("unused")

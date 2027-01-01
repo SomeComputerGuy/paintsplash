@@ -22,8 +22,6 @@
 #include "../ui/settings_view.h"
 #include "../ui/texts.h"
 #include "../vk/vk_window.h"
-#include "../best_settings.h"
-#include "best_menu.h"
 #include "chooser.h"
 #include "controls_menu.h"
 #include "desktop.h"
@@ -265,7 +263,7 @@ Row refilling(Row r) {
     return r;
 }
 
-// two settings, so that a profile and the search for the best settings can switch it off and on without forgetting which
+// two settings, so that a profile can switch it off and on without forgetting which
 Row edge_smoothing() {
     const auto place = [](bool on, bool smaa) { return !on ? 0 : smaa ? 2 : 1; };
     return {.kind = Row::Choice, .label = text("opt_edge_smoothing"), .hint = text("opt_edge_smoothing_hint"), .values = {text("opt_off"), text("opt_edge_smoothing_game"), "SMAA"},
@@ -381,10 +379,6 @@ constexpr Rate kRates[] = {{"fps_native", 0, 30, 1}, {"fps_builtin", 1, 30, 2}, 
                            {"fps_lossless", kLossless + 2, 30, 2}, {"fps_lossless", kLossless + 3, 30, 3}, {"fps_lossless", kLossless + 4, 30, 4}, {"fps_lossless", kNative + kLossless + 2, 60, 2},
                            {"fps_lossless", kNative120 + kLossless + 2, 120, 2}};
 std::string rate_name(const Rate& r) { return text(r.name, {std::to_string(r.base * r.times), std::to_string(r.times), std::to_string(r.base)}); }
-std::string rate_name() {
-    const Rate* r = std::ranges::find(kRates, lossless::chosen(), &Rate::value);
-    return rate_name(r == std::end(kRates) ? kRates[0] : *r);
-}
 
 std::vector<Row> graphics() {
     std::vector<int> rates;
@@ -408,7 +402,7 @@ std::vector<Row> graphics() {
     const Row profile{.kind = Row::Choice, .label = text("opt_profile"), .hint = text("opt_profile_hint"), .values = profiles::names(), .at = profiles::chosen(), .act = profiles::choose};
     Row resolution_page = page("opt_page_res", text("opt_page_res_hint"), resolutions);
     resolution_page.values = {scale_name(options::saved("res_scale", 0), 720)};
-    std::vector<Row> rows = {heading("opt_group_picture"), profile, best_menu::row(), best_menu::hint_row(), resolution_page,
+    std::vector<Row> rows = {heading("opt_group_picture"), profile, resolution_page,
             aspect(),
             rate, lossless::row(), page("opt_page_quality", text("opt_page_quality_hint"), quality), page("opt_page_looks", text("opt_page_looks_hint"), looks),
             overlay::row(), heading("opt_page_screen"),
@@ -616,6 +610,12 @@ int key_way(SDL_Scancode key) {
     return -1;
 }
 
+void when_open(std::function<void()> say) {
+    if (is_open()) return say();
+    g_pending = std::move(say);
+    g_wanted = true;
+}
+
 void load_unkept(const ss::LastResult& r) {
     ask("act_load_state", result_text(r), {{text("opt_cancel"), Button::Cancel}, {text("load_anyway"), Button::Normal}}, [slot = r.slot](int i) {
         if (i != 1) return;
@@ -651,7 +651,6 @@ void prepare(const std::string& game, const std::string& folder, const std::stri
     g_game = game;
     g_folder = folder;
     g_languages = languages;
-    best_menu::use_names(scale_name, rate_name);
     srand((unsigned)SDL_GetTicksNS());
     menu_audio::prepare(game);
     g_loading = std::async(std::launch::async, [game, folder] {
@@ -676,12 +675,6 @@ ui::Rows with_reset(ui::Rows page) {
         rows.insert(data, Row{.kind = Row::Delete, .label = text("opt_reset_page"), .hint = text("opt_reset_page_hint"), .values = {text("reset_settings_go")}, .act = [page](int) { ask_reset(page); }});
         return rows;
     };
-}
-
-void when_open(std::function<void()> say) {
-    if (is_open()) return say();
-    g_pending = std::move(say);
-    g_wanted = true;
 }
 
 void tell(const std::string& words) {
@@ -798,7 +791,6 @@ Wish tick() {
     controls_menu::tick();
     files_menu::tick();
     update_menu::tick();
-    best_menu::tick();
     speaker_menu::tick();
     const bool opened = !unseen && g_view.unseen();
     if (opened) {
@@ -835,13 +827,12 @@ void close(bool back_to_game) {
     controls_menu::reset();
     files_menu::reset();
     update_menu::reset();
-    best_menu::reset();
     speaker_menu::reset();
     g_dropped.clear();
     g_window = nullptr;
     if (!g_view.bare) menu_audio::play(ui::Sound::Close);
     menu_audio::music(false);
-    if (!back_to_game) return best_settings::stop();
+    if (!back_to_game) return;
     g_painter.show(nullptr);
     windows::take_back();
     windows::set_count(options::number("two_windows", windows::count() == 2) ? 2 : 1);

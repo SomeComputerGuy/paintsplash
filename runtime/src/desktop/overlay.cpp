@@ -21,7 +21,6 @@
 #include "../game_state.h"
 #include "../ui/font.h"
 #include "../vk/vk_window.h"
-#include "best_menu.h"
 #include "desktop.h"
 #include "power.h"
 #include "rows.h"
@@ -57,11 +56,6 @@ public:
         window_ = nullptr;
         words_.clear();
     }
-    bool pressed(const SDL_MouseButtonEvent& e) const {
-        if (!window_) return false;
-        const SDL_FPoint at{e.x, e.y};
-        return e.windowID == SDL_GetWindowID(window_) || (e.windowID == SDL_GetWindowID(over_) && SDL_PointInRectFloat(&at, &place_));
-    }
     explicit Bubble(ui::Face face) : face_(face) {}
     void show(SDL_Window* over, const std::string& words, float share, float at) {
         int w = 0, h = 0;
@@ -86,7 +80,6 @@ public:
             SDL_SyncWindow(window_);
         }
         words_ = words;
-        place_ = {(float)x, (float)y, (float)wide, (float)high};
         over_ = over;
         w_ = w;
         h_ = h;
@@ -106,7 +99,6 @@ private:
     std::unique_ptr<SdlPainter> painter_;
     ui::Canvas canvas_;
     std::string words_;
-    SDL_FRect place_{};
     int w_ = 0, h_ = 0;
 };
 
@@ -266,15 +258,6 @@ void hold_hint(SDL_Window* game, const char* words, button_pictures::Slot slot, 
     else g_hint.show(game, text(words, {mark == "R" && ui::has_game_fonts() ? "\uE084" : mark}), kHint, at);
 }
 
-bool g_offers = false, g_offer_seen = false;  // it stands; its line is the one shown
-
-bool offer_stands() {
-    static bool before = false;
-    const bool slow = game_state::now() & game_state::kSlow;
-    if (slow != std::exchange(before, slow)) g_offers = slow && options::number("slow_hint", 1);
-    return g_offers;
-}
-
 }  // namespace
 
 Row row() {
@@ -299,7 +282,6 @@ void tick(SDL_Window* game) {
     static Uint64 tip_until = 0;
     if (title && !tip_until) tip_until = now + kTip;
     if (game_state::now() & game_state::kFilm && options::number("fast_scene_used", 0)) options::set("fast_scene_used", 0);
-    g_offer_seen = false;
     if (now < g_said_until) g_hint.show(game, g_said, kHint, kFastAt);
     else if (g_listening) hold_hint(game, "mic_hold", button_pictures::kA, kHintAt);
     else if (game_state::now() & game_state::kFastScene) {
@@ -307,10 +289,7 @@ void tick(SDL_Window* game) {
         g_hint.show(game, text("fast_scene_on"), kHint, kFastAt);
     } else if (title && now < tip_until && options::number("fullscreen", -1) < 0 && !windows::fullscreen()) g_hint.show(game, text("pc_fullscreen_tip", {fullscreen_key()}), kHint, kHintAt);
     else if (game_state::now() & game_state::kFastHint && !options::number("fast_scene_used", 0)) hold_hint(game, game_state::now() & game_state::kFilm ? "film_hint" : "fast_scene_hint", button_pictures::kR, kFastAt);
-    else if (offer_stands()) {
-        g_offer_seen = true;
-        g_hint.show(game, text("slow_hint", {pad::settings_button(), text("opt_best")}), kHint, kFastAt);
-    } else g_hint.hide();
+    else g_hint.hide();
     if (!options::number("perf_hud", 0)) return g_figures.hide();
     if (now < g_next) return;
     g_next = now + kEvery;
@@ -321,7 +300,6 @@ void tick(SDL_Window* game) {
 void hide() {
     g_figures.hide();
     g_hint.hide();
-    g_offers = g_offer_seen = false;
     g_from = g_next = 0;
     g_frames = -1;
 }
@@ -332,14 +310,6 @@ void say(const std::string& words) {
 }
 
 bool listening() { return g_listening; }
-
-bool offers() { return g_offer_seen; }
-
-bool event(const SDL_Event& e) {
-    if (!g_offer_seen || e.type != SDL_EVENT_MOUSE_BUTTON_DOWN || !g_hint.pressed(e.button)) return false;
-    best_menu::offer();
-    return true;
-}
 
 }  // namespace desktop::overlay
 

@@ -16,7 +16,6 @@
 #include "mem_writes.h"
 #include "runtime.h"
 #include "savestate.h"
-#include "still_picture.h"
 #include "../../third_party/paintsplash_vk/bc_decoder_choice.h"
 #include "../../third_party/paintsplash_vk/bc_reference.h"
 #include "texture_levels.h"
@@ -201,10 +200,6 @@ static float g_res_setting = g_res;  // the setting; dynamic resolution may go b
 static std::atomic<float> g_res_shown{g_res};
 
 float resolution_scale() { return g_res; }
-void resolution_wanted(float out[2]) {
-    const float asked[2] = {g_res_requested, g_drc_requested}, used[2] = {g_tv_mode, g_drc_mode};
-    for (int i = 0; i < 2; i++) out[i] = asked[i] < 0 ? 0 : asked[i] > 0 ? asked[i] : used[i];
-}
 
 static void release_spares(Surface* s);
 static void release_all_spares();
@@ -309,27 +304,6 @@ static bool can_scale(const Surface* s) {
     if (s->slices != 1 || s->width < 16 || s->height < 9) return false;
     float aspect = (float)s->width / (float)s->height;
     return aspect > 1.70f && aspect < 1.84f;
-}
-
-bool target_scales(const Surface* s) { return can_scale(s); }
-
-uint64_t image_bytes(const Image& img) {
-    if (!img.image || !img.alloc) return 0;
-    VmaAllocationInfo ai;
-    vmaGetAllocationInfo(R.vma, img.alloc, &ai);
-    return ai.size;
-}
-uint64_t scaled_bytes() {
-    uint64_t all = rp::enabled() ? rp::scaled_bytes() : 0;
-    all += looks::scaled_bytes();
-    for (auto& [addr, s] : R.surfaces) {
-        if (!s->gpuWritten || resscale::match(s->width, s->height, s->format, s->tileMode, s->slices, s->isDepth, s->fmt.depth) != resscale::Which::Tv) continue;
-        // one not drawn since the resolution changed has its old size still
-        const double grows = (double)resolution_scale() / s->rscale, area = grows * grows;
-        for (const Surface* one : {(const Surface*)s.get(), (const Surface*)s->feedbackCopy, (const Surface*)s->volume})
-            if (one) all += (uint64_t)((double)image_bytes(one->img) * area);
-    }
-    return all;
 }
 
 static float tv_base_scale() {
@@ -2122,7 +2096,6 @@ static void guest_memory_written(uint32_t addr) {
 }
 
 void write_back_linear() {
-    if (still_picture::on()) return g_linear_copies.clear();
     std::vector<uint8_t> texels;
     for (Surface* s : g_linear_targets) {
         if (!s->gpuWritten || s->writtenBackSeq == s->writeSeq) continue;
