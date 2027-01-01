@@ -7,7 +7,6 @@
 #include <condition_variable>
 #include <memory>
 #include <mutex>
-#include <optional>
 #include <thread>
 
 #include "best_search.h"
@@ -74,6 +73,7 @@ World world(bool two) {
     w.pad_display = gfx::resscale::auto_scale(854, 480, x, y, true) * 100;
     const gfx::Play p = gfx::last_play();
     w.between = p.between;
+    w.with = p.with;
     w.played = {p.current, p.steady, p.game_ms, p.between_fixed_ms, p.between_sized_ms, p.place};
     LOG("[best] %d pictures a second wanted; the last second of play%s: %.1f, the game's thread %.2f ms a picture, lowest resolution %.2fx, in between %.2f ms + %.2f at 1x", w.target,
         p.current ? "" : " (not whole)", p.steady, p.game_ms, p.scale, p.between_fixed_ms, p.between_sized_ms);
@@ -145,12 +145,12 @@ Report search(Run& run, const Values& now, bool two_displays) {
     if (!Search::played(w)) return {.state = State::Later};
     const still_picture::Begun b = still_picture::begin();
     if (b != still_picture::Begun::Yes) return {.state = b == still_picture::Begun::NoMemory ? State::Memory : State::Failed};
-    static std::optional<Answer> last;
+    static Answers answers;
     Report r;
     try {
         gfx::hold_dynamic_resolution(true);
         Pictures pictures(run);
-        r = Search(now, w, pictures, last).run();
+        r = Search(now, w, pictures, answers).run();
     } catch (const Stopped&) {
     }
     use(now);

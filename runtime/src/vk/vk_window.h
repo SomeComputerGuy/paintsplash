@@ -1,6 +1,7 @@
 // Android window <-> renderer interface (called from the UI thread through JNI).
 #pragma once
 #include <cstdint>
+#include <vector>
 
 struct ANativeWindow;
 
@@ -43,6 +44,7 @@ struct Play {
     double game_ms = 0, scale = 0;       // the lowest resolution scale
     float between_fixed_ms = 0, between_sized_ms = 0;  // the graphics chip's work for them: whatever the resolution, and at scale 1
     uint64_t place = 0;
+    std::vector<float> with;  // those settings; only to be compared
 };
 Play last_play();
 void note_game_time(uint64_t us);  // the game's own thread at work so far

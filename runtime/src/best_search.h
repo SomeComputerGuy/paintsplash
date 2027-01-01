@@ -38,6 +38,7 @@ struct World {
     bool between = false;  // pictures are calculated between them
     double tv_display = 100, pad_display = 100;  // the displays' own resolutions in percent
     bool two = false;
+    std::vector<float> with;  // the frame rate and every setting that decides how long a picture takes
     Played played;
 };
 
@@ -45,9 +46,11 @@ struct World {
 struct Answer {
     Values now;
     World world;
-    double ms = 0;  // a picture with `now`
+    double ms = 0;                  // a picture with `now`
+    std::optional<Values> refused;  // there was no memory for them
     Report report;
 };
+using Answers = std::vector<Answer>;  // the newest last, one for a place and its settings
 
 struct Bench {
     virtual ~Bench() = default;
@@ -68,13 +71,14 @@ inline constexpr double kSame = 1.02;  // resolutions this close are the same on
 // Tried one after the other once the resolution is found. A new setting is a line here and in best_settings.cpp, plus its names in the two menus.
 inline const std::vector<Look> kLooks = {{kShadows, {0, 1, 2}, 2}, {"depth_of_field", {0, 1}, 1}, {"edge_smoothing", {0, 1}, 0}, {"aniso", {0, 1}, 0}, {kSharp, {0, 1}, 0}};
 
-// Play that held the rate can only lead to equal or higher values, any other only to equal or lower ones. Play held, was at the edge, or missed; one or
-// two late pictures more or less must never turn the advice round, so near the lines a lower resolution is only one step lower.
+// Play that held the rate can only lead to equal or higher values, a search after any other only to equal or lower ones. Play held, was at the
+// edge, or missed; one or two late pictures more or less must never turn the advice round, so near the lines a lower resolution is only one step lower.
 // The same picture can take a tenth longer in one search than in the next, at the same clock of the graphics chip. So an answer stays for its
-// place and settings until the picture takes clearly more or less time, or play begins or stops missing the rate.
+// place and settings until the picture takes clearly more or less time, play misses the rate in another way, the advised values no longer fit, or
+// there is memory for what was refused.
 class Search {
 public:
-    Search(const Values& now, const World& w, Bench& b, std::optional<Answer>& last) : old_(now), w_(w), b_(b), last_(last) {}
+    Search(const Values& now, const World& w, Bench& b, Answers& answers) : old_(now), w_(w), b_(b), answers_(answers) {}
 
     static bool played(const World& w) {
         const Played& p = w.played;
@@ -83,8 +87,10 @@ public:
 
     Report run() {
         const Report r = search();
-        const bool whole = !missing_ && !r.memory && r.state != State::Later && r.state != State::Failed && r.state != State::Other;
-        if (!again_ && whole) last_ = {old_, w_, first_, r};
+        if (again_ || missing_ || r.state == State::Later || r.state == State::Failed || r.state == State::Other) return r;
+        std::erase_if(answers_, [&](const Answer& a) { return same_question(a); });
+        if (answers_.size() == kAnswers) answers_.erase(answers_.begin());
+        answers_.push_back({old_, w_, first_, refused_, r});
         return r;
     }
 
@@ -94,7 +100,7 @@ private:
         const Load before = measure(old_, 0, 20, true);
         if (!before.whole) return with(State::Failed);
         first_ = now_ = all(before, old_);
-        if ((again_ = still_true())) return last_->report;
+        if (const auto a = std::ranges::find_if(answers_, [&](const Answer& x) { return same_question(x); }); a != answers_.end() && (again_ = still_true(*a))) return a->report;
         chip_ = before.gpu > 0 ? before.gpu + between(old_) : now_;
         const double rate = w_.played.steady / w_.target;
         const bool held = rate >= kHeld;  // also when dynamic resolution did it: a lower one would only take the sharp moments away
@@ -102,11 +108,11 @@ private:
         const bool easy = now_ <= share(kEasy);
         limit_ = share(missed_ ? kEasy : kMost);
         up_ = held && easy;
-        if (easy && !held && (!missed_ || w_.played.game <= share(1))) return with(State::Other);
+        if (easy && !held && (!missed_ || game_fits(w_))) return with(State::Other);
         if (!easy && !missed_ && (held || now_ <= limit_)) return with(kept());
         low_ = high_ = old_;
         if (up_) {
-            out_.memory = before.refused;
+            if (before.refused) refused_ = old_;
             for (const Look& l : kLooks) high_[l.option] = std::max(old_.at(l.option), l.steps.back());
             if (w_.tv_display > scale(old_) * kSame) {
                 const auto exact = std::find_if(std::begin(kScales), std::end(kScales), [&](int s) { return same(s, w_.tv_display); });
@@ -117,7 +123,7 @@ private:
             if (!old_.at(kShadows)) low_[kSharp] = old_.at(kSharp);  // changes nothing without shadows
             int lower = kScales[0];
             for (int s : kScales)
-                if (rate >= kNear && s * kStep < scale(old_)) lower = s;
+                if (near_rate(w_) && s * kStep < scale(old_)) lower = s;
             low_ = at(low_, lower);
             const Load light = measure(low_, 20, 30);
             if (!light.whole) return with(State::Failed);
@@ -140,13 +146,26 @@ private:
 
     // One step takes at least 40 % of the pixels away; play that had kNear of its rate needs no more
     static constexpr double kHeld = 0.98, kNear = 0.80, kStep = 1.3, kMost = dynres::kMostOfPicture, kEasy = dynres::Controller::kUpShare, kHardly = 1.05, kSwing = 1.15;
+    static constexpr size_t kAnswers = 16;
 
     static bool missed(const World& w) { return w.played.steady / w.target < dynres::Controller::kMissed; }
-    bool still_true() const {
-        if (!last_ || last_->now != old_) return false;
-        const World& w = last_->world;
-        return w.played.place == w_.played.place && w.target == w_.target && w.between == w_.between && w.two == w_.two && same(w.tv_display, w_.tv_display) &&
-               same(w.pad_display, w_.pad_display) && missed(w) == missed(w_) && first_ < last_->ms * kSwing && last_->ms < first_ * kSwing;
+    static bool near_rate(const World& w) { return w.played.steady / w.target >= kNear; }
+    static bool game_fits(const World& w) { return w.played.game <= 1000.0 / w.target; }
+
+    bool same_question(const Answer& a) const {
+        const World& w = a.world;
+        return a.now == old_ && w.played.place == w_.played.place && w.with == w_.with && w.two == w_.two && same(w.tv_display, w_.tv_display) && same(w.pad_display, w_.pad_display);
+    }
+    bool still_true(const Answer& a) {
+        if (first_ >= a.ms * kSwing || a.ms >= first_ * kSwing || missed(a.world) != missed(w_)) return false;
+        if (missed(w_) && (near_rate(a.world) != near_rate(w_) || game_fits(a.world) != game_fits(w_))) return false;
+        if (a.refused && room_for(*a.refused) && !measure(*a.refused, 20, 60).refused) return false;
+        if (a.report.state != State::Found) return true;
+        Values best = old_;
+        for (const auto& [name, value] : a.report.values) best[name] = value;
+        if (!room_for(best)) return false;
+        const Load t = measure(best, 60, 97);
+        return t.whole && !(t.refused && a.report.values.contains(kSharp)) && all(t, best) <= share(kMost * kHardly);
     }
 
     double share(double of) const { return of * 1000 / w_.target; }
@@ -157,14 +176,14 @@ private:
     std::optional<Report> without_reach(double light) {
         if (light > limit_) limit_ = share(kMost);
         const double game = w_.played.game;
-        const bool holds = light <= limit_ && game <= share(1);
+        const bool holds = light <= limit_ && game_fits(w_);
         if (holds && now_ > limit_) return std::nullopt;
         if (!missed_) return with(kept());
         if (holds) return with(State::Other);
         limit_ = std::max(game, light * kHardly);  // then the graphics are not the slower part, or as fast as they get
-        const bool more = scale(low_) > kScales[0] * kSame && game <= share(1);  // lower ones could still do it
+        const bool more = scale(low_) > kScales[0] * kSame && game_fits(w_);  // lower ones could still do it
         if (now_ > limit_) return close(more ? State::Step : State::Lightest, pick());
-        return with(game > share(1) && chip_ <= game ? State::Processor : State::Lightest);
+        return with(!game_fits(w_) && chip_ <= game ? State::Processor : State::Lightest);
     }
 
     // The best values from low_ to high_ that fit; low_ when none does
@@ -180,8 +199,8 @@ private:
                 Values better = best;
                 better[l.option] = l.steps[s];
                 const Load t = measure(better, 60 + (int)(20 * i / kLooks.size()), 80);
-                if (t.refused) out_.memory |= up_;
-                else if (fits(t, better)) best = better;
+                if (t.refused && up_) refused_ = better;
+                else if (!t.refused && fits(t, better)) best = better;
             }
         }
         return best;
@@ -202,7 +221,7 @@ private:
         while (low < high) {
             const size_t mid = (low + high) / 2;
             const bool room = done_.contains(tries[mid]) || room_for(tries[mid]);
-            if (!room) out_.memory = true;
+            if (!room) refused_ = tries[mid];
             if (room && fits(measure(tries[mid], 30, 60), tries[mid])) best = tries[mid], low = mid + 1;
             else high = mid;
         }
@@ -246,6 +265,7 @@ private:
 
     Report with(State s) {
         out_.state = s;
+        out_.memory = refused_.has_value();
         return out_;
     }
     Report close(State s, const Values& best) {
@@ -257,7 +277,8 @@ private:
     const Values old_;
     const World w_;
     Bench& b_;
-    std::optional<Answer>& last_;
+    Answers& answers_;
+    std::optional<Values> refused_;
     Values low_, high_;
     bool missed_ = false, up_ = false, missing_ = false, again_ = false;
     double first_ = 0, now_ = 0, chip_ = 0, limit_ = 0;  // ms

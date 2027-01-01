@@ -4732,32 +4732,28 @@ void take_tv_dumps() {
 // performance overlay: game frame times over one-second windows, and running totals for the average
 static std::mutex g_perf_mu;
 static float g_perf[kPerfStats];
-// The settings that decide how long a picture takes
+// The frame rate and every setting that decides how long a picture takes
 struct PlayedWith {
-    int parts = 0, between = 0;  // 0: none, 100 and more: the network's
-    float flow = 0, tv = 0, drc = 0;
-    int shadows = 0;
-    bool fine = false, blur = false, smooth = false, smaa = false, fsr = false, aniso = false, sharp = false;
-    looks::Colours colours;
+    bool between = false;
+    std::array<float, 22> all{};
     bool operator==(const PlayedWith&) const = default;
 };
 static PlayedWith played_with() {
-    PlayedWith p;
-    p.parts = native_rate::parts();
+    float kind = 0, flow = 0, fine = 0;  // of the pictures in between; kind 0: none, 100 and more: the network's
     {
         std::lock_guard<std::mutex> lk(g_fg_req_mutex);
         const FgRequest& r = g_fg_req;
         if (g_fg_req_pending ? r.on : gen_on()) {
-            p.between = r.builtin ? r.builtinMultiplier : 100 + r.cfg.multiplier;
-            if (!r.builtin) p.flow = r.cfg.flowScale, p.fine = !r.cfg.performance;
+            kind = (float)(r.builtin ? r.builtinMultiplier : 100 + r.cfg.multiplier);
+            if (!r.builtin) flow = r.cfg.flowScale, fine = !r.cfg.performance;
         }
     }
     float scales[2];
     resolution_wanted(scales);
-    p.tv = scales[0], p.drc = scales[1];
-    p.shadows = shadows(), p.blur = depth_of_field(), p.smooth = edge_smoothing(), p.smaa = smaa(), p.fsr = fsr(), p.aniso = aniso_enabled(), p.sharp = sharp_shadows();
-    p.colours = looks::colours();
-    return p;
+    const looks::Colours c = looks::colours();
+    const auto list = [](auto... x) { return std::array{(float)x...}; };
+    return {kind != 0, list(native_rate::parts(), kind, flow, fine, scales[0], scales[1], shadows(), sharp_shadows(), depth_of_field(), edge_smoothing(), smaa(), fsr(), aniso_enabled(), fast_shaders(),
+                            tv_aspect(), hdr::live(hdr::kGame), hdr::live(hdr::kSecond), c.sharp, c.saturation, c.brightness, c.contrast, c.gamma)};
 }
 static LastPictures g_played;  // all with g_played_with and at one place
 static PlayedWith g_played_with;
@@ -4832,12 +4828,13 @@ static void perf_frame() {
 }
 Play last_play() {
     const PlayedWith now = played_with();
-    Play p{.between = now.between != 0};
+    Play p{.between = now.between};
     {
         std::lock_guard<std::mutex> lk(g_perf_mu);
         if (g_played_with != now || !g_played.enough()) return p;
         p = {true, p.between, g_played.steady(), g_played.game(), g_played.scale()};
         p.place = g_place.load(std::memory_order_relaxed);
+        p.with.assign(now.all.begin(), now.all.end());
     }
     if (rp::enabled()) p.between_fixed_ms = rp::cost().fixed, p.between_sized_ms = rp::cost().sized;
     else if (fg::loaded()) p.between_fixed_ms = fg::gpu_ms();  // works on the window's picture
