@@ -1,6 +1,7 @@
 #include "cemu_save.h"
 
 #include <sys/stat.h>
+#include <zlib.h>
 
 #include <algorithm>
 #include <cctype>
@@ -56,7 +57,7 @@ bool is_account(const std::string& name) { return name.size() == 8 && name[0] ==
 
 // the large folders of an emulator that hold no saves, and what this program keeps beside its own save
 bool skipped(const std::string& folder) {
-    static const std::set<std::string> names = {"title", "sys", "content", "code", "shadercache", "graphicpacks", "gameprofiles", "resources", "screenshots", "save-latest", "save-restored"};
+    static const std::set<std::string> names = {"title", "sys", "content", "code", "shadercache", "graphicpacks", "gameprofiles", "resources", "screenshots", "save-latest", "save-restored", "save-importing"};
     const std::string name = small(folder);
     return (name.starts_with(".") && name != ".local" && name != ".var") || name.starts_with("save-kept-") || name.starts_with("save-before-import") || names.contains(name);
 }
@@ -66,15 +67,6 @@ bool on_the_way(const std::string& folder) {
     static const std::set<std::string> names = {".local", "share", ".var", "app", "info.cemu.cemu", "data", "appdata", "roaming", "local", "library", "application support", "emulation", "saves", "cemu", "mlc01", "usr", "save", "00050000", "user"};
     const std::string name = small(folder);
     return names.contains(name) || is_account(name) || title_in(name);
-}
-
-uint32_t crc32(const std::string& bytes, size_t n) {
-    uint32_t c = ~0u;
-    for (size_t i = 0; i < n; i++) {
-        c ^= (uint8_t)bytes[i];
-        for (int k = 0; k < 8; k++) c = c >> 1 ^ (c & 1 ? 0xEDB88320u : 0);
-    }
-    return ~c;
 }
 
 bool readable(const fs::path& file, std::string& bytes) {
@@ -114,7 +106,7 @@ bool whole(const std::string& name, const std::string& bytes) {
     if (!name.starts_with("data") || bytes.size() <= kSum || !bytes.starts_with("<Header")) return false;
     char* end = nullptr;
     const std::string sum = bytes.substr(bytes.size() - kSum);
-    return strtoul(sum.c_str(), &end, 16) == crc32(bytes, bytes.size() - kSum) && !*end;
+    return strtoul(sum.c_str(), &end, 16) == crc32(0, (const Bytef*)bytes.data(), (uInt)(bytes.size() - kSum)) && !*end;
 }
 
 Found look(const fs::path& chosen, uint64_t title, const fs::path& present, const std::function<bool()>& stop) {

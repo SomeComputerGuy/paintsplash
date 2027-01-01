@@ -52,12 +52,11 @@ bool load(WaylandClient& c) {
 }
 
 struct RegistryInfo {
-    bool syncobj = false, colours = false, fifo = false, gnome = false;
+    bool colours = false, fifo = false, gnome = false;
 };
 
 void global(void* data, wl_proxy*, uint32_t, const char* interface, uint32_t) {
     auto& info = *static_cast<RegistryInfo*>(data);
-    if (std::strcmp(interface, "wp_linux_drm_syncobj_manager_v1") == 0) info.syncobj = true;
     if (std::strcmp(interface, "wp_fifo_manager_v1") == 0) info.fifo = true;
     if (std::strcmp(interface, "gtk_shell1") == 0) info.gnome = true;
     // without one of these a driver has no way to say that a picture is HDR
@@ -93,14 +92,13 @@ bool read_registry(const WaylandClient& c, wl_display* display, RegistryInfo& in
 
 bool g_fifo = false;
 
-const char* syncobj_support() {
+void look_for_fifo() {
     auto* display = static_cast<wl_display*>(SDL_GetPointerProperty(
         SDL_GetGlobalProperties(), SDL_PROP_GLOBAL_VIDEO_WAYLAND_WL_DISPLAY_POINTER, nullptr));
     WaylandClient c{};
     RegistryInfo info;
-    if (!display || !load(c) || !read_registry(c, display, info)) return "unknown";
+    if (!display || !load(c) || !read_registry(c, display, info)) return;
     g_fifo = info.fifo && !info.gnome;  // GNOME can keep such a picture back: its issue 5250, seen with 51.0 on a virtual display
-    return info.syncobj ? "yes" : "no";
 }
 
 }  // namespace
@@ -146,14 +144,11 @@ bool hdr_after_restart() {
 void configure() {
     const char* driver = SDL_GetCurrentVideoDriver();
     const bool wayland = driver && std::strcmp(driver, "wayland") == 0;
-    const char* syncobj = "not applicable";
-#if defined(__linux__) && !defined(__ANDROID__)
-    if (wayland) syncobj = syncobj_support();
-#endif
-    LOG("[display] SDL %d.%d.%d video driver=%s; wp_linux_drm_syncobj_manager_v1=%s",
+    LOG("[display] SDL %d.%d.%d video driver=%s",
         SDL_VERSIONNUM_MAJOR(SDL_GetVersion()), SDL_VERSIONNUM_MINOR(SDL_GetVersion()),
-        SDL_VERSIONNUM_MICRO(SDL_GetVersion()), driver ? driver : "unknown", syncobj);
+        SDL_VERSIONNUM_MICRO(SDL_GetVersion()), driver ? driver : "unknown");
 #if defined(__linux__) && !defined(__ANDROID__)
+    if (wayland) look_for_fifo();
     if (wayland && !std::getenv("__NV_DISABLE_EXPLICIT_SYNC")) {
         if (SDL_setenv_unsafe("__NV_DISABLE_EXPLICIT_SYNC", "1", 0) == 0)
             LOG("[display] Wayland: set __NV_DISABLE_EXPLICIT_SYNC=1 before Vulkan load");
