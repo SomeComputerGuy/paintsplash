@@ -296,6 +296,7 @@ void draw(Cpu* c, const std::vector<uint32_t>& cams, uint32_t target, const View
         if (first) {
             only(true, false, false);
             pass(cam);
+            gx2::sync_render();  // a camera has room for the matrices of two passes, and a third one may follow
         }
         gx2::title_picture(ld32(target + 0xC) + 0x3C, kind, seen);
         only(!first, true, v.up == 1);

@@ -10,7 +10,7 @@ namespace title_picture {
 enum Kind : uint32_t { kOpening, kFirst, kLive };
 
 struct Shape {
-    uint32_t magic = 0x31545350, game = 0, format = 0, width = 0, height = 0;
+    uint32_t magic = 0x32545350, game = 0, format = 0, width = 0, height = 0;
     float view[3] = {};
     bool operator==(const Shape& o) const { return !memcmp(this, &o, sizeof *this); }
 };
