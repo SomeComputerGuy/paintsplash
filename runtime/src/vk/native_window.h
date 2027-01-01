@@ -22,6 +22,7 @@ namespace gfx::native_window {
 #ifdef __ANDROID__
 constexpr bool kHiddenBlocks = false, kCanTear = false, kTurned = true, kAsksTimes = true;
 inline bool mailbox_never_tears() { return false; }
+inline bool hidden_takes_fifo() { return false; }
 inline bool covered(ANativeWindow*) { return false; }
 inline int64_t slept() { return 0; }
 inline const char* vulkan_library() { return "libvulkan.so"; }
@@ -41,6 +42,7 @@ inline VkExtent2D extent(ANativeWindow* window, const VkSurfaceCapabilitiesKHR&)
 #else
 constexpr bool kHiddenBlocks = true, kCanTear = true, kTurned = false, kAsksTimes = false;
 bool mailbox_never_tears();
+bool hidden_takes_fifo();  // Wayland: the compositor does not hold up the pictures of a window that is not seen
 bool covered(ANativeWindow* window);
 int64_t slept();
 double display_rate();

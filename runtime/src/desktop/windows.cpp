@@ -71,6 +71,7 @@ VkResult create_surface(VkInstance instance, ANativeWindow* window, VkSurfaceKHR
 }
 
 bool mailbox_never_tears() { return false; }
+bool hidden_takes_fifo() { return false; }
 int64_t slept() { return (int64_t)(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) - clock_gettime_nsec_np(CLOCK_UPTIME_RAW)); }
 #else
 const char* vulkan_library() {
@@ -89,6 +90,7 @@ std::vector<const char*> instance_extensions() {
 }
 
 bool mailbox_never_tears() { return !strcmp(SDL_GetCurrentVideoDriver(), "wayland"); }
+bool hidden_takes_fifo() { return desktop::wayland_startup::has_fifo(); }
 int64_t slept() { return 0; }
 
 VkResult create_surface(VkInstance instance, ANativeWindow* window, VkSurfaceKHR* surface) {
@@ -620,8 +622,10 @@ void look_for_cover() {
         if (w->covered.exchange(covered) != covered && w == &g_game) LOG("[window] %s", covered ? "covered: the game goes on without it" : "seen again");
     }
 #else
-    // minimised in a switched display it takes no picture: each one would fail and ask for a new swapchain
-    const bool covered = (SDL_GetWindowFlags(g_game.sdl) & SDL_WINDOW_MINIMIZED) && matched();
+    const SDL_WindowFlags flags = SDL_GetWindowFlags(g_game.sdl);
+    // minimised in a switched display it takes no picture: each one would fail and ask for a new swapchain.
+    // KDE takes only 30 pictures a second of a minimised window with VSync, and the game would wait for them
+    const bool covered = ((flags & SDL_WINDOW_MINIMIZED) && matched()) || ((flags & SDL_WINDOW_OCCLUDED) && gfx::native_window::hidden_takes_fifo());
     if (g_game.covered.exchange(covered) != covered) LOG("[window] %s", covered ? "minimised: the game goes on without it" : "seen again");
 #endif
 }

@@ -52,12 +52,14 @@ bool load(WaylandClient& c) {
 }
 
 struct RegistryInfo {
-    bool syncobj = false, colours = false;
+    bool syncobj = false, colours = false, fifo = false, gnome = false;
 };
 
 void global(void* data, wl_proxy*, uint32_t, const char* interface, uint32_t) {
     auto& info = *static_cast<RegistryInfo*>(data);
     if (std::strcmp(interface, "wp_linux_drm_syncobj_manager_v1") == 0) info.syncobj = true;
+    if (std::strcmp(interface, "wp_fifo_manager_v1") == 0) info.fifo = true;
+    if (std::strcmp(interface, "gtk_shell1") == 0) info.gnome = true;
     // without one of these a driver has no way to say that a picture is HDR
     if (std::strcmp(interface, "wp_color_manager_v1") == 0 || std::strcmp(interface, "frog_color_management_factory_v1") == 0) info.colours = true;
 }
@@ -89,16 +91,28 @@ bool read_registry(const WaylandClient& c, wl_display* display, RegistryInfo& in
     return result >= 0;
 }
 
+bool g_fifo = false;
+
 const char* syncobj_support() {
     auto* display = static_cast<wl_display*>(SDL_GetPointerProperty(
         SDL_GetGlobalProperties(), SDL_PROP_GLOBAL_VIDEO_WAYLAND_WL_DISPLAY_POINTER, nullptr));
     WaylandClient c{};
     RegistryInfo info;
-    return !display || !load(c) || !read_registry(c, display, info) ? "unknown" : info.syncobj ? "yes" : "no";
+    if (!display || !load(c) || !read_registry(c, display, info)) return "unknown";
+    g_fifo = info.fifo && !info.gnome;  // GNOME can keep such a picture back for good: its issue 5250, seen with 51.0
+    return info.syncobj ? "yes" : "no";
 }
 
 }  // namespace
 #endif
+
+bool has_fifo() {
+#if defined(__linux__) && !defined(__ANDROID__)
+    return g_fifo;
+#else
+    return false;
+#endif
+}
 
 bool offers_hdr() {
 #if defined(__linux__) && !defined(__ANDROID__)
