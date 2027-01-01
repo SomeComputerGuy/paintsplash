@@ -509,7 +509,7 @@ Paint Splash builds on ZeldaWWHDRecomp, its Android port, WindWakerHD-Android-Pl
 - [Nycolazs/WindWakerHD-Android-Plus](https://github.com/Nycolazs/WindWakerHD-Android-Plus) (MPL-2.0): the interpolation started from this project, and several renderer and GPU driver fixes.
 - [Cemu](https://github.com/cemu-project/Cemu) (MPL-2.0, `runtime/third_party/cemu/LICENSE.txt`): the GPU address library and the shader decompiler are vendored; `runtime/src/espresso_fp.c` and parts of the OS layer follow Cemu.
 - [Mesa](https://www.mesa3d.org/) (MIT): the bundled Turnip driver (notices in `runtime/third_party/mesa-turnip/LICENSE`), built from commit `995ba81455` by `tools/android/build-turnip.sh` with the three patches in `tools/android/turnip/patches` (all MIT):
-  - Two tell it how newer Qualcomm chips store images: one by Hugo223, with a part by [Benau](https://github.com/Benau/mesa), and one of our own
+  - Two tell it how newer Qualcomm chips store images: one by Hugo223, with a part by [Benau](https://github.com/Benau/mesa), and one of our own, with an idea of JunHao Yin
   - One by mleo2003 stops an error the graphics chip reports for every frame on Adreno 7xx
 - [Color-Splash-Reshuffled](https://github.com/L5050/Color-Splash-Reshuffled) (GPL-3.0; `cs-headers` MIT): inspiration and reference for the built-in challenge, quality-of-life and cheat options.
 - [Recolored](https://github.com/Flunnk/Recolored) (MPL-2.0): the drawing of the controller buttons in `runtime/src/button_art.cpp`, and how Windows is asked about HDR in `runtime/src/desktop/windows_hdr.cpp`. Also how to find the shadows that **Sharper sun shadows** sharpens, and ideas for the title screen and the battle card menu.
