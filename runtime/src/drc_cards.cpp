@@ -213,11 +213,14 @@ void set(uint32_t node, uint32_t at, float v) {
     st8(ld32(node + 0x10), 1);
 }
 
-Scale fit_window(uint32_t matrix, const Window& w) {
+Scale fit_window(uint32_t matrix, const Window& w, uint32_t model = 0) {
     const Scale size = size_of(w);
-    scale_rows(matrix, size);
-    stf32(matrix + 0xC, ldf32(matrix + 0xC) * size.x + std::min(0.0f, card_layout::kHalfWidth - w.right * size.x));
-    stf32(matrix + 0x1C, ldf32(matrix + 0x1C) * size.y);
+    Scale grown = size;
+    Point at{(float)ldf32(matrix + 0xC) * size.x + std::min(0.0f, card_layout::kHalfWidth - w.right * size.x), (float)ldf32(matrix + 0x1C) * size.y};
+    if (model) drc_talk::undo_camera(model, grown, at);
+    scale_rows(matrix, grown);
+    stf32(matrix + 0xC, at.x);
+    stf32(matrix + 0x1C, at.y);
     return size;
 }
 
@@ -420,7 +423,7 @@ HLE(drc_cards, Window) {
     c->r[6] = 3;
     c->lr = c->r[9];
     drc_talk::place_bubble(c);
-    if (const Window* w = window_of(c->r[12])) drc_shapes::fit_shade(c->r[12], fit_window(c->r[1] + 8, *w));
+    if (const Window* w = window_of(c->r[12])) drc_shapes::fit_shade(c->r[12], fit_window(c->r[1] + 8, *w, c->r[12]));
 }
 
 HLE(drc_cards, Choice) {

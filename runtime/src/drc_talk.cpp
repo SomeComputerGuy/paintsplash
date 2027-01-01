@@ -13,9 +13,14 @@ using card_layout::Point;
 using card_layout::Scale;
 
 constexpr uint32_t kMostNodes = 1024;
+constexpr char kSpeechScene[] = "btl_scene_drc_slot_2d";
 
 Scale g_part;
 Point g_speaker;
+struct {
+    Scale part;
+    Point speaker;
+} g_camera;
 
 bool ok(uint32_t p) { return p >= 0x10000000u && p < 0xF0000000u; }
 const char* text(uint32_t p) { return ok(p) ? (const char*)ppc_ptr(p) : ""; }
@@ -34,6 +39,7 @@ void fit_speech(uint32_t camera) {
     const float left = ldf32(camera + 0xE0), low = ldf32(camera + 0xE4), right = ldf32(camera + 0xEC), top = ldf32(camera + 0xF0);
     if (!(right > left) || !(top > low)) return;
     const Scale unit{2 / (right - left), 2 / (top - low)};
+    g_camera = {g_part, g_speaker};
     for (uint32_t matrix : {camera + 0x60, camera + 0xA0}) {
         set(matrix, unit.x * g_part.x);
         set(matrix + 0xC, unit.x * g_speaker.x * (1 - g_part.x));
@@ -47,6 +53,14 @@ void fit_tutorial(uint32_t model) {
     if (!ok(file) || memcmp(ppc_ptr(file), "FMDL", 4) || strncmp(text(file + 4 + ld32(file + 4)), "Tutorial", 8)) return;
     drc_shapes::fit(model, g_part, {});
 }
+}
+
+void undo_camera(uint32_t model, Scale& size, Point& at) {
+    const uint32_t scene = ld32(model + 8);
+    if (!ok(scene) || strcmp(text(scene + 0x14), kSpeechScene)) return;
+    const auto& [part, speaker] = g_camera;
+    size = {size.x / part.x, size.y / part.y};
+    at = {(at.x - speaker.x * (1 - part.x)) / part.x, (at.y - speaker.y * (1 - part.y)) / part.y};
 }
 
 void on_swap(Scale part) {
