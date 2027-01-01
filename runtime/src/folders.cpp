@@ -545,12 +545,19 @@ bool Places::custom(Kind kind) const { return !find(name(kind)).empty(); }
 
 bool Places::missing(Kind kind) const {
     std::error_code e;
-    if (!custom(kind)) return false;
+    if (!custom(kind)) return lost(kind);
     const fs::path here = at(kind);
     if (away(here)) return true;
     if (kind == Kind::Game) return !holds(kind, here);
     if (kind == Kind::Settings) return !fs::is_regular_file(here, e) || !writable(here.parent_path());
     return !fs::is_directory(here, e) || !writable(here);
+}
+
+// not is_symlink: that does not know a junction of Windows
+bool Places::lost(Kind kind) const {
+    std::error_code e;
+    const fs::path usual = standard(kind);
+    return kind == Kind::Save && !away(usual) && fs::exists(fs::symlink_status(usual, e)) && !fs::is_directory(usual, e);
 }
 
 bool Places::ours(const fs::path& game) const {

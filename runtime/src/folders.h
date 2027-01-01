@@ -82,6 +82,7 @@ public:
     std::filesystem::path standard(Kind kind) const { return standard_ / name(kind); }
     bool custom(Kind kind) const;
     bool missing(Kind kind) const;
+    bool lost(Kind kind) const;  // the standard save folder is a link that leads nowhere
     bool ours(const std::filesystem::path& game) const;
     std::vector<Old> old() const;
 

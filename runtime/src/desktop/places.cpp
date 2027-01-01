@@ -189,10 +189,12 @@ bool reachable(Stage& stage, const windows::Options& options) {
             }
         if (gone.empty()) return true;
         if (!stage.is_open() && !stage.open(options)) return false;
-        const int i = ask(stage, "folder_missing_title", text("folder_missing_text", {where}),
-                          {{text("opt_quit"), Button::Cancel}, {text("folder_usual"), Button::Normal}, {text("folder_try_again"), Button::Main}}, 2);
+        std::vector<Button> buttons = {{text("opt_quit"), Button::Cancel}, {text("folder_try_again"), Button::Main}};
+        const bool offers_usual = std::none_of(gone.begin(), gone.end(), [](Kind kind) { return all().lost(kind); });
+        if (offers_usual) buttons.insert(buttons.begin() + 1, {text("folder_usual"), Button::Normal});
+        const int i = ask(stage, "folder_missing_title", text("folder_missing_text", {where}), buttons, (int)buttons.size() - 1);
         if (i == Stage::kClosed || i == 0) return false;
-        if (i != 1) {
+        if (!offers_usual || i != 1) {
             if (!wait(stage, options)) return false;
             continue;
         }
