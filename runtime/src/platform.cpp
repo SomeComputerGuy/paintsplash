@@ -334,7 +334,7 @@ void set_record_priority() {
 #endif
     if (getenv("PAINTSPLASH_NO_QOS")) return;
 #ifdef __APPLE__
-    pthread_set_qos_class_self_np(QOS_CLASS_USER_INITIATED, 0);
+    pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
 #else
     setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), -4);
 #endif
