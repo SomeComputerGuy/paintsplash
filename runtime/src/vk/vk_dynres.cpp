@@ -29,7 +29,7 @@ clk::time_point g_window{}, g_mem_at{};
 int g_frames = 0;
 int g_logged_cap = 0;
 std::atomic<float> g_share{-1};
-bool g_page_shown = false;
+std::atomic<bool> g_start_again{false};
 
 double since(clk::time_point now, clk::time_point t) {
     return t == clk::time_point{} ? 1e9 : std::chrono::duration<double>(now - t).count();
@@ -49,9 +49,9 @@ void dynres_gpu_interval(double startNs, double endNs) {
     g_busy.add(startNs, endNs);
 }
 
-// A picture of a page over the standing game was drawn: these moments say nothing about the game's
-// own load (render thread).
-void dynres_page_shown() { g_page_shown = true; }
+// The game stood still, or a picture of a page over it was drawn: these moments say nothing about the
+// game's own load (any thread).
+void dynres_start_again() { g_start_again = true; }
 
 std::atomic<int> g_mem_threshold{-1};  // Android's low-memory line in MB (MainActivity), -1 not known
 void set_memory_threshold(int mb) { g_mem_threshold = mb; }
@@ -166,7 +166,7 @@ float dynres_scale(float setting) {
             LOG("[dynres] memory back (%d MB above the low-memory line): upper limit %.2fx", h, setting * dynres::kLevels[g_mem.cap]);
         g_logged_cap = g_mem.cap;
     }
-    if (std::exchange(g_page_shown, false)) {
+    if (g_start_again.exchange(false)) {
         g_window = now;
         g_frames = 0;
         std::lock_guard<std::mutex> lk(g_busy_mu);

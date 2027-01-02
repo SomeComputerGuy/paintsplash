@@ -92,6 +92,7 @@ uint64_t frame_count();
 void cache_progress(uint64_t out[4]);
 void request_tv_picture(std::function<void(std::vector<uint8_t>)> take);
 int pictures_pending();
+void dynres_start_again();
 }
 namespace dispatch { std::vector<std::pair<uint32_t, std::string>> host_functions(); }
 PpcFunc dynload_resolve(const std::string& key);
@@ -1422,6 +1423,7 @@ static void stand_still() {
     g_paused = false;
     g_hold_cv.notify_all();
     lk.unlock();
+    gfx::dynres_start_again();
     timebase::stand_still(false);
     threads::thaw();
     LOG("[pause] the game goes on");

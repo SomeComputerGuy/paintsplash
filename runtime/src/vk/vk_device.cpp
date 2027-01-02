@@ -4851,12 +4851,12 @@ void show_page() {
     DrcPage* const page = page_over_game();
     if (!page) return;
     if (gen_on()) fg_wait_present(true);
-    dynres_page_shown();
+    dynres_start_again();
     if (!present_frame(page)) submit();
 }
 
 void show_again() {
-    dynres_page_shown();
+    dynres_start_again();
     g_show_tries--;
     take_shown_tv();
     if (page_over_game()) g_unshown &= ~kMainWindow;
