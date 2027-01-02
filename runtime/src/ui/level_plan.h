@@ -126,10 +126,11 @@ private:
 };
 
 constexpr uint32_t kSpikes = 0x8C857C;
+constexpr float kHead = 28;  // of the arrow of a Fall, in units
 uint32_t colour(uint32_t fill, int area);
 inline bool above(level_layout::Line l) { return l == level_layout::Dots || l == level_layout::Fall; }
 void polygon(Raster& to, const level_layout::Points& points, uint32_t fill, int area, float unit);
-void bar(Raster& to, const level_layout::Points& points, float unit);
+void bar(Raster& to, level_layout::Points points, float unit);
 // `apart`: a picture that is so much larger has its dashes and dots at the same places of the map; where dots would lie far apart more come between them
 void dashes(Raster& to, const level_layout::Points& points, float unit, float apart = 1);
 void line(Raster& to, const level_layout::Points& way, level_layout::Line kind, float wide, int area, float unit, float apart = 1);

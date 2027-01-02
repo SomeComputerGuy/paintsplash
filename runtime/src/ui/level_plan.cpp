@@ -18,6 +18,8 @@ constexpr Tones kAreas[] = {{0xCE5C60, 0xFACEC8, 0x8C282E}, {0x4A7AD6, 0xBED4FA,
                             {0xCEAC42, 0xFAECAA, 0x826414}, {0x68A448, 0xCEF0B4, 0x32641E}, {0x8E70D4, 0xDED0FA, 0x503296}};
 constexpr uint32_t kHalo = 0xFFF6E6;  // the light edge that keeps lines readable on dark ground
 constexpr float kHaloStrength = .7f;
+constexpr float kMissing = .16f;    // the ground of what is only dashed
+constexpr float kLeastBar = 16;
 
 bool liquid(AreaKind k) {
     return k == level_map::Water || k == level_map::Lava || k == level_map::Poison || k == level_map::Spikes || k == level_map::Drop || k == level_map::DeepSand;
@@ -773,7 +775,18 @@ void polygon(Raster& to, const level_layout::Points& points, uint32_t fill, int 
     to.fill(to.mask(shape, unit > 0 ? 0 : kEdge), colour(fill, area));
 }
 
-void bar(Raster& to, const level_layout::Points& points, float unit) {
+void bar(Raster& to, level_layout::Points points, float unit) {
+    float longest = .01f, x = 0, y = 0, u = 1, v = 0;
+    for (size_t i = 0; i < points.size(); i++) {
+        const auto &a = points[i], &b = points[(i + 1) % points.size()];
+        x += a[0] / (float)points.size(), y += a[1] / (float)points.size();
+        if (const float far = std::hypot(b[0] - a[0], b[1] - a[1]); far > longest) longest = far, u = (b[0] - a[0]) / far, v = (b[1] - a[1]) / far;
+    }
+    if (const float more = kLeastBar * unit / longest - 1; more > 0)  // only longer, not thicker
+        for (auto& a : points) {
+            const float along = ((a[0] - x) * u + (a[1] - y) * v) * more;
+            a = {a[0] + along * u, a[1] + along * v};
+        }
     Shape shape;
     for (const auto& h : pieces(points)) shape.push_back({{h[0][0], h[1][0], h[2][0]}, {h[0][1], h[1][1], h[2][1]}});
     to.fill(to.mask(shape, 4.4f * unit), kHalo);
@@ -781,8 +794,12 @@ void bar(Raster& to, const level_layout::Points& points, float unit) {
 }
 
 void dashes(Raster& to, const level_layout::Points& points, float unit, float apart) {
-    const float on_for = 11 * unit * apart, off_for = 8 * unit * apart;
-    Shape shape;
+    float around = 0;
+    for (size_t i = 0; i < points.size(); i++) around += std::hypot(points[(i + 1) % points.size()][0] - points[i][0], points[(i + 1) % points.size()][1] - points[i][1]);
+    const float fine = std::clamp(around / (8 * 19 * unit * apart), .55f, 1.0f), on_for = 11 * unit * apart * fine, off_for = 8 * unit * apart * fine;  // a small one has dashes on every side too
+    Shape shape, all;
+    for (const auto& h : pieces(points)) all.push_back({{h[0][0], h[1][0], h[2][0]}, {h[0][1], h[1][1], h[2][1]}});
+    to.fill(to.mask(all, 0), kPath, kMissing);
     float left = on_for;
     bool on = true;
     for (size_t i = 0; i < points.size(); i++) {
@@ -797,7 +814,7 @@ void dashes(Raster& to, const level_layout::Points& points, float unit, float ap
         }
     }
     to.fill(to.mask(shape, 2.9f * unit), kHalo, kHaloStrength);
-    to.fill(to.mask(shape, 1.3f * unit), kPath);
+    to.fill(to.mask(shape, 1.5f * unit), kPath);
 }
 
 void line(Raster& to, const level_layout::Points& way, level_layout::Line kind, float wide, int area, float unit, float apart) {
@@ -824,7 +841,9 @@ void line(Raster& to, const level_layout::Points& way, level_layout::Line kind, 
         if (kind == level_layout::Dots || way.size() < 2) return;
         const auto &a = way[way.size() - 2], &b = way.back();
         const float far = std::max(.01f, std::hypot(b[0] - a[0], b[1] - a[1])), u = (b[0] - a[0]) / far * unit, v = (b[1] - a[1]) / far * unit;
-        for (const bool halo : {true, false}) to.fill(to.mask({{{b[0], b[0] - 24 * u - 15 * v, b[0] - 24 * u + 15 * v}, {b[1], b[1] - 24 * v + 15 * u, b[1] - 24 * v - 15 * u}}}, halo ? 1.6f * unit : 0), halo ? kHalo : kPath, halo ? kHaloStrength : 1);
+        Shape head;
+        for (const float side : {13.0f, -13.0f}) head.push_back({{b[0], b[0] - kHead * u - side * v, b[0] - 20 * u}, {b[1], b[1] - kHead * v + side * u, b[1] - 20 * v}});
+        for (const bool halo : {true, false}) to.fill(to.mask(head, halo ? 1.8f * unit : .2f * unit), halo ? kHalo : kPath, halo ? kHaloStrength : 1);
         return;
     }
     const bool tube = kind == level_layout::Tube;
