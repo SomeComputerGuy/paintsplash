@@ -491,6 +491,7 @@ Storeys::Storeys(const Room& r) : kinds_(r.kinds) {
         high_.push_back(h.y);
     }
     for (int c = 0; c < w_ * d_; c++) first_[c + 1] += first_[c];
+    connect();
     divide();
 }
 
@@ -509,6 +510,49 @@ void Storeys::top(double (&size)[level_map::DeepSand + 1]) const {
 }
 
 constexpr float kGap = 6, kClear = 1.5f, kFine = .5f;
+
+template <class Used> std::vector<int> Storeys::joined(float step, const Used& used) const {
+    std::vector<int> part(base_.size());
+    for (size_t i = 0; i < part.size(); i++) part[i] = (int)i;
+    const auto root = [&](int i) {
+        while (part[i] != i) i = part[i] = part[part[i]];
+        return i;
+    };
+    for (int c = 0; c < w_ * d_; c++)
+        for (int e = first_[c]; e < first_[c + 1]; e++) {
+            if (!used(face_[e])) continue;
+            for (const int o : {c, c + 1, c + w_}) {
+                if ((o == c + 1 && o % w_ == 0) || o >= w_ * d_) continue;
+                for (int q = first_[o]; q < first_[o + 1]; q++)
+                    if (used(face_[q]) && std::fabs(high_[q] - high_[e]) < step) part[root(face_[q])] = root(face_[e]);
+            }
+        }
+    for (int& p : part) p = root(p);
+    return part;
+}
+
+// two pieces are two floors where at least half of the smaller one lies over or under the other
+void Storeys::connect() {
+    part_ = joined(kGap, [&](int face) { return ground(kinds_[face]); });
+    std::map<int, int> size;
+    std::map<std::pair<int, int>, int> over;
+    for (int c = 0; c < w_ * d_; c++) {
+        std::map<int, float> here;
+        for (int e = next(c, first_[c]); e < first_[c + 1]; e = next(c, e + 1)) here[part_[face_[e]]] = high_[e];
+        for (const auto& [low, y] : here) {
+            size[low]++;
+            for (const auto& [high, top] : here) over[{low, high}] += top - y > kGap;
+        }
+    }
+    for (const auto& [pair, n] : over)
+        if (2 * n >= std::min(size[pair.first], size[pair.second])) over_.insert(pair);
+}
+
+int Storeys::part(float x, float y, float z) const {
+    int e = under(x, y, z, kInAir);
+    if (e < 0) e = under(x, y, z);
+    return e < 0 ? -1 : part_[face_[e]];
+}
 
 void Storeys::divide() {
     constexpr int kFewest = 25;
@@ -548,7 +592,7 @@ void Storeys::divide() {
     }
 }
 
-int Storeys::under(float x, float y, float z) const {
+int Storeys::under(float x, float y, float z, float drop) const {
     const int cx = (int)std::floor(x - x0_), cz = (int)std::floor(z - z0_);
     for (int far = 0; far < 3; far++) {
         int best = -1;
@@ -557,7 +601,7 @@ int Storeys::under(float x, float y, float z) const {
                 if (std::max(std::abs(j - cz), std::abs(k - cx)) != far) continue;
                 const int c = j * w_ + k;
                 for (int e = next(c, first_[c]); e < first_[c + 1] && high_[e] <= y + kClear; e = next(c, e + 1))
-                    if (best < 0 || high_[e] > high_[best]) best = e;
+                    if (y - high_[e] <= drop && (best < 0 || high_[e] > high_[best])) best = e;
             }
         if (best >= 0) return best;
     }
@@ -574,34 +618,6 @@ int Storeys::storey(float x, float y, float z, int was, float slack) const {
     return k;
 }
 
-std::vector<uint8_t> Storeys::floors(int storey) const {
-    const auto of = [&](float y) { return (int)(std::lower_bound(cuts_.begin(), cuts_.end(), y) - cuts_.begin()); };
-    std::vector<uint8_t> out(base_.size());
-    for (int k = 0; k <= storey && k < (int)cuts_.size(); k++) {
-        const std::vector<uint8_t> fate = this->fate(k);
-        int all = 0, floor = 0;
-        for (size_t e = 0; k < storey && e < face_.size(); e++) {
-            if (!ground(kinds_[face_[e]]) || of(high_[e]) != storey) continue;
-            all++;
-            floor += fate[face_[e]] == Other;
-        }
-        for (size_t i = 0; i < out.size(); i++)
-            if (k == storey ? fate[i] == Over || fate[i] == Other : 2 * floor > all && of(base_[i]) == k) out[i] = 1;
-    }
-    return out;
-}
-
-int Storeys::floor(const std::vector<uint8_t>& floors, int from, float x, float y, float z) const {
-    const int k = storey(x, y, z, 0, 0), e = under(x, y, z);
-    if (k == from || (e >= 0 && floors[face_[e]])) return k;
-    const int cx = (int)std::floor(x - x0_), cz = (int)std::floor(z - z0_);
-    if (k > from || cx < 0 || cz < 0 || cx >= w_ || cz >= d_) return from;
-    const int c = cz * w_ + cx;
-    for (int o = next(c, first_[c]); o < first_[c + 1]; o = next(c, o + 1))
-        if (high_[o] - y > kGap) return k;
-    return from;
-}
-
 float Storeys::height(float x, float y, float z) const {
     const int e = under(x, y, z);
     return e < 0 || y - high_[e] > kInAir ? y : high_[e];
@@ -610,27 +626,10 @@ float Storeys::height(float x, float y, float z) const {
 std::vector<uint8_t> Storeys::fate(int k) const {
     constexpr float kStep = 2.6f, kShare = .3f;
     const size_t n = base_.size();
-    std::vector<int> part(n), size(n), over(n);
-    std::vector<uint8_t> fate(n), covers(n);
-    for (size_t i = 0; i < n; i++) part[i] = (int)i;
-    const auto root = [&](int i) {
-        while (part[i] != i) i = part[i] = part[part[i]];
-        return i;
-    };
     const float cut = cuts_[k];
-    for (int j = 0; j < d_; j++)
-        for (int i = 0; i < w_; i++) {
-            const int c = j * w_ + i;
-            for (int e = first_[c]; e < first_[c + 1]; e++) {
-                if (base_[face_[e]] <= cut) continue;
-                for (int near = 0; near < 3; near++) {
-                    if ((near == 1 && i + 1 == w_) || (near == 2 && j + 1 == d_)) continue;
-                    const int o = near == 0 ? c : near == 1 ? c + 1 : c + w_;
-                    for (int q = first_[o]; q < first_[o + 1]; q++)
-                        if (base_[face_[q]] > cut && std::fabs(high_[q] - high_[e]) < kStep) part[root(face_[q])] = root(face_[e]);
-                }
-            }
-        }
+    const std::vector<int> part = joined(kStep, [&](int face) { return base_[face] > cut; });
+    std::vector<int> size(n), over(n);
+    std::vector<uint8_t> fate(n), covers(n);
     for (int c = 0; c < w_ * d_; c++) {
         float below = kMost;
         for (int e = next(c, first_[c]); e < first_[c + 1]; e = next(c, e + 1)) {
@@ -639,7 +638,7 @@ std::vector<uint8_t> Storeys::fate(int k) const {
                 below = std::min(below, high_[e]);
                 continue;
             }
-            const int all = root(t);
+            const int all = part[t];
             size[all]++;
             if (high_[e] - below <= kGap) continue;
             over[all]++;
@@ -648,7 +647,7 @@ std::vector<uint8_t> Storeys::fate(int k) const {
     }
     for (size_t i = 0; i < n; i++) {
         if (base_[i] <= cut || liquid(kinds_[i])) continue;
-        const int all = root((int)i);
+        const int all = part[i];
         fate[i] = over[all] > kShare * size[all] ? Other : covers[i] ? Over : High;
     }
     return fate;

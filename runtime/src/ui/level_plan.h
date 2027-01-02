@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <limits>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -79,20 +80,24 @@ public:
     int storey(float x, float y, float z, int was, float slack) const;
     float height(float x, float y, float z) const;
     std::vector<uint8_t> fate(int storey) const;
-    // the ground that is a floor over or under that of a storey, not only higher or lower
-    std::vector<uint8_t> floors(int storey) const;
-    // the storey of a place as seen from storey `from`: another one only for another floor; floors: of `from`
-    int floor(const std::vector<uint8_t>& floors, int from, float x, float y, float z) const;
+    // the connected piece of walkable ground at a place, -1: none
+    int part(float x, float y, float z) const;
+    // 1: piece `to` is a floor over piece `from`, -1: under it, 0: neither. Slopes and terraces are one piece or lie side by side
+    int floor(int from, int to) const { return over_.count({from, to}) ? 1 : over_.count({to, from}) ? -1 : 0; }
 
 private:
     int next(int cell, int entry) const;
-    int under(float x, float y, float z) const;
+    int under(float x, float y, float z, float drop = kMost) const;
+    // for each face one face of its piece: what is `used` and lies side by side with steps lower than `step`
+    template <class Used> std::vector<int> joined(float step, const Used& used) const;
+    void connect();
     void divide();
 
     std::vector<level_map::AreaKind> kinds_;
     float x0_ = 0, z0_ = 0;
     int w_ = 0, d_ = 0;
-    std::vector<int> first_, face_;
+    std::vector<int> first_, face_, part_;
+    std::set<std::pair<int, int>> over_;
     std::vector<float> high_, base_, cuts_;
 };
 
