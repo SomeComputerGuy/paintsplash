@@ -262,7 +262,7 @@ Result check(const std::string& gameDir, bool read, const Progress& progress) {
     for (const Facts& f : kFacts)
         if (res.list && f.list == r.hash) known = &f;
     res.known = known != nullptr;
-    if (read) read_all(r, progress);
+    if (read && known) read_all(r, progress);
 
     const bool sums = read || std::count(r.state.begin(), r.state.end(), 1) == 0;
     std::vector<size_t> look;
