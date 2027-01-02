@@ -31,6 +31,7 @@ std::string last_error();
 const Config& config();
 
 // Render thread. Size the network for input frames of w x h (recreates everything; GPU idle).
+// false: not enough graphics memory, frame generation is off now and last_error() says so.
 bool resize(uint32_t w, uint32_t h);
 // The images to draw the frames into in turn, and the one record() takes next (left in GENERAL layout).
 std::vector<VkImageView> inputs();

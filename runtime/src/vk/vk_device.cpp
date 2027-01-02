@@ -3375,7 +3375,7 @@ bool create_composite(uint32_t w, uint32_t h) {
         VK_CHECK(vkCreateRenderPass(R.device, &rp, nullptr, &g_comp.passNoClear));
         g_comp.pipeline = create_present_pipeline(g_comp.pass);
     }
-    fg::resize(w, h);
+    if (!fg::resize(w, h)) return false;
     std::vector<VkImageView> views = fg::inputs();
     g_comp.w = w;
     g_comp.h = h;
@@ -3753,11 +3753,21 @@ bool present_frame_fg() {
             vkQueueWaitIdle(R.queue);
         }
         if (!rec::enabled()) poll();
-        std::lock_guard<std::mutex> lk(g_fgq_mutex);  // the present thread is idle
-        g_fg_sets.clear();
-        vkResetDescriptorPool(R.device, g_fg_dpool, 0);
-        destroy_composite();
-        if (!create_composite(w, h)) return false;
+        bool made;
+        {
+            std::lock_guard<std::mutex> lk(g_fgq_mutex);  // the present thread is idle
+            g_fg_sets.clear();
+            vkResetDescriptorPool(R.device, g_fg_dpool, 0);
+            destroy_composite();
+            made = create_composite(w, h);
+        }
+        if (!made) {
+            refresh_clock::want(gen_paced());
+            std::lock_guard<std::mutex> wl(g_window_mutex);
+            request_display_rate(g_sc.window, true);
+            g_sc.stale = true;
+            return false;
+        }
     }
     // the game's frame interval decides if generated frames fit the display's refresh rate
     static Clock::time_point last{};
