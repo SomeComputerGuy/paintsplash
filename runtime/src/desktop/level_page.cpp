@@ -133,7 +133,7 @@ void tick() {
         using Corner = ui::LevelHud::Corner;
         g_all = all;
         g_over = !second;
-        g_hud = std::make_unique<ui::LevelHud>(ui::LevelHud::Source{g_game, g_folder, g_language, g_art, all, g_rooms, second ? Corner::Drawn : Corner::Close, ui::text_list("level_map_signs")});
+        g_hud = std::make_unique<ui::LevelHud>(ui::LevelHud::Source{g_game, g_folder, g_language, g_art, all, g_rooms, second ? Corner::Drawn : Corner::Close, ui::text_list("level_map_signs"), ui::text_list("level_map_names")});
         if (second) g_painter.open();
         g_gone = true;
     }

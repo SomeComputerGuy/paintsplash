@@ -88,9 +88,9 @@ final class LevelHud {
         Rooms rooms = new Rooms(a.prefs);
         String game = a.gameDir(), folder = a.getFilesDir().getPath(), fonts = GameFont.dir(a.getFilesDir()).getPath(), language = a.gameLanguage();
         boolean all = all(a.prefs);
-        String[] signs = a.getResources().getStringArray(R.array.level_map_signs);
+        String[] signs = a.getResources().getStringArray(R.array.level_map_signs), names = a.getResources().getStringArray(R.array.level_map_names);
         Thread t = new Thread(() -> {
-            long opened = Native.levelPageOpen(rooms, game, folder, fonts, language, all, signs, corner, least);
+            long opened = Native.levelPageOpen(rooms, game, folder, fonts, language, all, signs, names, corner, least);
             new Handler(Looper.getMainLooper()).post(() -> {
                 page = opened;
                 if (closed) close();

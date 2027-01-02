@@ -186,6 +186,34 @@
         <item>En otro piso</item>
         <item>Suelo peligroso</item>
     </string-array>
+    <string-array name="level_map_names">
+        <item>Zona incolora</item>
+        <item>Miniestrella iris</item>
+        <item>Maxiestrella iris</item>
+        <item>Corazón</item>
+        <item>Bloque de guardado</item>
+        <item>Cosa</item>
+        <item>Puerta de bonificación</item>
+        <item>Bloque oculto</item>
+        <item>Bloque de desdoble</item>
+        <item>Marca de desdoble</item>
+        <item>Superestrella</item>
+        <item>Carta</item>
+        <item>Tienda de cartas</item>
+        <item>Tienda</item>
+        <item>Toad</item>
+        <item>Toad de salvamento</item>
+        <item>Capitán</item>
+        <item>Luigi</item>
+        <item>Princesa Peach</item>
+        <item>Casa de huéspedes</item>
+        <item>Oficina de correos</item>
+        <item>Local de entrenamiento</item>
+        <item>Museo Prisma</item>
+        <item>Postal Micropeach</item>
+        <item>Cadena</item>
+        <item>Salida</item>
+    </string-array>
     <string name="opt_map_fps">Tasa de fotogramas del mapa</string>
     <string name="opt_map_fps_hint">60 se mueve con más fluidez. 30 ahorra batería.</string>
     <string name="opt_dyn_res">Resolución dinámica</string>

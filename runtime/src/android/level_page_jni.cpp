@@ -149,12 +149,12 @@ jfloatArray pictures(JNIEnv* env, Page& p, const ui::Canvas& canvas) {
 
 #define JNI_FN(ret, name) extern "C" JNIEXPORT ret JNICALL Java_io_github_somecomputerguy_paintsplash_Native_##name
 
-JNI_FN(jlong, levelPageOpen)(JNIEnv* env, jclass, jobject store, jstring game, jstring folder, jstring fonts, jstring language, jboolean all, jobjectArray signs, jint corner, jfloat least) {
+JNI_FN(jlong, levelPageOpen)(JNIEnv* env, jclass, jobject store, jstring game, jstring folder, jstring fonts, jstring language, jboolean all, jobjectArray signs, jobjectArray names, jint corner, jfloat least) {
     const std::string from = jni::jstr(env, game), to = jni::jstr(env, folder), spoken = jni::jstr(env, language);
     ui::use_game_fonts(jni::jstr(env, fonts));
     ui::find_system_font([spoken](const std::u32string& s) { return system_font(s, spoken); });
     auto p = std::make_unique<Page>();
-    p->hud = std::make_unique<ui::LevelHud>(ui::LevelHud::Source{from, to + "/level_map", spoken, colours(from, to + "/level_art"), (bool)all, rooms(env, store), (ui::LevelHud::Corner)corner, texts(env, signs), least});
+    p->hud = std::make_unique<ui::LevelHud>(ui::LevelHud::Source{from, to + "/level_map", spoken, colours(from, to + "/level_art"), (bool)all, rooms(env, store), (ui::LevelHud::Corner)corner, texts(env, signs), texts(env, names), least});
     return (jlong)p.release();
 }
 
@@ -258,7 +258,7 @@ JNI_FN(jboolean, levelPageDo)(JNIEnv*, jclass, jlong page, jint action, jfloat a
     case kMove: hud.move(a, b); break;
     case kTurnOver: hud.turn_over(); break;
     case kCentre: hud.centre(); break;
-    case kDoor: hud.door((int)a); break;
+    case kDoor: hud.next((int)a); break;
     case kFilter: hud.filter((int)a); break;
     case kGuide: hud.guide(); break;
     case kBack: return hud.back();

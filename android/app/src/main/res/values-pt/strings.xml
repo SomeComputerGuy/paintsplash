@@ -182,6 +182,34 @@
         <item>Noutro andar</item>
         <item>Chão perigoso</item>
     </string-array>
+    <string-array name="level_map_names">
+        <item>Zona sem cor</item>
+        <item>Miniestrela de tinta</item>
+        <item>Megaestrela de tinta</item>
+        <item>Coração</item>
+        <item>Bloco de gravação</item>
+        <item>Objeto</item>
+        <item>Porta de bónus</item>
+        <item>Bloco escondido</item>
+        <item>Bloco desenrolador</item>
+        <item>Símbolo de desenrolar</item>
+        <item>Superestrela</item>
+        <item>Carta</item>
+        <item>Loja de cartas</item>
+        <item>Loja</item>
+        <item>Toad</item>
+        <item>Toad de Resgate</item>
+        <item>Capitão</item>
+        <item>Luigi</item>
+        <item>Princesa Peach</item>
+        <item>Casa de hóspedes</item>
+        <item>Posto dos correios</item>
+        <item>Sala de treino</item>
+        <item>Museu do Porto das Cores</item>
+        <item>Holograma da Peach</item>
+        <item>Corrente</item>
+        <item>Saída</item>
+    </string-array>
     <string name="opt_map_fps">Taxa de fotogramas do mapa</string>
     <string name="opt_map_fps_hint">60 é mais fluido. 30 poupa bateria.</string>
     <string name="opt_dyn_res">Resolução dinâmica</string>

@@ -293,7 +293,9 @@ See the [full list](docs/FEATURES.md) for every feature.
 
 - These are the usual names. The game shows the buttons of your own controller, also after you change them.
 - In battle, the screen shows which button does what.
-- On the level map: left stick moves, right stick or ZL / ZR zooms, A switches between the level and Mario's room, Y goes to Mario, D-pad left / right goes from door to door, D-pad up / down picks what is shown, X explains the signs, B closes.
+- On the map of the whole level: D-pad left / right picks a room, A opens it, or tap a room.
+- On the map of a room: left stick moves, right stick or ZL / ZR zooms, D-pad left / right goes from door to door, Y goes to Mario, A goes back to the whole level. By touch or mouse: drag, pinch or wheel, tap a sign to see what it is, the arrow goes back.
+- On both: D-pad up / down picks what is shown, X explains the signs, B closes.
 - With two screens, the map is on the bottom one all the time, and **L** gives it the buttons. Without a controller, open it with the **L** on the screen.
 - Want **Start** to be **+**? Turn off **"Easy buttons"** under **Settings > Controls**. Then hold **Start** for the settings, and press **Select** for the Game Menu.
 

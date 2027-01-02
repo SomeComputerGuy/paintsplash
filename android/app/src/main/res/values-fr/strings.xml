@@ -186,6 +186,34 @@
         <item>À un autre étage</item>
         <item>Sol dangereux</item>
     </string-array>
+    <string-array name="level_map_names">
+        <item>Tache blanche</item>
+        <item>Petite étoile de couleur</item>
+        <item>Grande étoile de couleur</item>
+        <item>Cœur</item>
+        <item>Bloc de sauvegarde</item>
+        <item>Truc</item>
+        <item>Porte bonus</item>
+        <item>Bloc caché</item>
+        <item>Bloc de dépliage</item>
+        <item>Symbole de dépliage</item>
+        <item>Super étoile</item>
+        <item>Carte</item>
+        <item>Boutique de cartes</item>
+        <item>Boutique</item>
+        <item>Toad</item>
+        <item>Toad sauveteur</item>
+        <item>Capitaine</item>
+        <item>Luigi</item>
+        <item>Princesse Peach</item>
+        <item>Maison d\'hôtes</item>
+        <item>Poste</item>
+        <item>Salle d\'entraînement</item>
+        <item>Musée de Port-Barbouille</item>
+        <item>Holo-Peach</item>
+        <item>Chaîne</item>
+        <item>Sortie</item>
+    </string-array>
     <string name="opt_map_fps">Fréquence d\'images de la carte</string>
     <string name="opt_map_fps_hint">60 est plus fluide. 30 économise la batterie.</string>
     <string name="opt_dyn_res">Résolution dynamique</string>

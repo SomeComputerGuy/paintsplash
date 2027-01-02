@@ -186,6 +186,34 @@
         <item>Auf einer anderen Etage</item>
         <item>Gefährlicher Boden</item>
     </string-array>
+    <string-array name="level_map_names">
+        <item>Farblos-Fleck</item>
+        <item>Kleiner Farbstern</item>
+        <item>Großer Farbstern</item>
+        <item>Herz</item>
+        <item>Speicher-Block</item>
+        <item>Dings</item>
+        <item>Bonustür</item>
+        <item>Versteckter Block</item>
+        <item>Entfaltungsblock</item>
+        <item>Entfaltungszeichen</item>
+        <item>Superstern</item>
+        <item>Karte</item>
+        <item>Kartenladen</item>
+        <item>Laden</item>
+        <item>Toad</item>
+        <item>Retter-Toad</item>
+        <item>Kapitän</item>
+        <item>Luigi</item>
+        <item>Prinzessin Peach</item>
+        <item>Gästehaus</item>
+        <item>Postamt</item>
+        <item>Kampfkammer</item>
+        <item>Prisma-Museum</item>
+        <item>Peach-Post</item>
+        <item>Kette</item>
+        <item>Ausgang</item>
+    </string-array>
     <string name="opt_map_fps">Bildrate der Karte</string>
     <string name="opt_map_fps_hint">60 bewegt sich flüssiger. 30 spart Strom.</string>
     <string name="opt_dyn_res">Dynamische Auflösung</string>

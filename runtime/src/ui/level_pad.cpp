@@ -25,7 +25,7 @@ void LevelPad::steer(LevelHud& hud, int width, float seconds) {
     if (pressed & kX) hud.guide();
     if (pressed & kA) hud.turn_over();
     if (pressed & kY) hud.centre();
-    if (const int step = way(pressed, kRight, kLeft)) hud.door(step);
+    if (const int step = way(pressed, kRight, kLeft)) hud.next(step);
     if (const int step = way(pressed, kDown, kUp)) hud.filter(step);
     const PadState held = now();
     const float far = std::min(1.0f, std::hypot(held.lx, held.ly)), across = far * kAcross * (float)width * seconds;
@@ -42,7 +42,7 @@ float LevelPad::step(LevelHud& hud, bool ready, int width, float seconds) {
     if (open_ && ready) steer(hud, width, seconds);
     else if (open_ && (map_hold::pressed() & input::kB || (waited_ += hud.loading() ? 0 : seconds) > kPatience)) map_hold::close();
     if ((open_ && ready) || !open_) share_ = std::clamp(share_ + (open_ ? seconds : -seconds) / kFade, 0.0f, 1.0f);
-    if (before > 0 && share_ <= 0) hud.back();
+    if (before > 0 && share_ <= 0) hud.closed();
     return share_ * share_ * (3 - 2 * share_);
 }
 

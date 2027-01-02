@@ -17,4 +17,32 @@
     <string name="opt_cheat_no_oneshot_hint">Affaiblit les attaques mortelles des Koopalings pour survivre sans la Chose nécessaire. Sans elle, leurs PV ne restent plus bloqués à 1. Les dangers hors combat mettent toujours KO.</string>
     <string name="opt_cheat_boss_spin">Choses de boss au Mélange de combat</string>
     <string name="opt_cheat_boss_spin_hint">Remplace les répliques du Mélange de combat par la vraie carte Chose nécessaire pour le boss actuel.</string>
+    <string-array name="level_map_names">
+        <item>Tache blanche</item>
+        <item>Mini Étoile peinte</item>
+        <item>Grande Étoile peinte</item>
+        <item>Cœur</item>
+        <item>Bloc de sauvegarde</item>
+        <item>Chose</item>
+        <item>Porte bonus</item>
+        <item>Bloc caché</item>
+        <item>Bloc déroulement</item>
+        <item>Marque déroulante</item>
+        <item>Super étoile</item>
+        <item>Carte</item>
+        <item>Boutique de cartes</item>
+        <item>Boutique</item>
+        <item>Toad</item>
+        <item>Toad sauveteur</item>
+        <item>Capitaine</item>
+        <item>Luigi</item>
+        <item>Princesse Peach</item>
+        <item>Maison d\'hôtes</item>
+        <item>Bureau de poste</item>
+        <item>Dojo de Toad Action</item>
+        <item>Musée de Port-Barbouille</item>
+        <item>Holo-Peach</item>
+        <item>Chaîne</item>
+        <item>Sortie</item>
+    </string-array>
 </resources>

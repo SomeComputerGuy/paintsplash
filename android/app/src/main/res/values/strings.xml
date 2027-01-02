@@ -190,6 +190,34 @@
         <item>On another floor</item>
         <item>Dangerous ground</item>
     </string-array>
+    <string-array name="level_map_names">
+        <item>Colorless spot</item>
+        <item>Mini Paint Star</item>
+        <item>Big Paint Star</item>
+        <item>Heart</item>
+        <item>Save Block</item>
+        <item>Thing</item>
+        <item>Bonus door</item>
+        <item>Hidden block</item>
+        <item>Unfurl Block</item>
+        <item>Unfurl Mark</item>
+        <item>Super Star</item>
+        <item>Card</item>
+        <item>Card shop</item>
+        <item>Shop</item>
+        <item>Toad</item>
+        <item>Rescue Toad</item>
+        <item>Captain</item>
+        <item>Luigi</item>
+        <item>Princess Peach</item>
+        <item>Guest house</item>
+        <item>Post office</item>
+        <item>Action Toad\'s dojo</item>
+        <item>Prisma Museum</item>
+        <item>Holo-Peach</item>
+        <item>Chain</item>
+        <item>Way out</item>
+    </string-array>
     <string name="opt_map_fps">Map frame rate</string>
     <string name="opt_map_fps_hint">60 moves more smoothly. 30 saves power.</string>
     <string name="opt_dyn_res">Dynamic resolution</string>

@@ -10,4 +10,32 @@
     <string name="opt_challenge_fewer_1up_hint">Elimina los champiñones vida extra de la Tómbola de cartas.</string>
     <string name="opt_cheat_boss_spin">Objetos de jefe en la Tómbola</string>
     <string name="opt_cheat_boss_spin_hint">Sustituye las muestras de la Tómbola de cartas por la carta de objeto real necesaria para el combate contra el jefe actual.</string>
+    <string-array name="level_map_names">
+        <item>Zona desteñida</item>
+        <item>Microestrella cromática</item>
+        <item>Macroestrella cromática</item>
+        <item>Corazón</item>
+        <item>Bloque de guardado</item>
+        <item>Cosa</item>
+        <item>Puerta de bonificación</item>
+        <item>Bloque oculto</item>
+        <item>Bloque desdoble</item>
+        <item>Marca de desdoble</item>
+        <item>Superestrella</item>
+        <item>Carta</item>
+        <item>Tienda de cartas</item>
+        <item>Tienda</item>
+        <item>Toad</item>
+        <item>Toad rescatista</item>
+        <item>Capitán</item>
+        <item>Luigi</item>
+        <item>Princesa Peach</item>
+        <item>Casa de huéspedes</item>
+        <item>Oficina de correos</item>
+        <item>Dojo de entrenamiento</item>
+        <item>Museo Prisma</item>
+        <item>Peach-grama</item>
+        <item>Cadena</item>
+        <item>Salida</item>
+    </string-array>
 </resources>

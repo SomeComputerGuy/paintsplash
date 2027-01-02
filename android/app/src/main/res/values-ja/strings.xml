@@ -186,6 +186,34 @@
         <item>別の階にある</item>
         <item>危険な地形</item>
     </string-array>
+    <string-array name="level_map_names">
+        <item>色ヌケ</item>
+        <item>小ペンキスター</item>
+        <item>ビッグペンキスター</item>
+        <item>ハート</item>
+        <item>セーブブロック</item>
+        <item>モノ</item>
+        <item>ボーナスのドア</item>
+        <item>かくしブロック</item>
+        <item>テンカイブロック</item>
+        <item>テンカイマーク</item>
+        <item>スーパースター</item>
+        <item>カード</item>
+        <item>カードショップ</item>
+        <item>お店</item>
+        <item>キノピオ</item>
+        <item>レスキュー隊員</item>
+        <item>船長</item>
+        <item>ルイージ</item>
+        <item>ピーチ姫</item>
+        <item>ゲストハウス</item>
+        <item>郵便局</item>
+        <item>アクションコマンド道場</item>
+        <item>イロドリ博物館</item>
+        <item>ピーチロイド</item>
+        <item>クサリ</item>
+        <item>出口</item>
+    </string-array>
     <string name="opt_map_fps">マップのフレームレート</string>
     <string name="opt_map_fps_hint">60はなめらかに動き、30はバッテリーを節約します。</string>
     <string name="opt_dyn_res">動的解像度</string>

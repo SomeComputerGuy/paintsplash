@@ -186,6 +186,34 @@
         <item>Su un altro piano</item>
         <item>Terreno pericoloso</item>
     </string-array>
+    <string-array name="level_map_names">
+        <item>Zona incolore</item>
+        <item>Mini vernistella</item>
+        <item>Mega vernistella</item>
+        <item>Cuore</item>
+        <item>Blocco salvataggio</item>
+        <item>Oggetto</item>
+        <item>Porta bonus</item>
+        <item>Blocco nascosto</item>
+        <item>Stendiblocco</item>
+        <item>Stendisimbolo</item>
+        <item>Super stella</item>
+        <item>Carta</item>
+        <item>Negozio di carte</item>
+        <item>Negozio</item>
+        <item>Toad</item>
+        <item>Toad di soccorso</item>
+        <item>Capitano</item>
+        <item>Luigi</item>
+        <item>Principessa Peach</item>
+        <item>Foresteria</item>
+        <item>Ufficio postale</item>
+        <item>Palestra</item>
+        <item>Museo Prisma</item>
+        <item>Messaggio Olo-Peach</item>
+        <item>Guinzaglio</item>
+        <item>Uscita</item>
+    </string-array>
     <string name="opt_map_fps">Frequenza dei fotogrammi della mappa</string>
     <string name="opt_map_fps_hint">60 è più fluido. 30 risparmia energia.</string>
     <string name="opt_dyn_res">Risoluzione dinamica</string>

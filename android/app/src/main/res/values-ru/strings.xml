@@ -186,6 +186,34 @@
         <item>На другом этаже</item>
         <item>Опасная поверхность</item>
     </string-array>
+    <string-array name="level_map_names">
+        <item>Белое пятно</item>
+        <item>Мини-звезда</item>
+        <item>Мегазвезда</item>
+        <item>Сердце</item>
+        <item>Блок сохранения</item>
+        <item>Вещь</item>
+        <item>Бонусная дверь</item>
+        <item>Скрытый блок</item>
+        <item>Блок развертывания</item>
+        <item>Знак развертывания</item>
+        <item>Суперзвезда</item>
+        <item>Карта</item>
+        <item>Магазин карт</item>
+        <item>Магазин</item>
+        <item>Тоад</item>
+        <item>Тоад-спасатель</item>
+        <item>Капитан</item>
+        <item>Луиджи</item>
+        <item>Принцесса Пич</item>
+        <item>Гостевой дом</item>
+        <item>Почтамт</item>
+        <item>Тренировочный зал</item>
+        <item>Цветоморский музей</item>
+        <item>Пич-проектор</item>
+        <item>Цепь</item>
+        <item>Выход</item>
+    </string-array>
     <string name="opt_map_fps">Частота кадров карты</string>
     <string name="opt_map_fps_hint">60 — плавнее. 30 экономит заряд.</string>
     <string name="opt_dyn_res">Динамическое разрешение</string>

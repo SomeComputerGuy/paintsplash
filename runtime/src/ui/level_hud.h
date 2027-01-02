@@ -43,8 +43,9 @@ public:
         bool all = false;
         std::shared_ptr<LevelRooms> rooms;
         Corner corner = Corner::Drawn;
-        std::vector<std::string> help;  // the page that explains the signs: its title, then a line for each sign
-        float least = 18;               // the smallest letters of a name, in 1/1080 of the height; larger for a page that is seen from afar
+        std::vector<std::string> help;   // the page that explains the signs: its title, then a line for each sign
+        std::vector<std::string> names;  // what the other signs are, for a tap on one
+        float least = 18;                // the smallest letters of a name, in 1/1080 of the height; larger for a page that is seen from afar
     };
     struct Spots {
         Rect game, settings, free;
@@ -74,17 +75,17 @@ public:
     void drop();
     bool held() const;
 
-    // What the page can do, for every host and every control; a held stick is the same small call each picture
+    // What the page can do, for every host and every control; a held stick is the same small call each picture. The page of the level never moves, so zoom and move are for a room
     void zoom(float factor, float x, float y);  // the place of the map at (x, y), in shares of the page, stays there
     void zoom(float factor);                    // about Mario until the player has chosen a place, then about the middle
     void move(float dx, float dy);              // the map goes by so many points of the page
-    void normal();                              // the whole picture again
-    void turn_over();                           // the whole level / Mario's room
-    void centre();                              // on Mario
-    void door(int step);                        // to the next (1) or previous (-1) letter
+    void turn_over();                           // from the level to the picked room, and back
+    void centre();                              // Mario's room, then Mario in its middle; on the level: picks his room
+    void next(int step);                        // in a room: to the next (1) or previous (-1) letter; on the level: picks the next room
     void filter(int step);                      // everything, then each filter alone
     void guide();                               // the page that explains the signs
     bool back();                                // leaves the guide; false: there is nothing to leave but the map
+    void closed();                              // the player has left the map: the next time it begins with Mario's room
     void hide();                                // the host shows the page no more; the view stays as it is until the level is left
     void controlled(bool on);                   // the buttons belong to the map: the page shows it
     void corner(Corner now);                    // between Close and None, when a controller comes or goes

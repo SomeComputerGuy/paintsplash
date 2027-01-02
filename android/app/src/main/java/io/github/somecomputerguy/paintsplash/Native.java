@@ -111,7 +111,7 @@ final class Native {
     static native boolean gameMenu();
     static native int easySelect();
     static native String menuSign();
-    static native long levelPageOpen(LevelHud.Rooms rooms, String gameDir, String folder, String fonts, String language, boolean all, String[] signs, int corner, float least);
+    static native long levelPageOpen(LevelHud.Rooms rooms, String gameDir, String folder, String fonts, String language, boolean all, String[] signs, String[] names, int corner, float least);
     static native void levelPageClose(long page);
     static native void levelRoomsLook(LevelHud.Rooms rooms);  // null: the map is off
     static native int levelPageStep(long page, int w, int h);
