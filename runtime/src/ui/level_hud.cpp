@@ -1788,7 +1788,7 @@ std::vector<Round> Page::mark_spots(Drawing& d) const {
             b.left = std::min(a.left, b.left), b.right = std::max(a.right, b.right), b.top = std::min(a.top, b.top), b.bottom = std::max(a.bottom, b.bottom);
             b.spots.insert(b.spots.end(), a.spots.begin(), a.spots.end());
             heaps.erase(heaps.begin() + (long)i);
-            i = k = -1ul;  // the new one may cover others: from the start
+            i = k = SIZE_MAX;  // the new one may cover others: from the start
             break;
         }
     std::vector<Round> covers;

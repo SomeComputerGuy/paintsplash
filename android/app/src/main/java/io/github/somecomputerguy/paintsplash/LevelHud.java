@@ -31,7 +31,7 @@ final class LevelHud {
 
     static boolean on(SharedPreferences p) {
         String test = System.getenv("PAINTSPLASH_LEVEL_MAP");
-        return test == null ? p.getBoolean(MAP, true) : !"0".equals(test);
+        return test == null ? SafeStart.used(MAP, p.getBoolean(MAP, true)) : !"0".equals(test);
     }
 
     static boolean all(SharedPreferences p) {

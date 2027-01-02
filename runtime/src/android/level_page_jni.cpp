@@ -92,6 +92,15 @@ std::shared_ptr<ui::LevelRooms> rooms(JNIEnv* env, jobject store) {
     return all;
 }
 
+// Once: each page is opened in a thread of its own, while another one may be drawing with these fonts. A new language applies after a restart.
+void load_fonts(const std::string& folder, const std::string& language) {
+    static std::once_flag once;
+    std::call_once(once, [&] {
+        ui::use_game_fonts(folder);
+        ui::find_system_font([language](const std::u32string& s) { return system_font(s, language); });
+    });
+}
+
 struct Page {
     std::unique_ptr<ui::LevelHud> hud;
     ui::LevelPad pad;
@@ -151,8 +160,7 @@ jfloatArray pictures(JNIEnv* env, Page& p, const ui::Canvas& canvas) {
 
 JNI_FN(jlong, levelPageOpen)(JNIEnv* env, jclass, jobject store, jstring game, jstring folder, jstring fonts, jstring language, jboolean all, jobjectArray signs, jobjectArray names, jint corner, jfloat least) {
     const std::string from = jni::jstr(env, game), to = jni::jstr(env, folder), spoken = jni::jstr(env, language);
-    ui::use_game_fonts(jni::jstr(env, fonts));
-    ui::find_system_font([spoken](const std::u32string& s) { return system_font(s, spoken); });
+    load_fonts(jni::jstr(env, fonts), spoken);
     auto p = std::make_unique<Page>();
     p->hud = std::make_unique<ui::LevelHud>(ui::LevelHud::Source{from, to + "/level_map", spoken, colours(from, to + "/level_art"), (bool)all, rooms(env, store), (ui::LevelHud::Corner)corner, texts(env, signs), texts(env, names), least});
     return (jlong)p.release();

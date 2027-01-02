@@ -34,7 +34,7 @@ final class SafeStart {
             Map.entry("fps_generated", false), Map.entry("fg_enabled", false), Map.entry("frame_rate", FrameRate.OFF), Map.entry("auto_state", 0),
             Map.entry("leave_state", false), Map.entry("perf_hud", false), Map.entry("cheat_scraps", 1), Map.entry("cheat_card_slots", 1),
             Map.entry("unused_cards", 0), Map.entry("card_upgrades", 0), Map.entry("card_piles", 0), Map.entry("battle_speed", 1),
-            Map.entry("extra_thread", false)));
+            Map.entry("extra_thread", false), Map.entry(LevelHud.MAP, false)));
     static {
         for (String key : SWITCHES) STOCK.put(key, 0);
     }
