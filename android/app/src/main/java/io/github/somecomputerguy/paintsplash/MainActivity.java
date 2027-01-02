@@ -4566,13 +4566,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             doExport(data.getData());
             return;
         }
-        if (request != PICK_DLL || result != RESULT_OK || data == null || data.getData() == null) return;
+        if (request == PICK_DLL && result == RESULT_OK && data != null && data.getData() != null)
+            withProgress(R.string.folder_copying, () -> copyDll(data.getData()), this::dllCopied);
+    }
+
+    /** null, or what is wrong with it */
+    private String copyDll(android.net.Uri from) {
         File dir = frameGenDll(this).getParentFile();
         //noinspection ResultOfMethodCallIgnored
         dir.mkdirs();
         File tmp = new File(dir, "Lossless.dll.tmp");
         String problem;
-        try (InputStream in = getContentResolver().openInputStream(data.getData());
+        try (InputStream in = getContentResolver().openInputStream(from);
              OutputStream out = new FileOutputStream(tmp)) {
             if (in == null) throw new IOException("no data");
             byte[] buf = new byte[1 << 16];
@@ -4583,18 +4588,20 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             }
             out.close();
             problem = Native.checkFrameGenDll(tmp.getAbsolutePath());
-        } catch (IOException e) {
-            problem = e.getMessage();
+        } catch (IOException | RuntimeException e) {
+            problem = String.valueOf(e.getMessage());
         }
+        //noinspection ResultOfMethodCallIgnored
+        if (problem != null || !tmp.renameTo(frameGenDll(this))) tmp.delete();
+        return problem;
+    }
+
+    private void dllCopied(String problem) {
         if (problem != null) {
-            //noinspection ResultOfMethodCallIgnored
-            tmp.delete();
             new GameDialog(this).title(R.string.fg_title).message(getString(R.string.fg_bad_dll, problem))
                     .button(R.string.opt_ok, null).show();
             return;
         }
-        //noinspection ResultOfMethodCallIgnored
-        tmp.renameTo(frameGenDll(this));
         enableFrameGen(() -> {
             if (!frameGenSwitchedOn()) return;  // (the warning for this GPU declined)
             setNativeFps(30);
