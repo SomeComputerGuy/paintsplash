@@ -4982,7 +4982,7 @@ void swap() {
         platform::process_numbers(pn, sizeof pn);
         LOG("[proc] %s", pn);
         // the renderer's images (textures, render targets): they're kept for the whole session
-        size_t n = 0, bytes = 0, targets = 0;
+        size_t n = 0, bytes = 0, targets = 0, targetBytes = 0;
         for (auto& [addr, surf] : R.surfaces) {
             n++;
             if (surf->gpuWritten) targets++;
@@ -4990,12 +4990,13 @@ void swap() {
                 VmaAllocationInfo ai{};
                 vmaGetAllocationInfo(R.vma, surf->img.alloc, &ai);
                 bytes += ai.size;
+                if (surf->gpuWritten) targetBytes += ai.size;
             }
         }
         VmaTotalStatistics vs{};
         vmaCalculateStatistics(R.vma, &vs);
-        LOG("[gfx] memory: %zu surfaces (%zu rendered to), %.0f MB in their images; all Vulkan memory %.0f MB in %u blocks",
-            n, targets, bytes / 1048576.0, vs.total.statistics.blockBytes / 1048576.0, vs.total.statistics.blockCount);
+        LOG("[gfx] memory: %zu surfaces (%zu rendered to, %.0f MB), %.0f MB in their images; all Vulkan memory %.0f MB in %u blocks",
+            n, targets, targetBytes / 1048576.0, bytes / 1048576.0, vs.total.statistics.blockBytes / 1048576.0, vs.total.statistics.blockCount);
     }
     static uint64_t savedMs = 0;
     if (R.frame % 1800 == 0 || (R.frame % 300 == 0 && compile_ms() > savedMs + 2000)) {

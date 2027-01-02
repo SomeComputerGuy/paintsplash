@@ -736,6 +736,9 @@ Surface* find_or_create_surface(const SurfaceDesc& desc, bool forRendering) {
     if (logSurfaces && forRendering)
         LOG("[surface] %s %08X %ux%u x%u format %X tile %u", s->isDepth ? "depth" : "color", s->addr, s->width, s->height,
             s->slices, s->format, s->tileMode);
+    // (targets are kept for the whole session: the log tells which ones a growing memory comes from)
+    if (forRendering && R.frame > 600 && s->width * s->height >= 640 * 360)
+        LOG("[gfx] new %s target of %ux%u at %08X (format %X)", s->isDepth ? "depth" : "colour", s->width, s->height, s->addr, s->format);
     Surface* raw = s.get();
     // another format view of the same texel bits at this address (adopt_newer_alias)
     if (!raw->isDepth)
@@ -1409,8 +1412,14 @@ void evict_unused_textures(bool all) {
         vmaGetAllocationInfo(R.vma, s->img.alloc, &ai);
         return ai.size;
     };
-    auto evictable = [](const Surface* s) {
-        return s->img.image && !s->evicted && !s->gpuWritten && !s->isDepth && !s->aliased && !s->feedbackCopy &&
+    // another format or size at the same address only matters once the GPU has drawn one of them (adopt_newer_alias)
+    auto shares_with_target = [](const Surface* s) {
+        if (!s->aliased) return false;
+        const auto [from, to] = R.surfaces.equal_range(s->addr);
+        return std::any_of(from, to, [](auto& other) { return other.second->gpuWritten; });
+    };
+    auto evictable = [&](const Surface* s) {
+        return s->img.image && !s->evicted && !s->gpuWritten && !s->isDepth && !s->feedbackCopy && !shares_with_target(s) &&
                !s->volume && s->img.width == s->width &&
                (s->img.type == VK_IMAGE_TYPE_1D || s->img.height == s->height);
     };
