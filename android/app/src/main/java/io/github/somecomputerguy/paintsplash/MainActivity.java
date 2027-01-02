@@ -4588,11 +4588,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             }
             out.close();
             problem = Native.checkFrameGenDll(tmp.getAbsolutePath());
+            if (problem == null && !tmp.renameTo(frameGenDll(this))) throw new IOException("cannot be saved");
         } catch (IOException | RuntimeException e) {
             problem = String.valueOf(e.getMessage());
         }
         //noinspection ResultOfMethodCallIgnored
-        if (problem != null || !tmp.renameTo(frameGenDll(this))) tmp.delete();
+        if (problem != null) tmp.delete();
         return problem;
     }
 
