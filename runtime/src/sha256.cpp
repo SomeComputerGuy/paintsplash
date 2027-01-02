@@ -15,6 +15,9 @@
 #elif defined(__aarch64__) && defined(__APPLE__)
 #include <arm_neon.h>
 #define HAS_SHA2 1
+#elif defined(__x86_64__)
+#include <immintrin.h>
+#define HAS_X86_SHA 1
 #endif
 
 namespace shasum {
@@ -115,10 +118,47 @@ __attribute__((target("sha2"))) void blocks_arm(uint32_t h[8], const uint8_t* p,
 }
 #endif
 
+#ifdef HAS_X86_SHA
+__attribute__((target("sha,sse4.1"))) void blocks_x86(uint32_t h[8], const uint8_t* p, size_t n) {
+    const uint32_t* k = tables().k;
+    const __m128i bswap = _mm_set_epi8(12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3);
+    __m128i t0 = _mm_shuffle_epi32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(h)), 0xB1);
+    __m128i t1 = _mm_shuffle_epi32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(h + 4)), 0x1B);
+    __m128i state0 = _mm_alignr_epi8(t0, t1, 8);
+    __m128i state1 = _mm_blend_epi16(t1, t0, 0xF0);
+    for (; n; --n, p += 64) {
+        const __m128i abef = state0, cdgh = state1;
+        __m128i m[4];
+        for (int i = 0; i < 4; ++i)
+            m[i] = _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(p + 16 * i)), bswap);
+        for (int i = 0; i < 16; ++i) {
+            __m128i wk = _mm_add_epi32(m[i & 3], _mm_loadu_si128(reinterpret_cast<const __m128i*>(k + 4 * i)));
+            state1 = _mm_sha256rnds2_epu32(state1, state0, wk);
+            wk = _mm_shuffle_epi32(wk, 0x0E);
+            state0 = _mm_sha256rnds2_epu32(state0, state1, wk);
+            if (i >= 3 && i < 15) {
+                const int j = (i + 1) & 3;
+                __m128i s = _mm_sha256msg1_epu32(m[j], m[(j + 1) & 3]);
+                s = _mm_add_epi32(s, _mm_alignr_epi8(m[(j + 3) & 3], m[(j + 2) & 3], 4));
+                m[j] = _mm_sha256msg2_epu32(s, m[(j + 3) & 3]);
+            }
+        }
+        state0 = _mm_add_epi32(state0, abef);
+        state1 = _mm_add_epi32(state1, cdgh);
+    }
+    t0 = _mm_shuffle_epi32(state0, 0x1B);
+    t1 = _mm_shuffle_epi32(state1, 0xB1);
+    _mm_storeu_si128(reinterpret_cast<__m128i*>(h), _mm_blend_epi16(t0, t1, 0xF0));
+    _mm_storeu_si128(reinterpret_cast<__m128i*>(h + 4), _mm_alignr_epi8(t1, t0, 8));
+}
+#endif
+
 using BlocksFn = void (*)(uint32_t*, const uint8_t*, size_t);
 BlocksFn pick_blocks() {
 #ifdef HAS_SHA2
     if (HAS_SHA2) return blocks_arm;
+#elif defined(HAS_X86_SHA)
+    if (__builtin_cpu_supports("sha") && __builtin_cpu_supports("sse4.1")) return blocks_x86;
 #endif
     return blocks_soft;
 }

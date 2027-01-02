@@ -734,6 +734,24 @@ struct WideVertices {
                     }
                 }
             }
+#elif defined(__SSSE3__)
+            if (stride <= 64u && wideStride >= 16u) {
+                const uint32_t parts = (stride + 15u) / 16u;
+                for (; at + 64u <= size; at += stride, out += wideStride) {
+                    __m128i from[4];
+                    for (uint32_t k = 0; k < parts; k++) from[k] = _mm_loadu_si128(reinterpret_cast<const __m128i*>(in + at + 16u * k));
+                    for (uint32_t j = 0; j < wideStride; j += 16u) {
+                        const uint32_t o = std::min(j, wideStride - 16u);
+                        __m128i left = _mm_loadu_si128(reinterpret_cast<const __m128i*>(idx + o));
+                        __m128i v = _mm_loadu_si128(reinterpret_cast<const __m128i*>(fix + o));
+                        for (uint32_t k = 0; k < parts; k++) {  // a place outside 0 to 15 gives 0
+                            v = _mm_or_si128(v, _mm_shuffle_epi8(from[k], _mm_or_si128(left, _mm_cmpgt_epi8(left, _mm_set1_epi8(15)))));
+                            left = _mm_sub_epi8(left, _mm_set1_epi8(16));
+                        }
+                        _mm_storeu_si128(reinterpret_cast<__m128i*>(out + o), v);
+                    }
+                }
+            }
 #endif
             for (; at + stride <= size; at += stride, out += wideStride) {
                 const uint8_t* src = in + at;
@@ -1586,12 +1604,31 @@ __attribute__((target("crc"))) static uint64_t state_digest_crc(const uint32_t* 
     return digest ^ digest >> 31;
 }
 static const bool g_has_crc = HAS_CRC32 != 0;
+#elif defined(HAS_X86_CRC32)
+static uint64_t state_digest_crc_x86(const uint32_t* buf, uint32_t n, uint64_t h, uint32_t texBase) {
+    uint64_t a = (uint32_t)h, b = h >> 32, c = texBase, d = 0x9E3779B9u ^ n;
+    uint32_t i = 0;
+    for (; i + 8 <= n; i += 8) {
+        uint64_t w[4];
+        memcpy(w, &buf[i], 32);
+        a = _mm_crc32_u64(a, w[0]);
+        b = _mm_crc32_u64(b, w[1]);
+        c = _mm_crc32_u64(c, w[2]);
+        d = _mm_crc32_u64(d, w[3]);
+    }
+    for (; i < n; i++) a = _mm_crc32_u32((uint32_t)a, buf[i]);
+    const uint64_t lo = a << 32 | b, hi = c << 32 | d;
+    const uint64_t digest = lo * 0x9E3779B97F4A7C15ull ^ (hi << 29 | hi >> 35) * 0xFF51AFD7ED558CCDull;
+    return digest ^ digest >> 31;
+}
 #endif
 static uint64_t stage_state_hash(const uint32_t* regs, uint64_t h, uint32_t texBase) {
     uint32_t buf[400];
     const uint32_t n = stage_state_words(regs, texBase, buf);
 #ifdef HAS_CRC32
     const uint64_t digest = g_has_crc ? state_digest_crc(buf, n, h, texBase) : state_digest_mul(buf, n, h, texBase);
+#elif defined(HAS_X86_CRC32)
+    const uint64_t digest = state_digest_crc_x86(buf, n, h, texBase);
 #else
     const uint64_t digest = state_digest_mul(buf, n, h, texBase);
 #endif

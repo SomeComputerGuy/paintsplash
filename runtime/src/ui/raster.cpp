@@ -165,10 +165,13 @@ void Raster::shadow(const Mask& m, float dx, float dy, float blur, Color color) 
             float* to = &b[(size_t)y * w];
             for (int x = 0; x < w; x++) to[x] += k * from[x];
         }
-    Mask soft{0, 0, w_, h_, std::vector<uint8_t>((size_t)w_ * h_)};
     const int ox = m.x - reach + (int)std::lround(dx), oy = m.y - reach + (int)std::lround(dy);
-    for (int y = std::max(0, -oy); y < h && y + oy < h_; y++)
-        for (int x = std::max(0, -ox); x < w && x + ox < w_; x++) soft.cover[(size_t)(y + oy) * w_ + x + ox] = (uint8_t)std::lround(std::min(255.0f, b[(size_t)y * w + x]));
+    const int x0 = std::max(0, ox), y0 = std::max(0, oy), x1 = std::min(w_, ox + w), y1 = std::min(h_, oy + h);
+    if (x0 >= x1 || y0 >= y1) return;
+    Mask soft{x0, y0, x1 - x0, y1 - y0, std::vector<uint8_t>((size_t)(x1 - x0) * (y1 - y0))};
+    for (int y = y0; y < y1; y++)
+        for (int x = x0; x < x1; x++)
+            soft.cover[(size_t)(y - y0) * soft.w + (x - x0)] = (uint8_t)std::lround(std::min(255.0f, b[(size_t)(y - oy) * w + (x - ox)]));
     fill(soft, color & 0xFFFFFF, (color >> 24) / 255.0f);
 }
 

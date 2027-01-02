@@ -540,35 +540,74 @@ bool Archive::extract(const std::string& outDir, const std::function<bool(uint64
 }
 
 bool Archive::extract_some(const std::string& outDir, const std::function<bool(const std::string&)>& want, const std::function<bool()>& stop) const {
-    std::unique_ptr<ZSTD_DCtx, size_t (*)(ZSTD_DCtx*)> dctx(ZSTD_createDCtx(), ZSTD_freeDCtx);
-    Bytes in, block(kBlock);
-    const Reader reader(fd_);
-    std::vector<std::string> made;
+    std::vector<const File*> wanted;
+    std::vector<uint64_t> needed;
     uint64_t left = kSomeBytes;
     for (const File& f : files_) {
         if (!want(f.path)) continue;
         if (f.size > left) return false;
         left -= f.size;
+        wanted.push_back(&f);
+        if (f.size == 0) continue;
+        uint64_t b = f.offset / kBlock;
+        if (!needed.empty() && b <= needed.back()) b = needed.back() + 1;
+        for (; b <= (f.offset + f.size - 1) / kBlock; b++) needed.push_back(b);
+    }
+    std::unique_ptr<ZSTD_DCtx, size_t (*)(ZSTD_DCtx*)> dctx(ZSTD_createDCtx(), ZSTD_freeDCtx);
+    Bytes win, block(kBlock);
+    const Reader reader(fd_);
+    std::vector<std::string> made;
+    uint64_t winAt = 0, cachedIdx = UINT64_MAX;
+    size_t cachedHave = 0, ni = 0;
+    for (const File* fp : wanted) {
+        const File& f = *fp;
         std::string dst = outDir + "/" + f.path;
         if (!mkdirs(dst.substr(0, dst.find_last_of('/')), made)) return false;
         std::unique_ptr<FILE, int (*)(FILE*)> out(fopen(dst.c_str(), "wb"), fclose);
         if (!out) return false;
         for (uint64_t pos = f.offset, end = f.offset + f.size; pos < end;) {
-            uint64_t at;
-            uint32_t stored;
-            if (stop() || !block_at(pos / kBlock, at, stored)) return false;
-            in.resize(stored);
-            std::future<Bytes> read = reader.begin(dataOffset_ + at, std::move(in));
-            if (!Reader::end(read, in, stop)) return false;
-            drop_cache(fd_, dataOffset_ + at, stored, false);
-            size_t have = stored < kBlock ? ZSTD_decompressDCtx(dctx.get(), block.data(), kBlock, in.data(), stored) : kBlock;
-            size_t from = pos % kBlock, n = (size_t)std::min<uint64_t>(kBlock - from, end - pos);
-            if (ZSTD_isError(have) || from + n > have) return false;
-            if (fwrite((stored < kBlock ? block : in).data() + from, 1, n, out.get()) != n) return false;
+            if (stop()) return false;
+            const uint64_t idx = pos / kBlock;
+            if (idx != cachedIdx) {
+                while (ni < needed.size() && needed[ni] < idx) ni++;
+                uint64_t at;
+                uint32_t stored;
+                if (!block_at(idx, at, stored)) return false;
+                const uint64_t absAt = dataOffset_ + at;
+                if (absAt < winAt || absAt + stored > winAt + win.size()) {
+                    if (!win.empty()) drop_cache(fd_, winAt, win.size(), false);
+                    uint64_t readEnd = absAt + stored;
+                    for (size_t nj = ni + 1; nj < needed.size(); nj++) {
+                        uint64_t nextAt;
+                        uint32_t nextStored;
+                        if (!block_at(needed[nj], nextAt, nextStored)) return false;
+                        const uint64_t nextAbs = dataOffset_ + nextAt;
+                        if (nextAbs != readEnd || nextAbs + nextStored - absAt > kChunk) break;
+                        readEnd = nextAbs + nextStored;
+                    }
+                    win.resize((size_t)(readEnd - absAt));
+                    std::future<Bytes> read = reader.begin(absAt, std::move(win));
+                    if (!Reader::end(read, win, stop)) return false;
+                    winAt = absAt;
+                }
+                const uint8_t* src = win.data() + (absAt - winAt);
+                if (stored < kBlock) {
+                    cachedHave = ZSTD_decompressDCtx(dctx.get(), block.data(), kBlock, src, stored);
+                    if (ZSTD_isError(cachedHave)) return false;
+                } else {
+                    memcpy(block.data(), src, kBlock);
+                    cachedHave = kBlock;
+                }
+                cachedIdx = idx;
+            }
+            const size_t from = pos % kBlock, n = (size_t)std::min<uint64_t>(kBlock - from, end - pos);
+            if (from + n > cachedHave) return false;
+            if (fwrite(block.data() + from, 1, n, out.get()) != n) return false;
             pos += n;
         }
         if (fclose(out.release()) != 0) return false;
     }
+    if (!win.empty()) drop_cache(fd_, winAt, win.size(), false);
     return true;
 }
 

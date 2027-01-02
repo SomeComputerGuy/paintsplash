@@ -1804,12 +1804,29 @@ __attribute__((target("crc"))) static uint64_t sparse_hash_crc(Surface* s) {
     uint64_t h = ((uint64_t)a << 32) | b;
     return h * 0x9E3779B97F4A7C15ull ^ (h >> 31);
 }
+#elif defined(SURF_HAS_SSE_CRC32)
+static uint64_t sparse_hash_crc(Surface* s) {
+    uint64_t a = 0x84222325u, b = 0xcbf29ce4u;
+    uint32_t step = std::max<uint32_t>((s->dataSize / 256) & ~7u, 8);
+    const uint8_t* base = mem::ptr(s->addr);
+    for (uint32_t o = 0, k = 0; o + 8 <= s->dataSize; o += step, k++) {
+        uint32_t at = o + ((k & 1) && step >= 16 && o + 16 <= s->dataSize ? 8 : 0);
+        uint64_t v;
+        memcpy(&v, base + at, 8);
+        if (k & 1) b = _mm_crc32_u64(b, v);
+        else a = _mm_crc32_u64(a, v);
+    }
+    uint64_t h = (a << 32) | b;
+    return h * 0x9E3779B97F4A7C15ull ^ (h >> 31);
+}
 #endif
 
 static uint64_t sparse_hash(Surface* s) {
     if (!s->dataSize) return 0;
 #ifdef SURF_HAS_CRC32
     if (g_surf_has_crc) return sparse_hash_crc(s);
+#elif defined(SURF_HAS_SSE_CRC32)
+    return sparse_hash_crc(s);
 #endif
     uint64_t h = 0xcbf29ce484222325ull;
     uint32_t step = std::max<uint32_t>((s->dataSize / 256) & ~7u, 8);

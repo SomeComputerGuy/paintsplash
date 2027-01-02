@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstring>
 #include <stdexcept>
+#include <string_view>
 
 #include <sys/stat.h>
 #include <unistd.h>
@@ -94,10 +95,12 @@ Lzarc::~Lzarc() {
 }
 
 bool Lzarc::file(const std::string& name, Bytes& out) const {
+    const std::string_view want(name);
     for (size_t i = 0; i < table_.size(); i += 0x94) {
         const uint8_t* e = &table_[i];
-        const std::string entry((const char*)e, strnlen((const char*)e, 0x80));
-        if (entry != name && (name[0] != '*' || entry.size() < name.size() || entry.compare(entry.size() - name.size() + 1, std::string::npos, name, 1))) continue;
+        const std::string_view entry((const char*)e, strnlen((const char*)e, 0x80));
+        if (entry != want && (want.empty() || want[0] != '*' || entry.size() < want.size() || entry.substr(entry.size() - want.size() + 1) != want.substr(1)))
+            continue;
         const uint64_t at = be32(e + 0x80), size = be32(e + 0x84);
         if (size < 8 || at > size_ || size > size_ - at) return false;
         Bytes data(size);

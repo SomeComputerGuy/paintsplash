@@ -28,6 +28,10 @@ if(CMAKE_SYSTEM_NAME MATCHES "^(Linux|Android)$" AND CMAKE_SYSTEM_PROCESSOR MATC
   add_compile_options(-fsigned-char)
 elseif(ANDROID_ABI STREQUAL "x86_64" OR CMAKE_SYSTEM_NAME MATCHES "^(Linux|Windows)$" OR (APPLE AND MACOS_ARCH STREQUAL "x86_64"))
   add_compile_options(-fno-strict-float-cast-overflow)
+  # what the game's own code is compiled for too (recomp_inputs.cmake)
+  if(NOT WINDOWS_ARCH STREQUAL "aarch64")
+    add_compile_options(-march=x86-64-v2)
+  endif()
 endif()
 
 set(CMAKE_C_STANDARD 11)
