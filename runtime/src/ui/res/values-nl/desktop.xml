@@ -80,7 +80,8 @@
     <string name="pc_manual">De handleiding opent in je webbrowser. Zo niet, open daar dit adres terwijl Paint Splash draait:\n\n%1$s</string>
     <string name="manual_missing">De handleiding kan niet worden geopend: ze ontbreekt in je spelkopie of deze computer heeft geen webbrowser.</string>
     <string name="perf_settings">Instellingen (resolutie, effecten)</string>
-    <string name="pc_crash_text">Een crashlog is opgeslagen. Voeg het toe als je het probleem op GitHub meldt:\n%1$s\n\n“Veilige modus” start het gewone spel zonder onze toevoegingen; bij de volgende start gelden je eigen instellingen weer.</string>
+    <string name="pc_log_hint">Zet het log van deze sessie en van de vorige in één bestand dat je bij een melding op GitHub kunt voegen</string>
+    <string name="pc_log_saved">De logs staan in dit bestand:\n%1$s\n\nWil je een probleem melden, open dan de pagina voor een nieuwe issue op GitHub en sleep het bestand daar in het tekstvak. Het bestand bevat niets persoonlijks: geen namen, geen mappaden en geen saves.</string>
     <string name="portable_on">Draagbare modus: alles staat in de map “portable” naast het programma.\n%1$s</string>
     <string name="portable_read_only">Paint Splash kan niet naar zijn draagbare map schrijven:\n%1$s\n\nMaak de map beschrijfbaar, of hernoem hem om de standaardmappen te gebruiken.</string>
     <string name="portable_hidden">Wordt een map “portable” naast PaintSplash niet gebruikt? Stop, verplaats alleen PaintSplash in de Finder naar een andere map, zet “portable” daar ernaast en start het opnieuw.</string>

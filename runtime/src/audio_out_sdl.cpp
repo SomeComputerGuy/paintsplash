@@ -91,7 +91,7 @@ void watch(Output opened) {
         }
         const Output now = output();
         if (now != opened && now == last) {
-            LOG("[audio] output is now %s", now.name.c_str());
+            LOG("[audio] the output changed");  // its name can hold that of its owner
             open_stream();
             opened = last = output();
         } else {

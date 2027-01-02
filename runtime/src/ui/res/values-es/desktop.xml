@@ -80,7 +80,8 @@
     <string name="pc_manual">El manual se abre en tu navegador web. Si no se abre, abre allí esta dirección mientras Paint Splash está en marcha:\n\n%1$s</string>
     <string name="manual_missing">No se puede abrir el manual: falta en tu copia del juego o este ordenador no tiene navegador web.</string>
     <string name="perf_settings">Ajustes (resolución, efectos)</string>
-    <string name="pc_crash_text">Se guardó un registro del fallo. Adjúntalo si informas del problema en GitHub:\n%1$s\n\n«Modo seguro» inicia el juego original sin nuestros añadidos; tus ajustes vuelven en el siguiente inicio.</string>
+    <string name="pc_log_hint">Guarda el registro de esta sesión y el de la anterior en un archivo que puedes adjuntar a un informe en GitHub</string>
+    <string name="pc_log_saved">Los registros están en este archivo:\n%1$s\n\nPara informar de un problema, abre la página de una nueva issue en GitHub y arrastra el archivo a su cuadro de texto. El archivo no contiene nada personal: ni nombres, ni rutas de carpetas, ni partidas guardadas.</string>
     <string name="portable_on">Modo portátil: todo se guarda en la carpeta «portable» junto al programa.\n%1$s</string>
     <string name="portable_read_only">Paint Splash no puede escribir en su carpeta portátil:\n%1$s\n\nPermite la escritura en la carpeta o cámbiale el nombre para usar las carpetas estándar.</string>
     <string name="portable_hidden">¿No se usa una carpeta «portable» junto a PaintSplash? Sal, mueve solo PaintSplash a otra carpeta con el Finder, pon allí «portable» a su lado y vuelve a abrirlo.</string>

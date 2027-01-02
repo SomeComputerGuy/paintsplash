@@ -548,6 +548,7 @@ void give_back(void* addr, size_t size) {
 }
 
 void log_line(const char* line) {
+    if (log_copy && log_copy(line)) return;
     fputs(line, stderr);
     fputc('\n', stderr);
     fflush(stderr);
@@ -667,6 +668,7 @@ int start_again(char** argv, const std::function<void(bool)>& wait) {
     std::vector<std::string> arguments;
     for (char** a = argv + 1; *a; a++) arguments.push_back(*a);
     log_line("[start] starting again");
+    setenv(kLogGoesOn, "1", 1);
     if (!wait) {
         // the program before this one keeps its window until the event is set or this process ends
         const char* shown = getenv(kShownEvent);
@@ -804,21 +806,19 @@ std::string font_folder() {
     return n && n < MAX_PATH ? narrow(path) + "/Fonts" : "C:/Windows/Fonts";
 }
 
-void log_to(const std::string& file) {
-    if (_get_osfhandle(2) >= 0 && GetFileType((HANDLE)_get_osfhandle(2)) != FILE_TYPE_UNKNOWN) return;
-    const HANDLE h = CreateFileW(wide(file.c_str()).c_str(), FILE_APPEND_DATA | SYNCHRONIZE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (h == INVALID_HANDLE_VALUE) return;
-    const int fd = _open_osfhandle((intptr_t)h, _O_BINARY | _O_APPEND);
-    if (fd < 0) {
-        CloseHandle(h);
-        return;
-    }
+bool take_stderr(int fd) {
+    const HANDLE now = (HANDLE)_get_osfhandle(2);
+    BY_HANDLE_FILE_INFORMATION a{}, b{};
+    const bool open = (intptr_t)now >= 0 && GetFileType(now) != FILE_TYPE_UNKNOWN;
+    const bool there = open && GetFileInformationByHandle(now, &a) && GetFileInformationByHandle((HANDLE)_get_osfhandle(fd), &b) &&
+                       a.dwVolumeSerialNumber == b.dwVolumeSerialNumber && a.nFileIndexHigh == b.nFileIndexHigh && a.nFileIndexLow == b.nFileIndexLow;
+    if (open && !there) return false;
     if (_fileno(stderr) < 0) (void)freopen("NUL", "w", stderr);
     const int err = _fileno(stderr);
     if (err >= 0 && err != fd) _dup2(fd, err);
     if (fd != 2 && err != 2) _dup2(fd, 2);
-    if (fd != 2 && fd != err) _close(fd);
     SetStdHandle(STD_ERROR_HANDLE, (HANDLE)_get_osfhandle(2));
+    return true;
 }
 
 }  // namespace platform

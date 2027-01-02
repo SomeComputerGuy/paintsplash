@@ -80,7 +80,8 @@
     <string name="pc_manual">Le mode d\'emploi s\'ouvre dans votre navigateur web. Sinon, ouvrez-y cette adresse pendant que Paint Splash est lancé :\n\n%1$s</string>
     <string name="manual_missing">Impossible d\'ouvrir le mode d\'emploi : il manque dans votre copie du jeu, ou cet ordinateur n\'a pas de navigateur web.</string>
     <string name="perf_settings">Réglages (résolution, effets)</string>
-    <string name="pc_crash_text">Un journal de plantage a été enregistré. Joignez-le si vous signalez le problème sur GitHub :\n%1$s\n\n« Mode sans échec » lance le jeu d\'origine sans nos ajouts ; vos réglages reviennent au prochain lancement.</string>
+    <string name="pc_log_hint">Met le journal de cette session et celui de la précédente dans un fichier que vous pouvez joindre à un signalement sur GitHub</string>
+    <string name="pc_log_saved">Les journaux sont dans ce fichier :\n%1$s\n\nPour signaler un problème, ouvrez la page d\'une nouvelle issue sur GitHub et faites glisser le fichier dans la zone de texte. Le fichier ne contient rien de personnel : ni noms, ni chemins de dossiers, ni sauvegardes.</string>
     <string name="portable_on">Mode portable : tout est gardé dans le dossier « portable » à côté du programme.\n%1$s</string>
     <string name="portable_read_only">Paint Splash ne peut pas écrire dans son dossier portable :\n%1$s\n\nAutorisez l\'écriture dans ce dossier ou renommez-le pour utiliser les dossiers standard.</string>
     <string name="portable_hidden">Un dossier « portable » à côté de PaintSplash n\'est pas utilisé ? Quittez, déplacez PaintSplash seul dans un autre dossier avec le Finder, placez-y « portable » à côté, puis relancez-le.</string>

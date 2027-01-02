@@ -1,8 +1,6 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #ifdef __APPLE__
-#include <fcntl.h>
-#include <sys/stat.h>
 #include <unistd.h>
 #endif
 
@@ -54,6 +52,7 @@
 #include "places.h"
 #include "pointer.h"
 #include "profiles.h"
+#include "session_log.h"
 #include "stage.h"
 #include "steam_overlay.h"
 #include "teach.h"
@@ -85,7 +84,7 @@ struct Arguments {
 };
 
 int fail(const std::string& why) {
-    fprintf(stderr, "paintsplash: %s\n", why.c_str());
+    platform::log_line(("paintsplash: " + why).c_str());
 #if defined(_WIN32) || defined(__APPLE__)
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Paint Splash", why.c_str(), nullptr);
 #endif
@@ -100,17 +99,6 @@ fs::path folder(const char* in_library, const char* name) {
     const char* home = getenv("HOME");
     return fs::path(home && *home ? home : ".") / "Library" / in_library / "PaintSplash";
 }
-
-void log_to(const fs::path& file) {
-    struct stat now{}, nothing{};
-    if (fstat(STDERR_FILENO, &now) != 0 || stat("/dev/null", &nothing) != 0 || now.st_rdev != nothing.st_rdev) return;
-    std::error_code e;
-    fs::create_directories(file.parent_path(), e);
-    const int fd = ::open(file.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_APPEND, 0644);
-    if (fd < 0) return;
-    dup2(fd, STDERR_FILENO);
-    ::close(fd);
-}
 #else
 std::string folder(const char* variable, const char* below_home, const char* name) {
     if (!places::portable().empty()) return (places::portable() / name).string();
@@ -121,6 +109,13 @@ std::string folder(const char* variable, const char* below_home, const char* nam
     return (base / "paintsplash").string();
 }
 #endif
+
+// The lock stays: a second start must not touch the log of the one that runs
+void keep_log(const fs::path& data, const fs::path& state, bool goes_on) {
+    std::error_code e;
+    fs::create_directories(data, e);
+    if (platform::lock_file((data / "lock").string(), false)) session_log::open(state, goes_on);
+}
 
 Arguments read(int argc, char** argv) {
     Arguments a;
@@ -292,7 +287,7 @@ bool look_at(Stage& stage, const windows::Options& options, const std::string& g
 }
 
 int say(Stage& stage, const windows::Options& options, const std::string& problem) {
-    fprintf(stderr, "paintsplash: %s\n", problem.c_str());
+    platform::log_line(("paintsplash: " + problem).c_str());
     if (stage.windowless() || !stage.open(options)) return 1;
     ui::SetupPage page;
     page.words = problem;
@@ -319,15 +314,10 @@ int run(int argc, char** argv) {
     g_left = a.prepare;
 #ifdef _WIN32
     const fs::path data = folder("data"), cache = folder("cache"), state = folder("state");
-    std::error_code made;
-    fs::create_directories(state, made);
-    fs::create_directories(data, made);
-    if (platform::lock_file((data / "lock").string(), false)) platform::log_to((state / "log.txt").string());
+    keep_log(data, state, a.prepare);
 #elif defined(__APPLE__)
     const fs::path data = folder("Application Support", "data"), cache = folder("Caches", "cache"), state = folder("Logs", "state");
-    std::error_code made;
-    fs::create_directories(data, made);
-    if (platform::lock_file((data / "lock").string(), false)) log_to(state / "log.txt");
+    keep_log(data, state, a.prepare);
     setenv("MVK_CONFIG_FAST_MATH_ENABLED", "0", 0);
     setenv("MVK_CONFIG_LOG_LEVEL", "1", 0);
     setenv("MVK_CONFIG_USE_MTLHEAP", "0", 0);  // draws from a new buffer in a shared heap went missing for good (seen on Apple's virtual GPU)
@@ -343,10 +333,10 @@ int run(int argc, char** argv) {
 #else
     const fs::path data = folder("XDG_DATA_HOME", ".local/share", "data"), cache = folder("XDG_CACHE_HOME", ".cache", "cache"),
                    state = folder("XDG_STATE_HOME", ".local/state", "state");
+    keep_log(data, state, a.prepare);
     if (!a.prepare && !getenv(kSafeMode) && platform::lock_file((data / "lock").string())) {
         places::load(data, {});
         if (const fs::path settings = places::all().at(Kind::Settings); !browse::away(settings)) options::load(settings.string());
-        platform::unlock_file();
         wayland_startup::choose_driver(options::number("hdr", 0) != 0);
     }
 #endif

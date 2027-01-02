@@ -7,7 +7,9 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <chrono>
+#include <cstdio>
 #include <cstring>
 #include <ctime>
 #include <fstream>
@@ -134,6 +136,19 @@ std::string shown(const fs::path& path) {
     }
 #endif
     return fs::path(path).make_preferred().string();
+}
+
+bool open(const fs::path& folder) {
+    std::error_code e;
+    std::string address = "file://";
+    const std::string path = fs::absolute(folder, e).generic_string();
+    if (!path.starts_with('/')) address += '/';
+    for (const unsigned char c : path) {
+        char out[4];
+        snprintf(out, sizeof out, isalnum(c) || strchr("/:-_.~", c) ? "%c" : "%%%02X", c);
+        address += out;
+    }
+    return SDL_OpenURL(address.c_str());
 }
 
 bool to_copy(const fs::path& game) { return on_network(game) && !on_network(g_data); }

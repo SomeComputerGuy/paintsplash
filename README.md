@@ -491,7 +491,8 @@ Stuck, or found a bug? [Open an issue](https://github.com/SomeComputerGuy/paints
 - **Your device**, the **version** and **what you did**
 - **A log** (it helps a lot):
   - **Android:** use **"Share game logs"** under **About and licenses** in the settings (after a crash, the app offers to report it)
-  - **Computer:** there is a log only after a crash; the crash page at the next start tells you where it is
+  - **Computer:** use **"Share game logs"** under **Game > If something goes wrong** in the settings. It saves one text file in your Downloads folder (Flatpak: Documents/PaintSplash) and opens that folder; drag the file into your issue. After a crash, the page at the next start offers the same with its GitHub button
+  - **If the game is slow:** first turn on **Detailed log** under **Graphics > Advanced**, play the slow part, then share the log
 
 > [!IMPORTANT]
 > Please don't attach game files.

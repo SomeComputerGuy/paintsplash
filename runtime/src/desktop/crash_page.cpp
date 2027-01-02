@@ -5,6 +5,7 @@
 #include "../build_info.h"
 #include "../ui/texts.h"
 #include "file_check.h"
+#include "game_log.h"
 #include "options.h"
 #include "profiles.h"
 
@@ -52,7 +53,7 @@ AfterCrash ask_after_crash(Stage& stage, const windows::Options& options, const 
     if (!stage.is_open() && !stage.open(options)) return AfterCrash::Start;
     ui::Dialog question;
     question.title = ui::text("crash_title");
-    question.text = (log.empty() ? ui::text("crash_safe_mode") + ": " + ui::text("opt_safe_restart_hint") : ui::text("pc_crash_text", {log})) + "\n\n" + ui::text("crash_reset_text");
+    question.text = (log.empty() ? ui::text("crash_safe_mode") + ": " + ui::text("opt_safe_restart_hint") : ui::text("crash_text_report") + "\n\n" + ui::text("crash_text")) + "\n\n" + ui::text("crash_reset_text");
     question.buttons = {{ui::text("crash_start_game"), ui::Button::Main}, {ui::text("crash_safe_mode")}, {ui::text("crash_reset")}, {ui::text("opt_check_files")}, {ui::text("crash_github"), ui::Button::Normal, "crash_github.png"}, {ui::text("opt_quit"), ui::Button::Red}};
     question.cancel = -1;
     if (options::number(kFailed, 0) > 1) question.first = 2;
@@ -73,8 +74,9 @@ AfterCrash ask_after_crash(Stage& stage, const windows::Options& options, const 
             question.first = 3;
         }
         if (chosen != 4) continue;
-        const std::string address = "https://github.com/SomeComputerGuy/paintsplash/issues/new?title=Crash%20on%20" + std::string(SDL_GetPlatform()) + "%20(" + build::version() + ")";
-        SDL_OpenURL(address.c_str());
+        const int next = stage.ask(game_log::show(game_log::collect()()));
+        if (next == Stage::kClosed) return AfterCrash::Leave;
+        if (next == 1) game_log::new_issue("Crash%20on%20" + std::string(SDL_GetPlatform()) + "%20(" + build::version() + ")");
         question.first = 4;
     }
 }

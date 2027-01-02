@@ -64,7 +64,6 @@ int start_child(const std::vector<std::string>& arguments, const std::string& me
 uint64_t free_space(const std::string& folder);
 std::string local_folder();
 std::string font_folder();
-void log_to(const std::string& file);
 #else
 inline void touch(const void*, size_t) {}
 #endif
@@ -96,6 +95,10 @@ bool lock_file(const std::string& path, bool must = true);
 void unlock_file(const std::string& path = "");
 std::string program_file();
 void use_program(const std::string& file);
+
+constexpr const char* kLogGoesOn = "PAINTSPLASH_LOG_GOES_ON";  // set by start_again: the next start belongs to the same session
+inline bool (*log_copy)(const char* line) = nullptr;            // gets every line too. true: stderr need not have it
+bool take_stderr(int fd);                                      // stderr goes to this file if it leads nowhere or there already; else false
 #endif
 
 }  // namespace platform

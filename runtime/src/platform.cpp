@@ -8,6 +8,7 @@
 #include <signal.h>
 #include <sys/file.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -545,6 +546,8 @@ int process_numbers(char* buf, int size) {
 void log_line(const char* line) {
 #ifdef __ANDROID__
     __android_log_write(ANDROID_LOG_INFO, "paintsplash", line);
+#else
+    if (log_copy && log_copy(line)) return;
 #endif
     fputs(line, stderr);
     fputc('\n', stderr);
@@ -635,7 +638,16 @@ static void run_again(char** argv) {
 }
 #endif
 
+bool take_stderr(int fd) {
+    struct stat now{}, nothing{}, own{};
+    const bool open = fstat(STDERR_FILENO, &now) == 0;
+    const bool nowhere = open && S_ISCHR(now.st_mode) && stat("/dev/null", &nothing) == 0 && now.st_rdev == nothing.st_rdev;
+    const bool there = open && fstat(fd, &own) == 0 && now.st_dev == own.st_dev && now.st_ino == own.st_ino;
+    return (!open || nowhere || there) && dup2(fd, STDERR_FILENO) >= 0;
+}
+
 int start_again(char** argv, const std::function<void(bool)>& wait) {
+    setenv(kLogGoesOn, "1", 1);
     if (!wait) {
         run_again(argv);
         return 1;

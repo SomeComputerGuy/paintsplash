@@ -28,6 +28,7 @@
 #include "file_check.h"
 #include "files_menu.h"
 #include "folders_menu.h"
+#include "game_log.h"
 #include "last_session.h"
 #include "level_page.h"
 #include "lossless.h"
@@ -518,7 +519,7 @@ std::vector<Row> game() {
     language.act = [offered](int i) { options::set("language", offered[i]->code); };
     language.enabled = offered.size() > 1;
     std::vector<Row> rows = {heading("opt_group_text"), language, heading("opt_group_files"),
-            {.kind = Row::Open, .label = text("opt_check_files"), .hint = text("opt_check_files_hint"), .act = [](int) { start_check(); }}, folders_menu::row(), heading("opt_group_trouble"), safe_mode(), reset_settings(), heading("opt_group_delete"),
+            {.kind = Row::Open, .label = text("opt_check_files"), .hint = text("opt_check_files_hint"), .act = [](int) { start_check(); }}, folders_menu::row(), heading("opt_group_trouble"), safe_mode(), game_log::row(), reset_settings(), heading("opt_group_delete"),
             files_menu::remove_game()};
     if (!options::is_plain())  // in safe mode "Restart normally" is this button
         rows.insert(std::find_if(rows.begin(), rows.end(), [](const Row& r) { return r.label == text("opt_safe_restart"); }), restart());

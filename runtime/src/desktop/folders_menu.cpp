@@ -1,8 +1,5 @@
 #include "folders_menu.h"
 
-#include <cctype>
-#include <cstdio>
-#include <cstring>
 #include <filesystem>
 
 #include "../kept_saves.h"
@@ -91,18 +88,8 @@ void choose(Kind kind) {
 
 void open_folder(Kind kind) {
     std::error_code e;
-    fs::path at = places::all().at(kind);
-    if (browse::away(at)) return tell_now(text("folder_not_opened"));
-    if (!fs::is_directory(at, e)) at = at.parent_path();
-    std::string address = "file://";
-    const std::string path = fs::absolute(at, e).generic_string();
-    if (!path.starts_with('/')) address += '/';
-    for (const unsigned char c : path) {
-        char out[4];
-        snprintf(out, sizeof out, isalnum(c) || strchr("/:-_.~", c) ? "%c" : "%%%02X", c);
-        address += out;
-    }
-    if (!SDL_OpenURL(address.c_str())) tell_now(text("folder_not_opened"));
+    const fs::path at = places::all().at(kind);
+    if (browse::away(at) || !places::open(fs::is_directory(at, e) ? at : at.parent_path())) tell_now(text("folder_not_opened"));
 }
 
 void show(Kind kind) {
