@@ -296,18 +296,22 @@ bool holds(Kind kind, const fs::path& at) {
     return !files.empty();
 }
 
+// some drives (RAM disks of Windows) do not tell the real path
+static fs::path real(const fs::path& path) {
+    std::error_code e;
+    const fs::path at = fs::weakly_canonical(path, e);
+    return e || at.empty() ? path.lexically_normal() : at;
+}
+
 bool same(const fs::path& a, const fs::path& b) {
     if (away(a) || away(b)) return a.lexically_normal() == b.lexically_normal();
     std::error_code e;
     if (fs::equivalent(a, b, e) && !e) return true;
-    const fs::path x = fs::weakly_canonical(a, e), y = fs::weakly_canonical(b, e);
-    return x == y;
+    return real(a) == real(b);
 }
 
 bool inside(const fs::path& path, const fs::path& folder) {
-    std::error_code e;
-    fs::path at = away(path) ? fs::path() : fs::weakly_canonical(path, e);
-    if (e || at.empty()) at = path.lexically_normal();
+    fs::path at = away(path) ? path.lexically_normal() : real(path);
     for (;;) {
         if (same(at, folder)) return true;
         const fs::path up = at.parent_path();
@@ -513,8 +517,9 @@ std::string Places::find(const std::string& key) const {
 std::string Places::written(const fs::path& path) const {
     const fs::path root = standard_.parent_path();
     if (!relative_ || !inside(path, root)) return path.generic_string();
-    std::error_code e;
-    return fs::weakly_canonical(path, e).lexically_relative(fs::weakly_canonical(root, e)).generic_string();
+    std::error_code e, f;
+    const fs::path to = fs::weakly_canonical(path, e), from = fs::weakly_canonical(root, f);
+    return (e || f ? path.lexically_normal().lexically_relative(root.lexically_normal()) : to.lexically_relative(from)).generic_string();
 }
 
 fs::path Places::found(const std::string& written) const {
