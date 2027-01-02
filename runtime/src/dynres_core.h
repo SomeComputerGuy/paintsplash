@@ -32,13 +32,13 @@ struct Decision {
 };
 
 struct Controller {
-    static constexpr double kDownShare = 0.90, kUpShare = 0.80, kMissed = 0.95;
+    static constexpr double kDownShare = 0.90, kUpShare = 0.80, kMissed = 0.95, kMissedBudget = 0.98;
     static constexpr double kHoldBase = 2.0, kHoldMax = 32.0, kUndoneWithin = 4.0, kHoldReset = 30.0;
     static constexpr double kLongWindow = 2.0;
     int level = 0, lowest = 0;
     double hold = kHoldBase;
     double sinceDown = 1e9, sinceUp = 1e9;
-    int room = 0;
+    int room = 0, short_of = 0;
     bool settle = false;
     int upperLimit = 0;
 
@@ -68,11 +68,13 @@ struct Controller {
         const bool budget = w.budgetMs > 0;
         if (w.frames > 0 && w.busyMs > 0)
             d.share = budget ? (w.busyMs / w.frames) / w.budgetMs : w.busyMs / (w.seconds * 1000.0);
-        if (w.seconds > kLongWindow || w.frames < 3 || d.share < 0) { room = 0; return d; }
-        if (settle) { settle = false; room = 0; return d; }
+        if (w.seconds > kLongWindow || w.frames < 3 || d.share < 0) { room = short_of = 0; return d; }
+        if (settle) { settle = false; room = short_of = 0; return d; }
         d.judged = true;
         const double target = w.targetFps > 0 ? w.targetFps : 30.0;
-        const bool missed = budget || d.fps < target * kMissed;
+        // a busy chip alone is no reason: one that lowers its clock is always busy, at every resolution (#14)
+        short_of = d.fps < target * (budget ? kMissedBudget : kMissed) ? short_of + 1 : 0;
+        const bool missed = short_of >= (budget ? 2 : 1);
         const int before = level;
         if (missed && d.share > (budget ? 1.0 : kDownShare)) {
             room = 0;
