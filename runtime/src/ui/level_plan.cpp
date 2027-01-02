@@ -843,7 +843,7 @@ void line(Raster& to, const level_layout::Points& way, level_layout::Line kind, 
         const float far = std::max(.01f, std::hypot(b[0] - a[0], b[1] - a[1])), u = (b[0] - a[0]) / far * unit, v = (b[1] - a[1]) / far * unit;
         Shape head;
         for (const float side : {13.0f, -13.0f}) head.push_back({{b[0], b[0] - kHead * u - side * v, b[0] - 20 * u}, {b[1], b[1] - kHead * v + side * u, b[1] - 20 * v}});
-        for (const bool halo : {true, false}) to.fill(to.mask(head, halo ? 1.8f * unit : .2f * unit), halo ? kHalo : kPath, halo ? kHaloStrength : 1);
+        for (const bool halo : {true, false}) to.fill(to.mask(head, halo ? 3 * unit : .2f * unit), halo ? kHalo : kPath);
         return;
     }
     const bool tube = kind == level_layout::Tube;

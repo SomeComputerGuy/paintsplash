@@ -715,11 +715,11 @@ private:
     void mark(Drawing& d) const;
     std::vector<Letter> mark_signs(Drawing& d) const;
     std::vector<Round> mark_spots(Drawing& d, const std::vector<std::vector<Round>>& clear) const;
-    void mark_things(Drawing& d, const std::vector<Round>& covers, const std::vector<std::vector<Round>>& bars) const;
-    std::array<float, 2> onto_paper(const Drawing& d, const Letter& own, float x, float y) const;
+    void mark_things(Drawing& d, const std::vector<Round>& covers, const std::vector<std::vector<Round>>& bars, const std::vector<std::vector<Round>>& clear) const;
+    std::array<float, 2> onto_paper(const Drawing& d, const Letter& own) const;
     void step_aside(const Drawing& d, std::vector<Letter>& letters, const std::vector<Round>& spots, const std::vector<std::vector<Round>>& bars) const;
     Rect by_hand_only(const Drawing& d, const Piece& p) const;
-    void set_beside(const Drawing& d, std::vector<Marker>& marks, const std::vector<Round>& covers, const std::vector<std::vector<Round>>& bars) const;
+    void set_beside(const Drawing& d, std::vector<Marker>& marks, const std::vector<Round>& covers, const std::vector<std::vector<Round>>& bars, const std::vector<std::vector<Round>>& clear) const;
     int floor_of(const Drawing& d, const Room& r, float x, float y, float z) const;
     void show_floor(Drawing& d, std::vector<Stamp>& to, const Marker& k) const;
     std::vector<std::vector<Round>> bars(const Drawing& d) const;
@@ -1277,6 +1277,11 @@ void Page::shapes(Raster& out, const Scene& s, const Drawing& d, const Flags& se
         for (const Points& all : bars_behind(s, d, seen, met)) level_plan::bar(out, all, .8f * unit);
 }
 
+// a door with a letter: its rooms lie apart on the page
+bool lettered(const level_layout::Level& l, const Join& j) {
+    return std::any_of(l.signs.begin(), l.signs.end(), [&](const level_layout::Sign& o) { return !o.number() && (!strcmp(o.exit, j.from) || !strcmp(o.exit, j.to)); });
+}
+
 // closer: what bars a door of this room on its other side, drawn at this one
 std::vector<Points> Page::bars_behind(const Scene& s, const Drawing& d, const Flags& seen, const Flags& met) const {
     constexpr float kAtDoor = 14;
@@ -1294,7 +1299,7 @@ std::vector<Points> Page::bars_behind(const Scene& s, const Drawing& d, const Fl
         return nullptr;
     };
     for (const Way& w : s.ways)
-        for (int k = 0; k < 2; k++) {
+        for (int k = 0; k < 2 && !lettered(l, *w.join); k++) {
             if (strcmp(d.of->room, s.piece(*w.room[k], *w.at[k]).room) || w.room[0] == w.room[1]) continue;
             const Piece &own = s.piece(*w.room[k], *w.at[k]), &other = s.piece(*w.room[1 - k], *w.at[1 - k]), *seat = d.seat(own);
             const level_layout::Shape* bar = seat && !own.front && !other.front && !at_door(own, *w.at[k]) ? at_door(other, *w.at[1 - k]) : nullptr;
@@ -1369,9 +1374,8 @@ std::set<const Piece*> Page::beside(const Scene& s, const Piece& of) const {
             if (!strcmp(p->room, of.room) && strcmp(q->room, of.room) && p->sheet == of.sheet && q->sheet == of.sheet) out.insert(q);
     };
     for (const level_layout::Way& w : l.ways) add(l.pieces[w.piece], l.pieces[w.to]);
-    const auto lettered = [&](const char* end) { return std::any_of(l.signs.begin(), l.signs.end(), [&](const level_layout::Sign& o) { return !o.number() && !strcmp(o.exit, end); }); };
     for (const Way& w : s.ways) {
-        if (lettered(w.join->from) || lettered(w.join->to)) continue;  // apart on the page
+        if (lettered(l, *w.join)) continue;
         const Piece *p[2];
         std::array<float, 2> at[2];
         for (int k = 0; k < 2; k++) {
@@ -1598,7 +1602,7 @@ void Page::mark(Drawing& d) const {
     for (Letter& o : letters) belong(o.stamps, 0, o.stamps[0].at.cx(), o.stamps[0].at.cy());
     for (const Letter& o : letters)
         for (const Stamp& s : o.stamps) covers.push_back(round(s.at));
-    mark_things(d, covers, clear);
+    mark_things(d, covers, shut, clear);
     for (const bool arrows : {true, false})
         for (const Letter& o : letters)
             for (size_t i = 0; i < o.stamps.size(); i++)
@@ -1725,12 +1729,11 @@ std::vector<Letter> Page::mark_signs(Drawing& d) const {
     return out;
 }
 
-// how far a letter that was moved by (x, y) lies, with its arrow, from being whole on its own paper and off the others
-std::array<float, 2> Page::onto_paper(const Drawing& d, const Letter& own, float x, float y) const {
+// how far a letter lies, with its arrow, from being whole on its own paper and off the others
+std::array<float, 2> Page::onto_paper(const Drawing& d, const Letter& own) const {
     if (d.of || !own.stamps[0].of) return {0, 0};
     Rect all = own.stamps[0].at;
     for (const Stamp& s : own.stamps) all = join(all, s.at);
-    all.x += x, all.y += y;
     const int sheet = own.stamps[0].of->sheet;
     const Rect was = all, in = (sheet ? d.board.sheets[sheet].paper : Rect{0, 0, d.w, d.h}).inset(2 * unit, 2 * unit);
     if (all.w > in.w || all.h > in.h) return {0, 0};
@@ -1748,14 +1751,30 @@ std::array<float, 2> Page::onto_paper(const Drawing& d, const Letter& own, float
 // where the letters are larger than designed, one that would hide a bar, a spot or another letter moves over with its arrow, at most by its own size
 void Page::step_aside(const Drawing& d, std::vector<Letter>& letters, const std::vector<Round>& spots, const std::vector<std::vector<Round>>& bars) const {
     for (Letter& own : letters) {
-        const auto [dx, dy] = onto_paper(d, own, 0, 0);
+        const auto [dx, dy] = onto_paper(d, own);
         for (Stamp& s : own.stamps) s.at.x += dx, s.at.y += dy;
         const Rect was = own.stamps[0].at;
+        // how much of it lies beside its own paper or on another
+        const auto astray = [&](float x, float y) {
+            if (d.of || !own.stamps[0].of) return 0.0f;
+            const int sheet = own.stamps[0].of->sheet;
+            const Rect paper = (sheet ? d.board.sheets[sheet].paper : Rect{0, 0, d.w, d.h}).inset(unit, unit);
+            float sum = 0;
+            for (const Stamp& s : own.stamps) {
+                const Rect at{s.at.x + x, s.at.y + y, s.at.w, s.at.h};
+                sum += at.w * at.h - shared(at, paper);
+                for (size_t i = 1; i < d.board.sheets.size() && !sheet; i++)
+                    if (holds(scene->layout->papers[i])) sum += shared(at, d.board.sheets[i].paper);
+            }
+            return sum;
+        };
         const auto hides = [&](float x, float y) {
             std::vector<Round> here;
             for (const Stamp& s : own.stamps) here.push_back(round({s.at.x + x, s.at.y + y, s.at.w, s.at.h}));
             float sum = 0;
-            for (const auto& bar : bars) sum += crossed(bar, here);
+            std::vector<Round> wide = here;  // a bar is as thick as it is drawn
+            for (Round& o : wide) o.r += 7 * unit;
+            for (const auto& bar : bars) sum += crossed(bar, wide);
             const auto add = [&](const Round& o, float most) {
                 if (std::hypot(o.x - here[0].x, o.y - here[0].y) > o.r + 3 * here[0].r) return;
                 if (const float part = hidden(o, here); part > most) sum += part;
@@ -1767,12 +1786,13 @@ void Page::step_aside(const Drawing& d, std::vector<Letter>& letters, const std:
                     for (const Stamp& s : o.stamps) add(round(s.at), .28f);
             return sum;
         };
+        const float lost = astray(0, 0) + unit * unit;
         float least = hides(0, 0), x = 0, y = 0;
         for (int step = 1; step <= 10 && least > 0; step++)
             for (int way = 0; way < 16; way++) {
                 const float a = (float)way * 3.14159265f / 8, far = .1f * (float)step * was.h, to = far * std::sin(a), down = -far * std::cos(a);
                 if (was.x + to < 0 || was.y + down < 0 || was.right() + to > d.w || was.bottom() + down > d.h) continue;
-                if (const auto [u, v] = onto_paper(d, own, to, down); std::hypot(u, v) > unit) continue;
+                if (astray(to, down) > lost) continue;
                 if (const float worth = hides(to, down); worth < least - .1f || (!worth && least > 0)) least = worth, x = to, y = down;
             }
         for (Stamp& s : own.stamps) s.at.x += x, s.at.y += y;
@@ -1912,14 +1932,15 @@ Rect Page::by_hand_only(const Drawing& d, const Piece& p) const {
 }
 
 // letters, numbers, spots, bars and people stay where they are; what they or each other would hide goes to the nearest free place beside its own, on its own paper
-void Page::set_beside(const Drawing& d, std::vector<Marker>& marks, const std::vector<Round>& covers, const std::vector<std::vector<Round>>& bars) const {
+void Page::set_beside(const Drawing& d, std::vector<Marker>& marks, const std::vector<Round>& covers, const std::vector<std::vector<Round>>& bars, const std::vector<std::vector<Round>>& clear) const {
     std::vector<Round> all = covers;
-    for (const auto& bar : bars) all.insert(all.end(), bar.begin(), bar.end());
+    for (const auto& line : clear) all.insert(all.end(), line.begin(), line.end());
     const size_t fixed = all.size();
     for (Marker& m : marks) {
         const float wide = m.tall * m.icon->w / m.icon->h, edge = m.rimmed ? kEdged / 2 : .5f;
         const Rect hand = by_hand_only(d, *m.of);
-        const Rect in = (hand.w > 2 * wide && hand.h > 2 * m.tall ? hand : d.of || !m.of->sheet ? Rect{0, 0, d.w, d.h} : d.board.sheets[m.of->sheet].paper).inset(edge * wide + 3 * unit, edge * m.tall + 3 * unit);
+        const Rect paper = hand.w > 2 * wide && hand.h > 2 * m.tall ? hand : d.of || !m.of->sheet ? Rect{0, 0, d.w, d.h} : d.board.sheets[m.of->sheet].paper;
+        const Rect in = paper.inset(std::min(edge * wide + 3 * unit, paper.w / 2), std::min(edge * m.tall + 3 * unit, paper.h / 2));
         const float x = m.x, y = m.y;
         m.x = within(x, in.x, in.right());
         m.y = within(y, in.y, in.bottom());
@@ -1935,7 +1956,7 @@ void Page::set_beside(const Drawing& d, std::vector<Marker>& marks, const std::v
         const auto lost = [&](const Round& at) {
             float most = hidden(at, near);
             for (const Round& o : placed) most = std::max(most, hidden(o, {at}));
-            for (const auto& bar : bars) most = std::max(most, crossed(bar, {at}));
+            for (const auto& line : clear) most = std::max(most, crossed(line, {at}));
             return most;
         };
         const level_plan::Sprite& ground = level->rooms[index(m.of)];
@@ -1968,7 +1989,7 @@ void Page::set_beside(const Drawing& d, std::vector<Marker>& marks, const std::v
 }
 
 // everything else the game has at a place
-void Page::mark_things(Drawing& d, const std::vector<Round>& covers, const std::vector<std::vector<Round>>& bars) const {
+void Page::mark_things(Drawing& d, const std::vector<Round>& covers, const std::vector<std::vector<Round>>& bars, const std::vector<std::vector<Round>>& clear) const {
     const level_layout::Level& l = *scene->layout;
     const State& now = hud.state;
     const bool all = hud.source.all;
@@ -2049,12 +2070,16 @@ void Page::mark_things(Drawing& d, const std::vector<Round>& covers, const std::
             for (const Mark& m : r.map->marks)
                 if (m.kind == lm::Star && m.colour == i.colour && (all || now.flag(m.flag))) star_at(p, x, y, m.colour, now.flag(m.flag), 1);
     }
-    set_beside(d, marks, covers, bars);
+    set_beside(d, marks, covers, bars, clear);
     for (Marker& k : marks) {
-        if (k.n > 1) {  // at the corner of the sign where the least lies on it
+        if (k.n > 1) {  // at the corner of the sign where the least lies on it or beside it
+            std::vector<Round> others = covers;
+            for (const auto& line : clear) others.insert(others.end(), line.begin(), line.end());
+            for (const Marker& o : marks)
+                if (&o != &k) others.push_back({o.x, o.y, .46f * o.tall});
             float least = 2;
             for (const auto& [x, y] : {std::array{.38f, .32f}, {-.38f, .32f}, {.38f, -.32f}, {-.38f, -.32f}})
-                if (const float part = hidden({k.x + x * k.tall, k.y + y * k.tall, .3f * k.tall}, covers); part < least - .05f) least = part, k.number_x = x, k.number_y = y;
+                if (const float part = hidden({k.x + x * k.tall, k.y + y * k.tall, .4f * k.tall}, others); part < least - .03f) least = part, k.number_x = x, k.number_y = y;
         }
         show_floor(d, d.under, k);
     }
@@ -2408,10 +2433,10 @@ void Page::paint_ground(Canvas& c, const Drawing& d, const Fit& at, const Sharp&
     c.pop_clip();
 }
 
-// a sign goes once its place has left the window of a room
+// a sign goes at once when its place leaves the window of a room: a pale one means something else
 float Page::inside(const Drawing& d, float x, float y) const {
     const Rect& r = d.window;
-    return !d.edges[0] ? 1 : within(1 + std::min({x - r.x, y - r.y, r.right() - x, r.bottom() - y}) / (16 * unit), 0, 1);
+    return !d.edges[0] ? 1 : within(1 + std::min({x - r.x, y - r.y, r.right() - x, r.bottom() - y}) / unit, 0, 1);
 }
 
 // where a sign of the place x, y stands: it stays whole as long as its place is in the window
