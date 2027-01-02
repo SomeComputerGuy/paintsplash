@@ -376,6 +376,7 @@ void dynres_gpu_interval(double startNs, double endNs);
 bool low_memory();
 bool tv_copy_waits(const Surface* s);
 bool tv_page_unseen(const Surface* s);
+void tv_page_left_out();
 bool shown_copy_waits(const Surface* s);
 void draw_tv_page(uint32_t addr);
 void reset_deferred_draws();

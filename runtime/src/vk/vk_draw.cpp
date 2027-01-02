@@ -7288,6 +7288,22 @@ void draw_tv_page(uint32_t addr) {
     redraw(g_tv_page);
 }
 
+// The next picture's pass draws over the page's source and, in another format, over the page itself: whatever
+// reads that memory afterwards finds the pass's picture, so an unseen page is not needed any more.
+static bool tv_page_over(Surface* const* colors, uint32_t mask) {
+    const Surface* const page = g_tv_page_target;
+    if (!page || !tv_page_unseen(page)) return false;
+    bool source = false, target = false;
+    for (int i = 0; i < 8; i++) {
+        const Surface* const c = mask >> i & 1 ? colors[i] : nullptr;
+        if (!c || c == page) continue;
+        target |= c->addr == page->addr && c->width == page->width && c->height == page->height && c->slices == page->slices &&
+                  (c->format & 0x3F) == (page->format & 0x3F);
+        for (int k = 0; k < g_tv_page_input_count; k++) source |= ((g_tv_page_inputs[k] ^ c->addr) & ~0x7FFu) == 0;
+    }
+    return source && target;
+}
+
 static bool tv_page_conflicts_pass(Surface* const* colors, Surface* depth) {
     if (!g_tv_page_target) return false;
     const uint32_t tAddr = g_tv_page_target->addr;
@@ -7856,6 +7872,11 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         g_tv_page_target = colors[0];
         record_tv_page_inputs(regs, vs, ps);
         return;
+    }
+    if (tv_page_over(colors, mask)) {
+        g_tv_page_target = nullptr;
+        g_tv_page_input_count = 0;
+        tv_page_left_out();
     }
     for (int i = 0; i < 8; i++) {
         if (!(mask >> i & 1) || !colors[i]) continue;

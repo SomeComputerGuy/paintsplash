@@ -4213,6 +4213,7 @@ static Surface* g_pending_tv_s = nullptr;
 static uint32_t g_pending_tv_addr = 0;
 static uint64_t g_pending_tv_seq = 0;
 static uint64_t g_pending_tv_frame = 0;
+static bool g_pending_tv_drawn = true;  // false: its page was left out and is not in the surface
 static std::atomic<bool> g_tv_shown_last{true};
 
 // with one display the GamePad's picture is the picture, and nothing shows the TV's
@@ -4307,6 +4308,7 @@ void copy_to_scan(uint32_t cb, uint32_t target) {
         g_pending_tv_addr = s->addr;
         g_pending_tv_seq = s->writeSeq;
         g_pending_tv_frame = R.frame;
+        g_pending_tv_drawn = true;
         static uint64_t deferred = 0;
         if (++deferred == 1 || deferred % 3600 == 0)
             LOG("[hidden tv] TV copy waits while no output shows the TV picture (%llu)", (unsigned long long)deferred);
@@ -4330,8 +4332,10 @@ bool tv_page_unseen(const Surface* s) {
     return tv_copy_waits(s) && g_pending_tv_frame + 1 >= R.frame && hidden_tv_on() && !g_tv_shown_last.load(std::memory_order_relaxed);
 }
 
+void tv_page_left_out() { g_pending_tv_drawn = false; }
+
 static void take_pending_tv(bool force) {
-    if (!g_pending_tv_s || g_pending_tv_frame + 1 < R.frame) return;
+    if (!g_pending_tv_s || !g_pending_tv_drawn || g_pending_tv_frame + 1 < R.frame) return;
     if (!force && !g_tv_shown_last.load(std::memory_order_relaxed)) return;
     Surface* s = g_pending_tv_s;
     uint32_t addr = g_pending_tv_addr;
