@@ -27,7 +27,7 @@ TEXT_EXT = {".py", ".txt", ".md", ".json", ".sh", ".command", ".bat", ".ps1", ".
 KEYLIKE = re.compile(rb"(?<![0-9A-Fa-f])[0-9A-Fa-f]{32}(?![0-9A-Fa-f])")
 GEN_CODE = re.compile(rb"void f_[0-9A-F]{8}\(Cpu\* __restrict c\) \{")
 GAME_SYMBOL = re.compile(rb"\b_?f_[0-9A-F]{8}\b")
-BUILD_PATH = re.compile(rb"/(home(?!/runner/work/llvm-mingw/)|Users|root|__w|(?<!/home/runner/)work|tmp/tmp\.)/|[A-Za-z]:[/\\]+a[/\\]")
+BUILD_PATH = re.compile(rb"/(home(?!/runner/work/llvm-mingw/)|Users|root|__w|(?<!/home/runner/)work|tmp/tmp\.)/(?!\0)|[A-Za-z]:[/\\]+a[/\\]")
 LINUX = ("paintsplash", "libavcodec.so.", "libavutil.so.")
 MACOS = ("PaintSplash.app/Contents/MacOS/paintsplash",) + tuple("PaintSplash.app/Contents/Frameworks/lib" + n for n in ("avcodec.", "avutil.", "MoltenVK."))
 DESKTOP = {"linux-x86_64": LINUX, "linux-aarch64": LINUX, "windows-x86_64": ("PaintSplash.exe", "avcodec-", "avutil-"), "windows-aarch64": ("PaintSplash.exe", "avcodec-", "avutil-"),
@@ -68,7 +68,7 @@ def check(name, data, problems, abi=None):
         problems.append(name + ": generated game code")
     if (n.endswith(".so") or data.startswith(PROGRAM)) and GAME_SYMBOL.search(data):
         problems.append(name + ": compiled game code (f_XXXXXXXX symbols)")
-    if data.startswith(PROGRAM) and ("/" not in n or ".app/" in n) and BUILD_PATH.search(data):
+    if data.startswith(PROGRAM) and ("/" not in n or ".app/" in n or n.startswith("lib/")) and BUILD_PATH.search(data):
         problems.append(name + ": path of the build machine")
     if os.path.splitext(n)[1].lower() in TEXT_EXT and b"\0" not in data[:8192] and KEYLIKE.search(data):
         problems.append(name + ": key-like string")
