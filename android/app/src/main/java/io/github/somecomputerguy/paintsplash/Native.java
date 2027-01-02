@@ -111,15 +111,18 @@ final class Native {
     static native boolean gameMenu();
     static native int easySelect();
     static native String menuSign();
-    static native long levelPageOpen(LevelHud owner, String gameDir, String folder, String fonts, String language, boolean all, String[] signs);
+    static native long levelPageOpen(LevelHud.Rooms rooms, String gameDir, String folder, String fonts, String language, boolean all, String[] signs, int corner, float least);
     static native void levelPageClose(long page);
+    static native void levelRoomsLook(LevelHud.Rooms rooms);  // null: the map is off
     static native int levelPageStep(long page, int w, int h);
     static native float[] levelPageDraw(long page, float seconds);
     static native float[] levelPageButton(long page, boolean game, boolean down, float l, float t, float w, float h);
     static native boolean levelPageImage(long page, int id, int[] size, android.graphics.Bitmap into);
     static native void levelPageSpare(long page);
-    static native void levelPageSpots(long page, float[] gameSettingsFreeUnitSize);
-    static native boolean levelPageTouch(long page, int action, float x, float y);
+    static native void levelPageSpots(long page, float[] gameSettingsFreeUnitSizeExpired);
+    static native int levelPageTouch(long page, int action, float x, float y);
+    static native void levelPageFingers(long page, float[] xy, int fingers);
+    static native boolean levelPageDo(long page, int action, float a, float b);
     static native void setDrcTouch(boolean down, float u, float v);
     static native void setPaused(boolean paused);
     static native void setMenuPause(boolean on);

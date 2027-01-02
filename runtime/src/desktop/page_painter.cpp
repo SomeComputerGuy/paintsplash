@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include "../cut_top.h"
 #include "../drc_shown.h"
@@ -21,6 +22,33 @@ constexpr uint64_t kKept = 240;
 uint32_t dark(uint32_t veil) { return veil >> 24; }
 
 }  // namespace
+
+void PagePainter::open() {
+    std::lock_guard lock(mutex_);
+    closing_ = false;
+    gfx::set_drc_page(this);
+}
+
+void PagePainter::close(bool at_once) {
+    std::lock_guard lock(mutex_);
+    page_ = nullptr;
+    ready_ = loading_ = false;
+    closing_ = true;
+    at_once_ = at_once;
+}
+
+void PagePainter::release() {
+    retire(target_, std::exchange(frame_, VK_NULL_HANDLE));
+    Quads::release();
+    if (pass_) gfx::on_complete([pass = std::exchange(pass_, VK_NULL_HANDLE)] { vkDestroyRenderPass(R.device, pass, nullptr); });
+    now_ = {};
+    painted_ = nullptr;
+    last_page_ = nullptr;
+    screen_ = -1;
+    last_veil_ = 0;
+    leaving_ = held_ = stays_ = false;
+    last_ = black_ = until_ = {};
+}
 
 void PagePainter::set(std::shared_ptr<const ui::Canvas> page, bool ready, bool loading) {
     std::lock_guard lock(mutex_);
@@ -58,7 +86,16 @@ bool PagePainter::changed() {
         std::lock_guard lock(mutex_);
         ready = ready_;
         loading = loading_;
-        page = page_;
+        if (page_) last_page_ = std::move(page_), page_ = nullptr;
+        page = last_page_;
+        if (closing_ && (at_once_ || now_.shown <= 0)) {
+            closing_ = false;
+            gfx::set_drc_page(nullptr);
+            release();
+            visible_ = false;
+            gone_ = true;
+            return true;
+        }
     }
     const drc_shown::View view = drc_shown::at(~0ull);
     float screen = view.screen;
@@ -75,6 +112,7 @@ bool PagePainter::changed() {
     stays_ = on && now_.shown >= 1;
     now_.veil = now_.shown > 0 || held_ || now < until_ ? veil : 0;
     now_.page = now_.shown > 0 ? page : nullptr;
+    gone_.store(now_.shown <= 0, std::memory_order_relaxed);
     visible_.store(on && now_.shown > 0.5f && dark(veil) < 128, std::memory_order_relaxed);
     return now_.shown < 1 || now_ != drawn_;
 }

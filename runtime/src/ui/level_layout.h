@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -122,7 +123,7 @@ struct Level {
     std::vector<Icon> icons;
     std::vector<Change> changes;
 };
-const Level* find(const std::string& course);
+std::shared_ptr<const Level> find(const std::string& course);
 // the page that fills w x h best; where the designed page leaves much of it empty, its rooms and a card of Mario's room share the space
 Page place(const Level& level, float w, float h);
 Page moved(Page page, float scale, float x, float y);

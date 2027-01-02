@@ -7,6 +7,7 @@
 #include <cstring>
 #include <mutex>
 #include <unordered_map>
+#include <utility>
 
 #include "../ui/font.h"
 #include "../ui/level_hud.h"
@@ -16,7 +17,9 @@ namespace {
 
 constexpr int kReady = 1, kLoading = 2, kAway = 4, kDrawn = 8, kWorking = 16;
 constexpr int kPress = 0, kRelease = 1;
-constexpr int kValues = 15;
+constexpr int kHeld = 1, kClose = 2;
+constexpr int kValues = 15, kSpots = 16;
+enum Action { kZoom, kMove, kTurnOver, kCentre, kDoor, kFilter, kGuide, kBack, kControlled, kHide };
 
 std::vector<std::string> texts(JNIEnv* env, jobjectArray all) {
     std::vector<std::string> out;
@@ -49,33 +52,65 @@ std::pair<std::string, int> system_font(const std::u32string& s, const std::stri
 
 std::shared_ptr<const ui::GameArt> colours(const std::string& game, const std::string& folder) {
     static std::mutex mutex;
-    static std::shared_ptr<const ui::GameArt> kept;
+    static std::weak_ptr<const ui::GameArt> shared;
     static std::string of;
     std::lock_guard lock(mutex);
-    if (kept && of == game) return kept;
+    std::shared_ptr<const ui::GameArt> art = shared.lock();
+    if (art && of == game) return art;
     of = game;
-    return kept = ui::load_game_space(game, folder);
+    shared = art = ui::load_game_space(game, folder);
+    return art;
 }
 
-// The owner's two methods are called from LevelHud::ready, on the thread of levelPageStep
+// LevelHud.Rooms, whose two methods keep the rooms in the app's settings
+struct Store {
+    JavaVM* vm = nullptr;
+    jobject object;
+    Store(JNIEnv* env, jobject o) : object(env->NewGlobalRef(o)) { env->GetJavaVM(&vm); }
+    ~Store() { env()->DeleteGlobalRef(object); }
+    Store(const Store&) = delete;
+    JNIEnv* env() const {
+        void* e = nullptr;
+        vm->GetEnv(&e, JNI_VERSION_1_6);
+        return (JNIEnv*)e;
+    }
+    std::set<std::string> seen(const std::string& course) const;
+    void remember(const std::string& course, const std::set<std::string>& rooms) const;
+};
+
+std::mutex g_rooms_mutex;
+std::weak_ptr<ui::LevelRooms> g_rooms;
+auto& g_noting = *new std::shared_ptr<ui::LevelRooms>;  // while the map is on; never destroyed, as Java is gone when the process ends
+
+std::shared_ptr<ui::LevelRooms> rooms(JNIEnv* env, jobject store) {
+    std::lock_guard lock(g_rooms_mutex);
+    std::shared_ptr<ui::LevelRooms> all = g_rooms.lock();
+    if (all) return all;
+    const auto s = std::make_shared<const Store>(env, store);
+    g_rooms = all = std::make_shared<ui::LevelRooms>([s](const std::string& course) { return s->seen(course); }, [s](const std::string& course, const std::set<std::string>& names) { s->remember(course, names); });
+    return all;
+}
+
 struct Page {
     std::unique_ptr<ui::LevelHud> hud;
     ui::Canvas canvas, button;
     std::unordered_map<int, std::weak_ptr<const ui::Image>> images;
-    JNIEnv* env = nullptr;
-    jobject owner = nullptr;
+    bool expired = false;
 };
 
-std::set<std::string> seen(Page& p, const std::string& course) {
-    JNIEnv* env = p.env;
+std::set<std::string> Store::seen(const std::string& course) const {
+    JNIEnv* env = this->env();
+    env->PushLocalFrame(8);
     const jstring name = env->NewStringUTF(course.c_str());
-    const auto all = (jobjectArray)env->CallObjectMethod(p.owner, env->GetMethodID(env->GetObjectClass(p.owner), "seen", "(Ljava/lang/String;)[Ljava/lang/String;"), name);
+    const auto all = (jobjectArray)env->CallObjectMethod(object, env->GetMethodID(env->GetObjectClass(object), "seen", "(Ljava/lang/String;)[Ljava/lang/String;"), name);
     const std::vector<std::string> rooms = texts(env, all);
+    env->PopLocalFrame(nullptr);
     return {rooms.begin(), rooms.end()};
 }
 
-void remember(Page& p, const std::string& course, const std::set<std::string>& rooms) {
-    JNIEnv* env = p.env;
+void Store::remember(const std::string& course, const std::set<std::string>& rooms) const {
+    JNIEnv* env = this->env();
+    env->PushLocalFrame(8);
     const jobjectArray all = env->NewObjectArray((jsize)rooms.size(), env->FindClass("java/lang/String"), nullptr);
     jsize i = 0;
     for (const std::string& r : rooms) {
@@ -83,7 +118,8 @@ void remember(Page& p, const std::string& course, const std::set<std::string>& r
         env->SetObjectArrayElement(all, i++, room);
         env->DeleteLocalRef(room);
     }
-    env->CallVoidMethod(p.owner, env->GetMethodID(env->GetObjectClass(p.owner), "remember", "(Ljava/lang/String;[Ljava/lang/String;)V"), env->NewStringUTF(course.c_str()), all);
+    env->CallVoidMethod(object, env->GetMethodID(env->GetObjectClass(object), "remember", "(Ljava/lang/String;[Ljava/lang/String;)V"), env->NewStringUTF(course.c_str()), all);
+    env->PopLocalFrame(nullptr);
 }
 
 // Per picture: image, its part (left, top, right, bottom), middle, width, height, degrees, opacity, clip (left, top, right, bottom)
@@ -111,27 +147,25 @@ jfloatArray pictures(JNIEnv* env, Page& p, const ui::Canvas& canvas) {
 
 #define JNI_FN(ret, name) extern "C" JNIEXPORT ret JNICALL Java_io_github_somecomputerguy_paintsplash_Native_##name
 
-JNI_FN(jlong, levelPageOpen)(JNIEnv* env, jclass, jobject owner, jstring game, jstring folder, jstring fonts, jstring language, jboolean all, jobjectArray signs) {
+JNI_FN(jlong, levelPageOpen)(JNIEnv* env, jclass, jobject store, jstring game, jstring folder, jstring fonts, jstring language, jboolean all, jobjectArray signs, jint corner, jfloat least) {
     const std::string from = jni::jstr(env, game), to = jni::jstr(env, folder), spoken = jni::jstr(env, language);
     ui::use_game_fonts(jni::jstr(env, fonts));
     ui::find_system_font([spoken](const std::u32string& s) { return system_font(s, spoken); });
     auto p = std::make_unique<Page>();
-    Page& own = *p;
-    own.owner = env->NewGlobalRef(owner);
-    own.hud = std::make_unique<ui::LevelHud>(ui::LevelHud::Source{from, to + "/level_map", spoken, colours(from, to + "/level_art"), (bool)all,
-                                                                  [&own](const std::string& course) { return seen(own, course); },
-                                                                  [&own](const std::string& course, const std::set<std::string>& rooms) { remember(own, course, rooms); }, false, texts(env, signs)});
+    p->hud = std::make_unique<ui::LevelHud>(ui::LevelHud::Source{from, to + "/level_map", spoken, colours(from, to + "/level_art"), (bool)all, rooms(env, store), (ui::LevelHud::Corner)corner, texts(env, signs), least});
     return (jlong)p.release();
 }
 
-JNI_FN(void, levelPageClose)(JNIEnv* env, jclass, jlong page) {
-    const std::unique_ptr<Page> p((Page*)page);
-    env->DeleteGlobalRef(p->owner);
+JNI_FN(void, levelPageClose)(JNIEnv*, jclass, jlong page) { delete (Page*)page; }
+
+JNI_FN(void, levelRoomsLook)(JNIEnv* env, jclass, jobject store) {
+    if (!store) return g_noting.reset();
+    if (!g_noting) g_noting = rooms(env, store);
+    g_noting->look();
 }
 
-JNI_FN(jint, levelPageStep)(JNIEnv* env, jclass, jlong page, jint w, jint h) {
+JNI_FN(jint, levelPageStep)(JNIEnv*, jclass, jlong page, jint w, jint h) {
     Page& p = *(Page*)page;
-    p.env = env;
     const bool ready = p.hud->ready(w, h);
     return (ready ? kReady : 0) | (p.hud->loading() ? kLoading : 0) | (p.hud->away() ? kAway : 0) | (p.hud->drawn() ? kDrawn : 0) | (p.hud->working() ? kWorking : 0);
 }
@@ -139,7 +173,7 @@ JNI_FN(jint, levelPageStep)(JNIEnv* env, jclass, jlong page, jint w, jint h) {
 JNI_FN(jfloatArray, levelPageDraw)(JNIEnv* env, jclass, jlong page, jfloat seconds) {
     Page& p = *(Page*)page;
     p.hud->draw(p.canvas, seconds);
-    std::erase_if(p.images, [](const auto& i) { return i.second.expired(); });
+    p.expired |= std::erase_if(p.images, [](const auto& i) { return i.second.expired(); }) > 0;
     return pictures(env, p, p.canvas);
 }
 
@@ -177,22 +211,47 @@ JNI_FN(jboolean, levelPageImage)(JNIEnv* env, jclass, jlong page, jint id, jintA
 JNI_FN(void, levelPageSpare)(JNIEnv*, jclass, jlong page) { ((Page*)page)->hud->spare(); }
 
 JNI_FN(void, levelPageSpots)(JNIEnv* env, jclass, jlong page, jfloatArray out) {
-    const Page& p = *(Page*)page;
+    Page& p = *(Page*)page;
     const ui::LevelHud::Spots s = p.hud->spots();
-    float v[15];
+    float v[kSpots];
     float* to = v;
     for (const ui::Rect& r : {s.game, s.settings, s.free})
         for (const float side : {r.x, r.y, r.right(), r.bottom()}) *to++ = side;
     *to++ = s.unit;
     *to++ = p.canvas.width();
-    *to = p.canvas.height();
-    env->SetFloatArrayRegion(out, 0, 15, v);
+    *to++ = p.canvas.height();
+    *to = std::exchange(p.expired, false);
+    env->SetFloatArrayRegion(out, 0, kSpots, v);
 }
 
-JNI_FN(jboolean, levelPageTouch)(JNIEnv*, jclass, jlong page, jint action, jfloat x, jfloat y) {
+JNI_FN(jint, levelPageTouch)(JNIEnv*, jclass, jlong page, jint action, jfloat x, jfloat y) {
     ui::LevelHud& hud = *((Page*)page)->hud;
+    bool close = false;
     if (action == kPress) hud.press(x, y);
-    else if (action == kRelease) hud.release(x, y);
+    else if (action == kRelease) close = hud.release(x, y) == ui::LevelHud::Hit::Close;
     else hud.drop();
-    return hud.held();
+    return (hud.held() ? kHeld : 0) | (close ? kClose : 0);
+}
+
+JNI_FN(void, levelPageFingers)(JNIEnv* env, jclass, jlong page, jfloatArray all, jint n) {
+    std::vector<ui::LevelHud::Point> points((size_t)n);
+    env->GetFloatArrayRegion(all, 0, 2 * n, (jfloat*)points.data());
+    ((Page*)page)->hud->fingers(points);
+}
+
+JNI_FN(jboolean, levelPageDo)(JNIEnv*, jclass, jlong page, jint action, jfloat a, jfloat b) {
+    ui::LevelHud& hud = *((Page*)page)->hud;
+    switch ((Action)action) {
+    case kZoom: hud.zoom(a); break;
+    case kMove: hud.move(a, b); break;
+    case kTurnOver: hud.turn_over(); break;
+    case kCentre: hud.centre(); break;
+    case kDoor: hud.door((int)a); break;
+    case kFilter: hud.filter((int)a); break;
+    case kGuide: hud.guide(); break;
+    case kBack: return hud.back();
+    case kControlled: hud.controlled(a != 0); break;
+    case kHide: hud.hide(); break;
+    }
+    return true;
 }

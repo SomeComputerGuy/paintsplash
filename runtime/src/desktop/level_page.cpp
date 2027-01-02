@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 
 #include "../game_menu.h"
@@ -17,15 +18,17 @@
 namespace desktop::level_page {
 namespace {
 
-constexpr Uint64 kFrame = 15;
+constexpr Uint64 kFrame = 15, kLook = 500;
+constexpr float kNotch = 1.2f;
 
+std::shared_ptr<ui::LevelRooms> g_rooms;
 std::unique_ptr<ui::LevelHud> g_hud;
 std::shared_ptr<const ui::Canvas> g_page;
 PagePainter g_painter;
 std::string g_game, g_folder, g_language;
 std::shared_ptr<const ui::GameArt> g_art;
 Uint64 g_last = 0;
-bool g_all = false, g_touching = false;
+bool g_all = false, g_touching = false, g_gone = true;
 
 std::string rooms_option(const std::string& course) { return "level_rooms_" + course; }
 
@@ -70,26 +73,41 @@ void start(const std::string& game, const std::string& folder, const std::string
 
 void tick() {
     int w = 0, h = 0;
-    const bool on = g_art && wanted() && windows::pad_size(w, h);
+    const bool used = g_art && wanted(), on = used && windows::pad_size(w, h);
+    if (!used) g_rooms.reset();
+    else if (!g_rooms) g_rooms = std::make_shared<ui::LevelRooms>(seen, remember);
     const bool all = options::number("level_map_all", 0) != 0;
     if (g_hud && (!on || all != g_all)) {
-        g_painter.set(nullptr, false, false);
+        g_painter.close(!on && used);
         g_hud.reset();
+        g_page.reset();
         g_touching = false;
     }
-    if (!on) return;
+    const Uint64 now = SDL_GetTicks();
+    if (!on) {
+        if (used && now - g_last >= kLook) {
+            g_last = now;
+            g_rooms->look();
+        }
+        return;
+    }
     if (!g_hud) {
         g_all = all;
-        g_hud = std::make_unique<ui::LevelHud>(ui::LevelHud::Source{g_game, g_folder, g_language, g_art, all, seen, remember, true, ui::text_list("level_map_signs")});
-        gfx::set_drc_page(&g_painter);
+        g_hud = std::make_unique<ui::LevelHud>(ui::LevelHud::Source{g_game, g_folder, g_language, g_art, all, g_rooms, ui::LevelHud::Corner::Drawn, ui::text_list("level_map_signs")});
+        g_painter.open();
+        g_gone = true;
     }
-    const Uint64 now = SDL_GetTicks();
     if (now - g_last < kFrame) return;
     const float dt = std::min(0.1f, (now - g_last) / 1000.0f);
     g_last = now;
     const float wide = std::min((float)w, h * 16 / 9.0f);
     const int width = std::max(1, (int)SDL_roundf(wide)), height = std::max(1, (int)SDL_roundf(wide * 9 / 16));
-    const bool ready = g_hud->ready(width, height);
+    const bool ready = g_hud->ready(width, height), gone = g_painter.gone();
+    if (gone && !g_gone) {
+        g_hud->hide();
+        g_touching = false;
+    }
+    g_gone = gone;
     if (ready) {
         auto next = std::make_shared<ui::Canvas>();
         g_hud->draw(*next, dt);
@@ -99,6 +117,18 @@ void tick() {
 }
 
 bool shown() { return g_hud != nullptr; }
+
+ui::LevelHud* hud() { return g_hud.get(); }
+
+bool held() { return g_touching; }
+
+void fingers(const std::vector<ui::LevelHud::Point>& all) {
+    if (g_touching && !menu::is_open()) g_hud->fingers(all);
+}
+
+void wheel(float x, float y, float notches) {
+    if (g_hud && g_painter.visible() && !menu::is_open()) g_hud->zoom(std::pow(kNotch, notches), x, y);
+}
 
 bool touch(float x, float y, int down) {
     using Hit = ui::LevelHud::Hit;
@@ -113,7 +143,7 @@ bool touch(float x, float y, int down) {
         if (hit != Hit::None) menu_audio::play(ui::Sound::Release);
         if (hit == Hit::Game) game_menu::toggle();
         else if (hit == Hit::Settings) menu::open();
-    }
+    } else fingers({{x, y}});
     return true;
 }
 
@@ -121,6 +151,8 @@ void stop() {
     gfx::set_drc_page(nullptr);
     g_painter.set(nullptr, false, false);
     g_hud.reset();
+    g_page.reset();
+    g_rooms.reset();
     g_art.reset();
 }
 

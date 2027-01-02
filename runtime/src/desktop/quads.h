@@ -12,12 +12,14 @@ protected:
         gfx::Image image;
         VkImageView view = VK_NULL_HANDLE;
         uint64_t used = 0;
+        std::weak_ptr<const ui::Image> of;
     };
     static constexpr VkFormat kFormat = VK_FORMAT_R8G8B8A8_UNORM;
     void objects();
     VkRenderPass pass(VkFormat format, bool clear);
     Texture& texture(const ui::ImagePtr& image);
-    void forget(uint64_t kept);
+    void forget(uint64_t kept);  // what was not used for so many pictures, and what nobody has any more
+    void release();              // everything; it is made again when it is needed
     void paint(VkCommandBuffer cmd, const ui::Canvas& canvas, VkExtent2D size);
     void bind(VkCommandBuffer cmd, VkRenderPass pass, VkFormat format, VkExtent2D size, const ui::Canvas* canvas = nullptr);
     void quads(VkCommandBuffer cmd, VkImageView view, const std::vector<ui::Vertex>& vertices);

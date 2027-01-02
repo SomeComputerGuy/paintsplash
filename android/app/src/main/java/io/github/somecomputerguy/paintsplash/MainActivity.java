@@ -90,6 +90,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             showSaveFailure();
             if (lastController == null) usePadMap(mapController());  // (the one the menu's buttons page edits)
             showPlusHint();
+            LevelHud.note(prefs);
             frontHandler.postDelayed(this, 250);
         }
     };
@@ -1574,6 +1575,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Native.setOption("one_picture", drcDisplay != null && wantedPictures().one() ? 1 : 0);
         Native.setOption("drc_shape", drcShape());
         Native.setOption("easy_buttons", easyButtons() ? 1 : 0);
+        Native.setOption("level_map", LevelHud.on(prefs) ? 1 : 0);
         tellButtonMarks();
         SafeStart.option("title_once", 1);
         SafeStart.option("dyn_res_min", prefs.getInt("dyn_res_min", 0) > 0 ? DYN_RES_MIN : 0);
@@ -2038,6 +2040,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     void setLevelMap(String key, boolean on) {
         prefs.edit().putBoolean(key, on).apply();
+        Native.setOption("level_map", LevelHud.on(prefs) ? 1 : 0);
         if (drcDisplay != null) drcDisplay.mapChanged();
     }
 

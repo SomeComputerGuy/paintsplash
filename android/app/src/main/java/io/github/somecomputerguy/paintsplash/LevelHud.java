@@ -9,6 +9,7 @@ import android.graphics.RectF;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.SparseArray;
+import android.view.MotionEvent;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
@@ -17,7 +18,11 @@ import java.util.Set;
 final class LevelHud {
     static final String MAP = "level_map", ALL = "level_map_all";
     private static final int READY = 1, LOADING = 2, AWAY = 4, DRAWN = 8, WORKING = 16;
-    private static final int PRESS = 0, RELEASE = 1, DROP = 2;
+    private static final int PRESS = 0, RELEASE = 1, DROP = 2, HELD = 1, CLOSE = 2;
+    private static final int ZOOM = 0, MOVE = 1, TURN_OVER = 2, CENTRE = 3, DOOR = 4, FILTER = 5, GUIDE = 6, BACK = 7, CONTROLLED = 8, HIDE = 9;
+    /** What the page has in its corner: LevelHud::Corner. */
+    static final int HOST = 1, CLOSE_BUTTON = 2, NONE = 3;
+    static final float LEAST = 18;
     private static final int VALUES = 15, UNUSED = 120;
     private static final int PAPER = 0xFFE6D9B4;
     private static final long UNCOVER = 200_000_000;
@@ -37,25 +42,53 @@ final class LevelHud {
         int drawn;
     }
 
-    private final MainActivity activity;
+    static final class Rooms {
+        private final SharedPreferences prefs;
+
+        Rooms(SharedPreferences p) { prefs = p; }
+
+        private static String key(String course) { return "level_rooms_" + course; }
+
+        @SuppressWarnings("unused")
+        String[] seen(String course) { return prefs.getStringSet(key(course), Set.of()).toArray(new String[0]); }
+
+        @SuppressWarnings("unused")
+        void remember(String course, String[] rooms) { prefs.edit().putStringSet(key(course), new HashSet<>(Arrays.asList(rooms))).apply(); }
+    }
+
+    private static Rooms noting;
+
+    /** The rooms Mario goes through are noted without a page too. */
+    static void note(SharedPreferences p) {
+        if (on(p)) {
+            if (noting == null) noting = new Rooms(p);
+            Native.levelRoomsLook(noting);
+        } else if (noting != null) {
+            noting = null;
+            Native.levelRoomsLook(null);
+        }
+    }
+
     private final SparseArray<Picture> pictures = new SparseArray<>();
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Rect from = new Rect();
     private final RectF to = new RectF();
-    private final float[] spots = new float[15];
+    private final float[] spots = new float[16];
     final RectF game = new RectF(), settings = new RectF(), free = new RectF();
     private long page;
     private int w, h, state = AWAY, frame;
     private boolean held, closed;
     private long bare = System.nanoTime() - UNCOVER;
 
-    LevelHud(MainActivity a, Runnable changed) {
-        activity = a;
+    LevelHud(MainActivity a, Runnable changed) { this(a, HOST, LEAST, changed); }
+
+    LevelHud(MainActivity a, int corner, float least, Runnable changed) {
+        Rooms rooms = new Rooms(a.prefs);
         String game = a.gameDir(), folder = a.getFilesDir().getPath(), fonts = GameFont.dir(a.getFilesDir()).getPath(), language = a.gameLanguage();
         boolean all = all(a.prefs);
         String[] signs = a.getResources().getStringArray(R.array.level_map_signs);
         Thread t = new Thread(() -> {
-            long opened = Native.levelPageOpen(this, game, folder, fonts, language, all, signs);
+            long opened = Native.levelPageOpen(rooms, game, folder, fonts, language, all, signs, corner, least);
             new Handler(Looper.getMainLooper()).post(() -> {
                 page = opened;
                 if (closed) close();
@@ -74,17 +107,6 @@ final class LevelHud {
         pictures.clear();
         if (p != 0) new Thread(() -> Native.levelPageClose(p), "level-map-close").start();
     }
-
-    private static String roomsKey(String course) { return "level_rooms_" + course; }
-
-    @SuppressWarnings("unused")
-    String[] seen(String course) {
-        Set<String> rooms = activity.prefs.getStringSet(roomsKey(course), Set.of());
-        return rooms.toArray(new String[0]);
-    }
-
-    @SuppressWarnings("unused")
-    void remember(String course, String[] rooms) { activity.prefs.edit().putStringSet(roomsKey(course), new HashSet<>(Arrays.asList(rooms))).apply(); }
 
     boolean ready(int width, int height) {
         if (page == 0) {
@@ -131,6 +153,7 @@ final class LevelHud {
         place(game, 0, k, x, y);
         place(settings, 4, k, x, y);
         place(free, 8, k, x, y);
+        if (spots[15] != 0) forget();
         frame++;
         if (frame % UNUSED == 0) tidy(UNUSED);
         long since = System.nanoTime() - bare;
@@ -142,6 +165,16 @@ final class LevelHud {
         int[] size = new int[3];
         for (int i = pictures.size() - 1; i >= 0; i--)
             if (frame - pictures.valueAt(i).drawn > unused && !(Native.levelPageImage(page, pictures.keyAt(i), size, null) && size[2] != 0)) pictures.removeAt(i);
+    }
+
+    /** Pictures the page has no more, such as those of an earlier part of the enlarged map. */
+    private void forget() {
+        int[] size = new int[3];
+        for (int i = pictures.size() - 1; i >= 0; i--) {
+            if (Native.levelPageImage(page, pictures.keyAt(i), size, null)) continue;
+            pictures.valueAt(i).image.recycle();
+            pictures.removeAt(i);
+        }
     }
 
     void spare() {
@@ -197,16 +230,58 @@ final class LevelHud {
         return p.image;
     }
 
-    boolean down(float x, float y) { return touch(PRESS, x, y); }
+    boolean down(float x, float y) { return (touch(PRESS, x, y) & HELD) != 0; }
 
-    void up(float x, float y) { touch(RELEASE, x, y); }
+    /** True: the button that closes the page. */
+    boolean up(float x, float y) { return (touch(RELEASE, x, y) & CLOSE) != 0; }
 
     void drop() { touch(DROP, 0, 0); }
 
     boolean held() { return held; }
 
-    private boolean touch(int action, float x, float y) {
-        held = page != 0 && Native.levelPageTouch(page, action, x / w, y / h);
-        return held;
+    private int touch(int action, float x, float y) {
+        int is = page == 0 ? 0 : Native.levelPageTouch(page, action, x / w, y / h);
+        held = (is & HELD) != 0;
+        return is;
     }
+
+    /** All fingers, while the map is held. */
+    void fingers(MotionEvent e) {
+        if (page == 0) return;
+        int gone = e.getActionMasked() == MotionEvent.ACTION_POINTER_UP ? e.getActionIndex() : -1, n = 0;
+        float[] xy = new float[2 * e.getPointerCount()];
+        for (int i = 0; i < e.getPointerCount(); i++) {
+            if (i == gone) continue;
+            xy[2 * n] = e.getX(i) / w;
+            xy[2 * n++ + 1] = e.getY(i) / h;
+        }
+        Native.levelPageFingers(page, xy, n);
+    }
+
+    void zoom(float factor) { act(ZOOM, factor, 0); }
+
+    void move(float dx, float dy) { act(MOVE, dx, dy); }
+
+    void turnOver() { act(TURN_OVER, 0, 0); }
+
+    void centre() { act(CENTRE, 0, 0); }
+
+    void door(int step) { act(DOOR, step, 0); }
+
+    void filter(int step) { act(FILTER, step, 0); }
+
+    void guide() { act(GUIDE, 0, 0); }
+
+    /** False: there is nothing to leave but the map. */
+    boolean back() { return act(BACK, 0, 0); }
+
+    void controlled(boolean on) { act(CONTROLLED, on ? 1 : 0, 0); }
+
+    /** The page is not seen any more. */
+    void hide() {
+        held = false;
+        act(HIDE, 0, 0);
+    }
+
+    private boolean act(int action, float a, float b) { return page != 0 && Native.levelPageDo(page, action, a, b); }
 }

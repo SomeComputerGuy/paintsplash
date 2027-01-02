@@ -18,6 +18,7 @@
 #include <optional>
 #include <sstream>
 #include <utility>
+#include <vector>
 
 #include "../cut_top.h"
 #include "../game_state.h"
@@ -358,6 +359,33 @@ void mouse(SDL_WindowID id, float x, float y, int down) {
     if (down == 0) g_touching = nullptr;
     pointer::finger(down != 0);
     input::set_touch(down != 0, u, v);
+}
+
+// all fingers on the level map; SDL's mouse follows only the first one
+void page_fingers(const SDL_TouchFingerEvent& e) {
+    ANativeWindow* w = window_of(e.windowID);
+    if (w != &g_pad || !level_page::held() || SDL_GetTouchDeviceType(e.touchID) != SDL_TOUCH_DEVICE_DIRECT) return;
+    int n = 0, wide = 0, high = 0;
+    SDL_Finger** const fingers = SDL_GetTouchFingers(e.touchID, &n);
+    SDL_GetWindowSize(w->sdl, &wide, &high);
+    std::vector<ui::LevelHud::Point> all((size_t)std::max(n, 0));
+    for (int i = 0; i < n; i++) point_in(*w, 16 / 9.0f, fingers[i]->x * (float)wide, fingers[i]->y * (float)high, all[i].x, all[i].y);
+    SDL_free(fingers);
+    if (!all.empty()) level_page::fingers(all);
+    else mouse(e.windowID, e.x * (float)wide, e.y * (float)high, 0);
+}
+
+bool fingers_down() {
+    int n = 0;
+    bool down = false;
+    SDL_TouchID* const all = SDL_GetTouchDevices(&n);
+    for (int i = 0; i < n; i++) {
+        int fingers = 0;
+        SDL_free(SDL_GetTouchFingers(all[i], &fingers));
+        down |= fingers > 0 && SDL_GetTouchDeviceType(all[i]) == SDL_TOUCH_DEVICE_DIRECT;
+    }
+    SDL_free(all);
+    return down;
 }
 
 void toggle_fullscreen(SDL_WindowID id) {
@@ -733,12 +761,26 @@ bool event(const SDL_Event& e) {
     case SDL_EVENT_MOUSE_MOTION:
         g_pointer_moved = SDL_GetTicks();
         SDL_ShowCursor();
-        if (g_touching) mouse(e.motion.windowID, e.motion.x, e.motion.y, -1);
+        if (e.motion.which == SDL_TOUCH_MOUSEID && level_page::held()) return true;
+        if (g_touching || level_page::held()) mouse(e.motion.windowID, e.motion.x, e.motion.y, -1);
         return true;
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
     case SDL_EVENT_MOUSE_BUTTON_UP:
+        if (e.button.which == SDL_TOUCH_MOUSEID && !e.button.down && level_page::held() && fingers_down()) return true;
         if (e.button.button == SDL_BUTTON_LEFT) mouse(e.button.windowID, e.button.x, e.button.y, e.button.down);
         return true;
+    case SDL_EVENT_FINGER_DOWN:
+    case SDL_EVENT_FINGER_MOTION:
+    case SDL_EVENT_FINGER_UP: page_fingers(e.tfinger); return true;
+    case SDL_EVENT_FINGER_CANCELED:
+        if (level_page::held()) level_page::touch(-1, -1, 0);
+        return true;
+    case SDL_EVENT_MOUSE_WHEEL: {
+        float u, v;
+        const ANativeWindow* w = window_of(e.wheel.windowID);
+        if (w == &g_pad && point_in(*w, 16 / 9.0f, e.wheel.mouse_x, e.wheel.mouse_y, u, v)) level_page::wheel(u, v, e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -e.wheel.y : e.wheel.y);
+        return true;
+    }
     case SDL_EVENT_KEY_DOWN:
         if (e.key.repeat) return true;
         if (e.key.scancode == SDL_SCANCODE_F11 || (e.key.scancode == SDL_SCANCODE_RETURN && (e.key.mod & SDL_KMOD_ALT))) toggle_fullscreen(e.key.windowID);

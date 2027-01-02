@@ -58,11 +58,12 @@ struct Room : Ground {
 struct Map {
     std::string name;
     std::vector<Room> rooms;
-    int32_t visited = -1, bigStar = -1;
+    int32_t bigStar = -1;
     std::vector<Toad> toads;
     std::vector<int32_t> cards;
     std::vector<When> asked;
 };
 bool load(const std::string& gameDir, const std::string& language, const std::string& course, const std::vector<std::string>& asked, Map& out);
+int32_t visited(const std::string& course);  // the flag that the level has been entered in this game, the same in every copy
 std::string words(const std::string& gameDir, const std::string& language, const std::string& file, const std::string& label);
 }

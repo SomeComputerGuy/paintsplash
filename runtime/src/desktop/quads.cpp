@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <utility>
 
 #include "../runtime.h"
 
@@ -140,6 +141,7 @@ Quads::Texture& Quads::texture(const ui::ImagePtr& image) {
     Texture& t = textures_[from.id];
     t.used = count_;
     if (t.view) return t;
+    t.of = image ? image : white;
     if (!gfx::create_image(t.image, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D, kFormat, from.w, from.h, 1, 1, 1, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, false, false, false))
         fatal("no memory for a picture of the level map (%d x %d)", from.w, from.h);
     const gfx::Upload data = gfx::upload(from.pixels.data(), from.pixels.size());
@@ -183,9 +185,25 @@ void Quads::quads(VkCommandBuffer cmd, VkImageView view, const std::vector<ui::V
 
 void Quads::forget(uint64_t kept) {
     std::erase_if(textures_, [&](auto& t) {
-        if (count_ - t.second.used <= kept) return false;
+        if (count_ - t.second.used <= kept && !t.second.of.expired()) return false;
         retire(t.second);
         return true;
+    });
+}
+
+void Quads::release() {
+    for (auto& t : textures_) retire(t.second);
+    textures_.clear();
+    if (!layout_) return;
+    std::vector<VkPipeline> pipelines;
+    for (const auto& p : pipelines_) pipelines.push_back(p.second);
+    pipelines_.clear();
+    gfx::on_complete([pipelines, layout = std::exchange(layout_, VK_NULL_HANDLE), set = std::exchange(set_layout_, VK_NULL_HANDLE), vertex = std::exchange(vertex_, VK_NULL_HANDLE), fragment = std::exchange(fragment_, VK_NULL_HANDLE)] {
+        for (const VkPipeline p : pipelines) vkDestroyPipeline(R.device, p, nullptr);
+        vkDestroyPipelineLayout(R.device, layout, nullptr);
+        vkDestroyDescriptorSetLayout(R.device, set, nullptr);
+        vkDestroyShaderModule(R.device, vertex, nullptr);
+        vkDestroyShaderModule(R.device, fragment, nullptr);
     });
 }
 

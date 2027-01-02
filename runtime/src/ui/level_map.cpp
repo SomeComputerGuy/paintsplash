@@ -1504,6 +1504,17 @@ std::string words(const std::string& gameDir, const std::string& language, const
     return "";
 }
 
+int32_t visited(const std::string& course) {
+    constexpr int kFirst = 75, kOfColour = 5;  // gf_ext_visit_tn, then R1 R2 R3 R4 RB B1 .. VB KP
+    constexpr std::string_view kColours = "RBYOGV";
+    if (course == "TN") return kFirst;
+    if (course == "KP") return kFirst + 1 + kOfColour * (int)kColours.size();
+    const size_t colour = course.size() == 2 ? kColours.find(course[0]) : kColours.npos;
+    if (colour == kColours.npos) return -1;
+    const int n = course[1] == 'B' ? kOfColour : course[1] - '0';
+    return n < 1 || n > kOfColour ? -1 : kFirst + kOfColour * (int)colour + n;
+}
+
 bool load(const std::string& gameDir, const std::string& language, const std::string& course, const std::vector<std::string>& asked, Map& out) try {
     out = {};
     if (course.size() != 2) return false;
@@ -2029,7 +2040,6 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
 
     const std::string small = lower(course);
     out.name = words(gameDir, language, "WorldMap", "Wld_Fld_" + course);
-    out.visited = flag("gf_ext_visit_" + small);
     if (course[1] == 'B') out.bigStar = flag(std::string("gf_ext_get") + small[0] + "_penkistar");
     for (const std::string& when : asked) out.asked.push_back(rules(when, flag, score));
     for (const Found& f : kFound)

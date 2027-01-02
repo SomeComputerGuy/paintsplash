@@ -577,7 +577,7 @@ final class DrcExtend {
         private LevelHud hud;
         private float map, screen = -1, behindCover = -1;
         private int reported, lastDark;
-        private boolean leaving, arriving, opening, fresh = true, newMap;
+        private boolean leaving, arriving, opening, fresh = true, newMap, mapSeen;
         private final Entry entry = new Entry();
         private final LevelEntry levelEntry = new LevelEntry();
         private final Hang hang = new Hang();
@@ -874,6 +874,7 @@ final class DrcExtend {
             if (hud != null && hud.held()) {
                 if (act == MotionEvent.ACTION_UP) hud.up(e.getX(), e.getY());
                 else if (act == MotionEvent.ACTION_CANCEL) hud.drop();
+                else hud.fingers(e);
                 return true;
             }
             if (settingsDown) {
@@ -1055,6 +1056,8 @@ final class DrcExtend {
                 if (layer >= 0) c.restoreToCount(layer);
             }
             if (motion.shown <= 0 || map <= 0 || hidden || black || !hud.whole()) hang.rest();
+            if (hud != null && motion.shown <= 0 && mapSeen) hud.hide();
+            mapSeen = motion.shown > 0 && map > 0;
             c.restore();
             if (entering) levelEntry.draw(c, w, h);
             if (motion.shown >= 1 && over()) settings.covered(backing(colours, light, map > 0.5f, entering ? BLACK << 24 : veil));

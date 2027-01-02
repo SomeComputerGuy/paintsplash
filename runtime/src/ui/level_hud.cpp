@@ -34,11 +34,13 @@ using level_plan::State;
 using level_plan::Storeys;
 namespace lm = level_map;
 
-constexpr int kHelp = 6;  // Shared::pressed on the button "?"; 0 to 2: a filter, 3: the game's menu, 4: the settings, 5: the map
+enum Pressed { kGame = 3, kSettings, kMap, kHelp, kClose };  // 0 to 2: a filter
 constexpr float kLook = .25f, kSure = 2, kSettle = .3f, kLost = -1000, kMarioTall = 52, kStarTall = 34, kSaveTall = 28, kSignTall = 36, kPinTall = 46, kThingTall = 40, kExitTall = 28, kStoreyFade = .35f,
-                kStoreyWait = .25f, kFaint = .5f, kFadeEdge = 60, kHidden = .35f, kSettled = .5f, kDisc = 40, kRound = 112, kHang = 130, kNameTall = 30, kLarger = 1.4f, kLargestScale = 14.3f, kPixels = 3000000;
+                kStoreyWait = .25f, kFaint = .5f, kFadeEdge = 60, kNeighbour = .3f, kHidden = .35f, kSettled = .5f, kDisc = 40, kRound = 112, kHang = 130, kNameTall = 30, kLarger = 1.4f, kLargestScale = 14.3f, kPixels = 3000000;
+constexpr int kRing = 96;
 constexpr uint32_t kBrown = 0x46301C, kCream = 0xF8EED2;
-constexpr float kBeside = 120, kCovered = .25f, kLeastName = 18, kLeastPixels = 14, kTogether = .9f;
+constexpr float kBeside = 120, kCovered = .25f, kLeastPixels = 14, kTogether = .9f;
+constexpr float kMostScale = 4, kRoomMost = 2, kRest = .15f, kExchange = .2f, kGlide = .3f, kTap = 20, kAnew = 1.2f, kDoorScale = 2, kDoorRoom = 90, kChosenSign = 1.35f;
 constexpr int kAnyStorey = -9;  // of a sign without a height
 constexpr uint32_t kRim = 0xFFFAEB;
 constexpr float kSampleWide = 130, kSampleTall = 96;
@@ -223,7 +225,7 @@ struct Scene {
     std::string course;
     std::shared_ptr<lm::Map> read = std::make_shared<lm::Map>();  // what the files say: every scene of this level has the same one
     lm::Map& map = *read;
-    const level_layout::Level* layout = nullptr;
+    std::shared_ptr<const level_layout::Level> layout;
     std::vector<Room> rooms;
     std::vector<bool> laid;
     std::vector<std::shared_ptr<const Storeys>> storeys;
@@ -234,8 +236,9 @@ struct Scene {
     lm::AreaKind usual = lm::Floor;
     Art art;
 
+    static constexpr const char* kVersions[] = {"", "_A_PM", "_PM", "_A"};
     const Room* room(const std::string& name) const {
-        for (const char* end : {"", "_A_PM", "_PM", "_A"})
+        for (const char* end : kVersions)
             for (const Room& r : rooms)
                 if (name == r.map->id + end) return &r;
         return nullptr;
@@ -341,6 +344,7 @@ struct Marker {
     int n = 1, storey = 0;  // closer: 1 on a floor over Mario's, -1 under it
     bool rimmed = false, lit = false, stays = false;
     float first_x = 0, first_y = 0;
+    float foot_x = 0, foot_y = 0;  // from its middle to what stands on its place
 };
 
 struct Person {
@@ -354,7 +358,53 @@ struct Stamp {
     Rect at;
     Color tint = kWhite;
     float turn = 0;
+    float x = kOwnMiddle, y = 0;  // the place on the map it belongs to
+    const char* letter = nullptr;
+    bool fresh = false;  // not in the layout before or after this one
+
+    static constexpr float kOwnMiddle = level_plan::kMost;
+    std::array<float, 2> place() const { return x == kOwnMiddle ? std::array{at.cx(), at.cy()} : std::array{x, y}; }
 };
+// these signs, from `first` on, belong to one place: they stay together when the map grows
+void belong(std::vector<Stamp>& all, size_t first, float x, float y) {
+    for (size_t i = first; i < all.size(); i++) all[i].x = x, all[i].y = y;
+}
+
+// a point p of a drawing is at p * k + (x, y) on the page
+struct Fit {
+    float k = 1, x = 0, y = 0;
+    bool operator==(const Fit&) const = default;
+    Rect of(const Rect& r) const { return {x + r.x * k, y + r.y * k, r.w * k, r.h * k}; }
+};
+
+// what a window shows: the scale (1 = the normal picture) and the place in its middle, as a point of the whole level's normal picture
+struct View {
+    float scale = 1, x = 0, y = 0;
+};
+
+// the part of the map that the window showed when it rested, as sharp as the display
+struct Sharp {
+    ImagePtr image;
+    Rect at;  // on the whole level's normal picture
+};
+
+float mark_size(float scale) { return std::clamp(std::sqrt(scale), 1.0f, 1.45f); }  // grows less than the map, so marks that touch on the page come apart
+
+// r without `hole`
+std::vector<Rect> around(const Rect& r, const Rect& hole) {
+    const Rect h = r.both(hole);
+    if (h.w <= 0 || h.h <= 0) return {r};
+    std::vector<Rect> out;
+    for (const Rect& p : {Rect{r.x, r.y, r.w, h.y - r.y}, {r.x, h.bottom(), r.w, r.bottom() - h.bottom()}, {r.x, h.y, h.x - r.x, h.h}, {h.right(), h.y, r.right() - h.right(), h.h}})
+        if (p.w > 0 && p.h > 0) out.push_back(p);
+    return out;
+}
+// whole pixels: what lies in two parts beside each other leaves no gap between them
+Rect inner(const Rect& r) {
+    constexpr float kNear = .01f;
+    const float x = std::ceil(r.x - kNear), y = std::ceil(r.y - kNear);
+    return {x, y, std::floor(r.right() + kNear) - x, std::floor(r.bottom() + kNear) - y};
+}
 
 // where the ground is too dark for brown letters, one value for kCell x kCell pixels
 struct Dark {
@@ -375,8 +425,11 @@ struct Drawing {
     const Piece* of = nullptr;
     std::shared_ptr<const Storeys> storeys;  // of a whole room, closer
     Rect window;
-    float w = 0, h = 0, mark = 1, x = 0, y = 0;
+    float w = 0, h = 0, mark = 1;
     float k = 1, left = 0, top = 0;  // a point p of the page is at p * k + (left, top) here
+    float apart = 1;                 // so much larger than the normal picture: dots and dashes lie as far apart as there
+    float letters = 1;               // texts are made so much larger than they are shown, for a few sizes only
+    Fit at;                          // where it was drawn last
     std::vector<Stamp> ground;
     Stamp rim, badge;  // badge: the number of the room, in the corner of the window
     std::vector<level_plan::Sprite> rooms;  // of each piece
@@ -385,6 +438,7 @@ struct Drawing {
     std::array<ImagePtr, 4> edges;
     std::vector<Stamp> under, over;
 
+    bool larger_than_window() const { return w > window.w + 1 || h > window.h + 1; }
     // the piece a mark of `p` stands on here; all whole drawings of a room are the same ground
     const Piece* seat(const Piece& p) const {
         if (!of) return &p;
@@ -395,6 +449,24 @@ struct Drawing {
         return {o.x + x * o.scale, o.z + z * o.scale};
     }
 };
+
+// the same drawing k times as large, without any picture: to lay out its marks and to paint a part of it
+Drawing larger(const Drawing& d, float k) {
+    constexpr float kTextSteps = 8;
+    Drawing out;
+    out.board = level_layout::moved(d.board, k, 0, 0);
+    out.board.card = {};
+    out.of = d.of;
+    out.storeys = d.storeys;
+    out.window = d.window;
+    out.w = d.w * k, out.h = d.h * k;
+    out.k = d.k * k, out.left = d.left * k, out.top = d.top * k;
+    out.mark = mark_size(out.k);
+    out.apart = k;
+    out.letters = std::round(out.mark * kTextSteps) / kTextSteps / out.mark;
+    out.dark = d.dark;
+    return out;
+}
 
 // how much of a place on the page is too dark for brown letters
 float darkness(const Dark& b, const Rect& at) {
@@ -443,8 +515,6 @@ float shared(const Rect& a, const Rect& b) { return std::max(0.0f, std::min(a.ri
 
 enum class Look { Plain, Grey, Dark, Lit };
 
-float slide(float at, float room) { return room <= 0 ? room / 2 : std::clamp(at, 0.0f, room); }
-
 float within(float v, float least, float most) { return std::max(least, std::min(most, v)); }
 
 struct Page;
@@ -453,13 +523,14 @@ struct Shared {
     LevelHud::Source source;
     State state;
     Work work;
-    std::set<std::string> seen;
-    std::string seen_of;
-    bool shown[3] = {true, true, true}, large = false, help = false;
+    bool shown[3] = {true, true, true}, large = false, help = false, controlled = false;
     int pressed = -1;
     unsigned touched = 0;
+    std::vector<LevelHud::Point> fingers;
+    LevelHud::Point pressed_at{};
+    bool tap = false;
 
-    enum Job { Load, Ground, Level, Rim, Near };
+    enum Job { Load, Ground, Level, Rim, Near, Zoom };
     void run(const std::shared_ptr<Page>& page, Job kind, std::function<std::function<void()>()> job);
 };
 
@@ -479,7 +550,20 @@ struct Page : std::enable_shared_from_this<Page> {
         numbers.clear();
         discs.clear();
         words.clear();
+        sharp = sharp_before = {};
+        sharp_asked.clear();
     }
+
+    // the view of the large picture: of the whole level, or of Mario's room
+    void zoom(float factor, std::optional<std::array<float, 2>> at);
+    void move(float dx, float dy);
+    void normal();
+    void centre();
+    void door(int step);
+    void filter(int step);
+    void reset();
+    void leave_door() { door_text.clear(); }
+    bool enlarged() const { return chosen && view.scale > 1; }
 
     Shared& hud;
     const std::string course;
@@ -491,7 +575,7 @@ struct Page : std::enable_shared_from_this<Page> {
     std::atomic<bool> gone{false};
     bool failed = false;
     std::array<Rect, 3> filters{};
-    Rect game, settings, help, free;
+    Rect game, settings, help, close, free;
 
 private:
     using DrawingPtr = std::shared_ptr<Drawing>;
@@ -500,11 +584,13 @@ private:
     void follow(const std::string& map);
     bool astray();
     bool open(const Room& r) const;
+    bool been(const Room& r) const;
     bool finished() const;
     void layout();
     void stand(float dt);
-    void plans();
     using Flags = std::vector<bool>;
+    Flags opened() const;
+    void plans();
     // `was`: an earlier drawing of this page, whose rooms are taken over where nothing changed
     DrawingPtr overview(const Scene& s, const Piece* present, const Flags& seen, const Flags& met, const Drawing* was = nullptr) const;
     // `page`: has the rooms around this one, and this one itself until it is painted in its new size (`sharp`)
@@ -514,6 +600,8 @@ private:
         return r && seen[r->index] && s.met(s.layout->papers[p.sheet], met);
     }
     void shapes(Raster& out, const Scene& s, const Drawing& d, const Flags& seen, const Flags& met, bool over) const;
+    void rooms(Raster& out, const Scene& s, Drawing& d, const Flags& seen, const Flags& met, const Drawing* was) const;
+    ImagePtr sharp_part(const Scene& s, const Drawing& of, const Fit& at, const Room* present, int storey, const Flags& seen, const Flags& met) const;
     Stamp rim(const Scene& s, const Drawing& d, const Room& present, const Flags& seen, const Flags& met) const;
     std::set<const Piece*> beside(const Scene& s, const Piece& of) const;
     void show(DrawingPtr d, bool wanted);
@@ -538,10 +626,26 @@ private:
     std::vector<Marker> crowd(const Drawing& d);
     void put(std::vector<Marker>& all, const ImagePtr& icon, float x, float y, float tall, Foot foot, int storey, float near = kHidden) const;
     void show(std::vector<Stamp>& to, const Marker& m) const;
-    void show_count(std::vector<Stamp>& to, float x, float y, float mark, int n) const;
+    void show_count(std::vector<Stamp>& to, float x, float y, float mark, int n, float letters = 1) const;
     void stamp_top();
-    void paint(Canvas& c, const Stamp& s, float ox, float oy) const;
+    void paint(Canvas& c, const Stamp& s) const { paint(c, s, Fit{}); }
     void draw_drawing(Canvas& c, Drawing& d, const Drawing* before, float dt);
+    void paint(Canvas& c, const Stamp& s, const Fit& at) const;
+    void paint_ground(Canvas& c, const Drawing& d, const Fit& at, const Sharp& sharp, const Rect& in, float strength) const;
+    void paint_marks(Canvas& c, const Drawing& d, const Fit& at, bool over) const;
+
+    Drawing* picture() const { return (large ? room : level).get(); }
+    float most(const Drawing& d) const { return d.of ? std::max(kMostScale / d.k, kRoomMost) : kMostScale; }
+    Rect field(const Drawing& d) const;
+    Fit fit(const Drawing& d, const View& v) const;
+    View within_limits(const Drawing& d, View v) const;
+    View usual(const Drawing& d, float dt);
+    void look(const View& v);
+    void go(const View& v);
+    void step(float dt);
+    void lay_out(float scale, bool fading);
+    void sharpen();
+    std::optional<std::array<float, 2>> mario(const Drawing& d) const;
     void sample(Raster& out, int sign, float x, float y, float k) const;
     ImagePtr explained() const;
 
@@ -565,6 +669,11 @@ private:
         for (size_t i = 0; i < scene->always.size(); i++) out.push_back(holds(i));
         return out;
     }
+    bool shows(const level_layout::Sign& s) const { return holds(s.when) && found(scene->layout->pieces[s.piece]); }
+    bool leads_on(const level_layout::Sign& s) const {  // the other side of this letter is on the page
+        const auto& all = scene->layout->signs;
+        return std::any_of(all.begin(), all.end(), [&](const level_layout::Sign& o) { return !strcmp(o.text, s.text) && o.end != s.end && shows(o); });
+    }
     bool can_leave(const char* when) const { return when && holds(when); }
     bool holds(size_t asked) const { return (scene->always[asked] && hud.source.all) || hud.state.holds(scene->map.asked[asked]); }
     bool holds(const char* when) const { return !*when || holds(scene->asked.at(when)); }
@@ -575,6 +684,8 @@ private:
     ImagePtr disc(const std::string& sign, bool grey) const;
     ImagePtr arrow() const;
     ImagePtr chevron() const;
+    ImagePtr closing() const;
+    ImagePtr frame() const;
     ImagePtr word(const std::vector<std::string>& lines, float tall, uint32_t fill = kBrown) const;
 
     ImagePtr icon(const std::string& name) const { return scene->art.get(name); }
@@ -605,15 +716,29 @@ private:
     double looked = 0, turned = 0;
     float mx = kLost, mz = 0, fade = 1;
     bool offered[3] = {};
+    Stamp card;              // the paper below the close-up of Mario's room: the level moves under it
+    View view, shown, left_at;  // chosen; as drawn; where a way to another view began
+    bool chosen = false, about_mario = false;
+    float gliding = 1, still = 0;
+    const Piece* viewed = nullptr;
+    Fit drawn_at;
+    DrawingPtr signs, signs_before;  // the marks as laid out for a scale: the picture itself or larger()
+    Sharp sharp, sharp_before;
+    std::string sharp_asked;
+    float signs_share = 1, sharp_share = 1;
+    std::string door_text;
+    std::map<std::string, float> lit_doors;
+    int door_end = -1;
+    float control = 0;
     DrawingPtr stamped_level, stamped_room;
     std::vector<Person> stood;
     std::vector<Stamp> stamps, name;
     float ring_share = 1;  // of the height of the round frame, without its soft edge
-    ImagePtr signs;
+    ImagePtr guide;
     mutable std::unordered_map<uint64_t, ImagePtr> dark, grey, lit;
     mutable std::map<int, ImagePtr> numbers;
     mutable std::map<std::pair<std::string, bool>, ImagePtr> discs;
-    mutable ImagePtr triangle, height;
+    mutable ImagePtr triangle, height, cross, ring;
     mutable std::map<std::pair<std::string, int>, ImagePtr> words;
 };
 
@@ -698,9 +823,19 @@ void Page::begin(std::shared_ptr<Scene> known) {
             const std::shared_ptr<Scene> s = known ? known : self->read();
             if (!s) return nullptr;
             const Rect to = self->panel();
-            return [self, s, back = shown_only(backdrop(s->art, from.folder, s->course, from.art.get(), self->at, self->w, self->h)), board = level_layout::place(*s->layout, to.w, to.h)] {
+            const level_layout::Page board = level_layout::place(*s->layout, to.w, to.h);
+            Stamp card;
+            if (const Rect r = board.card; r.w > 0) {
+                const float edge = std::ceil(2 * self->unit), x = std::floor(r.x - edge), y = std::floor(r.y - edge);
+                Raster out((int)std::ceil(r.right() + edge - x), (int)std::ceil(r.bottom() + edge - y));
+                level_plan::polygon(out, {{r.x - x, r.y - y}, {r.right() - x, r.y - y}, {r.right() - x, r.bottom() - y}, {r.x - x, r.bottom() - y}}, level_layout::kPaper, area(s->course), self->unit);
+                card = {nullptr, {x, y, (float)out.w(), (float)out.h()}};
+                card.image = shown_only(out.take());
+            }
+            return [self, s, card, back = shown_only(backdrop(s->art, from.folder, s->course, from.art.get(), self->at, self->w, self->h)), board] {
                 self->back = back;
                 self->board = board;
+                self->card = card;
                 self->enter(s);
             };
         });
@@ -710,10 +845,6 @@ void Page::enter(std::shared_ptr<Scene> s) {
     scene = std::move(s);
     standing = scene->standing();
     if (const ImagePtr ring = icon(kFrame)) ring_share = solid(*ring, 200).h / ring->h;
-    if (hud.seen_of != course) {
-        hud.seen_of = course;
-        hud.seen = hud.state.flag(scene->map.visited) ? hud.source.seen(course) : std::set<std::string>{};
-    }
     const auto words = [&](const std::string& part, float high) { return label(part, high, kBrown, kBrown, kTextLight); };
     const Label whole = words(scene->map.name, 62 * unit);
     if (whole.image) {
@@ -781,7 +912,6 @@ void Page::follow(const std::string& m) {
     looked = 0;
     turned = seconds();
     mx = kLost;
-    if (now && hud.seen.insert(now->map->id).second) hud.source.remember(course, hud.seen);
     stand(0);
     plans();
 }
@@ -807,8 +937,12 @@ bool Page::finished() const {
     return scene->map.bigStar < 0 ? stars > 0 : hud.state.flag(scene->map.bigStar);
 }
 
+bool Page::been(const Room& r) const {
+    return std::any_of(std::begin(Scene::kVersions), std::end(Scene::kVersions), [&](const char* end) { return hud.source.rooms->visited(r.map->id + end) && scene->room(r.map->id + end) == &r; });
+}
+
 bool Page::open(const Room& r) const {
-    return scene->laid[r.index] && (hud.source.all || hud.seen.count(r.map->id) || std::any_of(r.map->signs.begin(), r.map->signs.end(), [&](int f) { return hud.state.flag(f); }) || finished());
+    return scene->laid[r.index] && (hud.source.all || been(r) || std::any_of(r.map->signs.begin(), r.map->signs.end(), [&](int f) { return hud.state.flag(f); }) || finished());
 }
 
 void Page::layout() {
@@ -825,9 +959,14 @@ void Page::layout() {
             offered[2] |= (k.kind == lm::Thing || (k.kind == lm::Find && k.colour != 'S' && now.holds(k.when))) && all;
         }
     }
-    settings = box(at.right() - kRound, kMargin + 10, kRound, kRound);
-    game = box(at.right() - 2 * kRound, kMargin + 10, kRound, kRound);
-    help = box(at.right() - 3 * kRound, kMargin + 10, kRound, kRound);
+    using Corner = LevelHud::Corner;
+    const Corner corner = hud.source.corner;
+    const auto round = [&](int nth) { return box(at.right() - (float)nth * kRound, kMargin + 10, kRound, kRound); };
+    settings = game = close = {};
+    int n = 1;
+    if (corner == Corner::Close) close = round(n++);
+    else if (corner != Corner::None) settings = round(n++), game = round(n++);
+    help = round(n);
 }
 
 // the piece, the storey and the part of the ground Mario is on; a change counts once it lasts, so a step on a stair changes nothing
@@ -854,18 +993,24 @@ void Page::stand(float dt) {
     plans();
 }
 
+Page::Flags Page::opened() const {
+    Flags out;
+    for (const Room& r : scene->rooms) out.push_back(open(r));
+    return out;
+}
+
 void Page::plans() {
     const bool wanted = hud.large, needed = here && stands && (wanted || carded()) && !scene->bare(*stands);
     const Flags met = this->met();
-    Flags seen;
-    for (const Room& r : scene->rooms) seen.push_back(open(r));
+    const Flags seen = opened();
     std::string k;
     for (const Flags* all : {&std::as_const(seen), &met})
         for (const bool b : *all) k += b ? '1' : '0';
     for (const int n : scene->standing()) k += "," + std::to_string(n);
     const std::string who = k + "/" + (here ? here->map->id : ""), key = needed ? who + (wanted ? "+" : "-") + std::to_string(stands - scene->layout->pieces.data()) + "/" + std::to_string(storey) : "";
     const auto self = shared_from_this();
-    if (key != room_key) {
+    const auto closeup = [&] {
+        if (key == room_key) return;
         room_key = key;
         if (!needed) large = false, room = before = nullptr;
         else {
@@ -876,9 +1021,11 @@ void Page::plans() {
                 };
             });
         }
-    }
+    };
+    const bool first = level_key.empty();  // the room beside takes its surroundings from the first picture of the level
+    if (!first) closeup();
     const bool other = k != level_key;
-    if (!other && who == rim_key) return;
+    const bool rimmed = !other && who == rim_key;
     level_key = k;
     rim_key = who;
     if (other) hud.run(self, Shared::Level, [self, s = scene, r = here, seen, met, k]() -> std::function<void()> {
@@ -887,11 +1034,12 @@ void Page::plans() {
                 if (k == self->level_key) self->level = d;
             };
         });
-    else hud.run(self, Shared::Rim, [self, s = scene, r = here, seen, met, who]() -> std::function<void()> {
+    else if (!rimmed) hud.run(self, Shared::Rim, [self, s = scene, r = here, seen, met, who]() -> std::function<void()> {
             return [self, who, rim = r && self->painted ? self->rim(*s, *self->painted, *r, seen, met) : Stamp{}] {
                 if (who == self->rim_key && self->level) self->level->rim = rim;
             };
         });
+    if (first) closeup();
 }
 
 // the drawing of Mario's room; over the one before it, where that showed the same room
@@ -905,40 +1053,70 @@ void Page::show(DrawingPtr d, bool wanted) {
 }
 
 Page::DrawingPtr Page::overview(const Scene& s, const Piece* present, const Flags& seen, const Flags& met, const Drawing* was) const {
-    const level_layout::Level& l = *s.layout;
-    const int colour = area(course);
     const Room* own = present ? s.placed(present->room) : nullptr;
     auto d = std::make_shared<Drawing>();
     d->board = board;
-    d->window = panel();
-    d->w = std::floor(d->window.w);
-    d->h = std::floor(d->window.h);
+    const Rect to = panel();
+    d->w = std::floor(to.w);
+    d->h = std::floor(to.h);
+    d->window = {std::round(to.x), std::round(to.y), d->w, d->h};
     d->standing = s.standing();
     Raster out((int)d->w, (int)d->h);
-    const auto paper = [&](const Rect& r, uint32_t fill, float edge) { level_plan::polygon(out, {{r.x, r.y}, {r.right(), r.y}, {r.right(), r.bottom()}, {r.x, r.bottom()}}, fill, colour, edge); };
-    const auto used = [&](int sheet) { return std::any_of(l.pieces.begin(), l.pieces.end(), [&](const Piece& p) { return p.sheet == sheet && there(s, p, seen, met); }); };
-    for (int i = 0; i < (int)board.sheets.size(); i++) {
-        if (!used(i)) continue;
-        if (i) paper(board.sheets[i].paper, level_layout::kPaper, unit);
-        for (const level_layout::Shape& o : l.shapes)
-            if (o.style == o.Sea && l.pieces[o.piece].sheet == i && s.met(o.when, met)) paper(i ? board.sheets[i].paper : Rect{0, 0, d->w, d->h}, o.fill, i ? unit : 0);
-    }
-    shapes(out, s, *d, seen, met, false);
-    for (size_t i = 0; i < l.pieces.size(); i++) {
-        const Piece& p = l.pieces[i];
-        level_plan::Sprite& b = d->rooms.emplace_back();
-        if (!p.drawn || !there(s, p, seen, met)) continue;
-        const Room& r = *s.placed(p.room);
-        if (was && was->rooms[i].image && was->standing[r.index] == r.standing) b = was->rooms[i];
-        else b = level_plan::lay(r, p, board.places[i], out.w(), out.h(), colour, s.usual, .8f * unit);
-        if (b.image) out.image(*b.image, (float)b.x, (float)b.y, (float)b.image->w, (float)b.image->h);
-    }
-    shapes(out, s, *d, seen, met, true);
-    if (carded()) paper(board.card, level_layout::kPaper, unit);
+    rooms(out, s, *d, seen, met, was);
     d->dark = std::make_shared<Dark>(out);
     d->ground.push_back({shown_only(out.take()), {0, 0, d->w, d->h}});
     if (own) d->rim = rim(s, *d, *own, seen, met);
     return d;
+}
+
+// papers, rooms and what is drawn by hand; `d` gets the picture of each room
+void Page::rooms(Raster& out, const Scene& s, Drawing& d, const Flags& seen, const Flags& met, const Drawing* was) const {
+    const level_layout::Level& l = *s.layout;
+    const int colour = area(course);
+    const auto paper = [&](const Rect& r, uint32_t fill, float edge) { level_plan::polygon(out, {{r.x, r.y}, {r.right(), r.y}, {r.right(), r.bottom()}, {r.x, r.bottom()}}, fill, colour, edge); };
+    const auto used = [&](int sheet) { return std::any_of(l.pieces.begin(), l.pieces.end(), [&](const Piece& p) { return p.sheet == sheet && there(s, p, seen, met); }); };
+    for (int i = 0; i < (int)d.board.sheets.size(); i++) {
+        if (!used(i)) continue;
+        if (i) paper(d.board.sheets[i].paper, level_layout::kPaper, unit);
+        for (const level_layout::Shape& o : l.shapes)
+            if (o.style == o.Sea && l.pieces[o.piece].sheet == i && s.met(o.when, met)) paper(i ? d.board.sheets[i].paper : Rect{0, 0, d.w, d.h}, o.fill, i ? unit : 0);
+    }
+    shapes(out, s, d, seen, met, false);
+    for (size_t i = 0; i < l.pieces.size(); i++) {
+        const Piece& p = l.pieces[i];
+        level_plan::Sprite& b = d.rooms.emplace_back();
+        if (!p.drawn || !there(s, p, seen, met)) continue;
+        const Room& r = *s.placed(p.room);
+        if (was && was->rooms[i].image && was->standing[r.index] == r.standing) b = was->rooms[i];
+        else b = level_plan::lay(r, p, d.board.places[i], out.w(), out.h(), colour, s.usual, .8f * unit);
+        if (b.image) out.image(*b.image, (float)b.x, (float)b.y, (float)b.image->w, (float)b.image->h);
+    }
+    shapes(out, s, d, seen, met, true);
+}
+
+// what of a drawing lies in its window at this size, without the paper of a room
+ImagePtr Page::sharp_part(const Scene& s, const Drawing& of, const Fit& at, const Room* present, int storey, const Flags& seen, const Flags& met) const {
+    const Rect window = inner(of.window);
+    Drawing d = larger(of, at.k);
+    d.board = level_layout::moved(d.board, 1, at.x - window.x, at.y - window.y);
+    d.w = window.w, d.h = window.h;
+    Raster out((int)d.w, (int)d.h);
+    if (!d.of) {
+        rooms(out, s, d, seen, met, nullptr);
+        if (present)
+            if (const Stamp own = rim(s, d, *present, seen, met); own.image) out.image(*own.image, own.at.x, own.at.y, own.at.w, own.at.h);
+        return shown_only(out.take());
+    }
+    const auto add = [&](const Piece& p, const Storeys* storeys, float strength) {
+        const level_plan::Sprite b = level_plan::lay(*s.placed(p.room), p, d.board.places[&p - s.layout->pieces.data()], out.w(), out.h(), area(course), s.usual, .8f * unit, storeys, storey);
+        if (b.image) out.image(*b.image, (float)b.x, (float)b.y, (float)b.image->w, (float)b.image->h, strength);
+    };
+    for (const Piece* p : beside(s, *d.of))
+        if (p->drawn && there(s, *p, seen, met)) add(*p, nullptr, kNeighbour);
+    shapes(out, s, d, seen, met, false);
+    if (d.of->drawn) add(*d.of, &s.of(*s.placed(d.of->room)), 1);
+    shapes(out, s, d, seen, met, true);
+    return shown_only(out.take());
 }
 
 // what is drawn by hand: under the ground of the rooms, or over it
@@ -954,14 +1132,14 @@ void Page::shapes(Raster& out, const Scene& s, const Drawing& d, const Flags& se
     for (const level_layout::Shape& o : l.shapes) {
         if (o.style >= o.Bar || (o.style == o.Under) == over || !shown(o)) continue;
         const Points all = placed(l.pieces[o.piece], d.board.of(o.points));
-        if (o.style == o.Dashed) level_plan::dashes(out, all, unit);
+        if (o.style == o.Dashed) level_plan::dashes(out, all, unit, d.apart);
         else level_plan::polygon(out, all, o.fill, colour, o.edge ? .8f * unit : 0);
     }
     for (const level_layout::Way& o : l.ways) {
         const Piece &p = l.pieces[o.piece], &q = l.pieces[o.to], *own = d.of ? d.seat(p) : nullptr;  // a piece of a room shows the ways of its others too
         const Piece& on = own ? *own : p;
         if (level_plan::above(o.line) == over && (here(on) || here(q)) && there(s, p, seen, met) && there(s, q, seen, met) && s.met(o.when, met))
-            level_plan::line(out, placed(on, d.board.of(o.points)), o.line, o.wide * d.board.places[&on - l.pieces.data()].scale, colour, .8f * unit);
+            level_plan::line(out, placed(on, d.board.of(o.points)), o.line, o.wide * d.board.places[&on - l.pieces.data()].scale, colour, .8f * unit, d.apart);
     }
     for (const level_layout::Shape& o : l.shapes)
         if (over && o.style == o.Bar && shown(o)) level_plan::bar(out, placed(l.pieces[o.piece], d.board.of(o.points)), .8f * unit);
@@ -989,6 +1167,7 @@ Stamp Page::rim(const Scene& s, const Drawing& d, const Room& present, const Fla
     }
     Drawing part;
     part.board = level_layout::moved(d.board, 1, (float)-left, (float)-top);
+    part.apart = d.apart;
     Raster over(right - left, bottom - top);
     shapes(over, s, part, seen, met, true);
     out.under({over.take(), left, top});
@@ -1049,7 +1228,7 @@ Page::DrawingPtr Page::closer(const Scene& s, const Piece& of, int storey, bool 
     const float k = std::max(fit, std::min(kLarger, std::sqrt(std::max(kPixels, 2 * to.w * to.h) / (wide * high))));
     d->w = std::floor(std::max(d->window.w, wide * k + 2 * side));
     d->h = std::floor(std::max(d->window.h, high * k + side + above));
-    d->mark = std::clamp(std::sqrt(k), 1.0f, 1.45f);  // grows less than the room, so marks that touch on the page come apart
+    d->mark = mark_size(k);
     d->k = k;
     d->left = (d->w - wide * k) / 2 - (o.x + left * o.scale) * k;
     d->top = above + (d->h - side - above - high * k) / 2 - (o.z + top * o.scale) * k;
@@ -1069,7 +1248,7 @@ Page::DrawingPtr Page::closer(const Scene& s, const Piece& of, int storey, bool 
             d->ground.push_back({b.image, {d->left + (float)b.x * k, d->top + (float)b.y * k, (float)b.image->w * k, (float)b.image->h * k}, faded(strength)});
     };
     if (page)
-        for (const Piece* p : beside(s, of)) enlarged(*p, .3f);
+        for (const Piece* p : beside(s, of)) enlarged(*p, kNeighbour);
     if (!sharp && of.drawn) enlarged(of, 1);
     else {
         Raster out((int)d->w, (int)d->h);
@@ -1080,7 +1259,7 @@ Page::DrawingPtr Page::closer(const Scene& s, const Piece& of, int storey, bool 
         shapes(out, s, *d, seen, met, true);
         if (const Rect in = solid(out, 1); in.w > 0) d->ground.push_back({shown_only(out.cut((int)in.x, (int)in.y, (int)in.w, (int)in.h)), in});
     }
-    if (d->w > d->window.w + 1 || d->h > d->window.h + 1) d->edges = level_plan::edges(plain((int)d->window.w, (int)d->window.h), 0, 0, d->window.w, d->window.h, kFadeEdge * unit);
+    if (large || d->larger_than_window()) d->edges = level_plan::edges(plain((int)d->window.w, (int)d->window.h), 0, 0, d->window.w, d->window.h, kFadeEdge * unit);
     return d;
 }
 
@@ -1156,10 +1335,9 @@ ImagePtr Page::looking(const ImagePtr& b, Look look) const {
 // marks of one kind that would hide each other become one with their number
 void Page::put(std::vector<Marker>& all, const ImagePtr& icon, float x, float y, float tall, Foot foot, int storey, float near) const {
     if (!icon) return;
-    if (foot == Foot::Pin) {
-        x -= .1f * tall * icon->w / icon->h;
-        y -= .45f * tall;
-    }
+    const float foot_x = foot == Foot::Pin ? .1f * tall * icon->w / icon->h : 0, foot_y = foot == Foot::Pin ? .45f * tall : 0;
+    x -= foot_x;
+    y -= foot_y;
     const auto k = std::find_if(all.begin(), all.end(), [&](const Marker& o) { return o.icon == icon && (o.storey == storey || o.storey == kAnyStorey || storey == kAnyStorey) && std::hypot(o.first_x - x, o.first_y - y) < near * tall; });
     if (k == all.end()) {
         Marker m;
@@ -1168,6 +1346,8 @@ void Page::put(std::vector<Marker>& all, const ImagePtr& icon, float x, float y,
         m.y = m.first_y = y;
         m.tall = tall;
         m.storey = storey;
+        m.foot_x = foot_x;
+        m.foot_y = foot_y;
         all.push_back(m);
         return;
     }
@@ -1180,15 +1360,18 @@ void Page::show(std::vector<Stamp>& to, const Marker& m) const {
     const auto put = [&](const ImagePtr& b, float x, float y, float tall, float strength) {
         if (b) to.push_back({b, {x - tall * b->w / b->h / 2, y - tall / 2, tall * b->w / b->h, tall}, faded(strength)});
     };
+    const size_t first = to.size();
     if (m.rimmed) put(looking(m.icon, Look::Dark), m.x, m.y, 1.22f * m.tall, m.strength * m.strength);
     put(looking(m.icon, m.lit ? Look::Lit : Look::Plain), m.x, m.y, m.tall, m.strength);
-    if (m.n < 2) return;
-    ImagePtr& number = numbers[m.n];
-    if (!number) number = label(std::to_string(m.n), 34 * unit, 0xFFFFFF, 0).image;
-    put(number, m.x + .38f * m.tall, m.y + .32f * m.tall, .6f * m.tall, m.strength);
+    if (m.n > 1) {
+        ImagePtr& number = numbers[m.n];
+        if (!number) number = label(std::to_string(m.n), 34 * unit, 0xFFFFFF, 0).image;
+        put(number, m.x + .38f * m.tall, m.y + .32f * m.tall, .6f * m.tall, m.strength);
+    }
+    belong(to, first, m.x + m.foot_x, m.y + m.foot_y);
 }
 
-void Page::show_count(std::vector<Stamp>& to, float x, float y, float mark, int n) const {
+void Page::show_count(std::vector<Stamp>& to, float x, float y, float mark, int n, float letters) const {
     Marker k;
     k.icon = icon(kSpot);
     k.x = x;
@@ -1196,10 +1379,11 @@ void Page::show_count(std::vector<Stamp>& to, float x, float y, float mark, int 
     k.tall = 38 * mark * unit;
     k.rimmed = true;
     show(to, k);
-    const ImagePtr b = word({std::to_string(n)}, 28 * mark * unit);
+    const ImagePtr b = word({std::to_string(n)}, 28 * mark * letters * unit);
     if (!b) return;
     const Rect ink = solid(*b, 128);
-    to.push_back({b, {x - ink.cx(), y - ink.cy(), (float)b->w, (float)b->h}});
+    to.push_back({b, {x - ink.cx() / letters, y - ink.cy() / letters, (float)b->w / letters, (float)b->h / letters}});
+    belong(to, to.size() - 1, x, y);
 }
 
 void Page::mark(Drawing& d) const {
@@ -1209,6 +1393,7 @@ void Page::mark(Drawing& d) const {
     std::vector<Letter> letters = mark_signs(d);
     std::vector<Round> covers = mark_spots(d);
     step_aside(d, letters, covers, shut);
+    for (Letter& o : letters) belong(o.stamps, 0, o.stamps[0].at.cx(), o.stamps[0].at.cy());
     for (const Letter& o : letters)
         for (const Stamp& s : o.stamps) covers.push_back(round(s.at));
     mark_things(d, covers, shut);
@@ -1255,16 +1440,16 @@ std::vector<Letter> Page::mark_signs(Drawing& d) const {
         const ImagePtr b = disc(text, lost);
         return &out.emplace_back(Letter{{{b, {x - tall * b->w / b->h / 2, to.y, tall * b->w / b->h, tall}}}});
     };
-    const auto shown = [&](const level_layout::Sign& s) { return holds(s.when) && found(l.pieces[s.piece]); };
     std::set<std::string> marked;
     for (const level_layout::Sign& s : l.signs) {
         const Piece* seat = d.seat(l.pieces[s.piece]);
-        if (!seat || !shown(s) || (d.of && ((s.number() && !*s.exit) || marked.count(s.text + std::string(s.exit))))) continue;
+        if (!seat || !shows(s) || (d.of && ((s.number() && !*s.exit) || marked.count(s.text + std::string(s.exit))))) continue;
         const Piece& p = *seat;
         bool there = s.number() && (!*s.exit || found(scene->first(*scene->placed(l.order[atoi(s.text) - 1]))));
-        for (const level_layout::Sign& o : l.signs) there |= !s.number() && !strcmp(o.text, s.text) && o.end != s.end && shown(o);
+        there |= !s.number() && leads_on(s);
         const auto at = on(d, p, s.at);
         Letter* letter = put(there ? s.text : "?", at[0], at[1]);
+        if (there && letter && !s.number()) letter->stamps[0].letter = s.text;
         if (*s.exit) marked.insert({s.exit, s.text + std::string(s.exit)});
         if (!there || !letter || s.turn == level_layout::kNoArrow) continue;
         const float angle = s.turn, a = angle * 3.14159265f / 180, size = .55f * tall;
@@ -1338,6 +1523,7 @@ void Page::floor_sign(Drawing& d, const Marker& k) const {
     if (k.storey == kAnyStorey || !k.storey || !d.storeys) return;
     const float wide = std::min(std::max(.76f * k.tall, 12 * unit), 18 * d.mark * unit), up = (float)k.storey;
     d.over.push_back({chevron(), {k.x - wide / 2, k.y - up * (k.rimmed ? .78f : .62f) * k.tall - wide / 2, wide, wide}, kWhite, up > 0 ? 0.0f : 180.0f});
+    belong(d.over, d.over.size() - 1, k.x + k.foot_x, k.y + k.foot_y);
 }
 
 // white spots stand at their places; only those that cover each other are one number, in their middle
@@ -1405,7 +1591,7 @@ std::vector<Round> Page::mark_spots(Drawing& d) const {
     std::vector<Round> covers;
     const auto cover = [&](float x, float y, float wide) { covers.push_back({x, y, .46f * wide}); };
     const auto number = [&](float x, float y, int n) {
-        show_count(d.over, x, y, d.mark, n);
+        show_count(d.over, x, y, d.mark, n, d.letters);
         cover(x, y, round);
     };
     for (const Heap& h : heaps) {
@@ -1551,27 +1737,28 @@ void Page::mark_names(Drawing& d) const {
     std::vector<Rect> taken, cards;
     for (const auto* all : {&d.under, &d.over})
         for (const Stamp& s : *all) taken.push_back(s.at);
-    if (d.badge.image && !d.edges[0]) taken.push_back(d.badge.at);
+    if (d.badge.image && !d.larger_than_window()) taken.push_back(d.badge.at);
     if (!d.of) cards.push_back(d.board.card);
     for (size_t i = 1; i < d.board.sheets.size() && !d.of; i++)
         if (holds(l.papers[i])) cards.push_back(d.board.sheets[i].paper);
     const Dark* page_dark = (d.of && level ? *level : d).dark.get();
     // the largest way to write it near (x, y) that is clear of everything else
     const auto write = [&](const Piece& p, float x, float y, float most, const std::vector<std::vector<std::string>>& ways, float tall, uint32_t fill, bool needed) {
-        const Rect page{0, 0, d.w, d.h}, edge = (d.of || !p.sheet ? page : board.sheets[p.sheet].paper).inset(5 * unit, 3 * unit);
-        const float room = most > 0 ? std::min(edge.w, most * d.board.places[&p - l.pieces.data()].scale) : edge.w, smallest = std::max(kLeastName * unit, (float)kLeastPixels);
+        const Rect page{0, 0, d.w, d.h}, edge = (d.of || !p.sheet ? page : d.board.sheets[p.sheet].paper).inset(5 * unit, 3 * unit);
+        const float room = most > 0 ? std::min(edge.w, most * d.board.places[&p - l.pieces.data()].scale) : edge.w, smallest = std::max(hud.source.least * unit, (float)kLeastPixels);
         ImagePtr best;
         Rect to;
         float least = level_plan::kMost;
         const auto attempt = [&](float size, std::initializer_list<float> downs, std::initializer_list<float> asides) {
             for (const auto& way : ways) {
-                const ImagePtr b = word(way, size, fill);
+                const ImagePtr b = word(way, size * d.letters, fill);
                 if (!b) continue;
+                const float wide = (float)b->w / d.letters, high = (float)b->h / d.letters;
                 for (const float down : downs)
                     for (const float aside : asides) {
-                        const Rect at{std::clamp(x + aside * b->w - b->w / 2.0f, edge.x, std::max(edge.x, edge.right() - b->w)), std::clamp(y + down * b->h - b->h / 2.0f, edge.y, std::max(edge.y, edge.bottom() - b->h)), (float)b->w, (float)b->h};
-                        float worth = 1e3f * (std::max(0.0f, b->w - room) + std::max(0.0f, b->h - edge.h));
-                        const Rect ink = at.inset(0, .12f * b->h);
+                        const Rect at{std::clamp(x + aside * wide - wide / 2, edge.x, std::max(edge.x, edge.right() - wide)), std::clamp(y + down * high - high / 2, edge.y, std::max(edge.y, edge.bottom() - high)), wide, high};
+                        float worth = 1e3f * (std::max(0.0f, wide - room) + std::max(0.0f, high - edge.h));
+                        const Rect ink = at.inset(0, .12f * high);
                         for (const Rect& o : taken) worth += 2 * shared(ink, o);
                         for (size_t k = 0; k < cards.size() && !p.sheet; k++) worth += 9 * shared(at, cards[k]);
                         if (worth < least && fill == kBrown && page_dark) worth += .5f * d.k * d.k * darkness(*page_dark, {(ink.x - d.left) / d.k, (ink.y - d.top) / d.k, ink.w / d.k, ink.h / d.k});
@@ -1710,6 +1897,30 @@ ImagePtr Page::chevron() const {
     return height;
 }
 
+ImagePtr Page::closing() const {
+    if (!cross) {
+        Raster b(80, 80);
+        b.fill(b.mask({{{18, 62, 62}, {18, 62, 62}}, {{62, 18, 18}, {18, 62, 62}}}, 7), 0xFFFFFF);
+        cross = b.take();
+    }
+    return cross;
+}
+
+// around the map while the buttons belong to it
+ImagePtr Page::frame() const {
+    if (!ring) {
+        Raster b(kRing, kRing);
+        constexpr float kLow = kRing * .375f, kHigh = kRing - kLow;
+        const Shape inside{{{kLow, kHigh, kHigh}, {kLow, kLow, kHigh}}, {{kLow, kHigh, kLow}, {kLow, kHigh, kHigh}}};
+        b.clip(b.mask(inside, kLow - 12), true);
+        b.fill(b.mask(inside, kLow - 1), kBrown);
+        b.fill(b.mask(inside, kLow - 3), 0xFFD23C);
+        b.unclip();
+        ring = b.take();
+    }
+    return ring;
+}
+
 ImagePtr Page::word(const std::vector<std::string>& lines, float tall, uint32_t fill) const {
     std::string key;
     for (const std::string& l : lines) key += l + "\n";
@@ -1832,50 +2043,91 @@ void Page::stamp_top() {
     free = {(end + 8) * u, 0, help.x - (end + 16) * u, (kBoardY - 8) * u};
 }
 
-void Page::paint(Canvas& c, const Stamp& s, float ox, float oy) const {
-    if (s.turn != 0) c.turned(s.image, ox + s.at.cx(), oy + s.at.cy(), s.at.w, s.at.h, s.turn, false, s.tint);
-    else c.image(s.image, {ox + s.at.x, oy + s.at.y, s.at.w, s.at.h}, s.tint);
+void Page::paint(Canvas& c, const Stamp& s, const Fit& at) const {
+    const Rect to = at.of(s.at);
+    if (s.turn != 0) c.turned(s.image, to.cx(), to.cy(), to.w, to.h, s.turn, false, s.tint);
+    else c.image(s.image, to, s.tint);
+}
+
+// the part `in` of the page: the normal pictures enlarged, and the sharp one where it lies
+void Page::paint_ground(Canvas& c, const Drawing& d, const Fit& at, const Sharp& sharp, const Rect& in, float strength) const {
+    const auto weaker = [&](Stamp s) {
+        if (strength < 1) s.tint = faded((float)(s.tint >> 24) / 255 * strength);
+        return s;
+    };
+    Rect to;
+    if (sharp.image) {
+        const Rect& r = sharp.at;
+        to = at.of({d.left + r.x * d.k, d.top + r.y * d.k, r.w * d.k, r.h * d.k});
+    }
+    const Rect sharp_in = in.both(inner(to));
+    for (const Rect& r : around(in, sharp_in)) {
+        c.push_clip(r);
+        for (size_t i = d.of ? 1 : 0; i < d.ground.size(); i++) paint(c, weaker(d.ground[i]), at);
+        if (d.rim.image) paint(c, weaker(d.rim), at);
+        c.pop_clip();
+    }
+    if (!sharp.image || sharp_in.w <= 0 || sharp_in.h <= 0) return;
+    c.push_clip(sharp_in);
+    paint(c, weaker({sharp.image, to}), {});
+    c.pop_clip();
+}
+
+// each sign stays at its place on the map in the size that fits the scale, also between two layouts
+void Page::paint_marks(Canvas& c, const Drawing& d, const Fit& at, bool over) const {
+    const bool main = &d == picture() && signs;
+    for (const bool last : {true, false}) {
+        const Drawing* l = !main ? (last ? nullptr : &d) : last ? signs_before.get() : signs.get();
+        if (!l) continue;
+        const float far = at.k * d.k / l->k, size = mark_size(at.k * d.k) / l->mark, share = std::min(1.0f, last ? 2 - 2 * signs_share : 2 * signs_share);
+        for (Stamp s : over ? l->over : l->under) {
+            if (last && !s.fresh) continue;
+            if (main && s.fresh && share < 1) s.tint = faded((float)(s.tint >> 24) / 255 * share);
+            const auto [x, y] = s.place();
+            const auto door = main && s.letter ? lit_doors.find(s.letter) : lit_doors.end();
+            const float lit = door == lit_doors.end() ? 0 : door->second, own = size * lerp(1, kChosenSign, lit);
+            const float wide = s.at.w * own, high = s.at.h * own, cx = at.x + x * far + (s.at.cx() - x) * own, cy = at.y + y * far + (s.at.cy() - y) * own;
+            s.at = {cx - wide / 2, cy - high / 2, wide, high};
+            paint(c, s);
+            if (lit <= 0) continue;
+            s.image = looking(s.image, Look::Lit);
+            s.tint = faded((float)(s.tint >> 24) / 255 * lit);
+            paint(c, s);
+        }
+    }
 }
 
 void Page::draw_drawing(Canvas& c, Drawing& d, const Drawing* before, float dt) {
-    const bool inside = here && stands && hud.state.placed() && (!d.of || Scene::is(d.of->room, *here));
-    float ox = d.window.x, oy = d.window.y, x = 0, y = 0;
-    if (inside) {
-        const Piece& p = d.of ? *d.of : *stands;
-        const Rect& in = p.in;
-        const bool cut = in.w > 0;
-        const auto at = on(d, p, std::array{cut ? within(hud.state.x(), in.x, in.right()) : hud.state.x(), mario_y(), cut ? within(mario_z(), in.y, in.bottom()) : mario_z()});
-        x = at[0];
-        y = at[1];
+    const bool main = &d == picture(), sharpened = main && (sharp.image || sharp_before.image);
+    const Fit at = fit(d, main ? shown : usual(d, dt));
+    const bool clipped = d.of || at.k > 1 || sharpened;
+    const Rect in = clipped ? d.window : Rect{0, 0, c.width(), c.height()};
+    if (clipped) c.push_clip(in);
+    if (before && !sharpened) {
+        Fit was = before->at;
+        if (before->of == d.of) was = {at.k * d.k / before->k, at.x + at.k * (d.left - before->left * d.k / before->k), at.y + at.k * (d.top - before->top * d.k / before->k)};
+        for (const Stamp& s : before->ground) paint(c, s, was);
     }
+    d.at = at;
+    const float share = before && !sharpened ? fade : 1;
     if (d.of) {
-        if (inside) {
-            x = within(x, 0, d.w);
-            y = within(y, 0, d.h);
-            const float k = mx == kLost ? 1 : std::min(1.0f, dt * 12);
-            x = mx = mx == kLost ? x : lerp(mx, x, k);
-            y = mz = k == 1 ? y : lerp(mz, y, k);
-        }
-        ox -= slide((inside ? x : d.w / 2) - d.window.w / 2, d.w - d.window.w);
-        oy -= slide((inside ? y : d.h / 2) - d.window.h * .55f, d.h - d.window.h);
-        c.push_clip(d.window);
+        Stamp paper = d.ground[0];
+        if (share < 1) paper.tint = faded(share);
+        paint(c, paper, at);
     }
-    d.x = ox;
-    d.y = oy;
-    const bool still = before && before->of == d.of && before->w == d.w && before->h == d.h;
-    for (size_t i = 0; before && i < before->ground.size(); i++) paint(c, before->ground[i], still ? ox : before->x, still ? oy : before->y);
-    for (Stamp s : d.ground) {
-        if (before) s.tint = faded((float)(s.tint >> 24) / 255 * fade);
-        paint(c, s, ox, oy);
-    }
-    if (d.rim.image) paint(c, d.rim, ox, oy);
-    for (const Stamp& s : d.under) paint(c, s, ox, oy);
+    if (main && sharp_share < 1) {
+        const Rect own = sharp.image ? in.both(inner(at.of({d.left + sharp.at.x * d.k, d.top + sharp.at.y * d.k, sharp.at.w * d.k, sharp.at.h * d.k}))) : in;
+        for (const Rect& r : around(in, own)) paint_ground(c, d, at, sharp_before, r, 1);
+        paint_ground(c, d, at, sharp_before, own, std::min(1.0f, 2 - 2 * sharp_share));
+        paint_ground(c, d, at, sharp, own, std::min(1.0f, 2 * sharp_share));
+    } else paint_ground(c, d, at, main ? sharp : Sharp{}, in, share);
+    paint_marks(c, d, at, false);
     std::vector<Stamp> people;
-    for (const Marker& m : crowd(d)) show(people, m);
-    for (const Stamp& s : people) paint(c, s, ox, oy);
-    for (const Stamp& s : d.over) paint(c, s, ox, oy);
+    for (const Marker& m : crowd(at.k == 1 ? d : larger(d, at.k))) show(people, m);
+    for (const Stamp& s : people) paint(c, s, {1, at.x, at.y});
+    paint_marks(c, d, at, true);
     if (d.edges[0]) {
-        const float pad = 15 * unit, left = d.window.x - ox, top = d.window.y - oy, right = d.w - d.window.w - left, bottom = d.h - d.window.h - top;
+        const float pad = 15 * unit, left = d.window.x - at.x, top = d.window.y - at.y, right = at.k * d.w - d.window.w - left, bottom = at.k * d.h - d.window.h - top;
         const auto edge = [&](const ImagePtr& b, float x, float y, float hidden) {
             if (hidden > pad) c.image(b, {d.window.x + x, d.window.y + y, (float)b->w, (float)b->h}, faded(std::min(1.0f, (hidden - pad) / (40 * unit))));
         };
@@ -1884,12 +2136,257 @@ void Page::draw_drawing(Canvas& c, Drawing& d, const Drawing* before, float dt) 
         edge(d.edges[2], 0, 0, top);
         edge(d.edges[3], 0, d.window.h - d.edges[3]->h, bottom);
     }
-    if (d.badge.image) paint(c, d.badge, d.window.x, d.window.y);
-    if (d.of) c.pop_clip();
-    if (!inside || (!d.of && (x < 0 || y < 0 || x > d.w || y > d.h))) return;
-    const ImagePtr b = icon(kMario);
-    const float tall = kMarioTall * d.mark * unit, wide = tall * b->w / b->h;
-    c.image(b, {ox + x - wide / 2, oy + y - tall * .9f, wide, tall});
+    if (d.badge.image) paint(c, d.badge, {1, d.window.x, d.window.y});
+    const bool moved = main && (chosen || at.k > 1);  // Mario may be outside of it
+    if (clipped && !moved) c.pop_clip();
+    if (const auto m = mario(d)) {
+        const auto [x, y] = d.of ? std::array{mx, mz} : *m;
+        if (d.of || (x >= 0 && y >= 0 && x <= d.w && y <= d.h)) {
+            const ImagePtr b = icon(kMario);
+            const float tall = kMarioTall * mark_size(at.k * d.k) * unit, wide = tall * b->w / b->h;
+            c.image(b, {at.x + x * at.k - wide / 2, at.y + y * at.k - tall * .9f, wide, tall});
+        }
+    }
+    if (clipped && moved) c.pop_clip();
+}
+
+std::optional<std::array<float, 2>> Page::mario(const Drawing& d) const {
+    if (!here || !stands || !hud.state.placed() || (d.of && !Scene::is(d.of->room, *here))) return {};
+    const Piece& p = d.of ? *d.of : *stands;
+    const Rect& in = p.in;
+    const bool cut = in.w > 0;
+    return on(d, p, std::array{cut ? within(hud.state.x(), in.x, in.right()) : hud.state.x(), mario_y(), cut ? within(mario_z(), in.y, in.bottom()) : mario_z()});
+}
+
+// the part of the window that the map fills at every scale: a card covers the rest
+Rect Page::field(const Drawing& d) const { return !d.of && carded() ? board.body : Rect{0, 0, d.window.w, d.window.h}; }
+
+Fit Page::fit(const Drawing& d, const View& v) const {
+    const Rect f = field(d);
+    return {v.scale, d.window.x + f.cx() - v.scale * (d.left + v.x * d.k), d.window.y + f.cy() - v.scale * (d.top + v.y * d.k)};
+}
+
+View Page::within_limits(const Drawing& d, View v) const {
+    const Rect f = field(d), all = d.of ? Rect{0, 0, d.w, d.h} : f;
+    v.scale = std::clamp(v.scale, 1.0f, most(d));
+    const auto hold = [](float at, float from, float size, float seen) { return seen >= size ? from + size / 2 : std::clamp(at, from + seen / 2, from + size - seen / 2); };
+    v.x = (hold(d.left + v.x * d.k, all.x, all.w, f.w / v.scale) - d.left) / d.k;
+    v.y = (hold(d.top + v.y * d.k, all.y, all.h, f.h / v.scale) - d.top) / d.k;
+    return v;
+}
+
+// the view nobody chose: all of the level, or the room around Mario
+View Page::usual(const Drawing& d, float dt) {
+    const Rect f = field(d);
+    float x = f.cx(), y = f.cy();
+    if (d.of) {
+        const auto m = mario(d);
+        if (m) {
+            x = within((*m)[0], 0, d.w);
+            y = within((*m)[1], 0, d.h);
+            const float k = mx == kLost ? 1 : std::min(1.0f, dt * 12);
+            x = mx = mx == kLost ? x : lerp(mx, x, k);
+            y = mz = k == 1 ? y : lerp(mz, y, k);
+        } else x = d.w / 2, y = d.h / 2;
+        y -= .05f * d.window.h;
+    }
+    return within_limits(d, {1, (x - d.left) / d.k, (y - d.top) / d.k});
+}
+
+// every chosen view comes in here
+void Page::look(const View& v) {
+    const Drawing& d = *picture();
+    view = shown = within_limits(d, v);
+    chosen = view.scale > 1 || d.larger_than_window();
+    about_mario = false;
+    gliding = 1;
+}
+
+void Page::go(const View& v) {
+    const View from = shown;
+    look(v);
+    left_at = shown = from;
+    gliding = 0;
+}
+
+void Page::zoom(float factor, std::optional<std::array<float, 2>> at) {
+    const Drawing& d = *picture();
+    const Rect f = field(d);
+    const Fit now = fit(d, shown);
+    const float middle[2] = {d.window.x + f.cx(), d.window.y + f.cy()};
+    std::array<float, 2> p{middle[0], middle[1]};
+    const bool about = !at && (!chosen || about_mario);
+    if (at) p = {within((*at)[0], d.window.x, d.window.right()), within((*at)[1], d.window.y, d.window.bottom())};
+    else if (const auto m = about ? mario(d) : std::nullopt) p = {now.x + (*m)[0] * now.k, now.y + (*m)[1] * now.k};
+    View v = shown;
+    v.scale = std::clamp(shown.scale * factor, 1.0f, most(d));
+    v.x = ((p[0] - now.x) / now.k - d.left) / d.k - (p[0] - middle[0]) / (v.scale * d.k);
+    v.y = ((p[1] - now.y) / now.k - d.top) / d.k - (p[1] - middle[1]) / (v.scale * d.k);
+    look(v);
+    about_mario = about;
+    if (about && view.scale == 1) normal();
+}
+
+void Page::move(float dx, float dy) {
+    const float k = shown.scale * picture()->k;
+    look({shown.scale, shown.x - dx / k, shown.y - dy / k});
+}
+
+void Page::normal() {
+    door_text.clear();
+    if (!chosen) return;
+    go(shown);
+    chosen = false;
+}
+
+void Page::centre() {
+    door_text.clear();
+    const Drawing& d = *picture();
+    const auto m = mario(d);
+    if (!m) return;
+    if (shown.scale == 1) return normal();
+    go({shown.scale, ((*m)[0] - d.left) / d.k, ((*m)[1] - d.top) / d.k});
+    about_mario = true;
+}
+
+// both sides of a door at once where a scale that helps shows both, else one after the other
+void Page::door(int step) {
+    const Drawing& d = *picture();
+    const Rect f = field(d);
+    std::map<std::pair<size_t, std::string>, std::map<int, std::array<float, 2>>> doors;
+    for (const level_layout::Sign& s : scene->layout->signs) {
+        const Piece* seat = s.number() ? nullptr : d.seat(scene->layout->pieces[s.piece]);
+        if (seat && shows(s) && leads_on(s)) doors[{strlen(s.text), s.text}].try_emplace(s.end, on(d, *seat, s.at));
+    }
+    struct Stop {
+        std::string text;
+        int end;
+        View to;
+    };
+    std::vector<Stop> stops;
+    const float scale = std::min(std::max(shown.scale, kDoorScale), most(d));
+    const auto add = [&](const std::string& text, int end, float k, float x, float y) { stops.push_back({text, end, {k, (x - d.left) / d.k, (y - d.top) / d.k}}); };
+    for (const auto& [key, ends] : doors) {
+        float left = level_plan::kMost, top = left, right = level_plan::kLeast, bottom = right;
+        for (const auto& [end, p] : ends) left = std::min(left, p[0]), right = std::max(right, p[0]), top = std::min(top, p[1]), bottom = std::max(bottom, p[1]);
+        const float room = kDoorRoom * unit, fits = std::min((f.w - 2 * room) / std::max(1.0f, right - left), (f.h - 2 * room) / std::max(1.0f, bottom - top));
+        if (ends.size() > 1 && fits >= std::min(kDoorScale, scale)) add(key.second, -1, std::min(fits, scale), (left + right) / 2, (top + bottom) / 2);
+        else
+            for (const auto& [end, p] : ends) add(key.second, end, scale, p[0], p[1]);
+    }
+    if (stops.empty()) return;
+    const int n = (int)stops.size();
+    int at = -1;
+    for (int i = 0; i < n; i++)
+        if (stops[i].text == door_text && (at < 0 || stops[i].end == door_end)) at = i;
+    at = at < 0 ? (step > 0 ? 0 : n - 1) : (at + step % n + n) % n;
+    door_text = stops[at].text;
+    door_end = stops[at].end;
+    go(stops[at].to);
+}
+
+void Page::filter(int step) {
+    std::vector<int> all;
+    for (const int k : {1, 0, 2})  // as in the row at the top
+        if (offered[k]) all.push_back(k);
+    const int n = (int)all.size() + 1, on = (int)std::count_if(all.begin(), all.end(), [&](int k) { return hud.shown[k]; });
+    const int now = on == 1 && n > 2 ? 1 + (int)(std::find_if(all.begin(), all.end(), [&](int k) { return hud.shown[k]; }) - all.begin()) : 0, next = ((now + step) % n + n) % n;
+    for (int i = 0; i + 1 < n; i++) hud.shown[all[i]] = !next || next == i + 1;
+    hud.touched++;
+}
+
+void Page::reset() {
+    chosen = about_mario = false;
+    gliding = 1;
+    still = 0;
+    sharp = sharp_before = {};
+    sharp_asked.clear();
+    sharp_share = signs_share = 1;
+    signs = signs_before = nullptr;
+    door_text.clear();
+    lit_doors.clear();
+}
+
+void Page::step(float dt) {
+    const Drawing& d = *picture();
+    const auto on = [&](float& v, float whole, bool up = true) { v = std::clamp(v + (up ? dt : -dt) / whole, 0.0f, 1.0f); };
+    on(gliding, kGlide), on(signs_share, kExchange), on(sharp_share, kExchange), on(control, kExchange, hud.controlled);
+    if (!door_text.empty()) lit_doors.try_emplace(door_text, 0.0f);
+    for (auto& [text, lit] : lit_doors) on(lit, kExchange, text == door_text);
+    std::erase_if(lit_doors, [](const auto& d) { return d.second <= 0; });
+    if (signs_share >= 1) signs_before = nullptr;
+    if (sharp_share >= 1) sharp_before = {};
+    const View usual = this->usual(d, dt);
+    if (chosen) view = within_limits(d, view);
+    shown = chosen ? view : usual;
+    if (gliding < 1) {
+        const float t = gliding * gliding * (3 - 2 * gliding);
+        shown = {1 / lerp(1 / left_at.scale, 1 / shown.scale, t), lerp(left_at.x, shown.x, t), lerp(left_at.y, shown.y, t)};
+    }
+    const Fit at = fit(d, shown);
+    constexpr float kSame = .01f;
+    const bool same = at.k == drawn_at.k && std::fabs(at.x - drawn_at.x) < kSame && std::fabs(at.y - drawn_at.y) < kSame;
+    still = same ? still + dt : 0;
+    if (!same) drawn_at = at;
+}
+
+// the marks for another scale: those that stay where they are are not touched, the others come and go
+void Page::lay_out(float scale, bool fading) {
+    const Drawing& d = *picture();
+    DrawingPtr next = large ? room : level;
+    if (scale != 1) {
+        next = std::make_shared<Drawing>(larger(d, scale));
+        mark(*next);
+    }
+    fading = fading && signs && signs != next;
+    for (auto* all : {&next->under, &next->over})
+        for (Stamp& s : *all) s.fresh = fading;
+    if (fading) {
+        constexpr float kSame = .75f;
+        const float grown = next->k / signs->k, size = next->mark / signs->mark;
+        for (const auto& [was, now] : {std::pair{&signs->under, &next->under}, {&signs->over, &next->over}}) {
+            for (Stamp& s : *was) s.fresh = true;
+            for (Stamp& s : *now)
+                for (Stamp& o : *was) {
+                    if (!o.fresh || o.image != s.image || o.tint != s.tint || std::fabs(o.at.h * size - s.at.h) > kSame) continue;
+                    const auto [x, y] = o.place();
+                    if (std::hypot(x * grown + (o.at.cx() - x) * size - s.at.cx(), y * grown + (o.at.cy() - y) * size - s.at.cy()) > kSame) continue;
+                    s.fresh = o.fresh = false;
+                    break;
+                }
+        }
+    }
+    signs_before = fading ? signs : nullptr;
+    signs_share = fading ? 0 : 1;
+    signs = std::move(next);
+    std::erase_if(words, [](const auto& w) { return w.second.use_count() == 1; });
+}
+
+void Page::sharpen() {
+    const Drawing& d = *picture();
+    if (shown.scale == 1) {
+        if (sharp.image && sharp_share >= 1) {
+            sharp_before = std::exchange(sharp, {});
+            sharp_share = 0;
+        }
+        sharp_asked.clear();
+        return;
+    }
+    if (still < kRest || sharp_share < 1 || (d.of && d.of != stands)) return;
+    const std::string ground = large ? room_key : rim_key, asked = ground + "/" + std::to_string(drawn_at.k) + "/" + std::to_string(drawn_at.x) + "/" + std::to_string(drawn_at.y);
+    if (asked == sharp_asked) return;
+    sharp_asked = asked;
+    const Rect to = inner(d.window);
+    const Rect seen = {((to.x - drawn_at.x) / drawn_at.k - d.left) / d.k, ((to.y - drawn_at.y) / drawn_at.k - d.top) / d.k, to.w / (drawn_at.k * d.k), to.h / (drawn_at.k * d.k)};
+    const auto self = shared_from_this();
+    hud.run(self, Shared::Zoom, [self, s = scene, d = large ? room : level, at = drawn_at, r = here, storey = storey, seen_rooms = opened(), met = met(), ground, asked, seen]() -> std::function<void()> {
+        return [self, ground, asked, now = Sharp{self->sharp_part(*s, *d, at, r, storey, seen_rooms, met), seen}] {
+            if (asked != self->sharp_asked) return;
+            if (ground != (self->large ? self->room_key : self->rim_key)) return self->sharp_asked.clear();
+            self->sharp_before = std::exchange(self->sharp, now);
+            self->sharp_share = 0;
+        };
+    });
 }
 
 // a sign as the map draws it, on a piece of ground of kSampleWide x kSampleTall; the order is that of Source::help
@@ -1991,7 +2488,7 @@ ImagePtr Page::explained() const {
 
 void Page::draw(Canvas& c, float dt) {
     c.image(back, {0, 0, (float)w, (float)h});
-    for (const Stamp& n : name) paint(c, n, 0, 0);
+    for (const Stamp& n : name) paint(c, n);
     stand(dt);
     if (fade < 1) fade = std::min(1.0f, fade + dt / kStoreyFade);
     if (fade == 1) before = nullptr;
@@ -2006,6 +2503,11 @@ void Page::draw(Canvas& c, float dt) {
         asked = hud.large;
         plans();
     }
+    if (viewed != picture()->of) {
+        viewed = picture()->of;
+        reset();
+    }
+    const float laid = signs && signs->k > 0 ? signs->apart : 1;
     if (is != stamped || room != stamped_room || level != stamped_level) {
         stamped = is;
         stamped_room = room;
@@ -2015,20 +2517,38 @@ void Page::draw(Canvas& c, float dt) {
         stamp_top();
         mark(*level);
         if (room) mark(*room);
-    }
-    for (const Stamp& s : stamps) paint(c, s, 0, 0);
+        lay_out(laid, false);
+    } else if (!signs) lay_out(1, false);
+    step(dt);
+    if (const float off = shown.scale / laid; signs_share >= 1 && off != 1 && (still >= kRest || shown.scale == 1 || off > kAnew || off < 1 / kAnew)) lay_out(shown.scale, true);
+    sharpen();
+    for (const Stamp& s : stamps) paint(c, s);
     if (!hud.help) {
-        signs = nullptr;
-        if (!large) draw_drawing(c, *level, nullptr, dt);
+        guide = nullptr;
+        const Rect to = panel();
+        if (!large) {
+            draw_drawing(c, *level, nullptr, dt);
+            if (card.image) paint(c, card, {1, std::round(to.x), std::round(to.y)});
+        }
         if (room) draw_drawing(c, *room, before.get(), dt);
     } else {
-        if (!signs) signs = shown_only(explained());
+        if (!guide) guide = shown_only(explained());
         const Rect to = panel();
-        c.image(signs, {to.x, to.y, (float)signs->w, (float)signs->h});
+        c.image(guide, {to.x, to.y, (float)guide->w, (float)guide->h});
     }
-    if (!hud.source.buttons) return;
-    draw_round(c, game, hud.pressed == 3, true);
-    draw_round(c, settings, hud.pressed == 4, false);
+    if (control > 0) {
+        const float side = kRing * .375f;
+        c.nine({frame(), side, side, side, side, {}}, box(kMargin, kBoardY, at.right() - kMargin, at.bottom() - kBoardY), unit, faded(control));
+    }
+    if (close.w > 0) {
+        const float tall = close.h * (hud.pressed == kClose ? .92f : 1);
+        const auto put = [&](const ImagePtr& b, float high, float up) { c.image(b, {close.cx() - high * b->w / b->h / 2, close.cy() - high / 2 - up, high * b->w / b->h, high}); };
+        put(icon(kFrame), tall, 0);
+        put(closing(), .62f * tall, unit);
+    }
+    if (hud.source.corner != LevelHud::Corner::Drawn) return;
+    draw_round(c, game, hud.pressed == kGame, true);
+    draw_round(c, settings, hud.pressed == kSettings, false);
 }
 
 }  // namespace
@@ -2048,6 +2568,8 @@ struct LevelHud::Impl {
         drop(page);
         drop(next);
     }
+    // the page, if the map is on it
+    Page* map() const { return usable && !shared.help ? page.get() : nullptr; }
     void start(std::shared_ptr<Page>& p, const std::string& course) {
         const std::shared_ptr<Scene> known = page && page->course == course ? page->scene : nullptr;
         drop(p);
@@ -2055,6 +2577,30 @@ struct LevelHud::Impl {
         p->begin(known);
     }
 };
+
+LevelRooms::LevelRooms(std::function<Names(const std::string&)> read, std::function<void(const std::string&, const Names&)> write) : read_(std::move(read)), write_(std::move(write)) {}
+
+LevelRooms::~LevelRooms() = default;
+
+bool LevelRooms::visited(const std::string& room) const { return names_.contains(room); }
+
+void LevelRooms::look() {
+    if (!own_) own_ = std::make_unique<State>();
+    if (own_->poll()) look(*own_);
+}
+
+void LevelRooms::look(const State& now) {
+    const std::string room = now.map();
+    if (room == room_) return;
+    const uint32_t code = level::course_of(room.c_str());
+    if (!code) return;
+    room_ = room;
+    if (const std::string course{(char)(code >> 8), (char)code}; course != course_) {
+        course_ = course;
+        names_ = now.flag(lm::visited(course)) ? read_(course) : Names{};
+    }
+    if (names_.insert(room).second) write_(course_, names_);
+}
 
 LevelHud::LevelHud(Source source) : impl_(new Impl) { impl_->shared.source = std::move(source); }
 
@@ -2071,11 +2617,12 @@ bool LevelHud::ready(int w, int h) {
         i.sized = seconds();
     }
     i.usable = false;
+    i.shared.source.rooms->look(state);
     i.shared.work.take();
     if (state.elsewhere()) i.away = true;
     else if (state.placed()) i.away = false;
     if (i.away) {
-        i.shared.help = false;
+        hide();
         return false;
     }
     if (code && named) {
@@ -2129,52 +2676,133 @@ void LevelHud::draw(Canvas& canvas, float dt) {
 }
 
 LevelHud::Hit LevelHud::press(float x, float y) {
-    int& pressed = impl_->shared.pressed;
-    pressed = -1;
-    impl_->shared.touched++;
+    Shared& s = impl_->shared;
+    drop();
     if (!impl_->usable) return Hit::None;
-    const Page& p = *impl_->page;
-    x *= p.w;
-    y *= p.h;
+    Page& p = *impl_->page;
+    p.leave_door();
+    s.pressed_at = {x *= p.w, y *= p.h};
     for (int k = 0; k < 3; k++)
-        if (p.filters[k].contains(x, y)) pressed = k;
-    if (impl_->shared.source.buttons) {
-        if (p.game.contains(x, y)) pressed = 3;
-        if (p.settings.contains(x, y)) pressed = 4;
-    }
-    if (pressed < 0 && y >= kBoardY * p.unit) pressed = 5;
-    const bool menus = p.game.contains(x, y) || p.settings.contains(x, y);
-    bool& help = impl_->shared.help;
-    if (p.help.contains(x, y) || (help && !menus)) pressed = kHelp;
-    help &= !menus;
+        if (p.filters[k].contains(x, y)) s.pressed = k;
+    const bool game = p.game.contains(x, y), settings = p.settings.contains(x, y), close = p.close.contains(x, y);
+    if (s.source.corner == Corner::Drawn && (game || settings)) s.pressed = game ? kGame : kSettings;
+    if (close) s.pressed = kClose;
+    if (s.pressed < 0 && y >= kBoardY * p.unit) s.pressed = kMap;
+    const bool others = game || settings || close;
+    if (p.help.contains(x, y) || (s.help && !others)) s.pressed = kHelp;
+    s.help &= !others;
+    if (s.pressed == kMap) s.fingers = {s.pressed_at}, s.tap = true;
     return Hit::Map;
 }
 
+void LevelHud::fingers(const std::vector<Point>& all) {
+    Shared& s = impl_->shared;
+    if (s.pressed != kMap || !impl_->usable || all.empty()) return;
+    Page& p = *impl_->page;
+    std::vector<Point> now;
+    for (const Point& o : all) now.push_back({o.x * p.w, o.y * p.h});
+    struct Hand {
+        float x = 0, y = 0, wide = 0;
+    };
+    const auto hand = [](const std::vector<Point>& all) {
+        Hand h;
+        const float n = (float)all.size();
+        for (const Point& o : all) h.x += o.x / n, h.y += o.y / n;
+        for (const Point& o : all) h.wide += std::hypot(o.x - h.x, o.y - h.y) / n;
+        return h;
+    };
+    const bool other = now.size() != s.fingers.size();
+    if (now.size() > 1) s.tap = false;
+    if (s.tap && std::hypot(now[0].x - s.pressed_at.x, now[0].y - s.pressed_at.y) < kTap * p.unit) return;
+    if (!other && !s.tap) {
+        const Hand from = hand(s.fingers), to = hand(now);
+        if (from.wide > 1 && to.wide > 1) zoom(to.wide / from.wide, from.x / p.w, from.y / p.h);
+        move(to.x - from.x, to.y - from.y);
+    }
+    s.tap = false;
+    s.fingers = std::move(now);
+}
+
 LevelHud::Hit LevelHud::release(float x, float y) {
-    const int was = std::exchange(impl_->shared.pressed, -1);
-    impl_->shared.touched++;
+    Shared& s = impl_->shared;
+    const int was = s.pressed;
+    const bool tap = s.tap;
+    drop();
     if (was < 0 || !impl_->usable) return Hit::None;
-    const Page& p = *impl_->page;
+    Page& p = *impl_->page;
+    x *= p.w;
+    y *= p.h;
     if (was == kHelp) {
-        bool& help = impl_->shared.help;
-        if (!help && !p.help.contains(x * p.w, y * p.h)) return Hit::None;
-        help = !help;
+        if (!s.help && !p.help.contains(x, y)) return Hit::None;
+        guide();
         return Hit::Map;
     }
-    if (was == 5) {
-        if (y * p.h < kBoardY * p.unit) return Hit::None;
-        impl_->shared.large = !impl_->shared.large;
+    if (was == kMap) {
+        if (!tap || std::hypot(x - s.pressed_at.x, y - s.pressed_at.y) >= kTap * p.unit) return Hit::None;
+        if (p.enlarged()) p.normal();
+        else turn_over();
         return Hit::Map;
     }
-    if (!(was < 3 ? p.filters[was] : was == 3 ? p.game : p.settings).contains(x * p.w, y * p.h)) return Hit::None;
-    if (was >= 3) return was == 3 ? Hit::Game : Hit::Settings;
-    impl_->shared.shown[was] = !impl_->shared.shown[was];
+    if (!(was < 3 ? p.filters[was] : was == kGame ? p.game : was == kClose ? p.close : p.settings).contains(x, y)) return Hit::None;
+    if (was == kGame) return Hit::Game;
+    if (was == kSettings) return Hit::Settings;
+    if (was == kClose) return Hit::Close;
+    s.shown[was] = !s.shown[was];
     return Hit::Map;
 }
 
 void LevelHud::drop() {
-    impl_->shared.pressed = -1;
-    impl_->shared.touched++;
+    Shared& s = impl_->shared;
+    s.pressed = -1;
+    s.tap = false;
+    s.fingers.clear();
+    s.touched++;
 }
+
+void LevelHud::zoom(float factor, float x, float y) {
+    if (Page* p = impl_->map()) p->zoom(factor, std::array{x * p->w, y * p->h});
+}
+
+void LevelHud::zoom(float factor) {
+    if (Page* p = impl_->map()) p->zoom(factor, std::nullopt);
+}
+
+void LevelHud::move(float dx, float dy) {
+    if (Page* p = impl_->map()) p->move(dx, dy);
+}
+
+void LevelHud::normal() {
+    if (Page* p = impl_->map()) p->normal();
+}
+
+void LevelHud::turn_over() {
+    if (impl_->map()) impl_->shared.large = !impl_->shared.large;
+}
+
+void LevelHud::centre() {
+    if (Page* p = impl_->map()) p->centre();
+}
+
+void LevelHud::door(int step) {
+    if (Page* p = impl_->map()) p->door(step);
+}
+
+void LevelHud::filter(int step) {
+    if (Page* p = impl_->map()) p->filter(step);
+}
+
+void LevelHud::guide() {
+    if (impl_->usable) impl_->shared.help = !impl_->shared.help;
+}
+
+bool LevelHud::back() { return std::exchange(impl_->shared.help, false); }
+
+void LevelHud::hide() {
+    impl_->shared.help = false;
+    if (impl_->shared.pressed >= 0) drop();
+    if (impl_->page) impl_->page->reset();
+}
+
+void LevelHud::controlled(bool on) { impl_->shared.controlled = on; }
 
 }  // namespace ui

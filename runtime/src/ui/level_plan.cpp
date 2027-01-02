@@ -767,10 +767,10 @@ void bar(Raster& to, const level_layout::Points& points, float unit) {
     to.fill(to.mask(shape, 2 * unit), 0x9C1C1C);
 }
 
-void dashes(Raster& to, const level_layout::Points& points, float unit) {
-    constexpr float kOn = 11, kOff = 8;
+void dashes(Raster& to, const level_layout::Points& points, float unit, float apart) {
+    const float on_for = 11 * unit * apart, off_for = 8 * unit * apart;
     Shape shape;
-    float left = kOn * unit;
+    float left = on_for;
     bool on = true;
     for (size_t i = 0; i < points.size(); i++) {
         const auto &a = points[i], &b = points[(i + 1) % points.size()];
@@ -780,21 +780,23 @@ void dashes(Raster& to, const level_layout::Points& points, float unit) {
             if (on) shape.push_back({{x, u, u}, {y, v, v}});
             left -= to_end - at;
             at = to_end;
-            if (left < .01f) on = !on, left = (on ? kOn : kOff) * unit;
+            if (left < .01f) on = !on, left = on ? on_for : off_for;
         }
     }
     to.fill(to.mask(shape, 2.9f * unit), kHalo, kHaloStrength);
     to.fill(to.mask(shape, 1.3f * unit), kPath);
 }
 
-void line(Raster& to, const level_layout::Points& way, level_layout::Line kind, float wide, int area, float unit) {
+void line(Raster& to, const level_layout::Points& way, level_layout::Line kind, float wide, int area, float unit, float apart) {
     const Tones& tones = kAreas[area];
     const auto draw = [&](float w, uint32_t colour) {
         Shape s;
         for (size_t i = 0; i + 1 < way.size(); i++) s.push_back({{way[i][0], way[i + 1][0], way[i + 1][0]}, {way[i][1], way[i + 1][1], way[i + 1][1]}});
         to.fill(to.mask(s, w / 2), colour);
     };
-    const auto along = [&](float step, const auto& put) {
+    const auto along = [&](float least, const auto& put) {
+        float step = least * apart;
+        while (step >= 2 * least) step /= 2;
         for (size_t i = 0; i + 1 < way.size(); i++) {
             const float dx = way[i + 1][0] - way[i][0], dy = way[i + 1][1] - way[i][1], far = std::max(.01f, std::hypot(dx, dy));
             for (float at = 0; at <= far; at += step) put(way[i][0] + dx * at / far, way[i][1] + dy * at / far, dx / far, dy / far);

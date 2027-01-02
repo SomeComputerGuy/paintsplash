@@ -5,12 +5,13 @@
 
 namespace ui::level_layout {
 
-const Level* find(const std::string& course) {
-    static const std::vector<Level> all = {
+// the table of all levels is built for each answer and goes again, so that only the level on the page is in memory
+std::shared_ptr<const Level> find(const std::string& course) {
+    std::vector<Level> all = {
 #include "level_layouts.inc"
     };
     const auto it = std::find_if(all.begin(), all.end(), [&](const Level& l) { return course == l.course; });
-    return it == all.end() ? nullptr : &*it;
+    return it == all.end() ? nullptr : std::make_shared<const Level>(std::move(*it));
 }
 
 Page moved(Page out, float k, float x, float y) {
