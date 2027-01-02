@@ -133,7 +133,7 @@ def drawing(run, home):
             print(m[0] if m else window + ": silent", flush=True)
         ok &= check("the visible game runs", speed["visible"] >= 5)
         ok &= check("the game keeps its speed while minimised", speed["minimised"] >= max(0.5 * speed["visible"], 4))
-    print("".join(l + "\n" for l in run.text().splitlines() if re.search(r"\[selftest\] frame|\[vk\] (device: |.*swapchain|the window)|\[window\]|\[mvk", l)), end="")
+    print("".join(l + "\n" for l in run.text().splitlines() if re.search(r"\[selftest\] frame|\[vk\] (device: |.*swapchain|the window)|\[window\]|\[gpu-clock\]|\[mvk", l)), end="")
     if not ok:
         run.show()
 
