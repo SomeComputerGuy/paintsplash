@@ -155,7 +155,8 @@ std::string language(const std::string& release) {
     if (chosen.size() == 2 && offered.find(chosen) != std::string::npos) return chosen;
     std::string found;
     if (SDL_Locale** all = SDL_GetPreferredLocales(nullptr)) {
-        if (all[0] && strlen(all[0]->language) == 2 && offered.find(all[0]->language) != std::string::npos) found = all[0]->language;
+        for (int i = 0; all[i] && found.empty(); i++)
+            if (strlen(all[i]->language) == 2 && offered.find(all[i]->language) != std::string::npos) found = all[i]->language;
         SDL_free(all);
     }
     return found.empty() ? offered.substr(0, 2) : found;
