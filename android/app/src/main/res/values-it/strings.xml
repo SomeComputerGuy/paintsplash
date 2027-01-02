@@ -142,8 +142,6 @@
     <string name="cs_select_hold">tenuto: il menu dell\'app</string>
     <string name="cs_taken_off">Senza tasto: %1$s</string>
     <string name="opt_cancel">Annulla</string>
-    <string name="opt_capture">Cattura un fotogramma</string>
-    <string name="opt_capture_hint">Per il debug: scritto nella cartella dell\'app</string>
     <string name="opt_controls">Comandi</string>
     <string name="opt_controls_edit">Modifica la disposizione su schermo</string>
     <string name="opt_controls_edit_hint">Sposta, ridimensiona e nascondi i tasti; regola l\'opacità</string>

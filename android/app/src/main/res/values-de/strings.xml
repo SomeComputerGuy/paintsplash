@@ -142,8 +142,6 @@
     <string name="cs_select_hold">gehalten: das Menü dieser App</string>
     <string name="cs_taken_off">Ohne Taste: %1$s</string>
     <string name="opt_cancel">Abbrechen</string>
-    <string name="opt_capture">Ein Bild aufzeichnen</string>
-    <string name="opt_capture_hint">Zur Fehlersuche: wird in den Ordner der App geschrieben</string>
     <string name="opt_controls">Steuerung</string>
     <string name="opt_controls_edit">Bildschirm-Layout bearbeiten</string>
     <string name="opt_controls_edit_hint">Tasten verschieben, in der Größe ändern und ausblenden; Deckkraft einstellen</string>

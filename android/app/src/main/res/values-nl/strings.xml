@@ -138,8 +138,6 @@
     <string name="cs_select_hold">ingehouden: het menu van deze app</string>
     <string name="cs_taken_off">Geen knop: %1$s</string>
     <string name="opt_cancel">Annuleren</string>
-    <string name="opt_capture">Frame vastleggen</string>
-    <string name="opt_capture_hint">Voor debuggen: weggeschreven naar de map van de app</string>
     <string name="opt_controls">Besturing</string>
     <string name="opt_controls_edit">Schermindeling bewerken</string>
     <string name="opt_controls_edit_hint">Knoppen verplaatsen, vergroten en verbergen; dekking instellen</string>

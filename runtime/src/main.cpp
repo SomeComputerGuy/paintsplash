@@ -49,7 +49,6 @@ bool driver_fallback();
 #include "recomp/loader.h"
 
 void mem_setup_heaps(uint32_t data_end, uint32_t mem2_end);
-void trace_dump(FILE* f, unsigned last);
 void mem_init_data_imports(uint32_t alloc_slot, uint32_t alloc_ex_slot, uint32_t free_slot);
 
 #ifndef _WIN32
@@ -383,10 +382,6 @@ static void crash_report(int sig, void* address, uintptr_t pc) {
     crash_write("\n--- last log lines ---\n", 24);
     log_ring_write(g_crash_fd, crash_ring_out);
     crash_log_close();
-    if (g_ppc_trace) {
-        FILE* f = fopen("trace_dump.txt", "w");
-        if (f) { trace_dump(f, 3000); fclose(f); crash_write("[trace] wrote trace_dump.txt\n", 29); }
-    }
 }
 
 static void install_crash_handler() {

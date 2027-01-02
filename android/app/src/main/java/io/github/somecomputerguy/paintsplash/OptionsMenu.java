@@ -1733,7 +1733,7 @@ final class OptionsMenu extends Dialog {
                 on -> a.setTaskPerf(on, this::fill));
         toggle(R.string.opt_detailed_log, R.string.opt_detailed_log_hint, modBool("detailed_log", false), on -> a.setBool("detailed_log", on));
         if (a.debuggable())
-            submenu(R.string.opt_capture, R.string.opt_capture_hint, "", () -> Native.setOption("capture", 1));
+            submenu("Capture a frame", "For debugging: written to the app's folder", "", () -> Native.setOption("capture", 1));
         group(R.string.opt_group_delete);
         deleteRow(R.string.opt_shaders, R.string.opt_shaders_hint, R.string.delete_save_go, a::askClearShaders);
     }

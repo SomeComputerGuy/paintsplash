@@ -90,7 +90,6 @@ namespace gfx {
 bool picture_wanted();
 uint64_t frame_count();
 void cache_progress(uint64_t out[4]);
-void request_tv_dump(const std::string& path, int frames_ahead);
 void request_tv_picture(std::function<void(std::vector<uint8_t>)> take);
 int pictures_pending();
 }
@@ -1299,7 +1298,6 @@ void set_auto_interval(int minutes) {
     g_auto_minutes = std::max(0, minutes);
     LOG("[savestate] auto save %s", minutes > 0 ? ("every " + std::to_string(minutes) + " min").c_str() : "off");
 }
-int auto_interval() { return g_auto_minutes.load(); }
 
 Result leave_outcome() { return g_leave_outcome.load(); }
 
@@ -1492,13 +1490,10 @@ void service(Cpu* c) {
 }
 
 static void take_requests() {
-    static const int dump = getenv("PAINTSPLASH_STATE_DUMP") ? atoi(getenv("PAINTSPLASH_STATE_DUMP")) : 0;
     if (int slot = g_save_req.load()) {
         if (do_save(slot, g_save_quiet)) {
             g_save_req.compare_exchange_strong(slot, 0);
             g_attempts = 0;
-            for (int k = 1; k <= dump; k++)
-                gfx::request_tv_dump("state_save" + std::to_string(slot) + "_" + std::to_string(k) + ".png", k);
         }
         return;
     }
@@ -1539,8 +1534,6 @@ static void take_requests() {
             g_load_count++;
             g_auto_played = 0;
             g_auto_retry = -1;
-            for (int k = 1; k <= dump; k++)
-                gfx::request_tv_dump("state_load" + std::to_string(s->slot) + "_" + std::to_string(k) + ".png", k);
         }
         set_start_hold(false);
     }

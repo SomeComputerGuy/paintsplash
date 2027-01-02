@@ -142,8 +142,6 @@
     <string name="cs_select_hold">maintenu : le menu de l\'app</string>
     <string name="cs_taken_off">Sans bouton : %1$s</string>
     <string name="opt_cancel">Annuler</string>
-    <string name="opt_capture">Capturer une image</string>
-    <string name="opt_capture_hint">Pour le débogage : écrite dans le dossier de l\'application</string>
     <string name="opt_controls">Commandes</string>
     <string name="opt_controls_edit">Modifier la disposition à l\'écran</string>
     <string name="opt_controls_edit_hint">Déplacer, redimensionner et masquer les boutons ; régler l\'opacité</string>

@@ -268,7 +268,6 @@ int32_t open_file(const std::string& gpath, const std::string& mode, uint32_t ou
         }
         if (save && !writable && gpath.ends_with("/data00.bin")) kept_saves::reads_save();
         f = fopen(hp.c_str(), m.c_str());
-        TRACE("[fs] open %s (%s) -> %s", gpath.c_str(), mode.c_str(), f ? "ok" : "not found");
         if (!f) { unlink(part.c_str()); note_save_failure(final_host); err = FS_NOT_FOUND; }
         // a written file (the saves): group read/write plus read for others, so a sync tool's copy of it stays readable
         // for this app (issue #70; no other app can enter files/ anyway)
@@ -322,7 +321,6 @@ int32_t open_dir(const std::string& gpath, uint32_t out_handle) {
         BlockingScope b;
         hp = host_path(gpath);
         d = opendir(hp.c_str());
-        TRACE("[fs] opendir %s -> %s", gpath.c_str(), d ? "ok" : "not found");
         struct stat st;
         if (!d) err = stat(hp.c_str(), &st) == 0 && !S_ISDIR(st.st_mode) ? FS_NOT_DIR : FS_NOT_FOUND;
     }

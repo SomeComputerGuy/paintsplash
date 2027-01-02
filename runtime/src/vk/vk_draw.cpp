@@ -63,7 +63,6 @@ constexpr uint32_t kSgPsTex = 1u << 1, kSgVsTex = 1u << 2, kSgScissor = 1u << 3;
 #include <cstdarg>
 #include <ctime>
 #include <deque>
-#include <map>
 #include <set>
 #include <sys/stat.h>
 #include <thread>
@@ -103,14 +102,6 @@ namespace gfx {
 bool compile_glsl_stage(const char* src, EShLanguage stage, std::vector<uint32_t>& spirv, std::string& log, bool relaxedPrecision = false);
 static float bitsf_(uint32_t u) { float f; memcpy(&f, &u, 4); return f; }
 
-static uint64_t g_log_frame = ~0ull, g_log_frame_end = 0;
-static bool g_log_init = [] {
-    if (const char* e = getenv("PAINTSPLASH_LOG_FRAME")) {
-        g_log_frame = strtoull(e, (char**)&e, 10);
-        g_log_frame_end = *e == '-' ? strtoull(e + 1, nullptr, 10) : g_log_frame;
-    }
-    return true;
-}();
 // capture: the next frame's draw log goes to captures/<time>/draws.log and every full-screen pass
 // (post-processing / deferred lighting) has its target dumped there
 static std::atomic<bool> g_capture_requested{false};
@@ -119,7 +110,7 @@ static std::string g_capture_dir;
 static FILE* g_capture_log = nullptr;
 void request_capture() { g_capture_requested = true; }
 static bool capturing() { return R.frame == g_capture_frame; }
-bool log_this_frame() { return capturing() || (R.frame >= g_log_frame && R.frame <= g_log_frame_end); }
+bool log_this_frame() { return capturing(); }
 static void dlog(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 static void dlog(const char* fmt, ...) {
     char line[4096];
@@ -135,8 +126,7 @@ static void dlog(const char* fmt, ...) {
 // called from swap() after R.frame advanced; returns the capture directory when this frame is captured
 const char* capture_begin_frame() {
     if (g_capture_log) { fclose(g_capture_log); g_capture_log = nullptr; }
-    static uint64_t envFrame = getenv("PAINTSPLASH_CAPTURE") ? strtoull(getenv("PAINTSPLASH_CAPTURE"), nullptr, 10) : ~0ull;
-    if (!g_capture_requested.exchange(false) && R.frame != envFrame) return nullptr;
+    if (!g_capture_requested.exchange(false)) return nullptr;
     char dir[64];
     time_t t = time(nullptr);
     strftime(dir, sizeof dir, "captures/%Y%m%d-%H%M%S", localtime(&t));
@@ -841,8 +831,6 @@ static uint32_t swappable_u16_count(const LatteParsedFetchShaderAttribute& a) {
 }
 
 static void swap_vertices(LatteFetchShader* fs, const uint32_t* strides) {
-    static const bool on = !getenv("PAINTSPLASH_NO_CPU_VTX_SWAP");
-    if (!on) return;
     for (auto& g : fs->bufferGroups) {
         const uint32_t stride = strides[g.attributeBufferIndex];
         if (!stride) continue;
@@ -1072,7 +1060,6 @@ struct Shader {
     Module* clampMod = nullptr;
     Module* lateMod = nullptr;                // stencil after discard on Arm's driver (late_stencil_variant)
     Module* rectMod = nullptr;                // for rectangles (rect_variant), made when the first is drawn
-    uint64_t srcHash = 0;
     struct SplitAttr {
         uint32_t semantic;
         int32_t location;
@@ -1269,17 +1256,6 @@ static void compile_shader(Shader* sh, bool defer = false) {
     // moire on the ground).
     if (sh->vertex) {
         if (size_t main = src.find("void main("); main != std::string::npos) src.insert(main, "invariant gl_Position;\n");
-    }
-    static const char* dumpKeys = getenv("PAINTSPLASH_DUMP_SHADER");
-    if (dumpKeys) {
-        char k[20];
-        snprintf(k, sizeof k, "%016llx", (unsigned long long)sh->key);
-        if (strstr(dumpKeys, k)) {
-            char name[48];
-            snprintf(name, sizeof name, "shader_%s.glsl", k);
-            if (FILE* f = fopen(name, "w")) { fputs(src.c_str(), f); fclose(f); }
-            LOG("[gfx] shader %s written to %s", k, name);
-        }
     }
     free_source(sh);
     std::string clampSrc;
@@ -2124,7 +2100,6 @@ static bool spare_bones(StringBuf*& source, const LatteFetchShader* fs) {
     return true;
 }
 
-static const int g_narrow_mode = getenv("PAINTSPLASH_NARROW_KEYS") ? atoi(getenv("PAINTSPLASH_NARROW_KEYS")) : 1;
 struct ProgramUnits {
     uint32_t count = 0;
     uint8_t unit[LATTE_NUM_MAX_TEX_UNITS];
@@ -2134,18 +2109,10 @@ struct ProgramUnits {
 static std::unordered_map<uint64_t, ProgramUnits> g_program_units;  // by the key's program part
 static std::unordered_map<uint64_t, Shader*> g_narrow_map[2];         // by narrow key: the first translation
 static inline std::unordered_map<uint64_t, Shader*>& active_narrow() { return g_narrow_map[fast_shaders() ? 1 : 0]; }
-static uint64_t g_narrow_reused = 0, g_narrow_checked = 0, g_narrow_differ = 0, g_translations = 0;
+static uint64_t g_narrow_reused = 0, g_translations = 0;
 
-struct NarrowParts {
-    uint32_t n = 0, count = 0;
-    uint32_t end[24];
-    const char* name[24];
-    void mark(const char* nm) { name[count] = nm; end[count++] = n; }
-};
-static uint32_t narrow_words(const uint32_t* regs, bool vertex, const ProgramUnits& u, const LatteFetchShader* fs, uint32_t* buf,
-                             NarrowParts& P) {
-    uint32_t& n = P.n;
-    n = 0;
+static uint32_t narrow_words(const uint32_t* regs, bool vertex, const ProgramUnits& u, const LatteFetchShader* fs, uint32_t* buf) {
+    uint32_t n = 0;
     auto put = [&](uint32_t reg, uint32_t count) {
         memcpy(&buf[n], &regs[reg], count * 4);
         n += count;
@@ -2156,7 +2123,6 @@ static uint32_t narrow_words(const uint32_t* regs, bool vertex, const ProgramUni
     if (vertex) {
         buf[n++] = fs ? (uint32_t)fs->key : 0;
         buf[n++] = fs ? (uint32_t)(fs->key >> 32) : 0;
-        P.mark("fetch shader");
         if (fs)
             for (const auto* groups : {&fs->bufferGroups, &fs->bufferGroupsInvalid})
                 for (const auto& g : *groups)
@@ -2171,7 +2137,6 @@ static uint32_t narrow_words(const uint32_t* regs, bool vertex, const ProgramUni
                         buf[n++] = ((uint32_t)at.ds[0]) | ((uint32_t)at.ds[1] << 3) |
                                    ((uint32_t)at.ds[2] << 6) | ((uint32_t)at.ds[3] << 9);
                     }
-        P.mark("attribute slots");
         for (uint32_t i = 0; i < 32; i++) {
             if (!(u.outputs & (1u << i))) continue;
             uint32_t sid = (regs[mmSPI_VS_OUT_ID_0 + i / 4] >> (8 * (i % 4))) & 0xFF, taken = 0xFF;
@@ -2184,7 +2149,6 @@ static uint32_t narrow_words(const uint32_t* regs, bool vertex, const ProgramUni
             buf[n++] = taken;
         }
         buf[n++] = regs[mmSPI_PS_IN_CONTROL_0] & 0x7FFF00;  // position input, parameter generation
-        P.mark("exported semantics");
         put(mmSPI_VS_OUT_CONFIG, 1);
         put(mmPA_CL_VS_OUT_CNTL, 1);
         put(REGADDR::PA_CL_VTE_CNTL, 1);
@@ -2193,31 +2157,22 @@ static uint32_t narrow_words(const uint32_t* regs, bool vertex, const ProgramUni
         put(REGADDR::VGT_PRIMITIVE_TYPE, 1);
         put(mmVGT_STRMOUT_EN, 1);
         put(mmVGT_STRMOUT_VTX_STRIDE_0, 4);
-        P.mark("vs registers");
     } else {
         put(mmSPI_PS_IN_CONTROL_0, 2);
         put(mmSPI_PS_INPUT_CNTL_0, numInputs);
-        P.mark("PS input table");
         put(mmCB_SHADER_MASK, 1);
         put(mmCB_SHADER_CONTROL, 1);
         put(REGADDR::CB_COLOR_CONTROL, 1);
-        P.mark("CB shader/color control");
         put(REGADDR::CB_TARGET_MASK, 1);
-        P.mark("CB_TARGET_MASK");
         put(mmCB_COLOR0_INFO, 8);
-        P.mark("CB_COLOR_INFO");
         for (int i = 0; i < 8; i++) buf[n++] = (regs[mmCB_COLOR0_BASE + i] & ~0xFFu) != 0;
-        P.mark("CB bases set");
         put(mmDB_SHADER_CONTROL, 1);
         put(mmSPI_INPUT_Z, 1);
         buf[n++] = regs[REGADDR::DB_DEPTH_CONTROL] & 0x83;
-        P.mark("depth registers");
         put(REGADDR::SX_ALPHA_TEST_CONTROL, 1);
-        P.mark("alpha test");
         put(REGADDR::PA_CL_VTE_CNTL, 1);
         put(REGADDR::PA_CL_CLIP_CNTL, 1);
         put(REGADDR::SQ_CONFIG, 1);
-        P.mark("ps other registers");
     }
     uint32_t cbBase[8];
     for (int i = 0; i < 8; i++) cbBase[i] = regs[mmCB_COLOR0_BASE + i] & ~0xFFu;
@@ -2237,44 +2192,14 @@ static uint32_t narrow_words(const uint32_t* regs, bool vertex, const ProgramUni
         if (u.sampler[j] < LATTE_NUM_MAX_TEX_UNITS)
             buf[n++] = regs[REGADDR::SQ_TEX_SAMPLER_WORD0_0 + (u.sampler[j] + samplerBase) * 3] & 0xF8000000;
     }
-    P.mark("used textures/samplers");
     return n;
 }
 static uint64_t narrow_key(const uint32_t* regs, bool vertex, const ProgramUnits& u, const LatteFetchShader* fs, uint64_t base,
                            const PsLink& link) {
     uint32_t buf[512];
-    NarrowParts P;
-    const uint32_t n = narrow_words(regs, vertex, u, fs, buf, P);
+    const uint32_t n = narrow_words(regs, vertex, u, fs, buf);
     uint64_t key = hash_bytes(buf, n * 4, base ^ 0x6E6172726F77ull);
     return vertex ? key : key ^ link.key * 37;
-}
-
-struct NarrowRef { std::vector<uint32_t> words; uint64_t linkKey, srcHash; };
-static std::unordered_map<uint64_t, NarrowRef> g_narrow_ref;
-static std::map<std::string, uint64_t> g_narrow_diff;
-static void narrow_diagnose(const uint32_t* regs, bool vertex, const ProgramUnits& u, const LatteFetchShader* fs, uint64_t base,
-                            uint64_t linkKey, uint64_t srcHash) {
-    uint32_t buf[512];
-    NarrowParts P;
-    const uint32_t n = narrow_words(regs, vertex, u, fs, buf, P);
-    auto it = g_narrow_ref.find(base);
-    if (it == g_narrow_ref.end()) {
-        g_narrow_ref.emplace(base, NarrowRef{std::vector<uint32_t>(buf, buf + n), linkKey, srcHash});
-        return;
-    }
-    const NarrowRef& r = it->second;
-    if (r.srcHash != srcHash) return;  // a different translation: rightly a different variant
-    const std::string stage = vertex ? "vs " : "ps ";
-    if (!vertex && r.linkKey != linkKey) g_narrow_diff[stage + "PS link"]++;
-    if (r.words.size() != n) {
-        g_narrow_diff[stage + "length"]++;
-        return;
-    }
-    for (uint32_t p = 0, i = 0; p < P.count; p++) {
-        bool d = false;
-        for (; i < P.end[p]; i++) d |= r.words[i] != buf[i];
-        if (d) g_narrow_diff[stage + P.name[p]]++;
-    }
 }
 
 static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetchShader* fs, uint64_t fsKey, const PsLink& link,
@@ -2300,46 +2225,44 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
     }
     uint64_t nkey = 0;
     Shader* twin = nullptr;  // the translation for the same narrow key
-    if (g_narrow_mode) {
-        if (auto pu = g_program_units.find(base); pu != g_program_units.end()) {
-            nkey = narrow_key(regs, vertex, pu->second, fs, base, link) ^ (anyInputs ? kAnyInputs : 0);
-            if (auto ni = narrow.find(nkey); ni != narrow.end()) twin = ni->second;
-        }
-        if (twin && g_narrow_mode == 1) {
-            // a shader of its own (its key in records, pipelines and exports as before) sharing the
-            // twin's translation, modules and layout (pipelines are keyed by modules: shared too)
-            double t0 = now_ms();
-            auto* a = new Shader();
-            a->key = key;
-            a->vertex = vertex;
-            a->dec = twin->dec;
-            a->mod = twin->mod;
-            a->dsl = twin->dsl;
-            a->bindings = twin->bindings;
-            a->dynamicUbos = twin->dynamicUbos;
-            a->varsRange = twin->varsRange;
-            a->plan = twin->plan;
-            memcpy(a->blockRange, twin->blockRange, sizeof a->blockRange);
-            a->state.store(twin->state.load());
-            a->clampWanted = twin->clampWanted;
-            a->clampMod = twin->clampMod;
-            a->rectMod = twin->rectMod;
-            a->lateMod = twin->lateMod;
-            a->gatherUnits = twin->gatherUnits;
-            a->discards = twin->discards;
-            a->writesDepth = twin->writesDepth;
-            a->takesAnyInputs = twin->takesAnyInputs;
-            a->effect = twin->effect;
-            a->splitAttrs = twin->splitAttrs;
-            a->spareBones = twin->spareBones;
-            shaders[key] = a;
-            hot = {key, a, fast};
-            mark_used(a);
-            cache_record_shader(regs, vertex, link, anyInputs);
-            g_narrow_reused++;
-            g_t_decompile += now_ms() - t0;
-            return a;
-        }
+    if (auto pu = g_program_units.find(base); pu != g_program_units.end()) {
+        nkey = narrow_key(regs, vertex, pu->second, fs, base, link) ^ (anyInputs ? kAnyInputs : 0);
+        if (auto ni = narrow.find(nkey); ni != narrow.end()) twin = ni->second;
+    }
+    if (twin) {
+        // a shader of its own (its key in records, pipelines and exports as before) sharing the
+        // twin's translation, modules and layout (pipelines are keyed by modules: shared too)
+        double t0 = now_ms();
+        auto* a = new Shader();
+        a->key = key;
+        a->vertex = vertex;
+        a->dec = twin->dec;
+        a->mod = twin->mod;
+        a->dsl = twin->dsl;
+        a->bindings = twin->bindings;
+        a->dynamicUbos = twin->dynamicUbos;
+        a->varsRange = twin->varsRange;
+        a->plan = twin->plan;
+        memcpy(a->blockRange, twin->blockRange, sizeof a->blockRange);
+        a->state.store(twin->state.load());
+        a->clampWanted = twin->clampWanted;
+        a->clampMod = twin->clampMod;
+        a->rectMod = twin->rectMod;
+        a->lateMod = twin->lateMod;
+        a->gatherUnits = twin->gatherUnits;
+        a->discards = twin->discards;
+        a->writesDepth = twin->writesDepth;
+        a->takesAnyInputs = twin->takesAnyInputs;
+        a->effect = twin->effect;
+        a->splitAttrs = twin->splitAttrs;
+        a->spareBones = twin->spareBones;
+        shaders[key] = a;
+        hot = {key, a, fast};
+        mark_used(a);
+        cache_record_shader(regs, vertex, link, anyInputs);
+        g_narrow_reused++;
+        g_t_decompile += now_ms() - t0;
+        return a;
     }
 
     auto* s = new Shader();
@@ -2392,34 +2315,19 @@ static Shader* get_shader_uncached(const uint32_t* regs, bool vertex, LatteFetch
         s->spareBones = spare_bones(s->dec->strBuf_shaderSource, fs);
     }
     g_translations++;
-    if (g_narrow_mode) {
-        auto pu = g_program_units.find(base);
-        if (pu == g_program_units.end()) {
-            ProgramUnits u;
-            u.count = s->dec->textureUnitListCount;
-            for (uint32_t j = 0; j < u.count; j++) {
-                u.unit[j] = s->dec->textureUnitList[j];
-                u.sampler[j] = s->dec->textureUnitSamplerAssignment[u.unit[j]];
-            }
-            u.outputs = s->dec->outputParameterMask;
-            pu = g_program_units.emplace(base, u).first;
+    auto pu = g_program_units.find(base);
+    if (pu == g_program_units.end()) {
+        ProgramUnits u;
+        u.count = s->dec->textureUnitListCount;
+        for (uint32_t j = 0; j < u.count; j++) {
+            u.unit[j] = s->dec->textureUnitList[j];
+            u.sampler[j] = s->dec->textureUnitSamplerAssignment[u.unit[j]];
         }
-        if (!nkey) nkey = narrow_key(regs, vertex, pu->second, fs, base, link) ^ (anyInputs ? kAnyInputs : 0);
-        if (g_narrow_mode == 2) {
-            const StringBuf* src = s->dec->strBuf_shaderSource;
-            s->srcHash = hash_bytes(src->c_str(), src->getLen());
-            narrow_diagnose(regs, vertex, pu->second, fs, base, link.key, s->srcHash);
-            if (twin) {
-                g_narrow_checked++;
-                if (twin->srcHash != s->srcHash || twin->clampWanted != s->clampWanted) {
-                    if (g_narrow_differ++ < 10)
-                        LOG("[gfx] narrow key check: %s shader %08X key %016llx translates differently from %016llx",
-                            vertex ? "vertex" : "pixel", addr, (unsigned long long)key, (unsigned long long)twin->key);
-                }
-            }
-        }
-        narrow.emplace(nkey, s);  // (the first translation stays)
+        u.outputs = s->dec->outputParameterMask;
+        pu = g_program_units.emplace(base, u).first;
     }
+    if (!nkey) nkey = narrow_key(regs, vertex, pu->second, fs, base, link) ^ (anyInputs ? kAnyInputs : 0);
+    narrow.emplace(nkey, s);  // (the first translation stays)
     create_set_layout(s);
     cache_record_shader(regs, vertex, link, anyInputs);
     g_t_decompile += now_ms() - t0;
@@ -5630,23 +5538,14 @@ void report_stats(double frames) {
         uint64_t jobs = g_game_jobs.exchange(0), wait = g_game_wait_us.exchange(0), run = g_game_run_us.exchange(0);
         uint64_t waitMax = g_game_wait_max_us.exchange(0), runMax = g_game_run_max_us.exchange(0);
         LOG("[gfx] last %.0f frames, game compiles: %llu (queue wait avg %.1f max %.1f ms, compile avg %.1f max %.1f ms); render "
-            "thread: translating %llu shaders %.2f ms/frame, background warm-up %.2f ms/frame; narrow keys (mode %d): %llu "
-            "translations reused, %llu checked, %llu differ", frames,
+            "thread: translating %llu shaders %.2f ms/frame, background warm-up %.2f ms/frame; narrow keys: %llu "
+            "translations reused", frames,
             (unsigned long long)jobs, jobs ? wait / 1000.0 / jobs : 0.0, waitMax / 1000.0, jobs ? run / 1000.0 / jobs : 0.0,
             runMax / 1000.0, (unsigned long long)(g_translations - lastTranslations), (g_t_decompile - lastDecompile) / frames,
-            (g_t_warm - lastWarm) / frames, g_narrow_mode, (unsigned long long)g_narrow_reused, (unsigned long long)g_narrow_checked,
-            (unsigned long long)g_narrow_differ);
+            (g_t_warm - lastWarm) / frames, (unsigned long long)g_narrow_reused);
         lastDecompile = g_t_decompile;
         lastWarm = g_t_warm;
         lastTranslations = g_translations;
-        if (!g_narrow_diff.empty()) {  // (cumulative) parts that tell same-translation variants apart
-            std::vector<std::pair<uint64_t, std::string>> v;
-            for (auto& [name, count] : g_narrow_diff) v.push_back({count, name});
-            std::sort(v.rbegin(), v.rend());
-            std::string line;
-            for (size_t i = 0; i < v.size() && i < 12; i++) line += " " + v[i].second + "=" + std::to_string(v[i].first);
-            LOG("[gfx] narrow key check, same translation but differing:%s", line.c_str());
-        }
     }
     extern uint64_t g_stat_full_checks, g_stat_uploads, g_stat_invalidates, g_stat_invalidated_surfaces, g_stat_texture_stale;
     LOG("[gfx] last %.0f frames: %llu full texture checks, %llu uploads, %llu invalidates marking %llu surfaces; %llu texture "
@@ -7315,29 +7214,7 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
     if (rp::enabled()) moving::note(regs, P, prim, count, indexType, indexAddr, baseVertex, instances, indices.type, vp, vsBind.hasVars ? g_last_vars[0][g_last_vars_cur[0]].data : kEmptyVars);
     if (rp::enabled()) between::note(regs, P, prim, count, indexType, indexAddr, baseVertex, instances, vp);
     if (title_texts::watching()) note_title_text(regs, ps, ptex);
-    static uint64_t dumpFrame = ~0ull;
-    static std::set<uint64_t> dumpDraws = [] {
-        std::set<uint64_t> d;
-        if (const char* e = getenv("PAINTSPLASH_DUMP_DRAWS")) {
-            char* p;
-            dumpFrame = strtoull(e, &p, 10);
-            while (*p == ':' || *p == ',') { p++; d.insert(strtoull(p, &p, 10)); }
-        }
-        return d;
-    }();
-    static uint32_t tracePS = 0;
-    static uint64_t traceFrom = 0, traceTo = ~0ull;
-    static bool traceInit = [] {
-        if (const char* e = getenv("PAINTSPLASH_TRACE_PS")) {
-            char* p;
-            tracePS = (uint32_t)strtoul(e, &p, 16);
-            if (*p == ':') { traceFrom = strtoull(p + 1, &p, 10); traceTo = *p == '-' ? strtoull(p + 1, nullptr, 10) : traceFrom; }
-        }
-        return true;
-    }();
-    (void)traceInit;
-    if (regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START] && ((tracePS && R.frame >= traceFrom && R.frame <= traceTo && (regs[mmSQ_PGM_START_PS] << 8) == tracePS) ||
-                                                 (capturing() && count <= 6))) {
+    if (capturing() && count <= 6 && regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START]) {
         uint32_t vb = regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START];
         uint32_t stride = (regs[mmSQ_VTX_ATTRIBUTE_BLOCK_START + 2] >> 11) & 0xFFFF;
         char line[1024];
@@ -7346,22 +7223,13 @@ static void record_draw(const uint32_t* regs, const Prepared& P, uint32_t prim, 
                  bitsf_(ld32(vb)), bitsf_(ld32(vb + 4)), bitsf_(ld32(vb + stride)), bitsf_(ld32(vb + stride + 4)),
                  bitsf_(ld32(vb + 2 * stride)), bitsf_(ld32(vb + 2 * stride + 4)), bitsf_(ld32(vb + 3 * stride)),
                  bitsf_(ld32(vb + 3 * stride + 4)));
-        if (capturing()) dlog("%s", line); else LOG("%s", line);
+        dlog("%s", line);
     }
     if (capturing() && count <= 6 && colors[0]) {  // full-screen pass
         char name[160];
         snprintf(name, sizeof name, "%s/draw_%04llu_PS%08X_CB%08X.png", g_capture_dir.c_str(), (unsigned long long)thisDraw,
                  regs[mmSQ_PGM_START_PS] << 8, regs[mmCB_COLOR0_BASE]);
         dump_texture(colors[0]->img, name, true, false);
-    }
-    if (R.frame == dumpFrame && dumpDraws.count(thisDraw)) {
-        char name[64];
-        snprintf(name, sizeof name, "draw_%llu_%llu.png", (unsigned long long)R.frame, (unsigned long long)thisDraw);
-        for (int ci = 0; ci < 8; ci++) if (colors[ci]) { dump_texture(colors[ci]->img, name, true, false); break; }
-        if (depth) {
-            snprintf(name, sizeof name, "draw_%llu_%llu_depth.png", (unsigned long long)R.frame, (unsigned long long)thisDraw);
-            dump_texture(depth->img, name, true, false);
-        }
     }
 }
 
@@ -8067,36 +7935,6 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         return;
     }
 
-    static const std::vector<std::pair<uint32_t, uint32_t>> skipTargets = [] {
-        std::vector<std::pair<uint32_t, uint32_t>> v;
-        const char* e = getenv("PAINTSPLASH_SKIP_TARGET");
-        unsigned a, b;
-        int n;
-        while (e && sscanf(e, "%ux%u%n", &a, &b, &n) == 2) {
-            v.push_back({a, b});
-            e += n;
-            if (*e != ',') break;
-            e++;
-        }
-        return v;
-    }();
-    if (!skipTargets.empty()) {
-        const Surface* t = colors[0] ? colors[0] : depth;
-        for (auto& [sw, sh] : skipTargets)
-            if (t && t->width == sw && t->height == sh) return;
-    }
-    static const std::vector<uint32_t> skipPS = [] {
-        std::vector<uint32_t> v;
-        for (const char* e = getenv("PAINTSPLASH_SKIP_PS"); e && *e;) {
-            char* end;
-            v.push_back((uint32_t)strtoul(e, &end, 16));
-            if (*end != ',') break;
-            e = end + 1;
-        }
-        return v;
-    }();
-    for (uint32_t a : skipPS)
-        if ((regs[mmSQ_PGM_START_PS] << 8) == a) return;
     if (pad_left_out(colors[0])) {
         mark_gpu_written(colors[0]);
         return;

@@ -43,11 +43,6 @@ HLE(nlibcurl, curl_global_cleanup) {}
 HLE(vpad, VPADRead) {
     // (chan, VPADStatus* buf, count, int32* error) -> samples written
     uint32_t chan = arg(c, 0), st = arg(c, 1), count = arg(c, 2), err = arg(c, 3);
-    static int trace = getenv("PAINTSPLASH_TRACE_VPAD") ? atoi(getenv("PAINTSPLASH_TRACE_VPAD")) : 0;
-    if (trace > 0) {
-        trace--;
-        LOG("[vpad] read from %s", guest_backtrace(c).c_str());
-    }
     if (chan != 0 || !st || (int32_t)count <= 0) {
         if (err) st32(err, (uint32_t)-2);  // VPAD_READ_INVALID_CONTROLLER
         ret(c, 0);
@@ -82,10 +77,6 @@ HLE(vpad, VPADRead) {
     for (int i = 0; i < 3; i++) stf32(st + 0x6C + i * 0x10, 1.0f);  // dir = identity
     // touch panel, raw coordinates as the hardware reports them (mapping from Cemu)
     static uint16_t last_tx = 0, last_ty = 0;
-    static const bool logTouch = getenv("PAINTSPLASH_TOUCH_LOG") != nullptr;
-    static bool lastTouch = false;
-    if (logTouch && p.touch != lastTouch) LOG("[touch] %s %.3f, %.3f", p.touch ? "down" : "up", p.tx, p.ty);
-    lastTouch = p.touch;
     if (p.touch) {
         last_tx = (uint16_t)(p.tx * 3883.0f + 92.0f);
         last_ty = (uint16_t)(4095.0f - p.ty * 3694.0f - 254.0f);
@@ -117,9 +108,6 @@ HLE(vpad, VPADGetTPCalibratedPointEx) {
 // (chan, uint8* pattern, uint8 length in bits): up to 120 steps of 1/120 s; length 0 stops
 HLE(vpad, VPADControlMotor) {
     uint32_t chan = arg(c, 0), pattern = arg(c, 1), bits = std::min<uint32_t>(arg(c, 2) & 0xFF, 120);
-    static const bool log_motion = getenv("PAINTSPLASH_MOTION_LOG") != nullptr;
-    if (log_motion && pattern && bits)
-        LOG("[rumble] %u bits: %02X %02X %02X %02X ...", bits, ld8(pattern), ld8(pattern + 1), ld8(pattern + 2), ld8(pattern + 3));
     uint8_t buf[15] = {};
     for (uint32_t i = 0; pattern && i < (bits + 7) / 8; i++) buf[i] = ld8(pattern + i);
     if (chan == 0) input::rumble(pattern ? buf : nullptr, pattern ? (int)bits : 0);

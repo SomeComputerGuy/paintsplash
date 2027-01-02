@@ -3972,7 +3972,6 @@ void request_builtin_frame_generation(int multiplier) {
     }
     g_fg_req_pending = true;
 }
-bool builtin_frame_generation() { return rp::enabled(); }
 
 void set_tv_aspect(int mode) {
     mode = std::clamp(mode, 0, kTaller);
@@ -4698,24 +4697,19 @@ void descriptor_cache_trim();
 static std::mutex g_tv_dump_mu;
 struct TvDump {
     uint64_t frame;
-    std::string path;
     TakePng take;
 };
 static std::vector<TvDump> g_tv_dumps;
 uint64_t frame_count() { return __atomic_load_n(&R.frame, __ATOMIC_RELAXED); }
-void request_tv_dump(const std::string& path, int frames_ahead) {
-    std::lock_guard<std::mutex> lk(g_tv_dump_mu);
-    g_tv_dumps.push_back({frame_count() + frames_ahead, path, {}});
-}
 void request_tv_picture(TakePng take) {
     std::lock_guard<std::mutex> lk(g_tv_dump_mu);
-    g_tv_dumps.push_back({frame_count(), {}, std::move(take)});
+    g_tv_dumps.push_back({frame_count(), std::move(take)});
 }
 static void service_tv_dumps() {
     std::lock_guard<std::mutex> lk(g_tv_dump_mu);
     for (auto it = g_tv_dumps.begin(); it != g_tv_dumps.end();)
         if (Screen& shown = (game_state::now() & game_state::kOffTv) && R.drc.img.image ? R.drc : R.tv; it->frame <= R.frame && shown.img.image) {
-            if (!dump_texture(shown.img, it->path.c_str(), true, shown.srgb, it->take) && it->take) it->take({});
+            if (!dump_texture(shown.img, "", true, shown.srgb, it->take)) it->take({});
             it = g_tv_dumps.erase(it);
         } else {
             ++it;
@@ -4998,10 +4992,6 @@ uint64_t g_inval_gen = 1;
 
 void invalidate(uint32_t flags, uint32_t addr, uint32_t size) {
     g_stat_invalidates++;
-    static int logged = 0;
-    static const bool logInval = getenv("PAINTSPLASH_LOG_INVALIDATE") != nullptr;
-    if (logInval && (flags & 0x2) && logged++ < 400)
-        LOG("[inval] frame %llu flags %X addr %08X size %X", (unsigned long long)R.frame, flags, addr, size);
     // GX2_INVALIDATE_MODE_TEXTURE (0x2): the CPU wrote texture data; force a full check of surfaces in
     // range on next use. Uniform/attribute/shader invalidations need nothing here (data is copied per draw).
     if (!(flags & 0x2)) return;

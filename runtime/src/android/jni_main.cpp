@@ -522,24 +522,10 @@ JNI_FN(void, compileCancel)(JNIEnv*, jclass) {
 // boots the runtime and starts the game (once per process)
 JNI_FN(void, start)(JNIEnv* env, jclass, jstring gameDir, jstring saveDir, jstring cacheDir, jstring workDir) {
     if (g_started.exchange(true)) return;
-    if (getenv("PAINTSPLASH_RECOMPILE_TEST")) {
-        // measuring the first-start compile instead of starting the game
-        std::string cache = jstr(env, cacheDir);
-        // (into a directory of its own: the code cache would already hold every module)
-        std::string game = jstr(env, gameDir), dir = cache.substr(0, cache.find_last_of('/')) + "/codecache_test";
-        std::thread([game, dir] {
-            std::vector<std::string> objects;
-            compile_code(game, dir, objects);
-        }).detach();
-        return;
-    }
     config::game_dir = jstr(env, gameDir);
     config::save_dir = jstr(env, saveDir);
     config::cache_dir = jstr(env, cacheDir);
     config::code_dir = config::cache_dir.substr(0, config::cache_dir.find_last_of('/')) + "/codecache";
-    // debug: the shader caches (records, SPIR-V, pipelines) in another folder, e.g. a fresh one to
-    // measure a first start while the usual one stays as it is (the game code's cache stays)
-    if (const char* e = getenv("PAINTSPLASH_SHADER_CACHE_DIR"); e && *e) config::cache_dir = e;
     std::string work = jstr(env, workDir);
     mkdir(config::save_dir.c_str(), 0777);  // umask decides: 0770, like the folders the Java side makes
     if (config::save_dir == work + "/save") {
@@ -748,7 +734,6 @@ JNI_FN(void, surroundDelay)(JNIEnv*, jclass, jint frames, jint buffer, jint unde
 
 JNI_FN(jint, getOption)(JNIEnv* env, jclass, jstring name) {
     std::string n = jstr(env, name);
-    if (n == "auto_state") return ss::auto_interval();
     if (n == "shuffled_game") return card_shuffle::of_this_game();
     if (n == "bloom_strength") return gfx::bloom_strength();
     if (n == "edge_smoothing") return gfx::edge_smoothing();
@@ -759,14 +744,9 @@ JNI_FN(jint, getOption)(JNIEnv* env, jclass, jstring name) {
     if (n == "sharp_shadows_left_out") return gfx::sharp_shadows_left_out();
     if (n == "hdr_offer") return (int)gfx::hdr_offer();
     if (n == "aniso") return gfx::aniso_enabled();
-    if (n == "title_once") return title_view::once();
     if (n == "vsync") return gfx::vsync();
-    if (n == "tv_aspect") return gfx::tv_aspect();
-    if (n == "drc_shape") return gfx::drc_shape();
     if (n == "picture_shape") return gfx::picture_shape();
     if (n == "gpu_timestamps") return gfx::dynamic_resolution_possible();
-    if (n == "dyn_res_min") return (int)lroundf(gfx::dynamic_resolution_min() * 100);
-    if (n == "fps_generated") return gfx::builtin_frame_generation() ? 1 : 0;
     if (n == "frozen") return gx2::frozen();
     return 0;
 }

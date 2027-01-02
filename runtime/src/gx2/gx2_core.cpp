@@ -172,10 +172,6 @@ static const bool g_irrelevant_filled = [] {
     return true;
 }();
 
-static const bool g_gen_stats = getenv("PAINTSPLASH_GEN_STATS") != nullptr;
-static uint64_t g_gen_ctx = 0, g_gen_ctx_calls = 0, g_gen_regs = 0;
-static std::unordered_map<uint32, uint64_t> g_gen_by_reg;
-
 // register writes: copies of a few words mostly (display lists set registers in groups of 1-6), so
 // short ones copy inline instead of calling memcpy
 __attribute__((always_inline)) static inline void copy_words(uint32* d, const uint32* v, uint32 n) {
@@ -195,10 +191,8 @@ __attribute__((always_inline)) static inline void copy_words(uint32* d, const ui
     default: break;
     }
 }
-// (file scope: no guard check on every call, as a function-local static has)
-static const bool g_coarse_gen = getenv("PAINTSPLASH_COARSE_SHADER_GEN") != nullptr;
 static bool shader_relevant(uint32 r, uint32 oldv, uint32 newv) {
-    if (!g_shader_reg_filter || g_coarse_gen) return true;
+    if (!g_shader_reg_filter) return true;
     const uint8_t* kind = g_shader_reg_kind;
     if (kind) return kind[r] == kShaderRegAlways || (kind[r] == kShaderRegCheck && g_shader_reg_filter(r, oldv, newv));
     return g_shader_reg_filter(r, oldv, newv);
@@ -217,10 +211,6 @@ __attribute__((noinline)) static void apply_changed(uint32 first, const uint32* 
         bool relevant = shader_relevant(r, g_regs[r], v[i]);
         if (relevant) {
             shader = true;
-            if (g_gen_stats) {
-                g_gen_regs++;
-                g_gen_by_reg[first + i]++;
-            }
         }
     }
     if (shader) g_shader_state_gen++;
@@ -239,17 +229,6 @@ __attribute__((noinline)) static void apply_changed(uint32 first, const uint32* 
     if (shader && g_shader_regs_changed) g_shader_regs_changed(first, n);
 }
 
-static uint64_t g_rs_calls, g_rs_words, g_rs_alu, g_rs_unchanged, g_rs_adjacent, g_rs_small[5], g_rs_prev_end;
-static void reg_stats(uint32 first, uint32 n, bool alu, bool unchanged) {
-    g_rs_calls++;
-    g_rs_words += n;
-    g_rs_alu += alu;
-    g_rs_unchanged += unchanged;
-    g_rs_adjacent += first == g_rs_prev_end;
-    g_rs_prev_end = first + n;
-    g_rs_small[n <= 1 ? 0 : n <= 2 ? 1 : n <= 4 ? 2 : n <= 8 ? 3 : 4]++;
-}
-
 static const uint32* g_loaded_context = nullptr;
 static void flush_shadow() {
     if (g_shadow && g_shadow == g_loaded_context) memcpy(g_shadow, g_regs, kNumRegs * sizeof(uint32));
@@ -259,7 +238,6 @@ __attribute__((always_inline)) static inline void apply_regs_now(uint32 first, c
     if (first > kNumRegs || n > kNumRegs - first) return;
     g_register_blocks.touch(first, n);
     if (first >= mmSQ_ALU_CONSTANT0_0 && first + n <= mmSQ_ALU_CONSTANT0_0 + 0x1000) {
-        if (g_gen_stats) reg_stats(first, n, true, false);
         if (first < mmSQ_ALU_CONSTANT0_0 + 0x400) g_alu_const_gen[1]++;
         if (first + n > mmSQ_ALU_CONSTANT0_0 + 0x400) g_alu_const_gen[0]++;
         copy_words(&g_regs[first], v, n);
@@ -269,27 +247,23 @@ __attribute__((always_inline)) static inline void apply_regs_now(uint32 first, c
     if ((first >= mmSQ_VTX_UNIFORM_BLOCK_START && first + n <= mmSQ_VTX_UNIFORM_BLOCK_START + 112) ||
         (first >= mmSQ_PS_UNIFORM_BLOCK_START && first + n <= mmSQ_PS_UNIFORM_BLOCK_START + 112) ||
         (first >= mmSQ_GS_UNIFORM_BLOCK_START && first + n <= mmSQ_GS_UNIFORM_BLOCK_START + 112)) {
-        if (g_gen_stats) reg_stats(first, n, false, false);
         copy_words(&g_regs[first], v, n);
         if (g_shadow && g_shadow != g_loaded_context) copy_words(&g_shadow[first], v, n);
         return;
     }
     if ((n == 3 || n == 7) && first >= mmSQ_VTX_ATTRIBUTE_BLOCK_START && first + n <= mmSQ_VTX_ATTRIBUTE_BLOCK_START + 112 &&
         (first - mmSQ_VTX_ATTRIBUTE_BLOCK_START) % 7 == 0 && g_regs[first + 2] == v[2]) {
-        if (g_gen_stats) reg_stats(first, n, false, false);
         copy_words(&g_regs[first], v, n);
         if (g_shadow && g_shadow != g_loaded_context) copy_words(&g_shadow[first], v, n);
         return;
     }
     uint32* r = &g_regs[first];
     if (n == 1 && r[0] == v[0]) {
-        if (g_gen_stats) reg_stats(first, 1, false, true);
         if (g_shadow && g_shadow != g_loaded_context) g_shadow[first] = v[0];
         return;
     }
     uint32 i = 0;
     while (i < n && r[i] == v[i]) i++;
-    if (g_gen_stats) reg_stats(first, n, false, i == n);
     if (i < n) apply_changed(first, v, n, i);
     if (g_shadow && g_shadow != g_loaded_context) copy_words(&g_shadow[first], v, n);
 }
@@ -391,7 +365,6 @@ static void render_thread_main() {
 }
 
 static bool g_pending_reads = true;  // (under g_q_mutex)
-static uint32 g_pending_ops = 0;
 static bool reads_guest(Op op) {
     switch (op) {
     case OP_NOP: case OP_SET_REGS: case OP_COPY_TO_SCAN: case OP_SET_CONTEXT: case OP_FLUSH:
@@ -408,10 +381,7 @@ static void enqueue2(Op op, bool hasHead, uint32 head, const uint32* payload, ui
     std::call_once(once, [] { pthread_detach(platform::deep_thread(render_thread_main)); });
     uint32 total = n + (hasHead ? 1 : 0);
     std::lock_guard<std::mutex> lk(g_q_mutex);
-    if (reads_guest(op)) {
-        g_pending_reads = true;
-        g_pending_ops |= 1u << (op & 31);
-    }
+    if (reads_guest(op)) g_pending_reads = true;
     size_t at = g_q_pending.size();
     g_q_pending.resize(at + 1 + total);
     uint32* w = g_q_pending.data() + at;
@@ -566,7 +536,6 @@ void execute(const uint32* words, uint32 count) {
 // register block and, as no shader-relevant register changes, the shader key lookups after it
 // (~3% of the render thread at 60 fps). Unknown again after a new context or a loaded save state.
 static void set_context(uint32 ctx) {
-    if (g_gen_stats) g_gen_ctx_calls++;
     if (!ctx) {
         flush_shadow();
         g_shadow = nullptr;
@@ -596,7 +565,6 @@ static void set_context(uint32 ctx) {
     g_alu_const_gen[0]++;
     g_alu_const_gen[1]++;
     g_draw_dirty_mask |= kSgOther;
-    if (g_gen_stats) g_gen_ctx++;
 }
 
 constexpr uint32 kColorBufferWords = 0x9C / 4, kDepthBufferWords = 0xAC / 4, kSurfaceWords = 0x74 / 4;
@@ -1154,20 +1122,11 @@ void draw_done(Cpu* c) {
     emit_host(OP_DRAW_DONE, {});
     static const bool lazy = !getenv("PAINTSPLASH_LAZY_DRAWDONE") || atoi(getenv("PAINTSPLASH_LAZY_DRAWDONE")) != 0;
     bool wait = true;
-    uint32 dbgOps = 0;
     if (lazy && g_render_thread) {
         std::lock_guard<std::mutex> lk(g_q_mutex);
         wait = g_pending_reads || g_fence_done < g_fence_issued;
-        dbgOps = g_pending_ops;
-        g_pending_ops = 0;
     }
     if (wait) render_sync();
-    static const int trace = getenv("PAINTSPLASH_TRACE_DRAWDONE") ? atoi(getenv("PAINTSPLASH_TRACE_DRAWDONE")) : 0;
-    static uint64_t calls = 0;
-    if (trace && calls++ % 600 < (uint64_t)trace)
-        LOG("[gx2] DrawDone %s %.2f ms (ops %X), from %s", wait ? "waited" : "no wait",
-            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(), dbgOps,
-            guest_backtrace(c).c_str());
     g_drawdone_calls++;
     g_drawdone_us += (uint64_t)std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - t0).count();
 }
@@ -1179,11 +1138,6 @@ HLE(gx2, GX2DrawDone) {
 HLE(gx2, GX2SwapScanBuffers) {
     title_view::put_back(c);
     ss::service(c);
-    static int trace = getenv("PAINTSPLASH_TRACE_SWAP") ? atoi(getenv("PAINTSPLASH_TRACE_SWAP")) : 0;
-    if (trace > 0) {
-        trace--;
-        LOG("[gx2] swap from %s", guest_backtrace(c).c_str());
-    }
     wait_for_flips([] { return g_pending_flips.size() <= 6; }, UINT64_MAX, true);
     mem_on_swap();
     drc_screen::on_swap();
@@ -1215,8 +1169,7 @@ HLE(gx2, GX2SwapScanBuffers) {
     }
     g_scan_copied = false;
     static const bool sched_stats = getenv("PAINTSPLASH_SCHED_STATS") != nullptr;
-    static const bool report_stats = sched_stats || g_gen_stats;
-    if (report_stats && g_swap_count % 300 == 1) {
+    if (sched_stats && g_swap_count % 300 == 1) {
         static auto last = std::chrono::steady_clock::now();
         auto now = std::chrono::steady_clock::now();
         double s = std::chrono::duration<double>(now - last).count();
@@ -1224,28 +1177,7 @@ HLE(gx2, GX2SwapScanBuffers) {
         LOG("[gx2] frame %llu, %.1f swaps/s, swap interval %u; GX2DrawDone %.1f/frame, %.1f ms/frame",
             (unsigned long long)g_swap_count, 300 / s, g_swap_interval, g_drawdone_calls.exchange(0) / 300.0,
             g_drawdone_us.exchange(0) / 300.0 / 1000.0);
-        if (sched_stats) threads::report_sched();
-        if (g_gen_stats) {
-            std::vector<std::pair<uint64_t, uint32>> top;
-            for (auto& [r, c] : g_gen_by_reg) top.push_back({c, r});
-            std::sort(top.rbegin(), top.rend());
-            std::string t;
-            for (size_t k = 0; k < top.size() && k < 8; k++) {
-                char b[32];
-                snprintf(b, sizeof b, " %04X:%.1f", top[k].second, top[k].first / 300.0);
-                t += b;
-            }
-            LOG("[gx2] per frame: set_context %.1f (loads %.1f), shader-relevant register bumps %.1f; by register%s", g_gen_ctx_calls / 300.0,
-                g_gen_ctx / 300.0, g_gen_regs / 300.0, t.c_str());
-            g_gen_ctx = g_gen_ctx_calls = g_gen_regs = 0;
-            g_gen_by_reg.clear();
-            LOG("[gx2] per frame: register commands %.0f (%.0f words; uniform constants %.0f, unchanged %.0f, adjacent to the previous %.0f; "
-                "by size 1:%.0f 2:%.0f 3-4:%.0f 5-8:%.0f more:%.0f)", g_rs_calls / 300.0, g_rs_words / 300.0, g_rs_alu / 300.0,
-                g_rs_unchanged / 300.0, g_rs_adjacent / 300.0, g_rs_small[0] / 300.0, g_rs_small[1] / 300.0, g_rs_small[2] / 300.0,
-                g_rs_small[3] / 300.0, g_rs_small[4] / 300.0);
-            g_rs_calls = g_rs_words = g_rs_alu = g_rs_unchanged = g_rs_adjacent = 0;
-            for (auto& k : g_rs_small) k = 0;
-        }
+        threads::report_sched();
     }
 }
 HLE(gx2, GX2GetSwapStatus) {
@@ -1296,11 +1228,6 @@ HLE(gx2, GX2WaitForVsync) {
     threads::park_sleep_until(deadline, preciseSleep);
     std::lock_guard<std::mutex> lk(g_flip_mutex);
     update_flips();
-    static const bool log_vsync = getenv("PAINTSPLASH_LOG_VSYNC") != nullptr;
-    static uint64_t calls = 0;
-    if (log_vsync && ++calls % 60 == 0)
-        LOG("[gx2] vsync %llu: swaps %llu flips %llu pending %zu", (unsigned long long)vsync_index(),
-            (unsigned long long)g_swap_count, (unsigned long long)g_flip_count, g_pending_flips.size());
 }
 
 // scan buffers: the game renders into its own color buffers and copies to "scan buffers";

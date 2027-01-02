@@ -27,7 +27,6 @@
 #include <android/set_abort_message.h>
 #endif
 
-bool g_trace_hle = getenv("PAINTSPLASH_TRACE_HLE") != nullptr;
 namespace config {
 std::string game_dir = "game";
 std::string save_dir = "save";
@@ -35,7 +34,6 @@ std::string cache_dir;
 std::string code_dir;
 }  // namespace config
 
-static std::mutex g_log_mutex;
 static constexpr int kLogRing = 200, kLogLine = 240;
 static char g_log_ring[kLogRing][kLogLine];
 static std::atomic<uint32_t> g_log_next{0};
@@ -52,13 +50,6 @@ static void log_write_records(const std::string& rec) {
         if (n == strlen(s)) platform::log_line(s);
         else platform::log_line(std::string(s, n).c_str());
     });
-}
-static bool log_sync() {
-    static const bool on = [] {
-        const char* e = getenv("PAINTSPLASH_LOG_SYNC");
-        return e && *e && strcmp(e, "0") != 0;
-    }();
-    return on;
 }
 static logq::Queue& log_queue() {
     static auto* q = [] {
@@ -84,18 +75,9 @@ void log_msg(const char* fmt, ...) {
     }
     va_end(ap2);
     const size_t len = n > 0 ? (size_t)n : 0;
-    if (log_sync()) {
-        std::lock_guard<std::mutex> lk(g_log_mutex);
-        ring_put(full, len);
-        std::string rec;
-        logq::Queue::append(rec, full, len);
-        log_write_records(rec);
-        return;
-    }
     log_queue().push(full, len, [&] { ring_put(full, len); });
 }
 bool log_flush() {
-    if (log_sync()) return true;
     return log_queue().flush();
 }
 
@@ -110,7 +92,6 @@ void end_process(int status) {
     _exit(status);
 }
 void log_crash_flush() {
-    if (log_sync()) return;
     std::string rec;
     if (!log_queue().try_take(rec) || rec.empty()) return;
     logq::Queue::each(rec, [&](const char* s, size_t n) {

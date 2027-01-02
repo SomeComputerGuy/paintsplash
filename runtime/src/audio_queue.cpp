@@ -33,8 +33,6 @@ float g_limit = 1.0f;
 std::atomic<bool> g_gamepad_sounds{true};
 std::atomic<float> g_gamepad_gain{1.0f};
 
-std::atomic<uint64_t> g_underrun{0}, g_dropped{0};
-
 FILE* g_dump = nullptr;
 uint32_t g_dump_frames = 0;
 int g_dump_channels = 0;  // those of the first sound written
@@ -113,7 +111,6 @@ void pull(int16_t* out, int frames, int channels) {
         for (uint32_t i = 0; i < n * channels; i++) out[i] = (int16_t)(out[i] * volume);
     if (n < (uint32_t)frames) {  // underrun: silence
         memset(out + n * channels, 0, (frames - n) * channels * sizeof(int16_t));
-        g_underrun += frames - n;
     }
     g_read.store(r + n, std::memory_order_release);
 }
@@ -144,7 +141,6 @@ void dump(const int16_t* pcm, int frames, int channels) {
 void put(const int16_t* pcm, int frames, int channels) {
     uint32_t w = g_write.load(std::memory_order_relaxed), r = g_read.load(std::memory_order_acquire);
     if (w - r + frames > kCapacity) {  // device stalled: drop rather than overwrite
-        g_dropped += frames;
         return;
     }
     for (int i = 0; i < frames; i++) {
@@ -162,11 +158,6 @@ int size() { return (int)(g_write.load(std::memory_order_acquire) - g_read.load(
 }  // namespace queue
 
 void flush() { g_flush = true; }
-
-void stats(uint64_t& underrun, uint64_t& dropped) {
-    underrun = g_underrun;
-    dropped = g_dropped;
-}
 
 void set_boost_db(int db) { g_boost = std::pow(10.0f, std::clamp(db, 0, 15) / 20.0f); }
 void set_muted(bool on) { g_muted = on; }

@@ -142,8 +142,6 @@
     <string name="cs_select_hold">удержание: меню приложения</string>
     <string name="cs_taken_off">Нет кнопки: %1$s</string>
     <string name="opt_cancel">Отмена</string>
-    <string name="opt_capture">Снять кадр</string>
-    <string name="opt_capture_hint">Для отладки: сохраняется в папку приложения</string>
     <string name="opt_controls">Управление</string>
     <string name="opt_controls_edit">Изменить раскладку на экране</string>
     <string name="opt_controls_edit_hint">Двигать, масштабировать и скрывать кнопки; менять прозрачность</string>

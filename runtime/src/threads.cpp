@@ -188,7 +188,6 @@ static uint32_t core_from_affinity(uint32_t mask, uint32_t fallback) {
     return (uint32_t)__builtin_ctz(mask);
 }
 
-bool g_trace_msg = getenv("PAINTSPLASH_TRACE_MSG") != nullptr;
 static std::mutex g_threads_mutex;
 static std::unordered_map<uint32_t, HostThread*> g_threads;  // by guest OSThread*
 static thread_local HostThread* t_self = nullptr;
@@ -289,7 +288,6 @@ static void core_wait(HostThread* t, std::unique_lock<std::mutex>& lk, uint32_t 
     static std::once_flag tick;
     std::call_once(tick, [] {
         std::thread(sched_tick_thread).detach();
-        if (getenv("PAINTSPLASH_WATCH_MEM")) std::thread(mem_watch_thread).detach();
     });
     std::chrono::steady_clock::time_point start{};
     bool has_start = false;
@@ -366,7 +364,7 @@ static void core_wait(HostThread* t, std::unique_lock<std::mutex>& lk, uint32_t 
     t->acquired = now;
     t->cpu.core = core;
     HostThread* next = best_ready(k);
-    g_core_preempt[core] = (next && next->prio < t->prio) || g_ppc_trace;  // (tracing: every entry, see ppc_entry)
+    g_core_preempt[core] = next && next->prio < t->prio;
     set_cpu_preempt(t->cpu, g_core_preempt[core] || t->resuming || g_entry_parks.load(std::memory_order_relaxed) != 0);
 }
 
@@ -390,8 +388,8 @@ static void core_leave(CoreSched& k, HostThread* t) {
     t->holds_core = false;
     if (g_sched_stats)
         t->held_ns += (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t->acquired).count();
-    g_core_preempt[t->held_core] = g_ppc_trace;
-    set_cpu_preempt(t->cpu, g_ppc_trace || t->resuming);
+    g_core_preempt[t->held_core] = 0;
+    set_cpu_preempt(t->cpu, t->resuming);
 }
 
 static void core_release(HostThread* t) {
@@ -468,19 +466,16 @@ static uint32_t resume_step(HostThread* t, Cpu* c, uint32_t fn, uint32_t size) {
     return ra;
 }
 
-// the device-recompiled code's entry check (recomp/ops.c ppcop_enter) only reads g_core_preempt;
-// while tracing is on, the flags stay set and the trace happens here
 // the thread's copy of the flags after the slow path: still set while its core's flag is (another
-// thread's turn, as before with the shared flag), it rebuilds a call chain, traces or may park
+// thread's turn, as before with the shared flag), it rebuilds a call chain or may park
 static void refresh_cpu_preempt(Cpu* c, HostThread* t) {
     const uint32_t core = c->core % kMaxCores;
     std::lock_guard<std::mutex> lk(g_sched[core].m);
-    set_cpu_preempt(*c, g_core_preempt[core] || g_ppc_trace || (t && t->resuming) ||
+    set_cpu_preempt(*c, g_core_preempt[core] || (t && t->resuming) ||
                             (g_entry_parks.load(std::memory_order_relaxed) != 0 && !(t && t->below_runs)));
 }
 static void core_yield(Cpu* c, uint32_t fn);
 extern "C" PPC_PRESERVE(preserve_most) uint32_t ppc_entry(Cpu* c, uint32_t fn, uint32_t size) {
-    if (__builtin_expect(g_ppc_trace, 0)) ppc_trace_enter(fn);
     HostThread* t = (HostThread*)c->thread;
     if (__builtin_expect(t && t->resuming, 0)) {
         uint32_t r = resume_step(t, c, fn, size);
@@ -519,8 +514,8 @@ static void core_yield(Cpu* c, uint32_t fn) {
     }
     CoreSched& k = g_sched[t->held_core];
     std::unique_lock<std::mutex> lk(k.m);
-    g_core_preempt[t->held_core] = g_ppc_trace;
-    set_cpu_preempt(t->cpu, g_ppc_trace || t->resuming);
+    g_core_preempt[t->held_core] = 0;
+    set_cpu_preempt(t->cpu, t->resuming);
     if (!park && !should_yield(k, t)) return;
     core_leave(k, t);
     const bool stays = t->core == t->held_core;
@@ -536,44 +531,6 @@ static void core_yield(Cpu* c, uint32_t fn) {
 // scheduler tick: requests time-slice / starvation preemption on cores that need it
 namespace threads { void report_sched(); }
 
-static void mem_watch_thread() {
-    platform::set_thread_name("mem watch");
-    struct W { bool deref; uint32_t a, off; uint32_t last; bool init = false; };
-    std::vector<W> ws;
-    const char* e = getenv("PAINTSPLASH_WATCH_MEM");
-    while (e && *e) {
-        W w{};
-        if (*e == '*') { w.deref = true; e++; }
-        char* p;
-        w.a = (uint32_t)strtoul(e, &p, 16);
-        if (*p == '+') w.off = (uint32_t)strtoul(p + 1, &p, 16);
-        ws.push_back(w);
-        e = *p == ',' ? p + 1 : p;
-        if (*p != ',') break;
-    }
-    for (;;) {
-        std::this_thread::sleep_for(std::chrono::microseconds(100));
-        for (auto& w : ws) {
-            uint32_t addr = w.deref ? ld32(w.a) + w.off : w.a + w.off;
-            if (!addr || (w.deref && ld32(w.a) == 0)) continue;
-            uint32_t v = ld32(addr);
-            if (w.init && v == w.last) continue;
-            std::string who;
-            {
-                std::lock_guard<std::mutex> lk(g_threads_mutex);
-                for (auto& [g, t] : g_threads) {
-                    char b[96];
-                    snprintf(b, sizeof b, " %s@%08X", mem::read_cstr(ld32(t->guest + osthread::kName)).c_str(), t->cpu.lr);
-                    who += b;
-                }
-            }
-            LOG("[memwatch] t=%.2fs %08X: %08X -> %08X |%s", timebase::now() / (double)timebase::kTicksPerSec, addr, w.last, v,
-                who.c_str());
-            w.last = v;
-            w.init = true;
-        }
-    }
-}
 static void sched_tick_thread() {
     platform::set_thread_name("sched tick");
     static const bool timed_stats = getenv("PAINTSPLASH_SCHED_STATS") && atoi(getenv("PAINTSPLASH_SCHED_STATS")) == 2;
@@ -596,8 +553,6 @@ static void sched_tick_thread() {
     }
 }
 
-static const bool g_log_longwait = getenv("PAINTSPLASH_LOG_LONGWAIT") != nullptr;
-static thread_local std::chrono::steady_clock::time_point t_block_start;
 static thread_local unsigned t_freeze_depth = 0;
 static thread_local unsigned t_freeze_failed = 0;
 
@@ -630,16 +585,9 @@ void report_sched() {
     LOG("[sched]%s", out.c_str());
 }
 void block_begin() {
-    if (g_log_longwait) t_block_start = std::chrono::steady_clock::now();
     if (t_self) core_release(t_self);
 }
 void block_end() {
-    if (g_log_longwait && t_self) {
-        double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t_block_start).count();
-        if (sec > 2.0)
-            LOG("[longwait] \"%s\" blocked %.1f s (lr %08X)", mem::read_cstr(ld32(t_self->guest + osthread::kName)).c_str(), sec,
-                t_self->cpu.lr);
-    }
     if (t_self && !t_self->retire.load() && !t_freeze_depth) core_acquire(t_self);  // (not while leaving its stack: no core needed)
 }
 bool ensure_core() {
@@ -1013,7 +961,6 @@ static void* thread_main(void* p) {
     }
     ht->cv.notify_all();
     if (detach) pthread_detach(pthread_self());
-    TRACE("[thread] %s exited with %08X", name.c_str(), ht->exit_value);
     return nullptr;
 }
 
@@ -1135,8 +1082,6 @@ Cpu* make_service_cpu(const char* name, uint32_t stack_size) {
 HLE(coreinit, OSCreateThread) {
     uint32_t t = arg(c, 0), entry = arg(c, 1), argc = arg(c, 2), argv = arg(c, 3), stack = arg(c, 4),
              stack_size = arg(c, 5), prio = arg(c, 6), attr = arg(c, 7);
-    TRACE("[thread] OSCreateThread(%08X, entry=%08X, stack=%08X+%X, prio=%d, attr=%X)", t, entry, stack, stack_size,
-          prio, attr);
     create_thread(t, entry, argc, argv, stack, stack_size, (int)prio, attr);
     ret(c, 1);
 }
@@ -1954,7 +1899,6 @@ static bool event_wait(uint32_t addr, const std::chrono::steady_clock::time_poin
 
 HLE(coreinit, OSInitEvent) {
     uint32_t e = arg(c, 0);
-    if (g_trace_msg) LOG("[evt] init %08X signaled=%u auto=%u lr=%08X", e, arg(c, 1), arg(c, 2), c->lr);
     HEvent* ev = lookup_event(e);
     {
         std::lock_guard<std::mutex> lk(ev->m);
@@ -1965,7 +1909,6 @@ HLE(coreinit, OSInitEvent) {
     st32(e, 0x65566E54);              // "eVnT"
 }
 HLE(coreinit, OSSignalEvent) {
-    if (g_trace_msg) LOG("[evt] signal %08X lr=%08X thread=%08X", arg(c, 0), c->lr, threads::current_thread());
     HEvent* ev = lookup_event(arg(c, 0));
     bool notify = false;
     {
@@ -1983,13 +1926,11 @@ HLE(coreinit, OSSignalEvent) {
     if (notify) ev->cv.notify_all();
 }
 HLE(coreinit, OSResetEvent) {
-    if (g_trace_msg) LOG("[evt] reset %08X lr=%08X", arg(c, 0), c->lr);
     HEvent* ev = lookup_event(arg(c, 0));
     std::lock_guard<std::mutex> lk(ev->m);
     ev->signaled = false;
 }
 HLE(coreinit, OSWaitEvent) {
-    if (g_trace_msg) LOG("[evt] wait %08X lr=%08X thread=%08X", arg(c, 0), c->lr, threads::current_thread());
     event_wait(arg(c, 0), nullptr);
 }
 HLE(coreinit, OSWaitEventWithTimeout) {
@@ -2012,7 +1953,6 @@ static bool guest_queue(uint32_t q) { return ld32(q + 0x2C) && ld32(q + 0x30); }
 
 HLE(coreinit, OSInitMessageQueue) {
     uint32_t q = arg(c, 0);
-    if (g_trace_msg) LOG("[msg] init q=%08X count=%u", q, arg(c, 2));
     HQueue* hq = g_queues.get(q);
     {
         std::lock_guard<std::mutex> lk(hq->m);
@@ -2026,9 +1966,6 @@ HLE(coreinit, OSSendMessage) {
     HQueue* q = g_queues.get(arg(c, 0));
     uint32_t m = arg(c, 1), flags = arg(c, 2);
     std::array<uint32_t, 4> msg{ld32(m), ld32(m + 4), ld32(m + 8), ld32(m + 12)};
-    if (g_trace_msg)
-        LOG("[msg] send q=%08X msg=%08X %08X flags=%X lr=%08X thread=%08X", arg(c, 0), msg[0], msg[1], flags, c->lr,
-            threads::current_thread());
     bool notify = false;
     {
         std::unique_lock<std::mutex> lk(q->m);
@@ -2060,7 +1997,6 @@ HLE(coreinit, OSReceiveMessage) {
     HQueue* q = g_queues.get(arg(c, 0));
     uint32_t m = arg(c, 1), flags = arg(c, 2);
     std::array<uint32_t, 4> msg;
-    if (g_trace_msg) LOG("[msg] recv q=%08X flags=%X lr=%08X thread=%08X", arg(c, 0), flags, c->lr, threads::current_thread());
     bool notify = false;
     {
         std::unique_lock<std::mutex> lk(q->m);
@@ -2668,11 +2604,6 @@ struct PlanItem {
 };
 static std::vector<PlanItem> g_plan;
 
-static bool rebuild_allowed() {
-    static const bool on = !getenv("PAINTSPLASH_STATE_REBUILD") || atoi(getenv("PAINTSPLASH_STATE_REBUILD")) != 0;
-    return on;
-}
-
 static int32_t sext_bits(uint32_t v, int bits) { return (int32_t)(v << (32 - bits)) >> (32 - bits); }
 
 static bool in_cave(uint32_t a) { return a >= packs::kCodeCave && a < packs::cave_end(); }
@@ -2818,7 +2749,6 @@ bool threads_ss_check(ss::Reader r, std::string& why) {
     std::lock_guard<std::mutex> lk(g_threads_mutex);
     std::unordered_map<uint32_t, const ThreadRec*> by;
     for (auto& t : recs) by[t.guest] = &t;
-    const bool rebuild = rebuild_allowed();
     char buf[240];
     std::string slow;  // why the fast way doesn't work (for the log)
     auto plan = [&](const ThreadRec& s, Action act, const char* reason, HostThread* t) {
@@ -2846,22 +2776,11 @@ bool threads_ss_check(ss::Reader r, std::string& why) {
         bool live_t = t && t->started && !t->exited;
         if (!live_s) {
             if (!live_t) continue;  // (created but not started, or exited: set by threads_ss_load)
-            if (!rebuild) {
-                snprintf(buf, sizeof buf, "thread %s: %s in the save, running now", threads::thread_name(t).c_str(),
-                         !s.started ? "not started" : "exited");
-                why = buf;
-                return false;
-            }
             if (t->wst.load() != kParked) { why = "thread " + threads::thread_name(t) + " is not parked"; return false; }
             if (!plan(s, ADrop, "is not running in the save", t)) return false;
             continue;
         }
         if (!live_t) {
-            if (!rebuild) {
-                snprintf(buf, sizeof buf, "thread %08X (running in the save) is not running yet", s.guest);
-                why = buf;
-                return false;
-            }
             if (!plan(s, AStart, "is not running yet", t)) return false;
             continue;
         }
@@ -2887,18 +2806,10 @@ bool threads_ss_check(ss::Reader r, std::string& why) {
             const std::string name = threads::thread_name(t), full = thread_chain::describe(name, d);
             reason = full.substr(std::string("thread " + name + " ").size());
         }
-        if (!rebuild) {
-            why = "thread " + threads::thread_name(t) + " " + reason;
-            return false;
-        }
         if (!plan(s, ARebuild, reason.c_str(), t)) return false;
     }
     for (auto& [g, t] : g_threads) {
         if (t->service || !t->started || t->exited || by.count(g)) continue;
-        if (!rebuild) {
-            why = "thread " + threads::thread_name(t) + " was created after the save and is running";
-            return false;
-        }
         if (t->wst.load() != kParked) { why = "thread " + threads::thread_name(t) + " is not parked"; return false; }
         PlanItem p;
         p.guest = g;

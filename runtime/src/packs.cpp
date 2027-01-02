@@ -552,23 +552,6 @@ extern "C" void paintsplash_pack_trace(Cpu* c, uint32_t addr) {
     uint32_t i = (addr - kCodeCave) / 4;
     if (i >= runs.size()) return;
     runs[i]++;
-    static const std::vector<uint32_t> at = [] {
-        std::vector<uint32_t> v;
-        if (const char* e = getenv("PAINTSPLASH_PACK_TRACE_AT"))
-            for (const char* p = e; *p;) {
-                char* q;
-                v.push_back((uint32_t)strtoul(p, &q, 16));
-                p = *q ? q + 1 : q;
-            }
-        return v;
-    }();
-    if (std::find(at.begin(), at.end(), addr) != at.end() && (runs[i] <= 5 || runs[i] % 150 == 0)) {
-        std::string m;
-        char b[24];
-        for (int r = 0; r < 32; r++)
-            if (r <= 12 || r >= 28) snprintf(b, sizeof b, " r%d=%08X", r, c->r[r]), m += b;
-        LOG("[packs] at %08X #%u:%s lr=%08X", addr, runs[i], m.c_str(), c->lr);
-    }
     auto now = std::chrono::steady_clock::now();
     if (now - last < std::chrono::seconds(5)) return;
     last = now;

@@ -142,8 +142,6 @@
     <string name="cs_select_hold">長押し：アプリメニュー</string>
     <string name="cs_taken_off">未割り当て：%1$s</string>
     <string name="opt_cancel">キャンセル</string>
-    <string name="opt_capture">フレームを保存</string>
-    <string name="opt_capture_hint">デバッグ用。アプリのフォルダへ書き出します。</string>
     <string name="opt_controls">操作</string>
     <string name="opt_controls_edit">タッチ配置を変える</string>
     <string name="opt_controls_edit_hint">ボタンの位置や大きさ、表示、不透明度を調整</string>

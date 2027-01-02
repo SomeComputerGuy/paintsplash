@@ -17,7 +17,6 @@ void set_test(bool on);                         // speaker_test.h: only its soun
 bool running();                                 // the device takes sound now
 int buffered_frames();                          // frames queued for the device
 int target_frames();                            // latency the producer should aim for
-void stats(uint64_t& underrun, uint64_t& dropped);  // frames of silence inserted / frames discarded
 void set_paused(bool paused, bool background);  // stops the device (the mix keeps running); 5.1 on Android goes on with silence and the menu's sound until the app is in the background
 void flush();                                   // drop what is queued (a save state was loaded)
 void set_boost_db(int db);

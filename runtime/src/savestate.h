@@ -108,7 +108,6 @@ void set_auto_interval(int minutes);    // 0: no auto saves
 // the memory Android has above its low-memory line (MainActivity, every 2 s); below min_headroom_mb (savestate.cpp, 96 MB)
 // a save isn't started: the capture's copies could get the game killed
 void set_memory_headroom(int mb);
-int auto_interval();
 enum class Result { None, Saved, Loaded, NoMemory, NotSaved, NotWritten, NotLoaded, UnkeptNoMemory, UnkeptNotSaved, UnkeptNotWritten };
 Result leave_outcome();                 // of the last save_on_leave: None while it goes on, then Saved, NoMemory, NotSaved (the game was busy) or NotWritten
 struct LastResult {

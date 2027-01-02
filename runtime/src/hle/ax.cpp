@@ -37,7 +37,6 @@ constexpr int kMaxVoices = 96;
 constexpr int kSamples = 96;       // per frame at 32 kHz
 constexpr int kSamples48 = 144;    // per frame at 48 kHz
 constexpr int kTvChannels = 6, kBuses = 4, kAuxBuses = 3;
-constexpr auto kFramePeriod = std::chrono::microseconds(3000);
 
 // AXVPB (guest) offsets
 constexpr uint32_t kVpbIndex = 0x00, kVpbState = 0x04, kVpbPriority = 0x1C, kVpbCallback = 0x20, kVpbUser = 0x24,
@@ -104,7 +103,6 @@ struct FrameThread {
 };
 FrameThread g_frame_thread;
 ChMix g_drc_main[kMaxVoices][2];
-bool g_drc_logged[kMaxVoices];
 struct ProtEntry {
     uint32_t thread = 0;
     int32_t count = 0;
@@ -270,8 +268,6 @@ bool g_six = false;                   // this frame goes out as 5.1
 float g_stream_bus[2][kSamples];      // the part of the TV's main bus (L/R) that comes from streams
 ax_resample::UpHistory g_stream_hist[2] = {};
 surround_mix::State g_surround;
-double g_sfx_energy = 0;   // stats: output of non-stream voices
-uint32_t g_sfx_started = 0;
 
 void mix_into(const float* in, float* out, ChMix& m) {
     float vol = m.vol / 32768.0f;
@@ -312,37 +308,7 @@ float library_gain(const Voice& v) {
     return 1.0f / std::sqrt(surround_mix::library_turned_down(power[0], power[1]));
 }
 
-bool voice_stats_on() {
-    static const bool on = getenv("PAINTSPLASH_AX_STATS") != nullptr;
-    return on;
-}
-
-void log_stats() {
-    static int frame = 0;
-    if (!voice_stats_on() || ++frame % 333) return;
-    int n = 0, fmt[3] = {}, filt[5] = {}, loops = 0, streams = 0;
-    for (Voice& v : g_voices) {
-        if (!v.acquired || v.state != 1) continue;
-        n++;
-        fmt[v.format == ADPCM ? 0 : v.format == PCM16 ? 1 : 2]++;
-        filt[v.filter]++;
-        loops += v.loop != 0;
-        streams += v.type == 1;
-    }
-    uint64_t ur, dr;
-    audio::stats(ur, dr);
-    LOG("[ax] device queue %d frames, underrun %llu, dropped %llu", audio::buffered_frames(), (unsigned long long)ur,
-        (unsigned long long)dr);
-    LOG("[ax] sfx started %u, sfx mean level %.1f", g_sfx_started, g_sfx_energy / (333.0 * kSamples));
-    g_sfx_energy = 0;
-    LOG("[ax] %d playing: adpcm %d pcm16 %d pcm8 %d | tap %d linear %d none %d tap 12k %d tap 8k %d | looping %d stream %d | aux cb %d%d%d final mix %d%d",
-        n, fmt[0], fmt[1], fmt[2], filt[0], filt[1], filt[2], filt[3], filt[4], loops, streams, !!g_aux_cb[0], !!g_aux_cb[1], !!g_aux_cb[2],
-        !!g_final_mix_cb[0], !!g_final_mix_cb[1]);
-}
-
 void process_voices() {
-    log_stats();
-    const bool stats = voice_stats_on();
     const float music = sound_volume::music();
     memset(g_tv_bus, 0, sizeof g_tv_bus);
     memset(g_gamepad_only, 0, sizeof g_gamepad_only);
@@ -365,11 +331,6 @@ void process_voices() {
         if (g_six)
             if (const float gain = library_gain(v); gain != 1.0f)
                 for (float& s : buf) s *= gain;
-        if (stats && v.type == 0) {
-            float tv = 0;
-            for (int ch = 0; ch < 2; ch++) tv += v.tv[ch][0].vol / 32768.0f;
-            for (int i = 0; i < kSamples; i++) g_sfx_energy += std::fabs(buf[i] / 256.0f) * tv;
-        }
         if (g_six && is_stream(v))
             for (int c = 0; c < 2; c++) {
                 ChMix m = v.tv[c][0];
@@ -385,11 +346,6 @@ void process_voices() {
         // on the GamePad alone: into the output too (a sound on both isn't doubled)
         ChMix* pad = g_drc_main[&v - g_voices];
         if (!on_tv && (pad[0].vol || pad[0].delta || pad[1].vol || pad[1].delta)) {
-            static const bool trace = getenv("PAINTSPLASH_AX_GAMEPAD_TRACE") != nullptr;
-            if (trace && !g_drc_logged[&v - g_voices]) {
-                g_drc_logged[&v - g_voices] = true;
-                LOG("[ax-pad] voice %d samples %08X format %u vol %u/%u", int(&v - g_voices), v.samples, v.format, pad[0].vol, pad[1].vol);
-            }
             for (int ch = 0; ch < 2; ch++) mix_into(buf, g_gamepad_only[ch], pad[ch]);
         }
         if (!v.state) st32(v.vpb + kVpbState, 0);
@@ -652,7 +608,6 @@ void voice_reset_locked(Voice& v, uint32_t prio, uint32_t cb, uint32_t cb_ex, ui
     v = Voice{};
     memset(g_older[&v - g_voices], 0, sizeof g_older[0]);
     g_drc_main[idx][0] = ChMix{}; g_drc_main[idx][1] = ChMix{};
-    g_drc_logged[idx] = false;
     g_voice_prot[idx] = ProtEntry{}; g_voice_seq[idx] = g_voice_seq_next++;
     v.vpb = vpb;
     v.acquired = true;
@@ -944,96 +899,17 @@ HLE(snd_core, AXRmtGetSamplesLeft) { ret(c, 0); }
 HLE(snd_core, AXRmtGetSamples) { ret(c, 0); }
 HLE(snd_core, AXRmtAdvancePtr) { ret(c, 0); }
 
-// sound trace window, started by the capture key (input thread) and read by AX calls
-static std::mutex g_sound_trace_mutex;
-static FILE* g_sound_trace = nullptr;
-static uint64_t g_sound_trace_end = 0;
-namespace ax {
-void start_sound_trace(const char* path, double seconds) {
-    std::lock_guard<std::mutex> lk(g_sound_trace_mutex);
-    if (g_sound_trace) fclose(g_sound_trace);
-    g_sound_trace = fopen(path, "w");
-    g_sound_trace_end = timebase::now() + (uint64_t)(seconds * timebase::kTicksPerSec);
-    if (g_sound_trace) {
-        fprintf(g_sound_trace, "# voice starts for %.0f s (time, frame phase, voice, sample data, guest call chain)\n", seconds);
-        fflush(g_sound_trace);
-    }
-    LOG("[ax] recording sound activity to %s", path);
-}
-}  // namespace ax
-
-static void trace_voice_start(Cpu* c, uint32_t voice_addr, uint32_t samples) {
-    std::lock_guard<std::mutex> lk(g_sound_trace_mutex);
-    if (g_sound_trace && timebase::now() > g_sound_trace_end) {
-        fclose(g_sound_trace);
-        g_sound_trace = nullptr;
-        LOG("[ax] sound trace written");
-    }
-    if (!g_sound_trace) return;
-    fprintf(g_sound_trace, "%10.3f ms  voice %08X samples %08X  %s\n",
-            timebase::now() * 1000.0 / timebase::kTicksPerSec, voice_addr, samples, guest_backtrace(c, 9).c_str());
-    fflush(g_sound_trace);
-}
-
-enum { kAxStatCount = 16 };
-static const char* kAxStatNames[kAxStatCount] = {"AXAcquireVoiceEx", "AXFreeVoice", "AXSetVoiceState", "AXSetVoiceOffsets", "AXSetVoiceLoop", "AXSetVoiceEndOffsetEx", "AXSetVoiceLoopOffsetEx", "AXSetVoiceSrcRatio", "AXSetVoiceSrc", "AXSetVoiceVe", "AXSetVoiceDeviceMix", "AXSetVoiceAdpcm", "AXSetVoiceAdpcmLoop", "AXSetVoiceType", "AXSetVoicePriority", "AXAcquireVoice"};
-static std::atomic<uint32_t> g_ax_stats[kAxStatCount];
-static void ax_stat(int i) {
-    if (!voice_stats_on()) return;
-    g_ax_stats[i]++;
-    static std::atomic<uint64_t> t0{timebase::now()};
-    uint64_t t = timebase::now(), s0 = t0.load();
-    if (t - s0 > 5 * timebase::kTicksPerSec && t0.compare_exchange_strong(s0, t)) {
-        char buf[600];
-        int n = snprintf(buf, sizeof buf, "[ax] calls/s:");
-        for (int k = 0; k < kAxStatCount; k++) {
-            uint32_t v = g_ax_stats[k].exchange(0);
-            if (v) n += snprintf(buf + n, sizeof buf - n, " %s=%.1f", kAxStatNames[k] + 2, v * (double)timebase::kTicksPerSec / (double)(t - s0));
-        }
-        LOG("%s", buf);
-    }
-}
-
-static void sound_trace_env() {
-    static bool done = false;
-    if (done) return;
-    done = true;
-    if (const char* e = getenv("PAINTSPLASH_SOUND_TRACE")) ax::start_sound_trace(e, 60.0);
-}
-
 HLE(snd_core, AXAcquireVoiceEx) {
-    ax_stat(0);
-    sound_trace_env();
-    {
-        static const bool rate = getenv("PAINTSPLASH_VOICE_RATE") != nullptr;
-        if (rate) {
-            static uint64_t n = 0, t0 = timebase::now();
-            n++;
-            uint64_t t = timebase::now();
-            if (t - t0 > 5 * timebase::kTicksPerSec) {
-                LOG("[ax] %.1f voices/s", n * (double)timebase::kTicksPerSec / (double)(t - t0));
-                n = 0;
-                t0 = t;
-            }
-        }
-        static int trace = getenv("PAINTSPLASH_TRACE_VOICE") ? atoi(getenv("PAINTSPLASH_TRACE_VOICE")) : 0;
-        if (trace > 0) {
-            trace--;
-            LOG("[ax] acquire voice %s", guest_backtrace(c, 7).c_str());
-        }
-    }
     uint32_t vpb = ax_acquire(c, arg(c, 0), 0, arg(c, 1), arg(c, 2));
     if (vpb) ret(c, vpb);
     else { LOG("[ax] out of voices"); ret(c, 0); }
 }
 HLE(snd_core, AXAcquireVoice) {
-    ax_stat(15);
     uint32_t vpb = ax_acquire(c, arg(c, 0), arg(c, 1), 0, arg(c, 2));
     if (vpb) ret(c, vpb);
     else { LOG("[ax] out of voices"); ret(c, 0); }
 }
 HLE(snd_core, AXFreeVoice) {
-    ax_stat(1);
     std::lock_guard<std::mutex> lk(g_ax_mutex);
     if (Voice* v = voice(arg(c, 0))) {
         g_voice_prot[v - g_voices] = ProtEntry{};
@@ -1043,26 +919,19 @@ HLE(snd_core, AXFreeVoice) {
     }
 }
 HLE(snd_core, AXSetVoiceState) {
-    ax_stat(2);
     std::lock_guard<std::mutex> lk(g_ax_mutex);
     Voice* v = voice(arg(c, 0));
     if (v) {
-        if (v->state != 1 && (arg(c, 1) & 0xFFFF) == 1) {
-            if (v->type == 0) g_sfx_started++;
-            trace_voice_start(c, arg(c, 0), v->samples);
-        }
         uint32_t state = arg(c, 1) & 0xFFFF; bool changed = v->state != state;
         v->state = state; st32(v->vpb + kVpbState, v->state);
         if (changed) { mark_voice(v); if (!state) st32(v->vpb + 0x2C, 1); }
     }
 }
 HLE(snd_core, AXSetVoiceType) {
-    ax_stat(13);
     std::lock_guard<std::mutex> lk(g_ax_mutex);
     if (Voice* v = voice_set(arg(c, 0))) v->type = (uint16_t)arg(c, 1);
 }
 HLE(snd_core, AXSetVoiceOffsets) {
-    ax_stat(3);
     // AXPBOFFSET: +0 format, +2 loop, +4 loopOffset, +8 endOffset, +C currentOffset, +10 samples (relative to samples)
     std::lock_guard<std::mutex> lk(g_ax_mutex);
     Voice* v = voice_set(arg(c, 0));
@@ -1071,7 +940,6 @@ HLE(snd_core, AXSetVoiceOffsets) {
     v->format = ld16(o);
     v->loop = ld16(o + 2);
     v->samples = ld32(o + 0x10);
-    trace_voice_start(c, arg(c, 0), v->samples);  // new sample data on a voice = a (re)started sound
     uint32_t b = base_units(v->format, v->samples);
     v->loop_abs = b + ld32(o + 4);
     v->end_abs = b + ld32(o + 8);
@@ -1083,13 +951,11 @@ HLE(snd_core, AXGetVoiceOffsets) {
     if (Voice* v = voice(arg(c, 0))) write_offsets(*v, arg(c, 1));
 }
 HLE(snd_core, AXSetVoiceLoop) {
-    ax_stat(4);
     std::lock_guard<std::mutex> lk(g_ax_mutex);
     if (Voice* v = voice_set(arg(c, 0))) { v->loop = (uint16_t)arg(c, 1); write_offsets(*v); }
 }
 // "Ex" offsets are relative to a new sample base
 HLE(snd_core, AXSetVoiceEndOffsetEx) {
-    ax_stat(5);
     std::lock_guard<std::mutex> lk(g_ax_mutex);
     if (Voice* v = voice_set(arg(c, 0))) {
         v->samples = arg(c, 2);
@@ -1098,7 +964,6 @@ HLE(snd_core, AXSetVoiceEndOffsetEx) {
     }
 }
 HLE(snd_core, AXSetVoiceLoopOffsetEx) {
-    ax_stat(6);
     std::lock_guard<std::mutex> lk(g_ax_mutex);
     if (Voice* v = voice_set(arg(c, 0))) {
         v->samples = arg(c, 2);
@@ -1180,7 +1045,6 @@ HLE(snd_core, AXCheckVoiceOffsets) {
     ret(c, high(ld32(o + 4)) == high(ld32(o + 8)) && high(ld32(o + 8)) == high(ld32(o + 0xC)) ? 1 : 0);
 }
 HLE(snd_core, AXSetVoiceSrcRatio) {
-    ax_stat(7);
     std::lock_guard<std::mutex> lk(g_ax_mutex);
     Voice* v = voice(arg(c, 0));
     if (v) {
@@ -1190,7 +1054,6 @@ HLE(snd_core, AXSetVoiceSrcRatio) {
     ret(c, 0);
 }
 HLE(snd_core, AXSetVoiceSrc) {
-    ax_stat(8);
     // AXPBSRC: +0 ratioHi, +2 ratioLo, +4 currentFrac, +6 history[4]
     std::lock_guard<std::mutex> lk(g_ax_mutex);
     uint32_t s = arg(c, 1);
@@ -1210,7 +1073,6 @@ HLE(snd_core, AXSetVoiceSrcType) {
     }
 }
 void ax_set_voice_ve(uint32_t vpb, uint16_t vol, int16_t delta) {
-    ax_stat(9);
     std::lock_guard<std::mutex> lk(g_ax_mutex);
     if (Voice* v = voice_set(vpb)) {
         v->ve_vol = vol;
@@ -1218,7 +1080,6 @@ void ax_set_voice_ve(uint32_t vpb, uint16_t vol, int16_t delta) {
     }
 }
 void ax_set_voice_tv_mix(uint32_t vpb, const uint16_t vol[6][4], const int16_t delta[6][4]) {
-    ax_stat(10);
     std::lock_guard<std::mutex> lk(g_ax_mutex);
     Voice* v = voice(vpb);
     if (!v) return;
@@ -1235,7 +1096,6 @@ HLE(snd_core, AXSetVoiceVe) {
     ax_set_voice_ve(vpb, ld16(ve), (int16_t)ld16(ve + 2));
 }
 HLE(snd_core, AXSetVoiceDeviceMix) {
-    ax_stat(10);
     // (vpb, device, deviceIndex, AXCHMIX* mix): per channel, 4 buses of {vol u16, delta s16}
     std::lock_guard<std::mutex> lk(g_ax_mutex);
     Voice* v = voice(arg(c, 0));
@@ -1261,7 +1121,6 @@ HLE(snd_core, AXSetVoiceDeviceMix) {
     ret(c, 0);
 }
 HLE(snd_core, AXSetVoiceAdpcm) {
-    ax_stat(11);
     // AXPBADPCM: a[16], gain, pred_scale, yn1, yn2
     std::lock_guard<std::mutex> lk(g_ax_mutex);
     uint32_t a = arg(c, 1);
@@ -1273,7 +1132,6 @@ HLE(snd_core, AXSetVoiceAdpcm) {
     }
 }
 HLE(snd_core, AXSetVoiceAdpcmLoop) {
-    ax_stat(12);
     // AXPBADPCMLOOP: loop_pred_scale, loop_yn1, loop_yn2
     std::lock_guard<std::mutex> lk(g_ax_mutex);
     uint32_t a = arg(c, 1);
@@ -1338,7 +1196,6 @@ HLE(snd_core, AXComputeLpfCoefs) {
     st16(arg(c, 2), r);
 }
 HLE(snd_core, AXSetVoicePriority) {
-    ax_stat(14);
     std::lock_guard<std::mutex> lk(g_ax_mutex);
     if (Voice* v = voice(arg(c, 0))) { st32(v->vpb + kVpbPriority, arg(c, 1)); g_voice_seq[v - g_voices] = g_voice_seq_next++; }
 }

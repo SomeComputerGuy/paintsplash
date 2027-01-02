@@ -53,7 +53,6 @@ void tv_physical(uint32_t& w, uint32_t& h);
 uint32_t drc_physical();
 // dynamic resolution's lowest scale, 0 = off (vk_dynres.cpp)
 void set_dynamic_resolution_min(float min);
-float dynamic_resolution_min();
 bool dynamic_resolution_possible();
 bool vsync_usual();
 bool vsync_off_tears();
@@ -66,7 +65,6 @@ void set_memory_threshold(int mb);  // Android's low-memory line itself (dynres 
 void request_frame_generation(bool on, const char* dll, bool quality, float flowScale, int multiplier, bool uiDetection);
 // built-in in-between frames (reproj.cpp): 0 off, 1 or 2 for 60 fps, 4 for 120 fps; it goes before LSFG
 void request_builtin_frame_generation(int multiplier);
-bool builtin_frame_generation();
 
 // how the TV picture fills its area: 0 original aspect ratio (bars), 1 stretched, 2 filled (cut), 3 more of the scene: above and below up to 16:10, at the sides up to 21.5:9
 void set_tv_aspect(int mode);

@@ -146,8 +146,6 @@
     <string name="cs_select_hold">held: this app\'s menu</string>
     <string name="cs_taken_off">No button: %1$s</string>
     <string name="opt_cancel">Cancel</string>
-    <string name="opt_capture">Capture a frame</string>
-    <string name="opt_capture_hint">For debugging: written to the app\'s folder</string>
     <string name="opt_controls">Controls</string>
     <string name="opt_controls_edit">Edit on-screen layout</string>
     <string name="opt_controls_edit_hint">Move, resize and hide buttons; set the opacity</string>

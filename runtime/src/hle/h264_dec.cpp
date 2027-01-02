@@ -962,7 +962,6 @@ HLE(h264, H264DECExecute) {
     }
     refreshFromGuest(s);
     uint32_t imageOutput = arg(c, 1);
-    TRACE("[h264] H264DECExecute work=%08X image=%08X len=%u", arg(c, 0), imageOutput, s.bitstreamLen);
     if (!s.bitstreamPtr || !s.bitstreamLen) {
         if (s.outputPerFrame != 0) emitBlackFrame(c, s, imageOutput, s.timestamp);
         ret(c, kExecOk);

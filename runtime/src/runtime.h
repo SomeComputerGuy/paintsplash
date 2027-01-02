@@ -202,7 +202,6 @@ inline void ret(Cpu* c, uint32_t v) { c->r[3] = v; }
 inline void ret64(Cpu* c, uint64_t v) { c->r[3] = (uint32_t)(v >> 32); c->r[4] = (uint32_t)v; }
 
 // ---- logging ----
-extern bool g_trace_hle;
 void log_msg(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 [[noreturn]] void fatal(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 #define LOG(...) log_msg(__VA_ARGS__)
@@ -211,7 +210,6 @@ extern void (*g_before_end)();
 [[noreturn]] void end_process(int status);
 void log_crash_flush();
 void log_ring_write(int fd, void (*out)(int, const char*, size_t));
-#define TRACE(...) do { if (g_trace_hle) log_msg(__VA_ARGS__); } while (0)
 std::string guest_backtrace(const Cpu* c, int max_frames = 8);
 
 uint32_t system_language();

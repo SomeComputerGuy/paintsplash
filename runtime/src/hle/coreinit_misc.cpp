@@ -251,7 +251,6 @@ HLE(coreinit, OSDynLoad_Acquire) {
         std::lock_guard<std::mutex> lk(g_dyn_mutex);
         loaded = g_dyn_modules.emplace(h, name).second;
     }
-    TRACE("[dynload] Acquire(%s) -> %08X", name.c_str(), h);
     st32(arg(c, 1), h);
     if (loaded) dyn_notify(c, h, name, 1);
     ret(c, 0);
@@ -383,14 +382,8 @@ HLE(coreinit, UCReadSysConfig) {
         else if (name == "cafe.initial_launch") value = 2;
         else if (name == "parent.enable") value = 0;
         else if (name == "p_acct1.network_launcher") value = 0;
-        if (const char* o = getenv("PAINTSPLASH_UC_OVERRIDE")) {
-            std::string all = o, key = name + "=";
-            for (size_t p = 0; (p = all.find(key, p)) != std::string::npos; p++)
-                if (p == 0 || all[p - 1] == ',') value = (uint32_t)strtoul(all.c_str() + p + key.size(), nullptr, 0);
-        }
         static std::set<std::string> logged;  // each setting name the game reads, once
         if (logged.insert(name).second) LOG("[uc] read %s (size %u) -> %u", name.c_str(), size, value);
-        else TRACE("[uc] read %s (size %u) -> %u", name.c_str(), size, value);
         if (data && size) {
             memset(mem::ptr(data), 0, size);
             if (size == 1) st8(data, value);

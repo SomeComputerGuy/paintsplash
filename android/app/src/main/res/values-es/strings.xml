@@ -142,8 +142,6 @@
     <string name="cs_select_hold">mantenido: el menú de la app</string>
     <string name="cs_taken_off">Sin botón: %1$s</string>
     <string name="opt_cancel">Cancelar</string>
-    <string name="opt_capture">Capturar un fotograma</string>
-    <string name="opt_capture_hint">Para depuración: se escribe en la carpeta de la app</string>
     <string name="opt_controls">Controles</string>
     <string name="opt_controls_edit">Editar la disposición en pantalla</string>
     <string name="opt_controls_edit_hint">Mover, cambiar de tamaño y ocultar botones; ajustar la opacidad</string>
