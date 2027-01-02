@@ -336,6 +336,12 @@ bool point_in(const ANativeWindow& w, float a, float x, float y, float& u, float
     return inside;
 }
 
+// where the level map is in that window
+bool page_point(const ANativeWindow& w, float x, float y, float& u, float& v) {
+    if (&w == &g_pad) return point_in(w, 16 / 9.0f, x, y, u, v);
+    return &w == &g_game && level_page::over() && point_in(w, 1, x, y, u, v, 1);
+}
+
 void release_touch() {
     level_page::touch(-1, -1, 0);
     if (!g_touching) return;
@@ -347,11 +353,12 @@ void release_touch() {
 void mouse(SDL_WindowID id, float x, float y, int down) {
     ANativeWindow* w = window_of(id);
     const bool cut = (g_state & game_state::kCutLine) && (g_state & game_state::kCutTop);
-    if (!w || (w == &g_game && !g_pad_picture && !cut)) return release_touch();
+    const bool over = w == &g_game && level_page::over() && !g_touching;
+    if (!w || (w == &g_game && !over && !g_pad_picture && !cut)) return release_touch();
     float u, v;
-    if (w == &g_pad) {
-        const bool on_page = point_in(*w, 16 / 9.0f, x, y, u, v);
-        if ((on_page || down <= 0) && level_page::touch(u, v, down)) return;
+    if (w == &g_pad || over) {
+        const bool on_page = page_point(*w, x, y, u, v);
+        if (((on_page || down <= 0) && level_page::touch(u, v, down)) || over) return;
     }
     const bool inside = point_in(*w, gfx::drc_picture_aspect(), x, y, u, v, w == &g_game ? gfx::picture_shape() : 0);
     if (down > 0 && inside) g_touching = w->sdl;
@@ -361,15 +368,17 @@ void mouse(SDL_WindowID id, float x, float y, int down) {
     input::set_touch(down != 0, u, v);
 }
 
+bool on_page(const SDL_TouchFingerEvent& e) { return level_page::held() && window_of(e.windowID) == (level_page::over() ? &g_game : &g_pad) && SDL_GetTouchDeviceType(e.touchID) == SDL_TOUCH_DEVICE_DIRECT; }
+
 // all fingers on the level map; SDL's mouse follows only the first one
 void page_fingers(const SDL_TouchFingerEvent& e) {
+    if (!on_page(e)) return;
     ANativeWindow* w = window_of(e.windowID);
-    if (w != &g_pad || !level_page::held() || SDL_GetTouchDeviceType(e.touchID) != SDL_TOUCH_DEVICE_DIRECT) return;
     int n = 0, wide = 0, high = 0;
     SDL_Finger** const fingers = SDL_GetTouchFingers(e.touchID, &n);
     SDL_GetWindowSize(w->sdl, &wide, &high);
     std::vector<ui::LevelHud::Point> all((size_t)std::max(n, 0));
-    for (int i = 0; i < n; i++) point_in(*w, 16 / 9.0f, fingers[i]->x * (float)wide, fingers[i]->y * (float)high, all[i].x, all[i].y);
+    for (int i = 0; i < n; i++) page_point(*w, fingers[i]->x * (float)wide, fingers[i]->y * (float)high, all[i].x, all[i].y);
     SDL_free(fingers);
     if (!all.empty()) level_page::fingers(all);
     else mouse(e.windowID, e.x * (float)wide, e.y * (float)high, 0);
@@ -574,6 +583,7 @@ void set_count(int count) {
     if (count == 2 && g_shown) {
         open_pad_window();
     } else if (g_pad.sdl) {
+        layout();  // an open menu is in the other window before this one goes
         keep_answering([] { gfx::set_drc_window(nullptr); });
         g_options.pad = pad_frame();
         destroy(g_pad);
@@ -656,6 +666,12 @@ bool pad_size(int& width, int& height) {
     width = g_pad.width;
     height = g_pad.height;
     return width > 0 && height > 0;
+}
+
+bool game_size(int& width, int& height) {
+    width = g_game.width;
+    height = g_game.height;
+    return g_game.sdl && width > 0 && height > 0;
 }
 
 SDL_Renderer* renderer(SDL_Window* window) {
@@ -773,12 +789,12 @@ bool event(const SDL_Event& e) {
     case SDL_EVENT_FINGER_MOTION:
     case SDL_EVENT_FINGER_UP: page_fingers(e.tfinger); return true;
     case SDL_EVENT_FINGER_CANCELED:
-        if (level_page::held()) level_page::touch(-1, -1, 0);
+        if (on_page(e.tfinger)) level_page::touch(-1, -1, 0);
         return true;
     case SDL_EVENT_MOUSE_WHEEL: {
         float u, v;
         const ANativeWindow* w = window_of(e.wheel.windowID);
-        if (w == &g_pad && point_in(*w, 16 / 9.0f, e.wheel.mouse_x, e.wheel.mouse_y, u, v)) level_page::wheel(u, v, e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -e.wheel.y : e.wheel.y);
+        if (w && page_point(*w, e.wheel.mouse_x, e.wheel.mouse_y, u, v)) level_page::wheel(u, v, e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -e.wheel.y : e.wheel.y);
         return true;
     }
     case SDL_EVENT_KEY_DOWN:

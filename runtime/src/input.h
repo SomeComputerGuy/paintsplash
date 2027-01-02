@@ -29,6 +29,7 @@ void set_pad(uint32_t buttons, float lx, float ly, float rx, float ry);
 void rumble(const uint8_t* pattern, int bits);
 
 PadState read();   // any thread
-bool held(uint32_t bits);  // now, without taking the presses read() still has to report
+PadState now();    // as it is held, without taking the presses read() still has to report
+bool held(uint32_t bits);  // the same
 
 }  // namespace input

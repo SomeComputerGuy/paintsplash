@@ -35,7 +35,7 @@
     <string name="pc_match_display_hint">A schermo intero, lo schermo passa alla risoluzione del gioco. Più veloce con chip grafici lenti, ma menu e testi sono meno nitidi. Non ha effetto finché la risoluzione è su Automatico.</string>
     <string name="pc_two_windows">Seconda finestra per il GamePad</string>
     <string name="pc_two_windows_hint">L\'immagine della TV e quella del GamePad hanno ciascuna una finestra. %1$s fa lo stesso.</string>
-    <string name="pc_level_map_hint">Mostra una mappa del livello nella finestra del GamePad mentre giochi. No: l\'immagine del GamePad del gioco.</string>
+    <string name="pc_level_map_hint">Mostra una mappa del livello nella finestra del GamePad mentre giochi. %1$s mette in pausa il gioco e i pulsanti controllano la mappa. No: l\'immagine del GamePad del gioco.</string>
     <string name="pc_cut_top">Ritagli nella finestra del gioco</string>
     <string name="pc_cut_top_hint">Durante un ritaglio, l\'immagine su cui disegni è nella finestra del gioco. No: resta nella finestra del GamePad.</string>
     <string name="opt_page_controller_hint">Vedi e prova cosa fa ogni tasto, o cambialo; stick; controller non riconosciuti; controller Wii</string>

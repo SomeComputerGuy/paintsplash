@@ -47,6 +47,7 @@
 #include "../instant_text.h"
 #include "../talk_on.h"
 #include "../hp_bars.h"
+#include "../map_hold.h"
 #include "../card_shuffle.h"
 #include "../intro_skip.h"
 #include "../opening_skip.h"
@@ -91,7 +92,7 @@ void log_other_owners(const std::string& path, int depth) {
 
 JavaVM* g_vm = nullptr;
 jclass g_native_class = nullptr;
-jmethodID g_rumble = nullptr, g_open_manual = nullptr, g_mic_listening = nullptr, g_game_state = nullptr, g_menu_choice = nullptr, g_surround_sound = nullptr;
+jmethodID g_rumble = nullptr, g_open_manual = nullptr, g_mic_listening = nullptr, g_game_state = nullptr, g_menu_choice = nullptr, g_surround_sound = nullptr, g_level_map = nullptr;
 std::atomic<bool> g_started{false};
 
 using jni::jstr;
@@ -161,6 +162,13 @@ static void menu_choice(const menu_pad::Shown& s) {
     env->CallStaticVoidMethod(g_native_class, g_menu_choice, (jboolean)s.on, s.box.x0, s.box.y0, s.box.x1, s.box.y1);
     if (env->ExceptionCheck()) env->ExceptionClear();
 }
+
+static void level_map(bool open) {
+    JNIEnv* env = env_for_thread();
+    if (!env || !g_level_map) return;
+    env->CallStaticVoidMethod(g_native_class, g_level_map, (jboolean)open);
+    if (env->ExceptionCheck()) env->ExceptionClear();
+}
 }  // namespace jni
 
 extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*) {
@@ -178,6 +186,8 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*) {
     game_state::set_listener(jni::game_state_changed);
     g_menu_choice = env->GetStaticMethodID(c, "menuChoice", "(ZFFFF)V");
     menu_pad::set_listener(jni::menu_choice);
+    g_level_map = env->GetStaticMethodID(c, "levelMapOpened", "(Z)V");
+    map_hold::set_listener(jni::level_map);
     return JNI_VERSION_1_6;
 }
 
@@ -685,6 +695,7 @@ JNI_FN(void, setOption)(JNIEnv* env, jclass, jstring name, jint value) {
     else if (n == "fast_shaders") gfx::set_fast_shaders(value != 0);
     else if (n == "cut_top") cut_top::want(value != 0);
     else if (n == "easy_buttons") game_menu::set_easy(value != 0);
+    else if (n == "level_map") map_hold::enable(value != 0);
 
     else if (n == "one_picture") one_picture::want(value != 0);
     else if (n == "unused_cards") unused_cards::enable(value != 0);

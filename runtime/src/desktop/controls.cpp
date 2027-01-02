@@ -7,6 +7,7 @@
 
 #include "../input.h"
 #include "../ui/texts.h"
+#include "level_page.h"
 #include "options.h"
 
 namespace desktop::controls {
@@ -258,6 +259,7 @@ std::vector<std::string> names(bool easy) {
         n[kPlus] = text("menu_button_settings");
         n[13] += " (" + text("drc_open_menu") + ")";
     } else n[kGameMenu] = text("drc_open_menu");
+    if (level_page::wanted()) n[4] += " (" + text("opt_level_map") + ")";
     for (const char* stick : {"left_stick_way", "right_stick_way"})
         for (const char* way : {"\u2191", "\u2193", "\u2190", "\u2192"}) n.push_back(text(stick, {way}));
     for (const char* action : {"act_save_state", "act_load_state", "act_mute", "act_fast", "opt_perf", "pc_fullscreen", "pc_two_windows"}) n.push_back(text(action));

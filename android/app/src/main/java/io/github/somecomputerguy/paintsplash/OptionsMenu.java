@@ -1693,9 +1693,10 @@ final class OptionsMenu extends Dialog {
         }
         if (a.levelMapApplies()) {
             boolean map = LevelHud.on(a.prefs);
-            indentNext = true;
+            indentNext = !a.singleMode();
             usualNext = usual(LevelHud.MAP, true) ? 1 : 0;
-            toggle(R.string.opt_level_map, a.padOnBottom() ? R.string.opt_level_map_hint : R.string.opt_level_map_hint_pad, map, on -> {
+            toggle(rowText(a.getString(R.string.opt_level_map), a.getString(a.singleMode() ? R.string.opt_level_map_hint_one : a.padOnBottom() ? R.string.opt_level_map_hint : R.string.opt_level_map_hint_pad,
+                    mapButton(4, "L"), mapButton(1, "B"))), map, on -> {
                 a.setLevelMap(LevelHud.MAP, on);
                 fill();
             });
@@ -2371,6 +2372,11 @@ final class OptionsMenu extends Dialog {
         indentNext = false;
         rows.addView(r, lp);
         return r;
+    }
+
+    /** without a controller the names of the buttons on the screen */
+    private CharSequence mapButton(int button, String onScreen) {
+        return GameFont.sign(MainActivity.firstController() != null ? InputMapper.word(a, a.inputMapper().mark(button)) : onScreen);
     }
 
     private void toggle(int label, int hint, boolean on, BoolSetter set) {

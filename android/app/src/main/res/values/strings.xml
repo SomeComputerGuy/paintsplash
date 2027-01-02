@@ -171,8 +171,9 @@
     <string name="opt_cut_top_pad">Cutouts in the TV picture</string>
     <string name="opt_cut_top_hint_pad">While cutting out, the picture you draw on takes the place of the TV picture, at full resolution. Off: it stays in the place of the GamePad picture.</string>
     <string name="opt_level_map">Level map</string>
-    <string name="opt_level_map_hint">Shows a map of the level on the bottom screen while you play. Off: the game logo.</string>
-    <string name="opt_level_map_hint_pad">Shows a map of the level in the GamePad picture while you play. Off: the game logo.</string>
+    <string name="opt_level_map_hint">Shows a map of the level on the bottom screen while you play. %1$s pauses the game, and the buttons control the map. Off: the game logo.</string>
+    <string name="opt_level_map_hint_pad">Shows a map of the level in the GamePad picture while you play. %1$s pauses the game, and the buttons control the map. Off: the game logo.</string>
+    <string name="opt_level_map_hint_one">Press %1$s in a level: the game pauses and shows a map of the level. %1$s or %2$s closes it.</string>
     <string name="opt_level_map_all">Show everything on the map</string>
     <string name="opt_level_map_all_hint">Also shows areas and items you have not found yet. Off: they stay hidden.</string>
     <string-array name="level_map_signs">

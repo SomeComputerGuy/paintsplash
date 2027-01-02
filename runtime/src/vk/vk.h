@@ -152,10 +152,12 @@ struct DrcPage {
     virtual void prepare() = 0;
     virtual bool covers() const = 0;
     virtual bool stays() const { return false; }
+    virtual float share() const { return 1; }  // less: the game is seen below it
     virtual void draw(VkCommandBuffer cmd, VkRenderPass pass, VkFormat format, VkExtent2D size) = 0;
 };
 void set_drc_page(DrcPage* page);
 void set_page(DrcPage* page);
+void set_map_page(DrcPage* page);  // over the game, below the other
 
 struct DrcMarks {
     virtual ~DrcMarks() = default;

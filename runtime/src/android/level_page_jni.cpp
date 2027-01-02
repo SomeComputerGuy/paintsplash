@@ -9,8 +9,9 @@
 #include <unordered_map>
 #include <utility>
 
+#include "../map_hold.h"
 #include "../ui/font.h"
-#include "../ui/level_hud.h"
+#include "../ui/level_pad.h"
 #include "jni_util.h"
 
 namespace {
@@ -19,7 +20,7 @@ constexpr int kReady = 1, kLoading = 2, kAway = 4, kDrawn = 8, kWorking = 16;
 constexpr int kPress = 0, kRelease = 1;
 constexpr int kHeld = 1, kClose = 2;
 constexpr int kValues = 15, kSpots = 16;
-enum Action { kZoom, kMove, kTurnOver, kCentre, kDoor, kFilter, kGuide, kBack, kControlled, kHide };
+enum Action { kZoom, kMove, kTurnOver, kCentre, kDoor, kFilter, kGuide, kBack, kCorner, kHide };
 
 std::vector<std::string> texts(JNIEnv* env, jobjectArray all) {
     std::vector<std::string> out;
@@ -93,6 +94,7 @@ std::shared_ptr<ui::LevelRooms> rooms(JNIEnv* env, jobject store) {
 
 struct Page {
     std::unique_ptr<ui::LevelHud> hud;
+    ui::LevelPad pad;
     ui::Canvas canvas, button;
     std::unordered_map<int, std::weak_ptr<const ui::Image>> images;
     bool expired = false;
@@ -239,6 +241,15 @@ JNI_FN(void, levelPageFingers)(JNIEnv* env, jclass, jlong page, jfloatArray all,
     ((Page*)page)->hud->fingers(points);
 }
 
+JNI_FN(jfloat, levelPagePad)(JNIEnv*, jclass, jlong page, jboolean ready, jint width, jfloat seconds, jboolean below) {
+    Page& p = *(Page*)page;
+    const float share = p.pad.step(*p.hud, ready, width, seconds);
+    if (below) p.hud->controlled(p.pad.open());
+    return share;
+}
+
+JNI_FN(void, levelMapClose)(JNIEnv*, jclass) { map_hold::close(); }
+
 JNI_FN(jboolean, levelPageDo)(JNIEnv*, jclass, jlong page, jint action, jfloat a, jfloat b) {
     ui::LevelHud& hud = *((Page*)page)->hud;
     switch ((Action)action) {
@@ -250,7 +261,7 @@ JNI_FN(jboolean, levelPageDo)(JNIEnv*, jclass, jlong page, jint action, jfloat a
     case kFilter: hud.filter((int)a); break;
     case kGuide: hud.guide(); break;
     case kBack: return hud.back();
-    case kControlled: hud.controlled(a != 0); break;
+    case kCorner: hud.corner((ui::LevelHud::Corner)(int)a); break;
     case kHide: hud.hide(); break;
     }
     return true;

@@ -11,8 +11,8 @@ namespace desktop::level_page {
 bool wanted();
 void start(const std::string& game, const std::string& folder, const std::string& language, std::shared_ptr<const ui::GameArt> art);
 void tick();
-bool shown();
-ui::LevelHud* hud();  // none without a second window or with the map off
+bool shown();  // now, in the second window or over the game
+bool over();   // over the game
 // in shares of the page; down: 1 pressed, 0 let go, -1 moved
 bool touch(float x, float y, int down);
 bool held();

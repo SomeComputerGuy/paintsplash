@@ -414,7 +414,9 @@ std::vector<Row> graphics() {
             overlay::row(), heading("opt_page_screen"),
             {.kind = Row::Toggle, .label = text("pc_fullscreen"), .hint = fullscreen_key(), .values = on_off(), .at = windows::fullscreen(), .act = [](int on) { windows::set_fullscreen(on); }, .usual = 0},
             toggle("pc_match_display", "pc_match_display_hint", "match_display", false), two};
-    if (options::number("two_windows", windows::count() == 2)) rows.push_back(toggle("opt_level_map", "pc_level_map_hint", "level_map", true));
+    Row map = toggle("opt_level_map", "pc_level_map_hint", "level_map", true);
+    map.hint = text(options::number("two_windows", windows::count() == 2) ? "pc_level_map_hint" : "opt_level_map_hint_one", {pad::button(4), pad::button(1)});
+    rows.push_back(map);
     rows.push_back(heading("opt_group_more"));
     rows.push_back(page("opt_page_advanced", text(gfx::vsync_matters() ? "opt_page_advanced_hint" : "pc_page_advanced_hint"), advanced));
     return rows;

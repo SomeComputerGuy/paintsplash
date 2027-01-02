@@ -21,6 +21,7 @@ final class PadRules {
         } else {
             n[8] = menu;
         }
+        if (a.levelMapApplies() && LevelHud.on(a.prefs)) n[4] += " (" + a.getString(R.string.opt_level_map) + ")";
         n = java.util.Arrays.copyOf(n, InputMapper.SLOTS);
         String[] ways = {"↑", "↓", "←", "→"};
         for (int i = 0; i < 4; i++) {

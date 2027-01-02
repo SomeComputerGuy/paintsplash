@@ -62,6 +62,7 @@ void match_display_soon(Uint64 ms);
 void keep_shown(bool on);  // while a window of the system is asked for a file
 SDL_Window* game();
 bool pad_size(int& width, int& height);
+bool game_size(int& width, int& height);
 SDL_Renderer* renderer(SDL_Window* window);
 SDL_Window* lend();
 void take_back();

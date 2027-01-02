@@ -9,6 +9,7 @@
 
 #include "game_state.h"
 #include "input.h"
+#include "map_hold.h"
 #include "native_rate.h"
 #include "release.h"
 #include "runtime.h"
@@ -43,10 +44,12 @@ std::mutex g_mutex;
 std::u16string g_key, g_shown;
 bool g_written = false;
 
+bool pulse() { return game_state::frames() / native_rate::pictures(2) & 1; }
+
 bool wanted(bool shown) {
     using namespace game_state;
     if (!g_until.load(std::memory_order_relaxed)) return false;
-    if (frames() < g_until && !(now() & (kMenu | kBattle | kCutout))) return shown && (frames() / native_rate::pictures(2) & 1);
+    if (frames() < g_until && !(now() & (kMenu | kBattle | kCutout))) return shown && pulse();
     g_until = 0;
     return false;
 }
@@ -85,7 +88,10 @@ uint32_t with_sign(uint32_t text) {
 bool toggle() {
     using namespace game_state;
     if (now() & kMenuOpen) return true;
-    g_until = frames() + native_rate::pictures(kFrames);
+    map_hold::forget();
+    const bool map = map_hold::is_open();  // it closes first
+    if (map) map_hold::close();
+    g_until = frames() + native_rate::pictures(map ? 3 * kFrames : kFrames);
     return false;
 }
 
@@ -132,7 +138,9 @@ HLE(paintsplash, GameMessage) {
 }
 
 HLE(paintsplash, GameMenuInLevel) {
-    if (wanted(game_state::now() & game_state::kReady)) c->r[3] = 1;
+    const bool ready = game_state::now() & game_state::kReady;
+    if (c->r[3]) map_hold::forget();
+    if (wanted(ready) || (ready && map_hold::asks() && pulse())) c->r[3] = 1;
     c->r[10] = ld32(c->r[31] + 0x58);
 }
 

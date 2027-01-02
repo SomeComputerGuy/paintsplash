@@ -19,7 +19,7 @@ final class LevelHud {
     static final String MAP = "level_map", ALL = "level_map_all";
     private static final int READY = 1, LOADING = 2, AWAY = 4, DRAWN = 8, WORKING = 16;
     private static final int PRESS = 0, RELEASE = 1, DROP = 2, HELD = 1, CLOSE = 2;
-    private static final int ZOOM = 0, MOVE = 1, TURN_OVER = 2, CENTRE = 3, DOOR = 4, FILTER = 5, GUIDE = 6, BACK = 7, CONTROLLED = 8, HIDE = 9;
+    private static final int ZOOM = 0, MOVE = 1, TURN_OVER = 2, CENTRE = 3, DOOR = 4, FILTER = 5, GUIDE = 6, BACK = 7, CORNER = 8, HIDE = 9;
     /** What the page has in its corner: LevelHud::Corner. */
     static final int HOST = 1, CLOSE_BUTTON = 2, NONE = 3;
     static final float LEAST = 18;
@@ -183,6 +183,17 @@ final class LevelHud {
         tidy(1);
     }
 
+    /** What draw() will need, while nothing is seen. */
+    void prepare() {
+        if (!whole()) return;
+        float[] all = Native.levelPageDraw(page, 0.1f);
+        for (int i = 0; i + VALUES <= all.length && page != 0; i += VALUES) image((int) all[i]);
+        if (page == 0) return;
+        Native.levelPageSpots(page, spots);
+        if (spots[15] != 0) forget();
+        if (++frame % UNUSED == 0) tidy(UNUSED);
+    }
+
     private void place(RectF r, int at, float k, float x, float y) { r.set(x + spots[at] * k, y + spots[at + 1] * k, x + spots[at + 2] * k, y + spots[at + 3] * k); }
 
     boolean drawButton(Canvas c, RectF at, boolean down, Paint p) {
@@ -275,7 +286,14 @@ final class LevelHud {
     /** False: there is nothing to leave but the map. */
     boolean back() { return act(BACK, 0, 0); }
 
-    void controlled(boolean on) { act(CONTROLLED, on ? 1 : 0, 0); }
+    void corner(int now) { act(CORNER, now, 0); }
+
+    /** The buttons, while the game waits for the map. Below the game's picture the page shows that it has them; over it: how much of the page is to be seen. */
+    float step(float seconds, boolean below) {
+        if (page != 0) return Native.levelPagePad(page, (state & READY) != 0, w, seconds, below);
+        if (closed && Native.levelMapOpen) Native.levelMapClose();
+        return 0;
+    }
 
     /** The page is not seen any more. */
     void hide() {

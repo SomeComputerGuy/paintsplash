@@ -167,8 +167,9 @@
     <string name="opt_cut_top_pad">Recortes en la imagen del televisor</string>
     <string name="opt_cut_top_hint_pad">Al recortar, la imagen en la que dibujas ocupa el lugar de la del televisor, a resolución completa. No: sigue en el lugar de la del GamePad.</string>
     <string name="opt_level_map">Mapa del nivel</string>
-    <string name="opt_level_map_hint">Muestra un mapa del nivel en la pantalla inferior mientras juegas. No: el logotipo del juego.</string>
-    <string name="opt_level_map_hint_pad">Muestra un mapa del nivel en la imagen del GamePad mientras juegas. No: el logotipo del juego.</string>
+    <string name="opt_level_map_hint">Muestra un mapa del nivel en la pantalla inferior mientras juegas. %1$s pausa el juego y los botones controlan el mapa. No: el logotipo del juego.</string>
+    <string name="opt_level_map_hint_pad">Muestra un mapa del nivel en la imagen del GamePad mientras juegas. %1$s pausa el juego y los botones controlan el mapa. No: el logotipo del juego.</string>
+    <string name="opt_level_map_hint_one">Pulsa %1$s en un nivel: el juego se pausa y muestra un mapa del nivel. %1$s o %2$s lo cierra.</string>
     <string name="opt_level_map_all">Mostrar todo en el mapa</string>
     <string name="opt_level_map_all_hint">Muestra también zonas y objetos que aún no has encontrado. No: siguen ocultos.</string>
     <string-array name="level_map_signs">

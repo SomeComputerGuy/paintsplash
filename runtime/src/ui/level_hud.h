@@ -85,8 +85,9 @@ public:
     void filter(int step);                      // everything, then each filter alone
     void guide();                               // the page that explains the signs
     bool back();                                // leaves the guide; false: there is nothing to leave but the map
-    void hide();                                // the host shows the page no more
+    void hide();                                // the host shows the page no more; the view stays as it is until the level is left
     void controlled(bool on);                   // the buttons belong to the map: the page shows it
+    void corner(Corner now);                    // between Close and None, when a controller comes or goes
 
 private:
     struct Impl;

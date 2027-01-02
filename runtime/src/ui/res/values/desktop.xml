@@ -35,7 +35,7 @@
     <string name="pc_match_display_hint">In full screen, the display switches to the game\'s resolution. Faster on slow graphics chips, but menus and text are less sharp. Does nothing while the resolution is Automatic.</string>
     <string name="pc_two_windows">Second window for the GamePad</string>
     <string name="pc_two_windows_hint">The TV picture and the GamePad picture each get a window. %1$s does the same.</string>
-    <string name="pc_level_map_hint">Shows a map of the level in the GamePad window while you play. Off: the GamePad picture of the game.</string>
+    <string name="pc_level_map_hint">Shows a map of the level in the GamePad window while you play. %1$s pauses the game, and the buttons control the map. Off: the GamePad picture of the game.</string>
     <string name="pc_cut_top">Cutouts in the game window</string>
     <string name="pc_cut_top_hint">While cutting out, the picture you draw on is in the game window. Off: it stays in the GamePad window.</string>
     <string name="opt_page_controller_hint">See and try what each button does, or change it; sticks; controllers that aren\'t recognized; Wii controllers</string>

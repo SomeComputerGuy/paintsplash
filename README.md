@@ -287,11 +287,14 @@ See the [full list](docs/FEATURES.md) for every feature.
 | Select | + on the Wii U: leaves a finished level |
 | Select on the world map | Game Menu |
 | D-pad down / up in a level | Opens / closes the Game Menu |
+| L in a level | Opens / closes the level map; the game pauses |
 | L / R while choosing battle cards | A page of cards to the left / right |
 | L + R while choosing battle cards | Battle Spin |
 
 - These are the usual names. The game shows the buttons of your own controller, also after you change them.
 - In battle, the screen shows which button does what.
+- On the level map: left stick moves, right stick or ZL / ZR zooms, A switches between the level and Mario's room, Y goes to Mario, D-pad left / right goes from door to door, D-pad up / down picks what is shown, X explains the signs, B closes.
+- With two screens, the map is on the bottom one all the time, and **L** gives it the buttons. Without a controller, open it with the **L** on the screen.
 - Want **Start** to be **+**? Turn off **"Easy buttons"** under **Settings > Controls**. Then hold **Start** for the settings, and press **Select** for the Game Menu.
 
 **Keyboard**
@@ -408,7 +411,7 @@ See the [full list](docs/FEATURES.md) for every feature.
 
 *Screens*
 
-- **Show everything on the map** (off from the start): with two screens, the level map also shows areas and items you haven't found yet
+- **Show everything on the map** (off from the start): the level map also shows areas and items you haven't found yet
 - **Cutouts on the top screen** (on from the start): with two screens, draw your cutout on the top one
 
 **Challenges** (**Settings > Mods > Challenges**, off from the start)

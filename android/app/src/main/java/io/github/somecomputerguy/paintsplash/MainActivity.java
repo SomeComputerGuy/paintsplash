@@ -66,6 +66,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Native.setOption("memory_threshold", (int) (mi.threshold >> 20));
         boolean low = mi.lowMemory || mi.availMem < mi.threshold + (128L << 20);
         if (drcDisplay != null) drcDisplay.memory(low);
+        if (levelMap != null) levelMap.memory(low);
         if (low && now - memoryTrimmedAt > 30000) {
             memoryTrimmedAt = now;
             Log.i(TAG, "memory low: " + (mi.availMem >> 20) + " MB available (threshold " + (mi.threshold >> 20) + " MB)");
@@ -91,6 +92,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (lastController == null) usePadMap(mapController());  // (the one the menu's buttons page edits)
             showPlusHint();
             LevelHud.note(prefs);
+            if (levelMap != null && resumed) levelMap.prepare();
             frontHandler.postDelayed(this, 250);
         }
     };
@@ -1575,7 +1577,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         Native.setOption("one_picture", drcDisplay != null && wantedPictures().one() ? 1 : 0);
         Native.setOption("drc_shape", drcShape());
         Native.setOption("easy_buttons", easyButtons() ? 1 : 0);
-        Native.setOption("level_map", LevelHud.on(prefs) ? 1 : 0);
+        placeLevelMap();
         tellButtonMarks();
         SafeStart.option("title_once", 1);
         SafeStart.option("dyn_res_min", prefs.getInt("dyn_res_min", 0) > 0 ? DYN_RES_MIN : 0);
@@ -2036,12 +2038,38 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     boolean cutOnTop() { return (Native.gameState & Native.STATE_CUT_TOP) != 0; }
 
-    boolean levelMapApplies() { return !singleMode() && hasSecondDisplay() && DrcExtend.applies(shapeHere(drcShapeSetting()), false); }
+    boolean levelMapApplies() { return singleMode() || hasSecondDisplay() && DrcExtend.applies(shapeHere(drcShapeSetting()), false); }
 
     void setLevelMap(String key, boolean on) {
         prefs.edit().putBoolean(key, on).apply();
-        Native.setOption("level_map", LevelHud.on(prefs) ? 1 : 0);
         if (drcDisplay != null) drcDisplay.mapChanged();
+        if (levelMap != null && LevelHud.on(prefs)) levelMap.renew();
+        placeLevelMap();
+    }
+
+    private LevelMapView levelMap;
+    private boolean mapOver;
+
+    private void placeLevelMap() {
+        if (!libraryLoaded || surface == null || replaced()) return;
+        boolean on = LevelHud.on(prefs) && levelMapApplies(), over = on && singleMode();
+        Native.setOption("level_map", on ? 1 : 0);
+        if (over != mapOver && Native.levelMapOpen) Native.levelMapClose();
+        mapOver = over;
+        FrameLayout to = over ? pictureFrame() : null, at = levelMap == null ? null : (FrameLayout) levelMap.getParent();
+        if (to == at) return;
+        if (at != null) at.removeView(levelMap);
+        if (to == null) {
+            levelMap.close();
+            levelMap = null;
+            return;
+        }
+        if (levelMap == null) levelMap = new LevelMapView(this);
+        to.addView(levelMap, to == gameRoot ? to.indexOfChild(controls) + 1 : to.getChildCount(), new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+    }
+
+    void levelMapOpened() {
+        if (levelMap != null) levelMap.invalidate();
     }
 
     private int[] menuCard() {
@@ -2091,6 +2119,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 split ? padPlace : null, pad == Pictures.BELOW);
         if (!pictures.equals(was)) tvShown();
         watchFaceDown();
+        placeLevelMap();
         if (openMenu != null) openMenu.displaysChanged();
     }
 
@@ -2250,7 +2279,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private boolean lineBelow() { return pointer.line && !padShown && drcOnOwnDisplay(); }
 
-    private boolean pointerAllowed() { return started && resumed && (padShown || lineBelow()) && !screenRemote() && !micHint.shown() && topDialog() == null; }
+    private boolean pointerAllowed() { return started && resumed && (padShown || lineBelow()) && !screenRemote() && !micHint.shown() && !Native.levelMapOpen && topDialog() == null; }
 
     private void runPointer() {
         if (pointerRuns) return;
@@ -2931,6 +2960,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         for (android.app.Dialog d : new ArrayList<>(openDialogs)) if (openedHere(d)) d.dismiss();
         if (manual != null) manual.close();
         if (heldUnseen) releaseMenuPause();
+        if (levelMap != null) levelMap.close();
+        levelMap = null;
         if (drcDisplay != null) drcDisplay.release();
         if (tvOutput != null) tvOutput.release();
         android.view.Choreographer.getInstance().removeFrameCallback(pointerCallback);

@@ -160,11 +160,10 @@ std::vector<Row> rows() {
                             toggle("opt_intro_skip", "opt_intro_skip_hint", "intro_skip", false),
                             toggle("opt_skip_opening", "opt_skip_opening_hint", "skip_opening", false)};
     add_shuffle(all);
-    if (options::number("two_windows", windows::count() == 2)) {
-        all.push_back(heading("opt_page_screen"));
-        if (level_page::wanted()) all.push_back(toggle("opt_level_map_all", "opt_level_map_all_hint", "level_map_all", false));
-        all.push_back(toggle("pc_cut_top", "pc_cut_top_hint", "cut_top", true));
-    }
+    const bool map = level_page::wanted(), two = options::number("two_windows", windows::count() == 2);
+    if (map || two) all.push_back(heading("opt_page_screen"));
+    if (map) all.push_back(toggle("opt_level_map_all", "opt_level_map_all_hint", "level_map_all", false));
+    if (two) all.push_back(toggle("pc_cut_top", "pc_cut_top_hint", "cut_top", true));
     return all;
 }
 

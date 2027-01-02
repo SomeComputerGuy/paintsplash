@@ -35,7 +35,7 @@
     <string name="pc_match_display_hint">En pantalla completa, la pantalla cambia a la resolución del juego. Más rápido con chips gráficos lentos, pero los menús y los textos se ven menos nítidos. No hace nada mientras la resolución esté en Automático.</string>
     <string name="pc_two_windows">Segunda ventana para el GamePad</string>
     <string name="pc_two_windows_hint">La imagen del televisor y la del GamePad tienen cada una su ventana. %1$s hace lo mismo.</string>
-    <string name="pc_level_map_hint">Muestra un mapa del nivel en la ventana del GamePad mientras juegas. No: la imagen del GamePad del juego.</string>
+    <string name="pc_level_map_hint">Muestra un mapa del nivel en la ventana del GamePad mientras juegas. %1$s pausa el juego y los botones controlan el mapa. No: la imagen del GamePad del juego.</string>
     <string name="pc_cut_top">Recortes en la ventana del juego</string>
     <string name="pc_cut_top_hint">Al recortar, la imagen sobre la que dibujas está en la ventana del juego. No: se queda en la ventana del GamePad.</string>
     <string name="opt_page_controller_hint">Mira y prueba qué hace cada botón, o cámbialo; sticks; mandos no reconocidos; mandos de Wii</string>

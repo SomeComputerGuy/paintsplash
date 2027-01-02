@@ -148,13 +148,12 @@ public:
         wake_.notify_one();
         thread_.join();
     }
-    // a job that still waits for the same `kind` of the same page is outdated: this one takes its place
+    // a job that still waits for the same `kind` of the same page is outdated and goes; the order is the one of asking
     void run(const void* page, int kind, std::function<void()> job) {
         {
             std::lock_guard lock(mutex_);
-            const auto old = std::find_if(jobs_.begin(), jobs_.end(), [&](const Job& o) { return o.page == page && o.kind == kind; });
-            if (old != jobs_.end()) old->run = std::move(job);
-            else jobs_.push_back({page, kind, std::move(job)});
+            std::erase_if(jobs_, [&](const Job& o) { return o.page == page && o.kind == kind; });
+            jobs_.push_back({page, kind, std::move(job)});
         }
         wake_.notify_one();
     }
@@ -562,6 +561,7 @@ struct Page : std::enable_shared_from_this<Page> {
     void door(int step);
     void filter(int step);
     void reset();
+    void rest();  // what is made again when it is needed goes, the view stays
     void leave_door() { door_text.clear(); }
     bool enlarged() const { return chosen && view.scale > 1; }
 
@@ -1015,16 +1015,15 @@ void Page::plans() {
         if (!needed) large = false, room = before = nullptr;
         else {
             if (level && (!room || room->of != stands || large != wanted) && (!stands->drawn || level->rooms[stands - scene->layout->pieces.data()].image)) show(closer(*scene, *stands, storey, wanted, seen, met, level.get(), false), wanted);
-            hud.run(self, Shared::Near, [self, s = scene, page = level, of = stands, storey = storey, wanted, seen, met, key]() -> std::function<void()> {
-                return [self, key, wanted, d = self->closer(*s, *of, storey, wanted, seen, met, page ? page.get() : self->painted.get())] {
+            hud.run(self, Shared::Near, [self, s = scene, of = stands, storey = storey, wanted, seen, met, key]() -> std::function<void()> {
+                return [self, key, wanted, d = self->closer(*s, *of, storey, wanted, seen, met, self->painted.get())] {
                     if (key == self->room_key) self->show(d, wanted);
                 };
             });
         }
     };
-    const bool first = level_key.empty();  // the room beside takes its surroundings from the first picture of the level
-    if (!first) closeup();
-    const bool other = k != level_key;
+    const bool other = k != level_key;  // the room beside takes its surroundings from the new picture of the level
+    if (!other) closeup();
     const bool rimmed = !other && who == rim_key;
     level_key = k;
     rim_key = who;
@@ -1039,7 +1038,7 @@ void Page::plans() {
                 if (who == self->rim_key && self->level) self->level->rim = rim;
             };
         });
-    if (first) closeup();
+    if (other) closeup();
 }
 
 // the drawing of Mario's room; over the one before it, where that showed the same room
@@ -1259,7 +1258,7 @@ Page::DrawingPtr Page::closer(const Scene& s, const Piece& of, int storey, bool 
         shapes(out, s, *d, seen, met, true);
         if (const Rect in = solid(out, 1); in.w > 0) d->ground.push_back({shown_only(out.cut((int)in.x, (int)in.y, (int)in.w, (int)in.h)), in});
     }
-    if (large || d->larger_than_window()) d->edges = level_plan::edges(plain((int)d->window.w, (int)d->window.h), 0, 0, d->window.w, d->window.h, kFadeEdge * unit);
+    if (large || d->larger_than_window()) d->edges = level_plan::edges(paper, d->window.w, d->window.h, kFadeEdge * unit);
     return d;
 }
 
@@ -1278,7 +1277,7 @@ Page::Left Page::left(const Mark& m) const {
 
 size_t Page::now() const {
     const State& s = hud.state;
-    size_t k = hud.pressed + 2;
+    size_t k = 8 * (size_t)hud.source.corner + hud.pressed + 2;
     const auto add = [&](size_t v) { k = 31 * k + v; };
     for (const bool b : hud.shown) add(b);
     for (const Room& r : scene->rooms) {
@@ -2137,7 +2136,7 @@ void Page::draw_drawing(Canvas& c, Drawing& d, const Drawing* before, float dt) 
         edge(d.edges[3], 0, d.window.h - d.edges[3]->h, bottom);
     }
     if (d.badge.image) paint(c, d.badge, {1, d.window.x, d.window.y});
-    const bool moved = main && (chosen || at.k > 1);  // Mario may be outside of it
+    const bool moved = main && (chosen || gliding < 1 || at.k > 1);  // Mario may be outside of it
     if (clipped && !moved) c.pop_clip();
     if (const auto m = mario(d)) {
         const auto [x, y] = d.of ? std::array{mx, mz} : *m;
@@ -2298,11 +2297,16 @@ void Page::filter(int step) {
 void Page::reset() {
     chosen = about_mario = false;
     gliding = 1;
+    signs_share = 1;
+    signs = signs_before = nullptr;
+    rest();
+}
+
+void Page::rest() {
     still = 0;
     sharp = sharp_before = {};
     sharp_asked.clear();
-    sharp_share = signs_share = 1;
-    signs = signs_before = nullptr;
+    sharp_share = 1;
     door_text.clear();
     lit_doors.clear();
 }
@@ -2516,7 +2520,7 @@ void Page::draw(Canvas& c, float dt) {
         layout();
         stamp_top();
         mark(*level);
-        if (room) mark(*room);
+        if (room && here && Scene::is(room->of->room, *here)) mark(*room);  // the one he has left keeps its marks until the next is made
         lay_out(laid, false);
     } else if (!signs) lay_out(1, false);
     step(dt);
@@ -2590,6 +2594,11 @@ void LevelRooms::look() {
 }
 
 void LevelRooms::look(const State& now) {
+    if (now.elsewhere()) {  // another game may be loaded there
+        room_.clear();
+        course_.clear();
+        return;
+    }
     const std::string room = now.map();
     if (room == room_) return;
     const uint32_t code = level::course_of(room.c_str());
@@ -2623,6 +2632,7 @@ bool LevelHud::ready(int w, int h) {
     else if (state.placed()) i.away = false;
     if (i.away) {
         hide();
+        if (i.page) i.page->reset();
         return false;
     }
     if (code && named) {
@@ -2800,9 +2810,13 @@ bool LevelHud::back() { return std::exchange(impl_->shared.help, false); }
 void LevelHud::hide() {
     impl_->shared.help = false;
     if (impl_->shared.pressed >= 0) drop();
-    if (impl_->page) impl_->page->reset();
+    if (impl_->page) impl_->page->rest();
 }
 
 void LevelHud::controlled(bool on) { impl_->shared.controlled = on; }
+
+void LevelHud::corner(Corner now) {
+    if (std::exchange(impl_->shared.source.corner, now) != now) impl_->shared.touched++;
+}
 
 }  // namespace ui

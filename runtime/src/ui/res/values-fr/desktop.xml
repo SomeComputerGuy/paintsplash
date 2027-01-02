@@ -35,7 +35,7 @@
     <string name="pc_match_display_hint">En plein écran, l\'écran passe à la résolution du jeu. Plus rapide avec une puce graphique lente, mais les menus et les textes sont moins nets. Sans effet tant que la résolution est sur Automatique.</string>
     <string name="pc_two_windows">Deuxième fenêtre pour le GamePad</string>
     <string name="pc_two_windows_hint">L\'image du téléviseur et celle du GamePad ont chacune leur fenêtre. %1$s fait la même chose.</string>
-    <string name="pc_level_map_hint">Affiche une carte du niveau dans la fenêtre du GamePad pendant que vous jouez. Non : l\'image du GamePad du jeu.</string>
+    <string name="pc_level_map_hint">Affiche une carte du niveau dans la fenêtre du GamePad pendant que vous jouez. %1$s met le jeu en pause et les boutons commandent la carte. Non : l\'image du GamePad du jeu.</string>
     <string name="pc_cut_top">Découpage dans la fenêtre du jeu</string>
     <string name="pc_cut_top_hint">Pendant un découpage, l\'image sur laquelle vous dessinez est dans la fenêtre du jeu. Non : elle reste dans la fenêtre du GamePad.</string>
     <string name="opt_page_controller_hint">Voir et essayer ce que fait chaque bouton, ou le changer ; sticks ; manettes non reconnues ; manettes Wii</string>

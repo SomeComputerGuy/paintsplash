@@ -3,6 +3,7 @@
 #include "../battle_marks.h"
 #include "../fast_scene.h"
 #include "../game_menu.h"
+#include "../map_hold.h"
 #include "../menu_pad.h"
 #include "../talk_on.h"
 #include "../runtime.h"
@@ -52,6 +53,7 @@ HLE(vpad, VPADRead) {
     input::PadState p = input::read();
     talk_on::read(p);
     fast_scene::read(p);
+    map_hold::update(c);
     menu_pad::read(c, p);
     battle_marks::update(c, menu_pad::buttons_used());
     game_menu::update(c);

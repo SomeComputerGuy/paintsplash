@@ -37,6 +37,7 @@
 #include "extra_worker.h"
 #include "lz11.h"
 #include "one_picture.h"
+#include "map_hold.h"
 #include "native_rate.h"
 #include "reshuffled.h"
 #include "recomp/program.h"
@@ -497,6 +498,7 @@ void init(const std::string& gameDir) {
     builtin("patch_sound_volume.asm", sound_volume::kPatch, "music and effects volume");
     builtin("patch_tv_sound.asm", tv_sound::kPatch, "surround sound");
     builtin("patch_game_menu.asm", game_menu::kPatch, "Game Menu button");
+    if (builtin("patch_map_hold.asm", map_hold::kPatch, "the level held for the level map")) g_patch.entries.push_back(map_hold::called());
     if (builtin("patch_native_rate.asm", native_rate::patch().c_str(), "60 steps a second"))
         for (uint32_t a : native_rate::called()) g_patch.entries.push_back(a);
     builtin("patch_cut_top.asm", cut_top::kPatch, "cutouts on the top display");

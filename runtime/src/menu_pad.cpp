@@ -11,6 +11,7 @@
 #include "fast_scene.h"
 #include "game_menu.h"
 #include "game_state.h"
+#include "map_hold.h"
 #include "native_rate.h"
 #include "release.h"
 #include "runtime.h"
@@ -713,6 +714,39 @@ void lists(Cpu* c, input::PadState& pad, uint32_t pressed) {
 }
 }
 
+static bool menu_may_open(uint32_t state) {
+    return (state & (game_state::kReady | game_state::kMenu | game_state::kBattle | game_state::kCutout | game_state::kWorldMap)) == game_state::kReady;
+}
+
+// L opens the level map and closes it; the other buttons are the page's while it is open. The game's own + closes it and then opens what it always opens
+static bool level_map(input::PadState& pad, uint32_t pressed, uint32_t state) {
+    constexpr int kPatience = 90, kTries = 15, kPress = 2;  // in 30ths of a second
+    static uint32_t kept = 0;
+    static uint64_t plus_until = 0;
+    static bool tries = false;
+    const uint64_t now = game_state::frames();
+    if (map_hold::is_open()) {
+        if (pressed & (input::kL | input::kPlus)) map_hold::close();
+        if (pressed & input::kPlus) plus_until = now + native_rate::pictures(kPatience);
+        map_hold::press(pressed & ~input::kL);
+        kept = pad.buttons;
+        pad = {};
+        tries = false;
+        return true;
+    }
+    if ((pressed & input::kL) && menu_may_open(state) && map_hold::open()) kept |= input::kL;
+    kept &= pad.buttons;
+    pad.buttons &= ~kept;
+    if (plus_until <= now) return false;
+    if (!menu_may_open(state)) {
+        if (tries) plus_until = 0;
+        return false;
+    }
+    if (!std::exchange(tries, true)) plus_until = now + native_rate::pictures(kTries);
+    if (now / native_rate::pictures(kPress) & 1) pad.buttons |= input::kPlus;
+    return false;
+}
+
 static void walk_world_map(input::PadState& pad) {
     if (std::hypot(pad.lx, pad.ly) > 0.1f) return;
     const auto way = [&](uint32_t plus, uint32_t minus) { return (pad.buttons & plus ? 1.0f : 0.0f) - (pad.buttons & minus ? 1.0f : 0.0f); };
@@ -731,11 +765,12 @@ void read(Cpu* c, input::PadState& pad) {
     const uint32_t menu = ld32(kMenu), state = game_state::now();
     const bool in_menu = ok(menu) && ld32(menu) == 2, one = state & game_state::kOffTv, fights = state & game_state::kBattle;
     g_kept_dirs &= pad.buttons;
-    if (easy && (pressed & input::kDown) && (state & (game_state::kReady | game_state::kMenu | game_state::kBattle | game_state::kCutout | game_state::kWorldMap)) == game_state::kReady) {
+    if (easy && (pressed & input::kDown) && menu_may_open(state)) {
         ::game_menu::toggle();
         g_kept_dirs = input::kDown;
     }
     pad.buttons &= ~g_kept_dirs;
+    if (level_map(pad, pressed, state)) return show({});
     if ((state & game_state::kWorldMap) && !in_menu) walk_world_map(pad);
     shoulders(c, pad, pressed, state);
     if (pad.touch || (one && std::hypot(pad.rx, pad.ry) > 0.3f)) g_touch_used = true;

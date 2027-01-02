@@ -35,7 +35,7 @@
     <string name="pc_match_display_hint">Bij volledig scherm schakelt het scherm over naar de resolutie van het spel. Sneller op trage grafische chips, maar menu\'s en teksten zijn minder scherp. Doet niets zolang de resolutie op Automatisch staat.</string>
     <string name="pc_two_windows">Tweede venster voor de GamePad</string>
     <string name="pc_two_windows_hint">Het tv-beeld en het GamePad-beeld krijgen elk een eigen venster. %1$s doet hetzelfde.</string>
-    <string name="pc_level_map_hint">Toont tijdens het spelen een kaart van het level in het GamePad-venster. Uit: het GamePad-beeld van het spel.</string>
+    <string name="pc_level_map_hint">Toont tijdens het spelen een kaart van het level in het GamePad-venster. %1$s pauzeert het spel, en de knoppen bedienen de kaart. Uit: het GamePad-beeld van het spel.</string>
     <string name="pc_cut_top">Knippen in het spelvenster</string>
     <string name="pc_cut_top_hint">Tijdens het knippen staat het beeld waarop je tekent in het spelvenster. Uit: het blijft in het GamePad-venster.</string>
     <string name="opt_page_controller_hint">Zien en uitproberen wat elke knop doet, of hem wijzigen; sticks; niet-herkende controllers; Wii-controllers</string>

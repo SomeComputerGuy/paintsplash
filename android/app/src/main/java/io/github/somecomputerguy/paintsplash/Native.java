@@ -123,6 +123,8 @@ final class Native {
     static native int levelPageTouch(long page, int action, float x, float y);
     static native void levelPageFingers(long page, float[] xy, int fingers);
     static native boolean levelPageDo(long page, int action, float a, float b);
+    static native float levelPagePad(long page, boolean ready, int width, float seconds, boolean below);
+    static native void levelMapClose();
     static native void setDrcTouch(boolean down, float u, float v);
     static native void setPaused(boolean paused);
     static native void setMenuPause(boolean on);
@@ -174,6 +176,15 @@ final class Native {
         gameState = state;
         MainActivity a = MainActivity.instance;
         if (a != null) a.runOnUiThread(a::gameStateChanged);
+    }
+
+    static volatile boolean levelMapOpen;
+
+    @SuppressWarnings("unused")
+    static void levelMapOpened(boolean open) {
+        levelMapOpen = open;
+        MainActivity a = MainActivity.instance;
+        if (a != null) a.runOnUiThread(a::levelMapOpened);
     }
 
     static volatile float[] menuChoice;

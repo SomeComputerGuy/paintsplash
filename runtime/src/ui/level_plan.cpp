@@ -415,12 +415,15 @@ void Room::stand(int which) {
         floor.insert(floor.end(), map->solids[i].floor.begin(), map->solids[i].floor.end());
         kinds.resize(floor.size() / 9, level_map::Obstacle);
     }
-    for (size_t i = kinds.size(); i-- > 0;) {
+    size_t kept = 0;
+    for (size_t i = 0; i < kinds.size(); i++) {
         const float x = (floor[9 * i] + floor[9 * i + 3] + floor[9 * i + 6]) / 3, z = (floor[9 * i + 2] + floor[9 * i + 5] + floor[9 * i + 8]) / 3;
-        if (std::none_of(cuts.begin(), cuts.end(), [&](const level_layout::Points& c) { return within(c, x, z); })) continue;
-        floor.erase(floor.begin() + 9 * (long)i, floor.begin() + 9 * (long)i + 9);
-        kinds.erase(kinds.begin() + (long)i);
+        if (std::any_of(cuts.begin(), cuts.end(), [&](const level_layout::Points& c) { return within(c, x, z); })) continue;
+        std::copy_n(&floor[9 * i], 9, &floor[9 * kept]);
+        kinds[kept++] = kinds[i];
     }
+    floor.resize(9 * kept);
+    kinds.resize(kept);
 }
 
 bool Room::known() const {
@@ -522,7 +525,7 @@ template <class Used> std::vector<int> Storeys::joined(float step, const Used& u
         for (int e = first_[c]; e < first_[c + 1]; e++) {
             if (!used(face_[e])) continue;
             for (const int o : {c, c + 1, c + w_}) {
-                if ((o == c + 1 && o % w_ == 0) || o >= w_ * d_) continue;
+                if ((o == c + 1 && w_ > 1 && o % w_ == 0) || o >= w_ * d_) continue;
                 for (int q = first_[o]; q < first_[o + 1]; q++)
                     if (used(face_[q]) && std::fabs(high_[q] - high_[e]) < step) part[root(face_[q])] = root(face_[e]);
             }
@@ -534,14 +537,21 @@ template <class Used> std::vector<int> Storeys::joined(float step, const Used& u
 // two pieces are two floors where at least half of the smaller one lies over or under the other
 void Storeys::connect() {
     part_ = joined(kGap, [&](int face) { return ground(kinds_[face]); });
-    std::map<int, int> size;
+    std::vector<int> size(base_.size());
     std::map<std::pair<int, int>, int> over;
+    std::vector<std::pair<int, float>> here;
     for (int c = 0; c < w_ * d_; c++) {
-        std::map<int, float> here;
-        for (int e = next(c, first_[c]); e < first_[c + 1]; e = next(c, e + 1)) here[part_[face_[e]]] = high_[e];
+        here.clear();
+        for (int e = next(c, first_[c]); e < first_[c + 1]; e = next(c, e + 1)) {
+            const int piece = part_[face_[e]];
+            const auto had = std::find_if(here.begin(), here.end(), [&](const auto& h) { return h.first == piece; });
+            if (had == here.end()) here.emplace_back(piece, high_[e]);
+            else had->second = high_[e];
+        }
         for (const auto& [low, y] : here) {
             size[low]++;
-            for (const auto& [high, top] : here) over[{low, high}] += top - y > kGap;
+            for (const auto& [high, top] : here)
+                if (top - y > kGap) over[{low, high}]++;
         }
     }
     for (const auto& [pair, n] : over)
@@ -669,17 +679,20 @@ AreaKind usual(const double (&size)[level_map::DeepSand + 1]) {
     return size[level_map::Path] > all / 2 ? level_map::Path : size[level_map::Grass] > all / 2 ? level_map::Grass : level_map::Floor;
 }
 
-std::array<ImagePtr, 4> edges(const Raster& back, float x, float y, float w, float h, float wide) {
-    const int left = (int)std::lround(x), top = (int)std::lround(y), iw = (int)std::lround(w), ih = (int)std::lround(h), n = (int)std::lround(wide);
-    const int at[4][4] = {{left, top, n, ih}, {left + iw - n, top, n, ih}, {left, top, iw, n}, {left, top + ih - n, iw, n}};
+std::array<ImagePtr, 4> edges(uint32_t paper, float w, float h, float wide) {
+    const int iw = (int)std::lround(w), ih = (int)std::lround(h), n = (int)std::lround(wide);
+    std::vector<std::array<uint8_t, 4>> fade(n);
+    for (int i = 0; i < n; i++) {
+        const float t = 1 - (i + .5f) / n, a = t * t * (3 - 2 * t);
+        fade[i] = {(uint8_t)std::lround((paper >> 16 & 255) * a), (uint8_t)std::lround((paper >> 8 & 255) * a), (uint8_t)std::lround((paper & 255) * a), (uint8_t)std::lround(255 * a)};
+    }
     std::array<ImagePtr, 4> out;
     for (int k = 0; k < 4; k++) {
-        const int bw = at[k][2], bh = at[k][3];
-        std::vector<uint8_t> p = back.cut(at[k][0], at[k][1], bw, bh)->pixels;
+        const int bw = k < 2 ? n : iw, bh = k < 2 ? ih : n;
+        std::vector<uint8_t> p((size_t)bw * bh * 4);
         for (int i = 0; i < bw * bh; i++) {
             const int from = k == 0 ? i % bw : k == 1 ? bw - 1 - i % bw : k == 2 ? i / bw : bh - 1 - i / bw;
-            const float t = 1 - (from + .5f) / n, a = t * t * (3 - 2 * t);
-            for (int c = 0; c < 4; c++) p[4 * i + c] = (uint8_t)std::lround(p[4 * i + c] * a);
+            std::copy_n(fade[from].data(), 4, &p[4 * (size_t)i]);
         }
         out[k] = std::make_shared<Image>(bw, bh, std::move(p));
     }

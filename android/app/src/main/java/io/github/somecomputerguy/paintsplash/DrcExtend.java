@@ -1027,6 +1027,7 @@ final class DrcExtend {
                 if (curtained > 0) drawCurtain(c, curtained, top, veil);
             }
             if (motion.shown < 1 && !cards(behindCover)) drawSettings(c, o.button, 1 - dark(veil) / (float) BLACK);
+            if (hud != null) hud.step(dt, true);
             float game = levelEntry.game(w, h);
             c.save();
             if (game > 0) c.clipRect(game, 0, w, h);
@@ -1056,8 +1057,9 @@ final class DrcExtend {
                 if (layer >= 0) c.restoreToCount(layer);
             }
             if (motion.shown <= 0 || map <= 0 || hidden || black || !hud.whole()) hang.rest();
-            if (hud != null && motion.shown <= 0 && mapSeen) hud.hide();
-            mapSeen = motion.shown > 0 && map > 0;
+            boolean seen = motion.shown > 0 && map > 0;
+            if (hud != null && mapSeen && !seen) hud.hide();
+            mapSeen = seen;
             c.restore();
             if (entering) levelEntry.draw(c, w, h);
             if (motion.shown >= 1 && over()) settings.covered(backing(colours, light, map > 0.5f, entering ? BLACK << 24 : veil));

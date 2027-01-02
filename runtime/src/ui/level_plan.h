@@ -103,7 +103,7 @@ private:
 
 Rect extent(const Room& room, const level_layout::Piece& piece);
 level_map::AreaKind usual(const double (&size)[level_map::DeepSand + 1]);
-std::array<ImagePtr, 4> edges(const Raster& back, float x, float y, float w, float h, float wide);
+std::array<ImagePtr, 4> edges(uint32_t paper, float w, float h, float wide);
 
 struct Sprite {
     ImagePtr image;
@@ -130,7 +130,7 @@ uint32_t colour(uint32_t fill, int area);
 inline bool above(level_layout::Line l) { return l == level_layout::Dots || l == level_layout::Fall; }
 void polygon(Raster& to, const level_layout::Points& points, uint32_t fill, int area, float unit);
 void bar(Raster& to, const level_layout::Points& points, float unit);
-// `apart`: a picture that is so much larger has its dashes and dots at the same places of the map; where they would lie far apart more come between them
+// `apart`: a picture that is so much larger has its dashes and dots at the same places of the map; where dots would lie far apart more come between them
 void dashes(Raster& to, const level_layout::Points& points, float unit, float apart = 1);
 void line(Raster& to, const level_layout::Points& way, level_layout::Line kind, float wide, int area, float unit, float apart = 1);
 

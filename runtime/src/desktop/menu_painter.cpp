@@ -9,13 +9,14 @@ constexpr uint64_t kKept = 120;
 
 }  // namespace
 
-void MenuPainter::show(std::shared_ptr<const ui::Canvas> page) {
+void MenuPainter::show(std::shared_ptr<const ui::Canvas> page, float share) {
     {
         std::lock_guard lock(mutex_);
         page_ = std::move(page);
+        share_ = share;
         taken_ = false;
     }
-    gfx::set_page(this);
+    place_(this);
     gx2::show_page();
 }
 
@@ -26,6 +27,7 @@ bool MenuPainter::changed() {
         forget(0);
     }
     now_ = page_;
+    now_share_ = share_;
     taken_ = true;
     return true;
 }

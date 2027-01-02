@@ -163,8 +163,9 @@
     <string name="opt_cut_top_pad">Recortes na imagem da TV</string>
     <string name="opt_cut_top_hint_pad">Durante um recorte, a imagem em que desenhas fica no lugar da imagem da TV, em resolução total. Desligado: fica no lugar da imagem do GamePad.</string>
     <string name="opt_level_map">Mapa do nível</string>
-    <string name="opt_level_map_hint">Mostra um mapa do nível no ecrã inferior enquanto jogas. Desligado: o logótipo do jogo.</string>
-    <string name="opt_level_map_hint_pad">Mostra um mapa do nível na imagem do GamePad enquanto jogas. Desligado: o logótipo do jogo.</string>
+    <string name="opt_level_map_hint">Mostra um mapa do nível no ecrã inferior enquanto jogas. %1$s pausa o jogo e os botões controlam o mapa. Desligado: o logótipo do jogo.</string>
+    <string name="opt_level_map_hint_pad">Mostra um mapa do nível na imagem do GamePad enquanto jogas. %1$s pausa o jogo e os botões controlam o mapa. Desligado: o logótipo do jogo.</string>
+    <string name="opt_level_map_hint_one">Prime %1$s num nível: o jogo fica em pausa e mostra um mapa do nível. %1$s ou %2$s fecha-o.</string>
     <string name="opt_level_map_all">Mostrar tudo no mapa</string>
     <string name="opt_level_map_all_hint">Mostra também zonas e objetos que ainda não encontraste. Desligado: ficam escondidos.</string>
     <string-array name="level_map_signs">

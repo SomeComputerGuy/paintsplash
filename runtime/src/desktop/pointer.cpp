@@ -12,6 +12,7 @@
 
 #include "../game_state.h"
 #include "../input.h"
+#include "../map_hold.h"
 #include "../menu_pad.h"
 #include "../runtime.h"
 #include "../vk/vk.h"
@@ -131,7 +132,7 @@ StickPointer g_pointer;
 float g_x = 0, g_y = 0;
 bool g_a = false, g_walks = false, g_runs = false, g_possible = false, g_finger = false;
 
-bool allowed() { return g_possible && !menu::is_open() && !overlay::listening(); }
+bool allowed() { return g_possible && !menu::is_open() && !overlay::listening() && !map_hold::is_open(); }
 
 std::optional<StickPointer::Point> start() {
     StickPointer::Point p;

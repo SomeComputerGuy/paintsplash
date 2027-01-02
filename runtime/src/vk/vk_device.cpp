@@ -1705,6 +1705,7 @@ struct Swapchain {
     VkRenderPass pass = VK_NULL_HANDLE;
     VkPipeline pipeline = VK_NULL_HANDLE;
     VkPipeline pipelineFast = VK_NULL_HANDLE;
+    VkPipeline pipelineFaded = VK_NULL_HANDLE;  // over what is there, as much as the blend constant says
     VkRenderPass passNoClear = VK_NULL_HANDLE;
     VkPipeline pipelineNoClear = VK_NULL_HANDLE;
     VkPipeline pipelineNoClearFast = VK_NULL_HANDLE;
@@ -1788,7 +1789,7 @@ void create_present_objects() {
     VK_CHECK(vkCreateSampler(R.device, &si, nullptr, &R.linearClamp));
 }
 
-VkPipeline create_present_pipeline(VkRenderPass pass, bool over = false, bool fast = false, bool hdrWindow = false) {
+VkPipeline create_present_pipeline(VkRenderPass pass, bool over = false, bool fast = false, bool hdrWindow = false, bool faded = false) {
     VkShaderModule fs = hdrWindow ? g_present_fs_hdr : fast ? g_present_fs_fast : g_present_fs;
     if (!g_present_vs || !fs) return VK_NULL_HANDLE;
     VkPipelineShaderStageCreateInfo st[2] = {{VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO},
@@ -1818,12 +1819,17 @@ VkPipeline create_present_pipeline(VkRenderPass pass, bool over = false, bool fa
         cba.dstColorBlendFactor = VK_BLEND_FACTOR_SRC_COLOR;
         cba.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
     }
+    if (faded) {
+        cba.blendEnable = VK_TRUE;
+        cba.srcColorBlendFactor = cba.srcAlphaBlendFactor = VK_BLEND_FACTOR_CONSTANT_ALPHA;
+        cba.dstColorBlendFactor = cba.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_ALPHA;
+    }
     VkPipelineColorBlendStateCreateInfo cb{VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
     cb.attachmentCount = 1;
     cb.pAttachments = &cba;
-    VkDynamicState dyn[] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
+    VkDynamicState dyn[] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR, VK_DYNAMIC_STATE_BLEND_CONSTANTS};
     VkPipelineDynamicStateCreateInfo ds{VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO};
-    ds.dynamicStateCount = 2;
+    ds.dynamicStateCount = faded ? 3 : 2;
     ds.pDynamicStates = dyn;
     VkGraphicsPipelineCreateInfo pi{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO};
     pi.stageCount = 2;
@@ -2073,6 +2079,7 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
         if (sc.pass) vkDestroyRenderPass(R.device, sc.pass, nullptr);
         if (sc.pipeline) vkDestroyPipeline(R.device, sc.pipeline, nullptr);
         if (sc.pipelineFast) vkDestroyPipeline(R.device, sc.pipelineFast, nullptr);
+        if (sc.pipelineFaded) vkDestroyPipeline(R.device, std::exchange(sc.pipelineFaded, VK_NULL_HANDLE), nullptr);
         if (sc.passNoClear) vkDestroyRenderPass(R.device, sc.passNoClear, nullptr);
         if (sc.pipelineNoClear) vkDestroyPipeline(R.device, sc.pipelineNoClear, nullptr);
         if (sc.pipelineNoClearFast) vkDestroyPipeline(R.device, sc.pipelineNoClearFast, nullptr);
@@ -2400,12 +2407,16 @@ int only_picture_mode() {
     return mode == 2 && (now() & (kMenu | kChoosing | kLooking | kCardsLeaving | kCutout)) ? 0 : mode;
 }
 
-std::atomic<DrcPage*> g_page{nullptr};
+std::atomic<DrcPage*> g_page{nullptr}, g_map_page{nullptr};
 DrcPage* page_over_game() {
-    DrcPage* const page = g_page.load(std::memory_order_acquire);
-    if (!page) return nullptr;
-    page->changed();
-    return page->covers() ? page : nullptr;
+    DrcPage* over = nullptr;
+    for (auto* slot : {&g_page, &g_map_page}) {
+        DrcPage* const page = slot->load(std::memory_order_acquire);
+        if (!page) continue;
+        page->changed();
+        if (!over && page->covers()) over = page;
+    }
+    return over;
 }
 
 struct WindowPicture {
@@ -2541,8 +2552,9 @@ bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* 
     if (R.tv.img.image) prepare(R.tv.img, Use::SAMPLED);
     if (R.drc.img.image) prepare(R.drc.img, Use::SAMPLED);
     if (page) page->prepare();
-    Screen* const aside = page && hdr::live() ? &page_aside(*page, g_sc.extent) : nullptr;
-    if (!page && g_page_aside[hdr::kGame].img.image) retire_image(std::exchange(g_page_aside[hdr::kGame].img, Image{}));
+    const float share = page ? page->share() : 0;
+    Screen* const aside = page && (hdr::live() || share < 1) ? &page_aside(*page, g_sc.extent) : nullptr;
+    if (!aside && g_page_aside[hdr::kGame].img.image) retire_image(std::exchange(g_page_aside[hdr::kGame].img, Image{}));
     VkClearValue clear{};
     clear.color = {{0, 0, 0, 1}};
     const int tvMode = tv_fit_mode();
@@ -2551,8 +2563,8 @@ bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* 
     const ScreenRect drcRect = cut ? g_tv_rect : g_drc_rect;
     const bool secondDrawn = backdrop ? (bool)R.tv.img.image : (drcVisible && (bool)R.drc.img.image);
     const int secondMode = only_picture_mode();
-    Screen& tv = !page && g_tv_rect.w >= 0 ? enlarged(R.tv, g_tv_rect, g_sc.extent, tvMode, hdr::live(), kTvPlace) : R.tv;
-    Screen& pad = !page && !backdrop && drcVisible ? enlarged(R.drc, drcRect, g_sc.extent, secondMode, hdr::live(), kPadPlace) : R.drc;
+    Screen& tv = share < 1 && g_tv_rect.w >= 0 ? enlarged(R.tv, g_tv_rect, g_sc.extent, tvMode, hdr::live(), kTvPlace) : R.tv;
+    Screen& pad = share < 1 && !backdrop && drcVisible ? enlarged(R.drc, drcRect, g_sc.extent, secondMode, hdr::live(), kPadPlace) : R.drc;
     Screen& secondScr = backdrop ? R.tv : pad;
     end_pass();
     VkCommandBuffer cmd = command_buffer();
@@ -2576,10 +2588,10 @@ bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* 
     VkRect2D sc{{0, 0}, out};
     vkCmdSetViewport(cmd, 0, 1, &vp);
     vkCmdSetScissor(cmd, 0, 1, &sc);
-    if (aside && g_sc.pipeline) {
+    if (aside && share >= 1 && g_sc.pipeline) {
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_sc.pipeline);
         draw_screen(cmd, *aside, {0, 0, (float)g_sc.extent.width, (float)g_sc.extent.height}, g_sc.extent, 1, 0, false, {}, g_sc.turn);
-    } else if (page) page->draw(cmd, g_sc.pass, g_sc.format, g_sc.extent);
+    } else if (share >= 1) page->draw(cmd, g_sc.pass, g_sc.format, g_sc.extent);
     else if (VkPipeline pipe = covered ? g_sc.pipelineNoClear : g_sc.pipeline) {
         VkPipeline fastPipe = covered ? g_sc.pipelineNoClearFast : g_sc.pipelineFast;
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
@@ -2587,6 +2599,12 @@ bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* 
         if (backdrop) draw_screen(cmd, R.tv, g_drc_rect, g_sc.extent, 0, 0, false, {}, g_sc.turn, false, pipe, fastPipe);
         else if (drcVisible) draw_screen(cmd, pad, drcRect, g_sc.extent, secondMode, 0, false, cut ? g_cut_missing : std::array<float, 2>{}, g_sc.turn, false, pipe, fastPipe);
         if (hideTv) draw_screen(cmd, tv, g_tv_rect, g_sc.extent, tvMode, 0, false, {}, g_sc.turn, false, pipe, fastPipe);
+        if (aside) {
+            if (!g_sc.pipelineFaded) g_sc.pipelineFaded = create_present_pipeline(g_sc.pass, false, false, g_sc.hdr, true);
+            const float blend[] = {share, share, share, share};
+            vkCmdSetBlendConstants(cmd, blend);
+            if (g_sc.pipelineFaded) draw_screen(cmd, *aside, {0, 0, (float)g_sc.extent.width, (float)g_sc.extent.height}, g_sc.extent, 1, 0, false, {}, g_sc.turn, false, g_sc.pipelineFaded);
+        }
     }
     vkCmdEndRenderPass(cmd);
     on_complete([free = to.free] { g_acquire_free.push_back(free); });
@@ -3858,6 +3876,7 @@ bool present() {
 bool vsync() { return g_vsync.load(std::memory_order_relaxed); }
 void set_drc_page(DrcPage* page) { g_drc_page.store(page, std::memory_order_release); }
 void set_page(DrcPage* page) { g_page.store(page, std::memory_order_release); }
+void set_map_page(DrcPage* page) { g_map_page.store(page, std::memory_order_release); }
 void set_drc_marks(DrcMarks* marks) { g_drc_marks.store(marks, std::memory_order_release); }
 
 void set_drc_window_tv(bool on) { g_drc_window_tv.store(on, std::memory_order_relaxed); }

@@ -50,6 +50,11 @@ PadState read() {
     return s;
 }
 
+PadState now() {
+    std::lock_guard<std::mutex> lk(g_mu);
+    return g_pad;
+}
+
 bool held(uint32_t bits) {
     std::lock_guard<std::mutex> lk(g_mu);
     return (g_pad.buttons & bits) != 0;
