@@ -154,6 +154,7 @@ void collect(const std::shared_ptr<CmdProf>& p) {
                 keep_span(g_busy_at, std::min(last, std::max(first, g_last_end)), last);
             }
             frame_log::g_gpu += (int64_t)busy;
+            frame_log::g_gpu_all += (int64_t)busy;
             // dynamic resolution: only time no earlier command buffer covered (the next one's start
             // timestamp can come while the GPU still works on the previous one: the sum went past 100%)
             dynres_gpu_interval(first * g_period, last * g_period);

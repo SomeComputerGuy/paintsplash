@@ -8,5 +8,6 @@ struct Battery {
 };
 Battery battery();    // a few seconds old: some computers take long to answer
 bool has_battery();
+void playing(bool on);  // whether the game runs and is seen: macOS then counts it as work that must not wait
 
 }  // namespace desktop::power

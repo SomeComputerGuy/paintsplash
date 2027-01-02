@@ -51,6 +51,7 @@
 #include "overlay.h"
 #include "places.h"
 #include "pointer.h"
+#include "power.h"
 #include "profiles.h"
 #include "session_log.h"
 #include "stage.h"
@@ -580,6 +581,7 @@ int run(int argc, char** argv) {
         wish = menu::tick();
         if (windows::shown()) level_page::tick();
         if (windows::shown() && !covered && !menu::is_open()) overlay::tick(windows::game());
+        power::playing(windows::shown() && !covered && !menu::is_open() && !(SDL_GetWindowFlags(windows::game()) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED | SDL_WINDOW_HIDDEN)));
         if (covered && gfx::frames_finished() >= covered) {
             covered = 0;
             platform::shown_again();
@@ -601,6 +603,7 @@ int run(int argc, char** argv) {
             stage.show(starting());
         }
     }
+    power::playing(false);
     menu::close(false);
     overlay::hide();
     level_page::stop();

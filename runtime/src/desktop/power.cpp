@@ -13,6 +13,9 @@
 #elif defined(__APPLE__)
 #include <CoreFoundation/CFNumber.h>
 #include <IOKit/IOKitLib.h>
+#include <objc/message.h>
+
+#include "gpu_clock.h"
 #else
 #include <algorithm>
 #include <filesystem>
@@ -113,5 +116,30 @@ bool has_battery() {
     }();
     return has;
 }
+
+#ifdef __APPLE__
+void playing(bool on) {
+    static id activity = nullptr;
+    static bool was = false;
+    if (on == was) return;
+    was = on;
+    const id process = ((id(*)(id, SEL))objc_msgSend)((id)objc_getClass("NSProcessInfo"), sel_registerName("processInfo"));
+    if (on) {
+        // user initiated without a hold on the computer's sleep (SDL keeps the display on), and latency critical
+        constexpr uint64_t kOptions = (0x00FFFFFFull & ~(1ull << 20)) | 0xFF00000000ull;
+        activity = ((id(*)(id, SEL, uint64_t, CFStringRef))objc_msgSend)(process, sel_registerName("beginActivityWithOptions:reason:"), kOptions, CFSTR("a game is played"));
+        if (activity) CFRetain((CFTypeRef)activity);
+    } else if (activity) {
+        ((void (*)(id, SEL, id))objc_msgSend)(process, sel_registerName("endActivity:"), activity);
+        CFRelease((CFTypeRef)activity);
+        activity = nullptr;
+    }
+#ifdef __aarch64__
+    gpu_clock::playing(on);
+#endif
+}
+#else
+void playing(bool) {}
+#endif
 
 }  // namespace desktop::power
