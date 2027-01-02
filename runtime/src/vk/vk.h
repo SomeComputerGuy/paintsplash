@@ -375,6 +375,7 @@ float dynamic_resolution_min();
 bool dynamic_resolution_on();
 float dynamic_resolution_busy();      // GPU busy share 0..1 over the last half second, -1 when off
 void dynres_gpu_interval(double startNs, double endNs);
+void dynres_page_shown();
 bool low_memory();
 bool tv_copy_waits(const Surface* s);
 bool tv_page_unseen(const Surface* s);
