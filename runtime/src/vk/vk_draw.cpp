@@ -7919,8 +7919,11 @@ void draw(const uint32_t* regs, uint32_t prim, uint32_t count, uint32_t indexTyp
         if (!(mask >> i & 1) || !colors[i]) continue;
         if (g_tv_page_target) {
             if (colors[i]->addr == g_tv_page_target->addr) {
-                if ((replaced >> (8 + i)) & 1) { g_tv_page_target = nullptr; g_tv_page_input_count = 0; }
-                else draw_tv_page(colors[i]->addr);
+                if ((replaced >> (8 + i)) & 1) {
+                    g_tv_page_target = nullptr;
+                    g_tv_page_input_count = 0;
+                    tv_page_left_out();
+                } else draw_tv_page(colors[i]->addr);
             } else {
                 draw_tv_page(colors[i]->addr);
             }

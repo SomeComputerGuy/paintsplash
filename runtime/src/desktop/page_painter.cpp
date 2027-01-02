@@ -41,7 +41,7 @@ void PagePainter::release() {
     retire(target_, std::exchange(frame_, VK_NULL_HANDLE));
     Quads::release();
     if (pass_) gfx::on_complete([pass = std::exchange(pass_, VK_NULL_HANDLE)] { vkDestroyRenderPass(R.device, pass, nullptr); });
-    now_ = {};
+    now_ = drawn_ = {};
     painted_ = nullptr;
     last_page_ = nullptr;
     screen_ = -1;
@@ -118,6 +118,7 @@ bool PagePainter::changed() {
 }
 
 void PagePainter::prepare() {
+    if (now_.shown <= 0 && !now_.veil) return;
     objects();
     if (!pass_) pass_ = pass(kFormat, true);
     if (now_.veil) texture(nullptr);
