@@ -74,7 +74,7 @@ public:
             renderer_ = window_ ? windows::renderer(window_) : nullptr;
             if (renderer_) painter_ = std::make_unique<SdlPainter>(renderer_, true);
             else hide();
-        } else {
+        } else if (!in_place(x, y, wide, high)) {
             SDL_SetWindowSize(window_, wide, high);
             SDL_SetWindowPosition(window_, x, y);
             SDL_SyncWindow(window_);
@@ -93,6 +93,15 @@ public:
     }
 
 private:
+    // macOS lays out and draws the window again for each size it is given, also for the one it has
+    bool in_place(int x, int y, int wide, int high) const {
+#ifdef __APPLE__
+        int at_x = 0, at_y = 0, w = 0, h = 0;
+        return SDL_GetWindowPosition(window_, &at_x, &at_y) && SDL_GetWindowSize(window_, &w, &h) && at_x == x && at_y == y && w == wide && h == high;
+#else
+        return false;
+#endif
+    }
     const ui::Face face_;
     SDL_Window *window_ = nullptr, *over_ = nullptr;
     SDL_Renderer* renderer_ = nullptr;
