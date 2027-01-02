@@ -464,10 +464,13 @@ Found read(const std::vector<std::string>& files, const Stop& stop) {
         if (!fs::is_directory(f, e)) {
             error = take_file(f);
         } else {
-            saves = cemu_save::look(f, mine(), at(Kind::Save), stop);
-            if (std::any_of(saves.saves.begin(), saves.saves.end(), [](const auto& s) { return s.title != 0; })) continue;
+            cemu_save::Found in = cemu_save::look(f, mine(), at(Kind::Save), stop);
+            const bool single = in.saves.empty() && !in.present, known = std::any_of(in.saves.begin(), in.saves.end(), [](const auto& s) { return s.title != 0; });
+            saves.saves.insert(saves.saves.end(), std::make_move_iterator(in.saves.begin()), std::make_move_iterator(in.saves.end()));
+            saves.cut_short |= in.cut_short;
+            if (known) continue;
             for (const fs::path& inside : files_in(f, stop))
-                if (error.empty() && inside.extension() == ".bin" && ((saves.saves.empty() && !saves.present) || slot_of(inside.filename().string()))) error = take_file(fs::path(f) / inside);
+                if (error.empty() && ((single && inside.extension() == ".bin") || slot_of(inside.filename().string()))) error = take_file(fs::path(f) / inside);
         }
         if (!error.empty()) break;
     }
