@@ -85,7 +85,7 @@ void over_game(int width, int height, float dt) {
         if (g_share > 0) g_over_painter.show(nullptr);
         g_share = 0;
         g_put.reset();
-        g_touching = false;
+        if (std::exchange(g_touching, false)) g_hud->drop();
         if (ready) draw(dt);
         return;
     }

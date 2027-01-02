@@ -170,6 +170,7 @@
     <string name="opt_level_map_hint">Показывает карту уровня на нижнем экране во время игры. %1$s ставит игру на паузу, и кнопки управляют картой. Выкл.: логотип игры.</string>
     <string name="opt_level_map_hint_pad">Показывает карту уровня на изображении GamePad во время игры. %1$s ставит игру на паузу, и кнопки управляют картой. Выкл.: логотип игры.</string>
     <string name="opt_level_map_hint_one">Нажмите %1$s на уровне: игра встанет на паузу и покажет карту уровня. %1$s или %2$s закрывает её.</string>
+    <string name="opt_level_map_hint_touch">Нажмите %1$s на уровне: игра встанет на паузу и покажет карту уровня.</string>
     <string name="opt_level_map_all">Показывать на карте всё</string>
     <string name="opt_level_map_all_hint">Показывает также места и предметы, которые вы ещё не нашли. Выкл.: они остаются скрытыми.</string>
     <string-array name="level_map_signs">

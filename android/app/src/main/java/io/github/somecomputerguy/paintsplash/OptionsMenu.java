@@ -1695,7 +1695,7 @@ final class OptionsMenu extends Dialog {
             boolean map = LevelHud.on(a.prefs);
             indentNext = !a.singleMode();
             usualNext = usual(LevelHud.MAP, true) ? 1 : 0;
-            toggle(rowText(a.getString(R.string.opt_level_map), a.getString(a.singleMode() ? R.string.opt_level_map_hint_one : a.padOnBottom() ? R.string.opt_level_map_hint : R.string.opt_level_map_hint_pad,
+            toggle(rowText(a.getString(R.string.opt_level_map), a.getString(a.singleMode() ? MainActivity.firstController() != null ? R.string.opt_level_map_hint_one : R.string.opt_level_map_hint_touch : a.padOnBottom() ? R.string.opt_level_map_hint : R.string.opt_level_map_hint_pad,
                     mapButton(4, "L"), mapButton(1, "B"))), map, on -> {
                 a.setLevelMap(LevelHud.MAP, on);
                 fill();

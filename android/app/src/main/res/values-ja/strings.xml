@@ -170,6 +170,7 @@
     <string name="opt_level_map_hint">プレイ中のコースのマップを下画面に表示します。%1$sでゲームが止まり、ボタンでマップを操作できます。オフにするとゲームのロゴを表示します。</string>
     <string name="opt_level_map_hint_pad">プレイ中のコースのマップをGamePad画面に表示します。%1$sでゲームが止まり、ボタンでマップを操作できます。オフにするとゲームのロゴを表示します。</string>
     <string name="opt_level_map_hint_one">コースで%1$sを押すと、ゲームが止まってコースのマップを表示します。%1$sか%2$sで閉じます。</string>
+    <string name="opt_level_map_hint_touch">コースで%1$sを押すと、ゲームが止まってコースのマップを表示します。</string>
     <string name="opt_level_map_all">マップにすべて表示</string>
     <string name="opt_level_map_all_hint">まだ見つけていない場所やアイテムも表示します。オフにすると表示しません。</string>
     <string-array name="level_map_signs">

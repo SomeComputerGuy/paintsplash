@@ -170,6 +170,7 @@
     <string name="opt_level_map_hint">Affiche une carte du niveau sur l\'écran du bas pendant que vous jouez. %1$s met le jeu en pause et les boutons commandent la carte. Non : le logo du jeu.</string>
     <string name="opt_level_map_hint_pad">Affiche une carte du niveau dans l\'image du GamePad pendant que vous jouez. %1$s met le jeu en pause et les boutons commandent la carte. Non : le logo du jeu.</string>
     <string name="opt_level_map_hint_one">Appuyez sur %1$s dans un niveau : le jeu se met en pause et affiche une carte du niveau. %1$s ou %2$s la ferme.</string>
+    <string name="opt_level_map_hint_touch">Appuyez sur %1$s dans un niveau : le jeu se met en pause et affiche une carte du niveau.</string>
     <string name="opt_level_map_all">Tout afficher sur la carte</string>
     <string name="opt_level_map_all_hint">Affiche aussi les zones et les objets pas encore trouvés. Non : ils restent cachés.</string>
     <string-array name="level_map_signs">

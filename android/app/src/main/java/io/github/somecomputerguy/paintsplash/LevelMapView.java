@@ -77,8 +77,9 @@ final class LevelMapView extends SeeThroughView {
             if (act == MotionEvent.ACTION_CANCEL) hud.drop();
             else if (act != MotionEvent.ACTION_UP) hud.fingers(e);
             else {
-                MenuSounds.play(activity, MenuSounds.BUTTON_RELEASE);
-                if (hud.up(e.getX(), e.getY())) Native.levelMapClose();
+                int let = hud.up(e.getX(), e.getY());
+                if ((let & LevelHud.HIT) != 0) MenuSounds.play(activity, MenuSounds.BUTTON_RELEASE);
+                if ((let & LevelHud.CLOSE) != 0) Native.levelMapClose();
             }
             return true;
         }

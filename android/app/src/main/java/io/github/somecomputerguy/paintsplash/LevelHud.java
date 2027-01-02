@@ -18,7 +18,9 @@ import java.util.Set;
 final class LevelHud {
     static final String MAP = "level_map", ALL = "level_map_all";
     private static final int READY = 1, LOADING = 2, AWAY = 4, DRAWN = 8, WORKING = 16;
-    private static final int PRESS = 0, RELEASE = 1, DROP = 2, HELD = 1, CLOSE = 2;
+    private static final int PRESS = 0, RELEASE = 1, DROP = 2, HELD = 1;
+    /** What was let go: any button, and the one that closes the page. */
+    static final int CLOSE = 2, HIT = 4;
     private static final int ZOOM = 0, MOVE = 1, TURN_OVER = 2, CENTRE = 3, DOOR = 4, FILTER = 5, GUIDE = 6, BACK = 7, CORNER = 8, HIDE = 9;
     /** What the page has in its corner: LevelHud::Corner. */
     static final int HOST = 1, CLOSE_BUTTON = 2, NONE = 3;
@@ -243,8 +245,7 @@ final class LevelHud {
 
     boolean down(float x, float y) { return (touch(PRESS, x, y) & HELD) != 0; }
 
-    /** True: the button that closes the page. */
-    boolean up(float x, float y) { return (touch(RELEASE, x, y) & CLOSE) != 0; }
+    int up(float x, float y) { return touch(RELEASE, x, y); }
 
     void drop() { touch(DROP, 0, 0); }
 

@@ -166,6 +166,7 @@
     <string name="opt_level_map_hint">Toont tijdens het spelen een kaart van het level op het onderste scherm. %1$s pauzeert het spel, en de knoppen bedienen de kaart. Uit: het logo van het spel.</string>
     <string name="opt_level_map_hint_pad">Toont tijdens het spelen een kaart van het level in het GamePad-beeld. %1$s pauzeert het spel, en de knoppen bedienen de kaart. Uit: het logo van het spel.</string>
     <string name="opt_level_map_hint_one">Druk in een level op %1$s: het spel pauzeert en toont een kaart van het level. %1$s of %2$s sluit de kaart.</string>
+    <string name="opt_level_map_hint_touch">Druk in een level op %1$s: het spel pauzeert en toont een kaart van het level.</string>
     <string name="opt_level_map_all">Alles op de kaart tonen</string>
     <string name="opt_level_map_all_hint">Toont ook plekken en voorwerpen die je nog niet hebt gevonden. Uit: ze blijven verborgen.</string>
     <string-array name="level_map_signs">

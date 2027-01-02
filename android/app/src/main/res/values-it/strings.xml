@@ -170,6 +170,7 @@
     <string name="opt_level_map_hint">Mostra una mappa del livello sullo schermo inferiore mentre giochi. %1$s mette in pausa il gioco e i pulsanti controllano la mappa. No: il logo del gioco.</string>
     <string name="opt_level_map_hint_pad">Mostra una mappa del livello nell\'immagine del GamePad mentre giochi. %1$s mette in pausa il gioco e i pulsanti controllano la mappa. No: il logo del gioco.</string>
     <string name="opt_level_map_hint_one">Premi %1$s in un livello: il gioco va in pausa e mostra una mappa del livello. %1$s o %2$s la chiude.</string>
+    <string name="opt_level_map_hint_touch">Premi %1$s in un livello: il gioco va in pausa e mostra una mappa del livello.</string>
     <string name="opt_level_map_all">Mostra tutto sulla mappa</string>
     <string name="opt_level_map_all_hint">Mostra anche zone e oggetti che non hai ancora trovato. No: restano nascosti.</string>
     <string-array name="level_map_signs">

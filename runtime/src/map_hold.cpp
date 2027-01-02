@@ -124,7 +124,10 @@ HLE(paintsplash, CardsOrMapOpen) {
         const bool there = g_time >= kPagesTake;
         g_time += step;
         if (g_open && (!there || (g_on && !g_close))) {  // closed earlier, it still opens first, as its sounds belong together
-            if (!there && g_time >= kPagesTake) slide(c, kSlideOpen), look_down(c);
+            if (!there && g_time >= kPagesTake) {
+                slide(c, kSlideOpen);
+                if (g_on && !g_close) look_down(c);
+            }
             return ret(c, 1);
         }
         guest_call(c, kCloseMenu, {kMenu});

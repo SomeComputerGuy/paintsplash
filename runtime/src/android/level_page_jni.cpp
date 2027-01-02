@@ -18,7 +18,7 @@ namespace {
 
 constexpr int kReady = 1, kLoading = 2, kAway = 4, kDrawn = 8, kWorking = 16;
 constexpr int kPress = 0, kRelease = 1;
-constexpr int kHeld = 1, kClose = 2;
+constexpr int kHeld = 1, kClose = 2, kHit = 4;
 constexpr int kValues = 15, kSpots = 16;
 enum Action { kZoom, kMove, kTurnOver, kCentre, kDoor, kFilter, kGuide, kBack, kCorner, kHide };
 
@@ -228,11 +228,12 @@ JNI_FN(void, levelPageSpots)(JNIEnv* env, jclass, jlong page, jfloatArray out) {
 
 JNI_FN(jint, levelPageTouch)(JNIEnv*, jclass, jlong page, jint action, jfloat x, jfloat y) {
     ui::LevelHud& hud = *((Page*)page)->hud;
-    bool close = false;
+    using Hit = ui::LevelHud::Hit;
+    Hit hit = Hit::None;
     if (action == kPress) hud.press(x, y);
-    else if (action == kRelease) close = hud.release(x, y) == ui::LevelHud::Hit::Close;
+    else if (action == kRelease) hit = hud.release(x, y);
     else hud.drop();
-    return (hud.held() ? kHeld : 0) | (close ? kClose : 0);
+    return (hud.held() ? kHeld : 0) | (hit == Hit::Close ? kClose : 0) | (hit != Hit::None ? kHit : 0);
 }
 
 JNI_FN(void, levelPageFingers)(JNIEnv* env, jclass, jlong page, jfloatArray all, jint n) {
