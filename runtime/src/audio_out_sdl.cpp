@@ -57,8 +57,9 @@ void open_stream() {  // g_stream_mutex held
     if (g_stream) SDL_DestroyAudioStream(g_stream);
     g_stream = nullptr;
     int channels = 2;
+    std::unique_lock<std::mutex> nobody_else;
     if (g_surround) {
-        desktop::menu_audio::let_go();
+        nobody_else = desktop::menu_audio::let_go();
         if (output().channels >= 6) channels = 6;
     }
     for (; channels; channels = channels == 6 ? 2 : 0) {

@@ -1,4 +1,5 @@
 #pragma once
+#include <mutex>
 #include <string>
 
 #include "../ui/settings_view.h"
@@ -15,7 +16,7 @@ void music(bool on);
 bool menu_music_on();
 void toggle_menu_music();
 void end();
-void let_go();  // closes the output for a moment: the next sound opens it again
+std::unique_lock<std::mutex> let_go();  // closes the output: the next sound opens it again, once the lock is gone
 bool has_music(const std::string& game);
 bool setup_music_on();
 std::string setup_music_at();

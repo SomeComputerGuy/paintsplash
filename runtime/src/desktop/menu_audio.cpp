@@ -43,8 +43,7 @@ std::mutex g_device_mutex;
 SDL_AudioDeviceID g_device = 0;
 bool g_muted = false;
 
-SDL_AudioDeviceID device() {
-    const std::scoped_lock lock(g_device_mutex);
+SDL_AudioDeviceID device() {  // g_device_mutex held
     static const bool ready = SDL_InitSubSystem(SDL_INIT_AUDIO);
     if (ready && !g_device) {
         g_device = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr);
@@ -53,7 +52,13 @@ SDL_AudioDeviceID device() {
     return g_device;
 }
 
+bool bind(SDL_AudioStream* s) {
+    const std::scoped_lock lock(g_device_mutex);
+    return SDL_GetAudioStreamDevice(s) || SDL_BindAudioStream(device(), s);
+}
+
 Stream stream(const SDL_AudioSpec& spec) {
+    const std::scoped_lock lock(g_device_mutex);
     Stream s(device() ? SDL_CreateAudioStream(&spec, nullptr) : nullptr);
     if (s && !SDL_BindAudioStream(device(), s.get())) s.reset();
     return s;
@@ -168,11 +173,14 @@ private:
                 if (!out && !(out = stream({SDL_AUDIO_F32, channels, rate}))) return;
                 samples.resize((size_t)frame->nb_samples * channels);
                 if (!mix(*frame, channels, rate, samples)) return drain(out.get());
-                if (!SDL_GetAudioStreamDevice(out.get())) SDL_BindAudioStream(device(), out.get());
+                bind(out.get());
                 SDL_PutAudioStreamData(out.get(), samples.data(), (int)(samples.size() * sizeof(float)));
                 sent.insert(sent.end(), samples.begin(), samples.end());
                 if (const size_t most = (size_t)rate * channels / 2; sent.size() > most) sent.erase(sent.begin(), sent.end() - (ptrdiff_t)most);
-                while (SDL_GetAudioStreamQueued(out.get()) > (int)(rate * channels * sizeof(float) / 5) && !stop.stop_requested() && !jump_) SDL_Delay(20);
+                while (SDL_GetAudioStreamQueued(out.get()) > (int)(rate * channels * sizeof(float) / 5) && !stop.stop_requested() && !jump_) {
+                    SDL_Delay(20);
+                    bind(out.get());
+                }
             }
         }
     }
@@ -294,9 +302,10 @@ bool has_music(const std::string& game) {
     return std::filesystem::is_regular_file(track(game), e);
 }
 
-void let_go() {
-    const std::scoped_lock lock(g_device_mutex);
+std::unique_lock<std::mutex> let_go() {
+    std::unique_lock lock(g_device_mutex);
     if (g_device) SDL_CloseAudioDevice(std::exchange(g_device, 0));
+    return lock;
 }
 
 void end() {
