@@ -230,6 +230,7 @@ struct HandOver {
     VkSemaphore drawn = VK_NULL_HANDLE;
     uint64_t shownId = 0;
     int64_t desired = 0;
+    int64_t dueIn = 0;  // ns from the present call, where no time is desired
 };
 VkResult hand_over(const HandOver& p, const VkSubmitInfo* drawing = nullptr, VkFence fence = VK_NULL_HANDLE) {
     VkPresentInfoKHR pi{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
@@ -238,9 +239,10 @@ VkResult hand_over(const HandOver& p, const VkSubmitInfo* drawing = nullptr, VkF
     pi.swapchainCount = 1;
     pi.pSwapchains = &p.swapchain;
     pi.pImageIndices = &p.image;
-    const VkPresentTimeGOOGLE when{p.timingId, (uint64_t)(p.desired ? p.desired - native_window::slept() : 0)};
+    const int64_t due = p.dueIn ? std::chrono::nanoseconds(std::chrono::steady_clock::now().time_since_epoch()).count() + p.dueIn : p.desired;
+    const VkPresentTimeGOOGLE when{p.timingId, (uint64_t)(due ? due - native_window::slept() : 0)};
     const VkPresentTimesInfoGOOGLE times{VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE, nullptr, 1, &when};
-    if (p.timingId) pi.pNext = &times;
+    if (p.timingId || p.dueIn) pi.pNext = &times;
     const VkPresentIdKHR shown{VK_STRUCTURE_TYPE_PRESENT_ID_KHR, pi.pNext, 1, &p.shownId};
     if (p.shownId) pi.pNext = &shown;
     std::lock_guard<std::mutex> sl(R.swapchainMutex);
@@ -1693,7 +1695,7 @@ struct Swapchain {
     VkSurfaceKHR surface = VK_NULL_HANDLE;
     VkSwapchainKHR sc = VK_NULL_HANDLE;
     VkFormat format = VK_FORMAT_UNDEFINED;
-    bool hdr = false;
+    bool hdr = false, tears = false;
     VkExtent2D extent{};
     int turn = 0;
     bool turnOnly = false;
@@ -2061,6 +2063,7 @@ bool ensure_swapchain(Swapchain& sc, bool main = true) {
             break;
         }
     ci.presentMode = mode;
+    sc.tears = mode == VK_PRESENT_MODE_IMMEDIATE_KHR;
     ci.clipped = VK_TRUE;
     ci.oldSwapchain = oldSc;
     if (const VkResult r = vkCreateSwapchainKHR(R.device, &ci, nullptr, &sc.sc); r != VK_SUCCESS) {
@@ -2159,9 +2162,9 @@ bool takes_picture(Swapchain& sc, uint64_t waitNs, uint64_t mayWait = 0) {  // m
     return r != VK_TIMEOUT;
 }
 uint64_t next_shown_id(Swapchain& sc) { return g_present_wait ? ++sc.shownId : 0; }
-uint64_t show_drawn(Swapchain& sc, uint32_t image, uint64_t submission, std::atomic<VkResult>& failed, bool count, uint32_t timingId = 0, int64_t desired = 0) {
+uint64_t show_drawn(Swapchain& sc, uint32_t image, uint64_t submission, std::atomic<VkResult>& failed, bool count, uint32_t timingId = 0, int64_t desired = 0, int64_t dueIn = 0) {
     const uint64_t before = std::exchange(sc.drawnBefore, submission), after = native_window::kAsksTimes ? before : 0;
-    enqueue_record_present({sc.sc, image, timingId, sc.renderDone[image], next_shown_id(sc), desired}, after, &failed, count);
+    enqueue_record_present({sc.sc, image, timingId, sc.renderDone[image], next_shown_id(sc), desired, dueIn}, after, &failed, count);
     return after;
 }
 
@@ -2613,11 +2616,17 @@ bool draw_window(WindowPicture& to, uint64_t waitNs, const char* what, DrcPage* 
     return true;
 }
 
+// macOS chooses the GPU's clock by when the next picture is due; without a time it can stay too low
+int64_t picture_due_in() {
+    if (!native_window::kWantsDueTime || !g_display_timing || g_sc.tears) return 0;
+    return 1'000'000'000 / std::max(60, native_rate::pictures(30));
+}
+
 bool present_frame(DrcPage* page = nullptr) {
     const std::unique_lock<std::mutex> wl = window_for_drawing();
     WindowPicture picture;
     if (!draw_window(picture, 100 * 1000000ull, "to the display", page)) return false;
-    show_drawn(g_sc, picture.image, picture.submitId, g_present_failed, true);
+    show_drawn(g_sc, picture.image, picture.submitId, g_present_failed, true, 0, 0, picture_due_in());
     g_unshown &= ~kMainWindow;
     return true;
 }
