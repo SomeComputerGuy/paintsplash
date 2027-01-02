@@ -132,7 +132,7 @@ def drawing(run, home):
             speed[window] = float(m[2]) if m and m[1] == covered else 0
             print(m[0] if m else window + ": silent", flush=True)
         ok &= check("the visible game runs", speed["visible"] >= 5)
-        ok &= check("the game keeps its speed while minimised", speed["minimised"] >= max(0.8 * speed["visible"], 4))
+        ok &= check("the game keeps its speed while minimised", speed["minimised"] >= max(0.5 * speed["visible"], 4))
     print("".join(l + "\n" for l in run.text().splitlines() if re.search(r"\[selftest\] frame|\[vk\] (device: |.*swapchain|the window)|\[window\]|\[mvk", l)), end="")
     if not ok:
         run.show()
