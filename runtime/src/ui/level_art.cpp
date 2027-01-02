@@ -22,7 +22,7 @@ namespace fs = std::filesystem;
 constexpr int kVersion = 1, kKept = 3, kPaperGreen = 135;
 constexpr float kContrast = .5f, kLight = .12f, kTile = 160;
 constexpr const char *kCutter = "CutTool", *kMushroom = "PnlImgC_Knk2";
-constexpr std::string_view kAreas = "RBOYGV", kTeams = "NRBVYG", kTeamIcons = "001238", kKinds = "gyspwmlridoxbtqhaukefjvznSP";
+constexpr std::string_view kAreas = "RBOYGV", kTeams = "NRBVYG", kTeamIcons = "001238", kKinds = "gyspwmlridoxbtqhaukefjvznSPCW";
 constexpr const char* kLayers[] = {"U_B", "D_B", "U_M", "D_M", "U_F", "D_F"};
 
 struct Figure {
@@ -38,7 +38,7 @@ const Figure kFigures[] = {{"Character/Enemy/HEI.Green", "Pera_Albedo.0019"}, {"
                            {"Town/ThmbSnd", "ThmbSnd.03"}, {"Panel/panel_tex", "PnlImgC_Hmm1"}, {"Panel/panel_tex", "PnlImgC_KUR"}, {"Town/IconROBJ", "lg_UI_Town_Twist_IconROBJ.09"},
                            {"DisposObject/MOBJ/MOBJ_Cmn_Block_Tenkai", "Block_Lightmap.01"}, {"DisposObject/MOBJ/MOBJ_Cmn_Block_Tenkai", "Block_Lightmap.01"},
                            {"DisposObject/MOBJ/MOBJ_Cmn_Block_KakureB", "HatenaBlock_Lightmap.01"}, {"DisposObject/ITEM/ITEM_Super_Star", "Star_Lightmap"}, {"Cmn/WdwStar", kSpot},
-                           {"Fld/StatusPaintStar", "PaintStar.07"}};
+                           {"Fld/StatusPaintStar", "PaintStar.07"}, {"Character/Npc/SQKNP.Default", "Pera_Albedo.0001"}, {"Character/Npc/SQKNP.Default", "Pera_Albedo.0001"}};
 constexpr int kItems = 59;
 
 std::string two(int n) { return (n < 10 ? "0" : "") + std::to_string(n); }

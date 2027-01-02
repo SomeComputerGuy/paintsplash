@@ -476,7 +476,7 @@ constexpr Key kKeyPeople[] = {
     {"Fld_TN_StoreRoom", "Instructor_KNP", "gs_tn_openingseq_flg=8-255", 'i'},
     {"Fld_TN_GalleryHall", "Director_KNP", "gf_tn_galleryopen_flg", 'd'},
     {"Fld_TN_PortArea", "Twist_KNP", "gs_tn_twistknp_flg=1"},
-    {"Fld_TN_PortArea", "Twist_KNP", "gs_tn_twistknp_flg=2-255", 'w'},
+    {"Fld_TN_PortArea", "Twist_KNP", "gs_tn_twistknp_flg=2-255", 'W'},
     {"Fld_TN_PostOffice", "PostOffice_KNP", "gf_tn_postofficeknp_flg", 'o'},
     {"Fld_TN_PostOffice", "PostOffice_KNP", "gf_tn_enterpostoffice_flg !gf_tn_repairofficesignboard_flg"},
     {"Fld_RB_TowerGate", "KNP_Bridge", "gf_ext_tn_checkbreakbridge !gf_ext_rb_bridgekinopio_movetown"},
@@ -1313,7 +1313,7 @@ constexpr Sign kSigns[] = {
     {"Fld_TN_GalleryHall", "Door_N03", 'f', ""},
     {"Fld_TN_GalleryHall", "Door_W01", 'a', ""},
     {"Fld_TN_GalleryHall", "Door_E01", 'u', ""},
-    {"Fld_TN_PortArea", "", 'w', "gs_tn_twistknp_flg=2-255"},
+    {"Fld_TN_PortArea", "", 'W', "gs_tn_twistknp_flg=2-255"},
     {"Fld_TN_Shop", "", 'c', "gf_tn_clerkknp_flg"},
     {"Fld_TN_PostOffice", "", 't', "gf_tn_enterpostoffice_flg !gf_tn_repairofficesignboard_flg | gf_tn_postofficeknp_flg"},
     {"Fld_TN_StoreRoom", "", 'i', "gs_tn_openingseq_flg=8-255"},
@@ -1816,7 +1816,7 @@ bool load(const std::string& gameDir, const std::string& language, const std::st
                 if (!starts(p.id, "REAL_") || p.id.find("DEMO") != std::string::npos || !things[id + end].count(p.name)) continue;
                 if (id == "Fld_OB_Train_Boss" && p.name == "CORK") continue;  // only a prop of the scene after the fight
                 if (starts(p.id, "REAL_WASHER") && european != starts(language, "EU_")) continue;
-                if (const int32_t f = things[id + end][p.name]; f < 0 || found.insert(f).second) mark(Thing, p.at, f);
+                if (const int32_t f = things[id + end][p.name]; f < 0 || found.insert(f).second) mark(Thing, id == "Fld_BB_ShuffleFence" ? Point{10, 16.1f, -59.5f} : p.at, f);  // there it hangs until it is hit
             }
         constexpr const char* kGroups[] = {"", "_A", "_B", "_PM", "_A_PM"};
         bool together = false;

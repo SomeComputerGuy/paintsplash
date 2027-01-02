@@ -213,6 +213,9 @@
         <item>Пич-проектор</item>
         <item>Цепь</item>
         <item>Выход</item>
+        <item>Только в эту сторону</item>
+        <item>Кафе</item>
+        <item>Торговец Вещами</item>
     </string-array>
     <string name="opt_map_fps">Частота кадров карты</string>
     <string name="opt_map_fps_hint">60 — плавнее. 30 экономит заряд.</string>

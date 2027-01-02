@@ -209,6 +209,9 @@
         <item>Holograma da Peach</item>
         <item>Corrente</item>
         <item>Saída</item>
+        <item>Sentido único</item>
+        <item>Café</item>
+        <item>Bóris Premedor</item>
     </string-array>
     <string name="opt_map_fps">Taxa de fotogramas do mapa</string>
     <string name="opt_map_fps_hint">60 é mais fluido. 30 poupa bateria.</string>

@@ -217,6 +217,9 @@
         <item>Holo-Peach</item>
         <item>Chain</item>
         <item>Way out</item>
+        <item>One way only</item>
+        <item>Café</item>
+        <item>Wringer</item>
     </string-array>
     <string name="opt_map_fps">Map frame rate</string>
     <string name="opt_map_fps_hint">60 moves more smoothly. 30 saves power.</string>

@@ -213,6 +213,9 @@
         <item>Postal Micropeach</item>
         <item>Cadena</item>
         <item>Salida</item>
+        <item>Solo en esta dirección</item>
+        <item>Café</item>
+        <item>El Estrujón Clandestino</item>
     </string-array>
     <string name="opt_map_fps">Tasa de fotogramas del mapa</string>
     <string name="opt_map_fps_hint">60 se mueve con más fluidez. 30 ahorra batería.</string>

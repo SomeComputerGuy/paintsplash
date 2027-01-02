@@ -988,7 +988,13 @@ bool walk(const Mesh& mesh, const std::vector<Kept>& kept, const std::vector<Poi
             if (int l = g.near(c, floorAt[c], kStep, kStep); l >= 0 && !g.levels[l].deadly) g.levels[l].shown = true, patchOf[c] |= 4;
 
     auto edges = [&](bool ends) {
-        return outlines((int)g.levels.size(), [&](int l) { return g.levels[l].shown; }, [&](int l, int k) { return g.levels[l].side[k]; }, [ends](int, int to) { return ends || to >= 0; },
+        // the edge of something low that is not drawn is none where the ground goes on under it
+        const auto cut = [&, ends](int l, int to) {
+            if (ends || to < 0) return ends;
+            const Level *from = &g.levels[g.first[cellOf[to]]], *end = &g.levels[0] + g.first[cellOf[to] + 1];
+            return std::none_of(from, end, [&](const Level& o) { return o.shown && std::fabs(o.y - g.levels[l].y) < (g.levels[to].y > o.y ? kStep : kBody); });
+        };
+        return outlines((int)g.levels.size(), [&](int l) { return g.levels[l].shown; }, [&](int l, int k) { return g.levels[l].side[k]; }, cut,
                         [&](int l) { return Flat{(float)(cellOf[l] % g.w), (float)(cellOf[l] / g.w)}; });
     };
     for (int round = 0; round < 2; round++) {
@@ -1076,28 +1082,6 @@ bool walk(const Mesh& mesh, const std::vector<Kept>& kept, const std::vector<Poi
                     }
             }
         }
-    }
-    // the edge of something low that is not drawn is no gap in the ground around and under it
-    looked.assign(g.levels.size(), 0);
-    for (size_t s = 0; s < g.levels.size(); s++) {
-        const auto cut_off = [&](const Level& v) { return v.shown && v.amount < 0; };
-        if (looked[s] || !cut_off(g.levels[s])) continue;
-        std::vector<int> pocket{(int)s};
-        looked[s] = 1;
-        bool enclosed = true, deep = false, under = false;
-        for (size_t q = 0; q < pocket.size(); q++) {
-            deep |= g.levels[pocket[q]].amount < -1;
-            for (int l = g.first[cellOf[pocket[q]]]; l < g.first[cellOf[pocket[q]] + 1]; l++) {
-                const float up = g.levels[l].y - g.levels[pocket[q]].y;
-                under |= !g.levels[l].shown && up > 0 && up < kStep;
-            }
-            for (int to : g.levels[pocket[q]].side) {
-                if (to < 0 || !g.levels[to].shown) enclosed = false;
-                else if (!looked[to] && cut_off(g.levels[to])) looked[to] = 1, pocket.push_back(to);
-            }
-        }
-        if (enclosed && deep && under && pocket.size() * cellArea < kSpeck)
-            for (int l : pocket) g.levels[l].amount = kEdge;
     }
 
     std::vector<int> sum((g.w + 1) * (g.h + 1), 0), partial = sum;

@@ -213,6 +213,9 @@
         <item>ピーチロイド</item>
         <item>クサリ</item>
         <item>出口</item>
+        <item>一方通行</item>
+        <item>カフェ</item>
+        <item>しぼらせ屋</item>
     </string-array>
     <string name="opt_map_fps">マップのフレームレート</string>
     <string name="opt_map_fps_hint">60はなめらかに動き、30はバッテリーを節約します。</string>

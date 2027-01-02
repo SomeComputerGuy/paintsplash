@@ -213,6 +213,9 @@
         <item>Peach-Post</item>
         <item>Kette</item>
         <item>Ausgang</item>
+        <item>Nur in diese Richtung</item>
+        <item>Kaffeehaus</item>
+        <item>Quetsche</item>
     </string-array>
     <string name="opt_map_fps">Bildrate der Karte</string>
     <string name="opt_map_fps_hint">60 bewegt sich flüssiger. 30 spart Strom.</string>

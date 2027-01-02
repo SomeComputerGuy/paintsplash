@@ -213,6 +213,9 @@
         <item>Messaggio Olo-Peach</item>
         <item>Guinzaglio</item>
         <item>Uscita</item>
+        <item>Senso unico</item>
+        <item>Caffetteria</item>
+        <item>Strizzeria</item>
     </string-array>
     <string name="opt_map_fps">Frequenza dei fotogrammi della mappa</string>
     <string name="opt_map_fps_hint">60 è più fluido. 30 risparmia energia.</string>
