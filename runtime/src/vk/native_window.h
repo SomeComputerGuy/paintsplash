@@ -20,7 +20,7 @@ inline int32_t ANativeWindow_setFrameRate(ANativeWindow*, float, int8_t) { retur
 namespace gfx::native_window {
 
 #ifdef __ANDROID__
-constexpr bool kHiddenBlocks = false, kCanTear = false, kTurned = true, kAsksTimes = true, kWantsDueTime = false;
+constexpr bool kHiddenBlocks = false, kCanTear = false, kTurned = true, kAsksTimes = true;
 inline bool mailbox_never_tears() { return false; }
 inline bool hidden_takes_fifo() { return false; }
 inline bool covered(ANativeWindow*) { return false; }
@@ -41,11 +41,6 @@ inline VkExtent2D extent(ANativeWindow* window, const VkSurfaceCapabilitiesKHR&)
 }
 #else
 constexpr bool kHiddenBlocks = true, kCanTear = true, kTurned = false, kAsksTimes = false;
-#ifdef __APPLE__
-constexpr bool kWantsDueTime = true;
-#else
-constexpr bool kWantsDueTime = false;
-#endif
 bool mailbox_never_tears();
 bool hidden_takes_fifo();  // Wayland: the compositor does not hold up the pictures of a window that is not seen
 bool covered(ANativeWindow* window);
