@@ -398,6 +398,10 @@ struct Stamp {
     static constexpr float kOwnMiddle = level_plan::kMost;
     std::array<float, 2> place() const { return x == kOwnMiddle ? std::array{at.cx(), at.cy()} : std::array{x, y}; }
 };
+Rect join(const Rect& a, const Rect& b) {
+    const float l = std::min(a.x, b.x), t = std::min(a.y, b.y);
+    return {l, t, std::max(a.right(), b.right()) - l, std::max(a.bottom(), b.bottom()) - t};
+}
 // these signs, from `first` on, belong to one place: they stay together when the map grows
 void belong(std::vector<Stamp>& all, size_t first, float x, float y) {
     float left = 0, top = 0, right = 0, low = 0;
@@ -679,6 +683,7 @@ private:
     void read_sign(float x, float y);
     void draw_note(Canvas& c, float dt);
     ImagePtr panel_of(const std::string& text) const;
+    std::array<float, 2> whole(const Drawing& d, const Stamp& s, float x, float y, float size) const;
     Rect seen(const Stamp& s, const Drawing& l, const Drawing& d, const Fit& at, float lit = 0) const;
     const std::string* told(int sign) const { return sign < (int)hud.source.help.size() ? &hud.source.help[sign] : nullptr; }  // the words of the guide
     void plans();
@@ -712,7 +717,7 @@ private:
     void step_aside(const Drawing& d, std::vector<Letter>& letters, const std::vector<Round>& spots, const std::vector<std::vector<Round>>& bars) const;
     void set_beside(const Drawing& d, std::vector<Marker>& marks, const std::vector<Round>& covers, const std::vector<std::vector<Round>>& bars) const;
     int floor_of(const Drawing& d, const Room& r, float x, float y, float z) const;
-    void floor_sign(Drawing& d, const Marker& k) const;
+    void show_floor(Drawing& d, std::vector<Stamp>& to, const Marker& k) const;
     std::vector<std::vector<Round>> bars(const Drawing& d) const;
     std::vector<std::vector<Round>> traces(const Drawing& d) const;
     void mark_names(Drawing& d) const;
@@ -1120,7 +1125,7 @@ Page::Flags Page::framed() const {
     const auto& all = scene->layout->pieces;
     const Piece* picked = hud.picked < 0 ? nullptr : &all[hud.picked];
     Flags out;
-    for (const Piece& p : all) out.push_back(picked ? &p == picked || (p.detail() && picked->whole() && !strcmp(p.room, picked->room)) : p.drawn && here && Scene::is(p.room, *here));
+    for (const Piece& p : all) out.push_back(picked ? &p == picked || (p.detail() && picked->whole() && !strcmp(p.room, picked->room)) : (p.drawn || &p == stands) && here && Scene::is(p.room, *here));
     return out;
 }
 
@@ -1136,7 +1141,7 @@ void Page::plans() {
     for (const Flags* all : {&std::as_const(seen), &met})
         for (const bool b : *all) k += b ? '1' : '0';
     for (const int n : scene->standing()) k += "," + std::to_string(n);
-    const std::string who = k + "/" + (here ? here->map->id : ""), key = needed ? who + (wanted ? "+" : "-") + std::to_string(index(of)) + "/" + std::to_string(storey) : "", edge = who + "/" + std::to_string(hud.picked);
+    const std::string who = k + "/" + (here ? here->map->id : ""), key = needed ? who + (wanted ? "+" : "-") + std::to_string(index(of)) + "/" + std::to_string(storey) : "", edge = who + "/" + (hud.picked < 0 && stands ? "s" + std::to_string(index(stands)) : std::to_string(hud.picked));
     const auto self = shared_from_this();
     const auto closeup = [&] {
         if (key == room_key) return;
@@ -1268,16 +1273,18 @@ void Page::shapes(Raster& out, const Scene& s, const Drawing& d, const Flags& se
 
 // the ground of a room that is drawn by hand: all of it, or what fills gaps under the game's own
 level_plan::Sprite Page::by_hand(const Scene& s, const Drawing& d, const Piece& p, const Flags& met, bool under) const {
-    Raster out((int)d.w, (int)d.h);
+    std::optional<Raster> out;
     for (const level_layout::Shape& o : s.layout->shapes) {
         if (&s.layout->pieces[o.piece] != &p || !Scene::solid(o) || !s.met(o.when, met) || (under && (o.style != o.Under || (o.fill != level_layout::kGround && o.fill != level_layout::kPathway)))) continue;
         Points all = d.board.of(o.points);
         for (auto& a : all) a = d.on(*s.layout, p, a[0], a[1]);
-        level_plan::polygon(out, all, o.fill, area(course), 0);
+        if (!out) out.emplace((int)d.w, (int)d.h);
+        level_plan::polygon(*out, all, o.fill, area(course), 0);
     }
-    const Rect in = solid(out, 1);
+    if (!out) return {};
+    const Rect in = solid(*out, 1);
     if (in.w <= 0) return {};
-    return {out.cut((int)in.x, (int)in.y, (int)in.w, (int)in.h), (int)in.x, (int)in.y};
+    return {out->cut((int)in.x, (int)in.y, (int)in.w, (int)in.h), (int)in.x, (int)in.y};
 }
 
 Stamp Page::rim(const Scene& s, const Drawing& d, const Flags& framed, const Flags& seen, const Flags& met) const {
@@ -1705,12 +1712,19 @@ void Page::step_aside(const Drawing& d, std::vector<Letter>& letters, const std:
 int Page::floor_of(const Drawing& d, const Room& r, float x, float y, float z) const { return d.storeys ? d.storeys->floor(part, d.storeys->part(x, y, z)) : scene->of(r).storey(x, y, z, 0, 0); }
 
 // on a card or in the large view: a chevron over what is on a floor above Mario's, under what is on one below
-void Page::floor_sign(Drawing& d, const Marker& k) const {
+// the mark, and over it the sign that it is on another floor
+void Page::show_floor(Drawing& d, std::vector<Stamp>& to, const Marker& k) const {
+    const size_t first = to.size();
+    show(to, k);
+    const size_t end = to.size();
     if (k.storey == kAnyStorey || !k.storey || !d.storeys) return;
     const float wide = std::min(std::max(.76f * k.tall, 12 * unit), 18 * d.mark * unit), up = (float)k.storey;
     d.over.push_back({chevron(), {k.x - wide / 2, k.y - up * (k.rimmed ? .78f : .62f) * k.tall - wide / 2, wide, wide}, kWhite, up > 0 ? 0.0f : 180.0f});
     belong(d.over, d.over.size() - 1, k.x + k.foot_x, k.y + k.foot_y);
     tell(d.over, d.over.size() - 1, told(Guide::Height), k.of);
+    if (first == end) return;
+    const Rect both = d.over.back().all = join(d.over.back().all, to[first].all);
+    for (size_t i = first; i < end; i++) to[i].all = both;
 }
 
 // white spots stand at their places; only those that cover each other are one number, in their middle
@@ -1786,9 +1800,8 @@ std::vector<Round> Page::mark_spots(Drawing& d) const {
     for (const Heap& h : heaps) {
         if (h.spots.size() > 1) continue;
         const Marker& k = h.spots[0];
-        show(d.over, k);
+        show_floor(d, d.over, k);
         cover(k.x, k.y, kEdged * k.tall);
-        floor_sign(d, k);
     }
     for (const Heap& h : heaps)
         if (h.spots.size() > 1) number(h.x(), h.y(), (int)h.spots.size(), h.spots[0].of);
@@ -1928,8 +1941,7 @@ void Page::mark_things(Drawing& d, const std::vector<Round>& covers, const std::
     }
     set_beside(d, marks, covers, bars);
     for (const Marker& k : marks) {
-        show(d.under, k);
-        floor_sign(d, k);
+        show_floor(d, d.under, k);
     }
 }
 
@@ -2287,17 +2299,19 @@ float Page::inside(const Drawing& d, float x, float y) const {
     return !d.edges[0] ? 1 : within(std::min({x - r.x, y - r.y, r.right() - x, r.bottom() - y}) / (8 * unit), 0, 1);
 }
 
+// where a sign of the place x, y stands: it stays whole as long as its place is in the window
+std::array<float, 2> Page::whole(const Drawing& d, const Stamp& s, float x, float y, float size) const {
+    if (!d.edges[0] || inside(d, x, y) <= 0) return {x, y};
+    const Rect& in = d.window;
+    const Rect all = s.x == Stamp::kOwnMiddle ? Rect{-s.at.w / 2, -s.at.h / 2, s.at.w, s.at.h} : s.all;
+    return {within(x, in.x - all.x * size, in.right() - all.right() * size), within(y, in.y - all.y * size, in.bottom() - all.bottom() * size)};
+}
+
 // where a sign of the layout `l` lies while `d` is drawn
 Rect Page::seen(const Stamp& s, const Drawing& l, const Drawing& d, const Fit& at, float lit) const {
     const float far = at.k * d.k / l.k, own = mark_size(at.k * d.k) / l.mark * lerp(1, kChosenSign, lit);
     const auto [x, y] = s.place();
-    float px = at.x + x * far, py = at.y + y * far;
-    if (d.edges[0] && inside(d, px, py) > 0) {  // whole as long as its place is in the window
-        const Rect& in = d.window;
-        const Rect all = s.x == Stamp::kOwnMiddle ? Rect{-s.at.w / 2, -s.at.h / 2, s.at.w, s.at.h} : s.all;
-        px = within(px, in.x - all.x * own, in.right() - all.right() * own);
-        py = within(py, in.y - all.y * own, in.bottom() - all.bottom() * own);
-    }
+    const auto [px, py] = whole(d, s, at.x + x * far, at.y + y * far, own);
     const float wide = s.at.w * own, high = s.at.h * own, cx = px + (s.at.cx() - x) * own, cy = py + (s.at.cy() - y) * own;
     return {cx - wide / 2, cy - high / 2, wide, high};
 }
@@ -2366,7 +2380,9 @@ void Page::draw_drawing(Canvas& c, Drawing& d, const Drawing* before, float dt) 
     for (const Marker& m : crowd(at.k == 1 ? d : larger(d, at.k))) show(people, m);
     for (Stamp& s : people) {
         const auto [x, y] = s.place();
-        s.at.x += at.x, s.at.y += at.y, s.x = x + at.x, s.y = y + at.y;
+        s.x = x + at.x, s.y = y + at.y;
+        const auto [px, py] = whole(d, s, s.x, s.y, 1);
+        s.at.x += px - x, s.at.y += py - y;
         if (const float share = inside(d, s.x, s.y); share > 0) paint(c, weaker(s, share));
     }
     paint_marks(c, d, at, true);
@@ -2629,7 +2645,6 @@ void Page::read_sign(float x, float y) {
         for (const Stamp& s : *some)
             if (const auto [px, py] = of_sign(s); inside(d, px, py) > 0) all.push_back({seen(s, *signs, d, at), &s});
     const auto off = [&](const Rect& r) { return std::hypot(std::max({r.x - x, x - r.right(), 0.0f}), std::max({r.y - y, y - r.bottom(), 0.0f})) + .1f * std::hypot(r.cx() - x, r.cy() - y); };
-    const auto join = [](const Rect& a, const Rect& b) { const float l = std::min(a.x, b.x), t = std::min(a.y, b.y); return Rect{l, t, std::max(a.right(), b.right()) - l, std::max(a.bottom(), b.bottom()) - t}; };
     for (const auto& [r, s] : all)
         if (nearest(off(r), s->says)) {
             sign = r, place = of_sign(*s);
