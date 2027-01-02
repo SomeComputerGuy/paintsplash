@@ -89,7 +89,7 @@ void hold(uint32_t script) {
 
 void forget_old_states() {
     if (const unsigned n = ss::load_count(); n != g_loads) {
-        g_loads = n, g_strike = {}, g_shown = true, g_lost = false;
+        g_loads = n, g_strike = {}, g_shown = true, g_lost = false, g_turn = 0;
         let_go();
     }
 }
